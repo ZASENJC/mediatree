@@ -159,11 +159,18 @@ host 启动每个进程时设置如下环境变量：
 | `artwork.set_folder_cover / set_folder_backdrop` | artwork | `change_folder_cover` / `change_folder_backdrop` | 否 |
 | `catalog.library_settings.save` / `library_passwords.set` / `categories.*` / `tags.add` / `tags.remove` / `folder_specials.set` / `folder.set_watched` / `folder.edit` / `folder.delete` / `movie.edit` / `movie.delete` / `review.approve` / `review.clear` / `setup.save` | catalog | `database.py` 和 `scanner.py` 中对应的函数 | `folder.delete` 需要 |
 | `user_state.save_progress` | user-state | `database.save_progress`（含已看阈值 0.9 和续播最短 60 秒等规则） | 否 |
+| `user_state.save_progress_with_watched {movie_id, position, duration, stopped}` | user-state | `database.save_progress:1316-1370`；**单事务内双写 `user_data` + `tags('watched')`**，见 CCR-003 | 否 |
 | `admin.snapshot {dest}` | backup | 新增：使用 SQLite 在线备份 API，返回一致性快照文件 | 全局维护租约 |
 | `admin.restore {src}` | backup | 新增：暂停写入 → `integrity_check` 和表结构校验 → 原子替换 → 清理 `-wal` / `-shm` → 恢复写入（DIFF-007） | 全局维护租约 |
 | `admin.migrate` | host | `db/migrations.py:init_schema`（相同的幂等 ALTER 语句与容错规则） | 启动时执行 |
 
-收藏和已看状态究竟存放在 `tags`（`favorite` / `watched`）还是 `user_data`（`is_favorite` / `played`），由 B6 规格查清后，再确定命令归属到 catalog 还是 user-state。在此之前不得开工 E1 / E2 中与此相关的写入命令。
+收藏和已看状态的存放位置已由 B6 查清（[specs/catalog-queries.md](specs/catalog-queries.md) §0-Q1）：
+
+- **收藏**只存 `tags('favorite')`，`user_data.is_favorite` 是死列（建表有、`INSERT` 硬编码 0、全仓无读取，DIFF-017）。所以收藏 100% 归 catalog。
+- **已看**分裂为两处：用户点按写 `tags('watched')`，进度触发写 `user_data.played`；读路径按 `played OR watched_tag OR pos/duration>=0.9` 的 **OR** 合并（`database.py:494-499`、`:788-790`），没有单方权威。
+- 因此 `save_progress` 必须**双写**，且两处必须同事务。归属方案见 **CCR-003**：新增 `user_state.save_progress_with_watched` 复合命令，由 storaged 在单事务内完成，并对 user-state 只做**值域切片授权**（仅允许插入 `tag='watched'`），避免 user-state 依赖 catalog 在线，也避免整表授权。
+
+阈值与边界（B6 实测，`database.py:9-12`）：已看 `>= 0.9`；续播候选与 `last_played_date` 刷新都是**严格 `>` 60 秒**，恰好 60.0 秒两边都不算；14 天窗口是 `>=`；另有一个秒/分单位兼容分支 `if total and pos > total and total < 1000: total *= 60`。
 
 ### 4.3 只读访问
 - `mt-store::open_readonly(manifest)`：以 `SQLITE_OPEN_READ_ONLY` 方式打开数据库，设置 `busy_timeout=5000` 和 `query_only=1`，并安装 authorizer：只放行 `SQLITE_READ`（表和列在清单授权内）、`SQLITE_SELECT`、`SQLITE_FUNCTION`，其余一律拒绝。
