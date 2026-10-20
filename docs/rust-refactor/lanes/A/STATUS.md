@@ -9,13 +9,13 @@
 | 卡 | 负责人 | 分支 / worktree | 状态（待开始 / 进行中 / 评审中 / 完成 / 阻塞） | 最近更新 |
 |---|---|---|---|---|
 | A0 | 总协调 | `rust-refactor`（主工作区） | 完成 | 2026-10-21 |
-| A1 | 待指派（契约负责人） | `rr/A-A1-routes` / `/Volumes/STU/Code/mediatree-wt/A1` | 待开始 | 2026-10-21 |
+| A1 | 待指派（契约负责人） | `rr/A-A1-routes` / `/Volumes/STU/Code/mediatree-wt/A1` | 已派发（会话待用户开启） | 2026-10-21 |
 | A2 | 待指派 | 待建 | 待开始（依赖 A1） | 2026-10-21 |
 | A3 | 待指派 | 待建 | 待开始（依赖 A1、A6） | 2026-10-21 |
-| A4 | 待指派（验证者） | `rr/A-A4-fixture-gen` / `/Volumes/STU/Code/mediatree-wt/A4` | 待开始 | 2026-10-21 |
+| A4 | 待指派（验证者） | `rr/A-A4-fixture-gen` / `/Volumes/STU/Code/mediatree-wt/A4` | 已派发（会话待用户开启） | 2026-10-21 |
 | A5 | 待指派 | 待建 | 待开始（依赖 A4、A7） | 2026-10-21 |
 | A6 | 待指派（契约负责人） | 待建 | 待开始（依赖 A1、A5） | 2026-10-21 |
-| A7 | 待指派（验证者） | `rr/A-A7-upstream-capture` / `/Volumes/STU/Code/mediatree-wt/A7` | 待开始 | 2026-10-21 |
+| A7 | 待指派（验证者） | `rr/A-A7-upstream-capture` / `/Volumes/STU/Code/mediatree-wt/A7` | 已派发（会话待用户开启，TMDB 部分受阻） | 2026-10-21 |
 | A8 | 待指派 | 待建 | 待开始（依赖 A4） | 2026-10-21 |
 | A9 | 待指派（契约负责人） | 待建 | 待开始（依赖 A1） | 2026-10-21 |
 | A10 | 待指派 | 待建 | 待开始（依赖 A6、A9） | 2026-10-21 |
@@ -46,10 +46,13 @@ $ python3.11 -m compileall -q backend/app
 - 无（A 车道目前只登记和读取 DIFF，不新增）
 
 ## 阻塞
-- 无。A0 已解除原 blocker #1。
+- 无（A 车道自身）。A0 已解除原 blocker #1。
+- **A7 部分受阻**：`/Volumes/STU/Code/mediatree/.env` 只有 `AUTH_USER` / `AUTH_PASS`，没有 `TMDB_ACCESS_TOKEN`，TMDB 上游无法录制。已登记 `blockers.md` #2。用户已决定：A7 先开工，Bangumi / Javdatabase 先录真实响应，TMDB 部分留占位并标记“待令牌补录”。
+- **A1 验收降级**（`blockers.md` #3）：`xtask check-routes` 依赖 C1，尚未存在。用户已批准 A1 改为自带脚本校验，并在 STATUS 明确标注该项未执行；C1 完成后由 C1 的 agent 移植为 xtask 子命令并回填。
 
 ## 下一步
-- 派发 A1（路由清单）。注意 A2 / A3 / A6 / A9 / A10 全部串在 A1 后面，A1 是关键路径第一环。
-- 派发 A4（夹具媒体生成器）。A4 不依赖 A1，可与 A1 并行；但它需要先看到 B1 的命名金标输入清单，A4 agent 应在 STATUS 里说明它用了哪些文件类型清单。
-- A7 可与 A1、A4 并行（只依赖 A0）。
-- A5 需要 A4 + A7 都完成，最早进第 2 批。
+- 用户开启 A1 / A4 / A7 三个会话（提示词已由总协调给出，worktree 已就绪）。
+- A1 出 `contracts/routes.yaml` 后立即派 A2、A9；A6 要等 A5。
+- A4 产出夹具后派 A5（需 A7 同时就绪）。
+- A8 依赖 A4，A10 依赖 A6 + A9。
+- C1 完成后，让 C1 的 agent 回填 A1 的 `xtask check-routes` 欠账。

@@ -40,7 +40,8 @@ OK
 - 应交出的 spec：`specs/naming.md`(B1)、`specs/scan.md`(B2)、`specs/metadata.md`(B3)、`specs/tmdb.md`(B4)、`specs/bangumi-javdb.md`(B5)、`specs/catalog-queries.md`(B6)、`specs/playback-subtitles.md`(B7)、`specs/auth-config-gateway.md`(B8)、`specs/updater.md`(B9)、`specs/backup.md`(B10)、`specs/frontend-inventory.md`(B11)
 
 ## 引用的 DIFF / CCR
-- B1 需处理 `06-collaboration.md` 提到的“10 处 lookaround 正则改写说明”，改写方案若无法等价，需立 CCR 或新增 ADR（ADR-004 已禁止 `fancy-regex`）
+- B1 需处理 lookaround 正则改写。**已核实实际数量**：`anime_naming.py` 有 29 处正则、`title_match.py` 有 45 处；`title_match.py` 有 5 行含 lookaround（`(?=` 2、`(?!` 3、`(?<` 3，按出现次数计 8）。全 `backend/app` 范围 lookaround 共 15 处，分布在 `title_match.py`、`subtitles.py`、`tmdb.py`（后两者归 B7 / B4）。改写方案若无法等价，需立 CCR 或新增 ADR（ADR-004 已禁止 `fancy-regex`）。
+  - 文档差异提示：`07-workstreams.md` B1 行写的是“10 处 lookaround”，与实测的 5 行 / 8 次 / 全库 15 处不一致。以实测为准，A0 未擅自改 07（属规划文档，改动应走 CCR 或由总协调确认）。B1 agent 应在 spec 中记录这个差异。
 - B6 需对 `03-contracts.md` §4.2 末尾的悬案给出结论：收藏 / 已看状态存在 `tags`（`favorite` / `watched`）还是 `user_data`（`is_favorite` / `played`）。**这个结论会决定 `favorite` / `played` 写入命令归 catalog 还是 user-state，E1 / E2 在它出来前不得开工相关写入**
 - B7 需对 F-13（字体上传保存为临时文件名）给出建议，对应 DIFF-016 目前为“待批准”
 - B9 需覆盖 `backend/tests/test_docker_update_safety.py` 的全部用例（该文件已在基线提交中入库）
@@ -50,6 +51,6 @@ OK
 - 注意：B 车道全部卡都是只读，彼此不冲突，但**同一模块的规格探索者与实现者不能是同一个 agent**（06 §1）。派发 E 卡时要避开对应的 B 卡 agent。
 
 ## 下一步
-- 派发 B1、B6、B11（第一批）。这三张卡分别喂给 E3、D2/E1、F1，是 W0 里最关键的三条规格。
+- 用户开启 B1、B6、B11 三个会话（提示词已由总协调给出，worktree 已就绪）。这三张卡分别喂给 E3、D2/E1、F1，是 W0 里最关键的三条规格。
 - B11 完成后 F1 才能开工；B6 完成后 D2 与 E1 才能开工。
 - B2 需要等 A4 的夹具清单，建议第 2 批派发。
