@@ -5,6 +5,7 @@ import hashlib
 import asyncio
 from pathlib import Path
 from datetime import datetime
+from typing import NamedTuple
 from .config import settings
 from .anime_naming import parse_anime_filename
 from .scrapers.base import ScrapeCandidate, ScrapeResult, ScrapeStaff
@@ -808,20 +809,100 @@ def request_cancel_scan(media_root: str):
     _cancel_scans.add(media_root)
 
 
-async def cleanup_deleted_files(media_root: str) -> int:
+CLEANUP_RATIO_GUARD_MIN_ROWS = 20
+CLEANUP_MAX_REMOVAL_RATIO = 0.5
+
+
+class CleanupResult(NamedTuple):
+    removed: int
+    skipped_reason: str | None = None
+
+
+def _probe_media_root(media_root: str) -> str | None:
+    """Return a reason string when the root is not usable, else None."""
+    try:
+        base = Path(media_root)
+        if not base.exists():
+            return "media root is missing (mount unavailable?)"
+        if not base.is_dir():
+            return "media root is not a directory"
+    except OSError as exc:
+        return f"media root is unreadable ({exc})"
+    return None
+
+
+def _missing_movie_ids(rows) -> list[int]:
+    missing = []
+    for row in rows:
+        try:
+            if not Path(row["path"]).exists():
+                missing.append(row["id"])
+        except OSError:
+            # An unreadable path is not proof of deletion — keep the record.
+            continue
+    return missing
+
+
+async def cleanup_deleted_files(media_root: str, *, scanned_count: int | None = None) -> CleanupResult:
+    """Remove DB rows whose files are gone — but never when the media root
+    itself looks unavailable.
+
+    An unmounted bind mount / offline NAS makes every path under a media root
+    disappear at once. Deleting those rows is unrecoverable in practice: the
+    next scan mints new AUTOINCREMENT ids, so `user_data` (watch progress,
+    favorites, watched flags) is permanently orphaned. Stale rows, by contrast,
+    are harmless and disappear on the next scan once the mount is back, or can
+    be removed per item / per folder from the UI.
+
+    So cleanup is skipped when there is positive evidence of unavailability:
+    the root is missing, the root is empty while the DB still has rows, or an
+    implausibly large share of the library vanished at once.
+    """
     from .database import get_db
     from .config import logger
+
     db = await get_db()
     cur = await db.execute("SELECT id, path FROM movies WHERE media_root=?", (media_root,))
-    removed = 0
-    for row in await cur.fetchall():
-        if not Path(row["path"]).exists():
-            await db.execute("DELETE FROM movies WHERE id=?", (row["id"],))
-            removed += 1
-    if removed:
-        await db.commit()
-        logger.info(f"Scan cleanup: removed {removed} deleted files from {media_root}")
-    return removed
+    rows = await cur.fetchall()
+    if not rows:
+        return CleanupResult(0)
+
+    availability = await asyncio.to_thread(_probe_media_root, media_root)
+    if availability is not None:
+        logger.warning(
+            f"Scan cleanup skipped for {media_root}: {availability}. "
+            f"{len(rows)} existing records were preserved — verify the mount, then rescan."
+        )
+        return CleanupResult(0, availability)
+
+    if not scanned_count:
+        reason = "media root is reachable but no media files were found while the database still has records"
+        logger.warning(
+            f"Scan cleanup skipped for {media_root}: {reason}. "
+            f"{len(rows)} existing records were preserved — verify the mount, then rescan."
+        )
+        return CleanupResult(0, reason)
+
+    missing_ids = await asyncio.to_thread(_missing_movie_ids, rows)
+    if not missing_ids:
+        return CleanupResult(0)
+
+    if len(rows) >= CLEANUP_RATIO_GUARD_MIN_ROWS and len(missing_ids) / len(rows) > CLEANUP_MAX_REMOVAL_RATIO:
+        reason = (
+            f"{len(missing_ids)} of {len(rows)} files disappeared at once "
+            f"(over {int(CLEANUP_MAX_REMOVAL_RATIO * 100)}%), which usually means a mount is partially unavailable"
+        )
+        logger.warning(
+            f"Scan cleanup skipped for {media_root}: {reason}. "
+            "Existing records were preserved — verify the mount, then rescan."
+        )
+        return CleanupResult(0, reason)
+
+    for movie_id in missing_ids:
+        await db.execute("DELETE FROM movies WHERE id=?", (movie_id,))
+    await db.commit()
+    logger.info(f"Scan cleanup: removed {len(missing_ids)} deleted files from {media_root}")
+    return CleanupResult(len(missing_ids))
 
 
 async def run_scan_for_root(media_root: str, trigger: str = "manual", *, bypass_cache: bool | None = None) -> dict:
@@ -841,6 +922,7 @@ async def run_scan_for_root(media_root: str, trigger: str = "manual", *, bypass_
 
     total_results = 0
     removed_total = 0
+    cleanup_skipped: str | None = None
     runs = 0
     async with lock:
         while True:
@@ -866,7 +948,10 @@ async def run_scan_for_root(media_root: str, trigger: str = "manual", *, bypass_
                 async with _sqlite_write_semaphore:
                     await upsert_movie(item)
             async with _sqlite_write_semaphore:
-                removed_total += await cleanup_deleted_files(media_root)
+                cleanup = await cleanup_deleted_files(media_root, scanned_count=len(results))
+            removed_total += cleanup.removed
+            if cleanup.skipped_reason:
+                cleanup_skipped = cleanup.skipped_reason
             total_results += len(results)
             _set_scan_progress(media_root, status="scraping", done=0, total=0, trigger=trigger)
             await scrape_for_library(media_root)
@@ -890,6 +975,7 @@ async def run_scan_for_root(media_root: str, trigger: str = "manual", *, bypass_
         "runs": runs,
         "total": total_results,
         "removed": removed_total,
+        "cleanup_skipped": cleanup_skipped,
     }
 
 

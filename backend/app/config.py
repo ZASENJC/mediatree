@@ -1,4 +1,4 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 import base64
 import json
@@ -11,6 +11,8 @@ log_file = None
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("mediatree")
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 _INTERNAL_SCRAPER_POLICY_DEFAULTS = {
     "javdb_cache_hours": 24,
@@ -37,6 +39,17 @@ def setup_file_logging(data_dir: str):
 
 
 class Settings(BaseSettings):
+    # Load the repo-root .env first, then a .env in the current working
+    # directory (later files win) so both `uvicorn` from the repo root and
+    # `cd backend && uvicorn` pick up the documented .env. `extra="ignore"` is
+    # required because .env.example also carries non-Settings keys such as
+    # PUID/PGID, which pydantic-settings would otherwise reject.
+    model_config = SettingsConfigDict(
+        env_file=(str(_REPO_ROOT / ".env"), ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
     media_root: str = "/media"
     data_dir: str = str(Path(__file__).parent.parent.parent / "data")
     enable_builtin_scraper_plugins: bool = True
@@ -177,8 +190,6 @@ class Settings(BaseSettings):
                 json.dump(data, f, indent=2)
         except Exception:
             logger.exception("Failed to save config")
-        env_file = ".env"
-        env_file_encoding = "utf-8"
 
 
 _SAFE_IMAGE_HOSTS = {

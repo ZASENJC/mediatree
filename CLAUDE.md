@@ -36,11 +36,15 @@ cd backend && pip install -r requirements.txt -c constraints.txt
 cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 80
 
 # Run a single test
-PYTHONPATH=backend python -m unittest backend.tests.test_anime_naming
+PYTHONPATH=backend python3.11 -m unittest backend.tests.test_anime_naming
 
 # Run all backend tests
-cd backend && PYTHONPATH=. python -m unittest discover -s tests -p 'test_*.py'
+cd backend && PYTHONPATH=. python3.11 -m unittest discover -s tests -p 'test_*.py'
 ```
+
+The interpreter must be 3.10 or newer. CI pins 3.12; locally use `python3.11`
+explicitly, because the macOS system `python3` is 3.9 and fails to import
+`config.py` on the `str | None` annotation in `canonical_media_root`.
 
 ### Frontend (React 18 + TypeScript 5 + Vite)
 
@@ -51,12 +55,19 @@ cd frontend && npm install
 # Dev server (hot reload, proxies /api to localhost:80)
 cd frontend && npm run dev
 
-# Production build
+# Production build (tsc -b, then vite build)
 cd frontend && npm run build
+
+# Frontend tests (source-text assertions over theme + page markup)
+cd frontend && npm run theme:test
 
 # Android native app (requires Capacitor + Android SDK)
 cd frontend && npm run android:build
 ```
+
+`npm run theme:test` is not wired into `.github/workflows/ci.yml` (CI runs the
+backend unittest suite and `compileall` only), so run it locally before pushing
+frontend changes.
 
 ### Docker
 
@@ -89,16 +100,26 @@ Copy `.env.example` to `.env` and configure:
 In production, the backend serves the built frontend at `/`. In development, run the backend on port 80 (`uvicorn --port 80`) and the Vite dev server on port 5173 — Vite proxies `/api/*` to `localhost:80` (configured in `vite.config.ts`).
 
 ### All backend logic lives in `backend/app/`
-- `main.py` — FastAPI app, all 80+ route handlers, AuthMiddleware, lifespan hooks. This is a single large file (~1700 lines). No separate router modules. Middleware stack: `CORSMiddleware` (all origins), `AuthMiddleware` (Basic/Bearer signed sessions for `/api/*`), `SPAFallbackMiddleware` (serves `index.html` for SPA routing).
-- `scanner.py` — Core scanning and scraping engine (~1800 lines): `scan_media()` walks filesystem, `scrape_for_library()` runs the fallback chain, per-library lock prevents duplicate concurrent scans.
+- `main.py` — FastAPI app construction, lifespan hooks, static mounts, and the 64 route handlers that have not yet been extracted (~1150 lines). Six routers are registered on top of it: `app.include_router()` for `routers/{auth,backup,media,scrapers,subtitles,update}.py`. Middleware is added in this order — `AuthMiddleware`, then `CORSMiddleware` (all origins), then `SPAFallbackMiddleware` (only when `INDEX_HTML` loaded); because Starlette wraps later-added middleware on the outside, the effective request order is SPA fallback → CORS → Auth. `SPAFallbackMiddleware` must stay outermost: it rewrites Auth's 401 into `INDEX_HTML` so a browser hitting a deep link lands on the SPA login screen instead of a raw 401.
+- `security.py` — `AuthMiddleware` plus the whole request-authorization surface: the public path allowlist, `has_app_auth()`, `has_media_access()`, `require_media_access()`, and HMAC signing/verification for auth-session and media tokens. Route-level auth belongs here, not in `main.py`.
+- `auth.py` — credential storage and verification: `auth_secret()` (token signing material), `verify_auth_credentials()` with transparent hash upgrade, `store_auth_credentials()`, `valid_new_auth_credentials()` (username required, password ≥ 8 chars).
+- `routers/auth.py` — `/api/auth/login`, `/api/auth/setup`, `/api/auth/status`, `/api/media-token`.
+- `routers/update.py` — `/api/version` and all `/api/update/*` endpoints.
+- `routers/backup.py` — `GET /api/backup`, `POST /api/restore`, `POST /api/restore/upload`.
+- `routers/media.py` — streaming, media info, covers, cached covers, episode stills, thumbnails.
+- `routers/subtitles.py` — subtitle tracks/content/files, external `.m3u` playlists, subtitle font upload and delivery.
+- `routers/scrapers.py` — scraper listing and scraper-plugin install/enable/disable/delete.
+- `scanner.py` — Core scanning and scraping engine (~1770 lines): `scan_media()` walks filesystem, `scrape_for_library()` runs the fallback chain, per-library lock prevents duplicate concurrent scans, `cleanup_deleted_files()` prunes vanished files behind mount-safety guards.
 - `auto_scrape.py` — Automatic scrape scheduling and watcher path policy. Coalesces affected media roots, filters relevant file/folder changes, and centralizes container-safe watcher polling defaults.
-- `database.py` — All SQLite CRUD (~1150 lines): `init_db()` with schema migrations, movie/folder/tag/category ops, and Web playback progress in `user_data`.
-- `config.py` — `pydantic-settings` + JSON config persistence. `Settings` class reads `.env`, then `load_persisted_config()` overlays `data/config.json` except for internal scraper cache/request policy keys. Runtime changes via `/api/config` POST write back to `config.json`.
+- `database.py` — All SQLite CRUD (~1520 lines): connection pool, movie/folder/tag/category ops, password hashing helpers, and Web playback progress in `user_data`. `init_db()` is a thin wrapper that delegates to `db/migrations.py:init_schema()`.
+- `db/migrations.py` — Schema creation and every migration (`init_schema()`); `_is_expected_migration_error()` swallows the "duplicate column" style errors that a re-run ALTER TABLE raises.
+- `services/folders.py` — Filesystem-side folder helpers shared by the scanner: `should_skip_dir()`, `find_cover()` / `find_cover_recursive()`, `find_nfo_file()`, `parse_nfo()`, `extract_year_from_name()`, `build_local_metadata()`, `detect_special_parent_levels()`.
+- `config.py` — `pydantic-settings` + JSON config persistence. `Settings.model_config` declares the dotenv sources (repo-root `.env`, then a `.env` in the working directory — later wins) with `extra="ignore"`, because `.env.example` also ships non-Settings keys such as `PUID`/`PGID`. `load_persisted_config()` then overlays `data/config.json` except for internal scraper cache/request policy keys. Runtime changes via `/api/config` POST write back to `config.json`.
 - `models.py` — Pydantic v2 models: `Movie`, `JavdbCache`, `Category`, `Tag`, `ScanResult`, `FolderNode`.
 - `stream.py` — Video streaming with HTTP Range support (byte-range seeking), ffmpeg transcoding, media info extraction via ffprobe.
 - `covers.py` — Cover image management: download, compress (Pillow, max 500px, JPEG q=80), episode still generation.
 - `title_match.py` — Title matching utilities: code extraction, TMDB ID token parsing, CJK/romaji extraction, season inference, folder clean name generation.
-- `updater.py` — Two-tier self-update system. App-package mode: downloads `mediatree-app-<version>.tar.gz` into `data/releases/`, supports rollback to previous version, and cleans older packages after successful restart. Docker mode: `get_available_versions()` polls DockerHub tags, `perform_update()` pulls target image then restarts via `docker compose up -d`. `fetch_github_release_body()` fetches full GitHub release notes for the CHANGELOG modal.
+- `updater.py` — Two-tier self-update system (~1830 lines). App-package mode: downloads `mediatree-app-<version>.tar.gz` into `data/releases/`, supports rollback to previous version, and cleans older packages after successful restart. Docker mode: `get_available_versions()` polls DockerHub tags, `perform_docker_update()` pulls the target image then rebuilds the container. `fetch_github_release_body()` fetches full GitHub release notes for the CHANGELOG modal.
 
 ### Scraper plugin system
 - `base.py` — `BaseScraper` abstract class with `search() -> ScrapeCandidate` and `get_detail() -> ScrapeResult`. Dataclasses defined here.
@@ -118,16 +139,22 @@ In production, the backend serves the built frontend at `/`. In development, run
 
 ### Database (SQLite via aiosqlite)
 - WAL mode, `busy_timeout=5000ms`
-- Schema migrations live in `database.py:init_db()` — ALTER TABLE statements after initial CREATE
+- Schema creation and migrations live in `db/migrations.py:init_schema()` — ALTER TABLE statements after initial CREATE, with `_is_expected_migration_error()` tolerating re-runs. `database.py:init_db()` only delegates to it
 - No `datetime('now')` defaults (SQLite limitation); timestamps set in application code
 - Single-writer semaphore serializes SQLite writes across concurrent scrapers
+- `user_data` rows are keyed by `item_id = movie.id`, with no foreign key. Movie ids are AUTOINCREMENT and a rescan mints new ones, so deleting a movie row permanently orphans its watch progress, favorite flag and watched flag. Never delete movie rows on weak evidence — see the cleanup guard in the scan flow below
 
 ### Auth system
-- `AuthMiddleware` guards `/api/*` routes using Basic auth or signed Bearer session tokens from `/api/auth/login`
-- Media delivery routes require app auth or a short-lived media token from `/api/media-token`; this covers streams, subtitles, covers, thumbnails, external playlists, and `/api/media/*`
-- Public/limited bypasses remain intentionally narrow: SPA assets, fixed brand assets (`/login-logo.png`, `/site-logo.png`), `/api/auth/login`, `/api/auth/status`, `/api/setup/status`, `/api/health`, `/api/version`, cached covers, font reads, and `/api/update/check`
-- First-run `POST /api/setup/save` is allowed without a session only while no library settings exist
+- `AuthMiddleware` (in `security.py`, not `main.py`) guards every route using Basic auth or signed Bearer session tokens from `/api/auth/login`
+- Media delivery routes require app auth or a short-lived media token from `/api/media-token`; the `MEDIA_ROUTE_PREFIXES` tuple in `security.py` covers streams, subtitles, subtitle files, covers, continue-covers, episode stills, thumbnails, media info, external playlists, and `/api/media/*`
+- Public bypasses are exactly: `/assets*`, the fixed brand assets `/login-logo.png` and `/site-logo.png`, `/api/auth/login`, `/api/auth/setup`, `/api/auth/status`, `/api/health`, `/api/version`, `/api/cached-cover/*`, `/fonts/*`, and GET/HEAD on `/api/subtitle-fonts` and `/api/subtitle-fonts/*`. Nothing else is public — in particular `/api/setup/status`, `/api/setup/save` and `/api/update/check` all require a session
+- First-run order: `GET /api/auth/status` reports `auth_configured: false` → `POST /api/auth/setup` creates the admin account (rejected with 409 once auth is configured) and returns a session token → the token unlocks `GET /api/setup/status` and `POST /api/setup/save`. `App.tsx` only calls `setupStatus()` when a token already exists, so the wizard is always behind auth
+- `has_app_auth()` returns False whenever `settings.auth_configured` is False, so a server with no admin account rejects all non-public routes rather than running open
 - Library-level passwords stored in `library_settings` table, verified via `/api/library-verify`
+
+### Backup / restore (`routers/backup.py`)
+- `GET /api/backup?backup_type=core|full` streams a backup archive; `POST /api/restore` and `POST /api/restore/upload` restore one
+- `Settings.tsx` triggers the download with a plain `<a href={api.backupUrl(...)}>`. A link navigation carries no `Authorization` header, and `/api/backup` is not in the public allowlist, so this currently fails with 401 for session-token logins. Fix it by fetching with the auth header and saving the blob (or by issuing a short-lived signed download token) rather than by widening the allowlist
 
 ### File watcher (`watcher.py`)
 - Uses `watchfiles.awatch()` with 15s debounce on enabled media roots
@@ -141,7 +168,7 @@ In production, the backend serves the built frontend at `/`. In development, run
 - GitHub Actions publishes the app package for every release. DockerHub sync is local-only: run `scripts/push-docker-release.sh` after release validation to refresh `zasenjc/mediatree:latest`; full image releases additionally publish `zasenjc/mediatree:<version>`
 - App-package archives must be built by `scripts/build-app-package.sh`; Docker image pushes use slim defaults unless full CJK or emoji fonts are required and documented for that release.
 - App-package flow: `GET /api/update/check` → `POST /api/update/perform` downloads `mediatree-app-<version>.tar.gz` into `data/releases/` → `mark_update_success_after_restart()` on next startup marks success and cleans older packages → `POST /api/update/rollback` to revert to previous version
-- Docker flow: `docker pull zasenjc/mediatree:<tag>` + `docker compose up -d` restart
+- Docker flow: `docker pull zasenjc/mediatree:<tag>`, then rebuild the container from its captured runtime configuration
 - `GET /api/version` — return the user-visible current version (highest installed version), plus runtime/image details for internal update decisions (public, no auth)
 - `GET /api/update/changelog?version=0.0.00` — fetch full GitHub release body for CHANGELOG modal
 - `GET /api/update/status` — return current app-package update status
@@ -151,17 +178,51 @@ In production, the backend serves the built frontend at `/`. In development, run
 - Docker self-upgrade requires `docker.sock` access and a Docker-CLI-capable image; app-package mode does not require Docker socket access
 - Update comparisons must use the higher of the app-package version and image base version as the effective baseline, so image/package releases do not drift into separate version tracks
 
+#### Full-image rebuild fidelity (`updater.py`)
+A full-image update destroys and recreates the container, so anything
+`_inspect_container_config()` fails to capture is silently lost from the user's
+deployment. The rules below are load-bearing — regressing any of them looks to
+the user like data loss or a permission break after an update.
+
+- `_iter_replayable_mounts()` replays **bind mounts by source path and named volumes by volume name**. Named volumes were previously dropped, which made a user who mounted `/app/data` as a named volume appear to lose every library, cover and watch record. Anonymous volumes are intentionally skipped (no stable name). `/compose.yml` is skipped as a helper artifact.
+- `_build_compose_yaml()` must emit a top-level `volumes:` block declaring each named volume as `external: true`. A compose file that references an undeclared volume is a hard `docker compose up` error.
+- Both rebuild paths replay `Config.User` (PUID/PGID), `GroupAdd`, `SecurityOpt` (`no-new-privileges`), `Init`, `StopTimeout` / `stop_grace_period`, `LogConfig`, `Devices` and `ExtraHosts`, alongside ports, restart policy, network mode, privileged and cap-add.
+- **`_format_command_for_logs()` is for logs only.** It redacts values, so splicing its output into the executed script hands the new container `AUTH_PASS=***`. The executed script is built by `_build_docker_run_script()`, which quotes real values with `shlex.quote`.
+- `_build_docker_run_script()` swaps containers via rename so a failed start is recoverable: `docker rename NAME NAME_mediatree_prev` → `docker run --name NAME` → on success `rm -f` the parked container, on failure `rm -f NAME`, rename the parked container back, and `docker start` it. A `had_prev` flag guards the teardown so `rm -f NAME` can never destroy a live container, and the flag is tested with `if ... fi` rather than `&&` so a successful update still exits 0.
+- The helper container bind-mounts the app data directory (matched by `Mounts[].Destination == str(DATA_DIR)`, via `_helper_log_mount()`) at `HELPER_LOG_MOUNT_TARGET` (`/out`) and writes `data/updates/docker-update.log`. Without it the helper's output goes to `DEVNULL` and a failed update is undiagnosable.
+- Regression coverage lives in `backend/tests/test_docker_update_safety.py`.
+
 ### Atomic scan flow
 ```
 scan_media(root)
   → upsert_movie() for each file (fills local fields: path, code, clean_title, episode_number, display_title, cover_local)
   → mark files under `sp` directory segments as `content_role='special'` with `special_parent_levels`
-  → cleanup_deleted_files() (removes DB entries for missing files)
+  → cleanup_deleted_files(root, scanned_count=...) (removes DB entries for missing files, behind mount-safety guards)
   → scrape_for_library() (network metadata for unscraped non-special movies, using configured scraper + fallback chain)
 ```
 
 - Root-level orphan `sp` folders are skipped; nested `sp` folders are treated as specials for their parent folder.
 - Specials stay out of home/search/favorites/recent/episode lists by default and are loaded through the folder specials API when shown.
+
+#### Cleanup safety guards (`scanner.py:cleanup_deleted_files`)
+An unmounted bind mount or an offline NAS makes every path under a media root
+vanish at once. Deleting those rows is unrecoverable (a rescan mints new
+AUTOINCREMENT ids, orphaning `user_data`), while keeping stale rows is harmless,
+so cleanup skips the whole root rather than risk the library. It returns a
+`CleanupResult(removed, skipped_reason)` NamedTuple, and `run_scan_for_root`
+surfaces `skipped_reason` as `cleanup_skipped` in its result dict.
+
+Guards, in order:
+1. No rows for this root → nothing to do.
+2. `_probe_media_root()` says the root is missing, is not a directory, or is unreadable → skip all deletions.
+3. The root is reachable but the scan found zero media files while the database still holds rows → skip all deletions (a mount that resolves to an empty directory).
+4. At least `CLEANUP_RATIO_GUARD_MIN_ROWS` (20) rows and more than `CLEANUP_MAX_REMOVAL_RATIO` (50%) of them disappeared at once → skip all deletions.
+5. Otherwise delete each missing row.
+
+Every skip logs an actionable WARNING telling the user records were preserved and
+to verify the mount before rescanning. Genuine single-file deletions still clean
+up normally. The user's escape hatches for real staleness are the per-movie
+delete, the folder delete, and `/api/library/clear`.
 
 ### Fallback chain (in `scanner.py`)
 - `javdatabase` scraper: independent (only searches by JAV code, no fallback)
@@ -185,21 +246,23 @@ scan_media(root)
 - Folder headers prefer TMDB Chinese title logos, then English logos, and finally text. Folder episode cards prefer episode stills before shared landscape artwork; shared artwork must keep one cacheable URL and the responsive cards must retain a 16:9 intrinsic size.
 
 ### Frontend key patterns
-- API client in `api.ts`: single `request()` function with 120s TTL cache, auth token management, all typed methods. Supports `VITE_API_BASE_URL` env override for Capacitor native app.
+- `api.ts` is a re-export barrel only. The real client lives in `src/api/`: `client.ts` (single `request()` with 120s TTL cache + `clearCache`), `endpoints.ts` (all typed API methods, exported as `api`), `session.ts` (token, active library, server URL, `isNativeApp`), `mediaUrls.ts` (media-token acquisition, `resolveApiUrl` / `resolveMediaUrl`), `types.ts` (shared response types). Supports `VITE_API_BASE_URL` env override for the Capacitor native app. Import from `../api` — do not reach into `api/endpoints` directly from pages.
 - `cache.ts`: `clearCache()` called after mutations (rescrape, delete, edit)
 - `store.ts`: excluded folders and UI preferences (e.g. `hideHomeTitleText`, `ambientMode`, `showSourceName`) persisted in localStorage
 - `scroll.ts`: scroll position save/restore in sessionStorage
 - `theater.tsx`: theater/cinema mode state management for immersive playback
 - `toast.ts`: toast notification system for transient messages
 - `taskProgress.ts`: task progress tracking for scrape/scan operations
-- All pages are in `src/pages/`, components in `src/components/`, utilities in `src/utils/`
-- `src/pages/`: `Home.tsx` (media grid), `Folder.tsx` (folder tree), `Browse.tsx` (seasonal tabs), `Detail.tsx`, `Favorites.tsx`, `Settings.tsx`, `Login.tsx`, `SetupWizard.tsx`
-- `src/components/`: `MovieCard.tsx`, `VideoPlayer.tsx`, `EditModal.tsx`, `ManualScrapeModal.tsx`, `CoverPickerModal.tsx`, `JavdbPanel.tsx`, `MovieInfoPanel.tsx`, `LibraryModal.tsx`, `PasswordModal.tsx`, `ContextMenu.tsx`, `Lightbox.tsx` (image lightbox with gesture navigation), `ScanToast.tsx`, `SortDropdown.tsx`, `WatchedBadge.tsx`, `ErrorBoundary.tsx`, `VRVideoLayer.tsx` (VR/360° video via Three.js)
-- `src/utils/`: `polling.ts`, `vttParser.ts` (WebVTT subtitle parser)
-- `src/hooks/`: `useSearch.ts`
-- `src/constants/`: `sortOptions.ts`
-- `App.tsx`: root component with glassmorphism nav bar, route definitions (`/`, `/folder`, `/browse`, `/detail/:id`, `/favorites`, `/settings`, `/login`, `/setup`), search overlay (desktop dropdown + mobile standalone bar), library modal. Modal/overlay backdrops generally use `bg-black/40 backdrop-blur-2xl z-[60]` to sit above sticky header (`z-50`); the Settings drawer is the exception and keeps a transparent click-capture backdrop so liquid glass applies only to the drawer panel.
+- `theme.ts`: the theme-package system — `ThemePackage` schema, `BUILTIN_THEMES`, custom-theme import/export with `sanitizeCustomCss()` (128 KiB file cap, 60 KiB CSS cap, scoped to `:root[data-mediatree-theme]`), localStorage persistence, and `applyTheme()` / `initializeTheme()`. `main.tsx` calls `initializeTheme()` at boot; `pages/settings/Settings.tsx` is the UI.
+- `movieTitle.ts`, `scrapers.ts`: shared title formatting and scraper display metadata
+- Each page is a directory under `src/pages/` with an `index.ts` re-export: `home/Home.tsx` (media grid), `folder/FolderPage.tsx` + `folder/folderTitle.tsx` (folder tree), `browse/Browse.tsx` (seasonal tabs), `detail/Detail.tsx`, `favorites/Favorites.tsx`, `settings/Settings.tsx`, `login/Login.tsx`, `setup/SetupWizard.tsx`
+- `src/components/` (live): `MovieCard.tsx` + `movieCardCover.ts`, `VideoPlayer.tsx`, `EditModal.tsx`, `CoverPickerModal.tsx`, `ContextMenu.tsx`, `Lightbox.tsx` (image lightbox with gesture navigation), `SortDropdown.tsx`, `WatchedBadge.tsx`, `VRVideoLayer.tsx` (VR/360° video via Three.js), `artplayerPluginAss.ts`
+- `src/player/`: player-side concerns split out of `VideoPlayer.tsx` — `EpisodeMenu.tsx`, `gesture.ts`, `subtitles.ts`, `useAmbientColor.ts`, `usePlaybackTitle.ts`
+- `src/hooks/`: `useMediaGridMotion.ts`
+- **Dead files — do not treat as live architecture, and do not extend them.** `components/ScanToast.tsx` and `components/LibraryModal.tsx` were inlined into `App.tsx` (which defines its own local `ScanToast` and `LibraryModal`); `components/PasswordModal.tsx`, `components/ErrorBoundary.tsx`, `components/JavdbPanel.tsx`, `components/ManualScrapeModal.tsx`, `components/MovieInfoPanel.tsx`, `hooks/useSearch.ts`, `utils/polling.ts`, `utils/vttParser.ts` and `constants/sortOptions.ts` (Home.tsx defines `sortOptions` inline) have no importers at all. Delete them in a dedicated cleanup change rather than editing them by mistake.
+- `App.tsx`: root component with glassmorphism nav bar, route definitions (`/`, `/folder`, `/browse`, `/detail/:id`, `/favorites`, `/settings`, `/login`, `/setup`), search overlay (desktop dropdown + mobile standalone bar), library modal, scan toast. Modal/overlay backdrops generally use `bg-black/40 backdrop-blur-2xl z-[60]` to sit above sticky header (`z-50`); the Settings drawer is the exception and keeps a transparent click-capture backdrop so liquid glass applies only to the drawer panel.
 - `ContextMenu.tsx`: singleton right-click menu with glassmorphism inline styles (backdrop blur, rounded-2xl, semi-transparent background)
+- `theme.test.ts` asserts against **source text** (regex over `.tsx` files), so renaming a component, moving a page, or reformatting matched JSX breaks tests without any behavior change. Run `npm run theme:test` after frontend edits.
 
 ### UI Design System (Glassmorphism + Apple style)
 - `tailwind.config.js` defines custom color palettes: `apple-*` (blue/purple/pink/mint/yellow), `glass-*` (surface/elevated/border/muted), `dark-*` (retained for legacy), plus custom shadows (`glass`, `glow`, `card`) and `aurora` background.
@@ -222,15 +285,23 @@ scan_media(root)
 - `npm run android:sync` — build frontend + `cap sync android`
 - `npm run android:build` — sync + `sh scripts/build-android.sh`
 - `npm run android:open` — `cap open android`
-- Native app uses `VITE_API_BASE_URL` env to point to backend server (see `api.ts`)
+- Native app uses `VITE_API_BASE_URL` env to point to backend server (read in `src/api/session.ts`)
 
 ### Where to modify for common tasks
-- Style changes: `index.css` (`@layer components` for global glass-* / apple-focus classes) + `tailwind.config.js` (color palette, shadows, backgrounds) + `pages/*.tsx` / `components/*.tsx` (use predefined component classes)
+- Style changes: `index.css` (`@layer components` for global glass-* / apple-focus classes) + `tailwind.config.js` (color palette, shadows, backgrounds) + `src/pages/<page>/*.tsx` / `src/components/*.tsx` (use predefined component classes). Theme-package tokens live in `src/theme.ts`, not in Tailwind config
 - Glass component class reference: `glass-panel` (large container), `glass-card` (card), `glass-button` (default button), `glass-button-primary` (primary button), `glass-input` (input field), `glass-popover` (popover), `glass-modal` (dialog), `glass-chip` (tag), `apple-focus` (hover animation)
-- New API: `main.py` (route) + `database.py` (CRUD) + `api.ts` (frontend client)
+- New API: the matching `backend/app/routers/*.py` if one owns that area (auth / update / backup / media / subtitles / scrapers), otherwise `main.py` + `backend/app/database.py` (CRUD) + `frontend/src/api/endpoints.ts` (client method) + `frontend/src/api/types.ts` (response type). Route-level auth checks belong in `security.py` helpers (`has_app_auth` / `require_media_access`), not hand-rolled per route
 - New built-in scraper: create the reusable class under `backend/app/scrapers/`, then add `plugin.json` and `plugin.py` under `backend/app/builtin_plugins/scrapers/<name>/`
-- Scan logic: `scanner.py` `scan_media()` / `scrape_for_library()`
+- Scan logic: `scanner.py` `scan_media()` / `scrape_for_library()`. Anything that deletes movie rows must go through `cleanup_deleted_files()`'s guards
 - Cover handling: `scanner.py:_apply_scraped_data()` + `database.py:_normalize_cover_path()`
-- Player/subtitles: `VideoPlayer.tsx` + `artplayerPluginAss.ts`; playback pages update `document.title` with `▶` / `⏸` plus the current title until the user leaves the page
+- Player/subtitles: `components/VideoPlayer.tsx` + `components/artplayerPluginAss.ts` + `src/player/*`; playback pages update `document.title` with `▶` / `⏸` plus the current title until the user leaves the page
 - File watching: `watcher.py`
-- Update / self-upgrade: `updater.py` + `main.py` (`/api/update/*` routes) + `Settings.tsx` (update panel). App-package mode (default) does not require Docker socket; Docker image mode requires `docker.sock` mount.
+- Update / self-upgrade: `updater.py` + `routers/update.py` (`/api/update/*` routes) + `pages/settings/Settings.tsx` (update panel). App-package mode (default) does not require Docker socket; Docker image mode requires `docker.sock` mount. Changing the `docker run` rebuild path means updating `backend/tests/test_docker_update_safety.py` too
+
+## Rust Refactor (In Progress)
+
+- A modular, hot-swappable Rust rewrite of the backend and an app-shell + feature-package restructure of the frontend are planned. The single source of truth is `docs/rust-refactor/README.md`; read it (and the documents it lists for your role) before touching anything under `rust/`, `contracts/`, `fixtures/`, `tools/golden/`, or the frontend workspace restructure.
+- Decisions in `docs/rust-refactor/00-decisions.md` are binding: big-bang cutover after shadow comparison (no Python and Rust writing production data at the same time); known Python defects are fixed in Rust and registered in `docs/rust-refactor/09-diff-registry.md`, not patched in Python.
+- `backend/app/**` is frozen during the refactor. Only security or data-corruption fixes are allowed, each one logged in `docs/rust-refactor/python-drift.md` so specs and golden data get regenerated.
+- Multi-agent rules (roles, path ownership, red lines, branches `rust-refactor` / `rr/<lane>-<card>-<topic>`, definition of done, prompt templates) live in `docs/rust-refactor/06-collaboration.md`; task cards live in `docs/rust-refactor/07-workstreams.md`.
+- Until cutover, everything above keeps describing the live Python backend.

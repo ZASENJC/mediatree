@@ -1,4 +1,4 @@
-# ECC for Codex CLI
+# Codex Project Instructions
 
 This supplements `CLAUDE.md` with Codex-specific guidance for this repository.
 
@@ -22,14 +22,9 @@ This supplements `CLAUDE.md` with Codex-specific guidance for this repository.
 - Before every code change, read the current project guidance (`AGENTS.md`, `CLAUDE.md`, and any task-relevant docs) so implementation stays aligned with product constraints, release policy, and local conventions.
 - When a change is committed, keep the normative docs updated in the same commit whenever the change affects product behavior, architecture, workflows, release/update policy, or future agent instructions.
 
-## Model Recommendations
+## Global Codex Configuration
 
-| Task Type | Recommended Model |
-|-----------|------------------|
-| Routine coding, tests, formatting | GPT 5.5 |
-| Complex features, architecture | GPT 5.5 |
-| Debugging, refactoring | GPT 5.5 |
-| Security review | GPT 5.5 |
+Follow the global Codex instructions in `~/.codex/AGENTS.md`, runtime settings in `~/.codex/config.toml`, and roles in `~/.codex/agents/`. Model selection, reasoning effort, delegation, fallback, and MCP configuration are inherited from those global settings; do not maintain project-local overrides.
 
 ## Skills Discovery
 
@@ -65,38 +60,9 @@ Installed skills:
 
 `claude-api` was listed in the upstream ECC inventory but is not present in the local user-level ECC install used to initialize this repo. A placeholder is kept at `.agents/skills/claude-api/` so future installs can fill it without ambiguity.
 
-## MCP Servers
-
-Treat project-local `.codex/config.toml` as the Codex baseline for this repo. The baseline enables multi-agent support and declares the standard ECC MCP server entries used by this project:
-
-- GitHub
-- Context7
-- Exa
-- Memory
-- Playwright
-- Sequential Thinking
-- Supabase
-
-The canonical Context7 section name is `[mcp_servers.context7]`. The launcher package remains `@upstash/context7-mcp`; only the TOML section name is normalized for consistency with `codex mcp list` and the ECC reference config.
+## External Action Boundaries
 
 Keep networked tools read-only by default. Search, inspect, and draft freely within the requested scope, but require explicit user approval before posting, publishing, pushing, merging, opening paid jobs, dispatching remote agents, changing third-party resources, or modifying credentials.
-
-## Multi-Agent Support
-
-Codex multi-agent workflows are enabled in `.codex/config.toml`:
-
-```toml
-[features]
-multi_agent = true
-```
-
-Project-local roles live under `.codex/agents/`:
-
-- `.codex/agents/explorer.toml` - read-only evidence gathering
-- `.codex/agents/reviewer.toml` - correctness/security review
-- `.codex/agents/docs-researcher.toml` - API and release-note verification
-
-Use agents for bounded parallel review or exploration. Keep implementation ownership clear when delegating edits, and do not let agents revert user-owned changes.
 
 ## Commands
 
@@ -165,3 +131,11 @@ Codex does not provide Claude Code hooks in this repo, so enforce security throu
 - Every release must refresh DockerHub `zasenjc/mediatree:latest` so new Docker installs start from the newest application baseline. Do this from a local build/push with `scripts/push-docker-release.sh`, not GitHub Actions. App-package releases publish only `latest`; full Docker image releases publish both `zasenjc/mediatree:<version>` and `latest`.
 - Keep GitHub Release notes user-facing: write concise functional changes and upgrade guidance for users there, and put implementation details, configuration changes, test notes, and maintainer bookkeeping in `CHANGELOG.md` / `CHANGELOG_zh-CN.md`.
 - When the chosen path is full Docker image update, keep Settings/release messaging aligned so users are guided to host-side `docker compose pull && docker compose up -d` when in-container image replacement is unavailable.
+
+## Rust Refactor (In Progress)
+
+- A modular, hot-swappable Rust rewrite of the backend and an app-shell + feature-package restructure of the frontend are planned. The single source of truth is `docs/rust-refactor/README.md`; read it (and the documents it lists for your role) before touching anything under `rust/`, `contracts/`, `fixtures/`, `tools/golden/`, or the frontend workspace restructure.
+- Decisions in `docs/rust-refactor/00-decisions.md` are binding: big-bang cutover after shadow comparison (no Python and Rust writing production data at the same time); known Python defects are fixed in Rust and registered in `docs/rust-refactor/09-diff-registry.md`, not patched in Python.
+- `backend/app/**` is frozen during the refactor. Only security or data-corruption fixes are allowed, each one logged in `docs/rust-refactor/python-drift.md` so specs and golden data get regenerated.
+- Multi-agent rules (roles, path ownership, red lines, branches `rust-refactor` / `rr/<lane>-<card>-<topic>`, definition of done, prompt templates) live in `docs/rust-refactor/06-collaboration.md`; task cards live in `docs/rust-refactor/07-workstreams.md`.
+- Until cutover, the rest of this file keeps describing the live Python backend.

@@ -47,6 +47,18 @@ RELEASES_DIR = DATA_DIR / "releases"
 UPDATES_DIR = DATA_DIR / "updates"
 UPDATE_STATUS_FILE = UPDATES_DIR / "status.json"
 
+# Where the update helper container sees the app data directory, and the
+# suffix used to park the outgoing container so a failed swap can be undone.
+HELPER_LOG_MOUNT_TARGET = "/out"
+_PREV_CONTAINER_SUFFIX = "_mediatree_prev"
+
+# How long the swap script watches the new container before it destroys the
+# parked rollback container. `docker run -d` exits 0 as soon as the container is
+# *created and started*, which says nothing about whether it survives — a bad
+# image, a missing volume or a config error kills it seconds later, and the
+# rollback container was already gone by then.
+_CONTAINER_SETTLE_SECONDS = 15
+
 # Shell metacharacters to reject in version strings
 _FORBIDDEN_CHARS = set(";&|$`\\\n\r")
 _APP_PACKAGE_DIR_RE = re.compile(r"^v?\d+(?:\.\d+){1,3}(?:[-_][A-Za-z0-9][A-Za-z0-9._-]*)?$")
@@ -98,6 +110,27 @@ def _redact_arg(arg: str) -> str:
 
 def _format_command_for_logs(cmd: list[str]) -> str:
     return " ".join(shlex.quote(_redact_arg(part)) for part in cmd)
+
+
+def _format_helper_command_for_logs(cmd: list[str]) -> str:
+    """Format a `docker run ... sh -c <script>` helper command for logs.
+
+    The swap script carries *real* env values by design (see
+    `_build_docker_run_script`), so it must never reach a log. Neither
+    redaction layer can clean it: `_redact_arg` splits the whole script on its
+    first `=` (`had_prev=0`), decides that key is not sensitive and returns the
+    blob verbatim, and `_redact_text`'s value pattern stops at the first space,
+    comma, semicolon or quote — so `AUTH_PASS=Cor rect;horse` was persisted to
+    data/updates/status.json as `AUTH_PASS=*** rect;horse`. A value that starts
+    with one of those delimiters does not match at all and is kept in full.
+
+    Replace the script argument with a placeholder; the redacted `docker run`
+    command is logged separately and is safe because each `-e KEY=VALUE` is its
+    own argv element there.
+    """
+    if len(cmd) >= 2 and cmd[-2] == "-c":
+        cmd = cmd[:-1] + ["<helper script>"]
+    return _format_command_for_logs(cmd)
 
 
 def _redact_logs(logs: list[str]) -> list[str]:
@@ -686,25 +719,68 @@ def get_update_status() -> dict:
 
 
 def mark_update_success_after_restart() -> None:
-    """Mark a previously requested restart as completed after app startup."""
+    """Mark a previously requested restart as completed after app startup.
+
+    A full-image update can legitimately come back on the *old* version: the
+    swap script rolls back whenever the new container fails to start or does not
+    survive `_CONTAINER_SETTLE_SECONDS`. Writing "更新已完成" in that case tells
+    the user the exact opposite of what happened and buries the log that
+    explains why, so the target tag is verified before success is claimed.
+
+    Only the docker path can diverge — an app-package restart is by definition
+    running the package that was just installed. The comparison uses the
+    *effective* version (the higher of the app-package overlay and the image
+    base), matching `get_update_status()` and the shared-baseline rule; a bare
+    `get_current_version()` would read a stale overlay and report a false
+    failure after a genuinely successful image swap.
+    """
     try:
         if not UPDATE_STATUS_FILE.exists():
             return
         payload = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8"))
-        if payload.get("status") == "restarting":
-            current_version = get_current_version()
-            _write_update_status(
-                "success",
-                current_version,
-                message="更新已完成。",
-                update_type=payload.get("update_type", ""),
-                logs=payload.get("logs", []),
-            )
-            if payload.get("update_type") == "app-package":
-                try:
-                    _log_app_package_cleanup(_cleanup_old_app_packages(current_version))
-                except Exception as cleanup_error:
-                    logger.warning(f"Failed to clean old app packages: {cleanup_error}")
+        if payload.get("status") != "restarting":
+            return
+
+        update_type = payload.get("update_type", "")
+        target = payload.get("version", "")
+        logs = payload.get("logs", [])
+        reported_version = get_current_version()
+
+        if update_type == "docker-image" and target:
+            effective = get_version_state().get("current_version", reported_version)
+            # (0, 0, 0) means unparseable ("unknown"), e.g. a missing VERSION
+            # file — not evidence of a rollback, so do not fail on it.
+            landed = _normalize_version(effective)
+            if landed != (0, 0, 0) and landed < _normalize_version(target):
+                logger.warning(
+                    f"Docker image update did not take effect: running {effective}, expected {target}"
+                )
+                _write_update_status(
+                    "error",
+                    target,
+                    message=(
+                        f"完整镜像更新未生效，服务仍运行 {effective}。"
+                        "容器已回滚到旧版本，详情见 data/updates/docker-update.log。"
+                    ),
+                    update_type=update_type,
+                    logs=logs,
+                )
+                return
+            reported_version = effective
+
+        _write_update_status(
+            "success",
+            reported_version,
+            message="更新已完成。",
+            update_type=update_type,
+            logs=logs,
+        )
+        if update_type == "app-package":
+            try:
+                # Cleanup keys off the installed package, not the effective version.
+                _log_app_package_cleanup(_cleanup_old_app_packages(get_current_version()))
+            except Exception as cleanup_error:
+                logger.warning(f"Failed to clean old app packages: {cleanup_error}")
     except Exception as e:
         logger.warning(f"Failed to mark update success after restart: {e}")
 
@@ -1164,9 +1240,12 @@ def _get_container_ids() -> list[str]:
 def _inspect_container_config(container_id: str) -> dict | None:
     """Extract container runtime configuration via docker inspect.
 
-    Returns a dict with keys: name, env, port_bindings, restart_policy,
-    binds, mounts, network_mode, privileged, cap_add, labels,
-    is_compose_managed, compose_project, compose_service.
+    Everything captured here has to be replayed when the container is rebuilt
+    on a new image — anything missed is silently lost on a full-image update.
+    That includes named volumes (a data volume disappearing looks exactly like
+    total data loss to the user) and the hardening settings shipped in
+    docker-compose.example.yml: user, security_opt, group_add, init,
+    stop_timeout, log_config, devices, extra_hosts.
     """
     try:
         result = subprocess.run(
@@ -1194,6 +1273,14 @@ def _inspect_container_config(container_id: str) -> dict | None:
             "network_mode": host_config.get("NetworkMode") or "",
             "privileged": host_config.get("Privileged", False),
             "cap_add": host_config.get("CapAdd") or [],
+            "user": config.get("User") or "",
+            "security_opt": host_config.get("SecurityOpt") or [],
+            "group_add": host_config.get("GroupAdd") or [],
+            "init": bool(host_config.get("Init")),
+            "stop_timeout": config.get("StopTimeout") or 0,
+            "log_config": host_config.get("LogConfig") or {},
+            "devices": host_config.get("Devices") or [],
+            "extra_hosts": host_config.get("ExtraHosts") or [],
             "labels": labels,
             "is_compose_managed": bool(compose_project),
             "compose_project": compose_project,
@@ -1201,6 +1288,43 @@ def _inspect_container_config(container_id: str) -> dict | None:
         }
     except Exception:
         return None
+
+
+def _iter_replayable_mounts(config: dict):
+    """Yield (source, destination, mode) for every mount worth replaying.
+
+    Named volumes are yielded by their volume name, which is exactly how both
+    `docker run -v` and compose reference them. Anonymous volumes are skipped:
+    they have no stable name, so recreating one would attach empty storage
+    rather than the old data.
+    """
+    for mount in config.get("mounts", []):
+        mount_type = mount.get("Type")
+        if mount_type == "bind":
+            src = mount.get("Source", "")
+        elif mount_type == "volume":
+            src = mount.get("Name", "")
+        else:
+            continue
+        dst = mount.get("Destination", "")
+        if not src or not dst or dst == "/compose.yml":
+            continue
+        yield src, dst, mount.get("Mode", "")
+
+
+def _mount_spec(src: str, dst: str, mode: str) -> str:
+    spec = f"{src}:{dst}"
+    if mode and mode != "rw":
+        spec += f":{mode}"
+    return spec
+
+
+def _named_volume_names(config: dict) -> list[str]:
+    names = []
+    for mount in config.get("mounts", []):
+        if mount.get("Type") == "volume" and mount.get("Name"):
+            names.append(mount["Name"])
+    return names
 
 
 def _yaml_dq(value: str) -> str:
@@ -1244,22 +1368,10 @@ def _build_compose_yaml(config: dict, version_tag: str) -> str:
                     lines.append(f'      - "{host_port}:{port_num}"')
 
     # Volumes
-    mounts = config.get("mounts", [])
-    vol_lines: list[str] = []
-    for mount in mounts:
-        if mount.get("Type") != "bind":
-            continue
-        src = mount.get("Source", "")
-        dst = mount.get("Destination", "")
-        if not src or not dst:
-            continue
-        if dst == "/compose.yml":
-            continue
-        mode = mount.get("Mode", "")
-        vol_spec = f"{src}:{dst}"
-        if mode and mode != "rw":
-            vol_spec += f":{mode}"
-        vol_lines.append(f'      - "{_yaml_dq(vol_spec)}"')
+    vol_lines = [
+        f'      - "{_yaml_dq(_mount_spec(src, dst, mode))}"'
+        for src, dst, mode in _iter_replayable_mounts(config)
+    ]
 
     if vol_lines:
         lines.append("    volumes:")
@@ -1292,6 +1404,76 @@ def _build_compose_yaml(config: dict, version_tag: str) -> str:
         lines.append("    cap_add:")
         for cap in cap_add:
             lines.append(f"      - {cap}")
+
+    # Runtime identity and hardening — losing these on update would silently
+    # change file ownership (PUID/PGID) or drop no-new-privileges.
+    user = config.get("user", "")
+    if user:
+        lines.append(f'    user: "{_yaml_dq(user)}"')
+
+    group_add = config.get("group_add", [])
+    if group_add:
+        lines.append("    group_add:")
+        for group in group_add:
+            lines.append(f'      - "{_yaml_dq(str(group))}"')
+
+    security_opt = config.get("security_opt", [])
+    if security_opt:
+        lines.append("    security_opt:")
+        for opt in security_opt:
+            lines.append(f'      - "{_yaml_dq(opt)}"')
+
+    if config.get("init"):
+        lines.append("    init: true")
+
+    stop_timeout = config.get("stop_timeout") or 0
+    if stop_timeout:
+        lines.append(f'    stop_grace_period: "{int(stop_timeout)}s"')
+
+    devices = config.get("devices", [])
+    device_lines = []
+    for device in devices:
+        host_path = device.get("PathOnHost", "")
+        container_path = device.get("PathInContainer", "") or host_path
+        if not host_path:
+            continue
+        spec = f"{host_path}:{container_path}"
+        perms = device.get("CgroupPermissions", "")
+        if perms and perms != "rwm":
+            spec += f":{perms}"
+        device_lines.append(f'      - "{_yaml_dq(spec)}"')
+    if device_lines:
+        lines.append("    devices:")
+        lines.extend(device_lines)
+
+    extra_hosts = config.get("extra_hosts", [])
+    if extra_hosts:
+        lines.append("    extra_hosts:")
+        for host in extra_hosts:
+            lines.append(f'      - "{_yaml_dq(host)}"')
+
+    log_config = config.get("log_config", {})
+    log_driver = log_config.get("Type", "")
+    log_opts = log_config.get("Config") or {}
+    if log_driver and log_driver != "json-file" or log_opts:
+        lines.append("    logging:")
+        if log_driver:
+            lines.append(f'      driver: "{_yaml_dq(log_driver)}"')
+        if log_opts:
+            lines.append("      options:")
+            for key, value in log_opts.items():
+                lines.append(f'        {key}: "{_yaml_dq(str(value))}"')
+
+    # Named volumes must be declared at the top level or `docker compose up`
+    # refuses to start. `external: true` reuses the existing volume verbatim
+    # instead of letting compose prefix it with the project name.
+    volume_names = _named_volume_names(config)
+    if volume_names:
+        lines.append("")
+        lines.append("volumes:")
+        for volume_name in volume_names:
+            lines.append(f'  "{_yaml_dq(volume_name)}":')
+            lines.append("    external: true")
 
     return "\n".join(lines) + "\n"
 
@@ -1330,21 +1512,8 @@ def _build_docker_run_cmd(config: dict, version_tag: str) -> list[str]:
                 cmd.extend(["-p", f"{host_port}:{port_num}"])
 
     # Volumes
-    mounts = config.get("mounts", [])
-    for mount in mounts:
-        if mount.get("Type") != "bind":
-            continue
-        src = mount.get("Source", "")
-        dst = mount.get("Destination", "")
-        if not src or not dst:
-            continue
-        if dst == "/compose.yml":
-            continue
-        mode = mount.get("Mode", "")
-        vol_spec = f"{src}:{dst}"
-        if mode and mode != "rw":
-            vol_spec += f":{mode}"
-        cmd.extend(["-v", vol_spec])
+    for src, dst, mode in _iter_replayable_mounts(config):
+        cmd.extend(["-v", _mount_spec(src, dst, mode)])
 
     # Environment variables
     for env in config.get("env", []):
@@ -1365,6 +1534,45 @@ def _build_docker_run_cmd(config: dict, version_tag: str) -> list[str]:
     for cap in config.get("cap_add", []):
         cmd.extend(["--cap-add", cap])
 
+    # Runtime identity and hardening
+    user = config.get("user", "")
+    if user:
+        cmd.extend(["--user", user])
+
+    for group in config.get("group_add", []):
+        cmd.extend(["--group-add", str(group)])
+
+    for opt in config.get("security_opt", []):
+        cmd.extend(["--security-opt", opt])
+
+    if config.get("init"):
+        cmd.append("--init")
+
+    stop_timeout = config.get("stop_timeout") or 0
+    if stop_timeout:
+        cmd.extend(["--stop-timeout", str(int(stop_timeout))])
+
+    for device in config.get("devices", []):
+        host_path = device.get("PathOnHost", "")
+        container_path = device.get("PathInContainer", "") or host_path
+        if not host_path:
+            continue
+        spec = f"{host_path}:{container_path}"
+        perms = device.get("CgroupPermissions", "")
+        if perms and perms != "rwm":
+            spec += f":{perms}"
+        cmd.extend(["--device", spec])
+
+    for host in config.get("extra_hosts", []):
+        cmd.extend(["--add-host", host])
+
+    log_config = config.get("log_config", {})
+    log_driver = log_config.get("Type", "")
+    if log_driver and log_driver != "json-file":
+        cmd.extend(["--log-driver", log_driver])
+    for key, value in (log_config.get("Config") or {}).items():
+        cmd.extend(["--log-opt", f"{key}={value}"])
+
     # Container labels (preserve compose project association for management tools)
     for key, value in config.get("labels", {}).items():
         cmd.extend(["-l", f"{key}={value}"])
@@ -1373,6 +1581,118 @@ def _build_docker_run_cmd(config: dict, version_tag: str) -> list[str]:
     cmd.append(f"zasenjc/mediatree:{version_tag}")
 
     return cmd
+
+
+def _helper_log_mount(config: dict) -> list[str]:
+    """Mount the container's own data directory into the helper container.
+
+    The helper runs detached after this process is killed, so its output has to
+    land somewhere the *new* container can read. Reusing the existing data
+    mount means the log shows up under `data/updates/` with no extra setup, and
+    works whether data lives on a bind mount or a named volume.
+    """
+    for src, dst, _mode in _iter_replayable_mounts(config):
+        if dst.rstrip("/") == str(DATA_DIR).rstrip("/"):
+            return ["-v", f"{src}:{HELPER_LOG_MOUNT_TARGET}"]
+    return []
+
+
+def _log_redirect_snippet() -> str:
+    """Shell that redirects the helper's output to the update log, if possible.
+
+    Written as a probe rather than `exec >>LOG || exec >/dev/null` because
+    `exec` is a POSIX *special built-in*: a redirection failure terminates a
+    non-interactive shell before `||` is ever evaluated. The helper image
+    (`docker:cli`) is Alpine, so its `sh` is BusyBox ash and follows that rule —
+    an unwritable log path aborted the script at this line and the container
+    swap silently never ran. bash does not abort, which is why it looked fine
+    locally.
+
+    `:` is a special built-in too (verified: dash exits 2), so the probe runs in
+    a subshell. Only the subshell dies on failure; the parent reads its exit
+    status, skips the redirection and carries on with output discarded.
+    """
+    log_dir = shlex.quote(f"{HELPER_LOG_MOUNT_TARGET}/updates")
+    log_target = shlex.quote(f"{HELPER_LOG_MOUNT_TARGET}/updates/docker-update.log")
+    return (
+        f"mkdir -p {log_dir} 2>/dev/null; "
+        f"if (exec >>{log_target}) 2>/dev/null; then exec >>{log_target} 2>&1; fi; "
+    )
+
+
+def _build_docker_run_script(config: dict, run_cmd: list[str]) -> str:
+    """Build the helper shell script that swaps the container.
+
+    Three things matter here and all three used to be wrong:
+
+    1. The command must carry the *real* env values. `_format_command_for_logs`
+       redacts them, so splicing its output into the script handed the new
+       container `AUTH_PASS=***` — corrupted credentials, and a password anyone
+       could guess. Quoting for execution is `shlex.quote`, nothing else.
+    2. The old container is renamed rather than deleted, so a failed start can
+       be rolled back. Deleting first meant any failure (bad image, port taken,
+       missing volume) left the service permanently down.
+    3. A zero exit from `docker run -d` is not proof of a working container — it
+       only means the container was created and started. The script therefore
+       watches the new container for `_CONTAINER_SETTLE_SECONDS` and rolls back
+       unless it stays up with no restarts. Destroying the parked container on
+       the strength of `docker run`'s exit code alone threw away the only copy
+       of a working deployment.
+    """
+    container_name = config.get("name", "")
+    name_q = shlex.quote(container_name)
+    prev_q = shlex.quote(f"{container_name}{_PREV_CONTAINER_SUFFIX}")
+    run_cmd_str = " ".join(shlex.quote(part) for part in run_cmd)
+
+    # Kept out of the f-string below so the Go template braces stay readable.
+    running_fmt = "'{{.State.Running}}'"
+    restarts_fmt = "'{{.RestartCount}}'"
+
+    # Shared by both failure paths: `docker run` returned non-zero, and the new
+    # container did not survive the settle window.
+    rollback_body = (
+        f"if [ \"$had_prev\" = 1 ]; then "
+        f"docker rm -f {name_q} >/dev/null 2>&1; "
+        f"docker rename {prev_q} {name_q} && docker start {name_q}; "
+        f"echo 'rollback finished'; "
+        f"else echo 'no rollback container; service is down'; fi"
+    )
+
+    return (
+        f"set -u; "
+        f"{_log_redirect_snippet()}"
+        f"echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; "
+        f"rollback() {{ {rollback_body}; }}; "
+        # Clear any leftover rollback container from a previous attempt.
+        f"docker rm -f {prev_q} >/dev/null 2>&1; "
+        f"had_prev=0; "
+        f"if docker rename {name_q} {prev_q}; then had_prev=1; "
+        f"docker stop {prev_q} >/dev/null 2>&1; "
+        f"else echo 'rename failed; no rollback container available'; fi; "
+        f"if {run_cmd_str}; then "
+        f"echo 'new container created; watching it for {_CONTAINER_SETTLE_SECONDS}s'; "
+        f"alive=0; waited=0; "
+        f"while [ \"$waited\" -lt {_CONTAINER_SETTLE_SECONDS} ]; do "
+        f"sleep 1; waited=$((waited+1)); "
+        f"state=$(docker inspect -f {running_fmt} {name_q} 2>/dev/null); "
+        f"restarts=$(docker inspect -f {restarts_fmt} {name_q} 2>/dev/null); "
+        f"if [ \"$state\" != 'true' ]; then "
+        f"alive=0; echo \"new container stopped after ${{waited}}s (running=$state)\"; break; fi; "
+        f"if [ \"$restarts\" != '0' ]; then "
+        f"alive=0; echo \"new container is restart-looping after ${{waited}}s (restarts=$restarts)\"; break; fi; "
+        f"alive=1; "
+        f"done; "
+        f"if [ \"$alive\" = 1 ]; then "
+        f"echo 'new container stayed up; discarding rollback container'; "
+        f"if [ \"$had_prev\" = 1 ]; then docker rm -f {prev_q} >/dev/null 2>&1; fi; "
+        f"else "
+        f"echo 'new container did not stay up; rolling back'; "
+        f"rollback; fi; "
+        f"else "
+        f"echo 'new container failed to start; rolling back'; "
+        f"rollback; "
+        f"fi"
+    )
 
 
 async def perform_docker_update(version: str) -> dict:
@@ -1512,25 +1832,31 @@ async def perform_docker_update(version: str) -> dict:
             logs.append("Docker helper 镜像已存在。")
 
         # ── Step 3: Execute update ──
+        # The helper writes to data/updates/docker-update.log so a failed swap
+        # is diagnosable — this process is killed the moment the old container
+        # stops, so its own stdout/stderr goes nowhere.
+        log_mount = _helper_log_mount(config)
         if is_compose and compose_project:
             # ── Compose path: reconstruct compose YAML + compose up -d ──
             compose_yaml = _build_compose_yaml(config, version_tag)
             project_q = shlex.quote(compose_project)
-            compose_script = (
+            compose_up = (
                 f"cat > /tmp/c.yml && "
                 f"docker compose -f /tmp/c.yml --project-name {project_q} up -d"
             )
+            compose_script = (_log_redirect_snippet() + compose_up) if log_mount else compose_up
             logger.info(f"Compose update — project={compose_project}")
 
             up_cmd = [
                 "docker", "run", "--rm",
                 "-v", "/var/run/docker.sock:/var/run/docker.sock",
+                *log_mount,
                 "-i",
                 "docker:cli", "sh", "-c", compose_script,
             ]
             logger.info(f"Launching helper container for compose up")
             logs.append("正在通过 docker compose 启动新版本容器。")
-            logs.append("$ " + _format_command_for_logs(up_cmd))
+            logs.append("$ " + _format_helper_command_for_logs(up_cmd))
             _write_update_status(
                 "restarting",
                 version_tag,
@@ -1553,25 +1879,20 @@ async def perform_docker_update(version: str) -> dict:
             except Exception:
                 pass
         else:
-            # ── Docker run path: stop + rm + run ──
+            # ── Docker run path: rename old container, start new, roll back on failure ──
             run_cmd = _build_docker_run_cmd(config, version_tag)
-            run_cmd_str = _format_command_for_logs(run_cmd)
-            name_q = shlex.quote(container_name)
-            script = (
-                f"docker stop {name_q} 2>/dev/null; "
-                f"docker rm -f {name_q} 2>/dev/null; "
-                f"{run_cmd_str}"
-            )
-            logger.info(f"Docker run update — cmd: {run_cmd_str[:200]}...")
+            script = _build_docker_run_script(config, run_cmd)
+            logger.info(f"Docker run update — cmd: {_format_command_for_logs(run_cmd)[:200]}...")
 
             up_cmd = [
                 "docker", "run", "--rm",
                 "-v", "/var/run/docker.sock:/var/run/docker.sock",
+                *log_mount,
                 "docker:cli", "sh", "-c", script,
             ]
             logger.info("Launching helper container for docker run")
             logs.append("正在通过 docker run 启动新版本容器。")
-            logs.append("$ " + _format_command_for_logs(up_cmd))
+            logs.append("$ " + _format_helper_command_for_logs(up_cmd))
             _write_update_status(
                 "restarting",
                 version_tag,
