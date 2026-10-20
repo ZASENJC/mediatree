@@ -286,10 +286,14 @@ export interface FeatureContext {
   media: { resolve(url: string): string; ensureToken(force?: boolean): Promise<string>; downloadUrl(path: string): Promise<string> }
   session: { token(): string; activeLibrary(): string; serverUrl(): string; onChange(cb: () => void): Unsubscribe }
   navigate(to: string, opts?: { replace?: boolean; state?: unknown }): void
+  /** 读取当前路由的导航状态（CCR-001）。功能包不能直接用 useLocation()。 */
+  locationState<T = unknown>(): T | null
+  /** 订阅导航变化，含 state 变化（CCR-001）。 */
+  onNavigate(cb: (info: { pathname: string; search: string; state: unknown }) => void): Unsubscribe
   events: { on<T extends UiEvent>(type: T['type'], cb: (e: T) => void): Unsubscribe; emit(e: UiEvent): void }
   ui: { toast(msg: ToastInput): void; confirm(msg: string): Promise<boolean>; openModal(spec: ModalSpec): ModalHandle; taskProgress: TaskProgressApi }
   theme: { tokens(): ThemeTokens; onChange(cb: () => void): Unsubscribe }
-  storage: ScopedStorage         // localStorage 键自动加前缀 mediatree:<featureId>:
+  storage: ScopedStorage         // 见下方 ScopedStorage，前缀与壳级键共存（CCR-002）
   lifetime: {
     signal: AbortSignal
     setTimeout: typeof setTimeout; setInterval: typeof setInterval
@@ -310,6 +314,28 @@ export interface FeatureModule<S = unknown> {
   dispose(): void | Promise<void>
 }
 export function defineFeature<S>(m: FeatureModule<S>): FeatureModule<S>
+
+// CCR-002：功能包私有作用域与壳级既有键必须并存，二者不能混用。
+export interface ScopedStorage {
+  /** 功能包私有：键自动加 `mediatree:<featureId>:` 前缀。 */
+  get(key: string): string | null
+  set(key: string, value: string): void
+  remove(key: string): void
+  /** 壳级既有键：**不加前缀**，只接受白名单键（见 05-data-compat.md §5）。 */
+  raw: {
+    get(key: ShellStorageKey): string | null
+    set(key: ShellStorageKey, value: string): void
+    remove(key: string): void
+  }
+  /** sessionStorage（用于 scroll_* 族）。 */
+  session: { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void }
+}
+
+export type ShellStorageKey =
+  | 'mediatree_token' | 'mediatree_library' | 'mediatree_server_url'
+  | 'mediatree_media_token' | 'mediatree_active_theme' | 'mediatree_custom_themes'
+  | 'mediatree_excluded' | 'mediatree_ui_prefs' | 'mediatree_vol'
+  | `mediatree_pos_${number}` | `mediatree_vr_${number}`
 ```
 
 规则：
@@ -318,6 +344,9 @@ export function defineFeature<S>(m: FeatureModule<S>): FeatureModule<S>
 - 应用壳为每个功能包挂载点包一层错误边界：加载或渲染失败时，只在该区域显示错误和“重试”按钮。
 - **API 缓存键**：`serverUrl | sha256(token)[:8] | activeLibrary | featureId | contractVersion | url`。相同键的进行中请求会合并（single-flight）。`session.onChange` 触发时整体清空缓存；事件带有失效标签（例如 `movies:<media_root>`）时，按标签清除对应缓存。
 - 播放相关的扩展（`extension-ass`、`extension-vr`）同样遵守上述生命周期规则，并额外导出 `capabilities()`，供播放器功能包按需加载。
+- **存储键的两条硬规则**（CCR-002）：① `ctx.storage.get/set/remove` 一律加 `mediatree:<featureId>:` 前缀，功能包自己的数据只能走这里；② 壳级既有键（`05-data-compat.md` §5 的 12 项）**一个都不改名**，只能通过 `ctx.storage.raw` / `ctx.storage.session` 访问，且 `raw` 对白名单外的键抛错。理由：给 `mediatree_token`、`mediatree_active_theme`、`mediatree_pos_*` 加前缀等于升级后用户被登出、主题与续播进度全部丢失。
+- **导航状态**（CCR-001）：功能包不能直接 `useLocation()`，跨页过渡状态通过 `ctx.navigate({state})` 写入、`ctx.locationState()` / `ctx.onNavigate()` 读取。现有 3 处依赖见 CCR-001 的动机表。
+- **请求取消**：`ctx.api` 的每次请求必须自动绑定 `ctx.lifetime.signal`。注意现状并非如此——`api/client.ts` 虽支持 `AbortSignal`，但全库只有 1 处真的传入（`VideoPlayer.tsx:400-401`），F2 必须真正实现，否则 F6 的卸载检查（04 §6.3 的“进行中的 fetch”）无从判定。
 
 ### 9.1 功能包清单（`/modules/manifest.json`）
 ```json

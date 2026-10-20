@@ -47,17 +47,32 @@
 
 ## 5. 前端本地存储
 
-切换前后键名和值的格式都必须保持不变；新代码只允许**新增**键：
+切换前后键名和值的格式都必须保持不变；新代码只允许**新增**键。
 
-| 键 | 内容 |
-|---|---|
-| `mediatree_token` | 会话 token |
-| `mediatree_library` | 当前媒体库 |
-| `mediatree_server_url` | 服务器地址（Android 用） |
-| `mediatree_media_token` | `{"token", "expires_at", "api_base"}` |
-| `store.ts` / `theme.ts` / `scroll.ts` 中的其他键 | F1 任务卡负责全部列出（含 sessionStorage），补充到本表 |
+完整清单由 [specs/frontend-inventory.md](specs/frontend-inventory.md) §3 实测得出（B11）。
 
-新功能包使用 `ctx.storage`，存储键自动加 `mediatree:<featureId>:` 前缀，不会和旧键冲突。
+| 键 | 存储 | 值格式 | 读写位置 |
+|---|---|---|---|
+| `mediatree_token` | localStorage | 裸字符串 | `api/session.ts:71` / `:59`、`pages/settings/Settings.tsx:1014` |
+| `mediatree_library` | localStorage | 裸字符串 | `api/session.ts:88` / `:78` |
+| `mediatree_server_url` | localStorage | 裸字符串（已规范化，Android 用） | `api/session.ts:46` / `:33` |
+| `mediatree_media_token` | localStorage | JSON `{"token", "expires_at", "api_base"}` | `api/mediaUrls.ts:36` / `:17-19` |
+| `mediatree_active_theme` | localStorage | 裸字符串 | `theme.ts:477` / `:432` |
+| `mediatree_custom_themes` | localStorage | JSON 数组（`ThemePackage[]`） | `theme.ts:391` / `:377` |
+| `mediatree_excluded` | localStorage | JSON 字符串数组 | `store.ts:24` / `:15` |
+| `mediatree_ui_prefs` | localStorage | JSON 对象（6 个可选字段） | `store.ts:38` / `:29` |
+| `mediatree_vol` | localStorage | **JSON 数字**（不是裸字符串） | `components/VideoPlayer.tsx:1084` / `:144` |
+| `mediatree_pos_<movieId>` | localStorage | 裸字符串数字（`String(pos)`） | `components/VideoPlayer.tsx:59` / `:55` |
+| `mediatree_vr_<movieId>` | localStorage | 裸字符串（`VRMode`） | `components/VideoPlayer.tsx:590` / `:337` |
+| `scroll_<pathname><search>` | sessionStorage | 裸字符串数字（`scrollY`） | `scroll.ts:7` / `:13` |
+
+**格式陷阱（一次“顺手规范化”就会破坏回退）**：
+- `mediatree_vol` 存的是 JSON 数字，`mediatree_pos_*` 存的是裸字符串——两者格式**不同**，不得统一。
+- `mediatree_media_token` 的 `api_base` 字段在每次读取时与当前服务器地址比对，不一致时主动清除（这是正确行为，不要“优化”掉）。
+- `scroll_*` 的键包含 query string，没有数量上限，也没有清理逻辑。现状即基线。
+- 以上 11 个 localStorage 键 + 1 个 sessionStorage 族**都不允许加前缀**，否则升级后用户被登出、主题与播放进度全部丢失。
+
+新功能包使用 `ctx.storage`，存储键自动加 `mediatree:<featureId>:` 前缀，不会和旧键冲突；但**壳级代码读写上表的旧键时必须绕过前缀**，见 [03-contracts.md](03-contracts.md#9-前端-sdk-契约) 中 `ctx.storage.raw` 的说明（CCR-002）。
 
 ## 6. `data/` 目录布局
 
