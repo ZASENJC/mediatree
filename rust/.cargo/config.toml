@@ -1,0 +1,9 @@
+[alias]
+# `cargo xtask <subcommand>` -> `cargo run -p xtask -- <subcommand>`
+#
+# This is the form 06-collaboration.md section 5 uses for the definition of done
+# (`cargo xtask check-all`), so CI and developers run the same spelling. It is an
+# alias rather than the `xtask` crate's own `[[bin]]`, because an alias works from
+# `rust/` without installing anything - `cargo install` would put a second binary
+# on every machine and let it drift from the source.
+xtask = "run --quiet --package xtask --"

@@ -1,0 +1,132 @@
+# cargo-deny configuration (task card C1).
+#
+# Run from rust/:   cargo deny check
+# Definition of done (06-collaboration.md section 5) requires it to pass.
+# cargo-deny is a separate binary; install it once per machine:
+#     cargo install cargo-deny --locked
+# G4 wires this into CI. Keep every rule traceable to an ADR: a rule nobody can
+# explain gets deleted rather than worked around.
+
+[graph]
+# Every architecture we ship (G1 builds amd64 + arm64 in Docker) plus the two
+# Apple targets developers run locally, so `cargo deny check` catches a crate
+# that only compiles on one of them.
+targets = [
+  { triple = "aarch64-unknown-linux-musl" },
+  { triple = "x86_64-unknown-linux-musl" },
+  { triple = "aarch64-apple-darwin" },
+  { triple = "x86_64-apple-darwin" },
+]
+all-features = false
+exclude-dev = false
+
+[output]
+feature-depth = 1
+
+# --------------------------------------------------------------------------- #
+# advisories - RustSec database
+# --------------------------------------------------------------------------- #
+[advisories]
+# A yanked crate must never reach an image build: it means the publisher
+# withdrew that exact version.
+yanked = "deny"
+ignore = [
+  # Add entries only as  { id = "RUSTSEC-....", reason = "... (DIFF-nnn / ADR-nnn)", expire = "2026-12-31" }
+]
+
+# --------------------------------------------------------------------------- #
+# bans - what may not enter the dependency graph at all
+# --------------------------------------------------------------------------- #
+[bans]
+# Two versions of one crate is a warning, not an error: the async/TLS stacks do
+# resolve to a single line, but transient duplicates during a dependency bump
+# should not block every PR.
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+
+# ADR-004: HTTPS goes through rustls. Anything that pulls in OpenSSL makes the
+# musl multi-arch build require a C toolchain and a system library that the
+# target image does not have; native-tls/schannel/security-framework are the
+# other TLS backends for the same reason.
+[[bans.deny]]
+name = "openssl"
+[[bans.deny]]
+name = "openssl-sys"
+[[bans.deny]]
+name = "openssl-probe"
+[[bans.deny]]
+name = "openssl-src"
+[[bans.deny]]
+name = "native-tls"
+[[bans.deny]]
+name = "schannel"
+[[bans.deny]]
+name = "security-framework"
+[[bans.deny]]
+name = "rustls-native-certs"
+
+# ADR-004 bans fancy-regex: backtracking lookaround patterns are rewritten as
+# "capture group + explicit boundary check" instead.
+[[bans.deny]]
+name = "fancy-regex"
+
+# ADR-004: rusqlite is built with `bundled` (+ hooks, backup). Depending on the
+# system SQLite or on an async SQL wrapper defeats both the authorizer/backup
+# access we need and the "no system libsqlite3" image constraint.
+[[bans.deny]]
+name = "libsqlite3-sys"
+[[bans.deny]]
+name = "sqlx"
+[[bans.deny]]
+name = "tokio-rusqlite"
+
+# `[bans.allow]` lists crates allowed to appear more than once. Empty on
+# purpose: any duplicate needs a written reason here, reviewed by C2's owner.
+allow = []
+
+# `[bans.skip]` / `[bans.skip-tree]` exempt a crate (or its whole subtree) from
+# the ban list. Empty for now - an exemption without an ADR reference is a bug.
+skip = []
+skip-tree = []
+
+# --------------------------------------------------------------------------- #
+# licenses
+# --------------------------------------------------------------------------- #
+[licenses]
+# MIT is the project license (README badge / LICENSE); the rest are the
+# permissive licenses that tokio / axum / wasmtime / rusqlite trees carry.
+# GPL/AGPL/SSPL are deliberately absent: they cannot ship inside the image.
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "MPL-2.0",
+  "CC0-1.0",
+  "Unlicense",
+  "BSL-1.0",
+  "Unicode-3.0",
+]
+exceptions = [
+  # { crate = "some-crate", allow = ["OpenSSL"], reason = "..." }
+]
+
+[licenses.private]
+# Our own workspace crates have no published license text yet.
+ignore = true
+
+# --------------------------------------------------------------------------- #
+# sources
+# --------------------------------------------------------------------------- #
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# Pinned to crates.io so G1's cargo-chef layer and the lockfile stay
+# deterministic. Git dependencies must be vendored through a CCR instead.
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

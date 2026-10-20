@@ -1,0 +1,20 @@
+# Rust build output and local caches (task card C1).
+#
+# The workspace lives inside the application repository, so these are scoped to
+# `rust/` instead of the repository-root .gitignore: the Python and frontend trees
+# keep their existing rules untouched.
+target/
+**/target/
+# Installed workspace binaries produced by `cargo install --path` while testing.
+bin/
+# Cargo's own scratch state when run with a local CARGO_HOME.
+.cargo/registry/
+.cargo/git/
+# Editor / OS noise that only ever appears in this subtree.
+*.rs.bk
+.DS_Store
+# Local-only coverage and benchmark output (cargo llvm-cov / criterion).
+lcov.info
+target/criterion/
+# Bundles produced by `cargo xtask bundle` once G3 implements it.
+/dist/

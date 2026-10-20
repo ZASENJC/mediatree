@@ -1,0 +1,19 @@
+# Toolchain pin for everything under rust/ (task card C1, ADR-004).
+#
+# `channel` is deliberately a floating `stable` instead of a version number:
+# no card in this project needs a nightly feature (ADR-004 picks tokio + axum +
+# rusqlite + wasmtime, all stable), and a floating channel keeps CI images and
+# developer machines on the same line without a bump commit every six weeks.
+# `rust-version` in rust/Cargo.toml is the *floor* we compile against (1.82);
+# the channel below is what CI and local builds actually run.
+#
+# If a future card needs a pinned version (reproducible Docker builds do), add
+# `channel = "1.x.y"` plus a note in docs/rust-refactor/00-decisions.md rather
+# than editing this file alone.
+[toolchain]
+channel = "stable"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+# No `targets` list on purpose: G1 builds linux-amd64 / linux-arm64 in Docker,
+# and listing targets here would force every developer to download them.
+# Install them explicitly with `rustup target add` inside the image build.
