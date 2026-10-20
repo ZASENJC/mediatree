@@ -1,0 +1,531 @@
+{
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "command": "TZ=UTC MT_NET_OFFLINE=1 python3.11 -I tools/golden/build_golden_db.py",
+  "databases": {
+    "golden.db": {
+      "bytes": 593920,
+      "sha256": "9032163276062a3c37d32358b903ba4b3b284ffad6bae0c176a45508cca399b5",
+      "table_counts": {
+        "categories": 0,
+        "config": 0,
+        "folder_special_settings": 0,
+        "javdb_cache": 0,
+        "library_passwords": 0,
+        "library_settings": 1,
+        "movies": 24,
+        "scraper_cache": 4,
+        "scraper_plugins": 0,
+        "tags": 0,
+        "user_data": 0
+      }
+    },
+    "user-state.db": {
+      "bytes": 593920,
+      "sha256": "93ade1aa656c76bf89e910f715f4b5aba69c1a9ce6b17f3a8182a917f8d2fc6f",
+      "table_counts": {
+        "categories": 3,
+        "config": 0,
+        "folder_special_settings": 1,
+        "javdb_cache": 0,
+        "library_passwords": 0,
+        "library_settings": 1,
+        "movies": 24,
+        "scraper_cache": 4,
+        "scraper_plugins": 0,
+        "tags": 8,
+        "user_data": 5
+      }
+    }
+  },
+  "environment": {
+    "mt_net_offline": "1",
+    "offline": true,
+    "python": "3.11.15",
+    "tz": "UTC"
+  },
+  "exports": {
+    "golden": {
+      "combined_sha256": "ab79bed6443aab55921c6253ad865b556f956eea82a9e91149b6ae0013ecbc16",
+      "tables": {
+        "categories": {
+          "file": "categories.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "config": {
+          "file": "config.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "folder_special_settings": {
+          "file": "folder_special_settings.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "javdb_cache": {
+          "file": "javdb_cache.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "library_passwords": {
+          "file": "library_passwords.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "library_settings": {
+          "file": "library_settings.jsonl",
+          "rows": 1,
+          "sha256": "14523e4f3076b29aa119626cfead1fc107bf31f6beebbc616eff1c7b0540d6c8"
+        },
+        "movies": {
+          "file": "movies.jsonl",
+          "rows": 24,
+          "sha256": "caa13ac81946fca7c284948b46d87f13bac389f69122eb99de0ae91f9053795a"
+        },
+        "scraper_cache": {
+          "file": "scraper_cache.jsonl",
+          "rows": 4,
+          "sha256": "5fdedc2018675981a999ae71068169c62cc3aa87f70317d6c806691cc8ede789"
+        },
+        "scraper_plugins": {
+          "file": "scraper_plugins.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tags": {
+          "file": "tags.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "user_data": {
+          "file": "user_data.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "user-state": {
+      "combined_sha256": "6119a29fe73b04791fc981946d5b8ffa921059894fff9508580e5e6717133d92",
+      "tables": {
+        "categories": {
+          "file": "categories.jsonl",
+          "rows": 3,
+          "sha256": "9534606b23f8127321017655f72eab813a7ee1f204df1bba6d11aa0efc5ffe6f"
+        },
+        "config": {
+          "file": "config.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "folder_special_settings": {
+          "file": "folder_special_settings.jsonl",
+          "rows": 1,
+          "sha256": "21ba8cf51e85e77992aed0a5aefe6d94d0c6dcc32d84d57d7a3d8ad810f352ec"
+        },
+        "javdb_cache": {
+          "file": "javdb_cache.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "library_passwords": {
+          "file": "library_passwords.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "library_settings": {
+          "file": "library_settings.jsonl",
+          "rows": 1,
+          "sha256": "14523e4f3076b29aa119626cfead1fc107bf31f6beebbc616eff1c7b0540d6c8"
+        },
+        "movies": {
+          "file": "movies.jsonl",
+          "rows": 24,
+          "sha256": "caa13ac81946fca7c284948b46d87f13bac389f69122eb99de0ae91f9053795a"
+        },
+        "scraper_cache": {
+          "file": "scraper_cache.jsonl",
+          "rows": 4,
+          "sha256": "5fdedc2018675981a999ae71068169c62cc3aa87f70317d6c806691cc8ede789"
+        },
+        "scraper_plugins": {
+          "file": "scraper_plugins.jsonl",
+          "rows": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tags": {
+          "file": "tags.jsonl",
+          "rows": 8,
+          "sha256": "1acfabef6da26d3d99d904907dc7a8227e2adde2c2ffdef467fb7d828abd2a85"
+        },
+        "user_data": {
+          "file": "user_data.jsonl",
+          "rows": 5,
+          "sha256": "6ff14db76b78e65ff54d34817c521f17edd1d5ee31cbac0e8ce213e19c665b22"
+        }
+      }
+    }
+  },
+  "generated_at": "2026-10-20T20:57:00Z",
+  "generator_sha256": "e96829e29709d2f8382b7635a4dd15f865a1538ad9da9e08deb2f0b06944a1f2",
+  "generator_version": 2,
+  "input_media_manifest_sha256": "44e5de75130996cb4b9611426210a63238807be56ac75d9ce4d48885b211b2c2",
+  "media_mirror": {
+    "bytes": 417134,
+    "directories": 37,
+    "files_absent_ignored": [
+      "Movies/.DS_Store"
+    ],
+    "files_declared": 47,
+    "files_mirrored": 46,
+    "source_manifest_sha256": "44e5de75130996cb4b9611426210a63238807be56ac75d9ce4d48885b211b2c2"
+  },
+  "media_root": "fixtures/media",
+  "notes": [
+    "movies.created_at 恒为 2020-01-01 00:00:00：A4 固定 mtime + TZ=UTC，对应 scanner.py:181 的本地时间格式化行为。",
+    "golden.db / user-state.db 的墙钟列（updated_at / created_at / fetched_at 等）保留生成时刻的真实值；exports/ 已归一化为 <now> 相对标记，所以导出可重复、数据库字节不可重复。",
+    "DIFF-045：parse_nfo 恒失败，local_metadata 里没有 nfo 键，金标按基线记录。",
+    "DIFF-046：字幕编码误判；本库不存字幕解码内容，只在 local_metadata.anime_naming 中间接体现。"
+  ],
+  "offline_evidence": {
+    "MT_NET_OFFLINE": "1",
+    "guard_offline": "socket.socket.connect / socket.create_connection 已替换为抛错函数",
+    "negative_control": {
+      "blocked": true,
+      "error_type": "OfflineMissError",
+      "message": "MT_NET_OFFLINE=1：禁止真实网络连接（06-collaboration.md 红线 13）。"
+    },
+    "negative_control_attempts": [
+      "('api.themoviedb.org', 443)"
+    ],
+    "note": "socket_connect_attempts_during_build 为空 = 扫描/刮削/写用户态期间没有任何代码尝试直连真实上游；negative_control 是负向对照，证明守卫在本次运行里确实生效（直连 api.themoviedb.org:443 被拦下）。",
+    "socket_connect_attempts_during_build": []
+  },
+  "replay": {
+    "hit_keys": {
+      "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN": 1,
+      "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/1?append_to_response=credits&language=zh-CN": 1,
+      "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN": 1,
+      "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN": 1,
+      "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg": 1
+    },
+    "hits": 5,
+    "miss_keys": {
+      "GET https://api.bgm.tv/search/subject/%E4%B8%AD%E6%96%87%E5%89%A7%E5%90%8D%20%E7%AC%AC%E4%B8%80%E9%9B%86?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E4%B8%AD%E6%96%87%E5%89%A7%E5%90%8D%20%E7%AC%AC%E4%B8%80%E9%9B%86?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E5%8D%95%E8%A7%86%E9%A2%91%E7%9B%AE%E5%BD%95?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E5%8D%95%E8%A7%86%E9%A2%91%E7%9B%AE%E5%BD%95?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E5%8D%95%E8%A7%86%E9%A2%91?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E5%8D%95%E8%A7%86%E9%A2%91?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E5%90%8C%E7%9B%AE%E5%BD%95%E5%8F%8C%E9%9B%86?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E5%90%8C%E7%9B%AE%E5%BD%95%E5%8F%8C%E9%9B%86?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%8D%9F%E5%9D%8FNFO%E8%A7%86%E9%A2%91?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%8D%9F%E5%9D%8FNFO%E8%A7%86%E9%A2%91?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%8D%9F%E5%9D%8FNFO?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%8D%9F%E5%9D%8FNFO?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%AD%A3%E5%B8%B8%E5%AD%90%E7%9B%AE%E5%BD%95%E8%A7%86%E9%A2%91?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%AD%A3%E5%B8%B8%E5%AD%90%E7%9B%AE%E5%BD%95%E8%A7%86%E9%A2%91?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%AD%A3%E5%B8%B8%E5%AD%90%E7%9B%AE%E5%BD%95?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%AD%A3%E5%B8%B8%E5%AD%90%E7%9B%AE%E5%BD%95?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%B2%99%E4%B8%98%20Dune%202021?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%B2%99%E4%B8%98%20Dune%202021?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%B2%99%E4%B8%98%20dune?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E6%B2%99%E4%B8%98%20dune?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E7%88%B6%E7%9B%AE%E5%BD%95%E8%A7%86%E9%A2%91?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E7%88%B6%E7%9B%AE%E5%BD%95%E8%A7%86%E9%A2%91?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E7%AC%AC%E4%B8%80%E5%AD%A3?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E7%AC%AC%E4%B8%80%E5%AD%A3?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E8%91%AC%E9%80%81%E7%9A%84%E8%8A%99%E8%8E%89%E8%8E%B2?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E8%91%AC%E9%80%81%E7%9A%84%E8%8A%99%E8%8E%89%E8%8E%B2?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E8%B5%84%E6%BA%90%E5%88%86%E6%94%AF%E8%A7%86%E9%A2%91?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E8%B5%84%E6%BA%90%E5%88%86%E6%94%AF%E8%A7%86%E9%A2%91?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E8%B7%B3%E8%BF%87%E7%9B%AE%E5%BD%95?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E8%B7%B3%E8%BF%87%E7%9B%AE%E5%BD%95?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E8%BF%B7%E4%BD%A0%E7%B3%BB%E5%88%97?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E8%BF%B7%E4%BD%A0%E7%B3%BB%E5%88%97?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/%E9%9A%90%E8%97%8F%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E8%A7%86%E9%A2%91?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/%E9%9A%90%E8%97%8F%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E8%A7%86%E9%A2%91?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/ABP123?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/ABP123?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/ABP1?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/ABP1?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/Long%20Names?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/Long%20Names?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/MACOSX?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/MACOSX?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/SNIS?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/SNIS?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/Sousou%20no%20Frieren?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/Sousou%20no%20Frieren?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/Sword%20Art%20Online?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/Sword%20Art%20Online?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/hidden?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/hidden?responseGroup=large&type=6": 1,
+      "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large": 1,
+      "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large&type=6": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E4%B8%AD%E6%96%87%E5%89%A7%E5%90%8D%20%E7%AC%AC%E4%B8%80%E9%9B%86": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E5%8D%95%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E5%8D%95%E8%A7%86%E9%A2%91%E7%9B%AE%E5%BD%95": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E5%90%8C%E7%9B%AE%E5%BD%95%E5%8F%8C%E9%9B%86": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%8D%9F%E5%9D%8FNFO": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%8D%9F%E5%9D%8FNFO%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%AD%A3%E5%B8%B8%E5%AD%90%E7%9B%AE%E5%BD%95": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%AD%A3%E5%B8%B8%E5%AD%90%E7%9B%AE%E5%BD%95%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%B2%99%E4%B8%98%20Dune%202021": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%B2%99%E4%B8%98%20dune": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%88%B6%E7%9B%AE%E5%BD%95%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%AC%AC%E4%B8%80%E5%AD%A3": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E8%91%AC%E9%80%81%E7%9A%84%E8%8A%99%E8%8E%89%E8%8E%B2": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E8%B5%84%E6%BA%90%E5%88%86%E6%94%AF%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E8%B7%B3%E8%BF%87%E7%9B%AE%E5%BD%95": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E8%BF%B7%E4%BD%A0%E7%B3%BB%E5%88%97": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E9%9A%90%E8%97%8F%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=ABP1": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=ABP123": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Long%20Names": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=MACOSX": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SNIS": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Sousou%20no%20Frieren": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Sword%20Art%20Online": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=The%20Matrix%201999": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=hidden": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=sword%20art%20online%20p": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix": 1,
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix%20p": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E4%B8%AD%E6%96%87%E5%89%A7%E5%90%8D%20%E7%AC%AC%E4%B8%80%E9%9B%86": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E5%8D%95%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E5%8D%95%E8%A7%86%E9%A2%91%E7%9B%AE%E5%BD%95": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E5%90%8C%E7%9B%AE%E5%BD%95%E5%8F%8C%E9%9B%86": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%8D%9F%E5%9D%8FNFO": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%8D%9F%E5%9D%8FNFO%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%AD%A3%E5%B8%B8%E5%AD%90%E7%9B%AE%E5%BD%95": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%AD%A3%E5%B8%B8%E5%AD%90%E7%9B%AE%E5%BD%95%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%B2%99%E4%B8%98%20Dune%202021": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%B2%99%E4%B8%98%20dune": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%88%B6%E7%9B%AE%E5%BD%95%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%AC%AC%E4%B8%80%E5%AD%A3": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E8%91%AC%E9%80%81%E7%9A%84%E8%8A%99%E8%8E%89%E8%8E%B2": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E8%B5%84%E6%BA%90%E5%88%86%E6%94%AF%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E8%B7%B3%E8%BF%87%E7%9B%AE%E5%BD%95": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E8%BF%B7%E4%BD%A0%E7%B3%BB%E5%88%97": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E9%9A%90%E8%97%8F%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E8%A7%86%E9%A2%91": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=ABP1": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=ABP123": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Long%20Names": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=MACOSX": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SNIS": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Sousou%20no%20Frieren": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Sword%20Art%20Online": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=The%20Matrix%201999": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=hidden": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=sword%20art%20online%20p": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix": 1,
+      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix%20p": 1,
+      "GET https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg": 1,
+      "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg": 1
+    },
+    "miss_note": "未命中全部来自 A7 录制范围之外（A4 夹具的目录名/查询词不在录制清单里）。离线模式不会回落联网：ReplayTransport 抛 OfflineMissError，刮削链路按「无结果」记录。补录后重跑本脚本即可扩大刮削覆盖。",
+    "misses": 114,
+    "tape_size": 48
+  },
+  "scanned_items": 24,
+  "schema": "mediatree.golden.db/1",
+  "scraped_folders": {
+    "Anime/Movie [tmdbid=603]": [
+      {
+        "cover_local": "4bcf61ea241051a2",
+        "cover_remote": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+        "duration": 136,
+        "folder_levels": "Anime/Movie [tmdbid=603]",
+        "genre": null,
+        "original_title": "The Matrix",
+        "overview": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。",
+        "release_date": "1999-03-31",
+        "scraper_source": "tmdb",
+        "source_id": "603",
+        "status": null,
+        "title": "黑客帝国",
+        "tmdb_episode": null,
+        "tmdb_id": 603,
+        "tmdb_season": null,
+        "tmdb_type": "movie"
+      }
+    ],
+    "Movies/TV [tmdbid=tv:1399]": [
+      {
+        "cover_local": null,
+        "cover_remote": "https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+        "duration": 0,
+        "folder_levels": "Movies/TV [tmdbid=tv:1399]",
+        "genre": null,
+        "original_title": "Game of Thrones",
+        "overview": "改编自乔治·R·R·马丁的奇幻小说系列《冰与火之歌》。维斯特洛大陆上，七大贵族家族为争夺铁王座展开斗争。权谋、战争与背叛不断交织，各方势力为统治七大王国展开生死较量。",
+        "release_date": "2011-04-17",
+        "scraper_source": "tmdb",
+        "source_id": "1399",
+        "status": null,
+        "title": "权力的游戏",
+        "tmdb_episode": 1,
+        "tmdb_id": 1399,
+        "tmdb_season": 1,
+        "tmdb_type": "tv"
+      }
+    ]
+  },
+  "user_state": {
+    "applied": {
+      "categories": [
+        {
+          "id": 1,
+          "movie_ids": [
+            1,
+            18
+          ],
+          "name": "动画收藏"
+        },
+        {
+          "id": 2,
+          "movie_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "name": "全部动画"
+        },
+        {
+          "id": 3,
+          "movie_ids": [],
+          "name": "空分类"
+        }
+      ],
+      "extra_tags": [
+        {
+          "id": 20,
+          "path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+          "tag": "重温"
+        },
+        {
+          "id": 4,
+          "path": "fixtures/media/Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+          "tag": "重温"
+        }
+      ],
+      "favorite": [
+        {
+          "id": 1,
+          "path": "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv"
+        },
+        {
+          "id": 18,
+          "path": "fixtures/media/JAV/SNIS-001/SNIS-001.mkv"
+        }
+      ],
+      "progress": [
+        {
+          "duration": 5200.0,
+          "id": 22,
+          "path": "fixtures/media/Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv",
+          "position": 5000.0,
+          "result": {
+            "duration": 5200.0,
+            "ok": true,
+            "played": true,
+            "position": 5000.0,
+            "progress_percent": 100
+          }
+        },
+        {
+          "duration": 8160.0,
+          "id": 1,
+          "path": "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+          "position": 1800.0,
+          "result": {
+            "duration": 8160.0,
+            "ok": true,
+            "played": false,
+            "position": 1800.0,
+            "progress_percent": 22.058823529411764
+          }
+        },
+        {
+          "duration": 1440.0,
+          "id": 11,
+          "path": "fixtures/media/Edge Cases/单视频目录/单视频.mkv",
+          "position": 60.0,
+          "result": {
+            "duration": 1440.0,
+            "ok": true,
+            "played": false,
+            "position": 60.0,
+            "progress_percent": 4.166666666666666
+          }
+        },
+        {
+          "duration": 1440.0,
+          "id": 23,
+          "path": "fixtures/media/中文目录/电视剧/第一季/中文剧名 第一集.mkv",
+          "position": 30.0,
+          "result": {
+            "duration": 1440.0,
+            "ok": true,
+            "played": false,
+            "position": 30.0,
+            "progress_percent": 2.083333333333333
+          }
+        },
+        {
+          "duration": null,
+          "id": 18,
+          "path": "fixtures/media/JAV/SNIS-001/SNIS-001.mkv",
+          "position": 300.0,
+          "result": {
+            "duration": 0.0,
+            "ok": true,
+            "played": false,
+            "position": 300.0,
+            "progress_percent": 0
+          }
+        },
+        {
+          "duration": 1440.0,
+          "id": 8,
+          "path": "fixtures/media/Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv",
+          "position": 120.0,
+          "result": {
+            "duration": 1440.0,
+            "ignored": true,
+            "ok": true,
+            "played": false,
+            "position": 0,
+            "progress_percent": 0
+          }
+        }
+      ],
+      "watched_tag": [
+        {
+          "id": 20,
+          "path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv"
+        }
+      ]
+    },
+    "table_counts": {
+      "categories": 3,
+      "config": 0,
+      "folder_special_settings": 1,
+      "javdb_cache": 0,
+      "library_passwords": 0,
+      "library_settings": 1,
+      "movies": 24,
+      "scraper_cache": 4,
+      "scraper_plugins": 0,
+      "tags": 8,
+      "user_data": 5
+    }
+  }
+}

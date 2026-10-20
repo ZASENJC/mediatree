@@ -1,0 +1,8 @@
+{"created_at": "<now>", "id": 1, "movie_id": 1, "movie_path": "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv", "tag": "favorite"}
+{"created_at": "<now>", "id": 4, "movie_id": 4, "movie_path": "fixtures/media/Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv", "tag": "重温"}
+{"created_at": "<now>", "id": 7, "movie_id": 5, "movie_path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv", "tag": "favorite"}
+{"created_at": "<now>", "id": 8, "movie_id": 6, "movie_path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv", "tag": "favorite"}
+{"created_at": "<now>", "id": 2, "movie_id": 18, "movie_path": "fixtures/media/JAV/SNIS-001/SNIS-001.mkv", "tag": "favorite"}
+{"created_at": "<now>", "id": 6, "movie_id": 20, "movie_path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv", "tag": "watched"}
+{"created_at": "<now>", "id": 3, "movie_id": 20, "movie_path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv", "tag": "重温"}
+{"created_at": "<now>", "id": 5, "movie_id": 22, "movie_path": "fixtures/media/Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv", "tag": "watched"}
