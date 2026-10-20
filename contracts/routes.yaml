@@ -2153,7 +2153,7 @@ routes:
     timeout_ms: 120000
     stream: true
     python_handler: "backend/app/routers/subtitles.py:202"
-    frontend_callers: [defaultSubtitleFontUrl]
+    frontend_callers: []
     request:
       path: {}
       query: {}
@@ -2163,7 +2163,7 @@ routes:
       200: "font headers only; Cache-Control: public, max-age=86400"
       404: "{detail: 'Not Found'}"
     diffs: []
-    notes: HEAD half of api_default_subtitle_font (line 202). Same handler as the GET entry.
+    notes: "HEAD half of api_default_subtitle_font (line 202). Same handler as the GET entry. frontend_callers is empty on purpose (A2, ADR-013): api.defaultSubtitleFontUrl only builds a URL string and the browser issues a GET, so nothing in the frontend ever sends a HEAD request. The route still exists because HEAD is legitimate from caches and external clients.
   - id: subtitles.fonts.default.get
     method: GET
     path: /api/subtitle-fonts/default
@@ -2236,7 +2236,7 @@ routes:
     timeout_ms: 120000
     stream: true
     python_handler: "backend/app/routers/subtitles.py:236"
-    frontend_callers: [fontUrl]
+    frontend_callers: []
     request:
       path:
         name: str
@@ -2247,7 +2247,7 @@ routes:
       200: "font headers only; Cache-Control: public, max-age=86400"
       404: "{detail: 'Not Found'}"
     diffs: []
-    notes: "HEAD half of api_serve_font (line 236); same handler as the GET entry, so the body is empty but Content-Type/Length/Cache-Control are identical (verified: axum answers HEAD for a catch-all GET route)."
+    notes: "HEAD half of api_serve_font (line 236); same handler as the GET entry, so the body is empty but Content-Type/Length/Cache-Control are identical (verified: axum answers HEAD for a catch-all GET route). frontend_callers is empty on purpose (A2, ADR-013): api.fontUrl only builds a URL string, so no HEAD request originates from the frontend." 
   - id: subtitles.fonts.serve.get
     method: GET
     path: "/api/subtitle-fonts/{*name}"

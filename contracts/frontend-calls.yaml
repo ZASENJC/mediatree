@@ -1,0 +1,1499 @@
+# contracts/frontend-calls.yaml - frontend -> route mapping (task card A2)
+#
+# Two questions are answered, and they are kept apart on purpose.
+#
+#   pass 1  Which routes.yaml route does each member of `export const api = {...}`
+#           (frontend/src/api/endpoints.ts) request?        -> api_members
+#   pass 2  Which routes are reached with NO endpoints.ts method name?
+#                                                          -> call_sites_without_method
+#
+# Pass 1 alone is a trap. /api/restore/upload, /api/media/{path} and
+# /api/subtitle-file/... have no member, yet they are used; and /api/backup,
+# /api/stream and /api/external-play look like plain members but the request is
+# issued by a browser navigation or a media element, not by request(). Reading
+# only endpoints.ts would mark them dead and invite deleting working features.
+# A1 flagged exactly this (docs/rust-refactor/lanes/A/A1.md section 4.3 item 9).
+#
+# Route ids are the join key. Paths are quoted from contracts/routes.yaml only
+# so a human can read a row; routes.yaml stays the authority for method/path.
+#
+# status
+#   called-live            at least one endpoints.ts member maps here and is called
+#                          from a live file under frontend/src
+#   called-without-method  reached, but no member name is involved; details in
+#                          call_sites_without_method
+#   not-called             no live caller; `reason` says which kind
+#
+# reason (only for status: not-called)
+#   member-unused   a member maps here but nothing calls that member
+#   dead-file-only  the member's only caller is a file CLAUDE.md lists as dead
+#   no-member       no member and no call site anywhere in frontend/
+#
+# kind (api_members)
+#   request        goes through api/client.ts request()
+#   url-builder    returns a URL string; the browser or a media element issues the
+#                  request, so the verb belongs to that consumer, not to request()
+#   direct-fetch   calls fetch() itself instead of request()
+#   local-only     never issues an HTTP request
+#
+# call_sites      repo-relative file:line of a live caller. References from the
+#                 client layer itself (client.ts / endpoints.ts / mediaUrls.ts /
+#                 session.ts) are excluded, otherwise every member would 'call'
+#                 itself; references from the dead files CLAUDE.md lists are moved
+#                 to dead_file_call_sites so a dead file cannot look like a caller
+#
+# Regenerating
+#   The scan script is reproduced verbatim in
+#   docs/rust-refactor/lanes/A/A2.md section 4. It is not committed as a tool
+#   because this card may only write contracts/frontend-calls.yaml and its own
+#   status file; promoting it to tools/golden/frontend_calls.py needs a scope
+#   change or a CCR.
+#
+# Cross-checks that must stay green
+#   python3.11 tools/golden/validate_routes.py          (routes vs frozen Python)
+#   python3.11 tools/golden/extract_routes.py --strict  (101 handlers / 103 rows)
+
+schema: 1
+contract_version: 1.0.0
+owner: contract-owner
+card: A2
+baseline_commit: 7975fff6be395f3505728a189ac67b1c86ff1b74
+inputs:
+  routes_contract: contracts/routes.yaml
+  routes_contract_version: 1.0.0
+  routes_rows: 103
+  endpoints_ts: frontend/src/api/endpoints.ts
+  endpoints_members: 97
+  frontend_root: frontend/src
+  files_scanned: 65
+  scanned_suffixes: [.ts, .tsx]
+  excluded: [frontend/src/theme.test.ts, frontend/android, frontend/node_modules, frontend/dist]
+
+summary:
+  routes_total: 103
+  routes_called_live: 74
+  routes_called_without_method: 3
+  routes_not_called: 26
+  routes_not_called_member_unused: 18
+  routes_not_called_dead_file_only: 1
+  routes_not_called_no_member: 7
+  api_members_total: 97
+  api_members_mapped: 94
+  api_members_local_only: 3
+  api_members_unmapped: 0
+  frontend_calls_without_route: 0
+  routes_with_a_member_that_is_never_called: 19
+
+# Pass 2 result that pass 1 alone cannot see. Anything in this list must not be
+# declared dead on the strength of endpoints.ts.
+pass2_overrides_pass1:
+  - route: backup.restore_upload
+    method: POST
+    path: '/api/restore/upload'
+    pass1_would_say: no-caller (no endpoints.ts member)
+    pass2_finding: called (see call_sites_without_method)
+  - route: playback.media_file
+    method: GET
+    path: '/api/media/{*file_path}'
+    pass1_would_say: no-caller (no endpoints.ts member)
+    pass2_finding: called (see call_sites_without_method)
+  - route: subtitles.subtitle_file
+    method: GET
+    path: '/api/subtitle-file/{movie_id}/{track_index}/{filename}'
+    pass1_would_say: no-caller (no endpoints.ts member)
+    pass2_finding: called (see call_sites_without_method)
+  - route: backup.create
+    method: GET
+    path: '/api/backup'
+    pass1_would_say: member exists, therefore called
+    pass2_finding: called, but the request is issued by a browser navigation or a media element, not by request()
+  - route: playback.stream
+    method: GET
+    path: '/api/stream/{movie_id}'
+    pass1_would_say: member exists, therefore called
+    pass2_finding: called, but the request is issued by a browser navigation or a media element, not by request()
+  - route: playback.external_playlist
+    method: GET
+    path: '/api/external-play/{filename}'
+    pass1_would_say: member exists, therefore called
+    pass2_finding: called, but the request is issued by a browser navigation or a media element, not by request()
+
+# Pass 1: every member of `export const api`. 97 members = 94 HTTP-ish + 3 local-only.
+# Unmapped is empty: no member asks for a URL that routes.yaml does not serve.
+api_members:
+  - member: authStatus
+    route: gateway.auth_status
+    kind: request
+    call_sites: ['frontend/src/pages/login/Login.tsx:24', 'frontend/src/pages/login/Login.tsx:59']
+  - member: login
+    route: gateway.auth_login
+    kind: request
+    call_sites: ['frontend/src/pages/login/Login.tsx:78']
+  - member: setupAuth
+    route: gateway.auth_setup
+    kind: request
+    call_sites: ['frontend/src/pages/login/Login.tsx:79']
+  - member: health
+    route: gateway.health
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: scan
+    route: scan.run
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:451']
+  - member: folders
+    route: catalog.folders
+    kind: request
+    call_sites: ['frontend/src/pages/browse/Browse.tsx:69', 'frontend/src/pages/folder/FolderPage.tsx:130', 'frontend/src/pages/home/Home.tsx:234', 'frontend/src/pages/home/Home.tsx:476']
+  - member: search
+    route: catalog.search
+    kind: request
+    call_sites: ['frontend/src/App.tsx:354', 'frontend/src/App.tsx:441']
+    dead_file_call_sites: ['frontend/src/hooks/useSearch.ts:24']
+  - member: movies
+    route: catalog.movies
+    kind: request
+    call_sites: ['frontend/src/pages/browse/Browse.tsx:98', 'frontend/src/pages/detail/Detail.tsx:123', 'frontend/src/pages/detail/Detail.tsx:127', 'frontend/src/pages/folder/FolderPage.tsx:99', 'frontend/src/pages/home/Home.tsx:454', 'frontend/src/pages/home/Home.tsx:510']
+  - member: favorites
+    route: catalog.favorites
+    kind: request
+    call_sites: ['frontend/src/pages/favorites/Favorites.tsx:22']
+  - member: detail
+    route: catalog.detail
+    kind: request
+    call_sites: ['frontend/src/pages/detail/Detail.tsx:109']
+  - member: mediaInfo
+    route: media_probe.media_info
+    kind: request
+    call_sites: ['frontend/src/components/VideoPlayer.tsx:358']
+  - member: getProgress
+    route: user_state.progress.get
+    kind: request
+    call_sites: ['frontend/src/components/VideoPlayer.tsx:321']
+  - member: saveProgress
+    route: user_state.progress.save
+    kind: request
+    call_sites: ['frontend/src/components/VideoPlayer.tsx:1050', 'frontend/src/components/VideoPlayer.tsx:1057', 'frontend/src/components/VideoPlayer.tsx:1075', 'frontend/src/components/VideoPlayer.tsx:1080', 'frontend/src/components/VideoPlayer.tsx:1101']
+  - member: ensureMediaToken
+    route: gateway.media_token
+    kind: request
+    call_sites: ['frontend/src/App.tsx:299', 'frontend/src/pages/login/Login.tsx:82']
+  - member: streamUrl
+    route: playback.stream
+    kind: url-builder
+    call_sites: ['frontend/src/components/VideoPlayer.tsx:168', 'frontend/src/pages/detail/Detail.tsx:272']
+  - member: externalPlaylistUrl
+    route: playback.external_playlist
+    kind: url-builder
+    call_sites: ['frontend/src/components/VideoPlayer.tsx:184']
+  - member: coverUrl
+    route: artwork.cover
+    kind: url-builder
+    call_sites: ['frontend/src/App.tsx:525', 'frontend/src/components/MovieCard.tsx:100', 'frontend/src/components/MovieCard.tsx:106', 'frontend/src/components/MovieCard.tsx:286', 'frontend/src/pages/browse/Browse.tsx:285', 'frontend/src/pages/detail/Detail.tsx:272', 'frontend/src/pages/detail/Detail.tsx:390', 'frontend/src/pages/favorites/Favorites.tsx:69', 'frontend/src/pages/home/Home.tsx:140']
+  - member: continueCoverUrl
+    route: artwork.continue_cover
+    kind: url-builder
+    call_sites: ['frontend/src/pages/home/Home.tsx:139']
+  - member: resetContinueCover
+    route: artwork.continue_cover_reset
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: thumbnailUrl
+    route: artwork.thumbnail
+    kind: url-builder
+    call_sites: ['frontend/src/pages/detail/Detail.tsx:93']
+  - member: categories
+    route: catalog.categories.list
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: createCategory
+    route: catalog.categories.create
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: updateCategory
+    route: catalog.categories.update
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: deleteCategory
+    route: catalog.categories.delete
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: addTag
+    route: catalog.movie_tags.add
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:87', 'frontend/src/pages/detail/Detail.tsx:239']
+  - member: removeTag
+    route: catalog.movie_tags.remove
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:85', 'frontend/src/pages/detail/Detail.tsx:236', 'frontend/src/pages/favorites/Favorites.tsx:98']
+  - member: setFolderWatched
+    route: catalog.folder_watched
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:203']
+  - member: folderSpecials
+    route: catalog.folder_specials.get
+    kind: request
+    call_sites: ['frontend/src/pages/detail/Detail.tsx:151', 'frontend/src/pages/folder/FolderPage.tsx:114']
+  - member: setFolderSpecials
+    route: catalog.folder_specials.save
+    kind: request
+    call_sites: ['frontend/src/pages/folder/FolderPage.tsx:305', 'frontend/src/pages/home/Home.tsx:544']
+  - member: deleteMovie
+    route: catalog.movie_delete
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:242']
+  - member: getConfig
+    route: host.config.get
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:127', 'frontend/src/pages/home/Home.tsx:368', 'frontend/src/pages/home/Home.tsx:396', 'frontend/src/pages/settings/Settings.tsx:277']
+  - member: updateConfig
+    route: host.config.save
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:324']
+  - member: mediaRoots
+    route: catalog.media_roots
+    kind: request
+    call_sites: ['frontend/src/App.tsx:277', 'frontend/src/components/MovieCard.tsx:57', 'frontend/src/pages/home/Home.tsx:258', 'frontend/src/pages/settings/Settings.tsx:281']
+  - member: libraryPasswords
+    route: catalog.library_passwords.list
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: setLibraryPassword
+    route: catalog.library_passwords.save
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:340']
+  - member: verifyLibrary
+    route: catalog.library_verify
+    kind: request
+    call_sites: ['frontend/src/App.tsx:945']
+    dead_file_call_sites: ['frontend/src/components/PasswordModal.tsx:21']
+  - member: setupStatus
+    route: catalog.setup_status
+    kind: request
+    call_sites: ['frontend/src/App.tsx:372', 'frontend/src/pages/setup/SetupWizard.tsx:56']
+  - member: setupSave
+    route: catalog.setup_save
+    kind: request
+    call_sites: ['frontend/src/pages/setup/SetupWizard.tsx:78']
+  - member: librarySettings
+    route: catalog.library_settings.list
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:137', 'frontend/src/pages/home/Home.tsx:369', 'frontend/src/pages/settings/Settings.tsx:281']
+  - member: saveLibrarySetting
+    route: catalog.library_settings.save
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:338']
+  - member: scrapers
+    route: metadata.scrapers
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:62', 'frontend/src/pages/home/Home.tsx:263', 'frontend/src/pages/settings/Settings.tsx:255']
+    dead_file_call_sites: ['frontend/src/components/ManualScrapeModal.tsx:49']
+  - member: scraperPlugins
+    route: metadata.scraper_plugins.list
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:264']
+  - member: installScraperPlugin
+    route: metadata.scraper_plugins.install
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:354']
+  - member: enableScraperPlugin
+    route: metadata.scraper_plugins.enable
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:416']
+  - member: disableScraperPlugin
+    route: metadata.scraper_plugins.disable
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:415']
+  - member: deleteScraperPlugin
+    route: metadata.scraper_plugins.delete
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:431']
+  - member: subtitleTracks
+    route: subtitles.tracks
+    kind: request
+    call_sites: ['frontend/src/components/VideoPlayer.tsx:401']
+  - member: subtitleUrl
+    route: subtitles.subtitle
+    kind: url-builder
+    call_sites: ['frontend/src/components/VideoPlayer.tsx:645', 'frontend/src/components/VideoPlayer.tsx:801']
+  - member: subtitleContent
+    route: subtitles.subtitle_content
+    kind: direct-fetch
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: subtitleFonts
+    route: subtitles.fonts.list
+    kind: request
+    call_sites: ['frontend/src/components/VideoPlayer.tsx:377']
+  - member: uploadFont
+    route: subtitles.fonts.upload
+    kind: direct-fetch
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: deleteFont
+    route: subtitles.fonts.delete
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: defaultSubtitleFontUrl
+    route: subtitles.fonts.default.get
+    kind: url-builder
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: fontUrl
+    route: subtitles.fonts.serve.get
+    kind: url-builder
+    call_sites: ['frontend/src/player/subtitles.ts:97', 'frontend/src/player/subtitles.ts:100']
+  - member: cachedCoverUrl
+    route: artwork.cached_cover
+    kind: url-builder
+    call_sites: ['frontend/src/pages/detail/Detail.tsx:92']
+  - member: episodeStillUrl
+    route: artwork.episode_still
+    kind: url-builder
+    call_sites: ['frontend/src/components/MovieCard.tsx:103', 'frontend/src/pages/home/Home.tsx:138']
+  - member: scanStatus
+    route: scan.status
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:457']
+  - member: scanStatusAll
+    route: scan.status
+    kind: request
+    call_sites: ['frontend/src/App.tsx:392']
+  - member: scanLog
+    route: scan.log
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:469']
+  - member: clearLibrary
+    route: metadata.library_clear
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:447']
+  - member: backupUrl
+    route: backup.create
+    kind: url-builder
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:989', 'frontend/src/pages/settings/Settings.tsx:992']
+  - member: getRecentWatched
+    route: user_state.recent_watched
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:270']
+  - member: rescrapeMovie
+    route: metadata.movie_rescrape
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:140']
+  - member: rescrapeFolder
+    route: metadata.rescrape_folder
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:375']
+  - member: searchScrape
+    route: metadata.search_scrape
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:156', 'frontend/src/pages/home/Home.tsx:403']
+    dead_file_call_sites: ['frontend/src/components/ManualScrapeModal.tsx:59']
+  - member: rescrapeFolderManual
+    route: metadata.rescrape_folder_manual
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: applyFolderScrape
+    route: metadata.apply_folder_scrape
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:430']
+  - member: fetchSearchBackdrops
+    route: metadata.search_backdrops
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:412', 'frontend/src/pages/home/Home.tsx:461']
+    dead_file_call_sites: ['frontend/src/components/ManualScrapeModal.tsx:68']
+  - member: changeFolderBackdrop
+    route: artwork.folder_backdrop
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:770', 'frontend/src/pages/home/Home.tsx:812']
+  - member: changeFolderCover
+    route: artwork.folder_cover
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:473']
+  - member: editFolder
+    route: catalog.folder_edit
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:522']
+  - member: deleteFolder
+    route: catalog.folder_delete
+    kind: request
+    call_sites: ['frontend/src/pages/home/Home.tsx:532']
+  - member: manualScrapeMovie
+    route: metadata.movie_manual_scrape
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:177']
+  - member: getAlternativeCovers
+    route: metadata.alternative_covers
+    kind: request
+    call_sites: ['frontend/src/components/MovieCard.tsx:196', 'frontend/src/pages/home/Home.tsx:457']
+  - member: changeCover
+    route: artwork.movie_cover
+    kind: direct-fetch
+    call_sites: ['frontend/src/components/MovieCard.tsx:210', 'frontend/src/components/MovieCard.tsx:228', 'frontend/src/pages/detail/Detail.tsx:456']
+  - member: folderBackdrops
+    route: metadata.folder_backdrops
+    kind: request
+    call_sites: ['frontend/src/pages/folder/FolderPage.tsx:155']
+  - member: tmdbImages
+    route: metadata.tmdb_images
+    kind: request
+    call_sites: ['frontend/src/pages/detail/Detail.tsx:173']
+  - member: tmdbVideos
+    route: metadata.tmdb_videos
+    kind: request
+    call_sites: ['frontend/src/pages/detail/Detail.tsx:174']
+  - member: personDetail
+    route: metadata.person_detail
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: personCredits
+    route: metadata.person_credits
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: personImages
+    route: metadata.person_images
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: tmdbReviews
+    route: metadata.tmdb_reviews
+    kind: request
+    call_sites: ['frontend/src/pages/detail/Detail.tsx:175']
+  - member: tmdbKeywords
+    route: metadata.tmdb_keywords
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: releaseDates
+    route: metadata.release_dates
+    kind: request
+    call_sites: []
+    dead_file_call_sites: ['frontend/src/components/MovieInfoPanel.tsx:20']
+    note: 'only dead files reference it; see routes_not_called'
+  - member: seasonImages
+    route: metadata.season_images
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: episodeImages
+    route: metadata.episode_images
+    kind: request
+    call_sites: []
+    note: 'declared but never called; see routes_not_called'
+  - member: editMovie
+    route: catalog.movie_edit
+    kind: request
+    call_sites: ['frontend/src/components/EditModal.tsx:44']
+  - member: getVersion
+    route: host.version
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:206']
+  - member: checkForUpdates
+    route: updater.check
+    kind: request
+    call_sites: ['frontend/src/App.tsx:326', 'frontend/src/pages/settings/Settings.tsx:238']
+  - member: performUpdate
+    route: updater.perform
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:1220', 'frontend/src/pages/settings/Settings.tsx:1254']
+  - member: updateStatus
+    route: updater.status
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:190', 'frontend/src/pages/settings/Settings.tsx:239']
+  - member: rollbackUpdate
+    route: updater.rollback
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:1189']
+  - member: getChangelog
+    route: updater.changelog
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:113']
+  - member: changePassword
+    route: gateway.change_password
+    kind: request
+    call_sites: ['frontend/src/pages/settings/Settings.tsx:481']
+  - member: logout
+    route: null
+    kind: local-only
+    call_sites: []
+    note: 'local only: clears localStorage and sets window.location to the SPA route /login?logout=1; no HTTP call'
+  - member: resolveUrl
+    route: null
+    kind: local-only
+    call_sites: []
+    note: 'local only: alias of mediaUrls.resolveApiUrl, a pure string helper'
+  - member: resolveMediaUrl
+    route: null
+    kind: local-only
+    call_sites: []
+    note: 'local only: alias of mediaUrls.resolveMediaUrl (resolveApiUrl plus media token). Callers import it from api.ts by name rather than calling api.resolveMediaUrl'
+
+# Pass 2: call sites with no method name. This is the part of the inventory that
+# pass 1 cannot produce, and the reason these routes must not be deleted.
+call_sites_without_method:
+  - route: playback.media_file
+    method: GET
+    path: '/api/media/{*file_path}'
+    auth: media
+    call_site_kind: direct-url-in-page
+    evidence:
+      - 'frontend/src/pages/home/Home.tsx:20-27 (getCoverSrc)'
+      - 'frontend/src/pages/home/Home.tsx:640 (const coverSrc = getCoverSrc(node.random_cover || node.cover, folderCoverVersion))'
+      - 'frontend/src/api/mediaUrls.ts:84 (isMediaApiPath lists /api/media/ so a media token is appended)'
+    why_no_member: 'getCoverSrc turns any cover value without an http(s):// or /api/ prefix into /api/media/<encodeMediaPath(cover)> and passes it through resolveMediaUrl. No endpoints.ts member exists for it; api.coverUrl is a different route.'
+    when_it_fires: 'reachable only when a stored cover or fanart value has no http(s) prefix, no /api prefix and contains a slash (database.py:763-770 _normalize_cover_path leaves such a value untouched). Folder-level covers stored as absolute filesystem paths are the realistic source. Verdict: keep the route, but nothing proves it currently fires for a normal library.'
+  - route: backup.restore_upload
+    method: POST
+    path: '/api/restore/upload'
+    auth: app
+    call_site_kind: direct-fetch-in-component
+    evidence:
+      - "frontend/src/pages/settings/Settings.tsx:1015 (const res = await fetch(resolveApiUrl('/api/restore/upload'), {...}))"
+    why_no_member: 'Settings.tsx posts a FormData to the route with the Bearer token taken straight from localStorage (Settings.tsx:1014), instead of calling request(). That is why no member exists.'
+    when_it_fires: 'Always reachable: the upload-restore control is the only restore UI in the SPA.'
+  - route: subtitles.subtitle_file
+    method: GET
+    path: '/api/subtitle-file/{movie_id}/{track_index}/{filename}'
+    auth: media
+    call_site_kind: backend-supplied-url
+    evidence:
+      - 'backend/app/routers/subtitles.py:175 (sub_url = f"{base}/api/subtitle-file/{movie_id}/{idx}/{name}{token_param}")'
+      - 'frontend/src/api/mediaUrls.ts:82 (isMediaApiPath lists /api/subtitle-file/)'
+      - 'frontend/src/components/VideoPlayer.tsx:1389 (<a href={iina://weblink?url=...localPlaybackUrl}>)'
+      - 'frontend/src/components/VideoPlayer.tsx:618-619 (intent:// and mpv:// handoff to an external player)'
+    why_no_member: 'The SPA never fetches it. The URL is generated by the backend inside the .m3u returned by playback.external_playlist, as #EXTVLCOPT:sub-file= / #EXT-X-MPV-OPT:sub-file=, and only external players (IINA, MPV) request it.'
+    when_it_fires: 'Reached whenever a movie has external subtitles and the user hands playback to IINA/MPV, or uses the copy-link button (VideoPlayer.tsx:596).'
+
+# Routes that DO have a member but whose request is still not issued by request().
+# They are called-live; listed so nobody reads 'has a member' as 'has a fetch call'.
+routes_with_member_but_foreign_issuer:
+  - route: backup.create
+    method: GET
+    path: '/api/backup'
+    issued_by: '<a href> browser navigation'
+    evidence: "frontend/src/pages/settings/Settings.tsx:989 and :992 - <a href={api.backupUrl('core'|'full')}>. A link navigation carries no Authorization header, so this 401s for session-token logins (K-03); routes.yaml already declares the fix as auth: download + ?dl= (DIFF-003)"
+  - route: playback.stream
+    method: GET
+    path: '/api/stream/{movie_id}'
+    issued_by: 'ArtPlayer <video> element'
+    evidence: 'frontend/src/components/VideoPlayer.tsx:168 builds new URL(api.streamUrl(movieId)) and :871 passes it as the Artplayer `url` option'
+  - route: playback.external_playlist
+    method: GET
+    path: '/api/external-play/{filename}'
+    issued_by: 'external player handoff and copy-link'
+    evidence: 'frontend/src/components/VideoPlayer.tsx:184-185 uses api.externalPlaylistUrl() as the playback URL whenever external subtitles exist; :596 copies it, :618-619 and :1389 hand it to MPV/IINA'
+
+# Pass 2 verdicts where BOTH passes agree there is no caller. Each row carries the
+# grep that proves it, run against the whole repo rather than endpoints.ts alone.
+routes_not_called:
+  - route: gateway.health
+    method: GET
+    path: '/api/health'
+    owner: gateway
+    auth: public
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [health]
+    verdict: 'keep - container health probe, not a frontend concern'
+    evidence:
+      - 'grep -rn "api\.health\b" frontend/ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=android  -> exit 1, no match'
+      - 'the route IS used, just not by the SPA: Dockerfile:76-77 and docker-compose.example.yml:38-39 curl /api/health every 30s'
+      - 'verdict: keep. It is the container health probe (routes.yaml auth: public), not a frontend call.'
+  - route: metadata.rescrape_folder_manual
+    method: POST
+    path: '/api/rescrape-folder-manual'
+    owner: metadata
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [rescrapeFolderManual]
+    verdict: 'open - no SPA surface; documented manual-apply endpoint (docs-site/reference/api.md)'
+    evidence:
+      - 'grep -rn "api\.rescrapeFolderManual\b" frontend/src -> exit 1, no match'
+      - 'Home.tsx:375 reaches folder rescraping through api.rescrapeFolder and Home.tsx:430 applies results through api.applyFolderScrape'
+      - 'verdict: no SPA caller. Keep pending C-card ownership decision: it is a documented manual-apply endpoint (docs-site/reference/api.md) with no frontend surface.'
+  - route: catalog.library_passwords.list
+    method: GET
+    path: '/api/library-passwords'
+    owner: catalog
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [libraryPasswords]
+    verdict: 'keep - write-only from the SPA; needed by external clients and by tests'
+    evidence:
+      - 'grep -rn "api\.libraryPasswords\b" frontend/src -> exit 1, no match'
+      - 'Settings.tsx:281 reads library settings via api.librarySettings(); passwords are only written through api.setLibraryPassword (Settings.tsx:340)'
+      - 'grep -rn "libraryPasswords" frontend/src -> only endpoints.ts:200 declaration'
+      - 'verdict: write-only from the SPA. GET /api/library-passwords has no caller.'
+  - route: metadata.javdb_fetch
+    method: POST
+    path: '/api/javdb/fetch'
+    owner: metadata
+    auth: app
+    reason: no-member
+    reason_note: 'no endpoints.ts member and no call site anywhere in frontend/'
+    members: []
+    verdict: 'keep - documented integration endpoint; SPA reads stored javdb fields instead'
+    evidence:
+      - 'grep -rn "javdb/fetch" frontend/ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=android -> exit 1, no match'
+      - 'grep -rn "javdb/fetch" . (excluding .git/node_modules/docs) -> only backend/app/main.py:814, backend tests, docs-site/reference/api.md:76, contracts/routes.yaml:1004'
+      - 'git log --all -S"javdb/fetch" -- frontend -> 0 commits, so the SPA never called it either'
+      - "the SPA's Javdatabase path is the scraper itself: Detail.tsx:225 reads movie.javdb_id / javdb_url that the scanner stored"
+      - 'verdict: no frontend caller. Keep: it is a documented integration endpoint for external clients (backend tests cover it at test_security_regressions.py:415,441).'
+  - route: catalog.categories.list
+    method: GET
+    path: '/api/categories'
+    owner: catalog
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [categories]
+    verdict: 'open - category UI was removed from the SPA; four routes share one decision'
+    evidence:
+      - 'grep -rn "api\.categories\b" frontend/src -> exit 1, no match'
+      - 'grep -rni "categor" frontend/src -> only endpoints.ts declarations plus the movie query parameter category_id, which no page sets'
+      - 'frontend/src/api/types.ts:167 still declares the Category type, and api.movies still accepts category_id, but no page passes it'
+      - 'verdict: category UI was dropped from the SPA; all four /api/categories routes are unclaimed by the frontend.'
+  - route: catalog.categories.create
+    method: POST
+    path: '/api/categories'
+    owner: catalog
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [createCategory]
+    verdict: 'open - same decision as catalog.categories.list'
+    evidence:
+      - 'same evidence as catalog.categories.list: no api.createCategory call site'
+  - route: catalog.categories.update
+    method: PUT
+    path: '/api/categories/{cat_id}'
+    owner: catalog
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [updateCategory]
+    verdict: 'open - same decision as catalog.categories.list'
+    evidence:
+      - 'same evidence as catalog.categories.list: no api.updateCategory call site'
+  - route: catalog.categories.delete
+    method: DELETE
+    path: '/api/categories/{cat_id}'
+    owner: catalog
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [deleteCategory]
+    verdict: 'open - same decision as catalog.categories.list'
+    evidence:
+      - 'same evidence as catalog.categories.list: no api.deleteCategory call site'
+  - route: catalog.review_queue.list
+    method: GET
+    path: '/api/review-queue'
+    owner: catalog
+    auth: app
+    reason: no-member
+    reason_note: 'no endpoints.ts member and no call site anywhere in frontend/'
+    members: []
+    verdict: 'keep - backend fills the queue; the moderation UI was never built (see A2.md 6.2)'
+    evidence:
+      - 'grep -rn "review-queue" frontend/ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=android -> exit 1, no match'
+      - 'grep -rn "pending_review\|review_candidates" frontend/ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=android -> exit 1, no match'
+      - 'git log --all -S"review-queue" -- frontend -> 0 commits'
+      - 'the backend fills the queue (scanner.py:731,1145 write pending_review=1) but nothing in the SPA ever reads it'
+      - 'verdict: no frontend caller. Do NOT delete on that basis alone: the route is a user-facing moderation queue whose UI was never built; see A2.md section 6 open question.'
+  - route: catalog.review_queue.approve
+    method: POST
+    path: '/api/review-queue/{movie_id}/approve'
+    owner: catalog
+    auth: app
+    reason: no-member
+    reason_note: 'no endpoints.ts member and no call site anywhere in frontend/'
+    members: []
+    verdict: 'keep - same decision as catalog.review_queue.list'
+    evidence:
+      - 'same evidence as catalog.review_queue.list'
+  - route: catalog.review_queue.clear
+    method: POST
+    path: '/api/review-queue/clear'
+    owner: catalog
+    auth: app
+    reason: no-member
+    reason_note: 'no endpoints.ts member and no call site anywhere in frontend/'
+    members: []
+    verdict: 'keep - same decision as catalog.review_queue.list'
+    evidence:
+      - 'same evidence as catalog.review_queue.list'
+  - route: metadata.person_detail
+    method: GET
+    path: '/api/person/{person_id}'
+    owner: metadata
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [personDetail]
+    verdict: 'keep - SPA opens themoviedb.org instead; route documented for external clients'
+    evidence:
+      - 'grep -rn "api\.personDetail\b" frontend/src -> exit 1, no match'
+      - 'Detail.tsx:212 opens https://www.themoviedb.org/person/<id> in a new tab instead of calling the backend'
+      - 'verdict: no SPA caller; the route stays for external clients.'
+  - route: metadata.person_credits
+    method: GET
+    path: '/api/person/{person_id}/credits'
+    owner: metadata
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [personCredits]
+    verdict: 'keep - same decision as metadata.person_detail'
+    evidence:
+      - 'same evidence as metadata.person_detail: no api.personCredits call site'
+  - route: metadata.person_images
+    method: GET
+    path: '/api/person-images/{person_id}'
+    owner: metadata
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [personImages]
+    verdict: 'keep - same decision as metadata.person_detail'
+    evidence:
+      - 'same evidence as metadata.person_detail: no api.personImages call site'
+  - route: metadata.tmdb_keywords
+    method: GET
+    path: '/api/tmdb-keywords/{tmdb_id}'
+    owner: metadata
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [tmdbKeywords]
+    verdict: 'keep - documented TMDB passthrough with no UI surface'
+    evidence:
+      - 'grep -rn "api\.tmdbKeywords\b" frontend/src -> exit 1, no match'
+      - 'verdict: no SPA caller; no UI surface for keywords.'
+  - route: metadata.release_dates
+    method: GET
+    path: '/api/release-dates/{tmdb_id}'
+    owner: metadata
+    auth: app
+    reason: dead-file-only
+    reason_note: "the member's only caller is a file CLAUDE.md lists as dead (no importers)"
+    members: [releaseDates]
+    verdict: 'keep - only caller is the dead MovieInfoPanel.tsx; do not delete until that file is dealt with'
+    evidence:
+      - 'grep -rn "releaseDates" frontend/src -> endpoints.ts:461 and components/MovieInfoPanel.tsx:20 only'
+      - 'grep -rn "MovieInfoPanel" frontend/src -> only its own definition; no importers, so it is one of the dead files CLAUDE.md lists'
+      - 'verdict: dead-file-only. If MovieInfoPanel is ever revived the call comes back; until then no live caller.'
+  - route: metadata.season_images
+    method: GET
+    path: '/api/season-images/{series_id}/{season_num}'
+    owner: metadata
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [seasonImages]
+    verdict: 'keep - documented TMDB passthrough with no UI surface'
+    evidence:
+      - 'grep -rn "api\.seasonImages\b" frontend/src -> exit 1, no match'
+      - 'verdict: no SPA caller; the season picker was never implemented.'
+  - route: metadata.episode_images
+    method: GET
+    path: '/api/episode-images/{series_id}/{season_num}/{ep_num}'
+    owner: metadata
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [episodeImages]
+    verdict: 'keep - documented TMDB passthrough with no UI surface'
+    evidence:
+      - 'grep -rn "api\.episodeImages\b" frontend/src -> exit 1, no match'
+      - 'episode stills come from api.episodeStillUrl (per-movie), not from a per-episode TMDB lookup'
+      - 'verdict: no SPA caller.'
+  - route: backup.restore
+    method: POST
+    path: '/api/restore'
+    owner: backup
+    auth: app
+    reason: no-member
+    reason_note: 'no endpoints.ts member and no call site anywhere in frontend/'
+    members: []
+    verdict: 'keep - server-side-path restore; a browser cannot name a server path, so only this half of restore is upload-based'
+    evidence:
+      - 'grep -rn "/api/restore\b" frontend/ --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=android -> exit 1, no match'
+      - 'the SPA only restores from an upload: Settings.tsx:1015 posts to /api/restore/upload'
+      - "grep -rn '/api/restore' (quote-delimited) frontend --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=android -> exit 1, no match; the only /api/restore hit is /api/restore/upload at Settings.tsx:1015"
+      - 'git log --all -S"/api/restore" -- frontend -> 598affc added the upload call only'
+      - 'verdict: no frontend caller. It restores from a server-side path, which a browser cannot supply.'
+  - route: artwork.continue_cover_reset
+    method: POST
+    path: '/api/continue-cover-reset/{movie_id}'
+    owner: artwork
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [resetContinueCover]
+    verdict: 'open - theme.test.ts:1421 pins its absence; the player still uploads continue snapshots'
+    evidence:
+      - 'grep -rn "api\.resetContinueCover\b" frontend/src -> exit 1, no match'
+      - 'frontend/src/theme.test.ts:1421 asserts the player does NOT call it (assert.doesNotMatch)'
+      - 'verdict: no live caller; the player stopped resetting the continue cover when it moved to snapshot uploads.'
+  - route: subtitles.subtitle_content
+    method: GET
+    path: '/api/subtitle-content/{movie_id}/{track_index}'
+    owner: subtitles
+    auth: media
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [subtitleContent]
+    verdict: 'keep - differs from subtitles.subtitle only by CORS; kept for the download path'
+    evidence:
+      - 'grep -rn "api\.subtitleContent\b" frontend/src -> exit 1, no match'
+      - 'VideoPlayer.tsx:645 fetches track.url (which is /api/subtitle/...) with an offset transform, not /api/subtitle-content'
+      - 'verdict: no live caller; it differs from subtitles.subtitle only by the missing CORS header.'
+  - route: subtitles.fonts.default.head
+    method: HEAD
+    path: '/api/subtitle-fonts/default'
+    owner: subtitles
+    auth: public
+    reason: no-member
+    reason_note: 'no endpoints.ts member and no call site anywhere in frontend/'
+    members: []
+    verdict: 'keep - HEAD half; http caches and prefetch may use it'
+    evidence:
+      - 'grep -rn for a HEAD method option under frontend/src -> exit 1, no match: the SPA never issues HEAD'
+      - 'no api member maps here (routes.yaml lists defaultSubtitleFontUrl on both HEAD and GET; only the GET row is what the member requests - see route_contract_drift)'
+      - 'verdict: HEAD half of api_default_subtitle_font. Browsers and caches may send HEAD to /api/subtitle-fonts/default, so the route must stay even with no explicit caller.'
+  - route: subtitles.fonts.default.get
+    method: GET
+    path: '/api/subtitle-fonts/default'
+    owner: subtitles
+    auth: public
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [defaultSubtitleFontUrl]
+    verdict: 'keep - public font route; browsers/proxies fetch it even without an api member'
+    evidence:
+      - 'grep -rn "api\.defaultSubtitleFontUrl\b" frontend/src -> exit 1, no match'
+      - 'the ASS plugin resolves fonts from api.subtitleFonts() (VideoPlayer.tsx:377) and api.fontUrl(name) (player/subtitles.ts:97,100)'
+      - 'verdict: no live caller.'
+  - route: subtitles.fonts.upload
+    method: POST
+    path: '/api/subtitle-fonts/upload'
+    owner: subtitles
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [uploadFont]
+    verdict: 'open - font management was removed from Settings; route is now unreachable from the SPA'
+    evidence:
+      - 'grep -rn "api\.uploadFont\b" frontend/src -> exit 1, no match'
+      - 'grep -rn "字体" frontend/src -> exit 1, no match: font management was removed from Settings'
+      - 'verdict: no frontend caller. Font upload is Settings-only functionality and that UI is gone.'
+  - route: subtitles.fonts.delete
+    method: DELETE
+    path: '/api/subtitle-fonts/{*name}'
+    owner: subtitles
+    auth: app
+    reason: member-unused
+    reason_note: 'member exists in endpoints.ts but nothing under frontend/src calls it'
+    members: [deleteFont]
+    verdict: 'open - same decision as subtitles.fonts.upload'
+    evidence:
+      - 'grep -rn "api\.deleteFont\b" frontend/src -> exit 1, no match'
+      - 'verdict: same as subtitles.fonts.upload.'
+  - route: subtitles.fonts.serve.head
+    method: HEAD
+    path: '/api/subtitle-fonts/{*name}'
+    owner: subtitles
+    auth: public
+    reason: no-member
+    reason_note: 'no endpoints.ts member and no call site anywhere in frontend/'
+    members: []
+    verdict: 'keep - HEAD half; http caches and prefetch may use it'
+    evidence:
+      - 'grep -rn for a HEAD method option under frontend/src -> exit 1, no match'
+      - 'verdict: HEAD half of api_serve_font. @font-face fetching by browsers/proxies can use HEAD, so keep.'
+
+# Pass 2 also answers 'does the frontend call anything routes.yaml does not serve?'
+# Result: nothing. Every /api URL literal under frontend/src resolves to a route or
+# to the /api base URL itself. The scan that produced this is in A2.md section 4.
+frontend_calls_without_route: []
+
+frontend_calls_without_route_method: "Every /api, /fonts, /login-logo and /site-logo literal found under frontend/src was matched against the 103 rows of routes.yaml plus the four static_public_paths, after normalising both sides to /api/<segments> with each parameter replaced by '*'. Exactly two literals name a route (/api/media/{var} names playback.media_file, /api/restore/upload names backup.restore_upload). The rest are not calls at all: the api base (/api, /api/), the nine media prefixes in mediaUrls.ts:76-84 used by isMediaApiPath, and the three static files (/fonts/SourceHanSansCN-Bold.woff2, /login-logo.png, /site-logo.png). Zero literals name a route that routes.yaml does not serve."
+
+# Cross-check against routes.yaml: frontend_callers must list exactly the members
+# that pass 1 derives. Two rows disagree, both because a GET+HEAD handler is
+# written as two rows and A1 listed the member on both halves.
+route_contract_drift:
+  - route: subtitles.fonts.default.head
+    method: HEAD
+    path: '/api/subtitle-fonts/default'
+    routes_yaml_frontend_callers: [defaultSubtitleFontUrl]
+    derived_members: []
+    explanation: 'A1 recorded the member on both halves of the two GET+HEAD handlers because they share one Python handler. The member builds a URL only; a browser using GET issues the GET. The 94/94 count in validate_routes.py is unaffected, since it checks the member names exist and are all used, both of which still hold.'
+    recommendation: "drop the member from the HEAD rows and add a note, or keep both rows as 'served by the same handler' with frontend_callers kept for symmetry. Not changed here because routes.yaml is A1's output and changing it needs a CCR."
+  - route: subtitles.fonts.serve.head
+    method: HEAD
+    path: '/api/subtitle-fonts/{*name}'
+    routes_yaml_frontend_callers: [fontUrl]
+    derived_members: []
+    explanation: 'A1 recorded the member on both halves of the two GET+HEAD handlers because they share one Python handler. The member builds a URL only; a browser using GET issues the GET. The 94/94 count in validate_routes.py is unaffected, since it checks the member names exist and are all used, both of which still hold.'
+    recommendation: "drop the member from the HEAD rows and add a note, or keep both rows as 'served by the same handler' with frontend_callers kept for symmetry. Not changed here because routes.yaml is A1's output and changing it needs a CCR."
+
+route_contract_drift_summary: '2 of 103 rows; frontend_callers on the two HEAD halves lists a member that issues no HEAD request. No route is missing a caller because of it.'
+
+# All 103 rows, one line each: route id -> status -> members.
+routes:
+  - id: gateway.health
+    method: GET
+    path: '/api/health'
+    status: not-called
+    reason: member-unused
+    members: [health]
+  - id: scan.run
+    method: GET
+    path: '/api/scan'
+    status: called-live
+    members: [scan]
+  - id: scan.status
+    method: GET
+    path: '/api/scan/status'
+    status: called-live
+    members: [scanStatus, scanStatusAll]
+  - id: scan.log
+    method: GET
+    path: '/api/scan/log'
+    status: called-live
+    members: [scanLog]
+  - id: metadata.library_clear
+    method: POST
+    path: '/api/library/clear'
+    status: called-live
+    members: [clearLibrary]
+  - id: catalog.setup_status
+    method: GET
+    path: '/api/setup/status'
+    status: called-live
+    members: [setupStatus]
+  - id: catalog.setup_save
+    method: POST
+    path: '/api/setup/save'
+    status: called-live
+    members: [setupSave]
+  - id: catalog.library_settings.list
+    method: GET
+    path: '/api/library-settings'
+    status: called-live
+    members: [librarySettings]
+  - id: catalog.library_settings.save
+    method: POST
+    path: '/api/library-settings'
+    status: called-live
+    members: [saveLibrarySetting]
+  - id: catalog.folders
+    method: GET
+    path: '/api/folders'
+    status: called-live
+    members: [folders]
+  - id: catalog.search
+    method: GET
+    path: '/api/search'
+    status: called-live
+    members: [search]
+  - id: catalog.movies
+    method: GET
+    path: '/api/movies'
+    status: called-live
+    members: [movies]
+  - id: catalog.favorites
+    method: GET
+    path: '/api/favorites'
+    status: called-live
+    members: [favorites]
+  - id: catalog.detail
+    method: GET
+    path: '/api/detail/{movie_id}'
+    status: called-live
+    members: [detail]
+  - id: user_state.progress.get
+    method: GET
+    path: '/api/progress/{movie_id}'
+    status: called-live
+    members: [getProgress]
+  - id: user_state.progress.save
+    method: POST
+    path: '/api/progress/{movie_id}'
+    status: called-live
+    members: [saveProgress]
+  - id: host.config.get
+    method: GET
+    path: '/api/config'
+    status: called-live
+    members: [getConfig]
+  - id: host.config.save
+    method: POST
+    path: '/api/config'
+    status: called-live
+    members: [updateConfig]
+  - id: user_state.recent_watched
+    method: GET
+    path: '/api/recent-watched'
+    status: called-live
+    members: [getRecentWatched]
+  - id: gateway.change_password
+    method: POST
+    path: '/api/auth/change-password'
+    status: called-live
+    members: [changePassword]
+  - id: metadata.movie_rescrape
+    method: POST
+    path: '/api/movies/{movie_id}/rescrape'
+    status: called-live
+    members: [rescrapeMovie]
+  - id: metadata.movie_manual_scrape
+    method: POST
+    path: '/api/movies/{movie_id}/manual-scrape'
+    status: called-live
+    members: [manualScrapeMovie]
+  - id: metadata.rescrape_folder
+    method: POST
+    path: '/api/rescrape-folder'
+    status: called-live
+    members: [rescrapeFolder]
+  - id: metadata.search_scrape
+    method: POST
+    path: '/api/search-scrape'
+    status: called-live
+    members: [searchScrape]
+  - id: metadata.rescrape_folder_manual
+    method: POST
+    path: '/api/rescrape-folder-manual'
+    status: not-called
+    reason: member-unused
+    members: [rescrapeFolderManual]
+  - id: metadata.apply_folder_scrape
+    method: POST
+    path: '/api/apply-folder-scrape'
+    status: called-live
+    members: [applyFolderScrape]
+  - id: metadata.search_backdrops
+    method: POST
+    path: '/api/search-backdrops'
+    status: called-live
+    members: [fetchSearchBackdrops]
+  - id: artwork.folder_backdrop
+    method: POST
+    path: '/api/folder/backdrop'
+    status: called-live
+    members: [changeFolderBackdrop]
+  - id: artwork.folder_cover
+    method: POST
+    path: '/api/folder/cover'
+    status: called-live
+    members: [changeFolderCover]
+  - id: catalog.folder_edit
+    method: PUT
+    path: '/api/folder/edit'
+    status: called-live
+    members: [editFolder]
+  - id: catalog.folder_delete
+    method: POST
+    path: '/api/folder/delete'
+    status: called-live
+    members: [deleteFolder]
+  - id: catalog.folder_watched
+    method: POST
+    path: '/api/folder/watched'
+    status: called-live
+    members: [setFolderWatched]
+  - id: catalog.folder_specials.get
+    method: GET
+    path: '/api/folder/specials'
+    status: called-live
+    members: [folderSpecials]
+  - id: catalog.folder_specials.save
+    method: POST
+    path: '/api/folder/specials'
+    status: called-live
+    members: [setFolderSpecials]
+  - id: metadata.alternative_covers
+    method: GET
+    path: '/api/movies/{movie_id}/alternative-covers'
+    status: called-live
+    members: [getAlternativeCovers]
+  - id: artwork.movie_cover
+    method: POST
+    path: '/api/movies/{movie_id}/cover'
+    status: called-live
+    members: [changeCover]
+  - id: catalog.movie_edit
+    method: PUT
+    path: '/api/movies/{movie_id}'
+    status: called-live
+    members: [editMovie]
+  - id: catalog.media_roots
+    method: GET
+    path: '/api/media-roots'
+    status: called-live
+    members: [mediaRoots]
+  - id: catalog.library_passwords.list
+    method: GET
+    path: '/api/library-passwords'
+    status: not-called
+    reason: member-unused
+    members: [libraryPasswords]
+  - id: catalog.library_passwords.save
+    method: POST
+    path: '/api/library-passwords'
+    status: called-live
+    members: [setLibraryPassword]
+  - id: catalog.library_verify
+    method: POST
+    path: '/api/library-verify'
+    status: called-live
+    members: [verifyLibrary]
+  - id: metadata.javdb_fetch
+    method: POST
+    path: '/api/javdb/fetch'
+    status: not-called
+    reason: no-member
+    members: []
+  - id: catalog.categories.list
+    method: GET
+    path: '/api/categories'
+    status: not-called
+    reason: member-unused
+    members: [categories]
+  - id: catalog.categories.create
+    method: POST
+    path: '/api/categories'
+    status: not-called
+    reason: member-unused
+    members: [createCategory]
+  - id: catalog.categories.update
+    method: PUT
+    path: '/api/categories/{cat_id}'
+    status: not-called
+    reason: member-unused
+    members: [updateCategory]
+  - id: catalog.categories.delete
+    method: DELETE
+    path: '/api/categories/{cat_id}'
+    status: not-called
+    reason: member-unused
+    members: [deleteCategory]
+  - id: catalog.movie_tags.add
+    method: POST
+    path: '/api/movies/{movie_id}/tags'
+    status: called-live
+    members: [addTag]
+  - id: catalog.movie_tags.remove
+    method: DELETE
+    path: '/api/movies/{movie_id}/tags/{tag}'
+    status: called-live
+    members: [removeTag]
+  - id: catalog.movie_delete
+    method: DELETE
+    path: '/api/movies/{movie_id}'
+    status: called-live
+    members: [deleteMovie]
+  - id: catalog.review_queue.list
+    method: GET
+    path: '/api/review-queue'
+    status: not-called
+    reason: no-member
+    members: []
+  - id: catalog.review_queue.approve
+    method: POST
+    path: '/api/review-queue/{movie_id}/approve'
+    status: not-called
+    reason: no-member
+    members: []
+  - id: catalog.review_queue.clear
+    method: POST
+    path: '/api/review-queue/clear'
+    status: not-called
+    reason: no-member
+    members: []
+  - id: playback.media_file
+    method: GET
+    path: '/api/media/{*file_path}'
+    status: called-without-method
+    members: []
+  - id: metadata.folder_backdrops
+    method: GET
+    path: '/api/folder-backdrops'
+    status: called-live
+    members: [folderBackdrops]
+  - id: metadata.tmdb_images
+    method: GET
+    path: '/api/tmdb-images/{tmdb_id}'
+    status: called-live
+    members: [tmdbImages]
+  - id: metadata.tmdb_videos
+    method: GET
+    path: '/api/tmdb-videos/{tmdb_id}'
+    status: called-live
+    members: [tmdbVideos]
+  - id: metadata.person_detail
+    method: GET
+    path: '/api/person/{person_id}'
+    status: not-called
+    reason: member-unused
+    members: [personDetail]
+  - id: metadata.person_credits
+    method: GET
+    path: '/api/person/{person_id}/credits'
+    status: not-called
+    reason: member-unused
+    members: [personCredits]
+  - id: metadata.person_images
+    method: GET
+    path: '/api/person-images/{person_id}'
+    status: not-called
+    reason: member-unused
+    members: [personImages]
+  - id: metadata.tmdb_reviews
+    method: GET
+    path: '/api/tmdb-reviews/{tmdb_id}'
+    status: called-live
+    members: [tmdbReviews]
+  - id: metadata.tmdb_keywords
+    method: GET
+    path: '/api/tmdb-keywords/{tmdb_id}'
+    status: not-called
+    reason: member-unused
+    members: [tmdbKeywords]
+  - id: metadata.release_dates
+    method: GET
+    path: '/api/release-dates/{tmdb_id}'
+    status: not-called
+    reason: dead-file-only
+    members: [releaseDates]
+  - id: metadata.season_images
+    method: GET
+    path: '/api/season-images/{series_id}/{season_num}'
+    status: not-called
+    reason: member-unused
+    members: [seasonImages]
+  - id: metadata.episode_images
+    method: GET
+    path: '/api/episode-images/{series_id}/{season_num}/{ep_num}'
+    status: not-called
+    reason: member-unused
+    members: [episodeImages]
+  - id: gateway.auth_login
+    method: POST
+    path: '/api/auth/login'
+    status: called-live
+    members: [login]
+  - id: gateway.auth_setup
+    method: POST
+    path: '/api/auth/setup'
+    status: called-live
+    members: [setupAuth]
+  - id: gateway.auth_status
+    method: GET
+    path: '/api/auth/status'
+    status: called-live
+    members: [authStatus]
+  - id: gateway.media_token
+    method: POST
+    path: '/api/media-token'
+    status: called-live
+    members: [ensureMediaToken]
+  - id: backup.create
+    method: GET
+    path: '/api/backup'
+    status: called-live
+    members: [backupUrl]
+  - id: backup.restore
+    method: POST
+    path: '/api/restore'
+    status: not-called
+    reason: no-member
+    members: []
+  - id: backup.restore_upload
+    method: POST
+    path: '/api/restore/upload'
+    status: called-without-method
+    members: []
+  - id: playback.stream
+    method: GET
+    path: '/api/stream/{movie_id}'
+    status: called-live
+    members: [streamUrl]
+  - id: media_probe.media_info
+    method: GET
+    path: '/api/media-info/{movie_id}'
+    status: called-live
+    members: [mediaInfo]
+  - id: artwork.cover
+    method: GET
+    path: '/api/cover/{movie_id}'
+    status: called-live
+    members: [coverUrl]
+  - id: artwork.continue_cover
+    method: GET
+    path: '/api/continue-cover/{movie_id}'
+    status: called-live
+    members: [continueCoverUrl]
+  - id: artwork.continue_cover_reset
+    method: POST
+    path: '/api/continue-cover-reset/{movie_id}'
+    status: not-called
+    reason: member-unused
+    members: [resetContinueCover]
+  - id: artwork.cached_cover
+    method: GET
+    path: '/api/cached-cover/{cache_key}'
+    status: called-live
+    members: [cachedCoverUrl]
+  - id: artwork.episode_still
+    method: GET
+    path: '/api/episode-still/{movie_id}'
+    status: called-live
+    members: [episodeStillUrl]
+  - id: artwork.thumbnail
+    method: GET
+    path: '/api/thumbnail/{movie_id}/{index}'
+    status: called-live
+    members: [thumbnailUrl]
+  - id: metadata.scrapers
+    method: GET
+    path: '/api/scrapers'
+    status: called-live
+    members: [scrapers]
+  - id: metadata.scraper_plugins.list
+    method: GET
+    path: '/api/scraper-plugins'
+    status: called-live
+    members: [scraperPlugins]
+  - id: metadata.scraper_plugins.install
+    method: POST
+    path: '/api/scraper-plugins/install'
+    status: called-live
+    members: [installScraperPlugin]
+  - id: metadata.scraper_plugins.enable
+    method: POST
+    path: '/api/scraper-plugins/{name}/enable'
+    status: called-live
+    members: [enableScraperPlugin]
+  - id: metadata.scraper_plugins.disable
+    method: POST
+    path: '/api/scraper-plugins/{name}/disable'
+    status: called-live
+    members: [disableScraperPlugin]
+  - id: metadata.scraper_plugins.delete
+    method: DELETE
+    path: '/api/scraper-plugins/{name}'
+    status: called-live
+    members: [deleteScraperPlugin]
+  - id: subtitles.tracks
+    method: GET
+    path: '/api/subtitle-tracks/{movie_id}'
+    status: called-live
+    members: [subtitleTracks]
+  - id: subtitles.subtitle
+    method: GET
+    path: '/api/subtitle/{movie_id}/{track_index}'
+    status: called-live
+    members: [subtitleUrl]
+  - id: subtitles.subtitle_content
+    method: GET
+    path: '/api/subtitle-content/{movie_id}/{track_index}'
+    status: not-called
+    reason: member-unused
+    members: [subtitleContent]
+  - id: subtitles.subtitle_file
+    method: GET
+    path: '/api/subtitle-file/{movie_id}/{track_index}/{filename}'
+    status: called-without-method
+    members: []
+  - id: playback.external_playlist
+    method: GET
+    path: '/api/external-play/{filename}'
+    status: called-live
+    members: [externalPlaylistUrl]
+  - id: subtitles.fonts.list
+    method: GET
+    path: '/api/subtitle-fonts'
+    status: called-live
+    members: [subtitleFonts]
+  - id: subtitles.fonts.default.head
+    method: HEAD
+    path: '/api/subtitle-fonts/default'
+    status: not-called
+    reason: no-member
+    members: []
+  - id: subtitles.fonts.default.get
+    method: GET
+    path: '/api/subtitle-fonts/default'
+    status: not-called
+    reason: member-unused
+    members: [defaultSubtitleFontUrl]
+  - id: subtitles.fonts.upload
+    method: POST
+    path: '/api/subtitle-fonts/upload'
+    status: not-called
+    reason: member-unused
+    members: [uploadFont]
+  - id: subtitles.fonts.delete
+    method: DELETE
+    path: '/api/subtitle-fonts/{*name}'
+    status: not-called
+    reason: member-unused
+    members: [deleteFont]
+  - id: subtitles.fonts.serve.head
+    method: HEAD
+    path: '/api/subtitle-fonts/{*name}'
+    status: not-called
+    reason: no-member
+    members: []
+  - id: subtitles.fonts.serve.get
+    method: GET
+    path: '/api/subtitle-fonts/{*name}'
+    status: called-live
+    members: [fontUrl]
+  - id: host.version
+    method: GET
+    path: '/api/version'
+    status: called-live
+    members: [getVersion]
+  - id: updater.check
+    method: GET
+    path: '/api/update/check'
+    status: called-live
+    members: [checkForUpdates]
+  - id: updater.perform
+    method: POST
+    path: '/api/update/perform'
+    status: called-live
+    members: [performUpdate]
+  - id: updater.status
+    method: GET
+    path: '/api/update/status'
+    status: called-live
+    members: [updateStatus]
+  - id: updater.rollback
+    method: POST
+    path: '/api/update/rollback'
+    status: called-live
+    members: [rollbackUpdate]
+  - id: updater.changelog
+    method: GET
+    path: '/api/update/changelog'
+    status: called-live
+    members: [getChangelog]
+
