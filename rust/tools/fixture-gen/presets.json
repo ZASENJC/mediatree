@@ -1,0 +1,50 @@
+{
+  "_meta": {
+    "card": "A4",
+    "purpose": "编码组合预设。生成器只读本文件；新增编码组合不需要改 Python 代码。",
+    "global": {
+      "size": "160x90",
+      "rate": "10",
+      "duration": "2",
+      "audio_frequency": "440",
+      "audio_channels": "2",
+      "note": "极短时长 + 极低码率，确保单个文件远小于 1 MB（实测每文件 10-20 KiB）"
+    },
+    "containers": {
+      "mp4": "浏览器直放基线；不支持 ass/subrip 字幕轨",
+      "mkv": "可承载 ass/srt 字幕轨"
+    }
+  },
+  "presets": {
+    "h264_aac": {
+      "description": "h264 + aac；mp4 用于浏览器直放基线，mkv 用于需要内嵌字幕的用例",
+      "containers": ["mp4", "mkv"],
+      "video_codec": "libx264",
+      "video_args": ["-preset", "ultrafast", "-crf", "51", "-g", "10", "-pix_fmt", "yuv420p"],
+      "audio_codec": "aac",
+      "audio_bitrate": "24k",
+      "audio_rate": "44100"
+    },
+    "h264_ac3": {
+      "description": "h264 + ac3；浏览器需音频转码（mkv）",
+      "containers": ["mkv"],
+      "video_codec": "libx264",
+      "video_args": ["-preset", "ultrafast", "-crf", "51", "-g", "10", "-pix_fmt", "yuv420p"],
+      "audio_codec": "ac3",
+      "audio_bitrate": "32k",
+      "audio_rate": "48000"
+    },
+    "hevc_eac3": {
+      "description": "hevc + eac3；浏览器既不支持视频也不支持音频（mkv）",
+      "containers": ["mkv"],
+      "video_codec": "libx265",
+      "video_args": [
+        "-preset", "ultrafast", "-crf", "51", "-pix_fmt", "yuv420p",
+        "-x265-params", "pools=1:frame-threads=1:log-level=none"
+      ],
+      "audio_codec": "eac3",
+      "audio_bitrate": "32k",
+      "audio_rate": "48000"
+    }
+  }
+}

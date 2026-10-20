@@ -1,0 +1,218 @@
+{
+  "_meta": {
+    "card": "A4",
+    "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+    "purpose": "A4 夹具媒体的文件名 / 目录名 / 字幕文本样本清单。生成器只读取本文件，回填样本不需要改 Python 代码。",
+    "status": "待 B1（命名）与 B2（扫描）规格定稿后回填：B1 决定文件名解析的覆盖面，B2 决定目录与元数据形态的覆盖面。",
+    "design_notes": [
+      "每个目录最多只放一个 COVER_NAMES 候选（poster.jpg / fanart.jpg 等）：find_cover 遍历的是 set，选中哪个取决于进程哈希种子，两个候选会让金标数据库不稳定。",
+      "外挂字幕同时提供 GBK 奇数长度与偶数长度两种，因为 Python 的 _detect_encoding 对二者行为不同（见 A4.md 的缺陷记录）。"
+    ],
+    "schemas": {
+      "dirs": "directory 为相对 fixtures/media 的 POSIX 路径（允许中文与空格）。空目录也会被创建并记入 MANIFEST.directories。",
+      "videos": "path 相对 fixtures/media，全局唯一；preset 引用 presets.json。",
+      "subtitles_embedded": "挂在某个 video 的 path 上；由 generate.py 在该视频封装时写为字幕轨。容器必须是 mkv。",
+      "subtitles_external": "path 相对 fixtures/media；encoding 为磁盘编码；文件名须与同目录视频 basename 相关，才能被 subtitles.find_external_subtitles 匹配。",
+      "metadata_files": "kind 取 nfo / nfo_corrupt / poster / fanart / episode_still。",
+      "synthetic_files": "非媒体占位文件（空文件、隐藏文件），同样受 1 MiB 上限约束。"
+    }
+  },
+  "dirs": [
+    {"directory": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264", "note": "点号分隔目录名 + 年份"},
+    {"directory": "Movies/2021/沙丘 Dune (2021)", "note": "中文路径 + 空格 + 括号年份"},
+    {"directory": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]", "note": "发布组命名 + 技术标签"},
+    {"directory": "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]", "note": "发布组命名 + 单集，长括号串"},
+    {"directory": "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]", "note": "同系列第二集，用于剧集合并"},
+    {"directory": "Anime/葬送的芙莉莲", "note": "全中文系列根目录"},
+    {"directory": "Anime/葬送的芙莉莲/Season 1", "note": "Season 目录，is_season_folder 的输入"},
+    {"directory": "Anime/葬送的芙莉莲/Season 1/Subs", "note": "字幕子目录，SUBTITLE_DIR_NAMES 匹配"},
+    {"directory": "Anime/葬送的芙莉莲/Specials", "note": "Specials 目录，is_season_folder → season 0"},
+    {"directory": "Anime/葬送的芙莉莲/sp", "note": "嵌套 sp：content_role='special'，不参与刮削"},
+    {"directory": "Anime/Movie [tmdbid=603]", "note": "[tmdbid=603] 标记"},
+    {"directory": "Movies/TV [tmdbid=tv:1399]", "note": "[tmdbid=] 带类型前缀的变体"},
+    {"directory": "sp", "note": "根目录 sp：scan_media 必须整棵跳过"},
+    {"directory": "JAV/SNIS-001", "note": "JAV 番号目录（短横线形态）"},
+    {"directory": "JAV/ABP123", "note": "JAV 番号目录（紧凑形态）"},
+    {"directory": "中文目录/电视剧/第一季", "note": "全中文多级路径"},
+    {"directory": "Long Names", "note": "超长文件名集中目录"},
+    {"directory": "Edge Cases/空目录", "note": "真正空目录：scan 不应产出条目"},
+    {"directory": "Edge Cases/.hidden", "note": "分支 A：父目录 Edge Cases 自身没有媒体文件，scan_media 的 continue 早于 should_skip_dir，隐藏目录会被扫描"},
+    {"directory": "Edge Cases/__MACOSX", "note": "分支 A：同上，SKIP_DIRS 在此路径下不生效"},
+    {"directory": "Edge Cases/跳过目录/正常子目录", "note": "分支 B 的对照子目录"},
+    {"directory": "Edge Cases/跳过目录/.hidden", "note": "分支 B：父目录自身有视频，should_skip_dir 生效，隐藏目录被跳过"},
+    {"directory": "Edge Cases/跳过目录/__MACOSX", "note": "分支 B：父目录自身有视频，SKIP_DIRS 生效"},
+    {"directory": "Edge Cases/损坏NFO", "note": "损坏 movie.nfo：parse_nfo 必须返回空 dict"},
+    {"directory": "Edge Cases/单视频目录", "note": "单视频目录：外挂字幕 OpenList 式匹配"},
+    {"directory": "Edge Cases/同目录双集", "note": "同目录两集：single_video_folder=False 分支"}
+  ],
+  "videos": [
+    {
+      "path": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+      "preset": "h264_aac",
+      "note": "带内嵌 ASS 字幕"
+    },
+    {
+      "path": "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+      "preset": "hevc_eac3",
+      "note": "带内嵌 SRT 字幕；hevc+eac3 组合"
+    },
+    {
+      "path": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+      "preset": "h264_ac3",
+      "note": "带内嵌 ASS（日文）；文件名含 x265_flac 技术标签"
+    },
+    {
+      "path": "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "preset": "h264_aac"
+    },
+    {
+      "path": "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "preset": "h264_aac"
+    },
+    {"path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv", "preset": "h264_ac3"},
+    {"path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv", "preset": "h264_aac"},
+    {"path": "Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv", "preset": "h264_aac"},
+    {"path": "Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv", "preset": "h264_aac"},
+    {"path": "Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv", "preset": "h264_aac"},
+    {"path": "Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv", "preset": "h264_aac"},
+    {"path": "sp/根本不应被扫描-01.mkv", "preset": "h264_aac"},
+    {"path": "sp/根本不应被扫描-02.mkv", "preset": "h264_ac3"},
+    {"path": "JAV/SNIS-001/SNIS-001.mkv", "preset": "h264_ac3"},
+    {"path": "JAV/ABP123/ABP123.mp4", "preset": "h264_aac"},
+    {"path": "中文目录/电视剧/第一季/中文剧名 第一集.mkv", "preset": "h264_aac"},
+    {"path": "中文目录/电视剧/第一季/中文剧名 第二集.mkv", "preset": "h264_ac3"},
+    {
+      "path": "Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv",
+      "preset": "h264_aac",
+      "note": "basename 231 字符，验证超长路径"
+    },
+    {"path": "Edge Cases/单视频目录/单视频.mkv", "preset": "h264_aac"},
+    {"path": "Edge Cases/同目录双集/迷你系列 01.mkv", "preset": "h264_aac"},
+    {"path": "Edge Cases/同目录双集/迷你系列 02.mkv", "preset": "h264_aac"},
+    {"path": "Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv", "preset": "h264_aac"},
+    {"path": "Edge Cases/跳过目录/父目录视频.mkv", "preset": "h264_aac", "note": "让 Edge Cases/跳过目录 自身有媒体文件，触发 should_skip_dir 分支"},
+    {"path": "Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv", "preset": "h264_aac"},
+    {"path": "Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv", "preset": "h264_aac"},
+    {"path": "Edge Cases/.hidden/隐藏目录里的视频.mkv", "preset": "h264_aac"},
+    {"path": "Edge Cases/__MACOSX/资源分支视频.mkv", "preset": "h264_aac"},
+    {"path": "Edge Cases/损坏NFO/损坏NFO视频.mkv", "preset": "h264_aac"}
+  ],
+  "subtitles_embedded": [
+    {
+      "video": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+      "codec": "ass",
+      "language": "chi",
+      "text": "[A4 fixture] 内嵌 ASS 简体字幕\\N第二行对白",
+      "note": "内嵌 ASS：B7 要求原样透传"
+    },
+    {
+      "video": "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+      "codec": "srt",
+      "language": "eng",
+      "text": "1\n00:00:00,100 --> 00:00:01,900\n[A4 fixture] embedded SRT subtitle\n",
+      "note": "内嵌 SRT：B7 要求转 VTT"
+    },
+    {
+      "video": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+      "codec": "ass",
+      "language": "jpn",
+      "text": "[A4 fixture] 内蔵 ASS 字幕\\N二行目",
+      "note": "内嵌 ASS（日文 language tag）"
+    }
+  ],
+  "subtitles_external": [
+    {
+      "path": "Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+      "encoding": "gbk",
+      "text": "1\n00:00:00,100 --> 00:00:01,900\n简体中文 GBK 外挂字幕\n\n2\n00:00:02,000 --> 00:00:03,000\n第二行对白。\n",
+      "note": "GBK 简体，100 字节（偶数）：Python 的 _detect_encoding 会误判为 utf-16 —— 见 A4.md 的 GBK-EVEN 证据"
+    },
+    {
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+      "encoding": "gbk",
+      "text": "1\n00:00:00,100 --> 00:00:01,900\n简体中文 GBK 外挂字幕\n\n2\n00:00:02,000 --> 00:00:03,000\n第二行对白。\n\n3\n00:00:03,100 --> 00:00:04,000\nGBK odd-length sample\n",
+      "note": "GBK 简体，155 字节（奇数）：Python 正确判为 gb18030 —— 与 GBK-EVEN 成对，供 B7 定位误判条件"
+    },
+    {
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+      "encoding": "big5",
+      "text": "1\n00:00:00,100 --> 00:00:01,900\n繁體中文 Big5 外掛字幕\n\n2\n00:00:02,000 --> 00:00:03,000\n第二行對白。\n",
+      "note": "Big5 繁体：Python 恒判为 gb18030（Big5 字节全部是合法 gb18030）"
+    },
+    {
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+      "encoding": "utf-16",
+      "text": "1\n00:00:00,100 --> 00:00:01,900\nUTF-16 外挂字幕\n",
+      "note": "UTF-16 带 BOM（FF FE）"
+    },
+    {
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+      "encoding": "utf-8-sig",
+      "text": "1\n00:00:00,100 --> 00:00:01,900\nUTF-8 BOM 外挂字幕\n",
+      "note": "UTF-8 带 BOM（EF BB BF）"
+    },
+    {
+      "path": "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass",
+      "encoding": "utf-8",
+      "text": "Dialogue: 0,0:00:00.10,0:00:01.90,Default,,0,0,0,,外挂 ASS 简体对白\n",
+      "format": "ass",
+      "note": "外挂 ASS（UTF-8 无 BOM）；generate.py 会补全 [Script Info] / [V4+ Styles] 头"
+    },
+    {
+      "path": "Edge Cases/单视频目录/单视频.chs.ass",
+      "encoding": "utf-8",
+      "text": "Dialogue: 0,0:00:00.10,0:00:01.90,Default,,0,0,0,,单视频目录外挂 ASS\n",
+      "format": "ass",
+      "note": "单视频目录 + 语言后缀，验证 OpenList 式匹配"
+    }
+  ],
+  "metadata_files": [
+    {
+      "path": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/movie.nfo",
+      "kind": "nfo",
+      "nfo_type": "movie",
+      "title": "The Matrix (Fixture)",
+      "original_title": "The Matrix",
+      "year": 1999,
+      "premiered": "1999-03-31",
+      "rating": 8.2,
+      "runtime": 2,
+      "genres": ["Action", "Sci-Fi"],
+      "director": "Fixture Director",
+      "studio": "Fixture Studio",
+      "actors": ["Actor One", "Actor Two"],
+      "plot": "A4 fixture NFO, not a real movie."
+    },
+    {"path": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/poster.jpg", "kind": "poster"},
+    {
+      "path": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.still.jpg",
+      "kind": "episode_still",
+      "note": "find_local_episode_still 的 {stem}.still.jpg 命名"
+    },
+    {"path": "Movies/2021/沙丘 Dune (2021)/fanart.jpg", "kind": "fanart", "note": "该目录唯一的 COVER_NAMES 候选，避免 find_cover 的 set 顺序不确定"},
+    {
+      "path": "Anime/葬送的芙莉莲/tvshow.nfo",
+      "kind": "nfo",
+      "nfo_type": "tvshow",
+      "title": "葬送的芙莉莲 (Fixture)",
+      "year": 2023,
+      "premiered": "2023-09-29",
+      "genres": ["Animation", "Fantasy"],
+      "plot": "A4 fixture tvshow NFO, not a real series."
+    },
+    {"path": "Anime/葬送的芙莉莲/poster.jpg", "kind": "poster"},
+    {"path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg", "kind": "episode_still"},
+    {"path": "JAV/SNIS-001/poster.jpg", "kind": "poster"},
+    {"path": "中文目录/电视剧/第一季/中文剧名 第一集.jpg", "kind": "poster"},
+    {
+      "path": "Edge Cases/损坏NFO/movie.nfo",
+      "kind": "nfo_corrupt",
+      "content": "<movie><title>unclosed>",
+      "note": "损坏 NFO：parse_nfo 必须返回空 dict 而不是抛异常"
+    }
+  ],
+  "synthetic_files": [
+    {"path": "Movies/.DS_Store", "content": "A4 fixture placeholder", "note": "隐藏文件"},
+    {"path": "Anime/葬送的芙莉莲/Subs/README.txt", "content": "A4 fixture subtitle folder\n", "note": "非字幕文件不应被匹配"}
+  ]
+}
