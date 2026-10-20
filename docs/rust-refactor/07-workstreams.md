@@ -57,7 +57,7 @@ W3 ── G1..G7                                         （交付、影子对�
 
 | 卡 | 主题 | Python 范围 | 金标形式 | 规模 |
 |---|---|---|---|---|
-| B1 | 命名解析 | `anime_naming.py`、`title_match.py`（含 10 处 lookaround 正则的改写说明） | 300–500 条真实文件名 → JSON | L |
+| B1 | 命名解析 | `anime_naming.py`、`title_match.py`（含 lookaround 正则的改写说明：**实测本对文件 5 行 / 8 次**，全 `backend/app` 共 10 行 / 15 次，其余在 `subtitles.py`（归 B7）与 `tmdb.py`（归 B4）） | 300–500 条真实文件名 → JSON | L |
 | B2 | 扫描与本地元数据 | `scanner.scan_media`、`services/folders.py`、`covers.find_local_episode_still`、`subtitles.find_external_audio_tracks`、清理保护 | A4 夹具 → 扫描结果 JSON + 清理用例表 | L |
 | B3 | 元数据编排与字段合并 | `scrape_for_library`、`_apply_scraped_data`、`rescrape_*`、`search_for_scrape`、`apply_folder_scrape_result`、`build_fallback_chain`、刮削结果放行判定、`pending_review` | 回放上游数据 → 数据库导出 | XL（建议拆成 B3a 编排 / B3b 合并 / B3c 手动刮削） |
 | B4 | TMDB 数据源 | `tmdb.py`、`scrapers/tmdb_*`、`auto_scraper.py`、Logo 优先级、季集合并、缓存语义 | 回放 → `apply-fields` JSON | L |
