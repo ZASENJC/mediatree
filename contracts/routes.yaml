@@ -163,8 +163,7 @@ routes:
       body: none
       body_fields: []
     responses:
-      200: "{lines: [str], total: int}"
-      200: "{lines: [], total: 0, error: 'Failed to read scan log'}"
+      200: "{lines: [str], total: int} normally; on a log read error {lines: [], total: 0, error: 'Failed to read scan log'} (main.py:204-215)"
     diffs: []
     notes: "Reads data/logs/mediatree.log fully then slices (F-14); Rust reads from the tail, same response."
   - id: metadata.library_clear
@@ -487,8 +486,7 @@ routes:
       body: json-object
       body_fields: [position, duration, stopped, snapshot]
     responses:
-      200: "{ok: true, played: bool, position: float, duration: float, progress_percent: float}"
-      200: "{ok: true, ignored: true, played: false, position: 0, duration: float, progress_percent: 0}"
+      200: "{ok: true, played: bool, position: float, duration: float, progress_percent: float}; for content_role='special' the zeros-and-ignored variant {ok: true, ignored: true, played: false, position: 0, duration: float, progress_percent: 0} (database.py:1322-1338)"
     diffs: []
     notes: Watched threshold 0.9; continue-watching min 60s. snapshot=true schedules generate_continue_snapshot via BackgroundTasks (event playback.progress_saved in Rust).
   - id: host.config.get
@@ -899,8 +897,7 @@ routes:
       body: multipart
       body_fields: [data, file]
     responses:
-      200: "{ok: true, cover_local: str}"
-      200: "{ok: true, cover_local: str|null, cover_remote: str}"
+      200: multipart upload -> "{ok: true, cover_local: str}"; URL source -> "{ok: true, cover_local: str|null, cover_remote: str}"
       400: "{detail: 'No cover source provided'}"
       404: "{detail: 'Not Found'}"
     diffs: []
@@ -1024,8 +1021,7 @@ routes:
       body: none
       body_fields: []
     responses:
-      200: JavdbResult
-      200: "{error: 'Not found'}"
+      200: JavdbResult on a hit; "{error: 'Not found'}" when the code is unknown (both are 200)
       400: "{detail: 'Javdatabase is only available for libraries using the javdatabase scraper'}"
     diffs: []
     notes: "No frontend caller: kept for scripts. media_root is canonicalized through _require_enabled_media_root."
@@ -1748,8 +1744,7 @@ routes:
       body: none
       body_fields: []
     responses:
-      200: image bytes
-      200: image bytes fetched from cover_remote
+      200: image bytes (from data/covers/<cover_local>.jpg, a resolved local file, or cover_remote via fetch_safe_image)
       404: "body 'No cover available'"
       401: "{detail: 'Unauthorized'}"
     diffs: [DIFF-004, DIFF-010]

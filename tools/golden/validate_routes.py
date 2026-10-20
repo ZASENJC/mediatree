@@ -122,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"schema:   {document.get('schema')}   contract_version: {document.get('contract_version')}")
     print(f"baseline: {document.get('baseline_commit')}")
 
+    check_duplicate_keys(args.contract)
     check_structure(routes)
     code_routes, stats = extract_routes.extract()
     check_code_agreement(routes, code_routes)
@@ -154,6 +155,55 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(_media_prefixes())} media prefixes and the 02-architecture.md ownership table"
     )
     return 0
+
+
+# --------------------------------------------------------------------------- #
+# 0. duplicate keys
+# --------------------------------------------------------------------------- #
+
+
+def check_duplicate_keys(contract: Path) -> None:
+    """同一映射里重复的键会被后一个静默覆盖。
+
+    ``yaml_subset``（以及任何合规 YAML 解析器）按"后者胜"处理重复键，所以
+    ``responses: {200: A, 200: B}`` 解析后只剩 ``B``，``A`` 彻底消失。A1 的初版
+    契约里有 5 处这样的写法，导致 ``scan.log`` 等路由丢失了正常分支的响应结构，
+    而本脚本当时是全绿的（C1 的 xtask 才发现）。这个检查必须放在所有其他检查
+    之前：一旦有重复键，后续检查都是在残缺数据上判断。
+    """
+    lines = contract.read_text(encoding="utf-8").split("\n")
+    # 每个缩进层级一个键表。缩进回退时弹出更深（或同级）的层级。
+    stack: list[tuple[int, dict[str, int]]] = []
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        while stack and stack[-1][0] > indent:
+            stack.pop()
+        if not stack or stack[-1][0] < indent:
+            stack.append((indent, {}))
+        # YAML 键可以是数字（HTTP 状态码 200/404 就是最常见的例子）、带引号的
+        # 字符串，或裸标量。只按字母开头的正则会把 `200:` 整个跳过——初版正是
+        # 因此漏掉了全部 5 处重复的状态码键。
+        match = re.match(r"""^(?:"([^"]*)"|'([^']*)'|([^\s:#{}][^:#]*?))\s*:(?:\s|$)""", stripped)
+        if not match:
+            continue
+        key = match.group(1) or match.group(2) or match.group(3)
+        key = (key or "").strip()
+        # 序列项（`- id: x`）开启一个新的映射，它的键与前一个条目的同名键
+        # 不构成重复；把当前层级的键表清空。
+        if stripped.startswith("- "):
+            stack[-1][1].clear()
+        seen = stack[-1][1]
+        if key in seen:
+            fail(
+                f"duplicate key {key!r} at {contract.name}:{index + 1} "
+                f"(first appeared at line {seen[key] + 1}); the later value silently "
+                f"overwrites the earlier one"
+            )
+        else:
+            seen[key] = index
 
 
 # --------------------------------------------------------------------------- #
