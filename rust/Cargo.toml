@@ -44,7 +44,7 @@ members = [
   # "crates/mt-auth",         # C7  token signing, PBKDF2 storage format
   # "crates/mt-naming",       # E3  anime_naming.py + title_match.py
   # "crates/mt-localmeta",    # E3  services/folders.py + local artwork lookups
-  # "crates/mt-store",        # D2  read-only connections, authorizer, py_json_dumps
+  "crates/mt-store",          # D1  migrations; D2 adds read-only connections, authorizer, py_json_dumps
   # "services/host",          # C4  PID 1 supervisor, capabilities, runtime.db
   # "services/gateway",       # C5  frozen allowlist, UDS reverse proxy, SPA
   # "services/storaged",      # D3  the only writer
