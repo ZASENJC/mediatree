@@ -54,6 +54,15 @@ FFPROBE = shutil.which("ffprobe") or "ffprobe"
 # 由仓库维护、不由本脚本产出的文件（不进入 MANIFEST.files）。
 REPO_OWNED = {"MANIFEST.json"}
 
+# 操作系统 / 编辑器在夹具目录里留下的垃圾文件。绝不进清单、绝不计入 sha256：
+# ``.DS_Store`` 由 macOS Finder 生成且被仓库 .gitignore 忽略，如果把它写进
+# MANIFEST，那么「仓库内生成」与「干净 checkout」就会不一致（A5 实测踩到）。
+OS_JUNK = {".DS_Store", "Thumbs.db", "desktop.ini"}
+
+
+def is_os_junk(relative: str) -> bool:
+    return Path(relative).name in OS_JUNK
+
 # 逐字节复现所需的公共参数：输入侧与输出侧都必须带 bitexact。
 BITEXACT = ["-fflags", "+bitexact", "-flags", "+bitexact"]
 # 只允许文件与管道协议。lavfi 是虚拟 demuxer，不走协议栈，仍然可用。
@@ -447,9 +456,11 @@ def generate(out_dir: Path, force: bool) -> dict:
 
     # 7) 固定 mtime：先文件，再目录（由深到浅；写子项会刷新父目录 mtime）。
     for path in sorted(out_dir.rglob("*"), key=lambda p: p.as_posix()):
+        if is_os_junk(rel(path, out_dir)):
+            continue
         if path.is_file():
             os.utime(path, (FIXED_MTIME_EPOCH, FIXED_MTIME_EPOCH))
-    dirs = [p for p in out_dir.rglob("*") if p.is_dir()]
+    dirs = [p for p in out_dir.rglob("*") if p.is_dir() and not is_os_junk(rel(p, out_dir))]
     dirs.sort(key=lambda p: len(p.parts), reverse=True)
     for path in dirs:
         os.utime(path, (FIXED_MTIME_EPOCH, FIXED_MTIME_EPOCH))
@@ -461,7 +472,7 @@ def generate(out_dir: Path, force: bool) -> dict:
         if not path.is_file():
             continue
         relative = rel(path, out_dir)
-        if relative in REPO_OWNED:
+        if relative in REPO_OWNED or is_os_junk(relative):
             continue
         stat = path.stat()
         entry: dict = {
@@ -496,7 +507,9 @@ def generate(out_dir: Path, force: bool) -> dict:
             )
         files.append(entry)
 
-    directories = sorted(rel(p, out_dir) for p in out_dir.rglob("*") if p.is_dir())
+    directories = sorted(
+        rel(p, out_dir) for p in out_dir.rglob("*") if p.is_dir() and not is_os_junk(rel(p, out_dir))
+    )
 
     manifest = {
         "schema_version": SCHEMA_VERSION,
@@ -697,15 +710,57 @@ def verify_coverage(coverage: dict[str, list[str]]) -> None:
         raise SystemExit(f"fixture-gen: 覆盖项缺失：{missing}")
 
 
+def restore_mtimes(target_dir: Path) -> int:
+    """按 MANIFEST 复原夹具的 mtime。
+
+    git 不保存 mtime，``git clone`` / ``git checkout`` 之后 ``fixtures/media`` 的
+    实际 mtime 是 checkout 时刻，而 ``MANIFEST.json`` 里记的是
+    ``FIXED_MTIME_EPOCH``。``scanner.scan_media`` 用**目录** mtime 推导
+    ``created_at``，所以任何在干净 checkout 上跑扫描 / 金标的卡片（A5、A8、
+    C9、E4 …）都必须先调用本命令，否则 ``created_at`` 会随 checkout 时间漂移。
+    """
+    manifest_path = target_dir / "MANIFEST.json"
+    if not manifest_path.is_file():
+        raise SystemExit(f"fixture-gen: 找不到 {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    restored = 0
+    for entry in manifest["files"]:
+        path = target_dir / entry["path"]
+        if path.is_file():
+            os.utime(path, (entry["mtime_epoch"], entry["mtime_epoch"]))
+            restored += 1
+    # 目录必须由深到浅处理：写子项会刷新父目录 mtime。
+    dir_entries = sorted(
+        manifest["directories"], key=lambda d: len(d.split("/")), reverse=True
+    )
+    for rel_dir in dir_entries:
+        path = target_dir / rel_dir
+        if path.is_dir():
+            os.utime(path, (FIXED_MTIME_EPOCH, FIXED_MTIME_EPOCH))
+            restored += 1
+    print(f"fixture-gen: 已复原 {restored} 个文件/目录的 mtime -> {FIXED_MTIME_EPOCH}")
+    return restored
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="A4 夹具媒体生成器（离线、可复现）")
     parser.add_argument("--out", default=str(DEFAULT_OUT), help=f"输出目录（默认 {DEFAULT_OUT}）")
     parser.add_argument(
         "--force", action="store_true", help="输出目录非空时先清空再生成（干净环境用）"
     )
+    parser.add_argument(
+        "--restore-mtimes",
+        action="store_true",
+        help="只按已有 MANIFEST.json 复原 mtime（git checkout 后必做），不重新生成",
+    )
     args = parser.parse_args(argv)
 
     out_dir = Path(args.out).resolve()
+    if args.restore_mtimes:
+        restore_mtimes(out_dir)
+        return 0
+
     manifest = generate(out_dir, args.force)
 
     print(

@@ -997,14 +997,6 @@
       "size": 14371
     },
     {
-      "kind": "placeholder",
-      "mtime_epoch": 1577836800,
-      "mtime_iso_utc": "2020-01-01T00:00:00Z",
-      "path": "Movies/.DS_Store",
-      "sha256": "144ba62b911f6e6b06f47c736290eb5cd8fac1d8e3594a166c6da02c175be58e",
-      "size": 22
-    },
-    {
       "kind": "video",
       "mtime_epoch": 1577836800,
       "mtime_iso_utc": "2020-01-01T00:00:00Z",
@@ -1303,8 +1295,8 @@
   },
   "schema_version": 1,
   "summary": {
-    "total_bytes": 417156,
+    "total_bytes": 417134,
     "total_directories": 36,
-    "total_files": 47
+    "total_files": 46
   }
 }

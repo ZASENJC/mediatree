@@ -99,7 +99,7 @@ GENERATOR_VERSION = 2
 SCHEMA = "mediatree.golden.db/1"
 
 MEDIA_ROOT_REL = "fixtures/media"          # 仓库相对路径：写进库、也是镜像里的相对根
-A4_MANIFEST_SHA256 = "44e5de75130996cb4b9611426210a63238807be56ac75d9ce4d48885b211b2c2"
+A4_MANIFEST_SHA256 = "d78b5e540db1e18edf72c6656394fb5e1e67db0dbae466a7331ba28c26844532"
 FIXED_FIXTURE_MTIME = 1577836800           # A4：2020-01-01T00:00:00Z
 EXPECTED_CREATED_AT = "2020-01-01 00:00:00"
 # A4 清单里唯一一个在干净 checkout 中必然缺席的条目（macOS 元数据，被 .gitignore 忽略）
