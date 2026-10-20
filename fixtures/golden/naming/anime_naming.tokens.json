@@ -1,0 +1,492 @@
+{
+ "episode_label": [
+  {
+   "input": null,
+   "label": ""
+  },
+  {
+   "input": 0,
+   "label": "EP00"
+  },
+  {
+   "input": 1,
+   "label": "EP01"
+  },
+  {
+   "input": 9,
+   "label": "EP09"
+  },
+  {
+   "input": 12,
+   "label": "EP12"
+  },
+  {
+   "input": 99,
+   "label": "EP99"
+  },
+  {
+   "input": 100,
+   "label": "EP100"
+  },
+  {
+   "input": 999,
+   "label": "EP999"
+  },
+  {
+   "input": 1000,
+   "label": "EP1000"
+  },
+  {
+   "input": 9999,
+   "label": "EP9999"
+  }
+ ],
+ "episode_tokens": [
+  {
+   "input": "01",
+   "parse_episode_token": 1
+  },
+  {
+   "input": "1",
+   "parse_episode_token": 1
+  },
+  {
+   "input": "001",
+   "parse_episode_token": 1
+  },
+  {
+   "input": "0000",
+   "parse_episode_token": null
+  },
+  {
+   "input": "9999",
+   "parse_episode_token": 9999
+  },
+  {
+   "input": "10000",
+   "parse_episode_token": null
+  },
+  {
+   "input": "EP12",
+   "parse_episode_token": 12
+  },
+  {
+   "input": "ep.12",
+   "parse_episode_token": 12
+  },
+  {
+   "input": "E5",
+   "parse_episode_token": 5
+  },
+  {
+   "input": "E-09",
+   "parse_episode_token": 9
+  },
+  {
+   "input": "第3话",
+   "parse_episode_token": 3
+  },
+  {
+   "input": "第 3 集",
+   "parse_episode_token": 3
+  },
+  {
+   "input": "Vol.02",
+   "parse_episode_token": 2
+  },
+  {
+   "input": "VOL 12",
+   "parse_episode_token": 12
+  },
+  {
+   "input": "1080p",
+   "parse_episode_token": null
+  },
+  {
+   "input": "2024",
+   "parse_episode_token": null
+  },
+  {
+   "input": "0",
+   "parse_episode_token": null
+  },
+  {
+   "input": "",
+   "parse_episode_token": null
+  },
+  {
+   "input": " 7 ",
+   "parse_episode_token": 7
+  },
+  {
+   "input": "OAD",
+   "parse_episode_token": null
+  },
+  {
+   "input": "abc",
+   "parse_episode_token": null
+  },
+  {
+   "input": "12a",
+   "parse_episode_token": null
+  },
+  {
+   "input": "A12",
+   "parse_episode_token": null
+  },
+  {
+   "input": "[01]",
+   "parse_episode_token": null
+  }
+ ],
+ "language_tags": [
+  {
+   "input": "zh",
+   "is_language_tag": true,
+   "strip_language_suffix": "zh"
+  },
+  {
+   "input": "zh-cn",
+   "is_language_tag": true,
+   "strip_language_suffix": "zh-cn"
+  },
+  {
+   "input": "ZH-CN",
+   "is_language_tag": true,
+   "strip_language_suffix": "ZH-CN"
+  },
+  {
+   "input": "chs",
+   "is_language_tag": true,
+   "strip_language_suffix": "chs"
+  },
+  {
+   "input": "CHT",
+   "is_language_tag": true,
+   "strip_language_suffix": "CHT"
+  },
+  {
+   "input": "sc",
+   "is_language_tag": true,
+   "strip_language_suffix": "sc"
+  },
+  {
+   "input": "tc",
+   "is_language_tag": true,
+   "strip_language_suffix": "tc"
+  },
+  {
+   "input": "chi",
+   "is_language_tag": true,
+   "strip_language_suffix": "chi"
+  },
+  {
+   "input": "cn",
+   "is_language_tag": true,
+   "strip_language_suffix": "cn"
+  },
+  {
+   "input": "hans",
+   "is_language_tag": true,
+   "strip_language_suffix": "hans"
+  },
+  {
+   "input": "hant",
+   "is_language_tag": true,
+   "strip_language_suffix": "hant"
+  },
+  {
+   "input": "zh-tw",
+   "is_language_tag": true,
+   "strip_language_suffix": "zh-tw"
+  },
+  {
+   "input": "ja",
+   "is_language_tag": true,
+   "strip_language_suffix": "ja"
+  },
+  {
+   "input": "jp",
+   "is_language_tag": true,
+   "strip_language_suffix": "jp"
+  },
+  {
+   "input": "jpn",
+   "is_language_tag": true,
+   "strip_language_suffix": "jpn"
+  },
+  {
+   "input": "en",
+   "is_language_tag": true,
+   "strip_language_suffix": "en"
+  },
+  {
+   "input": "eng",
+   "is_language_tag": true,
+   "strip_language_suffix": "eng"
+  },
+  {
+   "input": "En",
+   "is_language_tag": true,
+   "strip_language_suffix": "En"
+  },
+  {
+   "input": "fr",
+   "is_language_tag": false,
+   "strip_language_suffix": "fr"
+  },
+  {
+   "input": "",
+   "is_language_tag": false,
+   "strip_language_suffix": ""
+  },
+  {
+   "input": " ",
+   "is_language_tag": false,
+   "strip_language_suffix": " "
+  },
+  {
+   "input": "zh-cn ",
+   "is_language_tag": true,
+   "strip_language_suffix": "zh-cn "
+  },
+  {
+   "input": "zhcn",
+   "is_language_tag": false,
+   "strip_language_suffix": "zhcn"
+  },
+  {
+   "input": "chinese",
+   "is_language_tag": false,
+   "strip_language_suffix": "chinese"
+  }
+ ],
+ "schema": "mediatree.golden.naming/1",
+ "technical_tags": [
+  {
+   "compact_tag": "1080p",
+   "input": "1080p",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "720p",
+   "input": "720P",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "2160p",
+   "input": "2160p",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "4k",
+   "input": "4k",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "8k",
+   "input": "8K",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "bdrip",
+   "input": "BDRip",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "bluray",
+   "input": "bluray",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "webdl",
+   "input": "WEB-DL",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "webdl",
+   "input": "webdl",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "hevc",
+   "input": "HEVC",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "x265",
+   "input": "x265",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "h265",
+   "input": "H.265",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "h264",
+   "input": "h264",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "ma10p1080p",
+   "input": "Ma10p_1080p",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "hi10p",
+   "input": "hi10p",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "ma10p",
+   "input": "ma10p",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "10bit",
+   "input": "10bit",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "8bit",
+   "input": "8bit",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "12bit",
+   "input": "12bit",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "aac",
+   "input": "AAC",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "x265flac",
+   "input": "x265_flac",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "flacopus",
+   "input": "FLAC OPUS",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "ddp51",
+   "input": "DDP5.1",
+   "is_technical_tag": false
+  },
+  {
+   "compact_tag": "eac3",
+   "input": "EAC3",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "ac3dts",
+   "input": "AC3 DTS",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "truehd",
+   "input": "TrueHD",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "aacavc",
+   "input": "AAC AVC",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "中文",
+   "input": "中文",
+   "is_technical_tag": false
+  },
+  {
+   "compact_tag": "chs",
+   "input": "chs",
+   "is_technical_tag": false
+  },
+  {
+   "compact_tag": "1080phevc",
+   "input": "1080p HEVC",
+   "is_technical_tag": false
+  },
+  {
+   "compact_tag": "x264aac",
+   "input": "x264 aac",
+   "is_technical_tag": true
+  },
+  {
+   "compact_tag": "x26510bit",
+   "input": "x265-10bit",
+   "is_technical_tag": false
+  },
+  {
+   "compact_tag": "1080",
+   "input": "1080",
+   "is_technical_tag": false
+  },
+  {
+   "compact_tag": "264",
+   "input": "264",
+   "is_technical_tag": false
+  },
+  {
+   "compact_tag": "h264aac",
+   "input": "h.264.aac",
+   "is_technical_tag": true
+  }
+ ],
+ "year_tokens": [
+  {
+   "input": "1887",
+   "is_year_token": false
+  },
+  {
+   "input": "1888",
+   "is_year_token": true
+  },
+  {
+   "input": "1999",
+   "is_year_token": true
+  },
+  {
+   "input": "2024",
+   "is_year_token": true
+  },
+  {
+   "input": "2099",
+   "is_year_token": true
+  },
+  {
+   "input": "2100",
+   "is_year_token": false
+  },
+  {
+   "input": "0",
+   "is_year_token": false
+  },
+  {
+   "input": "-1",
+   "is_year_token": false
+  },
+  {
+   "input": "abcd",
+   "is_year_token": false
+  },
+  {
+   "input": " 2024 ",
+   "is_year_token": true
+  },
+  {
+   "input": "2024.0",
+   "is_year_token": false
+  },
+  {
+   "input": "２０２４",
+   "is_year_token": true
+  }
+ ]
+}

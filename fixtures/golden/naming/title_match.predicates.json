@@ -1,0 +1,193 @@
+{
+ "count": 20,
+ "results": [
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {}
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "local_metadata": "{}"
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "local_metadata": "{\"anime_naming\": {\"clean_title\": \"Test\"}}"
+   }
+  },
+  {
+   "_meaningful_local_metadata": true,
+   "has_complete_scraped_data": false,
+   "has_local_data": true,
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "{\"title\": \"X\"}"
+   }
+  },
+  {
+   "_meaningful_local_metadata": true,
+   "has_complete_scraped_data": false,
+   "has_local_data": true,
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "{\"nfo\": {\"title\": \"X\"}}"
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "{\"title\": \"\"}"
+   }
+  },
+  {
+   "_meaningful_local_metadata": true,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "local_metadata": "{\"plot\": \"x\"}"
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "\"not a dict\""
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "not json"
+   }
+  },
+  {
+   "_meaningful_local_metadata": true,
+   "has_complete_scraped_data": false,
+   "has_local_data": true,
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": {
+     "year": 2024
+    }
+   }
+  },
+  {
+   "_meaningful_local_metadata": true,
+   "has_complete_scraped_data": false,
+   "has_local_data": true,
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": {
+     "premiered": "2024-01-01"
+    }
+   }
+  },
+  {
+   "_meaningful_local_metadata": true,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "local_metadata": {
+     "original_title": "Y"
+    }
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": true,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "abc",
+    "title": "T",
+    "tmdb_id": 1
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "abc",
+    "title": "",
+    "tmdb_id": 1
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": true,
+   "has_local_data": false,
+   "movie": {
+    "cover_remote": "http://x",
+    "source_id": "s",
+    "title": "T"
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "title": "T",
+    "tmdb_id": 1
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": true,
+   "has_local_data": false,
+   "movie": {
+    "bangumi_id": 7,
+    "cover_local": "abc",
+    "title": "T"
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": true,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "abc",
+    "javdb_id": "1",
+    "title": "T"
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": true,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "abc",
+    "javdb_url": "u",
+    "title": "T"
+   }
+  },
+  {
+   "_meaningful_local_metadata": false,
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "movie": {
+    "cover_local": "abc",
+    "title": "  T  ",
+    "tmdb_id": 0
+   }
+  }
+ ],
+ "schema": "mediatree.golden.naming/1"
+}

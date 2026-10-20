@@ -1,0 +1,73 @@
+{
+ "count": 8,
+ "results": [
+  {
+   "file_count": 1,
+   "files": [
+    "main.mkv"
+   ],
+   "has_episode_pattern": false,
+   "probe": "main.mkv"
+  },
+  {
+   "file_count": 2,
+   "files": [
+    "E01.mkv",
+    "E02.mkv"
+   ],
+   "has_episode_pattern": true,
+   "probe": "E01.mkv"
+  },
+  {
+   "file_count": 2,
+   "files": [
+    "Show.S01E01.mkv",
+    "Show.S01E02.mkv"
+   ],
+   "has_episode_pattern": true,
+   "probe": "Show.S01E01.mkv"
+  },
+  {
+   "file_count": 1,
+   "files": [
+    "movie.mp4"
+   ],
+   "has_episode_pattern": false,
+   "probe": "movie.mp4"
+  },
+  {
+   "file_count": 1,
+   "files": [
+    "a.txt",
+    "b.mkv"
+   ],
+   "has_episode_pattern": false,
+   "probe": "b.mkv"
+  },
+  {
+   "file_count": 2,
+   "files": [
+    "a.MKV",
+    "b.MP4"
+   ],
+   "has_episode_pattern": false,
+   "probe": "a.MKV"
+  },
+  {
+   "file_count": 1,
+   "files": [
+    "ep.mkv",
+    "ep.ass"
+   ],
+   "has_episode_pattern": false,
+   "probe": "ep.mkv"
+  },
+  {
+   "file_count": 0,
+   "files": [],
+   "has_episode_pattern": false,
+   "probe": "missing.mkv"
+  }
+ ],
+ "schema": "mediatree.golden.naming/1"
+}

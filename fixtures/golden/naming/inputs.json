@@ -1,0 +1,3271 @@
+{
+ "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+ "episode_token_cases": [
+  "01",
+  "1",
+  "001",
+  "0000",
+  "9999",
+  "10000",
+  "EP12",
+  "ep.12",
+  "E5",
+  "E-09",
+  "第3话",
+  "第 3 集",
+  "Vol.02",
+  "VOL 12",
+  "1080p",
+  "2024",
+  "0",
+  "",
+  " 7 ",
+  "OAD",
+  "abc",
+  "12a",
+  "A12",
+  "[01]"
+ ],
+ "filename_cases": [
+  {
+   "name": "[ANi] 葬送的芙莉莲 [01][1080P][Baha][WEB-DL][AAC AVC].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[ANi] 某电影 [1080P][HEVC][AAC].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[ANi] 某番剧 [10bit][1080P][HEVC].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[ANi] 某电影 [2024][1080P][HEVC].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Lilith-Raws] 进击的巨人 [EP12][1080P][HEVC][AAC].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[NC-Raws] 孤独摇滚 [1080p][HEVC][AAC].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Release] Anime VOL 03 [HD].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Release] Anime Vol 12 [1080p].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Release] Anime Vol.01 [1080p].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Release] Anime Vol01 [1080p].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Release] Show 10x100 [HD].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Release] Show E05-06 [HD].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Release] Show S01E01-02 [1080p].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[Release] Show S100E1000 [1080p].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [09][Ma10p_1080p][x265_flac].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].mka",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].zh.ass",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh.ass",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[VCB-Studio] Some Movie [Ma10p_1080p][x265_flac].mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Movie Name (2024).mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Movie.chs.srt",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "English.srt",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "简体中文.ass",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Show/S01/E01.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Show/S01/E02.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Show/S02/E03.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Show/sp/bonus.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Show/Specials/OVA.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Show/SPs/menu.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Show_One/main.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "ShowXOne/main.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": ".hidden.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "menu.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "episode.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "behind.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "gone.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "main.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "Movie/movie.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "ShowXOne/sp/bonus.mkv",
+   "note": "",
+   "origin": "repo"
+  },
+  {
+   "name": "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Nekomoe kissaten][Sousou no Frieren][01][1080p][JPSC].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[SweetSub][Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[SweetSub][Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Sakurato] Jujutsu Kaisen 2nd Season [01][AVC-8bit 1080p AAC][CHS].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Sakurato] Tensei shitara Slime Datta Ken 3rd Season [01][AVC-8bit 1080p AAC][CHT].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Erai-raws] Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Erai-raws] Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[HorribleSubs] One Piece - 1000 [1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[HorribleSubs] Boku no Hero Academia - 01 [480p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[SubsPlease] Spy x Family - 12 (1080p) [E5F6A7B8].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[EMBER] Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[EMBER] Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Moozzi2] No Game No Life - TV SP (BD 1920x1080 x264 Flac).mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[VCB-Studio] Violet Evergarden [01][Ma10p_1080p][x265_flac].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[VCB-Studio] Violet Evergarden [EX][Ma10p_1080p][x265_flac].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Beatrice-Raws] Fate -stay night- [01][BDRip 1920x1080 HEVC FLAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[ASW] Liar Liar - 01 [1080p HEVC][AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[ASW] Ragna Crimson - 01 [1080p HEVC][AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[KXDF] 葬送的芙莉莲 - 01 [1080p][CHS].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Skymoon-Raws] 葬送的芙莉莲 [01][AVC 1080p][CHS].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Airota] 葬送的芙莉莲 [01][1080p][CHS].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Anime Time] Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Anime Time] Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[SmokeRaws] One Piece - 1000 [1080p][HEVC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[TTGA] Jujutsu Kaisen - 01 [1080p][AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Sousou.no.Frieren.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Sousou.no.Frieren.S01E28.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Frieren.Beyond.Journeys.End.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Bocchi.the.Rock.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Jujutsu.Kaisen.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Attack.on.Titan.S04E28.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "One.Piece.S01E1000.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Kimetsu.no.Yaiba.S04E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Spy.x.Family.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Chainsaw.Man.S01E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Mushoku.Tensei.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.S01E01E02.1080p.WEB-DL.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.S01E01-E02.1080p.WEB-DL.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.S01.E01.1080p.WEB-DL.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.S01 EP01.1080p.WEB-DL.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show - S01E01 - Episode Title.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show Season 1 Episode 5.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.Ep.05.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.1x05.HDTV.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show 第5话.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.第05集.1080p.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show #05.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show ＃05.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show No.05.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show Vol.02.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.VOL.12.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show [01][Ma10p_1080p][x265_flac].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show [12][Ma10p_1080p][x265_flac][CHS].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show [01][1080p][CHS].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show - 01 [1080p][CHS].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group][Show][01][1080p][CHS].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show [01v2][1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show [OVA][1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show [NCOP][1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show [NCED][1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show [Menu][1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show [01-12][1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Group] Show [01-12+SP][BDRip].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show [1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show [x265_flac].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show [HEVC][AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show [10bit][1080P][HEVC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show [8bit][720p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show [12bit][2160p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show MA10P.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show Hi10P.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show 4K.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show 8K.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show WEB-DL.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.BDRip.1080p.x265.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Show.2024.1080p.WEB-DL.mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "【喵萌奶茶屋】★01月新番★[我推的孩子][01][1080p][简繁内封].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Skymoon-Raws][Oshi no Ko][01][AVC 1080p][CHS].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Airota][Sousou no Frieren][01][1080p][CHS].mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Kuramori] Sousou no Frieren - 01 [1080p][AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[SCY] Sousou no Frieren - 01 [1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[PAS] Sousou no Frieren - 01 [1080p][HEVC].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Reza] Sousou no Frieren - 01 [1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Zer0] Sousou no Frieren - 01 [1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[MTBB] Sousou no Frieren - 01 [1080p].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv",
+   "note": "anime/TV release naming",
+   "origin": "release"
+  },
+  {
+   "name": "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The Matrix (1999) [tmdbid=603].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception.2010.1080p.BluRay.x264-GROUP.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception (2010) [tmdbid=27205].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Interstellar (2014) [tmdb-157336][1080p].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "[Group] The Dark Knight (2008) [BluRay 1080p x264 DTS].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The.Dark.Knight.2008.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "流浪地球2.The.Wandering.Earth.II.2023.2160p.WEB-DL.H265.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "流浪地球 (2019) [tmdbid=535167].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "满江红 (2023) [tmdbid 1000000].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "寄生虫.Parasite.2019.KOREAN.1080p.BluRay.x264-AAA.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Spider-Man.Across.the.Spider-Verse.2023.1080p.WEBRip.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Spider-Man Homecoming.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "你的名字。 (2016) [BDRip 1080p].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "千与千寻 [tmdbid=129][1080p].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Avatar (2009) Extended [imdbid-tt0499549].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Avatar.2009.Extended.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "[imdbid-tt1375666] Inception.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "2001.A.Space.Odyssey.1968.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "1917.2019.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Alien.1979.Directors.Cut.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Alien.1979.2160p.UHD.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.EXTENDED.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The.Lord.of.the.Rings.The.Two.Towers.2002.EXTENDED.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Dune.Part.Two.2024.2160p.WEB-DL.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Dune.2021.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Everything.Everywhere.All.at.Once.2022.1080p.WEB-DL.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Top.Gun.Maverick.2022.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "John.Wick.4.2023.1080p.WEB-DL.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Whiplash.2014.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Pulp.Fiction.1994.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Forrest.Gump.1994.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The.Shawshank.Redemption.1994.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Spirited.Away.2001.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Princess.Mononoke.1997.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "My.Neighbor.Totoro.1988.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Your.Name.2016.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Weathering.with.You.2019.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Suzume.2022.1080p.BluRay.x264.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "[tmdbid=27205] Inception (2010).mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "[tmdb=27205] Inception.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "[TMDB-27205] Inception.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "[TMDBID:27205] Inception.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception [tmdbid=27205][imdbid-tt1375666].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception [tmdbid=27205] [tmdbid=27206].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception.tmdb=27205.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception tmdb 27205 1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception tmdb:movie:27205.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception tmdb.movie.27205.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception [tmdbid 27205].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception [tmdb_id=27205].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception [tmdbid-27205].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Movie.Name.2024.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Movie (2024) [1080p].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Movie.Name.1999.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Movie.Name.1888.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Movie.Name.2100.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The.Matrix.1999.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "The Matrix.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "THE MATRIX.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "the matrix.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Matrix [1999].mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "A.Space.Odyssey.1968.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Sirius.2013.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Up.2009.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "It.2017.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Her.2013.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "Us.2019.1080p.mkv",
+   "note": "movie naming / tmdb+imdb tags",
+   "origin": "movie"
+  },
+  {
+   "name": "ABP-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ABP-123-C.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ABP-123_1080p.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "abp-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ABP123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ABP123C.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "SSIS-001.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "SSIS001.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "IPX-999-C.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "MIDE-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "STARS-234.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "FSDSS-456.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "JUFE-789.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "VEC-001.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "CAWD-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "HMN-456.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "DASD-789.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ADN-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ATID-456.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "JUQ-789.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "MIDV-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "PRED-456.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "START-789.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "SUKE-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "T28-456.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "FC2-PPV-1234567.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "1pondo_123456.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "heydouga-1234.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "Hello_pack_123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "S2M-001.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "S2M001.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "xxx-av-12345.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "[ThZu.Cc]ABP-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "hhd800.com@ABP-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ABP-123@hhd800.com.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ABP-123 中文字幕.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ABP-123-C_中文字幕.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "SSIS-001-UC.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "ABCD-123456.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "AB-123 4K.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "MIRD-123-4K.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "SNIS-123 [1080p].mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "JUL-123-C.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "PRED-456 中文字幕.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "STARS-234-C.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "SSIS-123.mp4",
+   "note": "JAV code naming",
+   "origin": "jav"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-CN.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-TW.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHS.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHT.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].en.srt",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.zh-Hans.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.zh-Hant.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.chs&cht.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.zh.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.sc.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.tc.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.hans.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.hant.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.eng.srt",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.jp.srt",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.jpn.srt",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.S01E01.cht.zh-cn.ass",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.chs.srt",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.zh-cn.srt",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show.English.srt",
+   "note": "subtitle/audio sidecar",
+   "origin": "sidecar"
+  },
+  {
+   "name": "Show",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Show.S01",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Show S01",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "S01",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "S1",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "S02",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Season 3",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Season 03",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "第4季",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "第 4 期",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Specials",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Special",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "SPs",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Cour 2",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Cour2",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Show (2019)",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Show (2019) [1080p]",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "[VCB-Studio] Show [Ma10p_1080p]",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "葬送的芙莉莲",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "孤独摇滚",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "我推的孩子",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "葬送的芙莉莲 Season 1",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "THE IDOLM@STER",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "K-ON!",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Fate/stay night",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Re:Zero kara Hajimeru Isekai Seikatsu",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "86 -Eighty Six-",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "5-toubun no Hanayome",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "STEINS;GATE",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "ef - a tale of memories",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "The Matrix",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "The Matrix (1999)",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Inception",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Inception 2010",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Spider-Man Homecoming",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Spider Man - Homecoming",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Attack on Titan The Final Season",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Attack on Titan Season 3",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Shingeki no Kyojin",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Shingeki no Kyojin Season 3",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "One Piece",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "One Piece 1000",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "JoJo Stone Ocean",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Jo",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "Your Name.",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "你的名字。",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "千与千寻",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "The Lord of the Rings The Fellowship",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "The Lord of the Rings The Two Towers",
+   "note": "folder or folder-like name",
+   "origin": "folder"
+  },
+  {
+   "name": "",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": " ",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "   ",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "\t",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": ".",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "..",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "a",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "A",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "AB-1",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "AB-12",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "ABCDEF-123456",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "1",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "001",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "0",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "9999",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "1000",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "10000",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "1080p",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "720p",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "2160p",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "4k",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "8k",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "x264",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "x265",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "h264",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "h265",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "h.264",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "h.265",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "aac",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "flac",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "10bit",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "8bit",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "12bit",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "ma10p",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "hi10p",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "ABP-123",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "ABP123",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "AB-123",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[1080p]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[x265_flac]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[01]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[02]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[01][02]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[01][1080p]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[tmdb]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "tmdb",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "tmdb=",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "tmdbm",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "tmdb 123",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "tmdb:movie:456",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[tmdbid=789]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[tmdb=789]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[TMDB-123]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "tmdbtv",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "TMDB",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "TmdbId",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "tt1234567",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "tt12345678",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "imdbid-tt1234567",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[imdbid-tt1234567]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "第1话",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "第 12 集",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "第12話",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "＃01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "#01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "#1",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "No.05",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "no01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "OAD",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "OVA",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "NCOP",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "NCED",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "menu",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "SP",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "sp",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "EX",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "extra",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "!@#$%^&*()",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show\\S01E01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Season 1/Show.S01E01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "show . S01 . E01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show S01 E01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show S1E1",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show S001E0001",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show 1x1",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show 1x05",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show 10x100",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show EP 1",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show EP1-2",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show E1-2",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show E01E02",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show - 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show - 01v2",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show[01]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show【01】",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show（01）",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show〔01〕",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show[01][Ma10p_1080p]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show.2024.1080p",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show.1999",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show.1888",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show.2099",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show.2100",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show.[2024]",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[2024][1080p] Show",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show 1080p 10bit",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "０１",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Ｓｈｏｗ Ｓ０１Ｅ０１",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "ＳＨＯＷ",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "＃０１",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show 🎬 Episode 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "🎬",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show ​ Zero Width",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "שלום Show 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Привет Show 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "안녕하세요 Show 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "नमस्ते Show 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Shoẃ Épisode 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show Café 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show Ñandú 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show İstanbul 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show Kelvin 01",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.mkv",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ 01.mkv",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "[Group][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv",
+   "note": "edge/pathological",
+   "origin": "edge"
+  },
+  {
+   "name": "Show.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mkv",
+   "note": "edge/pathological",
+   "origin": "edge"
+  }
+ ],
+ "language_tag_cases": [
+  "zh",
+  "zh-cn",
+  "ZH-CN",
+  "chs",
+  "CHT",
+  "sc",
+  "tc",
+  "chi",
+  "cn",
+  "hans",
+  "hant",
+  "zh-tw",
+  "ja",
+  "jp",
+  "jpn",
+  "en",
+  "eng",
+  "En",
+  "fr",
+  "",
+  " ",
+  "zh-cn ",
+  "zhcn",
+  "chinese"
+ ],
+ "local_data_cases": [
+  {
+   "movie": {}
+  },
+  {
+   "movie": {
+    "local_metadata": "{}"
+   }
+  },
+  {
+   "movie": {
+    "local_metadata": "{\"anime_naming\": {\"clean_title\": \"Test\"}}"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "{\"title\": \"X\"}"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "{\"nfo\": {\"title\": \"X\"}}"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "{\"title\": \"\"}"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "local_metadata": "{\"plot\": \"x\"}"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "\"not a dict\""
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": "not json"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": {
+     "year": 2024
+    }
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "local_metadata": {
+     "premiered": "2024-01-01"
+    }
+   }
+  },
+  {
+   "movie": {
+    "local_metadata": {
+     "original_title": "Y"
+    }
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "title": "T",
+    "tmdb_id": 1
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "title": "",
+    "tmdb_id": 1
+   }
+  },
+  {
+   "movie": {
+    "cover_remote": "http://x",
+    "source_id": "s",
+    "title": "T"
+   }
+  },
+  {
+   "movie": {
+    "title": "T",
+    "tmdb_id": 1
+   }
+  },
+  {
+   "movie": {
+    "bangumi_id": 7,
+    "cover_local": "abc",
+    "title": "T"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "javdb_id": "1",
+    "title": "T"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "javdb_url": "u",
+    "title": "T"
+   }
+  },
+  {
+   "movie": {
+    "cover_local": "abc",
+    "title": "  T  ",
+    "tmdb_id": 0
+   }
+  }
+ ],
+ "media_type_cases": [
+  {
+   "candidate_names": [
+    "Show"
+   ],
+   "movie": {
+    "folder_levels": "Show/S01",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "path": "",
+    "tmdb_type": "tv"
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "path": "",
+    "tmdb_type": "movie"
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "path": "",
+    "tmdb_season": 1
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "path": "",
+    "tmdb_episode": 5
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "local_metadata": {
+     "nfo": {
+      "nfo_type": "tvshow"
+     }
+    },
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "local_metadata": {
+     "nfo": {
+      "nfo_type": "episodedetails"
+     }
+    },
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "local_metadata": {
+     "nfo": {
+      "nfo_type": "episode"
+     }
+    },
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "local_metadata": {
+     "nfo": {
+      "nfo_type": "movie"
+     }
+    },
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "local_metadata": "{\"nfo\": {\"nfo_type\": \"movie\"}}",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "local_metadata": "not json",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show.S01E01.1080p"
+   ],
+   "movie": {
+    "folder_levels": "Movies",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Movie.Name.1999.1080p.BluRay"
+   ],
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show S02",
+    "E05"
+   ],
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show (1999) [1080p]"
+   ],
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show CD1"
+   ],
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show CD1",
+    "Show CD2"
+   ],
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  }
+ ],
+ "schema": "mediatree.golden.naming.inputs/1",
+ "search_query_cases": [
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "The.Matrix.1999.1080p.BluRay.x264-GROUP"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [
+    "Senpai wa Otokonoko"
+   ],
+   "raw_title": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac]"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "[ANi] 葬送的芙莉莲 [01][1080P][Baha][WEB-DL][AAC AVC]"
+  },
+  {
+   "extra_aliases": [
+    "葬送的芙莉莲"
+   ],
+   "fallback_names": [],
+   "raw_title": "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语]"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "Show.S01E01.1080p.WEB-DL.AAC2.0.H.264"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "The Matrix (1999) [tmdbid=603]"
+  },
+  {
+   "extra_aliases": [
+    "Show Alias"
+   ],
+   "fallback_names": [
+    "Show"
+   ],
+   "raw_title": "[Group] Show - 01 [1080p][CHS]"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "ABP-123-C"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "ABP-123 中文字幕"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "1080p"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": ""
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "S01"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "EP01"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "01"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "ma10p"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "NCOP"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "Menu"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [
+    "Sousou no Frieren"
+   ],
+   "raw_title": "葬送的芙莉莲"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "孤独摇滚 / Bocchi the Rock!"
+  },
+  {
+   "extra_aliases": [],
+   "fallback_names": [],
+   "raw_title": "Show - 05 [1080p]"
+  }
+ ],
+ "season_cases": [
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "S01",
+   "folder_path": ""
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Season 3",
+   "folder_path": ""
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "第4季",
+   "folder_path": ""
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Specials",
+   "folder_path": ""
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "sp",
+   "folder_path": ""
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Cour 2",
+   "folder_path": ""
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "root/Show/S02/E01.mkv"
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "root/Show/Specials/E01.mkv"
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": ""
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": ""
+  },
+  {
+   "data": {
+    "seasons": [],
+    "tmdb_type": "tv"
+   },
+   "existing_season": 3,
+   "folder_name": "Show",
+   "folder_path": ""
+  },
+  {
+   "data": {
+    "seasons": [],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": ""
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": ""
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 1
+     }
+    ],
+    "tmdb_type": "movie"
+   },
+   "existing_season": 5,
+   "folder_name": "Show",
+   "folder_path": ""
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "S100",
+   "folder_path": ""
+  }
+ ],
+ "technical_tag_cases": [
+  "1080p",
+  "720P",
+  "2160p",
+  "4k",
+  "8K",
+  "BDRip",
+  "bluray",
+  "WEB-DL",
+  "webdl",
+  "HEVC",
+  "x265",
+  "H.265",
+  "h264",
+  "Ma10p_1080p",
+  "hi10p",
+  "ma10p",
+  "10bit",
+  "8bit",
+  "12bit",
+  "AAC",
+  "x265_flac",
+  "FLAC OPUS",
+  "DDP5.1",
+  "EAC3",
+  "AC3 DTS",
+  "TrueHD",
+  "AAC AVC",
+  "中文",
+  "chs",
+  "1080p HEVC",
+  "x264 aac",
+  "x265-10bit",
+  "1080",
+  "264",
+  "h.264.aac"
+ ],
+ "title_match_pairs": [
+  {
+   "code": "",
+   "folder": "The Matrix",
+   "scraped": "The Matrix (1999)"
+  },
+  {
+   "code": "",
+   "folder": "Spider Man - Homecoming",
+   "scraped": "Spider-Man Homecoming"
+  },
+  {
+   "code": "",
+   "folder": "Attack on Titan",
+   "scraped": "Attack on Titan The Final Season Part"
+  },
+  {
+   "code": "",
+   "folder": "Avatar (2009) Extended",
+   "scraped": "Avatar"
+  },
+  {
+   "code": "",
+   "folder": "Oh",
+   "scraped": "Yu Gi Oh Arc V"
+  },
+  {
+   "code": "",
+   "folder": "進撃の巨人 Season 3",
+   "scraped": "進撃の巨人"
+  },
+  {
+   "code": "",
+   "folder": "鬼滅の刃 無限列車編",
+   "scraped": "鬼滅の刃"
+  },
+  {
+   "code": "",
+   "folder": "黒猫",
+   "scraped": "猫"
+  },
+  {
+   "code": "",
+   "folder": "Shingeki no Kyojin Season 3",
+   "scraped": "Shingeki no Kyojin"
+  },
+  {
+   "code": "",
+   "folder": "One Piece 1000",
+   "scraped": "One Piece"
+  },
+  {
+   "code": "",
+   "folder": "Jo",
+   "scraped": "JoJo Stone Ocean"
+  },
+  {
+   "code": "",
+   "folder": "Attack on Titan Season 3",
+   "scraped": "Attack on Titan The Final Season"
+  },
+  {
+   "code": "",
+   "folder": "The Lord of the Rings The Two Towers",
+   "scraped": "The Lord of the Rings The Fellowship"
+  },
+  {
+   "code": "AB-123",
+   "folder": "My Folder",
+   "scraped": "Some Title AB-123"
+  },
+  {
+   "code": "AB-123",
+   "folder": "My Folder",
+   "scraped": "Some Title"
+  },
+  {
+   "code": "",
+   "folder": "My Folder",
+   "scraped": ""
+  },
+  {
+   "code": "",
+   "folder": "My Folder",
+   "scraped": "   "
+  },
+  {
+   "code": "",
+   "folder": "",
+   "scraped": "Valid Title"
+  },
+  {
+   "code": "",
+   "folder": "The Beginning Part Two",
+   "scraped": "The End Part One"
+  },
+  {
+   "code": "",
+   "folder": "葬送的芙莉莲",
+   "scraped": "葬送的芙莉莲"
+  },
+  {
+   "code": "",
+   "folder": "芙莉莲",
+   "scraped": "葬送的芙莉莲"
+  },
+  {
+   "code": "",
+   "folder": "孤独摇滚！",
+   "scraped": "孤独摇滚"
+  },
+  {
+   "code": "",
+   "folder": "【我推的孩子】",
+   "scraped": "Oshi no Ko"
+  },
+  {
+   "code": "",
+   "folder": "葬送的芙莉莲",
+   "scraped": "Sousou no Frieren"
+  },
+  {
+   "code": "",
+   "folder": "孤独摇滚 / Bocchi the Rock!",
+   "scraped": "Bocchi the Rock!"
+  },
+  {
+   "code": "",
+   "folder": "药屋少女的呢喃",
+   "scraped": "Kusuriya no Hitorigoto"
+  },
+  {
+   "code": "",
+   "folder": "Matrix",
+   "scraped": "The Matrix"
+  },
+  {
+   "code": "",
+   "folder": "The Matrix",
+   "scraped": "The Matrix Reloaded"
+  },
+  {
+   "code": "",
+   "folder": "Up",
+   "scraped": "Up"
+  },
+  {
+   "code": "",
+   "folder": "It",
+   "scraped": "It"
+  },
+  {
+   "code": "",
+   "folder": "Her",
+   "scraped": "Her"
+  },
+  {
+   "code": "",
+   "folder": "Aliens",
+   "scraped": "Alien"
+  },
+  {
+   "code": "",
+   "folder": "Dune",
+   "scraped": "Dune Part Two"
+  },
+  {
+   "code": "",
+   "folder": "Dune Part Two",
+   "scraped": "Dune"
+  },
+  {
+   "code": "ABP-123",
+   "folder": "ABP-123",
+   "scraped": "Abp 123"
+  },
+  {
+   "code": "SSIS-001",
+   "folder": "SSIS-001",
+   "scraped": "SSIS-001 Some Title"
+  },
+  {
+   "code": "SSIS-001",
+   "folder": "SSIS-001",
+   "scraped": "Some Title"
+  },
+  {
+   "code": "SSIS-001",
+   "folder": "folder",
+   "scraped": "Some Title ssIs-001 extra"
+  },
+  {
+   "code": "",
+   "folder": "K-ON! Season 2",
+   "scraped": "K-ON!"
+  },
+  {
+   "code": "",
+   "folder": "STEINS;GATE 0",
+   "scraped": "STEINS;GATE"
+  },
+  {
+   "code": "",
+   "folder": "Fate stay night",
+   "scraped": "Fate/stay night"
+  },
+  {
+   "code": "",
+   "folder": "Re Zero",
+   "scraped": "Re:Zero kara Hajimeru Isekai Seikatsu"
+  },
+  {
+   "code": "",
+   "folder": "86",
+   "scraped": "86 -Eighty Six-"
+  },
+  {
+   "code": "",
+   "folder": "五等分的新娘",
+   "scraped": "5-toubun no Hanayome"
+  },
+  {
+   "code": "",
+   "folder": "Shawshank",
+   "scraped": "The Shawshank Redemption"
+  },
+  {
+   "code": "",
+   "folder": "千与千寻",
+   "scraped": "Spirited Away"
+  },
+  {
+   "code": "",
+   "folder": "你的名字。",
+   "scraped": "Your Name."
+  },
+  {
+   "code": "",
+   "folder": "天气之子",
+   "scraped": "Weathering with You"
+  },
+  {
+   "code": "",
+   "folder": "铃芽之旅",
+   "scraped": "Suzume"
+  }
+ ],
+ "year_token_cases": [
+  "1887",
+  "1888",
+  "1999",
+  "2024",
+  "2099",
+  "2100",
+  "0",
+  "-1",
+  "abcd",
+  " 2024 ",
+  "2024.0",
+  "２０２４"
+ ]
+}

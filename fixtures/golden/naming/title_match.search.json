@@ -1,0 +1,295 @@
+{
+ "count": 20,
+ "results": [
+  {
+   "_strip_search_noise": "The Matrix 1999 GROUP",
+   "build_search_queries": [
+    "The Matrix 1999 GROUP",
+    "the matrix p group"
+   ],
+   "clean_search_title": "The Matrix 1999 GROUP",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "The Matrix 1999 GROUP"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "The.Matrix.1999.1080p.BluRay.x264-GROUP"
+  },
+  {
+   "_strip_search_noise": "Senpai wa Otokonoko",
+   "build_search_queries": [
+    "Senpai wa Otokonoko"
+   ],
+   "clean_search_title": "Senpai wa Otokonoko",
+   "extra_aliases": [],
+   "fallback_names": [
+    "Senpai wa Otokonoko"
+   ],
+   "generate_keyword_queries": [
+    "Senpai wa Otokonoko"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac]"
+  },
+  {
+   "_strip_search_noise": "葬送的芙莉莲",
+   "build_search_queries": [
+    "葬送的芙莉莲"
+   ],
+   "clean_search_title": "葬送的芙莉莲",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "葬送的芙莉莲"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "[ANi] 葬送的芙莉莲 [01][1080P][Baha][WEB-DL][AAC AVC]"
+  },
+  {
+   "_strip_search_noise": "喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语",
+   "build_search_queries": [
+    "喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语",
+    "喵萌奶茶屋 ★10月新番★ 简日双语",
+    "葬送的芙莉莲"
+   ],
+   "clean_search_title": "喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语",
+   "extra_aliases": [
+    "葬送的芙莉莲"
+   ],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语]"
+  },
+  {
+   "_strip_search_noise": "Show AAC2 H",
+   "build_search_queries": [
+    "Show AAC2 H",
+    "Show WEB DL AAC2 H",
+    "show p aac2 h"
+   ],
+   "clean_search_title": "Show AAC2 H",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "Show AAC2 H"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "Show.S01E01.1080p.WEB-DL.AAC2.0.H.264"
+  },
+  {
+   "_strip_search_noise": "The Matrix 1999",
+   "build_search_queries": [
+    "The Matrix 1999",
+    "the matrix"
+   ],
+   "clean_search_title": "The Matrix 1999",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "The Matrix 1999"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "The Matrix (1999) [tmdbid=603]"
+  },
+  {
+   "_strip_search_noise": "Show",
+   "build_search_queries": [
+    "Show",
+    "Show Alias"
+   ],
+   "clean_search_title": "Show",
+   "extra_aliases": [
+    "Show Alias"
+   ],
+   "fallback_names": [
+    "Show"
+   ],
+   "generate_keyword_queries": [
+    "Show"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "[Group] Show - 01 [1080p][CHS]"
+  },
+  {
+   "_strip_search_noise": "ABP C",
+   "build_search_queries": [
+    "ABP C"
+   ],
+   "clean_search_title": "ABP C",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "ABP C"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "ABP-123-C"
+  },
+  {
+   "_strip_search_noise": "ABP 中文字幕",
+   "build_search_queries": [
+    "ABP 中文字幕"
+   ],
+   "clean_search_title": "ABP 中文字幕",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "ABP 中文字幕"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "ABP-123 中文字幕"
+  },
+  {
+   "_strip_search_noise": "",
+   "build_search_queries": [],
+   "clean_search_title": "",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": false,
+   "is_useful_search_query": false,
+   "raw_title": "1080p"
+  },
+  {
+   "_strip_search_noise": "",
+   "build_search_queries": [],
+   "clean_search_title": "",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": false,
+   "is_useful_search_query": false,
+   "raw_title": ""
+  },
+  {
+   "_strip_search_noise": "S01",
+   "build_search_queries": [],
+   "clean_search_title": "",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": false,
+   "is_useful_search_query": false,
+   "raw_title": "S01"
+  },
+  {
+   "_strip_search_noise": "",
+   "build_search_queries": [],
+   "clean_search_title": "",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": false,
+   "is_useful_search_query": false,
+   "raw_title": "EP01"
+  },
+  {
+   "_strip_search_noise": "",
+   "build_search_queries": [],
+   "clean_search_title": "",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": false,
+   "is_useful_search_query": false,
+   "raw_title": "01"
+  },
+  {
+   "_strip_search_noise": "",
+   "build_search_queries": [],
+   "clean_search_title": "",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": false,
+   "is_useful_search_query": false,
+   "raw_title": "ma10p"
+  },
+  {
+   "_strip_search_noise": "NCOP",
+   "build_search_queries": [
+    "NCOP"
+   ],
+   "clean_search_title": "NCOP",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "NCOP"
+  },
+  {
+   "_strip_search_noise": "Menu",
+   "build_search_queries": [
+    "Menu"
+   ],
+   "clean_search_title": "Menu",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "Menu"
+  },
+  {
+   "_strip_search_noise": "葬送的芙莉莲",
+   "build_search_queries": [
+    "葬送的芙莉莲",
+    "Sousou no Frieren"
+   ],
+   "clean_search_title": "葬送的芙莉莲",
+   "extra_aliases": [],
+   "fallback_names": [
+    "Sousou no Frieren"
+   ],
+   "generate_keyword_queries": [],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "葬送的芙莉莲"
+  },
+  {
+   "_strip_search_noise": "孤独摇滚 / Bocchi the Rock",
+   "build_search_queries": [
+    "孤独摇滚 / Bocchi the Rock"
+   ],
+   "clean_search_title": "孤独摇滚 / Bocchi the Rock",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "孤独摇滚 / Bocchi the Rock"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "孤独摇滚 / Bocchi the Rock!"
+  },
+  {
+   "_strip_search_noise": "Show",
+   "build_search_queries": [
+    "Show",
+    "show p"
+   ],
+   "clean_search_title": "Show",
+   "extra_aliases": [],
+   "fallback_names": [],
+   "generate_keyword_queries": [
+    "Show"
+   ],
+   "is_specific_search_query": true,
+   "is_useful_search_query": true,
+   "raw_title": "Show - 05 [1080p]"
+  }
+ ],
+ "schema": "mediatree.golden.naming/1"
+}

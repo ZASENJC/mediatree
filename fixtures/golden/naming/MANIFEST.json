@@ -1,0 +1,42 @@
+{
+ "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+ "generator": "tools/golden/naming.py",
+ "inputs": {
+  "filename_cases": 477,
+  "local_data_cases": 20,
+  "media_type_cases": 18,
+  "path": "fixtures/golden/naming/inputs.json",
+  "search_query_cases": 20,
+  "season_cases": 15,
+  "sha256": "d79c9bad65414445611e219e7e046dd157736582a0707b2837dc67013684b726",
+  "title_match_pairs": 49
+ },
+ "outputs": {
+  "anime_naming.parse.json": "11497ebd5c2842fef7bc48699de8c9a86986099c42c18a8914d93925bed7552f",
+  "anime_naming.patterns.json": "67be39a2c93980cd9dac8aafab063b6a647e1afeda84ebdb3ee665998d07bbb6",
+  "anime_naming.tokens.json": "fb77441654c33811f3e3327a8b80aae50915559756dc53622a3a811eb14f8685",
+  "naming.constants.json": "e095d4094fae5407db767ea0441e001e61a168f755bc4f0b9cf4e4654c38425c",
+  "title_match.cleaning.json": "0696efa18a272edc5f555c0bc878369a648cd6637ad89a0426939eeed6fcbc92",
+  "title_match.code.json": "7c05b751625ea5b1b0ffdda2116288d0337a490b930c8a7437c4b915426c42bd",
+  "title_match.dir_probe.json": "cf39631c8a144936ecc5249fc8c23181c76f08db2ea305a39d58efb848458b5c",
+  "title_match.hint_patterns.json": "c91d6b8dee8a28cc5f9c55b8333d0f856f74007d7ca16acdc0dc51d847345839",
+  "title_match.matching.json": "fd405df50612bd8553653b8270547e43ed7f7b5609099c25eb0d1b2d59307bf7",
+  "title_match.media_type.json": "28a1675f9c552c208e5186ab8d686ee733fffd8404a3e61dbffe874e6c1f3dc0",
+  "title_match.predicates.json": "3fa0364caafff77b7c37efda75c3735b472447098920eba0019728bee32c3728",
+  "title_match.search.json": "9c642d227269794c574cbeecb7390a89b15ef3f0e1d0c9024542d53f85ac92d7",
+  "title_match.season.json": "ab783acdb36079ec85aae03f8852e27f0fb98134ac5d39164219b5cbf7bb3d1f",
+  "title_match.tmdb.json": "df933aec84265a8b96ee14379e5ad157a611e330ae182a845fb25779ba9dfb5f"
+ },
+ "python_isolated": true,
+ "python_version": "Python 3.11.15",
+ "schema": "mediatree.golden.naming/1",
+ "source_sha256": {
+  "backend/app/anime_naming.py": "2c9ca649459c37ac221ecd2925ce3796cf702a72cdc3cc7780ad0a63cc2bf63b",
+  "backend/app/scraper_cache_policy.py": "1dbeceed00ae703e234a72b98d3e8e0c8e8cf9152c05582abf78a8341134e34b",
+  "backend/app/scrapers/base.py": "e6af62c9457220a3b94c213941468eebfcc4e8c844911d42f2af1540d495ef69",
+  "backend/app/title_match.py": "03053b43f29b53ad3f4aeaed257e4536c6558367b454079bcfd77f438066f4dd"
+ },
+ "task_card": "B1",
+ "topic": "naming",
+ "tz": "UTC"
+}
