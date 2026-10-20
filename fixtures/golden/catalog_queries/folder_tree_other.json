@@ -1,0 +1,47 @@
+[
+  {
+    "backdrop": null,
+    "children": [
+      {
+        "backdrop": null,
+        "children": [],
+        "cover": null,
+        "created_max": "2024-06-15 12:00:00",
+        "display_title": "Other Show",
+        "folder_watched": false,
+        "is_leaf": true,
+        "media_root": "/media/library2",
+        "movie_count": 1,
+        "name": "S01",
+        "path": "Show/S01",
+        "progress_percent": 0,
+        "random_cover": null,
+        "release_date_max": "",
+        "show_specials": false,
+        "special_count": 0,
+        "tmdb_id": 300,
+        "tmdb_type": "tv",
+        "video_count": 1,
+        "watched_count": 0
+      }
+    ],
+    "cover": null,
+    "created_max": "2024-06-15 12:00:00",
+    "display_title": "Other Show",
+    "folder_watched": false,
+    "is_leaf": false,
+    "media_root": "/media/library2",
+    "movie_count": 1,
+    "name": "Show",
+    "path": "Show",
+    "progress_percent": 0,
+    "random_cover": null,
+    "release_date_max": "",
+    "show_specials": false,
+    "special_count": 1,
+    "tmdb_id": null,
+    "tmdb_type": null,
+    "video_count": 1,
+    "watched_count": 0
+  }
+]

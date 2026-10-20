@@ -1,0 +1,16 @@
+{
+  "escape_like": {
+    "backslash": "a\\\\b",
+    "empty": "",
+    "mixed": "50\\%\\_a\\\\b",
+    "percent": "100\\%",
+    "plain": "abc",
+    "underscore": "a\\_b"
+  },
+  "folder_descendant_like": {
+    "backslash": "a\\\\b/%",
+    "percent": "100\\%/%",
+    "plain": "Show/S01/%",
+    "underscore": "Likeness\\_Extra/%"
+  }
+}

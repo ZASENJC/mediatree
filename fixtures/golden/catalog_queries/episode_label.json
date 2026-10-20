@@ -1,0 +1,14 @@
+{
+  "float": "EP03",
+  "hundred": "EP100",
+  "hundred_one": "EP101",
+  "negative": "EP-1",
+  "nine": "EP09",
+  "ninety_nine": "EP99",
+  "none": "",
+  "one": "EP01",
+  "string_bad": "",
+  "string_digits": "EP12",
+  "ten": "EP10",
+  "zero": "EP00"
+}

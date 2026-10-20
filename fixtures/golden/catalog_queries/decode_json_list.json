@@ -1,0 +1,15 @@
+{
+  "bad_json": [],
+  "empty_str": [],
+  "json_dict": [],
+  "json_list": [
+    1,
+    2
+  ],
+  "list": [
+    1,
+    2
+  ],
+  "none": [],
+  "number": []
+}

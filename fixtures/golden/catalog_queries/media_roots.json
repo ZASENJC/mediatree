@@ -1,0 +1,12 @@
+[
+  {
+    "label": "library",
+    "movie_count": 17,
+    "path": "/media/library"
+  },
+  {
+    "label": "library2",
+    "movie_count": 1,
+    "path": "/media/library2"
+  }
+]
