@@ -60,6 +60,8 @@
 | DIFF-048 | `GET /api/subtitle-fonts/`（尾斜杠空名）在 Python 返回 500，应为 404 | A1 §4.4-2（总协调复核） | `resolve_font_path('')` → `Path('')`，随后 `FileResponse` 对目录抛 `RuntimeError`，未捕获 → 500（`subtitles.py:179-186`）；路由 `GET /api/subtitle-fonts/{*name}` 会命中空名 | 返回 404（找不到字体）。同时 `DELETE /api/subtitle-fonts/{name}` 必须自己拒绝含 `/` 的名字（Python 同 URL 为 405），见 routes.yaml notes | 从 500 变成语义正确的 404，前端按"字体不存在"处理 | 该路由按 404 判定 | C5、E14 | 已批准 |
 | DIFF-049 | `POST /api/movies/{id}/cover` 的 JSON（用 URL 改封面）分支不可达，该功能一直是坏的 | A1 §4.4-3（总协调复核） | 签名 `api_movie_change_cover(movie_id, data: dict = None, file: UploadFile = File(None))`（`main.py:686-687`）：只要带 `File()`，FastAPI 就按 multipart 解析请求体，JSON body 里声明的 `data` **恒为 `None`**。实测最小复现：`POST` JSON `{"url":"http://a/b.jpg"}` → `{"data": null}`。而前端 `api.changeCover(id, urlString)` 发的正是 JSON（`endpoints.ts`），所以"URL 改封面"从未生效 | Rust 按 `Content-Type` 分派：`application/json` → 读 `{url}` 走下载并压缩；`multipart/form-data` → 读文件上传。两条路径都真正可用 | **用户可见的修复**：前端"用图片链接改封面"从静默失败变成真正生效 | 该路由的 JSON 分支在 Rust 有响应，Python 无；由 DIFF 放行，语料里补一条 JSON 用例 | C5、E1、E11 | 已批准 |
 
+| DIFF-050 | `tags.created_at` 的历史回填在"列已存在"时永不执行，存量行的 NULL 永久残留 | D1 §3（总协调复核） | `migrations.py:69-74` 把 `ALTER TABLE tags ADD COLUMN created_at` 与 `UPDATE tags SET created_at = datetime('now') WHERE created_at IS NULL` 放在**同一个 `try`** 里。任何已含该列的库，`ALTER` 抛 `duplicate column name` → 被 `_is_expected_migration_error` 吞掉 → **`UPDATE` 根本不执行**。实测：列已存在且 3 行中有 2 行 `created_at IS NULL` → 迁移后仍为 2 行 NULL。首次创建该列时（老库升级）回填是成功的，所以影响限于"列存在过但后续插入了 NULL 行"的库 | 把两条语句拆成各自独立的 `try`（或先 `PRAGMA table_info` 判断列是否存在，再决定是否 `ALTER`），使 `UPDATE` 无条件尝试。语义与 Python 的**意图**一致，而不是与它的执行结果一致 | 存量 `tags.created_at` 不再残留 NULL（影响按时间排序的标签展示） | `tags` 表比较时 NULL 与回填值的差异按 DIFF 放行；金标需重新生成并在 MANIFEST 标注 | D1、E1、A5 | 待批准 |
+
 ## 登记模板
 
 ```
