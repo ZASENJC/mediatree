@@ -1,7 +1,7 @@
 # MediaTree Rust 模块化重构 —— 总入口
 
-> 状态：规划已批准，尚未开工（P0 之前）
-> 基线：MediaTree `1.1.01`，commit `3072ca7`（另含工作区未提交的 `scanner.py` / `updater.py` / `config.py` 安全改动，见 [01-findings.md](01-findings.md#0-基线说明)）
+> 状态：A0 已完成，W0 开工中
+> 基线：MediaTree `1.1.01`，commit `7975fff`（`chore: freeze 1.1.01 baseline and add rust refactor plan`，含原工作区的 `scanner.py` / `updater.py` / `config.py` 安全改动，见 [00-decisions.md](00-decisions.md#adr-011-基线-commit-已确定a0-完成)）
 > 适用对象：参与本次重构的所有 agent 与工程师。**开工前必须按顺序读完本目录。**
 
 ## 这次要做什么

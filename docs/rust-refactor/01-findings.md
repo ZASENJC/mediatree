@@ -4,9 +4,10 @@
 
 ## 0. 基线说明
 
-- 基线版本：`1.1.01`，commit `3072ca7`。
-- 写作时工作区存在**未提交**修改：`backend/app/{config,scanner,updater}.py`、`backend/tests/test_updater_versions.py`，以及新增的 `test_docker_update_safety.py`、`test_env_file_loading.py`、`test_scan_cleanup_safety.py`。这些修改包含挂载安全保护和 Docker 更新安全修复，**属于行为基线的一部分**。
-- **P0 开工前置条件**：用户提交上述修改，或由总协调指定一个确定的基线 commit。金标、规格、契约快照都必须标注基线 commit；基线不确定时，不允许生成金标。
+- 基线版本：`1.1.01`，commit `7975fff6be395f3505728a189ac67b1c86ff1b74`（见 [00-decisions.md](00-decisions.md#adr-011-基线-commit-已确定a0-完成)）。本文件的行号以该 commit 为准。
+- 原先未提交的修改（`backend/app/{config,scanner,updater}.py`、`backend/tests/test_updater_versions.py`，以及新增的 `test_docker_update_safety.py`、`test_env_file_loading.py`、`test_scan_cleanup_safety.py`）已作为基线提交的一部分入库。这些修改包含挂载安全保护和 Docker 更新安全修复，**属于行为基线的一部分**。
+- 基线验证结果：`cd backend && PYTHONPATH=. python3.11 -m unittest discover -s tests -p 'test_*.py'` → `Ran 368 tests` / `OK`；`python3.11 -m compileall -q backend/app` 通过。
+- 基线已确定，可以生成金标；所有金标的 `MANIFEST.json` 必须写入上面这个 commit。
 
 ## 1. 规模
 

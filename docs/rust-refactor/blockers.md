@@ -4,4 +4,4 @@
 
 | # | 登记日期 | 被阻塞方（车道/卡） | 阻塞方（车道/卡/人） | 需要什么 | 期望解决时间 | 状态 | 解决方式 |
 |---|---|---|---|---|---|---|---|
-| 1 | 2026-10-21 | 全部 W0 卡 | 用户 / 总协调（A0） | 确定基线 commit：工作区里 `scanner.py`、`updater.py`、`config.py` 和三个新测试文件的修改尚未提交 | W0 开始前 | 待解决 | — |
+| 1 | 2026-10-21 | 全部 W0 卡 | 用户 / 总协调（A0） | 确定基线 commit：工作区里 `scanner.py`、`updater.py`、`config.py` 和三个新测试文件的修改尚未提交 | W0 开始前 | 已解决 | 2026-10-21 用户批准方案 B：把 backend 改动、三个新测试、`docs/**`、`CLAUDE.md`/`AGENTS.md` 以及 `.codex/` 的删除合并为一次本地提交 `7975fff`（未推送），`rust-refactor` 从该 commit 拉出。基线测试 `Ran 368 tests / OK`。`.workbuddy/` 保持未跟踪。详见 [00-decisions.md](00-decisions.md#adr-011-基线-commit-已确定a0-完成) |

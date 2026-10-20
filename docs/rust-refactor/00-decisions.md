@@ -54,6 +54,25 @@
 - 采用应用壳 + 独立 ESM 功能包。React、ReactDOM、react-router 由应用壳通过 import map 统一提供，功能包把它们声明为 external。
 - 功能包优先从**所连服务器**的清单加载，失败时回退到应用壳内置版本（Web 构建内置在 dist 中，Android 内置在 APK 中）。
 
+### ADR-011 基线 commit 已确定（A0 完成）
+- **决定**：Rust 重构的基线 commit 为 `7975fff6be395f3505728a189ac67b1c86ff1b74`（`main` 上的 `chore: freeze 1.1.01 baseline and add rust refactor plan`）。集成分支 `rust-refactor` 从该 commit 拉出。
+- **纳入基线的原工作区改动**（这些改动此前未提交，现已作为基线的一部分入库）：
+  - `backend/app/config.py`：`.env` 加载顺序（仓库根 → 工作目录，后者覆盖）；`extra="ignore"`。
+  - `backend/app/scanner.py`：清理保护五道关卡与 `CleanupResult.cleanup_skipped`。
+  - `backend/app/updater.py`：完整镜像更新的回放保真（命名卷、User/GroupAdd/SecurityOpt/Init/StopTimeout/LogConfig/Devices/ExtraHosts、`shlex.quote` 执行脚本、rename 换容器、helper 日志挂载），以及应用包与镜像的统一版本基线比较。
+  - `backend/tests/test_updater_versions.py` 增补；新增 `backend/tests/test_docker_update_safety.py`、`test_env_file_loading.py`、`test_scan_cleanup_safety.py`。
+  - `CLAUDE.md`、`AGENTS.md`：Rust 重构入口与 `backend/app/**` 冻结说明。
+  - `docs/rust-refactor/**`、`docs/rust-migration-assessment.md`。
+  - 删除 `.codex/`（改为继承全局 `~/.codex/` 配置，与 `AGENTS.md` 的表述一致）。
+- **不纳入基线**：`.workbuddy/`（工具产物，保持未跟踪，不入库）。
+- **基线验证**（在本 commit 上实际执行）：
+  - `cd backend && PYTHONPATH=. python3.11 -m unittest discover -s tests -p 'test_*.py'` → `Ran 368 tests in 17.849s` / `OK`
+  - `python3.11 -m compileall -q backend/app` → 通过
+- **约束**：
+  - 所有 spec、金标、契约快照、`fixtures/golden/*/MANIFEST.json` 必须标注本 commit；`01-findings.md` 中的行号以本 commit 为准。
+  - 本 commit **只在本地**，未推送；`main` 领先 `origin/main` 一个提交，所以不改变对外发布基线，版本号仍为 `1.1.01`。
+  - 切换版本号仍按 OPEN-1 在 G3 前定稿。
+
 ## 对原规划的优化
 
 | # | 原规划 | 优化后 | 原因 |
