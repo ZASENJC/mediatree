@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "千与千寻",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E5%8D%83%E4%B8%8E%E5%8D%83%E5%AF%BB",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:45Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=14407",
+    "etag": "W/\"8158dce22e3c4b25eb7e6d36b1f442820c7ec9424ec3758b4baddb3e49ebfeb7\""
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-千与千寻.a4470d37.json",
+  "body_sha256": "8158dce22e3c4b25eb7e6d36b1f442820c7ec9424ec3758b4baddb3e49ebfeb7",
+  "body_size": 3397,
+  "status_class": "real_response",
+  "note": "非拉丁查询词（中文标题搜索）",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

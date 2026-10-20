@@ -1,0 +1,33 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "keywords",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/keywords",
+    "params": {},
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/keywords",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:51:05Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=16645",
+    "etag": "W/\"cbcefdc57179d22d6c5766f59d63f789a089692617c75e87f441572211bdb0e7\""
+  },
+  "body_file": "keywords__api.themoviedb.org_3_tv_1399_keywords.381db220.json",
+  "body_sha256": "cbcefdc57179d22d6c5766f59d63f789a089692617c75e87f441572211bdb0e7",
+  "body_size": 219,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tmdb_keywords(tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

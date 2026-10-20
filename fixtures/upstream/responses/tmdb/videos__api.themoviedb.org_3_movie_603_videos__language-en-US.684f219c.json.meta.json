@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "videos",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/603/videos",
+    "params": {
+      "language": "en-US"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/movie/603/videos?language=en-US",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:57Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"1bf6a4463eb0694e97beac4e70a1b24dc7d4527cd7b6622206adc5d6750287cd\"",
+    "cache-control": "public, max-age=26278"
+  },
+  "body_file": "videos__api.themoviedb.org_3_movie_603_videos__language-en-US.684f219c.json",
+  "body_sha256": "1bf6a4463eb0694e97beac4e70a1b24dc7d4527cd7b6622206adc5d6750287cd",
+  "body_size": 6842,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tmdb_videos（en-US，非空列表分支）",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

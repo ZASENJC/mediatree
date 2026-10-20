@@ -1,0 +1,153 @@
+{
+  "schema": "mediatree.upstream.manifest/1",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "generated_at": "2026-10-20T19:53:35Z",
+  "generator": "tools/golden/capture_upstream.py",
+  "tape": "tape.jsonl",
+  "tape_schema": "mediatree.upstream.tape/1",
+  "replay_loader": "tools/golden/upstream_replay.py",
+  "baseline_note": "所有真实录制都标 baseline_commit；标 status=captured_real 的记录是上游原始字节，未经改写，仅有凭据类头与个人化参数被移除。",
+  "sources": {
+    "bangumi": {
+      "status": "captured_real",
+      "recordings": 8,
+      "capabilities": [
+        "detail",
+        "image_cdn",
+        "search",
+        "search_backdrops"
+      ],
+      "error_path_samples": 1,
+      "total_bytes": 167103
+    },
+    "javdatabase": {
+      "status": "captured_real",
+      "recordings": 8,
+      "capabilities": [
+        "detail",
+        "search"
+      ],
+      "error_path_samples": 3,
+      "total_bytes": 520385
+    },
+    "tmdb": {
+      "status": "captured_real",
+      "recordings": 30,
+      "capabilities": [
+        "detail",
+        "episode_images",
+        "image_cdn",
+        "images",
+        "keywords",
+        "person",
+        "person_credits",
+        "person_images",
+        "release_dates",
+        "reviews",
+        "search",
+        "search_backdrops",
+        "season_episode",
+        "season_images",
+        "videos"
+      ],
+      "error_path_samples": 1,
+      "total_bytes": 873192
+    },
+    "tmdb_unauthorized": {
+      "status": "captured_real",
+      "recordings": 2,
+      "capabilities": [
+        "auth_error"
+      ],
+      "error_path_samples": 2,
+      "total_bytes": 206
+    }
+  },
+  "host_coverage": {
+    "api.themoviedb.org": {
+      "status": "captured_real",
+      "recordings": 29,
+      "capabilities": [
+        "auth_error",
+        "detail",
+        "episode_images",
+        "images",
+        "keywords",
+        "person",
+        "person_credits",
+        "person_images",
+        "release_dates",
+        "reviews",
+        "search",
+        "search_backdrops",
+        "season_episode",
+        "season_images",
+        "videos"
+      ],
+      "note": ""
+    },
+    "image.tmdb.org": {
+      "status": "captured_real",
+      "recordings": 3,
+      "capabilities": [
+        "image_cdn"
+      ],
+      "note": ""
+    },
+    "api.bgm.tv": {
+      "status": "captured_real",
+      "recordings": 7,
+      "capabilities": [
+        "detail",
+        "search",
+        "search_backdrops"
+      ],
+      "note": ""
+    },
+    "lain.bgm.tv": {
+      "status": "captured_real",
+      "recordings": 1,
+      "capabilities": [
+        "image_cdn"
+      ],
+      "note": ""
+    },
+    "bgm.tv": {
+      "status": "not_requested_by_python",
+      "recordings": 0,
+      "capabilities": [],
+      "note": "仅用于拼接展示 URL，冻结 Python 不向该主机发请求"
+    },
+    "www.javdatabase.com": {
+      "status": "captured_real",
+      "recordings": 8,
+      "capabilities": [
+        "detail",
+        "search"
+      ],
+      "note": ""
+    }
+  },
+  "redaction": {
+    "policy": "fail-closed：落盘前扫描，命中凭据形态即中止且不写文件",
+    "removed_request_headers": [
+      "Authorization",
+      "Cookie",
+      "Set-Cookie",
+      "X-API-Key"
+    ],
+    "personal_params_replaced_with": "REDACTED",
+    "credential_representation": "只记录 len + sha256 前 8 位",
+    "tmdb_credential_fingerprint": "none"
+  },
+  "totals": {
+    "recordings": 48,
+    "real_responses": 41,
+    "error_path_samples": 7,
+    "bytes": 1560886
+  },
+  "constraints": {
+    "single_file_limit_bytes": 1048576,
+    "red_line_13": "测试不得访问真实网络；由 tools/golden/upstream_replay.py 在离线模式下强制"
+  }
+}

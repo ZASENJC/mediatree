@@ -1,0 +1,34 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/v0/subjects/8",
+    "params": {},
+    "replay_key": "GET https://api.bgm.tv/v0/subjects/8",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:11Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json",
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=3600",
+    "last-modified": "Tue, 20 Oct 2026 19:18:42 GMT"
+  },
+  "body_file": "detail__api.bgm.tv_v0_subjects_8.8794fc74.json",
+  "body_sha256": "0e35aca85285e9d5582787613fdc04e7717d8b918d0727ad32748dfa5ccbb0d5",
+  "body_size": 8125,
+  "status_class": "real_response",
+  "note": "bangumi.fetch_bangumi_detail（Code Geass R2）",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

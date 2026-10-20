@@ -1,0 +1,33 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "javdatabase",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://www.javdatabase.com/movies/zzzz/",
+    "params": {},
+    "replay_key": "GET https://www.javdatabase.com/movies/zzzz/",
+    "headers_redacted": {
+      "accept": "text/html,application/xhtml+xml",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+    }
+  },
+  "status": 404,
+  "recorded_at": "2026-10-20T19:50:38Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "text/html; charset=UTF-8",
+  "response_headers": {
+    "content-type": "text/html; charset=UTF-8",
+    "cache-control": "no-cache, must-revalidate, max-age=0, no-store, private"
+  },
+  "body_file": "detail__www.javdatabase.com_movies_zzzz.07369aa0.html",
+  "body_sha256": "cb8dd3659cd52d748c3be29efe5bbc0209f217aa5442eb0d55671ae19d463b5c",
+  "body_size": 56775,
+  "status_class": "error_path_sample",
+  "note": "fuzzy 变体 2 直连 URL（真实 404）",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

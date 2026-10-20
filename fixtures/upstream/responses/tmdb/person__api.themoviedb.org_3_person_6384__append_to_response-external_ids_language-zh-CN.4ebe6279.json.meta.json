@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "person",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/person/6384",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "external_ids"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/person/6384?append_to_response=external_ids&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:59Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=26568",
+    "etag": "W/\"44baf7be65a0c6950aee59458ace5eb5\""
+  },
+  "body_file": "person__api.themoviedb.org_3_person_6384__append_to_response-external_ids_language-zh-CN.4ebe6279.json",
+  "body_sha256": "44baf7be65a0c6950aee59458ace5eb5cd89206b0b110b1365d269586ebf3646",
+  "body_size": 4670,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_person_detail",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

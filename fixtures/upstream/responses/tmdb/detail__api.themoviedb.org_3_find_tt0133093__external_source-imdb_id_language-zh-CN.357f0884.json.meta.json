@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/find/tt0133093",
+    "params": {
+      "external_source": "imdb_id",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/find/tt0133093?external_source=imdb_id&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:49Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"c2ef7f364924e76e7ade4c7f4529bba9926ef1cd846b823f4dcad28ebc2ca298\"",
+    "cache-control": "public, max-age=22842"
+  },
+  "body_file": "detail__api.themoviedb.org_3_find_tt0133093__external_source-imdb_id_language-zh-CN.357f0884.json",
+  "body_sha256": "c2ef7f364924e76e7ade4c7f4529bba9926ef1cd846b823f4dcad28ebc2ca298",
+  "body_size": 1091,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tmdb_by_imdb_id（auto 刮削器入口）",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

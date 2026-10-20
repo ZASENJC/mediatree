@@ -1,0 +1,33 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "person_images",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/person/6384/images",
+    "params": {},
+    "replay_key": "GET https://api.themoviedb.org/3/person/6384/images",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:51:01Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=6591",
+    "etag": "W/\"ac507a4f4227985eede4aa3cad0f3668d7af97892c9fd84244c4c363b13021c2\""
+  },
+  "body_file": "person_images__api.themoviedb.org_3_person_6384_images.495d905d.json",
+  "body_sha256": "ac507a4f4227985eede4aa3cad0f3668d7af97892c9fd84244c4c363b13021c2",
+  "body_size": 5388,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_person_images",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

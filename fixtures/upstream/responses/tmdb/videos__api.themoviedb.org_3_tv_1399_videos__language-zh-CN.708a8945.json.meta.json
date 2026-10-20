@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "videos",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/videos",
+    "params": {
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/videos?language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:56Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"8edde925c417039d1d37f1053898e0e30d32899dc46ac7bb26afb7434c7c0342\"",
+    "cache-control": "public, max-age=0"
+  },
+  "body_file": "videos__api.themoviedb.org_3_tv_1399_videos__language-zh-CN.708a8945.json",
+  "body_sha256": "8edde925c417039d1d37f1053898e0e30d32899dc46ac7bb26afb7434c7c0342",
+  "body_size": 24,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tmdb_videos(tv)（zh-CN，同样为空）",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb_unauthorized",
+  "capability": "auth_error",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/603",
+    "params": {
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/movie/603?language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 401,
+  "recorded_at": "2026-10-20T19:53:35Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json; charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "public, max-age=300"
+  },
+  "body_file": "auth_error__api.themoviedb.org_3_movie_603__language-zh-CN.b0ff1f8b.json",
+  "body_sha256": "1c38e6e4d39d59d598fc5d3f0b28cc9d40d568fb7f275a6303beff8315849cff",
+  "body_size": 103,
+  "status_class": "error_path_sample",
+  "note": "无 Authorization 头 -> 401（详情接口）",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

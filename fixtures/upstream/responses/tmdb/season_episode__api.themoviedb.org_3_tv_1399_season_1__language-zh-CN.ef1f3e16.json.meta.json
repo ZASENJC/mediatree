@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "season_episode",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/season/1",
+    "params": {
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:51Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=3070",
+    "etag": "W/\"89370a267951736cad375e63dca42b74d4bcf8d4b7f250ef1056504abe2fadb6\""
+  },
+  "body_file": "season_episode__api.themoviedb.org_3_tv_1399_season_1__language-zh-CN.ef1f3e16.json",
+  "body_sha256": "89370a267951736cad375e63dca42b74d4bcf8d4b7f250ef1056504abe2fadb6",
+  "body_size": 98302,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tv_season",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

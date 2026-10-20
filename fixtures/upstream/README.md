@@ -1,0 +1,108 @@
+# fixtures/upstream · 上游录制回放表（A7）
+
+冻结的 Python 与后续 Rust 测试**只能**通过这里回放上游响应，禁止访问真实网络
+（[06-collaboration.md](../../docs/rust-refactor/06-collaboration.md) 红线 13）。
+
+- 基线 commit：`7975fff6be395f3505728a189ac67b1c86ff1b74`
+- 录制工具：`tools/golden/capture_upstream.py`
+- 回放加载器：`tools/golden/upstream_replay.py`
+- 自检脚本：`tools/golden/verify_upstream_replay.py`
+
+## 目录结构
+
+```
+fixtures/upstream/
+  MANIFEST.json                 # 聚合清单：来源、能力、覆盖率、脱敏承诺、基线 commit
+  tape.jsonl                    # 回放表：一行一个录制，key = "<METHOD> <规范化 URL>"
+  responses/<source>/<capability>__<host>_<path>.<sha8>.<ext>
+  responses/<source>/<...>.meta.json   # 侧车：请求 URL / 状态码 / 录制时间 / 基线 commit
+```
+
+`responses/<source>/` 下的 `source` 取值：`tmdb`、`tmdb_unauthorized`、`bangumi`、`javdatabase`。
+
+## 回放键（tape.jsonl 的 `replay_key`）
+
+`"<METHOD> <规范化 URL>"`。规范化只做三件事，录制端与回放端**共用同一份实现**
+（`upstream_replay.canonical_url`，录制脚本直接 import 它，杜绝两份实现漂移）：
+
+1. 查询参数排序；
+2. `path` 与 `query` 值统一 percent-decode 再 encode，因此 `攻壳机动队` 与
+   `%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F`、`zh,null` 与 `zh%2Cnull` 归一；
+3. 个人化参数（`api_key` / `access_token` / `token` / `session_id` / `guest_session_id` /
+   `user_id` / `email`）的值一律替换为 `REDACTED`，所以**带令牌的请求也能命中无令牌录制**。
+
+## 用法
+
+```bash
+# 1) 纯查表
+python3.11 - <<'PY'
+import sys; sys.path.insert(0, "tools/golden")
+from upstream_replay import Tape
+tape = Tape()                       # 读 fixtures/upstream/tape.jsonl
+rec = tape.require("GET", "https://api.themoviedb.org/3/movie/603", {"language": "zh-CN"})
+print(rec.status, rec.json()["title"])
+PY
+
+# 2) 让冻结的 Python 在离线模式下真跑（推荐）
+MT_NET_OFFLINE=1 PYTHONPATH=backend python3.11 - <<'PY'
+import sys, asyncio, tempfile, os
+sys.path.insert(0, "tools/golden"); sys.path.insert(0, "backend")
+os.environ["DATA_DIR"] = tempfile.mkdtemp()
+import upstream_replay
+tape = upstream_replay.Tape()
+upstream_replay.guard_offline()          # 禁掉原生 socket，物理上无法联网
+upstream_replay.install_on_httpx(tape, allow_live=False)  # 接管 httpx.Client / AsyncClient
+from app.database import init_db
+from app import bangumi
+async def main():
+    await init_db()                      # 刮削缓存表
+    print(await bangumi.fetch_bangumi_detail("253"))
+asyncio.run(main())
+assert not tape.misses, tape.misses      # 有未命中就说明有真实请求溜出去了
+PY
+```
+
+`install_on_httpx()` 是必需的：冻结的 Python 在四处**自己**构造 httpx 客户端
+（`tmdb.py:31`、`bangumi.py:23`、`javdb.py:49`、`config.py:238`），都不传 `transport`，
+只能从 `httpx.Client` / `httpx.AsyncClient` 类这一层拦。
+
+`backend/app/**` 处于冻结期，本卡**没有**改动任何 Python 源码；离线能力全部来自
+测试侧的 transport 替换 + `MT_NET_OFFLINE=1` 环境变量。
+
+## 脱敏
+
+fail-closed：落盘前扫描待写内容，命中即抛错并**不写任何文件**。
+
+- 请求头 `Authorization` / `Cookie` / `Set-Cookie` / `X-API-Key` **一律不落盘**；
+  `.meta.json` 里固定写 `"authorization_header_stored": false`，可机器校验。
+- 响应头走白名单（`content-type`、`content-length`、`cache-control`、`etag` 等），
+  其余丢弃。
+- 令牌只以指纹形式出现：`len=239 sha256:ba0ef8ae`（长度 + sha256 前 8 位）。
+
+验证命令（不打印令牌原文）：
+
+```bash
+# 单元级负向用例 + 端到端零落盘用例 + 正常响应体不误报
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --self-test-redaction
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --self-test-redaction-e2e
+
+# 全目录审计
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --audit
+```
+
+## 重新录制
+
+```bash
+# 不需要令牌的来源（Bangumi / Javdatabase / TMDB 无凭据 401 样本）
+python3.11 tools/golden/capture_upstream.py --source bangumi,javdatabase,tmdb-unauthorized
+
+# TMDB 需要令牌，只走环境变量显式注入（脚本刻意不读 data/config.json）
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source tmdb
+
+# 只看 TMDB 待录清单（不联网、不需要令牌）
+python3.11 tools/golden/capture_upstream.py --plan tmdb
+```
+
+机器约束：同主机请求有最小间隔（Javdatabase 3.5 s），非预期状态码会重试至多 3 次，
+抛 `CaptureError` 而不是伪造替代数据。每个响应单独一个 `.meta.json` 侧车，标注
+请求 URL、状态码、录制时间、基线 commit。

@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "images",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/images",
+    "params": {
+      "include_image_language": "zh,en,null"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/images?include_image_language=zh%2Cen%2Cnull",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:54Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"c0dec585be3bbfc1a0d5f31d84174e441c4de9357cb4ebf5a01e47b6db9beebc\"",
+    "cache-control": "public, max-age=21427"
+  },
+  "body_file": "images__api.themoviedb.org_3_tv_1399_images__include_image_language-zh-en-null.3758f176.json",
+  "body_sha256": "c0dec585be3bbfc1a0d5f31d84174e441c4de9357cb4ebf5a01e47b6db9beebc",
+  "body_size": 81986,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tmdb_images(tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

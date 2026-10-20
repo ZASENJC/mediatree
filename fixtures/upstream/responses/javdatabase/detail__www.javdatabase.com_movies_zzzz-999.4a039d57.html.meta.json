@@ -1,0 +1,33 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "javdatabase",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://www.javdatabase.com/movies/zzzz-999/",
+    "params": {},
+    "replay_key": "GET https://www.javdatabase.com/movies/zzzz-999/",
+    "headers_redacted": {
+      "accept": "text/html,application/xhtml+xml",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+    }
+  },
+  "status": 404,
+  "recorded_at": "2026-10-20T19:50:24Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "text/html; charset=UTF-8",
+  "response_headers": {
+    "content-type": "text/html; charset=UTF-8",
+    "cache-control": "no-cache, must-revalidate, max-age=0, no-store, private"
+  },
+  "body_file": "detail__www.javdatabase.com_movies_zzzz-999.4a039d57.html",
+  "body_sha256": "11734bbddf053fca36617ee58460a0a66715592259d8f9932ff052cdd4bc9584",
+  "body_size": 56779,
+  "status_class": "error_path_sample",
+  "note": "错误路径：不存在的番号直连 URL",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}
