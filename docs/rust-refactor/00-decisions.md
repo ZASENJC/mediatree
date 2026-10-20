@@ -81,6 +81,14 @@
   - 卡级文件与实现提交一起进 PR，评审者以卡级文件为准。
   - 单卡顺序执行（一次只派一张）时，仍可用卡级文件，保持一致。
 
+### ADR-013 A1 契约的四个口径（回答 A1 §4.4）
+- **决定**：以下四点由总协调定稿，后续不得自行改动（改动走 CCR）。
+  1. **GET+HEAD 用两行记录**：`api_default_subtitle_font` 与 `api_serve_font` 各占两行，`python_handler` 记装饰器行号。理由：`python_handler` 的事实来源是装饰器，两行才能与 AST 提取一一对应；按**处理函数**计仍是 101。`routes.yaml` 头部的 `Conventions` 已写明，`validate_routes.py` 同时校验两种口径（`owner rows` vs `owner handler functions`）。
+  2. **`GET /api/subtitle-fonts/`（空名）改为 404**：Python 现状 500，已批准为 DIFF-048。
+  3. **`POST /api/movies/{id}/cover` 按 `Content-Type` 分派**：JSON 读 `{url}`、multipart 读文件。Python 的 JSON 分支恒不可达（`File()` 导致 `data` 恒为 `None`，已实测复现），已批准为 DIFF-049。这条会改变前端可见行为，属于修复。
+  4. **5 个刮削类接口的 `timeout_ms` 保持 120000**，不改数字。理由：`/api/scan` 之外的接口都不该被网关统一超时杀掉；若实测被回退链拖超时，由 E10 提交 CCR 申请改为 `0`（不限），并同时更新 `02-architecture.md` §7 与 `contracts/routes.yaml`，三处必须一致。
+- **axum 三处实现约束**（A1 实测，写入 `routes.yaml` 的 `notes`，实现者必须照做）：`.m3u` 后缀不能挂在参数段上（axum 0.8 panic），改用 `{filename}` 且非整数 id 回 **422**；matchit 不允许 `{name}` 与 `{*name}` 同段，subtitle-fonts 全走 catch-all 且 DELETE 自行拒绝含 `/` 的名字；`{*file_path}` 不接受空尾。
+
 ## 对原规划的优化
 
 | # | 原规划 | 优化后 | 原因 |
