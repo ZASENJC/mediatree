@@ -1,4 +1,5 @@
 export { api } from './api/endpoints'
+export { staffList } from './api/staff'
 
 export { clearCache } from './api/client'
 export { getMediaTokenSync, ensureMediaToken, resolveApiUrl, resolveMediaUrl } from './api/mediaUrls'
@@ -16,10 +17,14 @@ export type {
   ManualScraperName,
   MediaRoot,
   Movie,
+  MovieDetail,
+  MovieListItem,
   ScrapeMediaType,
   ScrapeSearchResult,
   ScraperInfo,
   ScraperPlugin,
+  StaffEntry,
+  StaffMember,
   SubtitleTrack,
   UpdateCheckResult,
   UpdateInfo,

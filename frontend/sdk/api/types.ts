@@ -101,6 +101,72 @@ export interface FolderNode {
   show_specials?: boolean
 }
 
+/**
+ * A `cast` / `crew` element as the **detail** endpoint parses it.
+ *
+ * DIFF-061: the shape differs per endpoint and must not be normalised:
+ * - `/api/detail/{id}` → parsed array of these objects;
+ * - every list endpoint (`/api/movies`, `/api/favorites`, `/api/search`,
+ *   `/api/recent-watched`, `/api/review-queue`) → the raw JSON **string** the
+ *   Python backend reads straight out of the TEXT column;
+ * - `/api/folder/specials` → `[]`.
+ *
+ * See `StaffEntry` for the union the SDK uses on list items.
+ */
+export interface StaffMember {
+  name: string
+  character?: string
+  role?: string
+  job?: string
+  department?: string
+  /** Same optionality the existing `Detail.tsx` consumers already assume. */
+  profile_path?: string
+  person_id?: string
+  source?: string
+}
+
+/**
+ * DIFF-061: the two wire forms of the same column.
+ *
+ * - list endpoints → `string` (raw JSON text);
+ * - `/api/detail/{id}` → `StaffMember[]`;
+ * - `/api/folder/specials` → `[]`.
+ *
+ * The union exists for code that has to accept either without knowing which
+ * endpoint it is looking at (for example a shared card component). Converting
+ * between them is an explicit call to `staffList()` — the SDK never decodes at
+ * the transport layer.
+ */
+export type StaffEntry = string | StaffMember[] | null | undefined
+
+/**
+ * One row of a **list** endpoint — `/api/movies`, `/api/favorites`,
+ * `/api/search`, `/api/recent-watched`, `/api/review-queue`.
+ *
+ * DIFF-061: on these routes `cast` / `crew` are the raw JSON **strings** the
+ * Python backend reads straight out of the TEXT column
+ * (`'[{"name": "基努·里维斯", ...}]'`). That is frozen behaviour: the backend
+ * must not start decoding them, or every list response drifts from the A6
+ * corpus. `/api/folder/specials` is the exception inside the list family — it
+ * overwrites both fields with `[]` — hence the union. Anything that needs an
+ * array calls `staffList()` explicitly; nothing is decoded at the transport
+ * layer.
+ */
+export interface MovieListItem extends Omit<Movie, 'cast' | 'crew'> {
+  /** Raw JSON string (list routes) or `[]` (`/api/folder/specials`). */
+  cast?: StaffEntry
+  crew?: StaffEntry
+}
+
+/**
+ * `/api/detail/{id}`: the same columns, already parsed by the backend
+ * (DIFF-061). This is the only endpoint where they are arrays.
+ */
+export interface MovieDetail extends Omit<MovieListItem, 'cast' | 'crew'> {
+  cast?: StaffMember[]
+  crew?: StaffMember[]
+}
+
 export interface Movie {
   id: number
   path: string
@@ -150,8 +216,14 @@ export interface Movie {
   episode_label?: string
   display_title?: string
   external_audio_tracks?: ExternalAudioTrack[]
-  cast?: { name: string; character?: string; role?: string; profile_path?: string; person_id?: string; source?: string }[]
-  crew?: { name: string; job: string; department?: string; profile_path?: string; person_id?: string; source?: string }[]
+  /**
+   * DIFF-061: `Movie` describes the **detail** shape, where `/api/detail/{id}`
+   * has already parsed these columns into arrays. List endpoints return the raw
+   * JSON string instead — use `MovieListItem` there, and never call `.map()` on
+   * a list row without going through `staffList()`.
+   */
+  cast?: StaffMember[]
+  crew?: StaffMember[]
   playback_position?: number
   progress_percent?: number
   content_role?: 'main' | 'special' | string

@@ -1,7 +1,29 @@
-# `@mediatree/sdk`（骨架）
+# `@mediatree/sdk`
 
 > **本目录的类型定义归契约负责人**（`06-collaboration.md` §3 红线 1、`07-workstreams.md` §1）。
-> F1 只建立包边界，不改任何对外类型。
+> 改 `context/types.ts` 中的契约成员必须先走 CCR。
+
+## F2 做了什么（当前状态）
+
+按 `03-contracts.md` §9 + CCR-001 + CCR-002 实现了 `FeatureContext`，新增目录 `context/`：
+
+| 模块 | 内容 |
+|---|---|
+| `context/types.ts` | 契约类型：`FeatureContext`、`ApiClient`、`ScopedStorage`、`FeatureLifetime`、`FeatureModule`、`ShellStorageKey` |
+| `context/createFeatureContext.ts` | 组装 `FeatureContext`；`defineFeature()`；`SDK_CONTRACT_VERSION = '1.0.0'` |
+| `context/apiClient.ts` | 作用域缓存、single-flight、**每个请求自动绑定 `lifetime.signal`**、401 / `detail` 错误信封 |
+| `context/apiCache.ts` / `cacheKey.ts` / `sha256.ts` | 缓存与键：`serverUrl \| sha256(token)[:8] \| activeLibrary \| featureId \| contractVersion \| url` |
+| `context/storage.ts` | `get/set/remove` 加 `mediatree:<featureId>:`；`raw` 白名单、不加前缀；`session` 分区 |
+| `context/lifetime.ts` | `signal` / 受控 timer / 配对监听 / `onDispose` / `dispose()` / `stats()` |
+| `context/media.ts` | `resolve` / `ensureToken`（single-flight）/ `downloadUrl`（DIFF-003） |
+| `context/navigation.ts` | `locationState()` / `onNavigate()`（CCR-001）、事件总线（含标签失效） |
+| `context/session.ts` / `sessionBridge.ts` | 纯测试替身 / 真实的会话只读视图 |
+| `api/staff.ts` | DIFF-061：`staffList()` 显式归一化，传输层不解码 |
+
+**旧模块一行未改**：`api.ts`、`api/*`、`cache.ts`、`store.ts`、`scroll.ts`、`theme.ts` 等继续按原样
+工作，所以现有页面零改动、`dist` 产物与 F1 基线逐字节一致。迁移到 `ctx` 是 F4/F5/F6 的事。
+
+测试：`cd frontend && npm test`（Vitest，`test/sdk/**`，123 个用例）。
 
 ## F1 做了什么
 
@@ -10,30 +32,17 @@
 - 新增 `index.ts` 作为包入口（**纯 re-export，等价于旧的 `sdk/api.ts`**）。
 - 每个模块内部逻辑**一行都没改**，只改了相对 import 路径。
 
-## F2 要做的事（本卡不做）
-
-按 `03-contracts.md` §9 实现：
-
-- `FeatureContext`：`api` / `media` / `session` / `navigate` / `locationState` / `onNavigate` /
-  `events` / `ui` / `theme` / `storage` / `lifetime` / `host`。
-- 按作用域隔离的 API 缓存，键为
-  `serverUrl | sha256(token)[:8] | activeLibrary | featureId | contractVersion | url`，同键请求合并且
-  **每次请求自动绑定 `ctx.lifetime.signal`**（现状全库只有 1 处传 signal，见 B11 §9.3.1）。
-- `ScopedStorage`：`get/set/remove` 自动加 `mediatree:<featureId>:` 前缀；`raw` 只接受
-  `05-data-compat.md` §5 白名单里的壳级键且**不加前缀**；`session` 对应 `scroll_*` 族（CCR-002）。
-- 生命周期工具：`signal`、受控 `setTimeout/setInterval`、`addEventListener`、`onDispose`。
-
 ## 目录
 
 | 路径 | 旧路径 | 说明 |
 |---|---|---|
-| `index.ts` | （新增） | 包入口，纯 re-export |
+| `index.ts` | （新增） | 包入口：旧 re-export 全保留 + `context/**` |
 | `api.ts` | `src/api.ts` | 唯一允许被页面引用的 API 桶（B11 §1.3 约束，实际无违规） |
 | `api/client.ts` | `src/api/client.ts` | 单一 `request()`，120s TTL 缓存 + `clearCache` |
 | `api/endpoints.ts` | `src/api/endpoints.ts` | 全部类型化接口方法 |
 | `api/mediaUrls.ts` | `src/api/mediaUrls.ts` | 媒体 token、`resolveApiUrl` / `resolveMediaUrl`（含 single-flight） |
 | `api/session.ts` | `src/api/session.ts` | token / 媒体库 / 服务器地址（S1、S2） |
-| `api/types.ts` | `src/api/types.ts` | 共享响应类型 |
+| `api/types.ts` | `src/api/types.ts` | 共享响应类型（含 DIFF-061 的 `MovieListItem` / `MovieDetail`） |
 | `cache.ts` | `src/cache.ts` | 进程内 API 缓存（S4 / K-05） |
 | `store.ts` | `src/store.ts` | `mediatree_excluded`、`mediatree_ui_prefs` |
 | `scroll.ts` | `src/scroll.ts` | `scroll_*` sessionStorage 族 |
@@ -46,4 +55,4 @@
 
 - `components/`：跨功能包共享的 UI（`SortDropdown`、`WatchedBadge`、`ContextMenu`、`EditModal`、
   `CoverPickerModal`）。它们不含跨服务器可变状态（B11 §1.4），F4 时按需内联进功能包或保留为共享 chunk。
-- `shell/`：壳级单例与全局样式，F2 的 `ctx` 由它提供。
+- `shell/`：壳级单例与全局样式，`ctx` 由它提供（F3）。
