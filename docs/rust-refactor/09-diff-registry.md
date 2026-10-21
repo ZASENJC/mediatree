@@ -62,6 +62,11 @@
 
 | DIFF-050 | `tags.created_at` 的历史回填在"列已存在"时永不执行，存量行的 NULL 永久残留 | D1 §3（总协调复核） | `migrations.py:69-74` 把 `ALTER TABLE tags ADD COLUMN created_at` 与 `UPDATE tags SET created_at = datetime('now') WHERE created_at IS NULL` 放在**同一个 `try`** 里。任何已含该列的库，`ALTER` 抛 `duplicate column name` → 被 `_is_expected_migration_error` 吞掉 → **`UPDATE` 根本不执行**。实测：列已存在且 3 行中有 2 行 `created_at IS NULL` → 迁移后仍为 2 行 NULL。首次创建该列时（老库升级）回填是成功的，所以影响限于"列存在过但后续插入了 NULL 行"的库 | 把两条语句拆成各自独立的 `try`（或先 `PRAGMA table_info` 判断列是否存在，再决定是否 `ALTER`），使 `UPDATE` 无条件尝试。语义与 Python 的**意图**一致，而不是与它的执行结果一致 | 存量 `tags.created_at` 不再残留 NULL（影响按时间排序的标签展示） | `tags` 表比较时 NULL 与回填值的差异按 DIFF 放行；金标需重新生成并在 MANIFEST 标注 | D1、E1、A5 | 待批准 |
 
+| DIFF-051 | `POST /api/categories` 缺 `name` 时 500，应为 422 或 400 | A6 §6（总协调复核） | `api_create_category(data: dict)` → `save_category` 直接取 `data["name"]`（`database.py:1146,1149`），缺键抛 `KeyError`，未被捕获 → **500**。`api_update_category` 同病 | 在路由层校验 `name` 存在且为非空字符串，缺失返回 400 `{"detail": "..."}`（与 Python 的其他业务错误风格一致，不用 422，因为这不是 Pydantic 校验失败） | 从 500 变成明确的 400，前端能显示错误而不是"服务器错误" | 该路由的缺 name 用例按 Rust 的 400 判定 | C5、E1 | 已批准 |
+| DIFF-052 | `POST /api/progress/{id}` 的 `position` 非数字时 500，应为 422 或 400 | A6 §6（总协调复核） | `float(data.get("position") or 0)`（`main.py:332`）遇 `"abc"` 抛 `ValueError`，未捕获 → **500**。`duration` 同病 | 在路由层做类型转换并捕获 `ValueError`/`TypeError`，返回 400 `{"detail": "..."}` | 从 500 变成明确的 400 | 该路由的非法 position 用例按 Rust 的 400 判定 | C5、E2 | 已批准 |
+| DIFF-053 | `updater.perform` 的失败映射为 500，且离线无法构造正常样本 | A6 §3 | `updater.py` 的更新失败（下载失败、无可用版本）统一抛 500，没有区分"上游不可达"与"内部错误"；A6 实测任何版本号在离线环境都落到 500 | 区分错误类型：上游不可达 → 502/503 + 中文 `detail`；无可用版本 → 409；仅真正的内部错误用 500。**响应体仍保留 `detail` 字段**，旧前端不需要改 | 更新失败时用户看到可理解的原因，而不是"Internal Server Error" | 该路由按 Rust 的错误码判定；正常路径不参与 harness（离线不可得） | E16 | 已批准 |
+| DIFF-054 | `GET /api/subtitle-fonts/` 同 URL 的 DELETE 返回 405 而非 404 | A6 §6（DIFF-048 补充） | DIFF-048 已记录 GET 空名 500。A6 补充实测：同 URL 的 **DELETE 是 405**（`Allow: GET`），因为路径模板 `{*name}` 匹配空串而 DELETE 路由未注册该形状 | DELETE 对空名返回 **404**（资源不存在），与 GET 的 404 保持一致；不返回 405 | 语义一致，前端不再需要为 405 特判 | 该 URL 的 DELETE 用例按 404 判定 | C5、E14 | 已批准 |
+
 ## 登记模板
 
 ```
