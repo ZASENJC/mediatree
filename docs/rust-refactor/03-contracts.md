@@ -281,9 +281,12 @@ world scraper-plugin {
 
 宿主执行的规则（插件自己无法绕过）：
 - `http-fetch` 只能访问插件清单 `permissions.net` 中的主机；手动跟随重定向，每一跳都重新检查白名单；响应体上限 8 MiB；同一插件的两次请求之间至少间隔 `net.min_interval_ms`（Javdatabase 固定为 3000，属于内部策略，不暴露给用户配置）。
-- `cache-*` 的行为由宿主根据当前调用的 `ctx.bypass-cache` 决定（具体是“只跳过读取”还是“读写都跳过”，以 B4 规格为准）。TTL 被清单中的 `cache.max_ttl_secs` 截断（TMDB / Bangumi 168 小时，Javdatabase 24 小时）。空结果不写缓存，这一点由金标测试覆盖。
+- `cache-*` 的行为按 **B4 已定稿的结论**（原 TODO 已关闭）：`bypass-cache = true` **只跳过读**——`cache-get` 直接返回 `None` 且**不碰数据库**；`cache-put` **照常写入**。TTL 被清单中的 `cache.max_ttl_secs` 截断（TMDB / Bangumi 168 小时，Javdatabase 24 小时）。
+  - 「空结果不缓存」的实现方式是 **DELETE**，不是跳过写入：`None` / `{}` / `[]` 会 `DELETE FROM scraper_cache`。⚠️ `""`、`0`、`False` **不算空**，会真的落库（B4 金标固定了 8 个值的判定表）。
+  - TTL 比较必须用 **UTC**：`fetched_at` 由 `datetime('now')` 写入的是 UTC，而 Python 用本地时间比较，在 UTC+8 上缓存提前 8 小时过期（DIFF-059）。
 - `config-get` 只能读取清单 `config_keys` 中声明的键（例如 `tmdb_access_token`、`javdb_base_url`）。
 - 跨来源的回退链（`auto`、`bangumi` → `tmdb_*_search`）和刮削结果“放行”判定，属于 metadata 的编排逻辑，**不放进插件**。
+- **剧集写入不在插件里**：Python 的 `tmdb.match_episodes_in_folder` 直接写库（F-11），Rust 拆成「插件出 `episodes` 数据（`/tv/{sid}/season/{n}` 与 `/episode/{e}` 的上游结果）+ metadata 下发 storaged 命令」。插件只需提供两个上游调用的结果，不碰数据库。
 
 ## 9. 前端 SDK 契约（`frontend/sdk`，包名 `@mediatree/sdk`）
 
