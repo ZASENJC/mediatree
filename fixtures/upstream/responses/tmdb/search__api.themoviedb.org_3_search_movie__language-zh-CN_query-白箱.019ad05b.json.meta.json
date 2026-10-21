@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "白箱",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:16Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"c13e81c522cb18aeff566599946ba5617af00fdc1d6cb6513f8c02d2c0140b70\"",
+    "cache-control": "public, max-age=15442"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-白箱.019ad05b.json",
+  "body_sha256": "c13e81c522cb18aeff566599946ba5617af00fdc1d6cb6513f8c02d2c0140b70",
+  "body_size": 1980,
+  "status_class": "real_response",
+  "note": "round3 搜索缺口：B3a miss 的 tmdb search/movie query='白箱'",
+  "round": 3,
+  "for": "B3a/search-matrix (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

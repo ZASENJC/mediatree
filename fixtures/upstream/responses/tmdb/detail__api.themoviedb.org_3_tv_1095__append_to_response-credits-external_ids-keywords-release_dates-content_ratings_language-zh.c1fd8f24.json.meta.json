@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1095",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1095?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:46Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"df929f2c418dbe0421437f285782b07c\"",
+    "cache-control": "public, max-age=23696"
+  },
+  "body_file": "detail__api.themoviedb.org_3_tv_1095__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_language-zh.c1fd8f24.json",
+  "body_sha256": "df929f2c418dbe0421437f285782b07c767b0677128953e2fe873f7d845dac22",
+  "body_size": 24788,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='攻壳机动队' → tv/1095（搜索第 1 名、title-match 放行 → 会被选中；404=该 id 在此类型下不存在，auto 的类型探测会真的问这一条）",
+  "round": 3,
+  "for": "B3a/search-result-detail (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/1741683",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/movie/1741683?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:35Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"b44a81b5eb4247cdf6f0a7fddfbcfc01\"",
+    "cache-control": "public, max-age=24183"
+  },
+  "body_file": "detail__api.themoviedb.org_3_movie_1741683__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_langu.a5bd2b66.json",
+  "body_sha256": "b44a81b5eb4247cdf6f0a7fddfbcfc01bca3989e572763ed5951e9c36de8a8c7",
+  "body_size": 1196,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='Long Names' → movie/1741683（搜索第 1 名、首位候选（relaxed accept 分支）；404=该 id 在此类型下不存在，auto 的类型探测会真的问这一条）",
+  "round": 3,
+  "for": "B3a/search-result-detail (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

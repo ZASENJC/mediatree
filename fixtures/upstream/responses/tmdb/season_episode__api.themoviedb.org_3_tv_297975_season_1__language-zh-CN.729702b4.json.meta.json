@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "season_episode",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/297975/season/1",
+    "params": {
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/297975/season/1?language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:32:51Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"e606988e398e23656aaeeb69ff81506263bc266eaabb790ce906064c6ad83423\"",
+    "cache-control": "public, max-age=24297"
+  },
+  "body_file": "season_episode__api.themoviedb.org_3_tv_297975_season_1__language-zh-CN.729702b4.json",
+  "body_sha256": "e606988e398e23656aaeeb69ff81506263bc266eaabb790ce906064c6ad83423",
+  "body_size": 453,
+  "status_class": "real_response",
+  "note": "round3 结构缺口：tv/297975 只有 season 1，infer_season_number 必然返回它 → 季汇总必被请求",
+  "round": 3,
+  "for": "B3a/bangumi-tail-season",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

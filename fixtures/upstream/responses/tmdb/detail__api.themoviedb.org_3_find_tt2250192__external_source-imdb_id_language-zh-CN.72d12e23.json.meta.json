@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/find/tt2250192",
+    "params": {
+      "external_source": "imdb_id",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/find/tt2250192?external_source=imdb_id&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:32:43Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"bca7f2fadc5a5a0a20875e4a4dc44fb5ad805ac583dd7c2772278070e0c6a409\"",
+    "cache-control": "public, max-age=25194"
+  },
+  "body_file": "detail__api.themoviedb.org_3_find_tt2250192__external_source-imdb_id_language-zh-CN.72d12e23.json",
+  "body_sha256": "bca7f2fadc5a5a0a20875e4a4dc44fb5ad805ac583dd7c2772278070e0c6a409",
+  "body_size": 1392,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：auto 的 IMDB 入口 /find/tt2250192（取证自 tv 详情的 external_ids.imdb_id）",
+  "round": 3,
+  "for": "B3a/auto-imdb-entry",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

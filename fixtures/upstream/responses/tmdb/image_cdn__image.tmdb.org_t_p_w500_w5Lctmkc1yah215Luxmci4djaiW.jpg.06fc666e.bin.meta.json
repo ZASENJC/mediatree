@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w500/w5Lctmkc1yah215Luxmci4djaiW.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w500/w5Lctmkc1yah215Luxmci4djaiW.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:29:51Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "119940",
+    "cache-control": "public, max-age=31919000",
+    "last-modified": "Sun, 31 Aug 2025 04:20:27 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w500_w5Lctmkc1yah215Luxmci4djaiW.jpg.06fc666e.bin",
+  "body_sha256": "e39d8ceea1adef7e7a2961d281cb8d66c37574481c659052afd0e5eace2fc5b7",
+  "body_size": 119940,
+  "status_class": "real_response",
+  "note": "round3 w500 海报（poster_path=/w5Lctmkc1yah215Luxmci4djaiW.jpg，取证自已录制 detail /3/movie/7484）",
+  "round": 3,
+  "for": "B3a/cover-cache-input",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

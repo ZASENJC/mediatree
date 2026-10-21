@@ -75,8 +75,8 @@ PY
 
 | 字段 | 含义 |
 |---|---|
-| `round` | `1` = 首轮按 02-architecture.md 能力清单录制（48 条）；`2` = 下游卡撞出缺口后的补录轮 |
-| `for` | 这条录制服务哪张下游卡，例如 `B4/season-merge`、`B4/a4-derived-search (movie)`、`B5/jav-fuzzy-chain` |
+| `round` | `1` = 首轮按 02-architecture.md 能力清单录制（48 条）；`2` = B4/B5 撞出缺口后的补录轮（125 条）；`3` = B3a 撞出"搜索有、详情无"缺口后的补录轮（219 条） |
+| `for` | 这条录制服务哪张下游卡，例如 `B4/season-merge`、`B4/a4-derived-search (movie)`、`B5/jav-fuzzy-chain`、`B3a/search-result-detail (movie)` |
 
 `MANIFEST.json` 的 `rounds` 按轮汇总条数与能力，`for_downstream_cards` 按下游卡汇总。
 下游卡（B4/B5）可以直接查这两节，确认自己缺的样本补没补上，不必自己数文件。
@@ -91,6 +91,28 @@ w300 路径取自已录制响应里的 `still_path`。
 
 补录轮的边界：round 2 不覆盖首轮已录的键（打印 `[keep]`），
 避免把对照组（如 `Dune`）的轮次归属与录制时间改写成假的。
+
+**round 3 为什么存在**：B3a 跑编排回放时 hits=43 / misses=55（hit_rate 0.4388），
+24 条 distinct miss 里最关键的一类是**"搜索录了、详情没录"**——
+`search/movie?query=Dune` 有候选（TMDB `movie/438631` 沙丘），但详情端点没录；
+`search/subject/白箱` 有候选（Bangumi `v0/subjects/132471`），详情同样没录。
+于是"标题搜索命中 → 取详情"这条跨源回退链在录像上**永远断在第二步**，
+这也是 B3a 无法端到端验证跨源回退的唯一原因。
+
+round 3 的 URL 同样一条都不是手写的：
+
+| 类别 | 取证来源 |
+|---|---|
+| 详情端点 | 遍历 `responses/` 里**已录制的搜索响应体**，取其 `results[]` / `list[]` 的 id；取"冻结代码实际会选中的那个（命中 title-match 的第一名）+ 第 0 名"（`bangumi_scraper.py:99`、`tmdb_scraper.py:290` 都只看 `results[:3]`） |
+| TMDB 详情形状 | `tmdb.py:222-225` 的 `?language=zh-CN&append_to_response=credits,external_ids,keywords,release_dates,content_ratings` |
+| Bangumi 详情形状 | `bangumi.py:135-141` 的裸 `v0/subjects/{id}`（无查询参数） |
+| 搜索矩阵 | B3a `replay_coverage.json` 里 19 条搜索 miss 的 `(端点, 词)` 组合逐条镜像 |
+| w500 海报 | 所有已录制 detail 的 `poster_path`（不手写） |
+| lain.bgm.tv 海报 | 所有已录制 bangumi detail 的 `images.large` |
+| Javdatabase 封面 | 已录制详情页 HTML + `javdb.py:169-179` 的 `cover_remote` 正则 |
+| `/find/{imdb_id}` | 已录制 detail 的 `external_ids.imdb_id` |
+
+round 3 之后 B3a 的命中率是 **hits=97 / misses=0（1.0）**。
 
 ## 脱敏
 
@@ -127,6 +149,16 @@ python3.11 tools/golden/capture_upstream.py --plan tmdb
 
 # 补录轮（round 2）全部 5 类：季集 / w300 / 夹具派生搜索 / append 404 / Bangumi+Jav
 MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source round2
+
+# 补录轮（round 3）全部 9 组：点名 id / 搜索矩阵 / 搜索→详情 / 跨源中转 /
+#                          /find 详情 / 结构缺口 / w500+bgm+jav 海报
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source round3
+
+# 只补某一组（round 3）
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r3-detail
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r3-search
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r3-cross-source
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r3-posters,r3-jav-covers
 
 # 只补某一类
 MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r2-season-episode

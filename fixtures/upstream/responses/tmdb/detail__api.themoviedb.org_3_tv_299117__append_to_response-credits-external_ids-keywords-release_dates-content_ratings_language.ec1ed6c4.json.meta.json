@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/299117",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/299117?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:53Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"48a681d0bc68b0d3bc4d7da86f59d1c0\"",
+    "cache-control": "public, max-age=7834"
+  },
+  "body_file": "detail__api.themoviedb.org_3_tv_299117__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_language.ec1ed6c4.json",
+  "body_sha256": "48a681d0bc68b0d3bc4d7da86f59d1c01ec287ab635fd864f1b802044e13812d",
+  "body_size": 6581,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='Subs' → tv/299117（搜索第 1 名、title-match 放行 → 会被选中；404=该 id 在此类型下不存在，auto 的类型探测会真的问这一条）",
+  "round": 3,
+  "for": "B3a/search-result-detail (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

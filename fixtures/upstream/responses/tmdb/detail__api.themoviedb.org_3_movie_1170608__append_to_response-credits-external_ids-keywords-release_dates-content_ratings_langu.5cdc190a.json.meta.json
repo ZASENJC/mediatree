@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/1170608",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/movie/1170608?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:29:18Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"a665fc5a0c97882bba6c818771c532ff\"",
+    "cache-control": "public, max-age=12964"
+  },
+  "body_file": "detail__api.themoviedb.org_3_movie_1170608__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_langu.5cdc190a.json",
+  "body_sha256": "a665fc5a0c97882bba6c818771c532ff5969d1861d541d165b78d379d85ee545",
+  "body_size": 30560,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='Dune: Part Three / 沙丘' → movie/1170608（搜索第 1 名、title-match 放行 → 会被选中；404=该 id 在此类型下不存在，auto 的类型探测会真的问这一条）",
+  "round": 3,
+  "for": "B3a/search-result-detail (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

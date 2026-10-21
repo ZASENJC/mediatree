@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+    "params": {},
+    "replay_key": "GET https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:33:00Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "686460",
+    "last-modified": "Sun, 18 Oct 2020 18:46:29 GMT",
+    "etag": "\"5f8c8d85-ee466\"",
+    "cache-control": "max-age=2592000"
+  },
+  "body_file": "image_cdn__lain.bgm.tv_pic_cover_l_9d_97_132471_7ZfcM.jpg.1de94efc.bin",
+  "body_sha256": "a012b93c4b057f5ca3e66e7dd9334b3fa7bca97cc7c2ae7537554ad55bd439d8",
+  "body_size": 686460,
+  "status_class": "real_response",
+  "note": "round3 lain.bgm.tv 海报（images.large，取证自已录制 subject 132471 详情）",
+  "round": 3,
+  "for": "B3a/cover-cache-input (bangumi)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

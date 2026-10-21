@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/tv",
+    "params": {
+      "query": "Dune II",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune%20II",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:28:28Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"1912ad2f5fdb354625c0e689f16aafa996484ba22798e8afc24d491dc866f645\"",
+    "cache-control": "public, max-age=26961"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_tv__language-zh-CN_query-Dune-II.f66682c8.json",
+  "body_sha256": "1912ad2f5fdb354625c0e689f16aafa996484ba22798e8afc24d491dc866f645",
+  "body_size": 1797,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：bangumi 候选标题 'Dune II'（subject 256461）→ tmdb search/tv",
+  "round": 3,
+  "for": "B3a/bangumi-tail-tmdb-search (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

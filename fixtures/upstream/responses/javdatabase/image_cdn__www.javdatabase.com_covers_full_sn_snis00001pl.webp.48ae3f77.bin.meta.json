@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "javdatabase",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://www.javdatabase.com/covers/full/sn/snis00001pl.webp",
+    "params": {},
+    "replay_key": "GET https://www.javdatabase.com/covers/full/sn/snis00001pl.webp",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:35:14Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/webp",
+  "response_headers": {
+    "content-type": "image/webp",
+    "content-length": "92278",
+    "cache-control": "public, max-age=43200",
+    "etag": "\"16876-67774613-501402;;;\"",
+    "last-modified": "Fri, 03 Jan 2025 02:06:11 GMT"
+  },
+  "body_file": "image_cdn__www.javdatabase.com_covers_full_sn_snis00001pl.webp.48ae3f77.bin",
+  "body_sha256": "0aaf314ba8b128f50d411a2a3120ed43e49a7bad8ce11fbf37c8f6ec066e7a20",
+  "body_size": 92278,
+  "status_class": "real_response",
+  "note": "round3 Javdatabase 封面（javdb.py:169-179 的 cover_remote，取证自已录制详情 /movies/snis-001/）",
+  "round": 3,
+  "for": "B3a/cover-cache-input (javdatabase)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

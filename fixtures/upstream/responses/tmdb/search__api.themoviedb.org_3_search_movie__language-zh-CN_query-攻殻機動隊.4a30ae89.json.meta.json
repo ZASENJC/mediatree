@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "攻殻機動隊",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E6%AE%BB%E6%A9%9F%E5%8B%95%E9%9A%8A",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:28:47Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"81f7f399cfea30b3924476c39afbd9b0de89e467075d4c0b3f707d99e07ce22b\"",
+    "cache-control": "public, max-age=9893"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-攻殻機動隊.4a30ae89.json",
+  "body_sha256": "81f7f399cfea30b3924476c39afbd9b0de89e467075d4c0b3f707d99e07ce22b",
+  "body_size": 17636,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：bangumi 候选标题 '攻殻機動隊'（subject 25256）→ tmdb search/movie",
+  "round": 3,
+  "for": "B3a/bangumi-tail-tmdb-search (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

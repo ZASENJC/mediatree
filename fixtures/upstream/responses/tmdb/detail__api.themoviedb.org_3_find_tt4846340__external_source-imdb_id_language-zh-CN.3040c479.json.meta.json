@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/find/tt4846340",
+    "params": {
+      "external_source": "imdb_id",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/find/tt4846340?external_source=imdb_id&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:28:23Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"bfaf251dde3ebc51ee83a10dd6d8a7ffe8912642a63b305e6c7ff21189f59903\"",
+    "cache-control": "public, max-age=22409"
+  },
+  "body_file": "detail__api.themoviedb.org_3_find_tt4846340__external_source-imdb_id_language-zh-CN.3040c479.json",
+  "body_sha256": "bfaf251dde3ebc51ee83a10dd6d8a7ffe8912642a63b305e6c7ff21189f59903",
+  "body_size": 670,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：auto 的 IMDB 入口 /find/tt4846340（取证自 movie 详情的 external_ids.imdb_id）",
+  "round": 3,
+  "for": "B3a/auto-imdb-entry",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

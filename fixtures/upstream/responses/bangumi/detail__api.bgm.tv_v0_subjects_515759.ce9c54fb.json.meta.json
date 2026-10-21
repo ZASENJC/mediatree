@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/v0/subjects/515759",
+    "params": {},
+    "replay_key": "GET https://api.bgm.tv/v0/subjects/515759",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:29Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json",
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=3600",
+    "last-modified": "Wed, 21 Oct 2026 12:17:30 GMT"
+  },
+  "body_file": "detail__api.bgm.tv_v0_subjects_515759.ce9c54fb.json",
+  "body_sha256": "086f786c3a7b4f484d05265dae865489cc294370d4bc275ca3825a5fe2da3c9a",
+  "body_size": 9822,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='Sousou no Frieren' → subject 515759（搜索第 1 名、首位候选（relaxed accept 分支）；404=搜索索引残留、详情已删除）",
+  "round": 3,
+  "for": "B3a/search-result-detail (bangumi)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

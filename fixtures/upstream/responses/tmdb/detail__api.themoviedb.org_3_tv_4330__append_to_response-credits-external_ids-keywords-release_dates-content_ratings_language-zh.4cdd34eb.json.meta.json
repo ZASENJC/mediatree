@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/4330",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/4330?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:57Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"fa728b5dabcb6e9d618a4828d64b8227\"",
+    "cache-control": "public, max-age=0"
+  },
+  "body_file": "detail__api.themoviedb.org_3_tv_4330__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_language-zh.4cdd34eb.json",
+  "body_sha256": "fa728b5dabcb6e9d618a4828d64b8227760913e8bc936d620af79279ebd1a0a4",
+  "body_size": 7238,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='millennium' → tv/4330（搜索第 1 名、title-match 放行 → 会被选中；404=该 id 在此类型下不存在，auto 的类型探测会真的问这一条）",
+  "round": 3,
+  "for": "B3a/search-result-detail (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

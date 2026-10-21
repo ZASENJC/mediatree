@@ -194,6 +194,99 @@ def part2b_round2() -> None:
     check(len(jav) >= 10, "Javdatabase 夹具番号 fuzzy 各形态已录制", f"{len(jav)} 条")
 
 
+def part2c_round3() -> None:
+    """补录轮（round 3）的针对性断言：**搜索有 → 详情也要有**。
+
+    B3a 的编排回放原本 hits=43/misses=55（hit_rate 0.4388），24 条 distinct miss 里
+    最关键的一条是"搜索录了、详情没录"：`search/movie?query=Dune` 有候选（438631），
+    但 `movie/438631` 没录；`search/subject/白箱` 有候选（132471），但详情没录。
+    于是"标题搜索命中 → 取详情"这条跨源回退链在录像上永远断在第二步。
+
+    本节把这三点钉死：两个点名 id 必须存在、每条被使用的搜索候选的详情必须存在、
+    B3a 报过的搜索端点缺口必须全部补齐。
+    """
+    section("2c. 补录轮（round 3）搜索→详情缺口覆盖")
+    tape_path = FIXTURES / "tape.jsonl"
+    if not tape_path.exists():
+        return
+    rows = [json.loads(line) for line in tape_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    keys = {r["replay_key"] for r in rows}
+    r3 = [r for r in rows if r.get("round", 1) == 3]
+
+    check(len(r3) > 0, "存在 round 3 补录记录", f"{len(r3)} 条")
+    check(all(r.get("for") for r in r3),
+          "全部 round 3 记录都标注了 for 字段",
+          f"缺 {sum(1 for r in r3 if not r.get('for'))} 条")
+
+    sys.path.insert(0, str(REPO_ROOT / "tools" / "golden"))
+    from upstream_replay import replay_key
+
+    append = "credits,external_ids,keywords,release_dates,content_ratings"
+
+    # ① B3a 点名的两个详情端点
+    named = [
+        ("movie/438631（沙丘 Dune 2021）",
+         replay_key("GET", "https://api.themoviedb.org/3/movie/438631",
+                    {"language": "zh-CN", "append_to_response": append})),
+        ("v0/subjects/132471（白箱）",
+         replay_key("GET", "https://api.bgm.tv/v0/subjects/132471", {})),
+    ]
+    for label, key in named:
+        check(key in keys, f"B3a 点名的详情已录制：{label}",
+              "存在" if key in keys else "缺失")
+
+    # ② B3a 报过的 19 条搜索端点缺口
+    search_gaps = [
+        replay_key("GET", f"https://api.themoviedb.org/3/search/{endpoint}",
+                   {"query": term, "language": "zh-CN"})
+        for endpoint in ("movie", "tv", "collection")
+        for term in ("SSIS-001", "Show", "攻壳机动队", "白箱", "zzzz no such anime zzzz", "Dune")
+        if not (endpoint == "collection" and term in ("Show", "zzzz no such anime zzzz"))
+    ]
+    search_gaps += [
+        replay_key("GET", f"https://api.bgm.tv/search/subject/{term}", params)
+        for term, params in (
+            ("Dune", {"responseGroup": "large"}),
+            ("Dune", {"responseGroup": "large", "type": 6}),
+            ("SSIS-001", {"responseGroup": "large"}),
+            ("zzzz no such anime zzzz", {"responseGroup": "large"}),
+            ("zzzz no such anime zzzz", {"responseGroup": "large", "type": 6}),
+        )
+    ]
+    missing_gaps = [k for k in search_gaps if k not in keys]
+    check(not missing_gaps, "B3a 报过的搜索端点缺口已全部补齐",
+          f"缺 {len(missing_gaps)} 个：{[k.split('?')[0].rsplit('/', 1)[-1] for k in missing_gaps[:3]]}")
+
+    # ③ "搜索候选 → 详情" 必须成对：录到候选 id 的搜索，其前三名/被选中者的详情要在
+    #    （B3a 的核心论点：搜索命中但详情缺失 = 链路断在第二步）
+    from capture_upstream import search_result_ids
+
+    ids = search_result_ids(FIXTURES)
+    missing_details = []
+    for item in ids:
+        if item.kind == "bangumi":
+            key = replay_key("GET", f"https://api.bgm.tv/v0/subjects/{item.source_id}", {})
+        else:
+            media = "movie" if item.kind == "tmdb_movie" else "tv"
+            key = replay_key("GET", f"https://api.themoviedb.org/3/{media}/{item.source_id}",
+                             {"language": "zh-CN", "append_to_response": append})
+        if key not in keys:
+            missing_details.append(f"{item.kind}/{item.source_id}")
+    check(not missing_details,
+          "所有被消费的搜索候选都有对应详情录制（搜索→详情链路在录像上完整）",
+          f"{len(ids)} 个候选全部有详情" if not missing_details else f"缺 {len(missing_details)} 个")
+
+    # ④ w500 海报不再只有 2 张
+    w500 = {r["url"] for r in rows if "image.tmdb.org/t/p/w500/" in r["url"]}
+    check(len(w500) >= 10, "image.tmdb.org w500 海报已扩充（B3a：原先只有 2 张）", f"{len(w500)} 张")
+
+    # ⑤ 跨源中转：bangumi 尾部与 auto 的 IMDB 入口
+    find = [r for r in rows if "/find/" in r["url"] and r.get("round") == 3]
+    check(len(find) >= 2, "auto 的 /find/{imdb_id} 入口已录制", f"{len(find)} 条")
+    tail = [r for r in r3 if "bangumi-tail-tmdb-search" in (r.get("for") or "")]
+    check(len(tail) >= 10, "bangumi 尾部中转（候选标题 → tmdb 两个搜索端点）已录制", f"{len(tail)} 条")
+
+
 def part3_file_sizes() -> None:
     section("3. 大文件红线（fixtures/ 单文件 ≤ 1 MB）")
     limit = 1024 * 1024
@@ -378,6 +471,7 @@ def main() -> int:
     part1_manifest()
     part2_capabilities()
     part2b_round2()
+    part2c_round3()
     part3_file_sizes()
     part4_python_offline()
 

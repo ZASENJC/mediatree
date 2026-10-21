@@ -725,6 +725,749 @@ def r2_javdatabase_jobs() -> list[Job]:
     return jobs
 
 
+# ── 补录轮（round 3）：搜索结果里的 id → 详情端点 ───────────────────────────
+#
+# 为什么有这一轮：B3a 跑编排回放（hits=35 / misses=69，24 条 distinct miss）时，
+# 最关键的缺口不是"搜索没录"，而是**搜索录了、详情没录**：
+#   - `search/movie?query=Dune` 有候选（id 438631 沙丘），但 `movie/438631` 没录；
+#   - `search/subject/白箱` 有候选（subject 132471），但 `v0/subjects/132471` 没录。
+# 于是"标题搜索命中 → 取详情"这条跨源回退链在现场派生的 URL 上永远断在详情一步。
+#
+# 本轮的 URL **不是手写的**：`r3_*` 全部从 `fixtures/upstream/` 里已录制的搜索响应
+# body 里读出来（`results[].id` / `list[].id`），再按冻结代码的真实调用形状拼详情 URL
+# （`tmdb.py:222-225` 的 append_to_response；`bangumi.py:137` 的裸 v0/subjects）。
+# 这就是"系统性覆盖，而不是手写清单"的要求。
+
+# 冻结代码 `fetch_tmdb_detail` 的 append 形状（tmdb.py:222-225）。与 round 1 一致，
+# 因为这个参数组合是**请求键的一部分**，改了就对不上真实调用。
+_R3_TMDB_APPEND = "credits,external_ids,keywords,release_dates,content_ratings"
+
+
+def _tape_rows(out_dir: Path | None = None) -> list[dict]:
+    """读现有 tape.jsonl（不存在时返回空表）。录制端只读，不修改。"""
+    tape_path = (out_dir or DEFAULT_OUT) / TAPE_NAME
+    if not tape_path.exists():
+        return []
+    rows: list[dict] = []
+    for line in tape_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return rows
+
+
+def _recorded_keys(out_dir: Path | None = None) -> set[str]:
+    return {row["replay_key"] for row in _tape_rows(out_dir) if row.get("replay_key")}
+
+
+def recorded_payloads(
+    out_dir: Path | None = None,
+    *,
+    source: str | None = None,
+    capability: str | None = None,
+    rounds: tuple[int, ...] | None = None,
+) -> list[tuple[dict, object]]:
+    """已落盘的 (sidecar, parsed JSON body) 列表。
+
+    用**侧车 `.meta.json`** 而不是 `tape.jsonl` 作索引，因为侧车与 body 是
+    `Recorder._store()` 里同一次写盘的产物：这样同一个进程里"刚录到的详情"也能被
+    后续的 r3 分组（cross-source / posters）立刻看到，而 tape.jsonl 要到整个
+    录制跑完才重写。回放端仍然只认 tape.jsonl，两边不冲突。
+
+    坏掉的 body（非 JSON、被截断）会被静默跳过 —— 取证只读有效样本。
+    """
+    here = out_dir or DEFAULT_OUT
+    responses = here / "responses"
+    if not responses.exists():
+        return []
+    out: list[tuple[dict, object]] = []
+    for meta_path in sorted(responses.glob("*/*.meta.json")):
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError):
+            continue
+        if source is not None and meta.get("source") != source:
+            continue
+        if capability is not None and meta.get("capability") != capability:
+            continue
+        if rounds is not None and meta.get("round", 1) not in rounds:
+            continue
+        url = ((meta.get("request") or {}).get("url")) or ""
+        body_name = meta.get("body_file") or ""
+        if not body_name:
+            continue
+        body_path = meta_path.parent / body_name
+        if not body_path.exists():
+            continue
+        try:
+            raw = body_path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        # JSON 端点解析成对象；HTML（Javdatabase）保留原始文本 —— 取证时对 HTML
+        # 跑正则就是 `javdb.py` 自己的做法，强行 json.loads 只会把它整条丢掉。
+        if body_path.suffix.lower() in (".html", ".htm"):
+            payload = raw
+        else:
+            try:
+                payload = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+        meta = dict(meta)
+        meta["replay_key"] = (meta.get("request") or {}).get("replay_key") or ""
+        meta["body_path"] = str(body_path.relative_to(here)).replace(os.sep, "/")
+        # 侧车把 `url` 与 `params` **分开**存（url 不含查询串），所以想从录制里
+        # 反解出"当时到底查了什么"必须合并两者。这里直接用 replay_key：
+        # 它就是 canonical_url(url, params)，与回放端**同一份实现**，不会有第二套漂移。
+        full = meta["replay_key"]
+        meta["full_url"] = full.split(" ", 1)[1] if " " in full else url
+        del url
+        out.append((meta, payload))
+    return out
+
+
+@dataclass(frozen=True)
+class SearchId:
+    """一条"搜索结果里出现过的实体 id"，连同它的取证上下文。"""
+
+    kind: str            # "tmdb_movie" | "tmdb_tv" | "bangumi"
+    source_id: int | str
+    terms: tuple[str, ...]   # 哪些搜索词把它带出来的（可读性 + 附录对照表）
+    best_rank: int          # 在被录制的搜索结果里的最好名次（0 = 第一条）
+    matched: bool           # 冻结代码的 candidate_title_matches 是否会放行它
+
+
+def search_result_ids(out_dir: Path | None = None, *, scope: str = "selected") -> list[SearchId]:
+    """从**已录制的搜索响应体**里提取实体 id —— round 3 的唯一 URL 来源。
+
+    取证方式：直接读 `responses/` 下的真实 body，而不是查 tape 里的 URL 字段，
+    因为这个函数要回答的是"上游真实返回了哪些候选"，不是一个可推导的字符串。
+
+    **范围 = `results[:3]`（默认 `scope="top3"`），这是冻结代码的真实消费集合**：
+
+      - `bangumi_scraper.py:99` `for candidate in results[:3]` → 只有前三名中的一个
+        会成为 `best`，然后 `get_detail(best.source_id)`；
+      - `tmdb_scraper.py:290` 同样 `results[:3]`。
+
+    搜索响应按真实 body 逐字节回放（`Tape` 不做任何重排），所以"第几名"在录制与回放
+    两侧完全一致 —— 录满前三名的详情，就等于"无论代码选中哪一个都能查到"。
+    第 4 名及以后**永远不可能**被 `[:3]` 触达（90 → 398 条，2.8 MB → 12.6 MB），
+    录它们属于凭空扩大面，不补。`scope="all"` 只为自查"全录会是多少"存在。
+    """
+    here = out_dir or DEFAULT_OUT
+    # scope="selected"（默认）：**冻结代码实际会选中的那一个**，加上选项 0
+    #   （第 0 名即便 title-match 不过，也会在 relaxed accept 分支被采用）；
+    # scope="top3"  ：前三名全录（"无论代码选中哪一个都能查到"的保守口径）；
+    # scope="all"   ：全部候选（只为自查体量存在，不用于录制）。
+    if scope == "all":
+        limit, pick_selected = None, False
+    elif scope == "top3":
+        limit, pick_selected = 3, False
+    else:
+        limit, pick_selected = 3, True
+    best: dict[tuple[str, object], dict] = {}
+
+    def note(kind: str, sid, term: str, rank: int, matched: bool):
+        key = (kind, sid)
+        slot = best.setdefault(key, {"terms": set(), "best_rank": rank, "matched": matched})
+        if term:
+            slot["terms"].add(term)
+        slot["best_rank"] = min(slot["best_rank"], rank)
+        slot["matched"] = slot["matched"] or matched
+
+    # 冻结代码的放行判定：直接用真实现，不重新实现一份（避免第二份"匹配规则"漂移）。
+    matcher = None
+    try:
+        import sys as _sys
+
+        backend = REPO_ROOT / "backend"
+        if str(backend) not in _sys.path:
+            _sys.path.insert(0, str(backend))
+        from app.scrapers.base import ScrapeCandidate  # type: ignore
+        from app.title_match import candidate_title_matches  # type: ignore
+
+        matcher = (ScrapeCandidate, candidate_title_matches)
+    except Exception:  # 后端不可导入时退化为"只按名次取证"，并在 note 里说明
+        matcher = None
+
+    def matches(kind: str, item: dict, term: str) -> bool:
+        if matcher is None:
+            return False
+        ScrapeCandidate, candidate_title_matches = matcher
+        if kind == "bangumi":
+            title = item.get("name_cn") or item.get("name") or ""
+            original = item.get("name")
+            media_type = "tv"
+            source = "bangumi"
+        else:
+            title = item.get("title") or item.get("name") or ""
+            original = item.get("original_title") or item.get("original_name")
+            media_type = "tv" if kind == "tmdb_tv" else "movie"
+            source = "tmdb"
+        candidate = ScrapeCandidate(
+            source=source,
+            source_id=str(item.get("id") or ""),
+            title=title,
+            original_title=original,
+            year=None,
+            media_type=media_type,
+            poster_url=None,
+            overview=item.get("overview"),
+            score=item.get("popularity"),
+            raw=item,
+        )
+        try:
+            return bool(candidate_title_matches(candidate, term, term, "X-01"))
+        except Exception:
+            return False
+
+    # 只扫搜索类录制：capability 含 search，或 URL 路径含 /search/
+    for meta, payload in recorded_payloads(here):
+        if meta.get("source") not in ("tmdb", "bangumi"):
+            continue
+        cap = meta.get("capability") or ""
+        # 侧车的 url 不含查询串，取合并后的 full_url（= replay_key 的 URL 部分）
+        parts = urllib.parse.urlsplit(meta.get("full_url") or "")
+        if "search" not in cap and "/search/" not in parts.path:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        query = ""
+        if "/search/movie" in parts.path:
+            kind = "tmdb_movie"
+            items = payload.get("results") or []
+            query = (urllib.parse.parse_qs(parts.query).get("query") or [""])[0]
+        elif "/search/tv" in parts.path:
+            kind = "tmdb_tv"
+            items = payload.get("results") or []
+            query = (urllib.parse.parse_qs(parts.query).get("query") or [""])[0]
+        elif "/search/subject" in parts.path:
+            kind = "bangumi"
+            items = payload.get("list") or []
+            query = urllib.parse.unquote(parts.path.rsplit("/", 1)[-1])
+        else:
+            continue
+        if not isinstance(items, list):
+            continue
+        chosen_at: int | None = None
+        for rank, item in enumerate(items):
+            if not isinstance(item, dict) or item.get("id") in (None, ""):
+                continue
+            if limit is not None and rank >= limit:
+                break
+            hit = matches(kind, item, query)
+            if chosen_at is None and hit:
+                chosen_at = rank
+            if pick_selected:
+                # 只录"会被选中"的那一个（+ 第 0 名）。代码是 `for c in results[:3]: if match: best=c; break`，
+                # 所以命中的第一名就是最终 `get_detail(best.source_id)` 的入参。
+                if rank == 0 or (hit and chosen_at == rank):
+                    note(kind, item["id"], query, rank, hit)
+            else:
+                note(kind, item["id"], query, rank, hit)
+
+    return sorted(
+        (
+            SearchId(kind=key[0], source_id=key[1], terms=tuple(sorted(data["terms"])),
+                     best_rank=data["best_rank"], matched=data["matched"])
+            for key, data in best.items()
+        ),
+        key=lambda s: (s.kind, str(s.source_id)),
+    )
+
+
+def r3_detail_jobs(out_dir: Path | None = None, *, scope: str = "selected") -> list[Job]:
+    """round 3 主体：把搜索录到的候选 id 补录成详情。
+
+    URL 形状取证（不是猜的）：
+      - TMDB：`fetch_tmdb_detail` 一定带
+        `?language=zh-CN&append_to_response=credits,external_ids,keywords,release_dates,content_ratings`
+        （`backend/app/tmdb.py:222-225`），所以详情键必须是这个形状；
+      - Bangumi：`fetch_bangumi_detail` 发的是**不带任何查询参数**的
+        `{BANGUMI_BASE}/v0/subjects/{id}`（`backend/app/bangumi.py:135-141`）。
+    """
+    jobs: list[Job] = []
+    for item in search_result_ids(out_dir, scope=scope):
+        terms = " / ".join(item.terms[:3]) if item.terms else "(unknown term)"
+        rank_hint = f"搜索第 {item.best_rank + 1} 名"
+        match_hint = "、title-match 放行 → 会被选中" if item.matched else "、首位候选（relaxed accept 分支）"
+        # 404 也是**真实上游行为**，必须照实录：
+        #   - Bangumi 的 subject 会在搜索索引里残留而详情已被删除
+        #     （实测 221745 / 282391 / 291938 / 485903 都是这种）；
+        #   - TMDB 的同一个数字 id 可能只有 movie 没有 tv，而 `auto` 的类型探测
+        #     会真的去问 `tv/{id}` —— B3a miss 清单里的 `tv/603` 正是这一条。
+        # 只录 200 会让这些"确实不存在"的探测永远 miss；伪造一个 200 更是禁止的。
+        # 所以 expect_status=(200, 404)，并让 status_class 如实标成 error_path_sample。
+        if item.kind == "bangumi":
+            jobs.append(
+                Job(
+                    "bangumi",
+                    "detail",
+                    "GET",
+                    f"{BANGUMI_BASE}/v0/subjects/{item.source_id}",
+                    {},
+                    ua=BANGUMI_UA,
+                    expect_status=(200, 404),
+                    note=f"round3 搜索→详情：query={terms!r} → subject {item.source_id}（{rank_hint}{match_hint}；404=搜索索引残留、详情已删除）",
+                    for_card="B3a/search-result-detail (bangumi)",
+                    round=3,
+                )
+            )
+        else:
+            media = "movie" if item.kind == "tmdb_movie" else "tv"
+            jobs.append(
+                Job(
+                    "tmdb",
+                    "detail",
+                    "GET",
+                    f"{TMDB_BASE}/{media}/{item.source_id}",
+                    {"language": "zh-CN", "append_to_response": _R3_TMDB_APPEND},
+                    expect_status=(200, 404),
+                    note=f"round3 搜索→详情：query={terms!r} → {media}/{item.source_id}（{rank_hint}{match_hint}；404=该 id 在此类型下不存在，auto 的类型探测会真的问这一条）",
+                    for_card=f"B3a/search-result-detail ({media})",
+                    round=3,
+                )
+            )
+    return jobs
+
+
+# B3a 点名（`docs/rust-refactor/lanes/B/B3a.md` §4 的 distinct_misses 前两条）：
+#   movie/438631（search/movie?query=Dune 的第 1 名，沙丘 2021）
+#   v0/subjects/132471（search/subject/白箱 的第 1 名，SHIROBAKO）
+# 单独成组是为了"即使 search_result_ids() 因为某条搜索录制被删而漏掉，这两条也一定在"。
+_R3_NAMED_DETAILS = [
+    ("tmdb", "detail", f"{TMDB_BASE}/movie/438631",
+     {"language": "zh-CN", "append_to_response": _R3_TMDB_APPEND},
+     "电影：search/movie?query=Dune 第 1 名（沙丘 Dune 2021）"),
+    ("bangumi", "detail", f"{BANGUMI_BASE}/v0/subjects/132471",
+     {},
+     "番剧：search/subject/白箱 第 1 名（SHIROBAKO）"),
+]
+
+
+def r3_named_jobs() -> list[Job]:
+    """② B3a 明确点名的详情端点（幂等兜底；与 r3-detail 重复也不会重打上游）。"""
+    return [
+        Job(
+            source,
+            capability,
+            "GET",
+            url,
+            dict(params),
+            ua=(BANGUMI_UA if source == "bangumi" else ""),
+            note=f"round3 B3a 点名缺口 → {note}",
+            for_card="B3a/named-gap",
+            round=3,
+        )
+        for source, capability, url, params, note in _R3_NAMED_DETAILS
+    ]
+
+
+# ── ③ 搜索端点矩阵：B3a 的 19 条搜索 miss 全部落在这些 (端点, 词) 组合上 ──
+#
+# 取证：B3a 的 `replay_coverage.json`（`per_case` + `distinct_misses`）里 23 条
+# distinct miss，其中 19 条是搜索端点。去重后的 (端点, 词) 组合正是下面这张表 ——
+# 不是"我觉得应该录什么"，而是它的脚本实际发出去的请求。
+#
+# 为什么这比 round 3 早期版本（150+ 条"全矩阵"）更对：
+#   * 词表 = B3a 用到的 6 个词 ∪ 已录制的 33 个词 = 40 个；
+#   * 但**不是每个词都配 5 个端点**：`tmdb` 库只打 search/movie、`tmdb_tv` 只打
+#     search/tv、`bangumi` 库只打 bgm 的 search/subject（type=None 与 type=6 两种）、
+#     `auto` 库才把 movie+tv+collection+bangumi 全打一遍。按每条链的真实形状铺，
+#     既覆盖全部 19 条 miss，又不会把 tape 撑成 200 条冗余搜索。
+# B3a `replay_coverage.json` 的 19 条**搜索** miss（从 `per_case` + `distinct_misses`
+# 合并去重得到）。每个词都只配它真正 miss 过的端点 —— 不是"5 个端点全铺"。
+#
+# 推导（可复算）：把 B3a 报告里的 miss URL 按 (path, term) 归并，得到
+#   tmdb  search/movie        : SSIS-001, Show, 攻壳机动队, 白箱, zzzz no such anime zzzz
+#   tmdb  search/tv           : 同上 5 个
+#   tmdb  search/collection   : Dune, SSIS-001, 攻壳机动队, 白箱
+#   bgm   search/subject      : Dune, SSIS-001, zzzz no such anime zzzz
+#   bgm   search/subject+type6: Dune, zzzz no such anime zzzz
+#
+# 词（6 个）来自 B3a 的 `fixture_ladder` 目录与 `search_fanout` 的 query 列表；
+# `Show` 是 `accept_predicate` / `none_entry` 的固定 folder 名，
+# `zzzz no such anime zzzz` 是 `zzzz-no-such-anime-zzzz` 经
+# `clean_search_title`（连字符 → 空格）之后的真实查询串 —— 两份形态都要录，
+# 因为裸目录名与清洗后的串在不同入口各用一次。
+_R3_SEARCH_TERMS = ["Dune", "SSIS-001", "Show", "攻壳机动队", "白箱", "zzzz no such anime zzzz"]
+
+# 每个词要录哪些端点。空 tuple 表示"该词在 B3a 报告里没在该端点 miss"。
+# 这样表本身就是 B3a 缺口的镜像，多录一条都算超范围。
+_R3_SEARCH_GAPS: dict[str, tuple[str, ...]] = {
+    "Dune": ("collection", "bgm", "bgm6"),
+    "SSIS-001": ("movie", "tv", "collection", "bgm"),
+    "Show": ("movie", "tv"),
+    "攻壳机动队": ("movie", "tv", "collection"),
+    "白箱": ("movie", "tv", "collection"),
+    "zzzz no such anime zzzz": ("movie", "tv", "bgm", "bgm6"),
+}
+
+def r3_search_jobs() -> list[Job]:
+    """③ 搜索端点 —— 把 B3a 撞出来的 19 条搜索 miss 逐条补齐。
+
+    每条 miss 的 `(端点, 词)` 组合直接来自 B3a 的 `replay_coverage.json`
+    （`per_case` + `distinct_misses` 合并去重），不是"我觉得该录什么"。
+    端点形状取证自冻结代码：
+
+      | 端点 key     | 真实请求                                                    | 源码 |
+      |---|---|---|
+      | movie        | `search/movie?query=<q>&language=zh-CN`                      | tmdb_scraper.py:25-40 |
+      | tv           | `search/tv?query=<q>&language=zh-CN`                         | 同上 |
+      | collection   | `search/collection?query=<q>&language=zh-CN`                 | tmdb.py search_tmdb |
+      | bgm          | `search/subject/<q>?responseGroup=large`                     | bangumi.py:90-93 |
+      | bgm6         | 同上 + `type=6`（全落空后的真人剧 fallback）                  | bangumi_scraper.py:120-124 |
+
+    只有 `_R3_SEARCH_GAPS[term]` 里列出的端点才会被录 —— 这张表就是 B3a 缺口清单的镜像。
+    """
+    jobs: list[Job] = []
+    for term in _R3_SEARCH_TERMS:
+        endpoints = _R3_SEARCH_GAPS.get(term, ())
+        for endpoint in endpoints:
+            if endpoint in ("movie", "tv", "collection"):
+                jobs.append(
+                    Job(
+                        "tmdb", "search", "GET", f"{TMDB_BASE}/search/{endpoint}",
+                        {"query": term, "language": "zh-CN"},
+                        note=f"round3 搜索缺口：B3a miss 的 tmdb search/{endpoint} query={term!r}",
+                        for_card=f"B3a/search-matrix ({endpoint})",
+                        round=3,
+                    )
+                )
+            else:
+                params = {"responseGroup": "large"}
+                if endpoint == "bgm6":
+                    params["type"] = 6
+                jobs.append(
+                    Job(
+                        "bangumi", "search", "GET", f"{BANGUMI_BASE}/search/subject/{term}",
+                        params, ua=BANGUMI_UA,
+                        note=(
+                            f"round3 搜索缺口：B3a miss 的 bangumi search/subject"
+                            f"{'（type=6 fallback）' if endpoint == 'bgm6' else ''} query={term!r}"
+                        ),
+                        for_card=f"B3a/search-matrix ({endpoint})",
+                        round=3,
+                    )
+                )
+    return jobs
+
+
+def r3_cross_source_jobs(out_dir: Path | None = None) -> list[Job]:
+    """③ 的后半：跨源回退链需要的中转端点（不是搜索矩阵，是"链上每一跳"）。
+
+    链形状（`scanner.py:198-221` + `bangumi_scraper.py:127-180` + `auto_scraper.py:27-108`）：
+
+      bangumi 库 : bangumi → tmdb_tv_search → tmdb_movie_search
+      auto 库    : IMDB → TMDB ID → TMDB 标题 → Bangumi
+
+    搜索矩阵（r3-search）覆盖了"标题"这一跳；这里补的是另外两种跳法：
+      a) `auto` 的 IMDB 入口：`/find/{imdb_id}?external_source=imdb_id` ——
+         `fetch_tmdb_by_imdb_id` 的**第一个**请求（tmdb.py:385）。它后面的
+         `movie|tv/{id}` 由 r3-detail / r3-named 覆盖（因为 `/find` 的 id 也会被
+         `search_result_ids` 当候选处理是错的 —— 它是精确 ID 路径，不是搜索结果，
+         所以这里显式把 `/find` 返回的 id 也补成详情）。
+      b) `bangumi` 库的尾部：Bangumi 结果标题会作为 term 再打一遍 tmdb_tv_search /
+         tmdb_movie_search（scanner.py:649-654），而这两个 term 往往不等于文件夹名
+         （例如「白箱」的 `name_cn` 是 `白箱`、`name` 是 `SHIROBAKO`），所以
+         只录文件夹名的 query 会漏掉它们。
+    """
+    here = out_dir or DEFAULT_OUT
+    jobs: list[Job] = []
+
+    # ── a) auto 的 IMDB 入口 ──
+    # imdb_id 取自已录制 detail 响应的 `external_ids.imdb_id`（不手写已知号码）
+    imdb_seen: dict[str, str] = {}
+    for meta, payload in recorded_payloads(here, source="tmdb", capability="detail"):
+        if not isinstance(payload, dict):
+            continue
+        parts = urllib.parse.urlsplit(meta.get("full_url") or "")
+        if "/find/" in parts.path:
+            continue
+        external = payload.get("external_ids") or {}
+        imdb = external.get("imdb_id") if isinstance(external, dict) else None
+        imdb = imdb or payload.get("imdb_id")
+        if isinstance(imdb, str) and imdb.startswith("tt"):
+            imdb_seen.setdefault(imdb, ("tv" if "/tv/" in parts.path else "movie"))
+    for imdb, media in sorted(imdb_seen.items()):
+        jobs.append(
+            Job(
+                "tmdb", "detail", "GET", f"{TMDB_BASE}/find/{imdb}",
+                {"external_source": "imdb_id", "language": "zh-CN"},
+                note=f"round3 跨源中转：auto 的 IMDB 入口 /find/{imdb}（取证自 {media} 详情的 external_ids.imdb_id）",
+                for_card="B3a/auto-imdb-entry",
+                round=3,
+            )
+        )
+
+    # ── b) bangumi 结果的候选标题 → tmdb 的 tv/movie 搜索（尾部中转） ──
+    # term 取自已录制 bangumi 搜索响应的 name_cn 与 name。
+    titles: dict[str, set[str]] = {}
+    for meta, payload in recorded_payloads(here, source="bangumi"):
+        if "search" not in (meta.get("capability") or ""):
+            continue
+        if "/search/subject" not in urllib.parse.urlsplit(meta.get("full_url") or "").path:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        for item in (payload.get("list") or [])[:3]:
+            if not isinstance(item, dict):
+                continue
+            for value in (item.get("name_cn"), item.get("name")):
+                if isinstance(value, str) and len(value.strip()) >= 2:
+                    titles.setdefault(value.strip(), set()).add(str(item.get("id")))
+    for title in sorted(titles):
+        for media_type in ("tv", "movie"):
+            jobs.append(
+                Job(
+                    "tmdb", "search", "GET", f"{TMDB_BASE}/search/{media_type}",
+                    {"query": title, "language": "zh-CN"},
+                    note=(
+                        f"round3 跨源中转：bangumi 候选标题 {title!r}"
+                        f"（subject {','.join(sorted(titles[title]))}）→ tmdb search/{media_type}"
+                    ),
+                    for_card=f"B3a/bangumi-tail-tmdb-search ({media_type})",
+                    round=3,
+                )
+            )
+    return jobs
+
+
+def r3_find_detail_jobs(out_dir: Path | None = None) -> list[Job]:
+    """③ 的收尾：`/find/{imdb_id}` 命中的 movie/tv id 也要有详情。
+
+    `fetch_tmdb_by_imdb_id`（tmdb.py:388-404）拿到 `/find` 的
+    `movie_results[0].id` / `tv_results[0].id` 后**立刻** `fetch_tmdb_detail`。
+    只录 `/find` 不录它指向的详情，auto 的 IMDB 路径仍然断在第二步 —— 这正是
+    round 1 里 `auto_imdb_id` rung 唯一没暴露出来的死角（那次的 tt0133093 恰好
+    指向已录的 movie/603）。
+    """
+    here = out_dir or DEFAULT_OUT
+    jobs: list[Job] = []
+    for meta, payload in recorded_payloads(here, source="tmdb", capability="detail"):
+        parts = urllib.parse.urlsplit(meta.get("full_url") or "")
+        if "/find/" not in parts.path or not isinstance(payload, dict):
+            continue
+        for key, media in (("movie_results", "movie"), ("tv_results", "tv")):
+            for item in (payload.get(key) or [])[:3]:
+                if not isinstance(item, dict) or item.get("id") in (None, ""):
+                    continue
+                jobs.append(
+                    Job(
+                        "tmdb", "detail", "GET", f"{TMDB_BASE}/{media}/{item['id']}",
+                        {"language": "zh-CN", "append_to_response": _R3_TMDB_APPEND},
+                        note=(
+                            f"round3 跨源中转：/find 命中 {media}/{item['id']}"
+                            f"（取证自 {parts.path}）→ auto 的 IMDB 路径第二步"
+                        ),
+                        for_card=f"B3a/auto-imdb-detail ({media})",
+                        round=3,
+                    )
+                )
+    return jobs
+
+
+def r3_structural_jobs(out_dir: Path | None = None) -> list[Job]:
+    """③ 的剩余结构缺口 —— 补录后仍然 miss 的两条，都不是"少录一个 id"，而是**新链路**。
+
+    补录第一遍跑完后 B3a 的 `replay_coverage.json` 只剩 4 条 distinct miss，
+    其中 2 条是这条新链路暴露出来的：
+
+      a) `tv/35024/season/1` —— `bangumi_search_has_candidates` rung 在补录后
+         **真的走通了** bangumi → 详情 → TMDB 尾部中转，于是它接着去取选中剧集的
+         季汇总。这是"补录让下游进了深水区"的又一例（和 round 2 的 season/2 一样）。
+         只录 season/1 一季：那是该 detail 的 `seasons` 里唯一的季（1 季 972 集），
+         也是 `infer_season_number` 在只有一季时必然返回的那一季。
+
+      b) `tv/603` —— `cache_reuse` 的 `Movies/TV [tmdbid=tv:1399]` rung。`auto`
+         的 TMDB ID 类型探测在类型不明确时会**同时**问 `movie/{id}` 与 `tv/{id}`
+         （auto_scraper.py:152-154 的 `fetch_tmdb_candidates_by_id`），而 603 只有
+         movie 没有 tv。真实上游就是 404 —— B3a 的 miss 清单里它一直存在。
+         这里照实录 404（绝不伪造 200）。
+    """
+    here = out_dir or DEFAULT_OUT
+    jobs: list[Job] = []
+
+    # a) 已录制 detail 的季汇总：只取"只有一季"的那种（唯一季 = 代码必然请求的季）
+    seen_seasons: set[tuple[str, int]] = set()
+    for meta, payload in recorded_payloads(here, source="tmdb", capability="detail"):
+        parts = urllib.parse.urlsplit(meta.get("full_url") or "")
+        if "/tv/" not in parts.path or "/season/" in parts.path:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        seasons = [
+            s for s in (payload.get("seasons") or [])
+            if isinstance(s, dict) and isinstance(s.get("season_number"), int)
+        ]
+        if len(seasons) != 1:
+            continue
+        source_id = parts.path.rstrip("/").rsplit("/", 1)[-1]
+        number = seasons[0]["season_number"]
+        if (source_id, number) in seen_seasons:
+            continue
+        seen_seasons.add((source_id, number))
+        jobs.append(
+            Job(
+                "tmdb", "season_episode", "GET",
+                f"{TMDB_BASE}/tv/{source_id}/season/{number}",
+                {"language": "zh-CN"},
+                note=(
+                    f"round3 结构缺口：tv/{source_id} 只有 season {number}，"
+                    "infer_season_number 必然返回它 → 季汇总必被请求"
+                ),
+                for_card="B3a/bangumi-tail-season",
+                round=3,
+            )
+        )
+
+    # b) TMDB 类型探测的 404。
+    #
+    #    触发条件很窄：`auto` 只在**文件夹名里带 `[tmdbid=...]` token**、且类型无法从
+    #    本地字段推断时才走 `fetch_tmdb_candidates_by_id`（auto_scraper.py:152-154），
+    #    它**同时**请求 `movie/{id}` 与 `tv/{id}`，谁不存在谁就是 404。
+    #    纯标题搜索路径不走这里（那条用候选自带的 media_type 直接取详情），所以
+    #    把 350 个搜索候选全部反向探测一遍是凭空扩大面。
+    #
+    #    B3a 的 fixture ladder 里只有两个 token：`[tmdbid=603]` 与 `[tmdbid=tv:1399]`
+    #    （`docs/rust-refactor/lanes/B/B3a.md` §3.2 的 rung 表）。`tv:1399` 是显式类型，
+    #    不会触发探测；`603` 没写类型，所以它的 `tv/603` 就是 miss 清单里那条。
+    #    两侧都录，让"探测的两条腿"在录像上都是真实字节。
+    for token_id in ("603", "1399"):
+        for media in ("movie", "tv"):
+            jobs.append(
+                Job(
+                    "tmdb", "detail", "GET", f"{TMDB_BASE}/{media}/{token_id}",
+                    {"language": "zh-CN", "append_to_response": _R3_TMDB_APPEND},
+                    expect_status=(200, 404),
+                    note=(
+                        f"round3 结构缺口：`[tmdbid={token_id}]` 的类型探测会同时问 "
+                        f"{media}/{token_id}（auto_scraper.py:152-154；404 是真实上游行为，"
+                        "表示该 id 没有这一侧）"
+                    ),
+                    for_card="B3a/auto-type-probe",
+                    round=3,
+                )
+            )
+    return jobs
+
+
+def r3_jav_cover_jobs(out_dir: Path | None = None) -> list[Job]:
+    """② 的第三块：Javdatabase 封面（**只录真正会被下载的那一张**）。
+
+    B3a 的 `javdatabase_explicit_code` rung 在补录后 2/3 命中，唯一剩下的一条是
+    `https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp` —— 它来自
+    `javdb.py:169-179`：
+
+      1. 先找 `<div id="poster-container">` 里的第一个 `<img src>`；
+      2. 没有才回退到 `class` 含 `poster` 的 div 里的 `<img src>`。
+
+    封面缓存只下载 `cover_remote` 这**一个** URL，所以这里只录这条规则命中的那一张。
+    页面上另外那几十个 `/covers/thumb/...` 是预览图（`data-image-src`），
+    走的是另一条代码路径，本次不涉及 —— 全录属于凭空扩大面。
+
+    取证方式：对**已录制的详情页 HTML** 跑上面两条正则，而不是手写路径。
+    这同时证明那条正则在本仓库录到的确实是可下载的绝对 URL。
+    """
+    here = out_dir or DEFAULT_OUT
+    jobs: list[Job] = []
+    seen: set[str] = set()
+    for meta, payload in recorded_payloads(here, source="javdatabase", capability="detail"):
+        if not isinstance(payload, str):
+            continue
+        url = _jav_cover_remote(payload)
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        jobs.append(
+            Job(
+                "javdatabase", "image_cdn", "GET", url, {},
+                accept="image/*", ext="bin",
+                note=(
+                    "round3 Javdatabase 封面（javdb.py:169-179 的 cover_remote，"
+                    f"取证自已录制详情 {urllib.parse.urlsplit(meta.get('full_url') or '').path}）"
+                ),
+                for_card="B3a/cover-cache-input (javdatabase)",
+                round=3,
+            )
+        )
+    return jobs
+
+
+def _jav_cover_remote(html: str) -> str:
+    """`javdb.py:168-179` 的 cover_remote 抽取规则（两段正则，逐字对应）。"""
+    poster_m = re.search(r'(?is)<div[^>]+id="poster-container"[^>]*>(.*?)</div>', html)
+    if poster_m:
+        img_m = re.search(r'<img[^>]+src="([^"]+)"', poster_m.group(1), flags=re.I)
+        if img_m:
+            return img_m.group(1)
+    img_m = re.search(
+        r'(?is)<div[^>]+class="[^"]*\bposter\b[^"]*"[^>]*>.*?<img[^>]+src="([^"]+)"',
+        html,
+    )
+    return img_m.group(1) if img_m else ""
+
+
+def r3_poster_jobs(out_dir: Path | None = None) -> list[Job]:
+    """② 的后半：w500 海报不止两张。
+
+    B3a §4 第 3 条："只录了 2 张 TMDB 海报（movie/603、tv/1399），所以除此之外
+    所有封面下载都落空"。封面下载走 `config.fetch_safe_image` 的
+    `image.tmdb.org/t/p/w500{poster_path}`，所以路径必须取自已录制 detail 响应的
+    `poster_path`（不手写）。
+
+    取哪些：round 3 补录后**所有已录制 detail** 的 poster_path，去重后逐条录。
+    这样凡是"详情能命中"的 rung，其封面缓存输入也就有了 —— 不用再猜哪张会被下载。
+    """
+    here = out_dir or DEFAULT_OUT
+    posters: dict[str, str] = {}
+    for meta, payload in recorded_payloads(here, source="tmdb", capability="detail"):
+        if not isinstance(payload, dict):
+            continue
+        path = payload.get("poster_path")
+        if isinstance(path, str) and path.startswith("/"):
+            posters.setdefault(path, meta.get("full_url") or "")
+    jobs = [
+        Job(
+            "tmdb", "image_cdn", "GET", f"{TMDB_IMAGE_BASE}/w500{path}", {},
+            accept="image/*", ext="bin",
+            note=f"round3 w500 海报（poster_path={path}，取证自已录制 detail {urllib.parse.urlsplit(origin).path}）",
+            for_card="B3a/cover-cache-input",
+            round=3,
+        )
+        for path, origin in sorted(posters.items())
+    ]
+
+    # Bangumi 的海报落在 lain.bgm.tv（config.py:196-204 白名单），同一批 rung 的
+    # 封面缓存输入也有它。路径取自已录制 bangumi detail 的 `images.large`
+    # （`fetch_bangumi_detail` 的 poster 优先级：large → common → medium，bangumi.py:144）。
+    bg_posters: dict[str, str] = {}
+    for meta, payload in recorded_payloads(here, source="bangumi", capability="detail"):
+        if not isinstance(payload, dict):
+            continue
+        images = payload.get("images") or {}
+        if not isinstance(images, dict):
+            continue
+        url = images.get("large") or images.get("common") or images.get("medium")
+        if isinstance(url, str) and url.startswith("https://"):
+            bg_posters.setdefault(url, meta.get("full_url") or "")
+    for url, origin in sorted(bg_posters.items()):
+        subject = urllib.parse.urlsplit(origin).path.rsplit("/", 1)[-1]
+        jobs.append(
+            Job(
+                "bangumi", "image_cdn", "GET", url, {},
+                accept="image/*", ext="bin",
+                note=f"round3 lain.bgm.tv 海报（images.large，取证自已录制 subject {subject} 详情）",
+                for_card="B3a/cover-cache-input (bangumi)",
+                round=3,
+            )
+        )
+    return jobs
+
+
 ALL_JOB_GROUPS = {
     "tmdb": tmdb_jobs,
     "tmdb-unauthorized": tmdb_unauthorized_jobs,
@@ -738,6 +1481,15 @@ ALL_JOB_GROUPS = {
     "r2-append-404": r2_append_404_jobs,
     "r2-bangumi": r2_bangumi_jobs,
     "r2-javdatabase": r2_javdatabase_jobs,
+    # ── 补录轮（round 3）：搜索结果里的 id → 详情端点（B3a 的核心缺口） ──────
+    "r3-named": r3_named_jobs,
+    "r3-detail": r3_detail_jobs,
+    "r3-search": r3_search_jobs,
+    "r3-cross-source": r3_cross_source_jobs,
+    "r3-find-detail": r3_find_detail_jobs,
+    "r3-structural": r3_structural_jobs,
+    "r3-posters": r3_poster_jobs,
+    "r3-jav-covers": r3_jav_cover_jobs,
 }
 
 # 补录轮的分组名（供 --source round2 一次跑完，以及 MANIFEST 的 round 统计）
@@ -748,6 +1500,31 @@ ROUND2_GROUPS = [
     "r2-append-404",
     "r2-bangumi",
     "r2-javdatabase",
+]
+
+# round 3：B3a 的编排回放撞出来的"搜索有、详情无"缺口。
+#
+# **顺序有意义，而且 `r3-detail` 故意出现两次**：
+#   1. `r3-named`        —— B3a 点名的两个 id，先落地，后面任何一步失败也不影响它；
+#   2. `r3-detail`       —— 从**既有**搜索录制里抽 id（第 1 遍）；
+#   3. `r3-cross-source` —— 补中转搜索；这一步会**新录到几十条 tmdb 搜索响应**；
+#   4. `r3-detail`       —— 第 2 遍，把第 3 步新产生的候选也补成详情。
+#                           已录过的键由 Recorder 的 `[keep]`/`[reuse]` 挡掉，零重打；
+#   5. `r3-posters`      —— 取第 1、2、4 步录到的全部 poster_path，补 w500 海报。
+#
+# 只做 2 遍 detail 而不是跑到"不动点"：第 3 步的中转搜索是**一次性**的（它的输入来自
+# round 1/2 的 bangumi 搜索结果，不会因为自己的产物再长出新的搜索），所以第 4 步补完
+# 之后不存在第 3 轮候选。再跑第 3 遍只会得到与第 2 遍完全相同的 id 集合。
+ROUND3_GROUPS = [
+    "r3-named",        # ② B3a 点名的两个 id（先落地，后面失败也不影响）
+    "r3-search",       # ③ 搜索端点矩阵：把 19 条搜索 miss 补齐
+    "r3-detail",       # ① 从（新的）搜索响应里抽 id → 详情
+    "r3-cross-source", # ③ auto 的 /find 入口 + bangumi 尾部中转标题
+    "r3-find-detail",  # ③ /find 命中的 movie/tv id 的详情（依赖上一步刚录的 /find）
+    "r3-detail",       # ① 第二遍：把 r3-cross-source 新录到的 search 候选也补成详情
+    "r3-structural",   # ③ 补录后新暴露的链路：唯一季汇总 + auto 的类型探测 404
+    "r3-posters",      # ② w500 / lain.bgm.tv 海报（依赖前面所有 detail 的 poster_path）
+    "r3-jav-covers",   # ② Javdatabase 封面（从已录制详情页 HTML 抽 cover_remote）
 ]
 
 # 录制分组的默认展开：`all` 包含不需要令牌的部分；tmdb 需显式指定（令牌注入）
@@ -1315,9 +2092,11 @@ def main(argv: list[str] | None = None) -> int:
     run_all = "all" in wanted_sources
     if run_all:
         wanted_sources = list(ALL_EXPANSION)
-    # `round2` 简写：一次跑完补录轮的全部分组（tmdb 部分仍需令牌）
+    # `round2` / `round3` 简写：一次跑完对应的补录轮分组（tmdb 部分仍需令牌）
     if "round2" in wanted_sources:
         wanted_sources = [s for s in wanted_sources if s != "round2"] + list(ROUND2_GROUPS)
+    if "round3" in wanted_sources:
+        wanted_sources = [s for s in wanted_sources if s != "round3"] + list(ROUND3_GROUPS)
 
     redactor = Redactor([token] if token else [])
     print(f"输出目录：{out_dir}")
@@ -1329,14 +2108,20 @@ def main(argv: list[str] | None = None) -> int:
 
     jobs: list[Job] = []
     pending: dict | None = None
+    # 分组按名字保留，**在录制时**才展开成 job 列表。
+    # 这是 round 3 的必要条件：r3-cross-source / r3-posters 的 URL 取证自"已录制的
+    # detail 响应"，若在开跑前一次性展开，它们只能看到上一轮的详情，看不到本轮刚录的。
+    # 重复展开不会重复打上游：Recorder 内部有 `_recorded_by_key`（同一次运行的复用）
+    # 与 `_existing_records`（tape 里已有的保留）两层去重。
+    groups: list[str] = []
     for src in wanted_sources:
         if src not in ALL_JOB_GROUPS:
             ap.error(f"未知来源：{src}")
-        group_jobs = ALL_JOB_GROUPS[src]()
+        planned = ALL_JOB_GROUPS[src]()
         # 需要令牌的判定按**任务实际会不会带 Authorization** 来定，而不是按分组名：
-        # 补录轮里的 r2-search / r2-season-episode 等组同样要打 api.themoviedb.org。
+        # 补录轮里的 r2-search / r2-season-episode / r3-* 等组同样要打 api.themoviedb.org。
         needs_token = any(
-            j.source == "tmdb" and "themoviedb.org/3" in j.url for j in group_jobs
+            j.source == "tmdb" and "themoviedb.org/3" in j.url for j in planned
         )
         if needs_token and not token:
             # 明确报错并以非零码退出，绝不静默降级
@@ -1348,20 +2133,29 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
-        jobs.extend(group_jobs)
+        groups.append(src)
+
+    # `write_tape(merge_sources=...)` 的语义是"这些 source 的旧记录作废、整组重写"。
+    # 补录轮的分组名（r2-* / r3-*）**不是**记录里的 `source`，所以传进去等价于
+    # "一条旧记录都不作废"，只有被重新录到的键会覆盖 —— 这正是补录要的语义。
+    merge_sources = set(wanted_sources)
 
     recorder = Recorder(out_dir, redactor, token or None, args.baseline_commit)
     records: list[dict] = []
     failures: list[str] = []
     try:
-        for job in jobs:
-            try:
-                records.append(recorder.run_job(job))
-            except RedactionError:
-                raise
-            except CaptureError as exc:
-                failures.append(str(exc))
-                print(f"  FAIL {job.source}/{job.capability}: {exc}", file=sys.stderr)
+        for name in groups:
+            group_jobs = ALL_JOB_GROUPS[name]()
+            jobs.extend(group_jobs)
+            print(f"\n── {name}：{len(group_jobs)} 条任务 ──")
+            for job in group_jobs:
+                try:
+                    records.append(recorder.run_job(job))
+                except RedactionError:
+                    raise
+                except CaptureError as exc:
+                    failures.append(str(exc))
+                    print(f"  FAIL {job.source}/{job.capability}: {exc}", file=sys.stderr)
     finally:
         recorder.close()
 
@@ -1396,7 +2190,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"TMDB 已有 {len(tmdb_already)} 条录制，保持 captured_real 状态")
 
-    tape = write_tape(out_dir, records, merge_sources=set(wanted_sources))
+    tape = write_tape(out_dir, records, merge_sources=merge_sources)
     manifest = write_manifest(
         out_dir, tape, baseline_commit=args.baseline_commit,
         token_fp=(_fingerprint(token) if token else "none"), pending=pending,

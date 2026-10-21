@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/v0/subjects/351322",
+    "params": {},
+    "replay_key": "GET https://api.bgm.tv/v0/subjects/351322",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:25Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json",
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=3600",
+    "last-modified": "Wed, 21 Oct 2026 12:24:01 GMT"
+  },
+  "body_file": "detail__api.bgm.tv_v0_subjects_351322.4631805f.json",
+  "body_sha256": "a163801207d6c5cb4dfc534f2f4667e0e3a2457a55cda7e15eba53103f4500e9",
+  "body_size": 4067,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='Dune' → subject 351322（搜索第 1 名、title-match 放行 → 会被选中；404=搜索索引残留、详情已删除）",
+  "round": 3,
+  "for": "B3a/search-result-detail (bangumi)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

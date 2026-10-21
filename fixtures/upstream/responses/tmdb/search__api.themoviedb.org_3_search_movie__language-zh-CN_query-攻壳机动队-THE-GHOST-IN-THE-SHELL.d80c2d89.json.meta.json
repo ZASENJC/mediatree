@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "攻壳机动队 THE GHOST IN THE SHELL",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F%20THE%20GHOST%20IN%20THE%20SHELL",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:28:39Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"bc89e388f494ef56bc8b0c61ae9ad05d6890ecd321619cd178b52153b851a33e\"",
+    "cache-control": "public, max-age=26881"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-攻壳机动队-THE-GHOST-IN-THE-SHELL.d80c2d89.json",
+  "body_sha256": "bc89e388f494ef56bc8b0c61ae9ad05d6890ecd321619cd178b52153b851a33e",
+  "body_size": 18061,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：bangumi 候选标题 '攻壳机动队 THE GHOST IN THE SHELL'（subject 496276）→ tmdb search/movie",
+  "round": 3,
+  "for": "B3a/bangumi-tail-tmdb-search (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "攻壳机动队 新剧场版",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F%20%E6%96%B0%E5%89%A7%E5%9C%BA%E7%89%88",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:28:41Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"42d351e883dcc63e8584f2620661a2a1b822c5a5fd1720fe37064676f866512b\"",
+    "cache-control": "public, max-age=26000"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-攻壳机动队-新剧场版.541a229b.json",
+  "body_sha256": "42d351e883dcc63e8584f2620661a2a1b822c5a5fd1720fe37064676f866512b",
+  "body_size": 1713,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：bangumi 候选标题 '攻壳机动队 新剧场版'（subject 112770）→ tmdb search/movie",
+  "round": 3,
+  "for": "B3a/bangumi-tail-tmdb-search (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}
