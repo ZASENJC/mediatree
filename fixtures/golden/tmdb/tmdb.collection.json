@@ -1,0 +1,143 @@
+{
+ "apply_fields": {
+  "_exact_match": true,
+  "_search_match_passed": null,
+  "actress": "",
+  "backdrop_url": "https://image.tmdb.org/t/p/w1280/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+  "bangumi_id": null,
+  "cast": [],
+  "content_rating": "",
+  "cover_remote": "https://image.tmdb.org/t/p/w500/8IUe3YGUqaghR7rWksBiqNNiJDd.jpg",
+  "crew": [],
+  "duration": null,
+  "episode_still": "",
+  "episode_title": "",
+  "genre": "",
+  "imdb_id": null,
+  "javdb_id": null,
+  "javdb_likes": null,
+  "javdb_score": null,
+  "javdb_thumbnails": "[\"https://image.tmdb.org/t/p/w1280/bRm2DEgUiYciDw3myHuYFInD7la.jpg\"]",
+  "javdb_url": "",
+  "keywords": "",
+  "original_title": "The Matrix Collection",
+  "overview": "《黑客帝国》系列是经典科幻动作片，以 “现实是人工智能构建的虚拟矩阵，人类沦为能量来源” 为核心设定，讲述尼奥觉醒后，与崔妮蒂、墨菲斯等反抗军并肩作战，对抗矩阵和机械文明，探寻人类自由与存在真相的故事。系列融合赛博朋克、哲学思辨与极致动作设计，构建了虚拟与现实交织的世界观，探讨了命运、选择、人工智能与人类的对抗共生，成为科幻影史的里程碑之作。",
+  "release_date": "1999-03-31",
+  "scraper_raw": {
+   "head": "",
+   "length": 6607,
+   "sha256": "2da6070eb7a23f1cd67d4e38bda5945cce965ca867057614878617326c559a94"
+  },
+  "scraper_source": "tmdb_collection",
+  "seasons": [],
+  "source_id": "2344",
+  "status": "",
+  "studios": "",
+  "tagline": "",
+  "title": "黑客帝国（系列）",
+  "tmdb_episode": null,
+  "tmdb_id": null,
+  "tmdb_season": null,
+  "tmdb_type": ""
+ },
+ "detail_keys": [
+  "backdrop_url",
+  "media_type",
+  "original_title",
+  "overview",
+  "parts",
+  "poster_url",
+  "raw",
+  "release_date",
+  "source",
+  "source_id",
+  "title"
+ ],
+ "notes": {
+  "duration": "None: /collection/{id} has no runtime field",
+  "parts": "collection parts never reach apply-fields; only the collection cover/backdrop do",
+  "source_field": "source='tmdb_collection' (not 'tmdb')",
+  "tmdb_id": "scrape_result_to_legacy only fills tmdb_id when source=='tmdb'; a collection therefore leaves tmdb_id=None",
+  "tmdb_type": "'' because source != 'tmdb'"
+ },
+ "original_title": "The Matrix Collection",
+ "part_count": 4,
+ "part_release_dates": [
+  "1999-03-31",
+  "2003-05-15",
+  "2003-11-05",
+  "2021-12-16"
+ ],
+ "parts_head": [
+  {
+   "backdrop_url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+   "id": 603,
+   "poster_url": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+   "release_date": "1999-03-31",
+   "title": "黑客帝国",
+   "vote_average": 8.3
+  },
+  {
+   "backdrop_url": "https://image.tmdb.org/t/p/w1280/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg",
+   "id": 604,
+   "poster_url": "https://image.tmdb.org/t/p/w500/42seagWZYIF6bQ0bUL2YVyjgSwn.jpg",
+   "release_date": "2003-05-15",
+   "title": "黑客帝国2：重装上阵",
+   "vote_average": 7.1
+  }
+ ],
+ "release_date": "1999-03-31",
+ "schema": "mediatree.golden.tmdb/1",
+ "scrape_result": {
+  "backdrop_url": "https://image.tmdb.org/t/p/w1280/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+  "bangumi_id": null,
+  "cast_count": 0,
+  "cover_url": "https://image.tmdb.org/t/p/w500/8IUe3YGUqaghR7rWksBiqNNiJDd.jpg",
+  "crew_count": 0,
+  "episode": null,
+  "episode_still_url": null,
+  "episode_title": null,
+  "genres": [],
+  "javdb_id": null,
+  "media_type": "collection",
+  "original_title": "The Matrix Collection",
+  "overview": "《黑客帝国》系列是经典科幻动作片，以 “现实是人工智能构建的虚拟矩阵，人类沦为能量来源” 为核心设定，讲述尼奥觉醒后，与崔妮蒂、墨菲斯等反抗军并肩作战，对抗矩阵和机械文明，探寻人类自由与存在真相的故事。系列融合赛博朋克、哲学思辨与极致动作设计，构建了虚拟与现实交织的世界观，探讨了命运、选择、人工智能与人类的对抗共生，成为科幻影史的里程碑之作。",
+  "poster_url": "https://image.tmdb.org/t/p/w500/8IUe3YGUqaghR7rWksBiqNNiJDd.jpg",
+  "season": null,
+  "sort_title": null,
+  "source": "tmdb_collection",
+  "source_id": "2344",
+  "still_url": null,
+  "studios": [],
+  "tags": [],
+  "thumbnail_url": "https://image.tmdb.org/t/p/w1280/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+  "title": "黑客帝国（系列）",
+  "tmdb_id": null,
+  "year": 1999
+ },
+ "search_candidates": [
+  {
+   "backdrop_url": "https://image.tmdb.org/t/p/w1280/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+   "media_type": "collection",
+   "original_title": "The Matrix Collection",
+   "overview": "《黑客帝国》系列是经典科幻动作片，以 “现实是人工智能构建的虚拟矩阵，人类沦为能量来源” 为核心设定，讲述尼奥觉醒后，与崔妮蒂、墨菲斯等反抗军并肩作战，对抗矩阵和机械文明，探寻人类自由与存在真相的故事。系列融合赛博朋克、哲学思辨与极致动作设计，构建了虚拟与现实交织的世界观，探讨了命运、选择、人工智能与人类的对抗共生，成为科幻影史的里程碑之作。",
+   "poster_url": "https://image.tmdb.org/t/p/w500/8IUe3YGUqaghR7rWksBiqNNiJDd.jpg",
+   "raw": {
+    "adult": false,
+    "backdrop_path": "/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+    "id": 2344,
+    "name": "黑客帝国（系列）",
+    "original_language": "en",
+    "original_name": "The Matrix Collection",
+    "overview": "《黑客帝国》系列是经典科幻动作片，以 “现实是人工智能构建的虚拟矩阵，人类沦为能量来源” 为核心设定，讲述尼奥觉醒后，与崔妮蒂、墨菲斯等反抗军并肩作战，对抗矩阵和机械文明，探寻人类自由与存在真相的故事。系列融合赛博朋克、哲学思辨与极致动作设计，构建了虚拟与现实交织的世界观，探讨了命运、选择、人工智能与人类的对抗共生，成为科幻影史的里程碑之作。",
+    "poster_path": "/8IUe3YGUqaghR7rWksBiqNNiJDd.jpg"
+   },
+   "release_date": "",
+   "score": null,
+   "source": "tmdb_collection",
+   "source_id": "2344",
+   "title": "黑客帝国（系列）"
+  }
+ ],
+ "title": "黑客帝国（系列）"
+}

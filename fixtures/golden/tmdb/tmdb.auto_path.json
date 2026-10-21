@@ -1,0 +1,232 @@
+{
+ "cases": [
+  {
+   "case": "movie_603",
+   "cast_count": {
+    "auto": 37,
+    "utils": 37
+   },
+   "cleared_field_count": 6,
+   "cleared_on_replace": [
+    {
+     "field": "content_rating",
+     "utils_value": "R"
+    },
+    {
+     "field": "genre",
+     "utils_value": "动作, 科幻"
+    },
+    {
+     "field": "javdb_thumbnails",
+     "utils_value": "[\"https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg\"]"
+    },
+    {
+     "field": "status",
+     "utils_value": "Released"
+    },
+    {
+     "field": "studios",
+     "utils_value": "Village Roadshow Pictures, Groucho II Film Partnership, Silver Pictures, Warner Bros. Pictures"
+    },
+    {
+     "field": "tagline",
+     "utils_value": "欢迎来到现实世界"
+    }
+   ],
+   "crew_count": {
+    "auto": 177,
+    "utils": 177
+   },
+   "keys_only_in_auto": [],
+   "keys_only_in_utils": [
+    "actress",
+    "bangumi_id",
+    "content_rating",
+    "episode_still",
+    "episode_title",
+    "genre",
+    "javdb_id",
+    "javdb_thumbnails",
+    "javdb_url",
+    "keywords",
+    "status",
+    "studios",
+    "tagline"
+   ],
+   "missing_key_count": 13,
+   "shared_values": {
+    "_exact_match": true,
+    "backdrop_url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+    "cover_remote": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+    "duration": 136,
+    "imdb_id": "tt0133093",
+    "javdb_likes": 29003,
+    "javdb_score": 8.26,
+    "original_title": "The Matrix",
+    "overview": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。",
+    "release_date": "1999-03-31",
+    "scraper_raw": {
+     "head": "",
+     "length": 110082,
+     "sha256": "b8ab422732db675aa8eec0a17ecd05d722d41da968120e6cd64a906856cf77c8"
+    },
+    "scraper_source": "tmdb",
+    "seasons": [],
+    "source": "tmdb",
+    "source_id": "603",
+    "title": "黑客帝国",
+    "tmdb_id": 603,
+    "tmdb_type": "movie"
+   }
+  },
+  {
+   "case": "tv_1399",
+   "cast_count": {
+    "auto": 14,
+    "utils": 14
+   },
+   "cleared_field_count": 6,
+   "cleared_on_replace": [
+    {
+     "field": "content_rating",
+     "utils_value": "TV-MA"
+    },
+    {
+     "field": "genre",
+     "utils_value": "Sci-Fi & Fantasy, 剧情, 动作冒险"
+    },
+    {
+     "field": "javdb_thumbnails",
+     "utils_value": "[\"https://image.tmdb.org/t/p/w1280/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg\"]"
+    },
+    {
+     "field": "status",
+     "utils_value": "Ended"
+    },
+    {
+     "field": "studios",
+     "utils_value": "Revolution Sun Studios, Television 360, Generator Entertainment, Bighead Littlehead, Grok! Television, HBO"
+    },
+    {
+     "field": "tagline",
+     "utils_value": "凛冬将至。"
+    }
+   ],
+   "crew_count": {
+    "auto": 36,
+    "utils": 36
+   },
+   "keys_only_in_auto": [],
+   "keys_only_in_utils": [
+    "actress",
+    "bangumi_id",
+    "content_rating",
+    "episode_still",
+    "episode_title",
+    "genre",
+    "javdb_id",
+    "javdb_thumbnails",
+    "javdb_url",
+    "keywords",
+    "status",
+    "studios",
+    "tagline"
+   ],
+   "missing_key_count": 13,
+   "shared_values": {
+    "_exact_match": true,
+    "backdrop_url": "https://image.tmdb.org/t/p/w1280/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg",
+    "cover_remote": "https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+    "duration": null,
+    "imdb_id": "tt0944947",
+    "javdb_likes": 27981,
+    "javdb_score": 8.475,
+    "original_title": "Game of Thrones",
+    "overview": "改编自乔治·R·R·马丁的奇幻小说系列《冰与火之歌》。维斯特洛大陆上，七大贵族家族为争夺铁王座展开斗争。权谋、战争与背叛不断交织，各方势力为统治七大王国展开生死较量。",
+    "release_date": "2011-04-17",
+    "scraper_raw": {
+     "head": "",
+     "length": 36443,
+     "sha256": "b092ef59a1de512e214f9c2a28f0da68e4f2ef6c77bf6110445861cd6ef638ab"
+    },
+    "scraper_source": "tmdb",
+    "seasons": [
+     {
+      "episode_count": 300,
+      "name": "特别篇",
+      "overview": "",
+      "poster_path": "https://image.tmdb.org/t/p/w500/aos6lC1JGYt6ZRL85lgstNsfSeY.jpg",
+      "season_number": 0
+     },
+     {
+      "episode_count": 10,
+      "name": "第 1 季",
+      "overview": "维斯特洛大陆边境处发现远古传说中早已灭绝的生物，危险即将到来。而这片大陆的临冬城主暨北境统领艾德·史塔克的家族也迎来了老友兼国王劳勃·拜拉席恩的来访。国王希望艾德·史塔克能担任首相一职，对抗企图夺取铁王座的叛军。危情一触即发，整个王国看似平和的表面下却是波涛暗涌。权高位重的拜拉席恩家族、勇敢善良的史塔克家族、企图谋取王位的坦格利安家族、有着不可告人秘密的兰尼斯特家族。这些家族各怀鬼胎，国王的意外身亡，使国家马上陷入无尽的战乱之中。",
+      "poster_path": "https://image.tmdb.org/t/p/w500/1s8KblZdxNMggNrnE190q6R3g7v.jpg",
+      "season_number": 1
+     },
+     {
+      "episode_count": 10,
+      "name": "第 2 季",
+      "overview": "本季内容主要来自于冰与火之歌系列小说第二部《列王的纷争》。\n\n艾德·史塔克死后，其属臣拥戴他的长子罗柏·史塔克为北境之王。由罗柏率领的北境大军与兰尼斯特实力相互对峙，蓝礼·拜拉席恩的南境雄兵则不断朝君临开拔，还有动向不明的史坦尼斯·拜拉席恩，以及西北黑海之上的铁群岛诸民。戍守北疆的守夜人与境外蛮族一决生死。龙之母丹妮莉丝·坦格利安带着老弱残兵组成的卡拉萨，跟随彗星的轨迹，穿越茫茫洪荒，朝遥远渺茫的复国大业进发。凛冬将至，冷风渐起。随着第二季剧情进入阴暗梦魇，艾莉亚·史塔克仍然处于兰尼斯特家族的囚禁之中；泰瑞欧尽自己最大的努力在君临城清除险恶之徒；蓝礼和史坦尼斯处于战争的边缘，尽管凯特琳·史塔克恳求两人联手对付共同的敌人；珊莎·史塔克仍然受困于残忍且越来越疯狂的乔佛里·拜拉席恩及他渴望权力的母亲手中；史塔克家族的男丁们则各自分散于从河间地到绝境长城之间的广袤土地上。与此同时，龙母丹妮莉丝和她衣衫褴褛的多斯拉克人在魁尔斯城看到了一线新希望。",
+      "poster_path": "https://image.tmdb.org/t/p/w500/zCOeZnkoeK0bZ8CDsrf95eVLSRh.jpg",
+      "season_number": 2
+     },
+     {
+      "episode_count": 10,
+      "name": "第 3 季",
+      "overview": "本季内容主要来自于冰与火之歌系列小说第三部《冰雨的风暴》的前半部分。\n\n故事紧接上一季，五王之战——罗柏·史塔克，巴隆·葛雷乔伊，蓝礼·拜拉席恩、乔佛里·拜拉席恩和史坦尼斯·拜拉席恩之间的战争——让七大王国陷入混乱。蓝礼已死，史坦尼斯在夺取君临时被兰尼斯特家族和提利尔家族的新联盟击败。马泰尔家族依然支持兰尼斯特家族。同时，大群野人在曼斯·雷德的指挥下向长城进军，只有微弱力量的守夜人防守。在远东，丹妮莉丝打算返回潘托斯组建一支能够夺回铁王座的军队。",
+      "poster_path": "https://image.tmdb.org/t/p/w500/a69QLvWefLzPclUwgT5KBuVZiUc.jpg",
+      "season_number": 3
+     },
+     {
+      "episode_count": 10,
+      "name": "第 4 季",
+      "overview": "本季内容主要来自于冰与火之歌系列小说第三部《冰雨的风暴》的后半部分。\n\n红色婚礼扫平了史塔克家族的主要成员，兰尼斯特家族巩固了对铁王座的统治，但来自南方、北方和东方的威胁依然不可小视。当史坦尼斯在龙石岛重整旗鼓的时候，人送外号”多恩的红毒蛇“的奥柏伦·马泰尔来到了君临城，立刻成为兰尼斯特家族眼下最直接的威胁。奥柏伦表面上是来参加乔佛里和马格丽·提利尔的婚礼，事实上可能有着不为人知的动机。在北方，曼斯·雷德率领的野人大军正在朝绝境长城进发，守夜人军团不仅人数处于绝对劣势，而且失去了与维斯特洛大陆的联系，战争形势极为不利。更糟糕的是，可怕的不死生物异鬼选择在此刻现身，给七大王国带来巨大威胁。在狭海的另一边，丹妮莉丝在三条龙和无垢军队的保护下向奴隶湾最大的城市弥林进军，发誓要解放这座“奴隶之都”。一旦弥林被攻陷，她将有足够的战船和足够的军队横跨狭海重返维斯特洛大陆，夺回原本属于坦格利安家族的铁王座。",
+      "poster_path": "https://image.tmdb.org/t/p/w500/dZaEdyLacDOnrmkFIUegRR3aJZc.jpg",
+      "season_number": 4
+     },
+     {
+      "episode_count": 10,
+      "name": "第 5 季",
+      "overview": "杀死泰温·兰尼斯特后，瓦里斯带着提利昂·兰尼斯特一同踏上了逃亡之旅，并为他指引一位明主。红毒蛇的情妇艾拉莉亚·沙德决定携女儿们为其报仇。在山姆威尔·塔利的帮助下，琼恩成为了守夜人司令官，在来势汹汹的异鬼面前，琼恩做出了让所有守夜人吃惊的决定。托曼·拜拉席恩继承了王位，玛格丽终于成为了名副其实的王后，这让太后瑟曦·兰尼斯特感到地位受到威胁，烧脑宫斗与人鬼大战正式拉开了帷幕。",
+      "poster_path": "https://image.tmdb.org/t/p/w500/AiucES24UOlPciovlaExX2I0lMx.jpg",
+      "season_number": 5
+     },
+     {
+      "episode_count": 10,
+      "name": "第 6 季",
+      "overview": "本季内容主要来自于冰与火之歌系列小说第五部《魔龙的狂舞》及部分原创情节。\n\n提利昂和瓦里斯渡海投奔龙母丹妮莉丝，可后者却亦处于困境之中，复国计划停滞不前。另一边，太后瑟曦的权力被教会彻底架空，裸体游街的耻辱之后，迎来的是唯一的儿子——如今的国王托曼的背叛。北边，布兰·史塔克成为了三眼乌鸦，珊莎在骑士布蕾妮保护之下最终顺利同哥哥雪诺汇合，他们的下一步计划，即是夺回被“小剥皮”拉姆斯·波顿所占领的临冬城。狭海对岸，丹妮莉丝被多斯拉克部落活捉后，利用三条巨龙的优势逃离部落并取回对奴隶湾的控制权，在提利昂、瓦里斯、弥桑黛、雅拉·葛雷乔伊、席恩·葛雷乔伊、艾拉莉亚·沙德与提利尔家族的辅助下，丹妮莉丝率领着三条巨龙与无垢者军队、多斯拉克大军渡过狭海，准备反攻维斯特洛大陆。",
+      "poster_path": "https://image.tmdb.org/t/p/w500/6qyrUXmzumcLSNULdLygwqOSHCu.jpg",
+      "season_number": 6
+     },
+     {
+      "episode_count": 7,
+      "name": "第 7 季",
+      "overview": "本季内容主要来自于冰与火之歌系列小说第六部《凛冬的寒风》和第七部《春晓的梦想》以及部分原创情节。\n\n丹妮莉丝·坦格利安，带着她的无垢者、多斯拉克军与部分铁群岛军队的联盟，三条极具威胁的巨龙，以及她新任命的“国王之手”——提利昂·兰尼斯特，终于确定前往维斯特洛。琼恩·雪诺，被光之王的祭司梅丽珊卓复活，在“私生子之战”彻底击败了拉姆斯·波顿后，巩固了在北境的权力，重返临冬城并作为北境之王管理北境。君临城方面，瑟曦没有任何后代存活下来，在用野火将大麻雀和其他敌人烧死在贝勒大圣堂后，她成功占据了铁王座。而在北方，夜王逐渐形成对维斯特洛的最致命威胁，率领着一支死人军团准备摧毁北境的绝境长城而向南入侵。它们将会打破现状，毁灭掉那些人类之间渺小的斗争果实。",
+      "poster_path": "https://image.tmdb.org/t/p/w500/3MJVUMTNik25PHSqUFZuSvxmeda.jpg",
+      "season_number": 7
+     },
+     {
+      "episode_count": 6,
+      "name": "第 8 季",
+      "overview": "重返临冬城的琼恩·雪诺在布兰·史塔克口中得知了自己身世的秘密，让他与丹妮莉丝·塔格利安的关系蒙上了一层冰霜。狼家少年们终于迎来了久违的重逢。攸伦将黄金团带给众叛亲离的瑟后试图取得她的信任。临冬城大战一触即发，人类能否战胜夜王？",
+      "poster_path": "https://image.tmdb.org/t/p/w500/ap7kKQfT0sh2h6aQtl8h0wl7rnL.jpg",
+      "season_number": 8
+     }
+    ],
+    "source": "tmdb",
+    "source_id": "1399",
+    "title": "权力的游戏",
+    "tmdb_id": 1399,
+    "tmdb_type": "tv"
+   }
+  }
+ ],
+ "consequence": "with replace=True (rescrape / manual apply) every key absent from the auto dict is written as '' by _apply_scraped_data, i.e. genre/studios/tagline/status/content_rating/javdb_thumbnails get cleared",
+ "paths": {
+  "auto_tmdb_scrape_data": "backend/app/scrapers/auto_scraper.py:180 — used by the auto scraper's IMDB-id and [tmdbid=] paths",
+  "scrape_result_to_legacy": "backend/app/scrapers/utils.py:53 — used by tmdb_movie / tmdb_tv / tmdb_collection / bangumi"
+ },
+ "schema": "mediatree.golden.tmdb/1"
+}

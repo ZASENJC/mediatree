@@ -1,0 +1,201 @@
+{
+ "acceptance_rule": {
+  "code": "scanner.py:664-670",
+  "pending_review": "when accepted only through _search_match_passed and neither title matches → pending_review=1 + review_candidates (scanner.py:713-736)",
+  "rule": "sb == 'javdatabase' OR data['_exact_match'] OR data['_search_match_passed'] OR title_matches(title) OR title_matches(original_title)"
+ },
+ "auto_scraper_rules": {
+  "bangumi_last": true,
+  "both_exist_tie_break": "tv if tv_score >= movie_score + 2, movie if movie_score >= tv_score + 2, otherwise give up (auto_scraper.py:171-177)",
+  "imdb_first": true,
+  "tmdb_id_type_inference": "infer_tmdb_media_type scores; explicit token type short-circuits; tv_score>=movie_score+4 → tv only, movie_score>=tv_score+4 → movie only, else both requested concurrently (auto_scraper.py:117-177)"
+ },
+ "configured_rescrape_chain": [
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "auto"
+  },
+  {
+   "chain": [
+    "tmdb_movie"
+   ],
+   "input": "tmdb"
+  },
+  {
+   "chain": [
+    "tmdb_movie"
+   ],
+   "input": "tmdb_movie"
+  },
+  {
+   "chain": [
+    "tmdb_tv"
+   ],
+   "input": "tmdb_tv"
+  },
+  {
+   "chain": [
+    "tmdb_collection"
+   ],
+   "input": "tmdb_collection"
+  },
+  {
+   "chain": [
+    "bangumi"
+   ],
+   "input": "bangumi"
+  },
+  {
+   "chain": [
+    "javdatabase"
+   ],
+   "input": "javdatabase"
+  },
+  {
+   "chain": [],
+   "input": "none"
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": ""
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": null
+  }
+ ],
+ "fallback_chain": [
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "auto"
+  },
+  {
+   "chain": [
+    "tmdb_movie"
+   ],
+   "input": "tmdb"
+  },
+  {
+   "chain": [
+    "tmdb_movie"
+   ],
+   "input": "tmdb_movie"
+  },
+  {
+   "chain": [
+    "tmdb_tv"
+   ],
+   "input": "tmdb_tv"
+  },
+  {
+   "chain": [],
+   "input": "tmdb_collection"
+  },
+  {
+   "chain": [
+    "bangumi",
+    "tmdb_tv_search",
+    "tmdb_movie_search"
+   ],
+   "input": "bangumi"
+  },
+  {
+   "chain": [
+    "javdatabase"
+   ],
+   "input": "javdatabase"
+  },
+  {
+   "chain": [],
+   "input": "none"
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": ""
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": null
+  }
+ ],
+ "schema": "mediatree.golden.tmdb/1",
+ "scraper_name_normalization": [
+  {
+   "input": "auto",
+   "normalize_scraper_name": "auto",
+   "registry_normalize": "auto"
+  },
+  {
+   "input": "tmdb",
+   "normalize_scraper_name": "tmdb_movie",
+   "registry_normalize": "tmdb_movie"
+  },
+  {
+   "input": "tmdb_movie",
+   "normalize_scraper_name": "tmdb_movie",
+   "registry_normalize": "tmdb_movie"
+  },
+  {
+   "input": "tmdb_tv",
+   "normalize_scraper_name": "tmdb_tv",
+   "registry_normalize": "tmdb_tv"
+  },
+  {
+   "input": "tmdb_collection",
+   "normalize_scraper_name": "tmdb_collection",
+   "registry_normalize": "tmdb_collection"
+  },
+  {
+   "input": "bangumi",
+   "normalize_scraper_name": "bangumi",
+   "registry_normalize": "bangumi"
+  },
+  {
+   "input": "javdatabase",
+   "normalize_scraper_name": "javdatabase",
+   "registry_normalize": "javdatabase"
+  },
+  {
+   "input": "none",
+   "normalize_scraper_name": "none",
+   "registry_normalize": "none"
+  },
+  {
+   "input": "",
+   "normalize_scraper_name": "auto",
+   "registry_normalize": "auto"
+  },
+  {
+   "input": null,
+   "normalize_scraper_name": "auto",
+   "registry_normalize": "auto"
+  }
+ ],
+ "tmdb_scraper_full_scrape_steps": [
+  "step 0 — IMDB id in any candidate name → fetch_tmdb_by_imdb_id (tmdb_scraper.py:81-100); only the FIRST imdb id is tried",
+  "step 1 — [tmdbid=] token (or the stored movies.tmdb_id when the type is compatible) → fetch_tmdb_detail (tmdb_scraper.py:102-133)",
+  "step 2 — TMDB title search over build_search_queries (tmdb_scraper.py:139-146 → 218-395)",
+  "step 3 — Bangumi fallback, only when bangumi is available (tmdb_scraper.py:148-160)"
+ ],
+ "tmdb_title_search_rules": {
+  "alias_fallback": "unmatched original_title values from the primary pass are re-searched, max 5 aliases, first 3 new queries (tmdb_scraper.py:319-372)",
+  "evaluated_candidates": "results[:3]",
+  "parallel_types": "when media_type is None both tmdb_movie and tmdb_tv run concurrently and the FIRST non-None wins in scraper_names order (tmdb_scraper.py:290-306)",
+  "per_query_candidates": 5,
+  "primary_query": "queries[0] if queries else clean_title",
+  "relaxed_accept": "not matched AND query == primary_query AND len(results) <= 2 AND _is_specific_search_query(query) -> matched (tmdb_scraper.py:266-276)",
+  "result_flag": "data['_search_match_passed'] = True on the title-search path (tmdb_scraper.py:394)"
+ }
+}
