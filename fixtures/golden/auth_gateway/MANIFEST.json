@@ -1,0 +1,64 @@
+{
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "card": "B8",
+  "cleanup": {
+    "note": "启动 app 用的临时数据目录不在仓库 data/ 下；本文件因此不含随机路径",
+    "temp_dir": "tempfile.mkdtemp(prefix='b8-golden-') 下的 data/，退出时删除"
+  },
+  "counts": {
+    "f04_scenarios": 5,
+    "matrix_cells": 1545,
+    "matrix_rows": 103,
+    "matrix_variants": 15,
+    "media_route_prefixes": 12,
+    "public_predicates": 7,
+    "token_cases": 21
+  },
+  "environment": {
+    "executable": "/Users/samw.stu/.local/bin/python3.11",
+    "isolated": true,
+    "mt_net_offline": "1",
+    "python": "3.11.15",
+    "tz": "UTC"
+  },
+  "generated_by": "tools/golden/auth_gateway.py",
+  "generator_sha256": "a32ad29c35f4f80b10d6fd86de0078c89f23c922ca281b2ad519cf8693c42879",
+  "schema": "mediatree.golden.auth_gateway/1",
+  "sections": {
+    "config": {
+      "file": "auth_gateway.config.json",
+      "sha256": "fd1f8f57bab496e367cfbc9b8e9cd73997111da7397c22ab382c40663f4f88bd"
+    },
+    "matrix": {
+      "file": "auth_gateway.matrix.json",
+      "sha256": "dd1b60d8de6c06a9a4f6bd873660699b5923787c3026f49e1e5b34ede397d481"
+    },
+    "middleware": {
+      "file": "auth_gateway.middleware.json",
+      "sha256": "b4d283182a64d40535b167e94718d9d50e7b9b72cd811fa4fe1828f70dd74d06"
+    },
+    "passwords": {
+      "file": "auth_gateway.passwords.json",
+      "sha256": "f104a7edeff5c924666eb38bd14b830251359cf7022fe6e50ccdafe2cb5fe5af"
+    },
+    "policy": {
+      "file": "auth_gateway.policy.json",
+      "sha256": "f27668cab9ae9258c496851a029bc0ab04776b2635dcc20066bd18aef66607f0"
+    },
+    "tokens": {
+      "file": "auth_gateway.tokens.json",
+      "sha256": "8a9f487aa97af6a3d4da0ab9a0bcfcf53ea1849005abea2e4798035aaade54c9"
+    }
+  },
+  "source_sha256": {
+    "backend/app/auth.py": "88c9ba7c5e0d2d93cfa14884b8eb2ac2c394e81d882e4fd724036d5e91dec53e",
+    "backend/app/config.py": "8cc0adb5b5e2937c96f6219feb11f457a0d5ca6f0de3d1d1c5cc742382f5f6e4",
+    "backend/app/database.py": "711676a2fb84786cdfb3983e6c43d915de412d077dfc4d2f43e5cb6169e14cae",
+    "backend/app/db/migrations.py": "113bad5d20ad5a0bba42b290b9d2dcc583d48afd3fe551b2dc7ec057dd77fded",
+    "backend/app/main.py": "79521f31cc7d59aed3a965ee04ff83af68894525559ace81a442f473d5bfd579",
+    "backend/app/routers/auth.py": "4eeb7284880246521fc05b753cfb5b9f6808377ced57309be43494b7737b1b55",
+    "backend/app/security.py": "58a86e33273ac96672e2708bc726f358bfa6b86b13b431d1289ef494939fbbd0",
+    "contracts/routes.yaml": "7cab3ab7928ee21f579b18529890e4f3ece1cece1b998eeaff59aa5f4843f78f",
+    "fixtures/db/user-state.db": "93ade1aa656c76bf89e910f715f4b5aba69c1a9ce6b17f3a8182a917f8d2fc6f"
+  }
+}

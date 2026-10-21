@@ -1,0 +1,185 @@
+{
+  "auth_configured": {
+    "note": "All three inputs are strings and are truthiness-tested, so the empty string is false and whitespace-only is TRUE.",
+    "python": "bool(self.auth_user and (self.auth_pass or self.auth_password_hash))",
+    "source": "backend/app/config.py:106-107",
+    "truth_table": [
+      {
+        "auth_configured": false,
+        "auth_pass": "",
+        "auth_password_hash": "",
+        "auth_user": ""
+      },
+      {
+        "auth_configured": false,
+        "auth_pass": "",
+        "auth_password_hash": "",
+        "auth_user": "admin"
+      },
+      {
+        "auth_configured": false,
+        "auth_pass": "x",
+        "auth_password_hash": "",
+        "auth_user": ""
+      },
+      {
+        "auth_configured": true,
+        "auth_pass": "x",
+        "auth_password_hash": "",
+        "auth_user": "admin"
+      },
+      {
+        "auth_configured": true,
+        "auth_pass": "",
+        "auth_password_hash": "pbkdf2:aa:bb",
+        "auth_user": "admin"
+      }
+    ]
+  },
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "config_get_mask": {
+    "examples": [
+      {
+        "input": "",
+        "output": ""
+      },
+      {
+        "input": "abcdefgh",
+        "output": "ab***"
+      },
+      {
+        "input": "abcdefghi",
+        "output": "abcd***fghi"
+      },
+      {
+        "input": "replay-corpus-token-0123456789abcdef",
+        "output": "repl***cdef"
+      }
+    ],
+    "rule": "if not value -> ''; elif len <= 8 -> value[:2] + '***'; else value[:4] + '***' + value[-4:]",
+    "source": "backend/app/main.py:348-353",
+    "why": "POST /api/config ignores any value containing '***' so the mask cannot overwrite the real token"
+  },
+  "config_json": {
+    "atomic_write": false,
+    "field_count": 10,
+    "field_order_written": [
+      "javdb_base_url",
+      "tmdb_access_token",
+      "scrape_concurrency_per_library",
+      "scrape_global_concurrency",
+      "scraper_api_concurrency",
+      "scraper_http_timeout",
+      "update_check_enabled",
+      "update_check_interval_hours",
+      "auth_user",
+      "auth_password_hash"
+    ],
+    "field_set_source": "backend/app/config.py:177-188",
+    "json_format": {
+      "ensure_ascii": true,
+      "indent": 2,
+      "note": "json.dump(data, f, indent=2) with no sort_keys: the key order above IS the on-disk order. Rust must write the same order for a byte-identical file.",
+      "separators": "json.dump default: ', ' and ': '",
+      "trailing_newline": false
+    },
+    "path": "data/config.json",
+    "python_defect": "open(path, 'w') truncates first: a crash or ENOSPC mid-write leaves a truncated file (F-05)",
+    "read_back_rules": {
+      "auth_pass": "NEVER applied from config.json (config.py:169) — cleartext passwords are not persisted",
+      "auth_password_hash": "applied only when truthy (config.py:167-168)",
+      "auth_user": "applied only when truthy (config.py:167-168)",
+      "hasattr_filter": "only keys that already exist as Settings fields are applied; unknown keys are silently dropped",
+      "measured": {
+        "auth_pass": "ignored even when present in config.json",
+        "enable_builtin_scraper_plugins": "stays True (env-only key)",
+        "javdb_cache_hours": "stays 24 even if config.json says 999 (internal policy key)",
+        "media_root": "applied from config.json",
+        "scan_on_startup": "applied from config.json",
+        "tmdb_api_key": "stays '' even if config.json says 'from-json' (env-only key)"
+      },
+      "others": "applied unconditionally when the key is not auth_user/auth_pass",
+      "skip_env_only_keys": [
+        "enable_builtin_scraper_plugins",
+        "tmdb_api_key"
+      ],
+      "skip_internal_policy_keys": [
+        "bangumi_cache_hours",
+        "javdb_cache_hours",
+        "javdb_request_interval",
+        "tmdb_cache_hours"
+      ],
+      "source": "backend/app/config.py:158-172"
+    },
+    "read_failure": {
+      "corrupt_file_measured": "json.JSONDecodeError is logged, settings unchanged, auth_configured False",
+      "python": "except Exception: logger.exception('Failed to load persisted config') (config.py:171-172) — the process keeps the env/default values, so auth_configured stays False and POST /api/auth/setup is open again (F-05)",
+      "rust": "refuse to start, log a Chinese message, keep /api/auth/setup closed (DIFF-006)"
+    },
+    "rust": "write temp file in the same directory, fsync, rename over (DIFF-006)",
+    "writer": "Settings.save_config (backend/app/config.py:174-192)"
+  },
+  "env_only_keys": {
+    "keys": [
+      "enable_builtin_scraper_plugins",
+      "tmdb_api_key"
+    ],
+    "reason": "tmdb_api_key is a legacy TMDB key kept for backend compatibility but hidden from Settings; enable_builtin_scraper_plugins is a container/testing knob",
+    "rust": "read from the environment only, never from config.json"
+  },
+  "env_precedence": {
+    "env_file": "(_REPO_ROOT / '.env', '.env')",
+    "extra": "ignore",
+    "later_wins": true,
+    "measured": "Settings(_env_file=(a, b)) takes every key from b; swapping the tuple swaps the winner",
+    "order": "repo-root .env first, then the .env of the process working directory",
+    "real_environment": "environment variables beat every dotenv file (pydantic-settings priority)",
+    "source": "backend/app/config.py:47-51",
+    "why_extra_ignore": ".env.example ships PUID/PGID which are not Settings fields"
+  },
+  "internal_policy_keys": {
+    "defaults": {
+      "bangumi_cache_hours": 168,
+      "javdb_cache_hours": 24,
+      "javdb_request_interval": 3.0,
+      "tmdb_cache_hours": 168
+    },
+    "enforcement": "Settings.__init__ overwrites them from the hard-coded dicts after pydantic has read the env (config.py:79-85), so neither env nor config.json can change them",
+    "keys": [
+      "bangumi_cache_hours",
+      "javdb_cache_hours",
+      "javdb_request_interval",
+      "tmdb_cache_hours"
+    ],
+    "reason": "CLAUDE.md: scraper cache TTLs and the Javdatabase request interval are internal runtime policy, not user-facing configuration",
+    "rust": "hard-code the same four values; do not expose them in config.json or the module manifest's config_keys"
+  },
+  "schema": "mediatree.golden.auth_gateway/1",
+  "settings_fields": {
+    "count": 17,
+    "count_note": "20 names; the Rust config struct must carry all of them even though only 10 are persisted",
+    "fields": [
+      "media_root",
+      "data_dir",
+      "enable_builtin_scraper_plugins",
+      "javdb_base_url",
+      "javdb_cache_hours",
+      "javdb_request_interval",
+      "tmdb_cache_hours",
+      "bangumi_cache_hours",
+      "tmdb_api_key",
+      "tmdb_access_token",
+      "scrape_concurrency_per_library",
+      "scrape_global_concurrency",
+      "scraper_api_concurrency",
+      "scraper_http_timeout",
+      "update_check_enabled",
+      "update_check_interval_hours",
+      "scan_on_startup",
+      "auth_user",
+      "auth_pass",
+      "auth_password_hash"
+    ],
+    "source": "backend/app/config.py:41-77"
+  }
+}
