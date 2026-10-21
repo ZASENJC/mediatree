@@ -1,0 +1,124 @@
+{
+ "all_mapped": true,
+ "mapping": [
+  {
+   "rule_ids": "RULE-INSPECT-1..9",
+   "spec_section": "updater-delivery.md §4.2",
+   "test": "InspectContainerConfigTest.test_captures_runtime_hardening_and_named_volume"
+  },
+  {
+   "rule_ids": "RULE-MOUNT-2",
+   "spec_section": "updater-delivery.md §4.4",
+   "test": "DockerRunCommandTest.test_named_volume_is_preserved"
+  },
+  {
+   "rule_ids": "RULE-RUN-2",
+   "spec_section": "updater-delivery.md §4.4",
+   "test": "DockerRunCommandTest.test_runtime_hardening_flags_are_replayed"
+  },
+  {
+   "rule_ids": "SEC-1",
+   "spec_section": "updater-delivery.md §5.3",
+   "test": "DockerRunCommandTest.test_real_env_values_are_kept_in_the_command"
+  },
+  {
+   "rule_ids": "SEC-1",
+   "spec_section": "updater-delivery.md §5.3",
+   "test": "DockerRunScriptTest.test_script_executes_real_secret_values_not_redacted_placeholders"
+  },
+  {
+   "rule_ids": "RULE-SWAP-1..3",
+   "spec_section": "updater-delivery.md §4.5",
+   "test": "DockerRunScriptTest.test_script_keeps_previous_container_for_rollback"
+  },
+  {
+   "rule_ids": "SEC-2",
+   "spec_section": "updater-delivery.md §5.4",
+   "test": "DockerRunScriptTest.test_log_redaction_is_still_applied_to_log_output_only"
+  },
+  {
+   "rule_ids": "RULE-HELPER-1",
+   "spec_section": "updater-delivery.md §4.6",
+   "test": "HelperLogMountTest.test_named_data_volume_is_mounted_into_helper"
+  },
+  {
+   "rule_ids": "RULE-HELPER-1",
+   "spec_section": "updater-delivery.md §4.6",
+   "test": "HelperLogMountTest.test_bind_mounted_data_dir_is_mounted_into_helper"
+  },
+  {
+   "rule_ids": "RULE-HELPER-2",
+   "spec_section": "updater-delivery.md §4.6",
+   "test": "HelperLogMountTest.test_missing_data_mount_yields_no_helper_mount"
+  },
+  {
+   "rule_ids": "RULE-COMPOSE-6",
+   "spec_section": "updater-delivery.md §4.3",
+   "test": "ComposeYamlTest.test_named_volume_is_declared_as_external"
+  },
+  {
+   "rule_ids": "RULE-COMPOSE-4",
+   "spec_section": "updater-delivery.md §4.3",
+   "test": "ComposeYamlTest.test_runtime_hardening_is_preserved"
+  },
+  {
+   "rule_ids": "RULE-LOG-2",
+   "spec_section": "updater-delivery.md §4.7",
+   "test": "LogRedirectSnippetTest.test_unwritable_log_still_runs_the_container_swap"
+  },
+  {
+   "rule_ids": "RULE-LOG-1",
+   "spec_section": "updater-delivery.md §4.7",
+   "test": "LogRedirectSnippetTest.test_writable_log_captures_output_instead_of_stdout"
+  },
+  {
+   "rule_ids": "RULE-LOG-2",
+   "spec_section": "updater-delivery.md §4.7",
+   "test": "LogRedirectSnippetTest.test_snippet_does_not_use_a_special_builtin_to_probe"
+  },
+  {
+   "rule_ids": "RULE-SWAP-4",
+   "spec_section": "updater-delivery.md §4.5",
+   "test": "ContainerSettleTest.test_healthy_container_discards_the_rollback_container"
+  },
+  {
+   "rule_ids": "RULE-SWAP-5",
+   "spec_section": "updater-delivery.md §4.5",
+   "test": "ContainerSettleTest.test_container_that_dies_after_start_is_rolled_back"
+  },
+  {
+   "rule_ids": "RULE-SWAP-6",
+   "spec_section": "updater-delivery.md §4.5",
+   "test": "ContainerSettleTest.test_restart_looping_container_is_rolled_back"
+  },
+  {
+   "rule_ids": "RULE-SWAP-4",
+   "spec_section": "updater-delivery.md §4.5",
+   "test": "ContainerSettleTest.test_rollback_container_is_not_destroyed_before_the_settle_window"
+  },
+  {
+   "rule_ids": "SEC-3",
+   "spec_section": "updater-delivery.md §5.4",
+   "test": "HelperCommandLoggingTest.test_password_containing_a_space_is_not_persisted"
+  },
+  {
+   "rule_ids": "SEC-3",
+   "spec_section": "updater-delivery.md §5.4",
+   "test": "HelperCommandLoggingTest.test_password_starting_with_a_delimiter_is_not_persisted"
+  },
+  {
+   "rule_ids": "SEC-3",
+   "spec_section": "updater-delivery.md §5.4",
+   "test": "HelperCommandLoggingTest.test_simple_password_is_not_persisted"
+  },
+  {
+   "rule_ids": "SEC-4",
+   "spec_section": "updater-delivery.md §5.4",
+   "test": "HelperCommandLoggingTest.test_helper_invocation_stays_identifiable"
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1",
+ "source": "backend/tests/test_docker_update_safety.py",
+ "source_sha256": "5c140c9ed16ffa0ddfef8783c65df39431b4d2bf8fbc756d729fdf7a6c9ea01c",
+ "test_count": 23
+}

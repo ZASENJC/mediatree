@@ -1,0 +1,702 @@
+{
+ "app_package_dir_regex": [
+  {
+   "is_release_dir": true,
+   "matched_by_regex": true,
+   "name": "1.1.02"
+  },
+  {
+   "is_release_dir": true,
+   "matched_by_regex": true,
+   "name": "v1.1.02"
+  },
+  {
+   "is_release_dir": true,
+   "matched_by_regex": true,
+   "name": "1.1.02.staging"
+  },
+  {
+   "is_release_dir": true,
+   "matched_by_regex": true,
+   "name": "1.2.3.4"
+  },
+  {
+   "is_release_dir": true,
+   "matched_by_regex": true,
+   "name": "1.1"
+  },
+  {
+   "is_release_dir": false,
+   "matched_by_regex": false,
+   "name": "manual-notes"
+  },
+  {
+   "is_release_dir": true,
+   "matched_by_regex": true,
+   "name": "1.1.02-beta.1"
+  },
+  {
+   "is_release_dir": true,
+   "matched_by_regex": true,
+   "name": "1.1.02_test"
+  },
+  {
+   "is_release_dir": false,
+   "matched_by_regex": false,
+   "name": "1.1.02-"
+  },
+  {
+   "is_release_dir": false,
+   "matched_by_regex": false,
+   "name": "latest"
+  },
+  {
+   "is_release_dir": false,
+   "matched_by_regex": false,
+   "name": "current"
+  },
+  {
+   "is_release_dir": false,
+   "matched_by_regex": false,
+   "name": ".hidden"
+  }
+ ],
+ "install_flow": [
+  {
+   "actual_sha": "deadbeef",
+   "archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "status.json"
+   ],
+   "case": "first_install_from_base",
+   "current": null,
+   "current_pointer": "1.1.02",
+   "current_source": "base",
+   "expected_sha": "deadbeef",
+   "previous": null,
+   "previous_pointer": "__base__",
+   "release_dirs": [
+    "1.1.02",
+    "current",
+    "previous"
+   ],
+   "restart_requested": [
+    {
+     "version": "1.1.02"
+    }
+   ],
+   "result": {
+    "message": "已安装应用包 1.1.02，服务正在重启...",
+    "ok": true,
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "正在安装应用包...",
+    "rollback_version": "",
+    "status": "installing",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "actual_sha": "deadbeef",
+   "archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "status.json"
+   ],
+   "case": "upgrade_keeps_previous",
+   "current": "1.1.01",
+   "current_pointer": "1.1.02",
+   "current_source": "app-package",
+   "expected_sha": "deadbeef",
+   "previous": null,
+   "previous_pointer": "1.1.01",
+   "release_dirs": [
+    "1.1.01",
+    "1.1.02",
+    "current",
+    "previous"
+   ],
+   "restart_requested": [
+    {
+     "version": "1.1.02"
+    }
+   ],
+   "result": {
+    "message": "已安装应用包 1.1.02，服务正在重启...",
+    "ok": true,
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "正在安装应用包...",
+    "rollback_version": "",
+    "status": "installing",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "actual_sha": "deadbeef",
+   "archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "status.json"
+   ],
+   "case": "upgrade_keeps_existing_previous",
+   "current": "1.1.01",
+   "current_pointer": "1.1.02",
+   "current_source": "app-package",
+   "expected_sha": "deadbeef",
+   "previous": "1.1.00",
+   "previous_pointer": "1.1.01",
+   "release_dirs": [
+    "1.1.00",
+    "1.1.01",
+    "1.1.02",
+    "current",
+    "previous"
+   ],
+   "restart_requested": [
+    {
+     "version": "1.1.02"
+    }
+   ],
+   "result": {
+    "message": "已安装应用包 1.1.02，服务正在重启...",
+    "ok": true,
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "status": {
+    "can_rollback": true,
+    "downloaded": 0,
+    "logs": [],
+    "message": "正在安装应用包...",
+    "rollback_version": "1.1.00",
+    "status": "installing",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "actual_sha": "0badc0de",
+   "archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "status.json"
+   ],
+   "case": "sha256_mismatch",
+   "current": "1.1.01",
+   "current_pointer": "1.1.01",
+   "current_source": "base",
+   "expected_sha": "deadbeef",
+   "previous": null,
+   "previous_pointer": "",
+   "release_dirs": [
+    "1.1.01",
+    "current"
+   ],
+   "restart_requested": [],
+   "result": {
+    "error": "应用包 sha256 校验失败。",
+    "ok": false
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "应用包 sha256 校验失败。",
+    "rollback_version": "",
+    "status": "error",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "actual_sha": "deadbeef",
+   "archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "status.json"
+   ],
+   "case": "invalid_structure",
+   "current": "1.1.01",
+   "current_pointer": "1.1.01",
+   "current_source": "base",
+   "expected_sha": "deadbeef",
+   "previous": null,
+   "previous_pointer": "",
+   "release_dirs": [
+    "1.1.01",
+    "current"
+   ],
+   "restart_requested": [],
+   "result": {
+    "error": "应用包结构无效，缺少 app/main.py、frontend/dist/index.html 或 VERSION。",
+    "ok": false
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "应用包结构无效，缺少 app/main.py、frontend/dist/index.html 或 VERSION。",
+    "rollback_version": "",
+    "status": "error",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "actual_sha": "deadbeef",
+   "archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "status.json"
+   ],
+   "case": "version_mismatch",
+   "current": "1.1.01",
+   "current_pointer": "1.1.01",
+   "current_source": "base",
+   "expected_sha": "deadbeef",
+   "previous": null,
+   "previous_pointer": "",
+   "release_dirs": [
+    "1.1.01",
+    "current"
+   ],
+   "restart_requested": [],
+   "result": {
+    "error": "应用包版本不匹配: 1.1.99 != 1.1.02",
+    "ok": false
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "应用包版本不匹配: 1.1.99 != 1.1.02",
+    "rollback_version": "",
+    "status": "error",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "actual_sha": "deadbeef",
+   "archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "status.json"
+   ],
+   "case": "extract_escapes",
+   "current": "1.1.01",
+   "current_pointer": "1.1.01",
+   "current_source": "base",
+   "expected_sha": "deadbeef",
+   "previous": null,
+   "previous_pointer": "",
+   "release_dirs": [
+    "1.1.01",
+    "current"
+   ],
+   "restart_requested": [],
+   "result": {
+    "error": "Archive member escapes target directory: ../evil",
+    "ok": false
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "Archive member escapes target directory: ../evil",
+    "rollback_version": "",
+    "status": "error",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "actual_sha": "deadbeef",
+   "archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "status.json"
+   ],
+   "case": "same_version_reinstall",
+   "current": "1.1.02",
+   "current_pointer": "1.1.02",
+   "current_source": "app-package",
+   "expected_sha": "deadbeef",
+   "previous": null,
+   "previous_pointer": "",
+   "release_dirs": [
+    "1.1.02",
+    "current"
+   ],
+   "restart_requested": [
+    {
+     "version": "1.1.02"
+    }
+   ],
+   "result": {
+    "message": "已安装应用包 1.1.02，服务正在重启...",
+    "ok": true,
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "正在安装应用包...",
+    "rollback_version": "",
+    "status": "installing",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  }
+ ],
+ "is_valid_app_dir": [
+  {
+   "case": "all_present",
+   "files": [
+    "app/main.py",
+    "frontend/dist/index.html",
+    "VERSION"
+   ],
+   "valid": true
+  },
+  {
+   "case": "missing_main_py",
+   "files": [
+    "frontend/dist/index.html",
+    "VERSION"
+   ],
+   "valid": false
+  },
+  {
+   "case": "missing_index_html",
+   "files": [
+    "app/main.py",
+    "VERSION"
+   ],
+   "valid": false
+  },
+  {
+   "case": "missing_version",
+   "files": [
+    "app/main.py",
+    "frontend/dist/index.html"
+   ],
+   "valid": false
+  },
+  {
+   "case": "rust_package_shape",
+   "files": [
+    "bin/mt-host",
+    "manifest.json",
+    "VERSION"
+   ],
+   "valid": false
+  }
+ ],
+ "perform_forbidden_versions": [
+  {
+   "message": "Invalid version tag: 1.1.02;rm -rf /",
+   "raised": "ValueError",
+   "version": "1.1.02;rm -rf /"
+  },
+  {
+   "message": "Invalid version tag: 1.1.02$(id)",
+   "raised": "ValueError",
+   "version": "1.1.02$(id)"
+  },
+  {
+   "message": "Invalid version tag: 1.1.02`id`",
+   "raised": "ValueError",
+   "version": "1.1.02`id`"
+  },
+  {
+   "message": "Invalid version tag: ",
+   "raised": "ValueError",
+   "version": ""
+  }
+ ],
+ "perform_prechecks": [
+  {
+   "case": "no_entry",
+   "entry": null,
+   "result": {
+    "error": "未找到版本 1.1.02 的 release。",
+    "ok": false
+   },
+   "version": "1.1.02"
+  },
+  {
+   "case": "requires_image",
+   "entry": {
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "该版本需要完整镜像更新。",
+    "required_image_version": "",
+    "requires_image_update": true,
+    "size": 1024,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   },
+   "result": {
+    "error": "该版本需要完整镜像更新。",
+    "ok": false,
+    "requires_image_update": true
+   },
+   "version": "1.1.02"
+  },
+  {
+   "case": "base_api_too_high",
+   "entry": {
+    "archive_url": "https://example.invalid/a.tar.gz",
+    "base_api": 2,
+    "display_version": "v1.1.02",
+    "reason": "",
+    "requires_image_update": false,
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "result": {
+    "error": "该应用包需要更新的基础镜像版本，请使用完整镜像更新。",
+    "ok": false,
+    "requires_image_update": true
+   },
+   "version": "1.1.02"
+  },
+  {
+   "case": "missing_archive",
+   "entry": {
+    "archive_url": "",
+    "base_api": 1,
+    "display_version": "v1.1.02",
+    "reason": "",
+    "requires_image_update": false,
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "result": {
+    "error": "release 中缺少应用包 tar.gz。",
+    "ok": false
+   },
+   "version": "1.1.02"
+  }
+ ],
+ "pointers": [
+  {
+   "bytes": [
+    49,
+    46,
+    49,
+    46,
+    48,
+    50,
+    10
+   ],
+   "case": "write_strips_and_appends_newline",
+   "read_back": "1.1.02",
+   "text": "1.1.02\n",
+   "value": "1.1.02"
+  },
+  {
+   "case": "read_strips_whitespace",
+   "raw": "  1.0.09  \n\n",
+   "read_back": "1.0.09"
+  },
+  {
+   "case": "read_missing_pointer",
+   "read_back": ""
+  },
+  {
+   "case": "read_empty_pointer",
+   "read_back": ""
+  }
+ ],
+ "rollback_cases": [
+  {
+   "can_rollback": true,
+   "case": "previous_package",
+   "current_pointer": "1.1.00",
+   "previous_pointer": "1.1.01",
+   "restart_requested": [
+    {
+     "message": "已切换到上一版本，正在重启服务...",
+     "update_type": "app-package",
+     "version": "1.1.00"
+    }
+   ],
+   "result": {
+    "message": "已回滚到 1.1.00，服务正在重启...",
+    "ok": true,
+    "version": "1.1.00"
+   },
+   "rollback_version": "1.1.01"
+  },
+  {
+   "can_rollback": true,
+   "case": "previous_is_base",
+   "current_pointer": "",
+   "previous_pointer": "1.1.01",
+   "restart_requested": [
+    {
+     "message": "已切换到镜像内置版本，正在重启服务...",
+     "update_type": "app-package",
+     "version": "1.0.00"
+    }
+   ],
+   "result": {
+    "message": "已回滚到镜像内置版本，服务正在重启...",
+    "ok": true,
+    "version": "1.0.00"
+   },
+   "rollback_version": "1.1.01"
+  },
+  {
+   "can_rollback": false,
+   "case": "previous_missing",
+   "current_pointer": "1.1.01",
+   "previous_pointer": "",
+   "restart_requested": [],
+   "result": {
+    "error": "没有可回滚的上一版本。",
+    "ok": false
+   },
+   "rollback_version": ""
+  },
+  {
+   "can_rollback": false,
+   "case": "previous_invalid_dir",
+   "current_pointer": "1.1.01",
+   "previous_pointer": "1.1.09",
+   "restart_requested": [],
+   "result": {
+    "error": "没有可回滚的上一版本。",
+    "ok": false
+   },
+   "rollback_version": ""
+  },
+  {
+   "can_rollback": true,
+   "case": "previous_equals_current",
+   "current_pointer": "1.1.01",
+   "previous_pointer": "1.1.01",
+   "restart_requested": [
+    {
+     "message": "已切换到上一版本，正在重启服务...",
+     "update_type": "app-package",
+     "version": "1.1.01"
+    }
+   ],
+   "result": {
+    "message": "已回滚到 1.1.01，服务正在重启...",
+    "ok": true,
+    "version": "1.1.01"
+   },
+   "rollback_version": "1.1.01"
+  }
+ ],
+ "safe_extract_tar": [
+  {
+   "case": "plain_files",
+   "extracted_tree": [
+    "a.tar.gz",
+    "escape",
+    "out",
+    "out/VERSION"
+   ],
+   "members": [
+    "VERSION"
+   ],
+   "raised": null,
+   "wrote_outside_target": false
+  },
+  {
+   "case": "parent_escape",
+   "extracted_tree": [
+    "a.tar.gz",
+    "escape",
+    "out"
+   ],
+   "members": [
+    "../evil.txt"
+   ],
+   "raised": {
+    "message": "Archive member escapes target directory: ../evil.txt",
+    "type": "ValueError"
+   },
+   "wrote_outside_target": false
+  },
+  {
+   "case": "absolute_path",
+   "extracted_tree": [
+    "a.tar.gz",
+    "escape",
+    "out"
+   ],
+   "members": [
+    "/abs.txt"
+   ],
+   "raised": {
+    "message": "Archive member escapes target directory: /abs.txt",
+    "type": "ValueError"
+   },
+   "wrote_outside_target": false
+  },
+  {
+   "case": "nested_dirs",
+   "extracted_tree": [
+    "a.tar.gz",
+    "escape",
+    "out",
+    "out/app",
+    "out/app/main.py"
+   ],
+   "members": [
+    "app/main.py"
+   ],
+   "raised": null,
+   "wrote_outside_target": false
+  },
+  {
+   "case": "symlink_parent_escape",
+   "extracted_tree": [
+    "a.tar.gz",
+    "escape",
+    "escape/escaped.txt",
+    "out",
+    "out/link"
+   ],
+   "members": [
+    "link",
+    "link/escaped.txt"
+   ],
+   "raised": null,
+   "wrote_outside_target": true
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1"
+}

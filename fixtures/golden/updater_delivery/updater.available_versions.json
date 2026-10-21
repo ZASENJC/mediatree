@@ -1,0 +1,648 @@
+{
+ "cases": [
+  {
+   "case": "no_releases",
+   "dockerhub_latest": null,
+   "entries": [],
+   "include_registry_sync": false,
+   "note": "",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": null,
+    "effective_version": "1.1.01",
+    "has_update": false,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": []
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "case": "app_package_newer",
+   "dockerhub_latest": null,
+   "entries": [
+    {
+     "display_version": "v1.1.02",
+     "html_url": "https://example.invalid/release/1.1.02",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": false,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "app-package",
+     "version": "1.1.02"
+    }
+   ],
+   "include_registry_sync": false,
+   "note": "has_update=True, versions has one entry",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": null,
+    "effective_version": "1.1.01",
+    "has_update": true,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": [
+     {
+      "display_version": "v1.1.02",
+      "html_url": "https://example.invalid/release/1.1.02",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "",
+      "required_image_version": "",
+      "requires_image_update": false,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "app-package",
+      "version": "1.1.02"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "case": "older_only",
+   "dockerhub_latest": null,
+   "entries": [
+    {
+     "display_version": "v1.1.00",
+     "html_url": "https://example.invalid/release/1.1.00",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": false,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "app-package",
+     "version": "1.1.00"
+    }
+   ],
+   "include_registry_sync": false,
+   "note": "",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": null,
+    "effective_version": "1.1.01",
+    "has_update": false,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": [
+     {
+      "display_version": "v1.1.00",
+      "html_url": "https://example.invalid/release/1.1.00",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "",
+      "required_image_version": "",
+      "requires_image_update": false,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "app-package",
+      "version": "1.1.00"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "case": "equal_version",
+   "dockerhub_latest": null,
+   "entries": [
+    {
+     "display_version": "v1.1.01",
+     "html_url": "https://example.invalid/release/1.1.01",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": false,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "app-package",
+     "version": "1.1.01"
+    }
+   ],
+   "include_registry_sync": false,
+   "note": "",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": null,
+    "effective_version": "1.1.01",
+    "has_update": false,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": [
+     {
+      "display_version": "v1.1.01",
+      "html_url": "https://example.invalid/release/1.1.01",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "",
+      "required_image_version": "",
+      "requires_image_update": false,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "app-package",
+      "version": "1.1.01"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "case": "image_gate_blocks",
+   "dockerhub_latest": null,
+   "entries": [
+    {
+     "display_version": "v1.1.03",
+     "html_url": "https://example.invalid/release/1.1.03",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": false,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "app-package",
+     "version": "1.1.03"
+    },
+    {
+     "display_version": "v1.1.02",
+     "html_url": "https://example.invalid/release/1.1.02",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "本版本需要完整 Docker 镜像更新。",
+     "required_image_version": "",
+     "requires_image_update": true,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "docker-image-required",
+     "version": "1.1.02"
+    }
+   ],
+   "include_registry_sync": false,
+   "note": "1.1.03 is gated because 1.1.02 must be delivered as an image",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": null,
+    "effective_version": "1.1.01",
+    "has_update": true,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": [
+     {
+      "display_version": "v1.1.03",
+      "html_url": "https://example.invalid/release/1.1.03",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "从当前镜像内置版本 1.1.01 升级到 v1.1.03 会跨过需要完整镜像更新的 v1.1.02，请先执行完整镜像更新。 本版本需要完整 Docker 镜像更新。",
+      "required_image_version": "1.1.02",
+      "requires_image_update": true,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "docker-image-required",
+      "version": "1.1.03"
+     },
+     {
+      "display_version": "v1.1.02",
+      "html_url": "https://example.invalid/release/1.1.02",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "本版本需要完整 Docker 镜像更新。",
+      "required_image_version": "",
+      "requires_image_update": true,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "docker-image-required",
+      "version": "1.1.02"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "case": "image_gate_already_crossed",
+   "dockerhub_latest": null,
+   "entries": [
+    {
+     "display_version": "v1.1.03",
+     "html_url": "https://example.invalid/release/1.1.03",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": false,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "app-package",
+     "version": "1.1.03"
+    },
+    {
+     "display_version": "v1.1.02",
+     "html_url": "https://example.invalid/release/1.1.02",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "本版本需要完整 Docker 镜像更新。",
+     "required_image_version": "",
+     "requires_image_update": true,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "docker-image-required",
+     "version": "1.1.02"
+    }
+   ],
+   "include_registry_sync": false,
+   "note": "",
+   "result": {
+    "base_version": "1.1.02",
+    "current_source": "base",
+    "current_version": "1.1.02",
+    "dockerhub_latest": null,
+    "effective_version": "1.1.02",
+    "has_update": true,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.02。",
+    "versions": [
+     {
+      "display_version": "v1.1.03",
+      "html_url": "https://example.invalid/release/1.1.03",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "",
+      "required_image_version": "",
+      "requires_image_update": false,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "app-package",
+      "version": "1.1.03"
+     },
+     {
+      "display_version": "v1.1.02",
+      "html_url": "https://example.invalid/release/1.1.02",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "本版本需要完整 Docker 镜像更新。",
+      "required_image_version": "",
+      "requires_image_update": true,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "docker-image-required",
+      "version": "1.1.02"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.02",
+    "current_source": "base",
+    "current_version": "1.1.02",
+    "effective_version": "1.1.02",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.02。"
+   }
+  },
+  {
+   "case": "registry_sync_skipped_when_image_required",
+   "dockerhub_latest": {
+    "version": "1.1.05"
+   },
+   "entries": [
+    {
+     "display_version": "v1.1.03",
+     "html_url": "https://example.invalid/release/1.1.03",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": true,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "docker-image-required",
+     "version": "1.1.03"
+    }
+   ],
+   "include_registry_sync": true,
+   "note": "",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": null,
+    "effective_version": "1.1.01",
+    "has_update": true,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": [
+     {
+      "display_version": "v1.1.03",
+      "html_url": "https://example.invalid/release/1.1.03",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "",
+      "required_image_version": "",
+      "requires_image_update": true,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "docker-image-required",
+      "version": "1.1.03"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "case": "registry_sync_lags_by_version",
+   "dockerhub_latest": {
+    "display_version": "latest",
+    "html_url": "https://hub.docker.com/r/zasenjc/mediatree/tags?name=latest",
+    "published_at": "2026-06-01T00:00:00Z",
+    "reason": "",
+    "source": "dockerhub-latest",
+    "status": "ok",
+    "version": "1.1.03"
+   },
+   "entries": [
+    {
+     "display_version": "v1.1.05",
+     "html_url": "https://example.invalid/release/1.1.05",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": false,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "app-package",
+     "version": "1.1.05"
+    }
+   ],
+   "include_registry_sync": true,
+   "note": "warning.evidence == 'version'",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": {
+     "display_version": "latest",
+     "html_url": "https://hub.docker.com/r/zasenjc/mediatree/tags?name=latest",
+     "published_at": "2026-06-01T00:00:00Z",
+     "reason": "",
+     "source": "dockerhub-latest",
+     "status": "ok",
+     "version": "1.1.03"
+    },
+    "effective_version": "1.1.01",
+    "has_update": true,
+    "latest_sync_warning": {
+     "action": "请维护者在本地执行 scripts/push-docker-release.sh 1.1.05，刷新 zasenjc/mediatree:latest。",
+     "dockerhub_latest_updated_at": "2026-06-01T00:00:00Z",
+     "dockerhub_latest_version": "1.1.03",
+     "evidence": "version",
+     "message": "GitHub 最新应用包 release v1.1.05 已发布，但 DockerHub latest 仍指向 1.1.03。新安装用户可能还拿不到这个版本。",
+     "release_display_version": "v1.1.05",
+     "release_published_at": "2026-06-08T00:00:00Z",
+     "release_version": "1.1.05",
+     "severity": "warning",
+     "type": "dockerhub-latest-outdated"
+    },
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": [
+     {
+      "display_version": "v1.1.05",
+      "html_url": "https://example.invalid/release/1.1.05",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "",
+      "required_image_version": "",
+      "requires_image_update": false,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "app-package",
+      "version": "1.1.05"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "case": "registry_sync_in_sync",
+   "dockerhub_latest": {
+    "display_version": "latest",
+    "html_url": "https://hub.docker.com/r/zasenjc/mediatree/tags?name=latest",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "",
+    "source": "dockerhub-latest",
+    "status": "ok",
+    "version": "1.1.05"
+   },
+   "entries": [
+    {
+     "display_version": "v1.1.05",
+     "html_url": "https://example.invalid/release/1.1.05",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": false,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "app-package",
+     "version": "1.1.05"
+    }
+   ],
+   "include_registry_sync": true,
+   "note": "",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": {
+     "display_version": "latest",
+     "html_url": "https://hub.docker.com/r/zasenjc/mediatree/tags?name=latest",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "source": "dockerhub-latest",
+     "status": "ok",
+     "version": "1.1.05"
+    },
+    "effective_version": "1.1.01",
+    "has_update": true,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": [
+     {
+      "display_version": "v1.1.05",
+      "html_url": "https://example.invalid/release/1.1.05",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "",
+      "required_image_version": "",
+      "requires_image_update": false,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "app-package",
+      "version": "1.1.05"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "case": "registry_sync_no_version_timestamp_evidence",
+   "dockerhub_latest": {
+    "display_version": "latest",
+    "html_url": "https://hub.docker.com/r/zasenjc/mediatree/tags?name=latest",
+    "published_at": "2026-06-09T00:00:00Z",
+    "reason": "DockerHub latest 镜像未提供版本基线 label。",
+    "source": "dockerhub-latest",
+    "status": "unknown",
+    "version": ""
+   },
+   "entries": [
+    {
+     "display_version": "v1.1.05",
+     "html_url": "https://example.invalid/release/1.1.05",
+     "published_at": "2026-06-08T00:00:00Z",
+     "reason": "",
+     "required_image_version": "",
+     "requires_image_update": false,
+     "size": 1024,
+     "source": "github-release",
+     "update_type": "app-package",
+     "version": "1.1.05"
+    }
+   ],
+   "include_registry_sync": true,
+   "note": "warns on timestamps and renders 未知基线",
+   "result": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "dockerhub_latest": {
+     "display_version": "latest",
+     "html_url": "https://hub.docker.com/r/zasenjc/mediatree/tags?name=latest",
+     "published_at": "2026-06-09T00:00:00Z",
+     "reason": "DockerHub latest 镜像未提供版本基线 label。",
+     "source": "dockerhub-latest",
+     "status": "unknown",
+     "version": ""
+    },
+    "effective_version": "1.1.01",
+    "has_update": true,
+    "latest_sync_warning": null,
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "status_note": "当前已更新到 1.1.01。",
+    "versions": [
+     {
+      "display_version": "v1.1.05",
+      "html_url": "https://example.invalid/release/1.1.05",
+      "published_at": "2026-06-08T00:00:00Z",
+      "reason": "",
+      "required_image_version": "",
+      "requires_image_update": false,
+      "size": 1024,
+      "source": "github-release",
+      "update_type": "app-package",
+      "version": "1.1.05"
+     }
+    ]
+   },
+   "version_state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1"
+}

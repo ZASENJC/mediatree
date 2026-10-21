@@ -1,0 +1,714 @@
+{
+ "api_version_response": {
+  "cases": [
+   {
+    "keys": [
+     "version",
+     "runtime_version",
+     "current_source",
+     "base_version",
+     "effective_version",
+     "overlay_active",
+     "overlay_is_outdated",
+     "status_note"
+    ],
+    "keys_sorted": [
+     "base_version",
+     "current_source",
+     "effective_version",
+     "overlay_active",
+     "overlay_is_outdated",
+     "runtime_version",
+     "status_note",
+     "version"
+    ],
+    "response": {
+     "base_version": "1.0.04",
+     "current_source": "app-package",
+     "effective_version": "1.0.04",
+     "overlay_active": true,
+     "overlay_is_outdated": true,
+     "runtime_version": "1.0.03",
+     "status_note": "当前已更新到 1.0.04。运行中的应用包仍是 1.0.03，镜像内置版本是 1.0.04。",
+     "version": "1.0.04"
+    },
+    "state": {
+     "base_version": "1.0.04",
+     "current_source": "app-package",
+     "current_version": "1.0.04",
+     "effective_version": "1.0.04",
+     "overlay_active": true,
+     "overlay_is_outdated": true,
+     "runtime_version": "1.0.03",
+     "status_note": "当前已更新到 1.0.04。运行中的应用包仍是 1.0.03，镜像内置版本是 1.0.04。"
+    }
+   },
+   {
+    "keys": [
+     "version",
+     "runtime_version",
+     "current_source",
+     "base_version",
+     "effective_version",
+     "overlay_active",
+     "overlay_is_outdated",
+     "status_note"
+    ],
+    "keys_sorted": [
+     "base_version",
+     "current_source",
+     "effective_version",
+     "overlay_active",
+     "overlay_is_outdated",
+     "runtime_version",
+     "status_note",
+     "version"
+    ],
+    "response": {
+     "base_version": "1.1.01",
+     "current_source": "base",
+     "effective_version": "1.1.01",
+     "overlay_active": false,
+     "overlay_is_outdated": false,
+     "runtime_version": "1.1.01",
+     "status_note": "当前已更新到 1.1.01。",
+     "version": "1.1.01"
+    },
+    "state": {
+     "base_version": "1.1.01",
+     "current_source": "base",
+     "current_version": "1.1.01",
+     "effective_version": "1.1.01",
+     "overlay_active": false,
+     "overlay_is_outdated": false,
+     "runtime_version": "1.1.01",
+     "status_note": "当前已更新到 1.1.01。"
+    }
+   }
+  ],
+  "perform_router": [
+   {
+    "case": "missing_version",
+    "result": {
+     "detail": "version required",
+     "raised": "HTTPException",
+     "status_code": 400
+    }
+   },
+   {
+    "case": "ok",
+    "result": {
+     "returned": {
+      "message": "已安装应用包 1.1.02，服务正在重启...",
+      "ok": true,
+      "update_type": "app-package",
+      "version": "1.1.02"
+     }
+    }
+   },
+   {
+    "case": "not_ok_becomes_500",
+    "result": {
+     "detail": "应用包 sha256 校验失败。",
+     "raised": "HTTPException",
+     "status_code": 500
+    }
+   },
+   {
+    "case": "not_ok_with_image_flag",
+    "result": {
+     "detail": "该版本需要完整镜像更新。",
+     "raised": "HTTPException",
+     "status_code": 500
+    }
+   },
+   {
+    "case": "upstream_unreachable_httpx_error",
+    "result": {
+     "detail": null,
+     "raised": "RuntimeError",
+     "status_code": null
+    }
+   }
+  ],
+  "rollback_router": [
+   {
+    "case": "ok",
+    "result": {
+     "returned": {
+      "message": "已回滚到 1.1.01，服务正在重启...",
+      "ok": true,
+      "version": "1.1.01"
+     }
+    }
+   },
+   {
+    "case": "no_previous_becomes_400",
+    "result": {
+     "detail": "没有可回滚的上一版本。",
+     "raised": "HTTPException",
+     "status_code": 400
+    }
+   }
+  ]
+ },
+ "cleanup": [
+  {
+   "can_rollback": true,
+   "case": "keeps_current_and_previous",
+   "current": "1.1.03",
+   "previous": "1.1.02",
+   "releases_before": [
+    "1.1.00",
+    "1.1.01",
+    "1.1.02",
+    "1.1.03"
+   ],
+   "remaining_archives": [
+    "mediatree-app-1.1.02.tar.gz",
+    "mediatree-app-1.1.03.tar.gz"
+   ],
+   "remaining_release_dirs": [
+    "1.1.02",
+    "1.1.03",
+    "current",
+    "manual-notes",
+    "previous"
+   ],
+   "removed": {
+    "archives": [
+     "mediatree-app-1.1.00.tar.gz",
+     "mediatree-app-1.1.01.tar.gz"
+    ],
+    "release_dirs": [
+     "1.1.00",
+     "1.1.01",
+     "1.1.09.staging"
+    ]
+   },
+   "reported_version": "1.1.03",
+   "rollback_version": "1.1.02"
+  },
+  {
+   "can_rollback": false,
+   "case": "no_previous_pointer",
+   "current": "1.1.02",
+   "previous": null,
+   "releases_before": [
+    "1.1.01",
+    "1.1.02"
+   ],
+   "remaining_archives": [
+    "mediatree-app-1.1.02.tar.gz"
+   ],
+   "remaining_release_dirs": [
+    "1.1.02",
+    "current",
+    "manual-notes"
+   ],
+   "removed": {
+    "archives": [
+     "mediatree-app-1.1.01.tar.gz"
+    ],
+    "release_dirs": [
+     "1.1.01",
+     "1.1.09.staging"
+    ]
+   },
+   "reported_version": "1.1.02",
+   "rollback_version": ""
+  },
+  {
+   "can_rollback": false,
+   "case": "previous_is_base",
+   "current": "1.1.02",
+   "previous": "__base__",
+   "releases_before": [
+    "1.1.01",
+    "1.1.02"
+   ],
+   "remaining_archives": [
+    "mediatree-app-1.1.02.tar.gz"
+   ],
+   "remaining_release_dirs": [
+    "1.1.02",
+    "current",
+    "manual-notes",
+    "previous"
+   ],
+   "removed": {
+    "archives": [
+     "mediatree-app-1.1.01.tar.gz"
+    ],
+    "release_dirs": [
+     "1.1.01",
+     "1.1.09.staging"
+    ]
+   },
+   "reported_version": "1.1.02",
+   "rollback_version": ""
+  },
+  {
+   "can_rollback": false,
+   "case": "previous_invalid_dir",
+   "current": "1.1.02",
+   "previous": "1.1.00",
+   "releases_before": [
+    "1.1.01",
+    "1.1.02"
+   ],
+   "remaining_archives": [
+    "mediatree-app-1.1.02.tar.gz"
+   ],
+   "remaining_release_dirs": [
+    "1.1.02",
+    "current",
+    "manual-notes",
+    "previous"
+   ],
+   "removed": {
+    "archives": [
+     "mediatree-app-1.1.01.tar.gz"
+    ],
+    "release_dirs": [
+     "1.1.01",
+     "1.1.09.staging"
+    ]
+   },
+   "reported_version": "1.1.02",
+   "rollback_version": ""
+  },
+  {
+   "can_rollback": false,
+   "case": "staging_dirs_always_removed",
+   "current": "1.1.02",
+   "previous": null,
+   "releases_before": [
+    "1.1.02"
+   ],
+   "remaining_archives": [
+    "mediatree-app-1.1.02.tar.gz"
+   ],
+   "remaining_release_dirs": [
+    "1.1.02",
+    "current",
+    "manual-notes"
+   ],
+   "removed": {
+    "archives": [],
+    "release_dirs": [
+     "1.1.09.staging"
+    ]
+   },
+   "reported_version": "1.1.03",
+   "rollback_version": ""
+  },
+  {
+   "can_rollback": false,
+   "case": "current_pointer_missing",
+   "current": null,
+   "previous": null,
+   "releases_before": [
+    "1.1.01",
+    "1.1.02"
+   ],
+   "remaining_archives": [
+    "mediatree-app-1.1.02.tar.gz"
+   ],
+   "remaining_release_dirs": [
+    "1.1.02",
+    "manual-notes"
+   ],
+   "removed": {
+    "archives": [
+     "mediatree-app-1.1.01.tar.gz"
+    ],
+    "release_dirs": [
+     "1.1.01",
+     "1.1.09.staging"
+    ]
+   },
+   "reported_version": "1.1.02",
+   "rollback_version": ""
+  }
+ ],
+ "get_update_status": [
+  {
+   "case": "no_file",
+   "expected_status": "idle",
+   "expected_version": "",
+   "file_text": "{\"status\": \"idle\", \"version\": \"\", \"downloaded\": 0, \"total\": 0, \"message\": \"\", \"update_type\": \"\", \"logs\": [], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "input": null,
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "",
+    "rollback_version": "",
+    "status": "idle",
+    "total": 0,
+    "update_type": "",
+    "updated_at": 1700000000,
+    "version": ""
+   },
+   "status_name": "idle",
+   "version": ""
+  },
+  {
+   "case": "error_for_old_version_stale",
+   "expected_status": "success",
+   "expected_version": "1.0.04",
+   "file_text": "{\"status\": \"success\", \"version\": \"1.0.04\", \"downloaded\": 0, \"total\": 0, \"message\": \"更新已完成。\", \"update_type\": \"docker-image\", \"logs\": [], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "input": {
+    "downloaded": 0,
+    "logs": [
+     "Docker CLI not found in container."
+    ],
+    "message": "Docker CLI not found in container.",
+    "status": "error",
+    "total": 0,
+    "update_type": "docker-image",
+    "version": "1.0.04"
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "更新已完成。",
+    "rollback_version": "",
+    "status": "success",
+    "total": 0,
+    "update_type": "docker-image",
+    "updated_at": 1700000000,
+    "version": "1.0.04"
+   },
+   "status_name": "success",
+   "version": "1.0.04"
+  },
+  {
+   "case": "error_for_newer_version_kept",
+   "expected_status": "error",
+   "expected_version": "1.1.09",
+   "file_text": "{\"status\": \"error\", \"version\": \"1.1.09\", \"downloaded\": 0, \"total\": 0, \"message\": \"\\u955c\\u50cf\\u62c9\\u53d6\\u5931\\u8d25: timeout\", \"update_type\": \"docker-image\", \"logs\": [\"\\u955c\\u50cf\\u62c9\\u53d6\\u5931\\u8d25: timeout\"]}",
+   "input": {
+    "downloaded": 0,
+    "logs": [
+     "镜像拉取失败: timeout"
+    ],
+    "message": "镜像拉取失败: timeout",
+    "status": "error",
+    "total": 0,
+    "update_type": "docker-image",
+    "version": "1.1.09"
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [
+     "镜像拉取失败: timeout"
+    ],
+    "message": "镜像拉取失败: timeout",
+    "rollback_version": "",
+    "status": "error",
+    "total": 0,
+    "update_type": "docker-image",
+    "version": "1.1.09"
+   },
+   "status_name": "error",
+   "version": "1.1.09"
+  },
+  {
+   "case": "downloading_is_returned_verbatim",
+   "expected_status": "downloading",
+   "expected_version": "1.1.02",
+   "file_text": "{\"status\": \"downloading\", \"version\": \"1.1.02\", \"downloaded\": 10, \"total\": 20, \"message\": \"\\u6b63\\u5728\\u4e0b\\u8f7d\\u5e94\\u7528\\u5305...\", \"update_type\": \"app-package\", \"logs\": []}",
+   "input": {
+    "downloaded": 10,
+    "logs": [],
+    "message": "正在下载应用包...",
+    "status": "downloading",
+    "total": 20,
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "status": {
+    "can_rollback": false,
+    "downloaded": 10,
+    "logs": [],
+    "message": "正在下载应用包...",
+    "rollback_version": "",
+    "status": "downloading",
+    "total": 20,
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "status_name": "downloading",
+   "version": "1.1.02"
+  },
+  {
+   "case": "corrupt_file_falls_back_to_idle",
+   "expected_status": "idle",
+   "expected_version": "",
+   "file_text": "{\"status\": \"idle\", \"version\": \"\", \"downloaded\": 0, \"total\": 0, \"message\": \"\", \"update_type\": \"\", \"logs\": [], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "input": "__CORRUPT__",
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "",
+    "rollback_version": "",
+    "status": "idle",
+    "total": 0,
+    "update_type": "",
+    "updated_at": 1700000000,
+    "version": ""
+   },
+   "status_name": "idle",
+   "version": ""
+  }
+ ],
+ "mark_update_success_after_restart": [
+  {
+   "case": "app_package_success",
+   "effective": "1.1.02",
+   "file_text": "{\"status\": \"success\", \"version\": \"1.1.02\", \"downloaded\": 0, \"total\": 0, \"message\": \"更新已完成。\", \"update_type\": \"app-package\", \"logs\": [\"$ docker run --rm docker:cli sh -c '<helper script>'\"], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "runtime": "1.1.02",
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [
+     "$ docker run --rm docker:cli sh -c '<helper script>'"
+    ],
+    "message": "更新已完成。",
+    "rollback_version": "",
+    "status": "success",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   },
+   "target": "1.1.02",
+   "update_type": "app-package"
+  },
+  {
+   "case": "docker_image_success",
+   "effective": "1.2.00",
+   "file_text": "{\"status\": \"success\", \"version\": \"1.2.00\", \"downloaded\": 0, \"total\": 0, \"message\": \"更新已完成。\", \"update_type\": \"docker-image\", \"logs\": [\"$ docker run --rm docker:cli sh -c '<helper script>'\"], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "runtime": "1.1.01",
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [
+     "$ docker run --rm docker:cli sh -c '<helper script>'"
+    ],
+    "message": "更新已完成。",
+    "rollback_version": "",
+    "status": "success",
+    "total": 0,
+    "update_type": "docker-image",
+    "updated_at": 1700000000,
+    "version": "1.2.00"
+   },
+   "target": "1.2.00",
+   "update_type": "docker-image"
+  },
+  {
+   "case": "docker_image_rolled_back",
+   "effective": "1.1.01",
+   "file_text": "{\"status\": \"error\", \"version\": \"1.2.00\", \"downloaded\": 0, \"total\": 0, \"message\": \"完整镜像更新未生效，服务仍运行 1.1.01。容器已回滚到旧版本，详情见 data/updates/docker-update.log。\", \"update_type\": \"docker-image\", \"logs\": [\"$ docker run --rm docker:cli sh -c '<helper script>'\"], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "runtime": "1.1.01",
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [
+     "$ docker run --rm docker:cli sh -c '<helper script>'"
+    ],
+    "message": "完整镜像更新未生效，服务仍运行 1.1.01。容器已回滚到旧版本，详情见 data/updates/docker-update.log。",
+    "rollback_version": "",
+    "status": "error",
+    "total": 0,
+    "update_type": "docker-image",
+    "updated_at": 1700000000,
+    "version": "1.2.00"
+   },
+   "target": "1.2.00",
+   "update_type": "docker-image"
+  },
+  {
+   "case": "docker_image_unknown_version",
+   "effective": "unknown",
+   "file_text": "{\"status\": \"success\", \"version\": \"unknown\", \"downloaded\": 0, \"total\": 0, \"message\": \"更新已完成。\", \"update_type\": \"docker-image\", \"logs\": [\"$ docker run --rm docker:cli sh -c '<helper script>'\"], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "runtime": "unknown",
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [
+     "$ docker run --rm docker:cli sh -c '<helper script>'"
+    ],
+    "message": "更新已完成。",
+    "rollback_version": "",
+    "status": "success",
+    "total": 0,
+    "update_type": "docker-image",
+    "updated_at": 1700000000,
+    "version": "unknown"
+   },
+   "target": "1.2.00",
+   "update_type": "docker-image"
+  },
+  {
+   "case": "docker_image_stale_overlay",
+   "effective": "1.2.00",
+   "file_text": "{\"status\": \"success\", \"version\": \"1.2.00\", \"downloaded\": 0, \"total\": 0, \"message\": \"更新已完成。\", \"update_type\": \"docker-image\", \"logs\": [\"$ docker run --rm docker:cli sh -c '<helper script>'\"], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "runtime": "1.1.01",
+   "status": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [
+     "$ docker run --rm docker:cli sh -c '<helper script>'"
+    ],
+    "message": "更新已完成。",
+    "rollback_version": "",
+    "status": "success",
+    "total": 0,
+    "update_type": "docker-image",
+    "updated_at": 1700000000,
+    "version": "1.2.00"
+   },
+   "target": "1.2.00",
+   "update_type": "docker-image"
+  },
+  {
+   "case": "not_restarting_status_untouched",
+   "effective": null,
+   "file_text": "{\"status\": \"success\", \"version\": \"1.1.01\", \"message\": \"\\u66f4\\u65b0\\u5df2\\u5b8c\\u6210\\u3002\", \"update_type\": \"app-package\", \"logs\": []}",
+   "runtime": null,
+   "status": {
+    "logs": [],
+    "message": "更新已完成。",
+    "status": "success",
+    "update_type": "app-package",
+    "version": "1.1.01"
+   },
+   "target": null,
+   "update_type": null
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1",
+ "status_payload": [
+  {
+   "case": "idle",
+   "file_keys": [
+    "status",
+    "version",
+    "downloaded",
+    "total",
+    "message",
+    "update_type",
+    "logs",
+    "can_rollback",
+    "rollback_version",
+    "updated_at"
+   ],
+   "file_text": "{\"status\": \"idle\", \"version\": \"\", \"downloaded\": 0, \"total\": 0, \"message\": \"\", \"update_type\": \"\", \"logs\": [], \"can_rollback\": false, \"rollback_version\": \"\", \"updated_at\": 1700000000}",
+   "payload": {
+    "can_rollback": false,
+    "downloaded": 0,
+    "logs": [],
+    "message": "",
+    "rollback_version": "",
+    "status": "idle",
+    "total": 0,
+    "update_type": "",
+    "updated_at": 1700000000,
+    "version": ""
+   }
+  },
+  {
+   "case": "downloading_app_package",
+   "file_keys": [
+    "status",
+    "version",
+    "downloaded",
+    "total",
+    "message",
+    "update_type",
+    "logs",
+    "can_rollback",
+    "rollback_version",
+    "updated_at"
+   ],
+   "file_text": "{\"status\": \"downloading\", \"version\": \"1.1.02\", \"downloaded\": 1024, \"total\": 4096, \"message\": \"正在下载应用包...\", \"update_type\": \"app-package\", \"logs\": [], \"can_rollback\": true, \"rollback_version\": \"1.1.00\", \"updated_at\": 1700000000}",
+   "payload": {
+    "can_rollback": true,
+    "downloaded": 1024,
+    "logs": [],
+    "message": "正在下载应用包...",
+    "rollback_version": "1.1.00",
+    "status": "downloading",
+    "total": 4096,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "case": "restarting_keeps_logs",
+   "file_keys": [
+    "status",
+    "version",
+    "downloaded",
+    "total",
+    "message",
+    "update_type",
+    "logs",
+    "can_rollback",
+    "rollback_version",
+    "updated_at"
+   ],
+   "file_text": "{\"status\": \"restarting\", \"version\": \"1.1.02\", \"downloaded\": 0, \"total\": 0, \"message\": \"更新成功，正在重启服务...\", \"update_type\": \"app-package\", \"logs\": [\"$ docker run -e AUTH_PASS=***\"], \"can_rollback\": true, \"rollback_version\": \"1.1.00\", \"updated_at\": 1700000000}",
+   "payload": {
+    "can_rollback": true,
+    "downloaded": 0,
+    "logs": [
+     "$ docker run -e AUTH_PASS=***"
+    ],
+    "message": "更新成功，正在重启服务...",
+    "rollback_version": "1.1.00",
+    "status": "restarting",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": "1.1.02"
+   }
+  },
+  {
+   "case": "idle_wipes_logs",
+   "file_keys": [
+    "status",
+    "version",
+    "downloaded",
+    "total",
+    "message",
+    "update_type",
+    "logs",
+    "can_rollback",
+    "rollback_version",
+    "updated_at"
+   ],
+   "file_text": "{\"status\": \"idle\", \"version\": \"\", \"downloaded\": 0, \"total\": 0, \"message\": \"\", \"update_type\": \"app-package\", \"logs\": [], \"can_rollback\": true, \"rollback_version\": \"1.1.00\", \"updated_at\": 1700000000}",
+   "payload": {
+    "can_rollback": true,
+    "downloaded": 0,
+    "logs": [],
+    "message": "",
+    "rollback_version": "1.1.00",
+    "status": "idle",
+    "total": 0,
+    "update_type": "app-package",
+    "updated_at": 1700000000,
+    "version": ""
+   }
+  }
+ ]
+}

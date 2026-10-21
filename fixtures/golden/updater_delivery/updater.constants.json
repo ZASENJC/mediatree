@@ -1,0 +1,161 @@
+{
+ "constants": {
+  "BASE_API_VERSION": 1,
+  "DATA_DIR_pinned_for_golden": "/app/data",
+  "DOCKERHUB_LATEST_TAG_API": "https://hub.docker.com/v2/repositories/zasenjc/mediatree/tags/latest",
+  "DOCKERHUB_TAGS_API": "https://hub.docker.com/v2/repositories/zasenjc/mediatree/tags/?page_size=20",
+  "DOCKER_REGISTRY_API": "https://registry-1.docker.io/v2/zasenjc/mediatree",
+  "DOCKER_REGISTRY_TOKEN_API": "https://auth.docker.io/token",
+  "DOCKER_REPOSITORY": "zasenjc/mediatree",
+  "GITHUB_API": "https://api.github.com/repos/ZASENJC/mediatree/releases",
+  "GITHUB_REPO": "ZASENJC/mediatree",
+  "HELPER_LOG_MOUNT_TARGET": "/out",
+  "MEDIATREE_BASE_DIR_default": "/opt/mediatree/base",
+  "_APP_PACKAGE_DIR_RE": "^v?\\d+(?:\\.\\d+){1,3}(?:[-_][A-Za-z0-9][A-Za-z0-9._-]*)?$",
+  "_CONTAINER_SETTLE_SECONDS": 15,
+  "_DOCKER_MANIFEST_ACCEPT": "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json",
+  "_DOCKER_VERSION_LABELS": [
+   "org.opencontainers.image.version",
+   "org.label-schema.version",
+   "mediatree.version"
+  ],
+  "_FORBIDDEN_CHARS": [
+   "\n",
+   "\r",
+   "$",
+   "&",
+   ";",
+   "\\",
+   "`",
+   "|"
+  ],
+  "_PREV_CONTAINER_SUFFIX": "_mediatree_prev",
+  "_SENSITIVE_ENV_MARKERS": [
+   "PASS",
+   "PASSWORD",
+   "TOKEN",
+   "SECRET",
+   "API_KEY",
+   "ACCESS_KEY",
+   "PRIVATE_KEY",
+   "AUTH"
+  ]
+ },
+ "forbidden_version_chars": [
+  {
+   "forbidden": true,
+   "version": "1.2.0;x"
+  },
+  {
+   "forbidden": true,
+   "version": "1.2.0&x"
+  },
+  {
+   "forbidden": true,
+   "version": "1.2.0|x"
+  },
+  {
+   "forbidden": true,
+   "version": "1.2.0$x"
+  },
+  {
+   "forbidden": true,
+   "version": "1.2.0`x"
+  },
+  {
+   "forbidden": true,
+   "version": "1.2.0\\x"
+  },
+  {
+   "forbidden": true,
+   "version": "1.2.0\nx"
+  },
+  {
+   "forbidden": true,
+   "version": "1.2.0\rx"
+  },
+  {
+   "forbidden": false,
+   "version": "1.2.03"
+  },
+  {
+   "forbidden": false,
+   "version": "v1.2.03"
+  },
+  {
+   "forbidden": false,
+   "version": "1.2.03-beta.1"
+  },
+  {
+   "forbidden": false,
+   "version": "1.2.03_test"
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1",
+ "sensitive_key_matrix": [
+  {
+   "key": "AUTH_PASS",
+   "sensitive": true
+  },
+  {
+   "key": "auth_pass",
+   "sensitive": true
+  },
+  {
+   "key": "TMDB_ACCESS_TOKEN",
+   "sensitive": true
+  },
+  {
+   "key": "TMDB_API_KEY",
+   "sensitive": true
+  },
+  {
+   "key": "MEDIATREE_MEDIA_TOKEN_SECRET",
+   "sensitive": true
+  },
+  {
+   "key": "AWS_SECRET_ACCESS_KEY",
+   "sensitive": true
+  },
+  {
+   "key": "AWS_ACCESS_KEY_ID",
+   "sensitive": true
+  },
+  {
+   "key": "PRIVATE_KEY_PATH",
+   "sensitive": true
+  },
+  {
+   "key": "AUTH_USER",
+   "sensitive": true
+  },
+  {
+   "key": "PUID",
+   "sensitive": false
+  },
+  {
+   "key": "PGID",
+   "sensitive": false
+  },
+  {
+   "key": "PORT",
+   "sensitive": false
+  },
+  {
+   "key": "MEDIA_ROOT",
+   "sensitive": false
+  },
+  {
+   "key": "COMPOSE_FILE",
+   "sensitive": false
+  },
+  {
+   "key": "update_check_enabled",
+   "sensitive": false
+  },
+  {
+   "key": "",
+   "sensitive": false
+  }
+ ]
+}

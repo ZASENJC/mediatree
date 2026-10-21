@@ -1,0 +1,133 @@
+{
+ "cases": [
+  {
+   "base": "1.1.01",
+   "case": "base_equal",
+   "runtime": "1.1.01",
+   "source": "base",
+   "state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "base": "1.1.01",
+   "case": "overlay_newer",
+   "runtime": "1.1.02",
+   "source": "app-package",
+   "state": {
+    "base_version": "1.1.01",
+    "current_source": "app-package",
+    "current_version": "1.1.02",
+    "effective_version": "1.1.02",
+    "overlay_active": true,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.02",
+    "status_note": "当前已更新到 1.1.02。镜像内置版本为 1.1.01。"
+   }
+  },
+  {
+   "base": "1.1.02",
+   "case": "overlay_outdated",
+   "runtime": "1.1.01",
+   "source": "app-package",
+   "state": {
+    "base_version": "1.1.02",
+    "current_source": "app-package",
+    "current_version": "1.1.02",
+    "effective_version": "1.1.02",
+    "overlay_active": true,
+    "overlay_is_outdated": true,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.02。运行中的应用包仍是 1.1.01，镜像内置版本是 1.1.02。"
+   }
+  },
+  {
+   "base": "1.0.04",
+   "case": "image_newer_than_overlay",
+   "runtime": "1.0.03",
+   "source": "app-package",
+   "state": {
+    "base_version": "1.0.04",
+    "current_source": "app-package",
+    "current_version": "1.0.04",
+    "effective_version": "1.0.04",
+    "overlay_active": true,
+    "overlay_is_outdated": true,
+    "runtime_version": "1.0.03",
+    "status_note": "当前已更新到 1.0.04。运行中的应用包仍是 1.0.03，镜像内置版本是 1.0.04。"
+   }
+  },
+  {
+   "base": "1.1.01",
+   "case": "docker_image_source",
+   "runtime": "1.1.01",
+   "source": "docker-image",
+   "state": {
+    "base_version": "1.1.01",
+    "current_source": "docker-image",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "base": "unknown",
+   "case": "unknown_base",
+   "runtime": "1.1.01",
+   "source": "base",
+   "state": {
+    "base_version": "unknown",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "1.1.01",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "base": "1.1.01",
+   "case": "unknown_runtime",
+   "runtime": "unknown",
+   "source": "base",
+   "state": {
+    "base_version": "1.1.01",
+    "current_source": "base",
+    "current_version": "1.1.01",
+    "effective_version": "1.1.01",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "unknown",
+    "status_note": "当前已更新到 1.1.01。"
+   }
+  },
+  {
+   "base": "unknown",
+   "case": "both_unknown",
+   "runtime": "unknown",
+   "source": "base",
+   "state": {
+    "base_version": "unknown",
+    "current_source": "base",
+    "current_version": "unknown",
+    "effective_version": "unknown",
+    "overlay_active": false,
+    "overlay_is_outdated": false,
+    "runtime_version": "unknown",
+    "status_note": ""
+   }
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1"
+}

@@ -1,0 +1,954 @@
+{
+ "invariants": {
+  "compose_file_carries_real_values": true,
+  "executed_script_carries_real_values": true,
+  "helper_command_is_replaced_by_a_placeholder": true,
+  "log_surfaces_never_carry_real_values": true
+ },
+ "results": [
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true
+   ],
+   "scenario": "S01_bind_only_minimal",
+   "script_contains_raw_secret": [
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false
+   ],
+   "secret_count": 2,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S02_named_data_volume",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data -v mediatree_cache:/app/cache:z -v /host/movies:/media/movies:ro -v /host/anime:/media/anime:ro,z -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S03_mixed_named_and_bind",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S04_anonymous_volume_skipped",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/data:/app/data -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1026:100 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S05_puid_pgid_user",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --group-add render --security-opt no-new-privileges:true --security-opt apparmor=docker-default --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S06_hardening",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --device /dev/nvidia0:/dev/nvidia0:rw --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S07_devices",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --add-host proxy.local:10.0.0.7 --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S08_extra_hosts",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-driver journald --log-opt tag=mediatree --log-opt max-size=5m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S09_log_config_journald",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m --log-opt max-file=3 -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S10_log_config_jsonfile_options",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/data:/app/data -e 'AUTH_PASS=***' -e COMPOSE_PROJECT_NAME=mediatree --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false
+   ],
+   "log_line_placeholder_present": [
+    true
+   ],
+   "scenario": "S11_compose_managed_compose_file",
+   "script_contains_raw_secret": [
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false
+   ],
+   "secret_count": 1,
+   "secret_keys": [
+    "AUTH_PASS"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --network host --privileged --cap-add SYS_ADMIN --cap-add NET_ADMIN --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S12_plain_run_flags",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart always -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S13_restart_policy_only",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -p 127.0.0.1:27581:80 -p 9000:9000 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S14_ports_multi_binding",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p ::1:27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S15_ipv6_host_ip",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add 44 --group-add 109 --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S16_group_add_numeric",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' -e PUID=1000 -e PGID=1000 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S17_secrets_with_specials",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v '/host/My \"Movies\":/media/movies:ro' -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host 'weird\"host:1.2.3.4' --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S18_quotes_in_mount_and_hosts",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S19_unnamed_container",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S20_stop_timeout_zero_and_empty_logconfig",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "compose_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "helper_log_line": "docker run --rm docker:cli sh -c '<helper script>'",
+   "helper_log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line": "docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data -e 'AUTH_USER=***' -e 'AUTH_PASS=***' -e 'TMDB_ACCESS_TOKEN=***' --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03",
+   "log_line_contains_raw_secret": [
+    false,
+    false,
+    false
+   ],
+   "log_line_placeholder_present": [
+    true,
+    true,
+    true
+   ],
+   "scenario": "S21_mount_without_destination",
+   "script_contains_raw_secret": [
+    true,
+    true,
+    true
+   ],
+   "script_contains_redaction_placeholder": [
+    false,
+    false,
+    false
+   ],
+   "secret_count": 3,
+   "secret_keys": [
+    "AUTH_USER",
+    "AUTH_PASS",
+    "TMDB_ACCESS_TOKEN"
+   ],
+   "trimmed_logs_contain_raw_secret": [
+    false,
+    false,
+    false
+   ]
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1",
+ "violations": []
+}

@@ -1,0 +1,51 @@
+{
+ "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+ "counts": {
+  "compose_documents": 21,
+  "docker_scenarios": 21,
+  "entrypoint_cases": 11,
+  "leak_scan_scenarios": 21,
+  "run_commands": 21,
+  "run_scripts": 21,
+  "shell_scenarios": 6
+ },
+ "generator": "tools/golden/updater_delivery.py",
+ "outputs": {
+  "app_package.fs_flow.json": "d6a9d4694cf4eb5a01253744ffd470d8d7ea7975aca29023526cc727a44c6583",
+  "docker.compose_yaml.json": "8a274ffbeba89489aae5cfd17a42acbfaabac8cc9161c2b38d7c19b89c1ee1de",
+  "docker.helper.json": "253e7e9842382a6cd75b7e31c2115f61079c87d1cd1c47be6a1c3710ebe04ffa",
+  "docker.inspect.json": "a32b281124dd8a9eac314d8a9cba91fd49f3f5ebfaef02af1f57e7248c27c539",
+  "docker.leak_scan.json": "2fcb375a1b990e7e7806f4ecc93f0f62279ea24b81ed88302ab2afefee993945",
+  "docker.run_cmd.json": "8e567d7d980252785d7e42fa8c1bf195f35d29f38d26e3f43b3680ebcb37f51b",
+  "docker.run_script.json": "37aff39b7fcdc50aead6602d540966a30e9bb3ba0ed7b4719a0d29bb271b4980",
+  "docker.shell_behaviour.json": "dc8f6761f11046d7283ee00de73b6bddd5a3d14fc3e9667b1f2ddc5fa6f7e2ca",
+  "entrypoint.selection.json": "2296710b912bcf2742a52c7a5ccad6692ce68b9e7463de1c69a2e42bb9735d3e",
+  "updater.available_versions.json": "4a6b29d5a1548bcac8f7bb87edc585303a75d57b9ff7a7faed11d6fb4698087a",
+  "updater.constants.json": "d0c9bbbd284af11e66e06a8f1df90c2f7695e17195264d2fd6ea84baf64177f6",
+  "updater.redaction.json": "b19f57507a2396712325c7b6917cd7337c301bd5a1dce53eb767e4be755302ad",
+  "updater.release_entry.json": "da791c7015a1972c7e2cf81cd0d4722bbe5800c14746e8b6ab5d42de082effb8",
+  "updater.status_contract.json": "b9b8e11e8bf39d3dae3004c0200e3189eb9e6c8fa50c0b43e30da0002775220c",
+  "updater.version_cmp.json": "db2fcc3caffd8096d66a32983d5571a82411db044d6df72e760adb0617fa6354",
+  "updater.version_state.json": "a9e7a1a81040715c2eb23001ada25f2ff82ba734af85a9a23306cac2df4a8938",
+  "validation.test_mapping.json": "dd0e3bfe9598fb46bb5ace845afb6d6a4bea6dff19f2574ea83bbc9883b25191"
+ },
+ "pinned": {
+  "data_dir": "/app/data",
+  "now": 1700000000
+ },
+ "python_isolated": true,
+ "python_version": "Python 3.11.15",
+ "schema": "mediatree.golden.updater_delivery/1",
+ "source_sha256": {
+  "backend/app/routers/update.py": "679b7bea8dab6149c0fdd3579385ca0682c6f7e39fa07c8be9c16569ae5de3ef",
+  "backend/app/updater.py": "775851fb4e8b918076bed8b390c72a0a60990a55f35753c4029ac5fc81a811f4",
+  "backend/tests/test_docker_update_safety.py": "5c140c9ed16ffa0ddfef8783c65df39431b4d2bf8fbc756d729fdf7a6c9ea01c",
+  "docker/entrypoint.sh": "fba2ffab728291801f43e57dd15fe8ee19e0922fc71c93ec44c2cd669b425063",
+  "scripts/build-app-package.sh": "edb12a18cb83c1be9f51dce09bc7c18821e3b099bdba34d3c5b773caba80a01c",
+  "scripts/push-docker-release.sh": "567bb4eaf7f2dd59c112a766ed3ed58733a29ba868b2214182dfc4f5c707a421"
+ },
+ "strict_shell": "/bin/dash",
+ "task_card": "B9",
+ "topic": "updater_delivery",
+ "tz": "UTC"
+}

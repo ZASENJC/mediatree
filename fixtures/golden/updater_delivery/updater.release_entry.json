@@ -1,0 +1,395 @@
+{
+ "cases": [
+  {
+   "assets": [
+    {
+     "browser_download_url": "https://example.invalid/a.tar.gz",
+     "name": "mediatree-app-1.1.02.tar.gz",
+     "size": 4096
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.manifest.json",
+     "name": "mediatree-app-1.1.02.manifest.json"
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.sha256",
+     "name": "mediatree-app-1.1.02.sha256"
+    }
+   ],
+   "case": "app_package",
+   "entry": {
+    "archive_url": "https://example.invalid/a.tar.gz",
+    "base_api": 1,
+    "body": "notes",
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "manifest": {
+     "base_api": 1,
+     "reason": "应用包级更新；不需要完整 Docker 镜像更新。",
+     "requires_image_update": false,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "size": 4096,
+     "version": "1.1.02"
+    },
+    "manifest_url": "https://example.invalid/a.manifest.json",
+    "name": "v1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "应用包级更新；不需要完整 Docker 镜像更新。",
+    "requires_image_update": false,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sha256_url": "https://example.invalid/a.sha256",
+    "size": 4096,
+    "source": "github-release",
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "fetch_error": "",
+   "manifest": {
+    "base_api": 1,
+    "reason": "应用包级更新；不需要完整 Docker 镜像更新。",
+    "requires_image_update": false,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "size": 4096,
+    "version": "1.1.02"
+   },
+   "note": ""
+  },
+  {
+   "assets": [
+    {
+     "browser_download_url": "https://example.invalid/a.tar.gz",
+     "name": "mediatree-app-1.1.02.tar.gz",
+     "size": 4096
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.manifest.json",
+     "name": "mediatree-app-1.1.02.manifest.json"
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.sha256",
+     "name": "mediatree-app-1.1.02.sha256"
+    }
+   ],
+   "case": "requires_image",
+   "entry": {
+    "archive_url": "https://example.invalid/a.tar.gz",
+    "base_api": 1,
+    "body": "notes",
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "manifest": {
+     "base_api": 1,
+     "reason": "本版本需要完整 Docker 镜像更新。",
+     "requires_image_update": true,
+     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "size": 4096,
+     "version": "1.1.02"
+    },
+    "manifest_url": "https://example.invalid/a.manifest.json",
+    "name": "v1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "本版本需要完整 Docker 镜像更新。",
+    "requires_image_update": true,
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sha256_url": "https://example.invalid/a.sha256",
+    "size": 4096,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   },
+   "fetch_error": "",
+   "manifest": {
+    "base_api": 1,
+    "reason": "本版本需要完整 Docker 镜像更新。",
+    "requires_image_update": true,
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "size": 4096,
+    "version": "1.1.02"
+   },
+   "note": ""
+  },
+  {
+   "assets": [
+    {
+     "browser_download_url": "https://example.invalid/a.tar.gz",
+     "name": "mediatree-app-1.1.02.tar.gz",
+     "size": 4096
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.manifest.json",
+     "name": "mediatree-app-1.1.02.manifest.json"
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.sha256",
+     "name": "mediatree-app-1.1.02.sha256"
+    }
+   ],
+   "case": "base_api_too_high",
+   "entry": {
+    "archive_url": "https://example.invalid/a.tar.gz",
+    "base_api": 2,
+    "body": "notes",
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "manifest": {
+     "base_api": 2,
+     "requires_image_update": false,
+     "version": "1.1.02"
+    },
+    "manifest_url": "https://example.invalid/a.manifest.json",
+    "name": "v1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "该应用包需要更新的基础镜像版本，请使用完整镜像更新。",
+    "requires_image_update": true,
+    "sha256": "",
+    "sha256_url": "https://example.invalid/a.sha256",
+    "size": 4096,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   },
+   "fetch_error": "",
+   "manifest": {
+    "base_api": 2,
+    "requires_image_update": false,
+    "version": "1.1.02"
+   },
+   "note": "reason is overwritten by the base_api gate"
+  },
+  {
+   "assets": [
+    {
+     "browser_download_url": "https://example.invalid/a.manifest.json",
+     "name": "mediatree-app-1.1.02.manifest.json"
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.sha256",
+     "name": "mediatree-app-1.1.02.sha256"
+    }
+   ],
+   "case": "no_archive_asset",
+   "entry": {
+    "archive_url": "",
+    "base_api": 1,
+    "body": "notes",
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "manifest": {
+     "base_api": 1,
+     "requires_image_update": false,
+     "version": "1.1.02"
+    },
+    "manifest_url": "https://example.invalid/a.manifest.json",
+    "name": "v1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "release 中缺少应用包 tar.gz，请使用完整镜像更新。",
+    "requires_image_update": true,
+    "sha256": "",
+    "sha256_url": "https://example.invalid/a.sha256",
+    "size": 0,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   },
+   "fetch_error": "",
+   "manifest": {
+    "base_api": 1,
+    "requires_image_update": false,
+    "version": "1.1.02"
+   },
+   "note": ""
+  },
+  {
+   "assets": [
+    {
+     "browser_download_url": "https://example.invalid/a.tar.gz",
+     "name": "mediatree-app-1.1.02.tar.gz",
+     "size": 4096
+    }
+   ],
+   "case": "no_manifest_asset",
+   "entry": {
+    "archive_url": "https://example.invalid/a.tar.gz",
+    "base_api": 1,
+    "body": "notes",
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "manifest": {},
+    "manifest_url": "",
+    "name": "v1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "此版本没有应用包产物，请使用完整镜像更新。",
+    "requires_image_update": true,
+    "sha256": "",
+    "sha256_url": "",
+    "size": 4096,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   },
+   "fetch_error": "",
+   "manifest": {},
+   "note": "manifest missing -> requires_image_update True with 此版本没有应用包产物"
+  },
+  {
+   "assets": [
+    {
+     "browser_download_url": "https://example.invalid/a.tar.gz",
+     "name": "mediatree-app-1.1.02.tar.gz",
+     "size": 4096
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.manifest.json",
+     "name": "mediatree-app-1.1.02.manifest.json"
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.sha256",
+     "name": "mediatree-app-1.1.02.sha256"
+    }
+   ],
+   "case": "manifest_fetch_error",
+   "entry": {
+    "archive_url": "https://example.invalid/a.tar.gz",
+    "base_api": 1,
+    "body": "notes",
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "manifest": {},
+    "manifest_url": "https://example.invalid/a.manifest.json",
+    "name": "v1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "应用包 manifest 读取失败: 404 Client Error",
+    "requires_image_update": true,
+    "sha256": "",
+    "sha256_url": "https://example.invalid/a.sha256",
+    "size": 4096,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   },
+   "fetch_error": "404 Client Error",
+   "manifest": {},
+   "note": ""
+  },
+  {
+   "assets": [
+    {
+     "browser_download_url": "https://example.invalid/a.tar.gz",
+     "name": "mediatree-app-1.1.02.tar.gz",
+     "size": 4096
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.manifest.json",
+     "name": "mediatree-app-1.1.02.manifest.json"
+    },
+    {
+     "browser_download_url": "https://example.invalid/a.sha256",
+     "name": "mediatree-app-1.1.02.sha256"
+    }
+   ],
+   "case": "manifest_without_reason",
+   "entry": {
+    "archive_url": "https://example.invalid/a.tar.gz",
+    "base_api": 1,
+    "body": "notes",
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "manifest": {
+     "base_api": 1,
+     "requires_image_update": false,
+     "version": "1.1.02"
+    },
+    "manifest_url": "https://example.invalid/a.manifest.json",
+    "name": "v1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "",
+    "requires_image_update": false,
+    "sha256": "",
+    "sha256_url": "https://example.invalid/a.sha256",
+    "size": 4096,
+    "source": "github-release",
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "fetch_error": "",
+   "manifest": {
+    "base_api": 1,
+    "requires_image_update": false,
+    "version": "1.1.02"
+   },
+   "note": "empty reason string"
+  }
+ ],
+ "public_release_entry": [
+  {
+   "input": {
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "",
+    "required_image_version": "",
+    "requires_image_update": false,
+    "size": 1024,
+    "source": "github-release",
+    "update_type": "app-package",
+    "version": "1.1.02"
+   },
+   "output": {
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "",
+    "required_image_version": "",
+    "requires_image_update": false,
+    "size": 1024,
+    "source": "github-release",
+    "update_type": "app-package",
+    "version": "1.1.02"
+   }
+  },
+  {
+   "input": {
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "本版本需要完整 Docker 镜像更新。",
+    "required_image_version": "",
+    "requires_image_update": true,
+    "size": 1024,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   },
+   "output": {
+    "display_version": "v1.1.02",
+    "html_url": "https://example.invalid/release/1.1.02",
+    "published_at": "2026-06-08T00:00:00Z",
+    "reason": "本版本需要完整 Docker 镜像更新。",
+    "required_image_version": "",
+    "requires_image_update": true,
+    "size": 1024,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   }
+  },
+  {
+   "input": {
+    "version": "1.1.02"
+   },
+   "output": {
+    "display_version": "",
+    "html_url": "",
+    "published_at": "",
+    "reason": "",
+    "required_image_version": "",
+    "requires_image_update": false,
+    "size": 0,
+    "source": "github-release",
+    "update_type": "docker-image-required",
+    "version": "1.1.02"
+   }
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1"
+}
