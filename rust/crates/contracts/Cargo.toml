@@ -1,0 +1,16 @@
+[package]
+name = "contracts"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+# C2 owns this crate. This skeleton only exists so `rust/Cargo.toml` can list it
+# as a workspace member before C2's code lands - without it the whole workspace
+# fails to resolve ("failed to load manifest for workspace member"), which would
+# block every other card.
+#
+# C2 replaces this file and fills in src/lib.rs. Keep `#![forbid(unsafe_code)]`
+# in the crate root once it exists (06-collaboration.md red line 6).
+
+[dependencies]

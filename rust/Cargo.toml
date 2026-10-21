@@ -34,7 +34,7 @@ members = [
   # --- W0: the workspace skeleton itself (C1) ------------------------------
   "xtask",
   # --- added by later cards, in card order --------------------------------
-  # "crates/contracts",       # C2  DTO, ModuleManifest, events, error envelope
+  "crates/contracts",         # C2  DTO, ModuleManifest, events, error envelope
   # "crates/storage-api",     # D2  storaged command definitions
   # "crates/sdk",             # C3  Module trait, in-process / UDS runners
   # "crates/mt-ipc",          # C7  UDS client + server, X-MT-* headers
