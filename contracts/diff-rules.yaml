@@ -1343,6 +1343,24 @@ diff_rules:
 # --------------------------------------------------------------------------- #
 # Database export comparison
 # --------------------------------------------------------------------------- #
+  - id: R-070
+    diff: DIFF-070
+    registry_status: pending
+    harness: not_applicable
+    enforcement: refuse-pass
+    scope: {kind: global, area: javdatabase}
+    verify: "javdb_score/javdb_likes 选择器与真实页面不符（20 份录制页 0 次命中），修则改变用户可见评分"
+    reason: "待批准：修复会改变用户可见数据（评分/模糊搜索命中）。批准前按 Python 现状实现（恒 None / 恒定失败）。"
+
+  - id: R-071
+    diff: DIFF-071
+    registry_status: pending
+    harness: not_applicable
+    enforcement: refuse-pass
+    scope: {kind: global, area: javdatabase}
+    verify: "模糊链卡片正则只认相对 /movies/，93 个真实卡片块中 0 相对 / 64 绝对 → 恒不可用"
+    reason: "待批准：修复会改变用户可见数据（评分/模糊搜索命中）。批准前按 Python 现状实现（恒 None / 恒定失败）。"
+
 db_export:
   source: "两侧数据库副本的 SQLite 导出"
   order: "按对齐键排序后逐行比较，行内逐列比较"

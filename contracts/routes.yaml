@@ -136,7 +136,7 @@ routes:
       body_fields: []
     responses:
       200: "{media_root, status, done, total, success, failed, skipped, active_concurrency, trigger, per_library_concurrency, global_concurrency} or {roots: {<media_root>: {...}}} or {media_root, status: 'not_found', done: 0, total: 0}"
-    diffs: []
+    diffs: [DIFF-065]
     notes: Currently reads the in-process _scan_progress dict; Rust aggregates runtime.db tasks (03-contracts.md section 6).
   - id: scan.log
     method: GET
@@ -238,7 +238,7 @@ routes:
       body_fields: []
     responses:
       200: "[{media_root, scraper, tmdb_key, password_hash, enabled}]"
-    diffs: []
+    diffs: [DIFF-064]
     notes: "Array at the top level, not an envelope."
   - id: catalog.library_settings.save
     method: POST
@@ -257,7 +257,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'media_root required'}"
-    diffs: [DIFF-014]
+    diffs: [DIFF-014, DIFF-062]
     notes: "scraper='none' also cancels the running scrape and clears scraped data (event library.settings_changed in Rust)."
   - id: catalog.folders
     method: GET
@@ -323,7 +323,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: []
+    diffs: [DIFF-061]
     notes: "Empty q returns {movies: [], total: 0} without touching the DB. field='staff' searches actress/cast/crew."
   - id: catalog.movies
     method: GET
@@ -391,7 +391,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: []
+    diffs: [DIFF-061]
     notes: "sort='random' maps to ORDER BY RANDOM() (database.py:336); compare as a set (DIFF-012)."
   - id: catalog.favorites
     method: GET
@@ -429,7 +429,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: []
+    diffs: [DIFF-061]
     notes: "Thin wrapper over get_movies(tag='favorite')."
   - id: catalog.detail
     method: GET
@@ -449,7 +449,7 @@ routes:
     responses:
       200: Movie
       404: "{detail: 'Movie not found'}"
-    diffs: []
+    diffs: [DIFF-061]
     notes: "Movie row as returned by get_movie_detail (SELECT *)."
   - id: user_state.progress.get
     method: GET
@@ -487,7 +487,7 @@ routes:
       body_fields: [position, duration, stopped, snapshot]
     responses:
       200: "{ok: true, played: bool, position: float, duration: float, progress_percent: float}; for content_role='special' the zeros-and-ignored variant {ok: true, ignored: true, played: false, position: 0, duration: float, progress_percent: 0} (database.py:1322-1338)"
-    diffs: []
+    diffs: [DIFF-052]
     notes: Watched threshold 0.9; continue-watching min 60s. snapshot=true schedules generate_continue_snapshot via BackgroundTasks (event playback.progress_saved in Rust).
   - id: host.config.get
     method: GET
@@ -1059,7 +1059,7 @@ routes:
       body_fields: [name, movie_ids]
     responses:
       200: "{id, name, movie_ids}"
-    diffs: []
+    diffs: [DIFF-051]
     notes: Echoes the request dict with the new id; movie_ids serialized with json.dumps default separators.
   - id: catalog.categories.update
     method: PUT
@@ -1078,7 +1078,7 @@ routes:
       body_fields: [name, movie_ids]
     responses:
       200: "{id, name, movie_ids}"
-    diffs: []
+    diffs: [DIFF-051]
     notes: cat_id overrides any id inside the body.
   - id: catalog.categories.delete
     method: DELETE
@@ -1638,7 +1638,7 @@ routes:
     responses:
       200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully'}"
       400: "{detail: 'Backup file path required' | 'Invalid backup file type: <suffix>' | 'Backup file not found' | 'Backup file path is outside data directory' | 'Invalid backup archive path' | 'Unsupported backup member type' | 'Invalid backup file'}"
-    diffs: [DIFF-007]
+    diffs: [DIFF-007, DIFF-066]
     notes: No frontend caller (Settings restores via the upload route). Restore must pause writers and clear -wal/-shm (DIFF-007).
   - id: backup.restore_upload
     method: POST
@@ -1657,7 +1657,7 @@ routes:
     responses:
       200: "{ok: true, message: 'Backup restored successfully'}"
       400: "{detail: 'No file uploaded' | 'Invalid file type, expected .db or .tar.gz'}"
-    diffs: [DIFF-007]
+    diffs: [DIFF-007, DIFF-066]
     notes: "Called by a direct fetch() in Settings.tsx:1015 (no endpoints.ts method, hence empty frontend_callers). Same DIFF-007 requirements."
   - id: playback.stream
     method: GET
@@ -2218,7 +2218,7 @@ routes:
     responses:
       200: "{ok: true}"
       404: "{detail: 'Not Found'}"
-    diffs: []
+    diffs: [DIFF-054]
     notes: "matchit cannot register {name} and {*name} on the same segment (verified locally: 'Invalid route ... Insertion failed due to conflict with previously registered route'), so the DELETE route must be the catch-all. Python's {name} never matches a '/', so the handler MUST reject names containing '/' (return 404); otherwise DELETE /api/subtitle-fonts/a/b would silently delete font 'b'. Returning 405 for a bare /api/subtitle-fonts DELETE also needs an explicit decision because axum answers 405 while Python answers 405 with Allow: GET, HEAD."
   - id: subtitles.fonts.serve.head
     method: HEAD
@@ -2325,7 +2325,7 @@ routes:
       200: "{ok: true, message: '已安装应用包 <ver>，服务正在重启...', version, update_type: 'app-package'}"
       400: "{detail: 'version required'}"
       500: "{detail: <error from perform_update>}"
-    diffs: []
+    diffs: [DIFF-053]
     notes: "mode in {auto, app-package, docker-image}; unsupported mode comes back as ok=false from perform_update, which the route turns into 500. Timeout 0: the download can take minutes."
   - id: updater.status
     method: GET
@@ -2343,7 +2343,7 @@ routes:
       body_fields: []
     responses:
       200: "{status, version, downloaded, total, message, update_type, logs, can_rollback, rollback_version, updated_at}"
-    diffs: []
+    diffs: [DIFF-057]
     notes: "Reads data/updates/status.json; an 'error' record for an already-installed version is rewritten to success on read."
   - id: updater.rollback
     method: POST
