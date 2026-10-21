@@ -7,10 +7,25 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[2]
 FRONTEND = ROOT / "frontend"
 
+# F1 (npm workspaces, docs/rust-refactor/07-workstreams.md) moved pages out of
+# frontend/src/ into frontend/features/. Resolve both layouts so this test keeps
+# checking the branding assertion instead of failing on a directory move.
+LOGIN_PAGE_CANDIDATES = (
+    FRONTEND / "features" / "login" / "Login.tsx",
+    FRONTEND / "src" / "pages" / "login" / "Login.tsx",
+)
+
+
+def login_page_path() -> Path:
+    for candidate in LOGIN_PAGE_CANDIDATES:
+        if candidate.is_file():
+            return candidate
+    return LOGIN_PAGE_CANDIDATES[-1]
+
 
 class FrontendBrandAssetsTest(unittest.TestCase):
     def test_login_and_site_logos_are_distinct_local_assets(self):
-        login = (FRONTEND / "src" / "pages" / "login" / "Login.tsx").read_text(encoding="utf-8")
+        login = login_page_path().read_text(encoding="utf-8")
         html = (FRONTEND / "index.html").read_text(encoding="utf-8")
 
         self.assertIn('src="/login-logo.png"', login)
