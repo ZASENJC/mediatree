@@ -133,6 +133,18 @@ contract-harness run \
 3. 转码指标必须**分进程归因**：10 路转码的 783 线程里有 770 个是 ffmpeg 的，主进程只有 13 线程 / 75 MB。不分归因会把 ffmpeg 的成本算到实现头上。
 4. 基线数字见 [lanes/_gates/baseline.md](lanes/_gates/baseline.md)（A8 产出，含环境、方法、未完成项与复现命令）。
 
+## 5.2 Rust 工具链要求（**验证者必读**）
+
+`rust/` 的完整测试**必须用 rustup 的 cargo**：
+
+```bash
+PATH="$HOME/.cargo/bin:$PATH" cargo test --workspace
+```
+
+本机 `PATH` 上的 Homebrew cargo 没有 wasm sysroot，会以 `E0463: can't find crate for 'core'` 失败在 `plugin-runner` 与两个 Wasm 插件 crate 上——**这是工具链问题，不是实现缺陷**。用错 cargo 会让验证者把一批无关失败记到实现账上。
+
+`cargo deny check` 不带参数时还会跑 `advisories`，需要联网拉 RustSec 数据库；离线时用 `cargo deny check bans licenses sources`。
+
 ## 6. 门槛报告格式（`lanes/_gates/<wave>.md`）
 
 ```
