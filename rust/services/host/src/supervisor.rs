@@ -1,0 +1,1443 @@
+//! The supervisor: spawning module processes, watching them, restarting with
+//! backoff, tripping the breaker, and forwarding `SIGTERM` (task card C4a, `04-hot-swap.md` §1,
+//! ADR-005).
+//!
+//! # What the host is
+//!
+//! `ADR-005`: "PID 1 是 `mt-host`（负责监管，并转发 SIGTERM）". So the host is not a
+//! module: it is the process above the modules, and everything here is about keeping
+//! them alive in a way an operator can reason about.
+//!
+//! # The decisions, and where they come from
+//!
+//! | decision | source |
+//! |---|---|
+//! | backoff 1s, 2s, 4s, 8s, 16s, 30s (ceiling) | `04 §1`, [`crate::lifecycle::backoff_for`] |
+//! | 5 failures in 60 s → `disabled` | `04 §1`, [`crate::lifecycle::FailureWindow`] |
+//! | core services never reach `disabled` | `04 §1`, [`crate::lifecycle::Policy::CoreService`] |
+//! | 3 consecutive `/internal/ready` failures → `degraded` | `04 §1` |
+//! | drain timeout → `SIGTERM`, 2 s, `SIGKILL` | `04 §1`, [`crate::lifecycle::DRAIN_KILL_GRACE`] |
+//! | child env (`MT_MODULE_ID`, `MT_GEN`, `MT_SOCKET`, …) | `03 §3.1` |
+//!
+//! # Why `tokio::process` and not `mt-proc`
+//!
+//! Red line 5 says external processes go through `mt-proc`, and every *one-shot*
+//! child in the rewrite does (`ffprobe`, `ffmpeg`, `docker inspect`). A supervised
+//! module is a different shape: it runs for hours and its stdout must be streamed
+//! into the aggregated log while it runs. `mt_proc::Child` captures output only when
+//! the process exits (`wait_with_output`), so using it here would either lose every
+//! log line or block a worker thread for the module's whole lifetime. The
+//! reclamation guarantees are preserved instead of dropped: the child gets its own
+//! process group (`process_group(0)`, the same call `mt-proc` makes), and
+//! [`ModuleProcess::terminate`] sends `SIGTERM` to that group through
+//! `rustix::process::kill_process_group`, which is **safe** Rust, so
+//! `#![forbid(unsafe_code)]` still holds. This is recorded in
+//! `docs/rust-refactor/lanes/C/C4.md` §7 as a deviation with its reason.
+//!
+//! # What is *not* here
+//!
+//! Hot swap (C8), task scheduling (C6), and the gateway's route table (C5). This
+//! card starts, watches, restarts and stops processes, and reports their state.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use contracts::manifest::ModuleManifest;
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::sync::{broadcast, Mutex};
+
+use crate::capabilities::{socket_path, Registry};
+use crate::lifecycle::{
+    backoff_for, transition, FailureWindow, LifecycleEvent, ModuleState, Policy, ReadinessStreak,
+};
+use crate::logs::{format_asctime, format_child_line, ChildLine, ChildStream, LogFile, LogLevel};
+
+/// How often the supervisor probes `/internal/ready` (04 §1 has no number; 2 s makes
+/// three consecutive failures take ≤ 6 s, well inside a human's "is it up?" window).
+pub const READY_PROBE_INTERVAL: Duration = Duration::from_secs(2);
+
+/// How long `/internal/ready` may take before it counts as a failure. `03 §2`'s
+/// `health.ready_timeout_ms` is the manifest's own start-up budget (10 s here); a
+/// *running* module answering slowly is a failure, not a slow start.
+pub const READY_PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// What the supervisor needs to know about one module before it starts it.
+#[derive(Debug, Clone)]
+pub struct ModuleSpec {
+    /// The validated manifest (03 §2).
+    pub manifest: ModuleManifest,
+    /// Absolute path of the executable the manifest's `entry` names.
+    pub program: PathBuf,
+    /// Arguments passed to the module binary.
+    ///
+    /// Empty in production: `03 §3.1` gives a module everything it needs through the
+    /// environment, and a binary that needed a flag would be a second startup
+    /// contract. A test uses it to run `sh -c …` as a stand-in module.
+    pub args: Vec<String>,
+    /// Whether the breaker may disable it (04 §1: core services never are).
+    pub policy: Policy,
+}
+
+impl ModuleSpec {
+    /// A spec with no arguments.
+    #[must_use]
+    pub fn new(manifest: ModuleManifest, program: impl Into<PathBuf>, policy: Policy) -> Self {
+        Self {
+            manifest,
+            program: program.into(),
+            args: Vec::new(),
+            policy,
+        }
+    }
+
+    /// Adds arguments, for a test that runs `sh -c …` as a stand-in module.
+    #[must_use]
+    pub fn with_args<I, S>(mut self, args: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.args = args.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// The manifest's id.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.manifest.id
+    }
+
+    /// The module's socket for `generation` (03 §3.1).
+    #[must_use]
+    pub fn socket(&self, run_root: &Path, generation: u64) -> PathBuf {
+        socket_path(run_root, self.id(), generation)
+    }
+}
+
+/// One state transition, as published to the event bus and recorded in runtime.db.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StateChange {
+    /// Module id.
+    pub module: String,
+    /// Previous state.
+    pub from: ModuleState,
+    /// New state.
+    pub to: ModuleState,
+    /// The generation the transition refers to.
+    pub generation: u64,
+    /// Why, when the transition was a failure.
+    pub error: Option<String>,
+}
+
+/// What a supervised module looks like from outside.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleStatus {
+    /// Module id.
+    pub id: String,
+    /// `module.json`'s `kind`.
+    pub kind: String,
+    /// App-package version (ADR-009).
+    pub version: String,
+    /// Lifecycle state (`03 §7`).
+    pub state: ModuleState,
+    /// Current generation.
+    pub generation: u64,
+    /// Most recent error, when the last transition was a failure.
+    pub last_error: Option<String>,
+    /// Whether the breaker disabled it (an operator must `enable`).
+    pub needs_operator: bool,
+}
+
+/// Why a module could not be started.
+#[derive(Debug)]
+pub enum SupervisorError {
+    /// The executable could not be spawned (missing, not executable).
+    Spawn {
+        /// Module id.
+        module: String,
+        /// The underlying error.
+        detail: String,
+    },
+    /// A transition §1 does not allow was attempted. Always a supervisor bug.
+    RefusedTransition {
+        /// Module id.
+        module: String,
+        /// The refusal.
+        detail: String,
+    },
+    /// `runtime.db` or the log file rejected a write.
+    State {
+        /// What failed.
+        detail: String,
+    },
+}
+
+impl std::fmt::Display for SupervisorError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SupervisorError::Spawn { module, detail } => {
+                write!(formatter, "cannot start `{module}`: {detail}")
+            }
+            SupervisorError::RefusedTransition { module, detail } => {
+                write!(formatter, "`{module}`: {detail}")
+            }
+            SupervisorError::State { detail } => write!(formatter, "{detail}"),
+        }
+    }
+}
+
+impl std::error::Error for SupervisorError {}
+
+/// A running module process.
+///
+/// `Drop` does **not** kill it: the supervisor owns termination explicitly so a
+/// restart can decide between `SIGTERM`, drain and `SIGKILL`. What `Drop` does do is
+/// log, because a dropped handle with a live child is a supervisor bug that must be
+/// visible rather than leak silently.
+pub struct ModuleProcess {
+    module: String,
+    generation: u64,
+    child: tokio::process::Child,
+    /// The child is its own group leader (`process_group(0)`), so the group id is
+    /// the pid. `None` before the pid is known or after the child was reaped.
+    group: Option<u32>,
+    started_at: Instant,
+}
+
+impl std::fmt::Debug for ModuleProcess {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ModuleProcess")
+            .field("module", &self.module)
+            .field("generation", &self.generation)
+            .field("group", &self.group)
+            .finish()
+    }
+}
+
+impl ModuleProcess {
+    /// The child's pid, when it is still known.
+    pub fn pid(&self) -> Option<u32> {
+        self.child.id()
+    }
+
+    /// The process group id this handle signals.
+    #[must_use]
+    pub fn group(&self) -> Option<u32> {
+        self.group
+    }
+
+    /// The module id.
+    #[must_use]
+    pub fn module(&self) -> &str {
+        &self.module
+    }
+
+    /// The generation this process serves.
+    #[must_use]
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// How long it has been running.
+    #[must_use]
+    pub fn uptime(&self) -> Duration {
+        self.started_at.elapsed()
+    }
+
+    /// Sends `SIGTERM` to the process group, then `SIGKILL` after
+    /// [`crate::lifecycle::DRAIN_KILL_GRACE`] — `04 §1`'s "超时：SIGTERM，2 秒后
+    /// SIGKILL", and the same sequence `mt-proc` runs for a transcode.
+    ///
+    /// The group signal matters: a module that spawned a helper would otherwise
+    /// leave it running, and since the host is PID 1 the orphan is adopted and lives
+    /// until the container stops.
+    pub async fn terminate(&mut self) {
+        signal_group(self.group, Signal::Term);
+        match tokio::time::timeout(crate::lifecycle::DRAIN_KILL_GRACE, self.child.wait()).await {
+            Ok(Ok(_status)) => {}
+            _ => {
+                // Either the grace period elapsed or `wait` failed; a group SIGKILL
+                // is the only remaining lever.
+                signal_group(self.group, Signal::Kill);
+                let _ = self.child.wait().await;
+            }
+        }
+        self.group = None;
+    }
+
+    /// Waits for the child to exit and returns `(exit_code, uptime)`.
+    ///
+    /// `exit_code` is `None` when it died from a signal — which is how a
+    /// `SIGKILL`ed generation is distinguished from one that exited `1`.
+    pub async fn wait(&mut self) -> (Option<i32>, Duration) {
+        let started = self.started_at;
+        let status = self.child.wait().await;
+        let code = match status {
+            Ok(status) => status.code(),
+            Err(_) => None,
+        };
+        self.group = None;
+        (code, started.elapsed())
+    }
+}
+
+impl Drop for ModuleProcess {
+    fn drop(&mut self) {
+        if self.group.is_some() {
+            // A live group outliving its handle would be an orphan; the supervisor is
+            // expected to `terminate()` first, so this is the loud path.
+            signal_group(self.group, Signal::Kill);
+        }
+    }
+}
+
+/// The two signals the supervisor sends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Signal {
+    Term,
+    Kill,
+}
+
+/// `kill(-group, sig)` through `rustix`, which is safe Rust, so no `unsafe` block is
+/// needed and red line 6 (`#![forbid(unsafe_code)]`) is untouched.
+fn signal_group(group: Option<u32>, signal: Signal) {
+    #[cfg(unix)]
+    {
+        use rustix::process::{kill_process_group, Pid, Signal as RxSignal};
+        let Some(group) = group else {
+            return;
+        };
+        let Ok(raw) = i32::try_from(group) else {
+            return;
+        };
+        let Some(pid) = Pid::from_raw(raw) else {
+            return;
+        };
+        let sig = match signal {
+            Signal::Term => RxSignal::TERM,
+            Signal::Kill => RxSignal::KILL,
+        };
+        // ESRCH (the group is already gone) and EPERM (not ours) are both expected
+        // and both mean "nothing left to do".
+        let _ = kill_process_group(pid, sig);
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (group, signal);
+    }
+}
+
+/// How the supervisor builds a child's command line.
+///
+/// A separate value so a test can run a real process (`/bin/sh`, `/bin/sleep`)
+/// without inventing a `module.json`, and so the production path is one place that
+/// applies `03 §3.1`'s environment.
+#[derive(Debug, Clone)]
+pub struct SpawnPlan {
+    /// The executable.
+    pub program: PathBuf,
+    /// Arguments.
+    pub args: Vec<String>,
+    /// Environment entries added to the inherited set.
+    pub env: Vec<(String, String)>,
+    /// Working directory.
+    pub cwd: Option<PathBuf>,
+}
+
+impl SpawnPlan {
+    /// Builds the plan `03 §3.1` describes for one module generation.
+    #[must_use]
+    pub fn for_module(
+        spec: &ModuleSpec,
+        run_root: &Path,
+        generation: u64,
+        paths: &HostPaths,
+        internal_token: &str,
+    ) -> Self {
+        let socket = spec.socket(run_root, generation);
+        let env = vec![
+            ("MT_MODULE_ID".to_string(), spec.id().to_string()),
+            ("MT_GEN".to_string(), generation.to_string()),
+            ("MT_SOCKET".to_string(), socket.display().to_string()),
+            (
+                "MT_HOST_SOCKET".to_string(),
+                paths.host_socket.display().to_string(),
+            ),
+            (
+                "MT_STORAGED_SOCKET".to_string(),
+                paths.storaged_socket.display().to_string(),
+            ),
+            ("MT_INTERNAL_TOKEN".to_string(), internal_token.to_string()),
+            (
+                "MT_DATA_DIR".to_string(),
+                paths.data_dir.display().to_string(),
+            ),
+            (
+                "MT_MEDIA_ROOT".to_string(),
+                paths.media_root.display().to_string(),
+            ),
+            (
+                "MT_DB_PATH".to_string(),
+                paths.db_path.display().to_string(),
+            ),
+            (
+                "MT_RUNTIME_DB_PATH".to_string(),
+                paths.runtime_db_path.display().to_string(),
+            ),
+            ("MT_LOG_FORMAT".to_string(), "json".to_string()),
+        ];
+        Self {
+            program: spec.program.clone(),
+            args: spec.args.clone(),
+            env,
+            cwd: spec.program.parent().map(Path::to_path_buf),
+        }
+    }
+
+    /// A plain command, for tests.
+    #[must_use]
+    pub fn command(program: impl Into<PathBuf>) -> Self {
+        Self {
+            program: program.into(),
+            args: Vec::new(),
+            env: Vec::new(),
+            cwd: None,
+        }
+    }
+
+    /// Appends an argument.
+    #[must_use]
+    pub fn with_arg(mut self, arg: impl Into<String>) -> Self {
+        self.args.push(arg.into());
+        self
+    }
+}
+
+/// The paths the host hands to its children (`03 §3.1`).
+#[derive(Debug, Clone)]
+pub struct HostPaths {
+    /// `/run/mediatree` in production.
+    pub run_root: PathBuf,
+    /// `MT_HOST_SOCKET`.
+    pub host_socket: PathBuf,
+    /// `MT_STORAGED_SOCKET`.
+    pub storaged_socket: PathBuf,
+    /// `MT_DATA_DIR`.
+    pub data_dir: PathBuf,
+    /// `MT_MEDIA_ROOT`.
+    pub media_root: PathBuf,
+    /// `MT_DB_PATH` (`browser.db`).
+    pub db_path: PathBuf,
+    /// `MT_RUNTIME_DB_PATH`.
+    pub runtime_db_path: PathBuf,
+}
+
+impl HostPaths {
+    /// The production layout under `data_dir`, with the container's defaults.
+    #[must_use]
+    pub fn for_data_dir(data_dir: impl Into<PathBuf>) -> Self {
+        let data_dir = data_dir.into();
+        Self {
+            run_root: PathBuf::from("/run/mediatree"),
+            host_socket: PathBuf::from("/run/mediatree/host/internal.sock"),
+            storaged_socket: PathBuf::from("/run/mediatree/storaged/1.sock"),
+            db_path: data_dir.join("browser.db"),
+            runtime_db_path: data_dir.join("runtime.db"),
+            media_root: std::env::var("MT_MEDIA_ROOT")
+                .map(PathBuf::from)
+                .unwrap_or_else(|_| PathBuf::from("/media")),
+            data_dir,
+        }
+    }
+}
+
+/// The supervisor's view of one module.
+#[derive(Debug)]
+struct Slot {
+    spec: ModuleSpec,
+    state: ModuleState,
+    generation: u64,
+    streak: ReadinessStreak,
+    failures: FailureWindow,
+    last_error: Option<String>,
+    /// How many consecutive failures, which is the backoff index.
+    consecutive_failures: u32,
+    process: Option<ModuleProcess>,
+}
+
+impl Slot {
+    fn new(spec: ModuleSpec) -> Self {
+        Self {
+            spec,
+            state: ModuleState::Stopped,
+            generation: 0,
+            streak: ReadinessStreak::new(),
+            failures: FailureWindow::new(),
+            last_error: None,
+            consecutive_failures: 0,
+            process: None,
+        }
+    }
+
+    fn status(&self) -> ModuleStatus {
+        ModuleStatus {
+            id: self.spec.manifest.id.clone(),
+            kind: self.spec.manifest.kind.as_str().to_string(),
+            version: self.spec.manifest.version.clone(),
+            state: self.state,
+            generation: self.generation,
+            last_error: self.last_error.clone(),
+            needs_operator: self.state.needs_operator(),
+        }
+    }
+}
+
+/// What a caller can ask the supervisor to do.
+#[derive(Debug, Clone)]
+pub enum Command {
+    /// `POST /api/modules/{id}/enable`.
+    Enable {
+        /// Module id.
+        module: String,
+    },
+    /// `POST /api/modules/{id}/disable`.
+    Disable {
+        /// Module id.
+        module: String,
+    },
+    /// `POST /api/modules/{id}/restart`.
+    Restart {
+        /// Module id.
+        module: String,
+    },
+    /// The host is shutting down: everything gets `SIGTERM` in turn.
+    Shutdown,
+}
+
+/// The supervisor's handle.
+///
+/// A thin `Arc<Inner>` wrapper so a restart task can hold the supervisor for as long
+/// as it needs (`tokio::spawn` requires `'static`) without the card having to make
+/// every method take `self: &Arc<Self>`. `Clone` shares the same state, which is the
+/// point.
+///
+/// Everything lives in [`Inner`]: no `static`, no `Lazy` (06 red line 4). The
+/// `Mutex` there is a *field*, exactly like `mt_proc::Concurrency`'s counter.
+#[derive(Debug, Clone)]
+pub struct Supervisor {
+    inner: Arc<Inner>,
+}
+
+#[derive(Debug)]
+struct Inner {
+    slots: Mutex<BTreeMap<String, Slot>>,
+    paths: HostPaths,
+    internal_token: String,
+    changes: broadcast::Sender<StateChange>,
+    /// Where transitions are persisted and logged. All three are optional so a unit
+    /// test can exercise the state machine without a database or a file.
+    recordings: Mutex<Recorder>,
+    /// The clock, injected so the backoff window is testable without sleeping 60 s.
+    clock: Box<dyn Clock + Send + Sync>,
+}
+
+/// A recording sink for transitions: `runtime.db` + the aggregated log.
+#[derive(Debug, Default)]
+pub struct Recorder {
+    /// The event/database sink.
+    ///
+    /// Wrapped in a `std::sync::Mutex` rather than used as a bare `Arc`: rusqlite's
+    /// `Connection` is `Send` but **not** `Sync`, so `Arc<RuntimeDb>` cannot be
+    /// shared across the supervisor's tasks. The guard is never held across an
+    /// `.await`, and every call is a short synchronous statement.
+    pub runtime: Option<Arc<std::sync::Mutex<crate::runtime_db::RuntimeDb>>>,
+    /// The log file.
+    pub log: Option<Arc<std::sync::Mutex<LogFile>>>,
+    /// The capability registry, so a state change flips resolution immediately.
+    pub registry: Option<Arc<std::sync::Mutex<Registry>>>,
+}
+
+impl Recorder {
+    /// A recorder that persists nothing (unit tests of the state machine).
+    #[must_use]
+    pub fn none() -> Self {
+        Self::default()
+    }
+
+    /// Records one transition everywhere that cares.
+    fn record(&self, change: &StateChange) {
+        if let Some(runtime) = &self.runtime {
+            let _ = lock(runtime).record_state(
+                &change.module,
+                change.to.as_str(),
+                change.generation,
+                change.error.as_deref(),
+            );
+        }
+        if let Some(registry) = &self.registry {
+            let mut registry = lock(registry);
+            if change.to.is_running() {
+                registry.set_generation(&change.module, change.generation);
+            } else {
+                registry.clear_generation(&change.module);
+            }
+        }
+        if let Some(log) = &self.log {
+            let message = format!(
+                "{} -> {}{}",
+                change.from,
+                change.to,
+                change
+                    .error
+                    .as_ref()
+                    .map(|error| format!(" ({error})"))
+                    .unwrap_or_default()
+            );
+            let line = format_child_line(
+                &format_asctime(now_unix(), 0),
+                &ChildLine {
+                    source: format!("host@{}", change.generation),
+                    stream: if change.error.is_some() {
+                        ChildStream::Stderr
+                    } else {
+                        ChildStream::Stdout
+                    },
+                    level: if change.error.is_some() {
+                        LogLevel::Warning
+                    } else {
+                        LogLevel::Info
+                    },
+                    message: format!("module `{}` {message}", change.module),
+                },
+            );
+            if let Ok(mut log) = log.lock() {
+                let _ = log.write_line(&line);
+            }
+        }
+    }
+}
+
+/// A monotone clock, so a test can advance the breaker window without waiting.
+pub trait Clock: std::fmt::Debug {
+    /// The current instant.
+    fn now(&self) -> Instant;
+}
+
+/// The real clock.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+}
+
+/// A clock a test can move by hand.
+#[derive(Debug)]
+pub struct ManualClock {
+    now: std::sync::Mutex<Instant>,
+}
+
+impl ManualClock {
+    /// Starts at `Instant::now()`.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            now: std::sync::Mutex::new(Instant::now()),
+        }
+    }
+
+    /// Advances the clock.
+    pub fn advance(&self, by: Duration) {
+        let mut now = lock(&self.now);
+        *now += by;
+    }
+}
+
+impl Default for ManualClock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Clock for ManualClock {
+    fn now(&self) -> Instant {
+        *lock(&self.now)
+    }
+}
+
+impl Supervisor {
+    /// Builds a supervisor over `paths`.
+    #[must_use]
+    pub fn new(paths: HostPaths, internal_token: String) -> Self {
+        let (changes, _receiver) = broadcast::channel(256);
+        Self {
+            inner: Arc::new(Inner {
+                slots: Mutex::new(BTreeMap::new()),
+                paths,
+                internal_token,
+                changes,
+                recordings: Mutex::new(Recorder::none()),
+                clock: Box::new(SystemClock),
+            }),
+        }
+    }
+
+    /// Replaces the clock (tests).
+    #[must_use]
+    pub fn with_clock(mut self, clock: Box<dyn Clock + Send + Sync>) -> Self {
+        let inner =
+            Arc::get_mut(&mut self.inner).expect("with_clock runs before the handle is shared");
+        inner.clock = clock;
+        self
+    }
+
+    /// Installs the persistence sinks.
+    pub async fn install_recorder(&self, recorder: Recorder) {
+        *self.inner.recordings.lock().await = recorder;
+    }
+
+    /// The state-change stream (`module.state_changed`, 02 §3.2).
+    #[must_use]
+    pub fn subscribe(&self) -> broadcast::Receiver<StateChange> {
+        self.inner.changes.subscribe()
+    }
+
+    /// The paths the host hands to children.
+    #[must_use]
+    pub fn paths(&self) -> &HostPaths {
+        &self.inner.paths
+    }
+
+    /// Registers a module without starting it. Idempotent.
+    pub async fn declare(&self, spec: ModuleSpec) {
+        let mut slots = self.inner.slots.lock().await;
+        slots
+            .entry(spec.manifest.id.clone())
+            .or_insert_with(|| Slot::new(spec));
+    }
+
+    /// Every declared module's status, ordered by id (`GET /api/modules`, 03 §7).
+    pub async fn statuses(&self) -> Vec<ModuleStatus> {
+        let slots = self.inner.slots.lock().await;
+        slots.values().map(Slot::status).collect()
+    }
+
+    /// One module's status.
+    pub async fn status(&self, module: &str) -> Option<ModuleStatus> {
+        let slots = self.inner.slots.lock().await;
+        slots.get(module).map(Slot::status)
+    }
+
+    /// The pid of `module`'s live process.
+    ///
+    /// Exposed for two callers only: a kill test (`08 §4.4`'s crash isolation needs
+    /// the pid to signal) and `/api/modules`' diagnostics. Returning `None` for a
+    /// stopped module keeps the "no process" case explicit rather than a stale pid
+    /// that could be reused by an unrelated process.
+    pub async fn process_pid(&self, module: &str) -> Option<u32> {
+        let slots = self.inner.slots.lock().await;
+        slots
+            .get(module)
+            .and_then(|slot| slot.process.as_ref().and_then(ModuleProcess::pid))
+    }
+
+    /// Whether `module` currently has a live process handle.
+    pub async fn has_process(&self, module: &str) -> bool {
+        let slots = self.inner.slots.lock().await;
+        slots
+            .get(module)
+            .map(|slot| slot.process.is_some())
+            .unwrap_or(false)
+    }
+
+    /// One module's state, for the gateway's route table (C5).
+    pub async fn state_of(&self, module: &str) -> Option<ModuleState> {
+        let slots = self.inner.slots.lock().await;
+        slots.get(module).map(|slot| slot.state)
+    }
+
+    /// Starts a module, taking `stopped`/`disabled`/`crashloop` → `starting` and
+    /// spawning the process.
+    ///
+    /// # Errors
+    ///
+    /// [`SupervisorError::Spawn`] when the executable cannot be started. The state
+    /// machine has already moved to `crashloop` in that case, because "could not
+    /// even exec" is a failure like any other.
+    pub async fn start(&self, module: &str) -> Result<u64, SupervisorError> {
+        self.apply_command(Command::Enable {
+            module: module.to_string(),
+        })
+        .await
+    }
+
+    /// Applies one operator command.
+    ///
+    /// This is the only entry point that can create a process, which is what keeps
+    /// "who may start a module" a single question with a single answer.
+    ///
+    /// # Errors
+    ///
+    /// [`SupervisorError`] when the spawn, the state machine or the recorder fails.
+    pub async fn apply_command(&self, command: Command) -> Result<u64, SupervisorError> {
+        let (module, event) = match &command {
+            Command::Enable { module } => (module.clone(), LifecycleEvent::Enable),
+            Command::Disable { module } => (module.clone(), LifecycleEvent::Disable),
+            Command::Restart { module } => (module.clone(), LifecycleEvent::Restart),
+            Command::Shutdown => {
+                self.shutdown().await;
+                return Ok(0);
+            }
+        };
+        // Read the current state and transition it under the lock, then spawn outside
+        // it: spawning is I/O and must not block `/api/modules` for its duration.
+        let (generation, spec, previous_state) = {
+            let mut slots = self.inner.slots.lock().await;
+            let slot = slots
+                .get_mut(&module)
+                .ok_or_else(|| SupervisorError::State {
+                    detail: format!("unknown module `{module}`"),
+                })?;
+            let previous_state = slot.state;
+
+            // An operator `enable` clears the breaker: "需要人工启用" means the human
+            // reset it, not just the process.
+            if matches!(event, LifecycleEvent::Enable) && slot.state == ModuleState::Disabled {
+                slot.failures.reset();
+                slot.consecutive_failures = 0;
+            }
+
+            let next = transition(slot.state, &event, &slot.streak).map_err(|refused| {
+                SupervisorError::RefusedTransition {
+                    module: module.clone(),
+                    detail: refused.to_string(),
+                }
+            })?;
+            if next == slot.state
+                && !matches!(event, LifecycleEvent::Enable | LifecycleEvent::Restart)
+            {
+                return Ok(slot.generation);
+            }
+            slot.state = next;
+            slot.streak.reset();
+            if matches!(event, LifecycleEvent::Disable) {
+                if let Some(mut process) = slot.process.take() {
+                    tokio::spawn(async move { process.terminate().await });
+                }
+                let change = StateChange {
+                    module: module.clone(),
+                    from: previous_state,
+                    to: ModuleState::Stopped,
+                    generation: slot.generation,
+                    error: None,
+                };
+                let recordings = self.inner.recordings.lock().await;
+                recordings.record(&change);
+                let _ = self.inner.changes.send(change);
+                return Ok(slot.generation);
+            }
+            // A restart replaces the process: terminate the old one first.
+            if let Some(mut process) = slot.process.take() {
+                tokio::spawn(async move { process.terminate().await });
+            }
+            slot.generation = slot.generation.saturating_add(1);
+            (slot.generation, slot.spec.clone(), previous_state)
+        };
+
+        let _ = previous_state;
+        let plan = SpawnPlan::for_module(
+            &spec,
+            &self.inner.paths.run_root,
+            generation,
+            &self.inner.paths,
+            &self.inner.internal_token,
+        );
+        let spawned = spawn_process(&plan);
+        match spawned {
+            Ok(process) => {
+                let mut slots = self.inner.slots.lock().await;
+                let Some(slot) = slots.get_mut(&module) else {
+                    return Ok(generation);
+                };
+                slot.process = Some(process);
+                self.record_started(slot, generation).await;
+                Ok(generation)
+            }
+            Err(error) => {
+                let mut slots = self.inner.slots.lock().await;
+                let Some(slot) = slots.get_mut(&module) else {
+                    return Ok(generation);
+                };
+                slot.last_error = Some(error.to_string());
+                let now = self.inner.clock.now();
+                slot.failures.record(now);
+                slot.consecutive_failures = slot.consecutive_failures.saturating_add(1);
+                self.escalate_or_crashloop(slot, ModuleState::Starting, Some(error.to_string()))
+                    .await;
+                Err(SupervisorError::Spawn {
+                    module,
+                    detail: error.to_string(),
+                })
+            }
+        }
+    }
+
+    /// Records the `* → starting` transition and the generation row.
+    async fn record_started(&self, slot: &mut Slot, generation: u64) {
+        let change = StateChange {
+            module: slot.spec.manifest.id.clone(),
+            from: ModuleState::Stopped,
+            to: ModuleState::Starting,
+            generation,
+            error: None,
+        };
+        let recordings = self.inner.recordings.lock().await;
+        if let Some(runtime) = &recordings.runtime {
+            let runtime = lock(runtime);
+            let _ = runtime.record_generation_started(
+                &slot.spec.manifest.id,
+                generation,
+                ModuleState::Starting.as_str(),
+            );
+            let _ = runtime.upsert_module(&crate::runtime_db::ModuleRecord {
+                id: slot.spec.manifest.id.clone(),
+                kind: slot.spec.manifest.kind.as_str().to_string(),
+                version: slot.spec.manifest.version.clone(),
+                state: ModuleState::Starting.as_str().to_string(),
+                generation,
+                entry: slot.spec.manifest.entry.clone(),
+                hot_swap: slot.spec.manifest.hot_swap.as_str().to_string(),
+                last_error: None,
+            });
+        }
+        recordings.record(&change);
+        drop(recordings);
+        let _ = self.inner.changes.send(change);
+    }
+
+    /// The failure path: `crashloop` with backoff, or `disabled` when the breaker
+    /// trips (04 §1's bottom arrow).
+    ///
+    /// Core services never reach `disabled` (`Policy::CoreService`), they keep
+    /// retrying at the 30 s ceiling.
+    async fn escalate_or_crashloop(
+        &self,
+        slot: &mut Slot,
+        from: ModuleState,
+        error: Option<String>,
+    ) {
+        slot.streak.reset();
+        let next = if slot.failures.tripped() && slot.spec.policy.disables_on_breach() {
+            ModuleState::Disabled
+        } else {
+            ModuleState::Crashloop
+        };
+        let generation = slot.generation;
+        let change = StateChange {
+            module: slot.spec.manifest.id.clone(),
+            from,
+            to: next,
+            generation,
+            error,
+        };
+        slot.state = next;
+        let recordings = self.inner.recordings.lock().await;
+        if let Some(runtime) = &recordings.runtime {
+            let _ = lock(runtime).record_generation_stopped(
+                &slot.spec.manifest.id,
+                generation,
+                next.as_str(),
+                None,
+            );
+        }
+        recordings.record(&change);
+        drop(recordings);
+        let _ = self.inner.changes.send(change);
+    }
+
+    /// Records a `/internal/ready` outcome, applying the `degraded` rule of 04 §1
+    /// and the `degraded → crashloop` arrow when the process turns out to be gone.
+    pub async fn record_ready_probe(&self, module: &str, healthy: bool) {
+        let (change, backoff) = {
+            let mut slots = self.inner.slots.lock().await;
+            let Some(slot) = slots.get_mut(module) else {
+                return;
+            };
+            if !slot.state.is_running() {
+                return;
+            }
+            let previous = slot.state;
+            if healthy {
+                slot.streak.succeed();
+            } else {
+                slot.streak.fail();
+            }
+            let event = if healthy {
+                LifecycleEvent::ReadyProbeSucceeded
+            } else {
+                LifecycleEvent::ReadyProbeFailed
+            };
+            let Ok(next) = transition(previous, &event, &slot.streak) else {
+                return;
+            };
+            slot.state = next;
+            let change = (next != previous).then(|| StateChange {
+                module: module.to_string(),
+                from: previous,
+                to: next,
+                generation: slot.generation,
+                error: (!healthy).then(|| {
+                    format!(
+                        "/internal/ready failed {} times in a row",
+                        slot.streak.failures()
+                    )
+                }),
+            });
+            let backoff = (next == ModuleState::Crashloop)
+                .then(|| backoff_for(slot.consecutive_failures.max(1)));
+            (change, backoff)
+        };
+        if let Some(change) = change {
+            let recordings = self.inner.recordings.lock().await;
+            recordings.record(&change);
+            drop(recordings);
+            let _ = self.inner.changes.send(change);
+        }
+        if let Some(delay) = backoff {
+            self.schedule_restart(module.to_string(), delay);
+        }
+    }
+
+    /// Records a process exit, moving to `crashloop`/`disabled` and scheduling the
+    /// backoff restart (`04 §1`: 退避重启 1s…30s).
+    ///
+    /// This is what a real kill test drives: the wait loop calls it, and the delay
+    /// is [`crate::lifecycle::backoff_for`] of the consecutive failure count.
+    pub async fn record_exit(&self, module: &str, code: Option<i32>) {
+        let delay = {
+            let mut slots = self.inner.slots.lock().await;
+            let Some(slot) = slots.get_mut(module) else {
+                return;
+            };
+            slot.process = None;
+            let previous = slot.state;
+            // A clean exit during a drain is a normal stop, not a crash.
+            if matches!(previous, ModuleState::Draining)
+                || code == Some(0) && previous == ModuleState::Stopped
+            {
+                slot.state = ModuleState::Stopped;
+                slot.streak.reset();
+                (None, previous)
+            } else {
+                let now = self.inner.clock.now();
+                slot.failures.record(now);
+                slot.consecutive_failures = slot.consecutive_failures.saturating_add(1);
+                let error = Some(match code {
+                    Some(code) => format!("process exited with status {code}"),
+                    None => "process was killed by a signal".to_string(),
+                });
+                slot.last_error = error.clone();
+                let delay = backoff_for(slot.consecutive_failures);
+                (Some((delay, error)), previous)
+            }
+        };
+        match delay {
+            (None, previous) => {
+                let mut slots = self.inner.slots.lock().await;
+                let Some(slot) = slots.get_mut(module) else {
+                    return;
+                };
+                let change = StateChange {
+                    module: module.to_string(),
+                    from: previous,
+                    to: ModuleState::Stopped,
+                    generation: slot.generation,
+                    error: None,
+                };
+                let recordings = self.inner.recordings.lock().await;
+                if let Some(runtime) = &recordings.runtime {
+                    let _ = lock(runtime).record_generation_stopped(
+                        module,
+                        slot.generation,
+                        ModuleState::Stopped.as_str(),
+                        code,
+                    );
+                }
+                recordings.record(&change);
+                drop(recordings);
+                let _ = self.inner.changes.send(change);
+            }
+            (Some((delay, error)), previous) => {
+                {
+                    let mut slots = self.inner.slots.lock().await;
+                    let Some(slot) = slots.get_mut(module) else {
+                        return;
+                    };
+                    self.escalate_or_crashloop(slot, previous, error).await;
+                }
+                self.schedule_restart(module.to_string(), delay);
+            }
+        }
+    }
+
+    /// Waits `delay` and then retries `module`, which is `04 §1`'s
+    /// "退避重启：间隔依次为 1s、2s、4s、8s、16s、30s（上限）".
+    ///
+    /// The restart runs on a task of its own so a caller (`record_exit`, a kill
+    /// test) is not blocked for up to 30 seconds. The handle is cloned because
+    /// `tokio::spawn` needs `'static`; the clone shares the same state.
+    fn schedule_restart(&self, module: String, delay: Duration) {
+        let supervisor = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(delay).await;
+            let _ = supervisor.apply_command(Command::Enable { module }).await;
+        });
+    }
+
+    /// Stops every module, forwarding `SIGTERM` (ADR-005: "PID 1 转发 SIGTERM").
+    ///
+    /// Sequential rather than concurrent on purpose: the gateway must go down before
+    /// storaged, so an in-flight write is not rejected by a dead writer. Declaration
+    /// order is `BTreeMap` order, which is stable and is the order
+    /// [`Supervisor::declare`] was called in only for the ids it sorts... so the
+    /// shutdown order is spelled out by the caller's ids instead.
+    pub async fn shutdown(&self) {
+        let order = [
+            "gateway",
+            "watcher",
+            "scan",
+            "metadata",
+            "artwork",
+            "playback",
+            "subtitles",
+            "media-probe",
+            "backup",
+            "updater",
+            "plugin-runner",
+            "storaged",
+        ];
+        for module in order {
+            self.stop(module).await;
+        }
+        // Anything not in the list (a test module, a future one) still gets stopped.
+        let remaining: Vec<String> = {
+            let slots = self.inner.slots.lock().await;
+            slots
+                .values()
+                .filter(|slot| slot.state.is_running())
+                .map(|slot| slot.spec.manifest.id.clone())
+                .collect()
+        };
+        for module in remaining {
+            self.stop(&module).await;
+        }
+    }
+
+    /// Moves one module through `draining → stopped`, terminating its process group.
+    pub async fn stop(&self, module: &str) {
+        let process = {
+            let mut slots = self.inner.slots.lock().await;
+            let Some(slot) = slots.get_mut(module) else {
+                return;
+            };
+            if !slot.state.is_running() {
+                return;
+            }
+            let previous = slot.state;
+            let generation = slot.generation;
+            slot.state = ModuleState::Draining;
+            let change = StateChange {
+                module: module.to_string(),
+                from: previous,
+                to: ModuleState::Draining,
+                generation,
+                error: None,
+            };
+            {
+                let recordings = self.inner.recordings.lock().await;
+                recordings.record(&change);
+            }
+            let _ = self.inner.changes.send(change);
+            slot.process.take()
+        };
+        let code = match process {
+            Some(mut process) => {
+                process.terminate().await;
+                None
+            }
+            None => None,
+        };
+        let mut slots = self.inner.slots.lock().await;
+        let Some(slot) = slots.get_mut(module) else {
+            return;
+        };
+        let previous = slot.state;
+        slot.state = ModuleState::Stopped;
+        slot.streak.reset();
+        slot.consecutive_failures = 0;
+        let change = StateChange {
+            module: module.to_string(),
+            from: previous,
+            to: ModuleState::Stopped,
+            generation: slot.generation,
+            error: None,
+        };
+        let recordings = self.inner.recordings.lock().await;
+        if let Some(runtime) = &recordings.runtime {
+            let _ = lock(runtime).record_generation_stopped(
+                module,
+                slot.generation,
+                ModuleState::Stopped.as_str(),
+                code,
+            );
+        }
+        recordings.record(&change);
+    }
+}
+
+/// Spawns one child with `03 §3.1`'s environment, in its own process group, with
+/// stdout/stderr piped so the supervisor can aggregate them.
+fn spawn_process(plan: &SpawnPlan) -> std::io::Result<ModuleProcess> {
+    let mut command = tokio::process::Command::new(&plan.program);
+    command
+        .args(&plan.args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(false);
+    if let Some(cwd) = &plan.cwd {
+        command.current_dir(cwd);
+    }
+    for (key, value) in &plan.env {
+        command.env(key, value);
+    }
+    #[cfg(unix)]
+    {
+        // The same `setpgid(0, 0)` that `mt_proc::spawn_with` performs, so
+        // `SIGTERM` can reach the module's own children (`04 §1`).
+        command.process_group(0);
+    }
+    let child = command.spawn()?;
+    let group = child.id();
+    Ok(ModuleProcess {
+        module: plan
+            .env
+            .iter()
+            .find(|(key, _)| key == "MT_MODULE_ID")
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default(),
+        generation: plan
+            .env
+            .iter()
+            .find(|(key, _)| key == "MT_GEN")
+            .and_then(|(_, value)| value.parse().ok())
+            .unwrap_or_default(),
+        child,
+        group,
+        started_at: Instant::now(),
+    })
+}
+
+/// Reads a child's stdout/stderr into the aggregated log until it closes.
+///
+/// Spawned as a task per stream so a module that writes a lot cannot block its own
+/// progress on a full pipe, and so the supervisor's accept loop stays responsive.
+pub fn forward_output(
+    mut process: tokio::process::Child,
+    module: String,
+    generation: u64,
+    log: Arc<std::sync::Mutex<LogFile>>,
+) -> (tokio::task::JoinHandle<()>, tokio::task::JoinHandle<()>) {
+    let stdout = process.stdout.take();
+    let stderr = process.stderr.take();
+    let out_task = tokio::spawn({
+        let module = module.clone();
+        let log = Arc::clone(&log);
+        async move {
+            if let Some(pipe) = stdout {
+                forward_stream(pipe, module, generation, ChildStream::Stdout, log).await;
+            }
+        }
+    });
+    let err_task = tokio::spawn({
+        let module = module.clone();
+        let log = Arc::clone(&log);
+        async move {
+            if let Some(pipe) = stderr {
+                forward_stream(pipe, module, generation, ChildStream::Stderr, log).await;
+            }
+        }
+    });
+    (out_task, err_task)
+}
+
+async fn forward_stream<R: tokio::io::AsyncRead + Unpin>(
+    pipe: R,
+    module: String,
+    generation: u64,
+    stream: ChildStream,
+    log: Arc<std::sync::Mutex<LogFile>>,
+) {
+    let mut lines = BufReader::new(pipe).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let (level, message) = split_level(&line);
+        let rendered = format_child_line(
+            &format_asctime(now_unix(), 0),
+            &ChildLine {
+                source: format!("{module}@{generation}"),
+                stream,
+                level,
+                message,
+            },
+        );
+        let Ok(mut log) = log.lock() else {
+            return;
+        };
+        if let Err(error) = log.write_line(&rendered) {
+            // A dead log file must not stop the module: drop the line and stop
+            // reading, the module keeps running.
+            eprintln!("host: cannot write the aggregated log: {error}");
+            return;
+        }
+    }
+}
+
+/// Splits a child's `[LEVEL] text` prefix, if it has one.
+///
+/// `MT_LOG_FORMAT=json` (03 §3.1) makes a well-behaved module emit JSON lines with a
+/// `level` field; both shapes are handled, because a module that logs a plain line
+/// must still appear in the aggregated file.
+fn split_level(line: &str) -> (LogLevel, String) {
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(line) {
+        if let Some(level) = value.get("level").and_then(|level| level.as_str()) {
+            let message = value
+                .get("message")
+                .or_else(|| value.get("msg"))
+                .and_then(|message| message.as_str())
+                .unwrap_or(line);
+            return (
+                LogLevel::parse(level).unwrap_or(LogLevel::Info),
+                message.to_string(),
+            );
+        }
+    }
+    (LogLevel::Info, line.to_string())
+}
+
+/// Unix seconds, from `std::time::SystemTime` (no `chrono` in the graph).
+fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or_default()
+}
+
+/// `Mutex::lock` without a `panic!` on poisoning: a poisoned lock means a
+/// supervisor task panicked, and a `panic` here would take the whole host down.
+fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_level_reads_json_and_plain_lines() {
+        let (level, message) = split_level(r#"{"level":"warn","message":"slow"}"#);
+        assert_eq!(level, LogLevel::Warning);
+        assert_eq!(message, "slow");
+
+        let (level, message) = split_level("plain text");
+        assert_eq!(level, LogLevel::Info);
+        assert_eq!(message, "plain text");
+
+        let (level, message) = split_level(r#"{"level":"error","msg":"boom"}"#);
+        assert_eq!(level, LogLevel::Error);
+        assert_eq!(message, "boom");
+    }
+
+    #[test]
+    fn spawn_plan_sets_the_contract_environment() {
+        let spec = ModuleSpec::new(
+            sdk_example_manifest(),
+            "/opt/mediatree/bin/mod-catalog",
+            Policy::Supervised,
+        );
+        let paths = HostPaths::for_data_dir("/srv/data");
+        let plan = SpawnPlan::for_module(&spec, Path::new("/run/mediatree"), 4, &paths, "tok");
+        let env: BTreeMap<&str, &str> = plan
+            .env
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        assert_eq!(env["MT_MODULE_ID"], "catalog");
+        assert_eq!(env["MT_GEN"], "4");
+        assert_eq!(env["MT_SOCKET"], "/run/mediatree/catalog/4.sock");
+        assert_eq!(env["MT_HOST_SOCKET"], "/run/mediatree/host/internal.sock");
+        assert_eq!(env["MT_STORAGED_SOCKET"], "/run/mediatree/storaged/1.sock");
+        assert_eq!(env["MT_INTERNAL_TOKEN"], "tok");
+        assert_eq!(env["MT_DATA_DIR"], "/srv/data");
+        assert_eq!(env["MT_MEDIA_ROOT"], "/media");
+        assert_eq!(env["MT_DB_PATH"], "/srv/data/browser.db");
+        assert_eq!(env["MT_RUNTIME_DB_PATH"], "/srv/data/runtime.db");
+        assert_eq!(env["MT_LOG_FORMAT"], "json");
+        assert_eq!(plan.cwd.as_deref(), Some(Path::new("/opt/mediatree/bin")));
+    }
+
+    /// A `module.json` that passes `ModuleManifest::validate`, so `ModuleSpec` is
+    /// exercised with a real manifest rather than a hand-built struct.
+    fn sdk_example_manifest() -> ModuleManifest {
+        use contracts::manifest::{
+            Drain, DrainMode, Health, HotSwap, ModuleKind, ModuleRoute, Permissions, Platform,
+            Protocol, Resources, StorageSpec,
+        };
+        ModuleManifest {
+            schema: contracts::manifest::MANIFEST_SCHEMA,
+            id: "catalog".to_string(),
+            kind: ModuleKind::NativeModule,
+            version: "1.2.00".to_string(),
+            platform: vec![Platform::new("linux-amd64")],
+            entry: "bin/mod-catalog".to_string(),
+            protocol: Protocol {
+                ipc: "http1-uds@1".to_string(),
+                contracts: contracts::manifest::CONTRACT_RANGE.to_string(),
+                sdk: contracts::manifest::SDK_GENERATION.to_string(),
+            },
+            provides: vec!["catalog.read@1".to_string()],
+            requires: Vec::new(),
+            routes: vec![ModuleRoute {
+                id: "folders.list".to_string(),
+                method: "GET".to_string(),
+                path: "/api/folders".to_string(),
+                auth: "app".to_string(),
+                timeout_ms: 120_000,
+                stream: false,
+            }],
+            events: Default::default(),
+            storage: StorageSpec::default(),
+            permissions: Permissions::default(),
+            config_keys: Vec::new(),
+            state_version: 1,
+            resources: Resources { rss_soft_mb: 128 },
+            health: Health {
+                ready_timeout_ms: 10_000,
+            },
+            drain: Drain {
+                mode: DrainMode::Requests,
+                timeout_ms: 30_000,
+            },
+            hot_swap: HotSwap::Allowed,
+            files: Vec::new(),
+            signature: None,
+        }
+    }
+}

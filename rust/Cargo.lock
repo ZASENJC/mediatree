@@ -942,6 +942,24 @@ dependencies = [
 [[package]]
 name = "host"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "contracts",
+ "futures-util",
+ "http-body-util",
+ "mt-auth",
+ "mt-fs",
+ "mt-ipc",
+ "mt-proc",
+ "mt-store",
+ "rusqlite",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tower",
+]
 
 [[package]]
 name = "http"

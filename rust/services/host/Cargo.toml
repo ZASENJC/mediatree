@@ -1,12 +1,99 @@
 [package]
 name = "host"
-version = "0.0.0"
-edition = "2021"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "MediaTree host: PID 1 supervisor, capability registry, generations, runtime.db, config service, /api/version"
 
-# Placeholder so `rust/Cargo.toml` can list this member before the owning card's
-# code lands. The owning card replaces this file. Keep `#![forbid(unsafe_code)]`
-# in the crate root (06-collaboration.md red line 6).
-
+# C4 owns this crate (`rust/Cargo.toml` comment block, 07-workstreams.md section 1).
+#
+# Dependency rationale, one line each:
+#   * `contracts` - `ModuleManifest`, `EventEnvelope`/`EventType`, `Auth`. Sharing the
+#     types is what stops the host and the gateway from disagreeing about a manifest.
+#   * `mt-proc`   - red line 5: every child process the host starts goes through it, so
+#     process-group reclamation lives in exactly one crate.
+#   * `mt-fs`     - red line 5 again, plus DIFF-006: `config.json` must be written as
+#     tmp + fsync + rename, which is `mt_fs::write_atomic`.
+#   * `mt-auth`   - `MT_INTERNAL_TOKEN` needs 32 bytes from the OS CSPRNG; the crate
+#     re-exports `getrandom` so the host does not add its own entropy source.
+#   * `mt-ipc`    - the `/internal/*` wire: the token check and the blocking UDS client
+#     the readiness probe uses (C7's hand-off note names both).
+#   * `rusqlite`  - `runtime.db` only. Red line 3 explicitly allows SQL in
+#     `services/host` for that one file; `check-sql` enforces the boundary.
+#   * `axum`      - host serves three public routes and `/internal/*` over the same
+#     UDS the gateway proxies to. `axum` is the stack ADR-004 picked, not a new one.
+#
+# Nothing here reaches the network (`mt-net`) or a Wasm runtime: the host supervises
+# processes and owns runtime.db, nothing else.
 [dependencies]
+contracts = { version = "0.0.0", path = "../../crates/contracts" }
+# `mt-store` is D1/D2's home for two things the host must not re-implement: the
+# CPython float/JSON writer (`config.json` has to match `json.dump(..., indent=2)`
+# byte for byte) and the DIFF-009 `data_migrations` ledger DDL, which is already
+# written against `runtime.db` and must not grow a second spelling.
+mt-store = { version = "0.0.0", path = "../../crates/mt-store" }
+mt-proc = { version = "0.0.0", path = "../../crates/mt-proc" }
+mt-fs = { version = "0.0.0", path = "../../crates/mt-fs" }
+mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }
+mt-ipc = { version = "0.0.0", path = "../../crates/mt-ipc" }
+# `preserve_order` is load-bearing: `/api/version`'s eight keys are contractually
+# ordered (B9 Q5), and `serde_json`'s default `BTreeMap` would sort them into
+# alphabetical order the first time one passed through a `Value`.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+axum = "0.8"
+# `/internal/events/subscribe` is a long-lived NDJSON stream (03 §3.4).
+# `axum::body::Body::from_stream` needs a `Stream`, and `futures-util` is the
+# smallest way to build one without a second runtime abstraction. It is already in
+# the lock graph (axum depends on it) and carries MIT/Apache-2.0, both allowed by
+# rust/deny.toml.
+futures-util = { version = "0.3", default-features = false }
+tokio = { version = "1", features = [
+  "rt",
+  "rt-multi-thread",
+  "net",
+  "time",
+  "sync",
+  "signal",
+  "macros",
+  "io-util",
+  "process",
+] }
+rusqlite = { version = "0.38", features = ["bundled"] }
+# The host is PID 1 (ADR-005): it must be able to send `SIGTERM` to a module's
+# *process group*, not just `Child::kill()` (which is `SIGKILL` to the direct child
+# and would orphan a module's own children). `mt-proc` has that ability only behind
+# `Child::terminate`, which consumes a handle it also owns - and it captures output
+# only at exit, which cannot aggregate a long-running module's log. `rustix` exposes
+# `kill_process_group` as *safe* Rust, so the crate root keeps
+# `#![forbid(unsafe_code)]` (red line 6). License MIT/Apache-2.0: allowed by
+# rust/deny.toml, and already in the lock graph through `tempfile`/`mio`.
+rustix = { version = "1", features = ["process"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+tempfile = "3"
+# `oneshot` drives the axum router in tests without a socket, which keeps the
+# contract tests off the network entirely (06 section 3 red line 13).
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[lib]
+name = "host"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mt-host"
+path = "src/main.rs"
+
+[lints.rust]
+# Red line 6 (06-collaboration.md): the crate root forbids unsafe code. It is also
+# written literally in `src/lib.rs` because `check-owners` reads the crate root text.
+unsafe_code = "forbid"
+
+# The C4a acceptance reader: prints the observed backoff ladder and the breaker trip
+# from real child processes (`cargo run -p host --example observe_backoff`).
+[[example]]
+name = "observe_backoff"
+path = "examples/observe_backoff.rs"
