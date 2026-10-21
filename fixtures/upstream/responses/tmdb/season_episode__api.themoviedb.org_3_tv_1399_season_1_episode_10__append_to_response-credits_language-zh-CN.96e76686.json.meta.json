@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "season_episode",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/season/1/episode/10",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/10?append_to_response=credits&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:42:54Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"3350deeb2fec44ac3b4a7c1fa479d1a5\"",
+    "cache-control": "public, max-age=13280"
+  },
+  "body_file": "season_episode__api.themoviedb.org_3_tv_1399_season_1_episode_10__append_to_response-credits_language-zh-CN.96e76686.json",
+  "body_sha256": "3350deeb2fec44ac3b4a7c1fa479d1a52c24b9fe24740b7cd22830a63a3099d1",
+  "body_size": 27179,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tv_episode(1399, 1, 10) —— match_episodes_in_folder 的 credits 覆盖",
+  "round": 2,
+  "for": "B4/episode-credits",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

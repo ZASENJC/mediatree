@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/999999999",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/movie/999999999?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 404,
+  "recorded_at": "2026-10-21T11:43:00Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8"
+  },
+  "body_file": "detail__api.themoviedb.org_3_movie_999999999__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_lan.0a5de23c.json",
+  "body_sha256": "6001c1d4105f2f67beabf59d00458908d9c0894dc95adc1a2b40fdba648371a6",
+  "body_size": 100,
+  "status_class": "error_path_sample",
+  "note": "错误路径：不存在的 movie id + 真实调用形状的 append_to_response",
+  "round": 2,
+  "for": "B4/detail-error-path",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

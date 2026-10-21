@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "javdatabase",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://www.javdatabase.com/movies/snis-001/",
+    "params": {},
+    "replay_key": "GET https://www.javdatabase.com/movies/snis-001/",
+    "headers_redacted": {
+      "accept": "text/html,application/xhtml+xml",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:42:17Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "text/html; charset=UTF-8",
+  "response_headers": {
+    "content-type": "text/html; charset=UTF-8",
+    "cache-control": "no-cache, must-revalidate, max-age=0, no-store, private",
+    "last-modified": "Wed, 21 Oct 2026 11:39:28 GMT"
+  },
+  "body_file": "detail__www.javdatabase.com_movies_snis-001.c807a01a.html",
+  "body_sha256": "d131b0ad7be38550c5616c7a8403847a362263e67aebd8f3cf3cde99a4247221",
+  "body_size": 108219,
+  "status_class": "real_response",
+  "note": "javdb 直连 /movies/snis-001/；200=详情命中，404=回落到搜索页",
+  "round": 2,
+  "for": "B5/jav-fuzzy-chain",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

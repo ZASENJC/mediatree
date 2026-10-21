@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "season_episode",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/season/0",
+    "params": {
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/season/0?language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:42:39Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=19715",
+    "etag": "W/\"a4e9cdb3a7a683230f72814fc00baf906e97ab452fe8f10ca58602ca764e8fda\""
+  },
+  "body_file": "season_episode__api.themoviedb.org_3_tv_1399_season_0__language-zh-CN.3f155e85.json",
+  "body_sha256": "a4e9cdb3a7a683230f72814fc00baf906e97ab452fe8f10ca58602ca764e8fda",
+  "body_size": 215884,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tv_season(1399, 0)（特别篇，B4 miss 清单第 1 项）",
+  "round": 2,
+  "for": "B4/season-merge+specials",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

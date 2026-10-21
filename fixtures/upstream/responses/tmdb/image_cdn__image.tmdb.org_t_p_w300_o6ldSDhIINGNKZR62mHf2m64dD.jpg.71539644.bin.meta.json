@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w300/o6ldSDhIINGNKZR62mHf2m64dD.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w300/o6ldSDhIINGNKZR62mHf2m64dD.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:42:58Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "9173",
+    "cache-control": "public, max-age=31919000",
+    "etag": "\"67f70ae6-23d5\"",
+    "last-modified": "Thu, 10 Apr 2025 00:03:50 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w300_o6ldSDhIINGNKZR62mHf2m64dD.jpg.71539644.bin",
+  "body_sha256": "cdd4e8165881263b4acd91abbb56436a57c09ab9e60a054d6900635c8c52ce8b",
+  "body_size": 9173,
+  "status_class": "real_response",
+  "note": "image.tmdb.org w300 剧照（season 1 episode still_path=/o6ldSDhIINGNKZR62mHf2m64dD.jpg）",
+  "round": 2,
+  "for": "B4/episode-still",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

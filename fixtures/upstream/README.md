@@ -69,6 +69,29 @@ PY
 `backend/app/**` 处于冻结期，本卡**没有**改动任何 Python 源码；离线能力全部来自
 测试侧的 transport 替换 + `MT_NET_OFFLINE=1` 环境变量。
 
+## 轮次（round 1 / round 2）
+
+`tape.jsonl` 的每条记录都有 `round` 与 `for` 两个字段：
+
+| 字段 | 含义 |
+|---|---|
+| `round` | `1` = 首轮按 02-architecture.md 能力清单录制（48 条）；`2` = 下游卡撞出缺口后的补录轮 |
+| `for` | 这条录制服务哪张下游卡，例如 `B4/season-merge`、`B4/a4-derived-search (movie)`、`B5/jav-fuzzy-chain` |
+
+`MANIFEST.json` 的 `rounds` 按轮汇总条数与能力，`for_downstream_cards` 按下游卡汇总。
+下游卡（B4/B5）可以直接查这两节，确认自己缺的样本补没补上，不必自己数文件。
+
+**round 2 为什么存在**：首轮是 A7 自己挑 URL 录的，而下游卡消费的是 **A4 夹具派生的查询串**：
+season/2..8 与 episode/2..10 从未被请求过，`image.tmdb.org` 只有 w500/w1280/w185，
+`/movie/999999999` 只录了裸 URL（真实调用一定带 `append_to_response`），
+夹具目录清洗出的 `The Matrix 1999`（**带年份**）等 query 一条都没有。
+round 2 的每一条 URL 都不是猜的：季节/集/append 的形状取证自 `backend/app/tmdb.py` 的实际调用，
+query 取证自 `clean_search_title` + `build_search_queries` 的实测输出，
+w300 路径取自已录制响应里的 `still_path`。
+
+补录轮的边界：round 2 不覆盖首轮已录的键（打印 `[keep]`），
+避免把对照组（如 `Dune`）的轮次归属与录制时间改写成假的。
+
 ## 脱敏
 
 fail-closed：落盘前扫描待写内容，命中即抛错并**不写任何文件**。
@@ -101,6 +124,16 @@ MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source tmdb
 
 # 只看 TMDB 待录清单（不联网、不需要令牌）
 python3.11 tools/golden/capture_upstream.py --plan tmdb
+
+# 补录轮（round 2）全部 5 类：季集 / w300 / 夹具派生搜索 / append 404 / Bangumi+Jav
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source round2
+
+# 只补某一类
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r2-season-episode
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r2-w300
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r2-search
+MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source r2-append-404
+python3.11 tools/golden/capture_upstream.py --source r2-bangumi,r2-javdatabase
 ```
 
 机器约束：同主机请求有最小间隔（Javdatabase 3.5 s），非预期状态码会重试至多 3 次，

@@ -131,6 +131,69 @@ def part2_capabilities() -> None:
     check(len(err) >= 3, "存在错误路径样本", f"{len(err)} 条")
 
 
+def part2b_round2() -> None:
+    """补录轮（round 2）的针对性断言：下游卡缺的样本必须真的在 tape 里。"""
+    section("2b. 补录轮（round 2）缺口覆盖")
+    tape_path = FIXTURES / "tape.jsonl"
+    if not tape_path.exists():
+        return
+    rows = [json.loads(line) for line in tape_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    keys = {r["replay_key"] for r in rows}
+    r2 = [r for r in rows if r.get("round", 1) == 2]
+
+    check(len(r2) > 0, "存在 round 2 补录记录", f"{len(r2)} 条")
+    check(all(r.get("for") for r in r2),
+          "全部 round 2 记录都标注了对应的下游卡（for 字段）",
+          f"缺 {sum(1 for r in r2 if not r.get('for'))} 条")
+
+    def key(path: str, params: dict) -> str:
+        sys.path.insert(0, str(REPO_ROOT / "tools" / "golden"))
+        from upstream_replay import replay_key
+        return replay_key("GET", f"https://api.themoviedb.org/3{path}", params)
+
+    # ① 季集 / 剧集
+    seasons = [key(f"/tv/1399/season/{n}", {"language": "zh-CN"}) for n in range(0, 9)]
+    missing_seasons = [k for k in seasons if k not in keys]
+    check(not missing_seasons, "TVDB 季 0..8 全部有录制", f"缺 {len(missing_seasons)} 个")
+
+    episodes = [
+        key(f"/tv/1399/season/{s}/episode/{e}", {"language": "zh-CN", "append_to_response": "credits"})
+        for s, eps in ((1, range(1, 11)), (2, range(1, 4)))
+        for e in eps
+    ]
+    missing_eps = [k for k in episodes if k not in keys]
+    check(not missing_eps, "season1 ep1..10 与 season2 ep1..3 全部有录制", f"缺 {len(missing_eps)} 个")
+
+    # ② w300 剧照
+    w300 = [r for r in rows if "image.tmdb.org/t/p/w300/" in r["url"]]
+    check(len(w300) >= 10, "image.tmdb.org w300 剧照已录制", f"{len(w300)} 张")
+
+    # ③ 夹具派生搜索（movie + tv 双端点）
+    from upstream_replay import replay_key
+    sample_queries = ["The Matrix 1999", "Sousou no Frieren", "葬送的芙莉莲", "ABP123", "SNIS", "Movie"]
+    missing_search = [
+        replay_key("GET", f"https://api.themoviedb.org/3/search/{t}", {"query": q, "language": "zh-CN"})
+        for q in sample_queries for t in ("movie", "tv")
+        if replay_key("GET", f"https://api.themoviedb.org/3/search/{t}", {"query": q, "language": "zh-CN"}) not in keys
+    ]
+    check(not missing_search, "B4 点名的夹具派生 query 已按 movie+tv 双端点录制",
+          f"缺 {len(missing_search)} 个：{missing_search[:3]}")
+
+    # ④ 带 append_to_response 的 404
+    append = "credits,external_ids,keywords,release_dates,content_ratings"
+    k404 = key("/movie/999999999", {"language": "zh-CN", "append_to_response": append})
+    rec = next((r for r in rows if r["replay_key"] == k404), None)
+    check(rec is not None and rec["status"] == 404,
+          "带 append_to_response 的 404 形状已录制（真实 404 信封）",
+          f"status={rec['status'] if rec else 'missing'}")
+
+    # ⑤ Bangumi / Javdatabase
+    bg = [r for r in rows if r["source"] == "bangumi" and r.get("round", 1) == 2]
+    check(len(bg) >= 10, "Bangumi 夹具派生 term 已录制（含 type=6 fallback）", f"{len(bg)} 条")
+    jav = [r for r in rows if r["source"] == "javdatabase" and r.get("round", 1) == 2]
+    check(len(jav) >= 10, "Javdatabase 夹具番号 fuzzy 各形态已录制", f"{len(jav)} 条")
+
+
 def part3_file_sizes() -> None:
     section("3. 大文件红线（fixtures/ 单文件 ≤ 1 MB）")
     limit = 1024 * 1024
@@ -143,6 +206,45 @@ def part3_file_sizes() -> None:
             if size > limit:
                 big.append((p.name, size))
     check(not big, "所有文件 ≤ 1 MB", f"总计 {total} 字节，{len(big)} 个超限")
+
+
+async def _round2_deep_paths(tm) -> None:
+    """补录轮的三条深水路径：季集合并、剧集 credits、剧照落盘。
+
+    B4 明确说过这三条"无法覆盖"，因为 tape 里没有 season/2..8、没有 episode/2..10、
+    没有 w300。补录后它们必须真的跑通，否则补录就没达到目的。
+    """
+    section("4b. 补录轮的深水路径（季集合并 / credits / 剧照落盘）")
+
+    # 目标季真的取得到（_try_season_merge_auto 会用它的 episodes 做 offset 匹配）
+    for season_no in (2, 3, 8):
+        season = await tm.fetch_tv_season("1399", season_no)
+        eps = (season or {}).get("episodes") or []
+        check(bool(eps), f"fetch_tv_season(1399, {season_no}) 有剧集（合并的目标季）", f"{len(eps)} 集")
+
+    # 特别篇（season 0）：季集合并遇到 S00 父目录时会请求它
+    specials = await tm.fetch_tv_season("1399", 0)
+    check(bool(specials and specials.get("episodes")), "fetch_tv_season(1399, 0) 有特别篇剧集",
+          f"{len((specials or {}).get('episodes') or [])} 集")
+
+    # 剧集 credits：match_episodes_in_folder 主路径的 cast/crew 来源
+    ep2 = await tm.fetch_tv_episode("1399", 1, 2)
+    check(bool(ep2), "fetch_tv_episode(1399, 1, 2) 返回单集")
+    check(bool(ep2 and ep2.get("cast")), "第 2 集含 cast（append_to_response=credits 生效）",
+          f"{len((ep2 or {}).get('cast') or [])} 人")
+    ep10 = await tm.fetch_tv_episode("1399", 1, 10)
+    check(bool(ep10 and ep10.get("cast")), "第 10 集含 cast（覆盖到整季末尾）",
+          f"{len((ep10 or {}).get('cast') or [])} 人")
+
+    # 剧照落盘：tmdb.py 把 still_path 拼成 w300 后交给 download_and_cache_still
+    from app.covers import download_and_cache_still
+
+    still_url = (ep2 or {}).get("still_path") or ""
+    check(bool(still_url) and "/w300/" in still_url, "剧集详情给出 w300 剧照 URL", still_url[-32:])
+    if still_url:
+        local = await download_and_cache_still(still_url, "a7-verify-still")
+        check(bool(local), "w300 剧照真的落盘成功（episode_still_local 可测）",
+              str(local)[-40:] if local else "None")
 
 
 def part4_python_offline() -> None:
@@ -254,6 +356,9 @@ def part4_python_offline() -> None:
         jav_miss = await jd.search_javdb("ZZZZ-999")
         check(jav_miss is None, "javdb 无命中时返回 None（不抛异常）")
 
+        # ── 补录轮验收：季集合并与剧照落盘真的跑通（这是 B4 说"不可测"的三条路径）──
+        await _round2_deep_paths(tm)
+
     asyncio.run(run())
 
     # 关键断言：一次真实网络都没走
@@ -272,6 +377,7 @@ def main() -> int:
     print(f"回放目录：{FIXTURES}")
     part1_manifest()
     part2_capabilities()
+    part2b_round2()
     part3_file_sizes()
     part4_python_offline()
 

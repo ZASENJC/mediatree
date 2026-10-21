@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w300/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w300/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:42:55Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "11813",
+    "cache-control": "public, max-age=31919000",
+    "etag": "\"6800e0ac-2e25\"",
+    "last-modified": "Thu, 17 Apr 2025 11:06:20 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w300_8HjOlb4slc1xusMgOtoNpxuTgSI.jpg.52c2c8aa.bin",
+  "body_sha256": "18a75f129ccb7da3d096212818934f9fdcd76f30876faab79631edb96b721f9a",
+  "body_size": 11813,
+  "status_class": "real_response",
+  "note": "image.tmdb.org w300 剧照（season 1 episode still_path=/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg）",
+  "round": 2,
+  "for": "B4/episode-still",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

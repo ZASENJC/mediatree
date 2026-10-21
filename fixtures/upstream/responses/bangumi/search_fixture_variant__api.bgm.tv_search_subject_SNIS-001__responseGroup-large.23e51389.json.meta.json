@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "search_fixture_variant",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/search/subject/SNIS-001",
+    "params": {
+      "responseGroup": "large"
+    },
+    "replay_key": "GET https://api.bgm.tv/search/subject/SNIS-001?responseGroup=large",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:41:47Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json; charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-cache, must-revalidate"
+  },
+  "body_file": "search_fixture_variant__api.bgm.tv_search_subject_SNIS-001__responseGroup-large.23e51389.json",
+  "body_sha256": "721a11bdfdfdf2eb406b162f419d78df7e8aa1f85adc617f3555fd722556ab0d",
+  "body_size": 92,
+  "status_class": "real_response",
+  "note": "bangumi.search_bangumi('SNIS-001') —— A4 夹具目录派生 term",
+  "round": 2,
+  "for": "B5/fixture-derived-search",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

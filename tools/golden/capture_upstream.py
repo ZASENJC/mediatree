@@ -243,6 +243,11 @@ class Job:
     ext: str = "json"
     expect_status: tuple[int, ...] = (200,)
     note: str = ""
+    # 这个录制是给哪张下游卡的需求录的（例如 "B4/season-merge"）。
+    # 空字符串 = 首轮按能力清单录制，没有具体下游卡诉求。
+    for_card: str = ""
+    # 录制轮次：1 = 首轮（48 条能力清单录制），2 = 补录轮（下游卡撞出来的缺口）
+    round: int = 1
 
     @property
     def slug(self) -> str:
@@ -398,13 +403,352 @@ def image_jobs() -> list[Job]:
     ]
 
 
+# ── 补录轮（round 2）：下游卡撞出来的缺口 ───────────────────────────────────
+#
+# 为什么有这一轮：首轮 A7 是按 02-architecture.md 的能力清单、自己挑 URL 录的。
+# B4 拿 A4 夹具回放时撞了两类错位：
+#   1) 直接 API 23/28 = 82%：季集只录了 season/1 + episode/1，append 的 404 只录了裸 URL；
+#   2) A4 夹具派生搜索 0/36 = 0%：夹具目录名清洗后是 "The Matrix 1999"（带年份），
+#      而首轮只录了 "Dune" / "千与千寻" / "The Matrix"(collection)。
+# 因此 round 2 的每一条都不再"挑 URL"，而是先从冻结代码里**取证** URL 形状，
+# 再逐条真实请求。query 一律来自 clean_search_title + build_search_queries 的实测输出。
+
+# A4 夹具派生搜索的对照集合。前 3 个是控制变量（用来区分"带年份导致 miss"的假设），
+# 其余是夹具目录清洗后的真实 query（两套口径的并集，见 docs/rust-refactor/lanes/A/A7.md）。
+_R2_SEARCH_QUERIES = [
+    # ── 对照组：首轮已录的 query，验证回放键与参数顺序没有漂移 ──
+    "Dune",
+    # ── 对照组：不带年份的片名（用来验证"带年份"才是 miss 原因的假设） ──
+    "The Matrix",
+    "millennium",
+    # ── A4 夹具 coverage['encode:h264+aac'] 派生的真实 query（B4 口径，15 个去重后） ──
+    "The Matrix 1999",
+    "Sousou no Frieren",
+    "Sword Art Online",
+    "葬送的芙莉莲",
+    "ABP123",
+    "SNIS",
+    "Movie",
+    "Long Names",
+    "hidden",
+    "MACOSX",
+    "Season",
+    "Specials",
+    "单视频目录",
+    "同目录双集",
+    "损坏NFO",
+    "正常子目录",
+    "第一季",
+    "跳过目录",
+    # ── 全目录树口径额外派生的 query（含空串：scanner 对 "TV [tmdbid=tv:1399]" 派生出空 query） ──
+    "Subs",
+    "空目录",
+    "沙丘 Dune 2021",
+    "sword art online p",
+    "SNIS-001",
+    "",
+    # ── fallback 位置（不只是 queries[0]）：B4 的命中率只查了第一个 query，
+    #    但真实代码在首个 query 无命中时会把剩下的 query 逐个发出去。
+    #    "The Matrix 1999" 上游真实返回 0 结果，于是必然走到 "the matrix" / "the matrix p"。
+    "the matrix",
+    "the matrix p",
+    "沙丘 dune",
+]
+
+
+def r2_search_jobs() -> list[Job]:
+    """③ A4 夹具目录清洗后的真实搜索 query —— movie 与 tv 两个端点各录一次。
+
+    每个 query 都录 movie + tv 两份，因为 B4 的 a4_query_hitrate 正是按
+    `for media_type in ("movie", "tv")` 逐轮推导后逐轮查表。
+    """
+    jobs = []
+    for query in _R2_SEARCH_QUERIES:
+        for media_type in ("movie", "tv"):
+            note = f"tmdb.search_tmdb({media_type}) query={query!r}"
+            if query == "Dune":
+                note += "（对照组：首轮已录）"
+            elif query in ("The Matrix", "millennium"):
+                note += "（对照：无年份片名）"
+            elif query == "":
+                note += "（夹具 'TV [tmdbid=tv:1399]' 清洗后为空串；空查询的上游真实形状）"
+            jobs.append(
+                Job(
+                    "tmdb",
+                    "search_fixture_variant",
+                    "GET",
+                    f"{TMDB_BASE}/search/{media_type}",
+                    {"query": query, "language": "zh-CN"},
+                    note=note,
+                    for_card=f"B4/a4-derived-search ({media_type})",
+                    round=2,
+                )
+            )
+    return jobs
+
+
+def r2_season_episode_jobs() -> list[Job]:
+    """① 季集 / 剧集 —— 被 `_try_season_merge_auto` 与 `match_episodes_in_folder` 直接消费。
+
+    URL 形状取证自 backend/app/tmdb.py:452（季）与 :496-497（集，带 append_to_response=credits）。
+    season/0 也录：B4 的 miss 清单里 `/tv/1399/season/0` 是"特别篇"目标季，
+    自动季集合并会在父目录被推断为 S00 时请求它。
+    """
+    seasons = [0, 2, 3, 4, 5, 6, 7, 8]  # season/1 首轮已录
+    jobs = [
+        Job(
+            "tmdb",
+            "season_episode",
+            "GET",
+            f"{TMDB_BASE}/tv/1399/season/{n}",
+            {"language": "zh-CN"},
+            note=f"tmdb.fetch_tv_season(1399, {n})" + ("（特别篇，B4 miss 清单第 1 项）" if n == 0 else "（季集合并的目标季）"),
+            for_card="B4/season-merge" + ("+specials" if n == 0 else ""),
+            round=2,
+        )
+        for n in seasons
+    ]
+    # 单集：首轮只录了 season/1/episode/1，episode/2..10 是 B4 明确点名的缺口。
+    # season/2 的 episode/1..3 是**补录过程中新暴露出来的**：season/2 一录到，
+    # 季集合并（_try_season_merge_auto）就真的能跑完，于是它继续去取目标季的集
+    # credits 与剧照 —— 这正好证明"补录让下游真正跑进了深水区"。
+    jobs += [
+        Job(
+            "tmdb",
+            "season_episode",
+            "GET",
+            f"{TMDB_BASE}/tv/1399/season/{season}/episode/{n}",
+            {"language": "zh-CN", "append_to_response": "credits"},
+            note=f"tmdb.fetch_tv_episode(1399, {season}, {n}) —— match_episodes_in_folder 的 credits 覆盖",
+            for_card="B4/episode-credits",
+            round=2,
+        )
+        for season, episodes in ((1, range(2, 11)), (2, range(1, 4)))
+        for n in episodes
+    ]
+    return jobs
+
+
+def r2_w300_jobs() -> list[Job]:
+    """② `image.tmdb.org` 的 w300 —— 剧照落盘（episode_still_local）的唯一输入尺寸。
+
+    路径**全部**取自已录制的真实响应里的 `episodes[].still_path`，
+    绝不手写：tmdb.py:457/500 拼的就是 `{IMAGE_BASE}/w300{still_path}`。
+
+    范围刻意限定在 season 1 与 season 2：季集合并（`_try_season_merge_auto`）
+    只在**父目录的直接子季节目录**之间做 offset 累加，A4 夹具里同一部剧最多
+    只有 S1/S2 两级（`Season 1` + `Specials`），所以只有这两季的剧照会被真正下载。
+    season 3..8 的季汇总虽然也带 still_path，但它们没有任何集级录制，
+    给它们拼 w300 属于凭空扩大面，不补。
+    """
+    # 取证：从本仓库已落盘的真实响应里读出 still_path，而不是在脚本里写死字符串。
+    # 只扫 season 1 / 2 的季响应；season 2 是补录过程中新暴露的（见 r2_season_episode_jobs）。
+    stills: list[tuple[str, str]] = []  # (season 文件名, still_path)
+    for season_no in (1, 2):
+        pattern = f"season_episode*season_{season_no}__language*.json"
+        for season_file in sorted((DEFAULT_OUT / "responses" / "tmdb").glob(pattern)):
+            if season_file.name.endswith(".meta.json"):
+                continue
+            payload = json.loads(season_file.read_text(encoding="utf-8"))
+            for ep in payload.get("episodes", []):
+                path = ep.get("still_path")
+                if path:
+                    stills.append((season_file.name, path))
+    seen: set[str] = set()
+    jobs = []
+    for name, path in stills:
+        if path in seen:
+            continue
+        seen.add(path)
+        jobs.append(
+            Job(
+                "tmdb",
+                "image_cdn",
+                "GET",
+                f"{TMDB_IMAGE_BASE}/w300{path}",
+                {},
+                accept="image/*",
+                ext="bin",
+                note=f"image.tmdb.org w300 剧照（still_path={path}）",
+                for_card="B4/episode-still",
+                round=2,
+            )
+        )
+    # 首轮漏掉的那张 w500 也在 B4 的 miss 清单里（tv/1399 的 poster_path，
+    # 走 `_try_season_merge_auto` 之外的季封面缓存路径）。补录以消除软 miss。
+    jobs.append(
+        Job(
+            "tmdb",
+            "image_cdn",
+            "GET",
+            f"{TMDB_IMAGE_BASE}/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+            {},
+            accept="image/*",
+            ext="bin",
+            note="image.tmdb.org w500 tv/1399 海报（detail.poster_path；首轮只有 movie/603 的 w500）",
+            for_card="B4/season-merge",
+            round=2,
+        )
+    )
+    return jobs
+
+
+def r2_append_404_jobs() -> list[Job]:
+    """④ 带 `append_to_response` 的 404 形状。
+
+    首轮录的是裸 `/movie/999999999?language=zh-CN`，而冻结代码
+    `fetch_tmdb_detail` 一定会带 append_to_response（tmdb.py 的 detail 组装），
+    所以带 append 的 miss URL 反而查不到。这里按真实调用形状补录。
+    """
+    append = "credits,external_ids,keywords,release_dates,content_ratings"
+    return [
+        Job(
+            "tmdb",
+            "detail",
+            "GET",
+            f"{TMDB_BASE}/movie/999999999",
+            {"language": "zh-CN", "append_to_response": append},
+            expect_status=(404,),
+            note="错误路径：不存在的 movie id + 真实调用形状的 append_to_response",
+            for_card="B4/detail-error-path",
+            round=2,
+        ),
+        Job(
+            "tmdb",
+            "detail",
+            "GET",
+            f"{TMDB_BASE}/tv/999999999",
+            {"language": "zh-CN", "append_to_response": append},
+            expect_status=(404,),
+            note="错误路径：不存在的 tv id + append_to_response（tv 分支同样需要真实 404 信封）",
+            for_card="B4/detail-error-path",
+            round=2,
+        ),
+    ]
+
+
+def r2_bangumi_jobs() -> list[Job]:
+    """⑤ Bangumi 侧 —— 夹具目录派生的 term。
+
+    取证：bangumi_scraper.full_scrape 会对每个 query 先发 `type=None`，
+    全部落空后再以 `bangumi_type="6"`（剧集）重发一遍（bangumi_scraper.py:120-124）。
+    所以每个 term 都要录 `responseGroup=large` 与 `+type=6` 两种形状，
+    否则无命中分支在离线回放里跑到 type=6 就会 miss。
+    """
+    terms = ["Sousou no Frieren", "葬送的芙莉莲", "Sword Art Online", "ABP123", "SNIS-001", "SNIS"]
+    jobs = []
+    for term in terms:
+        jobs.append(
+            Job(
+                "bangumi",
+                "search_fixture_variant",
+                "GET",
+                f"{BANGUMI_BASE}/search/subject/{term}",
+                {"responseGroup": "large"},
+                ua=BANGUMI_UA,
+                note=f"bangumi.search_bangumi({term!r}) —— A4 夹具目录派生 term",
+                for_card="B5/fixture-derived-search",
+                round=2,
+            )
+        )
+        jobs.append(
+            Job(
+                "bangumi",
+                "search_fixture_variant",
+                "GET",
+                f"{BANGUMI_BASE}/search/subject/{term}",
+                {"responseGroup": "large", "type": 6},
+                ua=BANGUMI_UA,
+                note=f"bangumi.search_bangumi({term!r}, bangumi_type=6) —— 真人剧 fallback",
+                for_card="B5/fixture-derived-search-type6",
+                round=2,
+            )
+        )
+    return jobs
+
+
+def r2_javdatabase_jobs() -> list[Job]:
+    """⑤ Javdatabase 侧 —— 夹具派生番号 + fuzzy 链路各形态。
+
+    取证自 backend/app/javdb.py：
+      - 搜索页 `/?post_type=movies,uncensored&s=<code>`（:246）
+      - 直连 `GET /movies/<code 小写>/`（:288）
+      - `_jav_code_variants('ABP-123') == ['ABP123', 'ABP']`、`('SNIS-001') == ['SNIS001', 'SNIS']`
+    所以 ABP-123 与 SNIS-001 的 3 个形态（原形 / 去连字符 / 纯前缀）各自都要有
+    搜索页 + 直连两录；直连的真实状态码由本次实测决定（404 也是有效样本）。
+    """
+    # 原形 + fuzzy 两个变体；direct 状态码按 javdb.py 的消费方式区分：
+    # 直连 200 说明是"详情页命中"，404 说明"该 URL 不存在、回落到搜索页"。
+    variants = {
+        "ABP-123": ["ABP123", "ABP"],
+        "SNIS-001": ["SNIS001", "SNIS"],
+    }
+    jobs = []
+    for code, fuzzies in variants.items():
+        forms = [code, *fuzzies]
+        for form in forms:
+            is_fuzzy = form != code
+            jobs.append(
+                Job(
+                    "javdatabase",
+                    "search_fixture_variant",
+                    "GET",
+                    f"{JAVDB_BASE}/",
+                    {"post_type": "movies,uncensored", "s": form},
+                    ua=JAVDB_UA,
+                    accept="text/html,application/xhtml+xml",
+                    ext="html",
+                    note=f"javdb.search_javdb 搜索页 s={form!r}"
+                         + (f"（fuzzy 变体，来自 {code}）" if is_fuzzy else ""),
+                    for_card="B5/jav-fuzzy-chain",
+                    round=2,
+                )
+            )
+            # 直连 URL 用实际状态码，不预设：两种都是真实上游行为。
+            jobs.append(
+                Job(
+                    "javdatabase",
+                    "detail",
+                    "GET",
+                    f"{JAVDB_BASE}/movies/{form.lower()}/",
+                    {},
+                    ua=JAVDB_UA,
+                    accept="text/html,application/xhtml+xml",
+                    ext="html",
+                    expect_status=(200, 404),
+                    note=f"javdb 直连 /movies/{form.lower()}/"
+                         + (f"（fuzzy 变体，来自 {code}）" if is_fuzzy else "") + "；200=详情命中，404=回落到搜索页",
+                    for_card="B5/jav-fuzzy-chain",
+                    round=2,
+                )
+            )
+    return jobs
+
+
 ALL_JOB_GROUPS = {
     "tmdb": tmdb_jobs,
     "tmdb-unauthorized": tmdb_unauthorized_jobs,
     "bangumi": bangumi_jobs,
     "javdatabase": javdatabase_jobs,
     "images": image_jobs,
+    # ── 补录轮（round 2）：下游卡撞出来的缺口 ──────────────────────────────
+    "r2-season-episode": r2_season_episode_jobs,
+    "r2-w300": r2_w300_jobs,
+    "r2-search": r2_search_jobs,
+    "r2-append-404": r2_append_404_jobs,
+    "r2-bangumi": r2_bangumi_jobs,
+    "r2-javdatabase": r2_javdatabase_jobs,
 }
+
+# 补录轮的分组名（供 --source round2 一次跑完，以及 MANIFEST 的 round 统计）
+ROUND2_GROUPS = [
+    "r2-season-episode",
+    "r2-w300",
+    "r2-search",
+    "r2-append-404",
+    "r2-bangumi",
+    "r2-javdatabase",
+]
 
 # 录制分组的默认展开：`all` 包含不需要令牌的部分；tmdb 需显式指定（令牌注入）
 ALL_EXPANSION = ["bangumi", "javdatabase", "tmdb-unauthorized"]
@@ -436,6 +780,19 @@ class Recorder:
         # 只打一次上游，避免重复请求把上游打挂；回放表里仍然逐 capability 建条目。
         self._recorded_by_key: dict[str, dict] = {}
         self._client = httpx.Client(timeout=30.0, follow_redirects=True)
+        # 首轮已录到 tape 里的键。补录轮里作为"对照组"出现的 URL（例如 Dune）
+        # 不要重打上游：已有真实录制就是最可信的证据，重复请求只会白白消耗上游配额，
+        # 还会把这条记录从 round 1 改写进 round 2，让轮次归属失真。
+        self._existing_records: dict[str, dict] = {}
+        tape_path = out_dir / TAPE_NAME
+        if tape_path.exists():
+            for line in tape_path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                if row.get("replay_key"):
+                    self._existing_records[row["replay_key"]] = row
 
     def close(self):
         self._client.close()
@@ -465,12 +822,23 @@ class Recorder:
 
     def run_job(self, job: Job) -> dict:
         key = replay_key(job.method, job.url, job.params)
+        # 补录轮不覆盖首轮已有的真实录制：对照组（Dune 等）直接用原记录，
+        # 这样轮次归属与录制时间都保持真实，也不会白白消耗上游配额。
+        if job.round >= 2 and key in self._existing_records:
+            keep = dict(self._existing_records[key])
+            print(
+                f"  [keep] {job.source}/{job.capability}  已在 "
+                f"round {keep.get('round', 1)} 录过（{keep['body_path']}），本次不重复请求"
+            )
+            return keep
         cached = self._recorded_by_key.get(key)
         if cached is not None:
             # 复用一个已录制的真实响应：不重复打上游，但按本 capability 建独立条目
             dup = dict(cached)
             dup["capability"] = job.capability
             dup["note"] = job.note
+            dup["round"] = job.round
+            dup["for"] = job.for_card
             dup["reuses_recording_of"] = cached["capability"]
             print(f"  [reuse] {job.source}/{job.capability}  ← 复用 {cached['body_path']}")
             return dup
@@ -535,6 +903,8 @@ class Recorder:
             "body_size": len(body),
             "status_class": "error_path_sample" if resp.status_code >= 400 else "real_response",
             "note": job.note,
+            "round": job.round,
+            "for": job.for_card,
             "redaction": {
                 "credential_fingerprint": (self.redactor.secret_fingerprints[0] if self.redactor.secret_fingerprints else "none"),
                 "authorization_header_stored": False,
@@ -570,6 +940,8 @@ class Recorder:
             "body_size": len(body),
             "status_class": meta["status_class"],
             "note": job.note,
+            "round": job.round,
+            "for": job.for_card,
         }
         self.records.append(record)
         print(f"  [{resp.status_code}] {job.source}/{job.capability}  {len(body):>7} bytes  {record['body_path']}")
@@ -623,6 +995,35 @@ def write_manifest(out_dir: Path, tape: list[dict], *, baseline_commit: str, tok
         }
     if pending:
         sources.update(pending)
+
+    # 分轮统计：round 1 = 首轮能力清单录制，round 2 = 下游卡撞出缺口的补录轮。
+    # 同时按 `for` 字段把每条录制映射回它服务的那张下游卡，方便 B4/B5 自证覆盖。
+    rounds: dict[str, dict] = {}
+    for r in tape:
+        rnd = r.get("round", 1)
+        key = f"round{rnd}"
+        bucket = rounds.setdefault(key, {"recordings": 0, "bytes": 0, "capabilities": set(), "sources": set()})
+        bucket["recordings"] += 1
+        bucket["bytes"] += r["body_size"]
+        bucket["capabilities"].add(r["capability"])
+        bucket["sources"].add(r["source"])
+    for key, bucket in rounds.items():
+        bucket["capabilities"] = sorted(bucket["capabilities"])
+        bucket["sources"] = sorted(bucket["sources"])
+
+    # `for` → 条数：每张下游卡只看这一节就知道自己缺的样本补没补上
+    by_card: dict[str, dict] = {}
+    for r in tape:
+        card = r.get("for") or ""
+        if not card:
+            continue
+        bucket = by_card.setdefault(card, {"recordings": 0, "sources": set(), "capabilities": set()})
+        bucket["recordings"] += 1
+        bucket["sources"].add(r["source"])
+        bucket["capabilities"].add(r["capability"])
+    for bucket in by_card.values():
+        bucket["sources"] = sorted(bucket["sources"])
+        bucket["capabilities"] = sorted(bucket["capabilities"])
 
     # 上游域名 → 覆盖率按**实际录到的 URL 主机**统计，不是按来源组猜
     upstream_hosts = [
@@ -686,6 +1087,10 @@ def write_manifest(out_dir: Path, tape: list[dict], *, baseline_commit: str, tok
             "error_path_samples": sum(1 for r in tape if r["status_class"] == "error_path_sample"),
             "bytes": sum(r["body_size"] for r in tape),
         },
+        # round 1 = 首轮能力清单录制；round 2 = 下游卡（B4/B5）撞出缺口的补录轮。
+        # `for_downstream_cards` 把每条录制映射回它服务的那张卡，便于下游卡自证覆盖。
+        "rounds": rounds,
+        "for_downstream_cards": by_card,
         "constraints": {
             "single_file_limit_bytes": 1048576,
             "red_line_13": "测试不得访问真实网络；由 tools/golden/upstream_replay.py 在离线模式下强制",
@@ -910,6 +1315,9 @@ def main(argv: list[str] | None = None) -> int:
     run_all = "all" in wanted_sources
     if run_all:
         wanted_sources = list(ALL_EXPANSION)
+    # `round2` 简写：一次跑完补录轮的全部分组（tmdb 部分仍需令牌）
+    if "round2" in wanted_sources:
+        wanted_sources = [s for s in wanted_sources if s != "round2"] + list(ROUND2_GROUPS)
 
     redactor = Redactor([token] if token else [])
     print(f"输出目录：{out_dir}")
@@ -924,17 +1332,23 @@ def main(argv: list[str] | None = None) -> int:
     for src in wanted_sources:
         if src not in ALL_JOB_GROUPS:
             ap.error(f"未知来源：{src}")
-        if src == "tmdb" and not token:
+        group_jobs = ALL_JOB_GROUPS[src]()
+        # 需要令牌的判定按**任务实际会不会带 Authorization** 来定，而不是按分组名：
+        # 补录轮里的 r2-search / r2-season-episode 等组同样要打 api.themoviedb.org。
+        needs_token = any(
+            j.source == "tmdb" and "themoviedb.org/3" in j.url for j in group_jobs
+        )
+        if needs_token and not token:
             # 明确报错并以非零码退出，绝不静默降级
             print(
-                "错误：--source tmdb 需要环境变量 MTREC_TMDB_TOKEN。\n"
+                f"错误：--source {src} 需要环境变量 MTREC_TMDB_TOKEN。\n"
                 "  本脚本刻意不读取 data/config.json 之类的运行期配置，凭据必须显式注入：\n"
-                "    MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source tmdb\n"
+                f"    MTREC_TMDB_TOKEN=... python3.11 tools/golden/capture_upstream.py --source {src}\n"
                 "  若只是想看待录清单：--plan tmdb",
                 file=sys.stderr,
             )
             return 2
-        jobs.extend(ALL_JOB_GROUPS[src]())
+        jobs.extend(group_jobs)
 
     recorder = Recorder(out_dir, redactor, token or None, args.baseline_commit)
     records: list[dict] = []

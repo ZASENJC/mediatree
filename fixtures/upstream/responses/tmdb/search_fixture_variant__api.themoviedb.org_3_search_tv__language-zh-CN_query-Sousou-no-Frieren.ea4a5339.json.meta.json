@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search_fixture_variant",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/tv",
+    "params": {
+      "query": "Sousou no Frieren",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Sousou%20no%20Frieren",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:43:11Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=7799",
+    "etag": "W/\"39c9d36d8a564d27ab704fec54e308a493053b266fa4896a8e48218ae6b2af70\""
+  },
+  "body_file": "search_fixture_variant__api.themoviedb.org_3_search_tv__language-zh-CN_query-Sousou-no-Frieren.ea4a5339.json",
+  "body_sha256": "39c9d36d8a564d27ab704fec54e308a493053b266fa4896a8e48218ae6b2af70",
+  "body_size": 823,
+  "status_class": "real_response",
+  "note": "tmdb.search_tmdb(tv) query='Sousou no Frieren'",
+  "round": 2,
+  "for": "B4/a4-derived-search (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}
