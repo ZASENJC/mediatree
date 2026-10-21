@@ -37,11 +37,11 @@ members = [
   "crates/contracts",         # C2  DTO, ModuleManifest, events, error envelope
   # "crates/storage-api",     # D2  storaged command definitions
   # "crates/sdk",             # C3  Module trait, in-process / UDS runners
-  # "crates/mt-ipc",          # C7  UDS client + server, X-MT-* headers
-  # "crates/mt-proc",         # C7  external processes (ffmpeg / ffprobe / docker)
-  # "crates/mt-net",          # C7  outbound HTTP with host allowlist
-  # "crates/mt-fs",           # C7  path containment, atomic writes
-  # "crates/mt-auth",         # C7  token signing, PBKDF2 storage format
+  "crates/mt-ipc",            # C7  UDS client + server, X-MT-* headers
+  "crates/mt-proc",           # C7  external processes (ffmpeg / ffprobe / docker)
+  "crates/mt-net",            # C7  outbound HTTP with host allowlist
+  "crates/mt-fs",             # C7  path containment, atomic writes
+  "crates/mt-auth",           # C7  token signing, PBKDF2 storage format
   # "crates/mt-naming",       # E3  anime_naming.py + title_match.py
   # "crates/mt-localmeta",    # E3  services/folders.py + local artwork lookups
   "crates/mt-store",          # D1  migrations; D2 adds read-only connections, authorizer, py_json_dumps

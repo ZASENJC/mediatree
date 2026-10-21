@@ -1,0 +1,15 @@
+[package]
+name = "mt-fs"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+# C7 owns this crate. This skeleton only exists so `rust/Cargo.toml` can list it
+# as a workspace member before C7's code lands - without it the whole workspace
+# fails to resolve with "failed to load manifest for workspace member", which
+# would block every other card. C7 replaces this file.
+#
+# Keep `#![forbid(unsafe_code)]` in the crate root (06-collaboration.md red line 6).
+
+[dependencies]
