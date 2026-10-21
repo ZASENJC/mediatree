@@ -1,0 +1,385 @@
+{
+  "results": [
+    {
+      "name": "signed-good: shell reports \"remote\"",
+      "ok": true,
+      "detail": "{\"mode\":\"remote\",\"reason\":null,\"detail\":null}"
+    },
+    {
+      "name": "signed-good: the app still renders (a feature region, no fallback dialog, no error)",
+      "ok": true,
+      "detail": "{\"topbar\":true,\"regions\":[\"home\"],\"errors\":0,\"login\":false}"
+    },
+    {
+      "name": "signed-good: nothing pops up at the user",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "not-found: shell reports \"builtin\"",
+      "ok": true,
+      "detail": "{\"mode\":\"builtin\",\"reason\":\"endpoint_missing\",\"detail\":\"no manifest endpoint (HTTP 404)\"}"
+    },
+    {
+      "name": "not-found: fallback reason is endpoint_missing",
+      "ok": true,
+      "detail": "endpoint_missing"
+    },
+    {
+      "name": "not-found: the app still renders (a feature region, no fallback dialog, no error)",
+      "ok": true,
+      "detail": "{\"topbar\":true,\"regions\":[\"home\"],\"errors\":0,\"login\":false}"
+    },
+    {
+      "name": "not-found: nothing pops up at the user",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "not-found: every feature fell back to the built-in bundle",
+      "ok": true,
+      "detail": "[\"home:builtin\",\"browse:builtin\",\"folder:builtin\",\"detail:builtin\"]"
+    },
+    {
+      "name": "spa-fallback: shell reports \"builtin\"",
+      "ok": true,
+      "detail": "{\"mode\":\"builtin\",\"reason\":\"endpoint_missing\",\"detail\":\"manifest endpoint returned text/html; charset=utf-8\"}"
+    },
+    {
+      "name": "spa-fallback: fallback reason is endpoint_missing",
+      "ok": true,
+      "detail": "endpoint_missing"
+    },
+    {
+      "name": "spa-fallback: the app still renders (a feature region, no fallback dialog, no error)",
+      "ok": true,
+      "detail": "{\"topbar\":true,\"regions\":[\"home\"],\"errors\":0,\"login\":false}"
+    },
+    {
+      "name": "spa-fallback: nothing pops up at the user",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "spa-fallback: every feature fell back to the built-in bundle",
+      "ok": true,
+      "detail": "[\"home:builtin\",\"browse:builtin\",\"folder:builtin\",\"detail:builtin\"]"
+    },
+    {
+      "name": "bad-signature: shell reports \"builtin\"",
+      "ok": true,
+      "detail": "{\"mode\":\"builtin\",\"reason\":\"signature\",\"detail\":\"manifest signature does not match its body\"}"
+    },
+    {
+      "name": "bad-signature: fallback reason is signature",
+      "ok": true,
+      "detail": "signature"
+    },
+    {
+      "name": "bad-signature: the app still renders (a feature region, no fallback dialog, no error)",
+      "ok": true,
+      "detail": "{\"topbar\":true,\"regions\":[\"home\"],\"errors\":0,\"login\":false}"
+    },
+    {
+      "name": "bad-signature: nothing pops up at the user",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "bad-signature: every feature fell back to the built-in bundle",
+      "ok": true,
+      "detail": "[\"home:builtin\",\"browse:builtin\",\"folder:builtin\",\"detail:builtin\"]"
+    },
+    {
+      "name": "incompatible: shell reports \"builtin\"",
+      "ok": true,
+      "detail": "{\"mode\":\"builtin\",\"reason\":\"incompatible\",\"detail\":\"manifest.shell_min 9.9.99 is newer than shell 1.1.01\"}"
+    },
+    {
+      "name": "incompatible: fallback reason is incompatible",
+      "ok": true,
+      "detail": "incompatible"
+    },
+    {
+      "name": "incompatible: the app still renders (a feature region, no fallback dialog, no error)",
+      "ok": true,
+      "detail": "{\"topbar\":true,\"regions\":[\"home\"],\"errors\":0,\"login\":false}"
+    },
+    {
+      "name": "incompatible: nothing pops up at the user",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "incompatible: every feature fell back to the built-in bundle",
+      "ok": true,
+      "detail": "[\"home:builtin\",\"browse:builtin\",\"folder:builtin\",\"detail:builtin\"]"
+    },
+    {
+      "name": "/settings module panel shows \"正在使用内置版本\" after the fallback",
+      "ok": true,
+      "detail": "{\"present\":true,\"mode\":\"builtin\",\"text\":\"正在使用内置版本\",\"hasFeatureRows\":11,\"dialogCount\":1}"
+    },
+    {
+      "name": "the fallback does not open a dialog",
+      "ok": true,
+      "detail": "1"
+    }
+  ],
+  "summary": {
+    "keyringLoaded": true,
+    "signedGood": {
+      "manifest": {
+        "mode": "remote",
+        "reason": null,
+        "message": "正在使用服务器版本",
+        "url": "http://127.0.0.1:8972/modules/manifest.json",
+        "version": "1.1.02",
+        "featureCount": 0,
+        "detail": null
+      },
+      "features": [
+        {
+          "id": "home",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": true
+        },
+        {
+          "id": "browse",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "folder",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "detail",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        }
+      ],
+      "topbar": true,
+      "regions": [
+        "home"
+      ],
+      "loginScreen": false,
+      "featureErrors": 0,
+      "dialog": 0,
+      "keyringLoaded": true
+    },
+    "notFound": {
+      "manifest": {
+        "mode": "builtin",
+        "reason": "endpoint_missing",
+        "message": "正在使用内置版本",
+        "url": "http://127.0.0.1:8972/modules/manifest.json",
+        "version": null,
+        "featureCount": 0,
+        "detail": "no manifest endpoint (HTTP 404)"
+      },
+      "features": [
+        {
+          "id": "home",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": true
+        },
+        {
+          "id": "browse",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "folder",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "detail",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        }
+      ],
+      "topbar": true,
+      "regions": [
+        "home"
+      ],
+      "loginScreen": false,
+      "featureErrors": 0,
+      "dialog": 0,
+      "keyringLoaded": true
+    },
+    "spaFallback": {
+      "manifest": {
+        "mode": "builtin",
+        "reason": "endpoint_missing",
+        "message": "正在使用内置版本",
+        "url": "http://127.0.0.1:8972/modules/manifest.json",
+        "version": null,
+        "featureCount": 0,
+        "detail": "manifest endpoint returned text/html; charset=utf-8"
+      },
+      "features": [
+        {
+          "id": "home",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": true
+        },
+        {
+          "id": "browse",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "folder",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "detail",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        }
+      ],
+      "topbar": true,
+      "regions": [
+        "home"
+      ],
+      "loginScreen": false,
+      "featureErrors": 0,
+      "dialog": 0,
+      "keyringLoaded": true
+    },
+    "badSignature": {
+      "manifest": {
+        "mode": "builtin",
+        "reason": "signature",
+        "message": "正在使用内置版本",
+        "url": "http://127.0.0.1:8972/modules/manifest.json",
+        "version": null,
+        "featureCount": 0,
+        "detail": "manifest signature does not match its body"
+      },
+      "features": [
+        {
+          "id": "home",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": true
+        },
+        {
+          "id": "browse",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "folder",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "detail",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        }
+      ],
+      "topbar": true,
+      "regions": [
+        "home"
+      ],
+      "loginScreen": false,
+      "featureErrors": 0,
+      "dialog": 0,
+      "keyringLoaded": true
+    },
+    "incompatible": {
+      "manifest": {
+        "mode": "builtin",
+        "reason": "incompatible",
+        "message": "正在使用内置版本",
+        "url": "http://127.0.0.1:8972/modules/manifest.json",
+        "version": null,
+        "featureCount": 0,
+        "detail": "manifest.shell_min 9.9.99 is newer than shell 1.1.01"
+      },
+      "features": [
+        {
+          "id": "home",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": true
+        },
+        {
+          "id": "browse",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "folder",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "detail",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        }
+      ],
+      "topbar": true,
+      "regions": [
+        "home"
+      ],
+      "loginScreen": false,
+      "featureErrors": 0,
+      "dialog": 0,
+      "keyringLoaded": true
+    },
+    "panel": {
+      "present": true,
+      "mode": "builtin",
+      "text": "正在使用内置版本",
+      "hasFeatureRows": 11,
+      "dialogCount": 1
+    }
+  },
+  "publicKey": "9Q0WgQ+ZE5zWoYtgm1TfkBzX5ybQRkXaBl4j5lmtzMk="
+}

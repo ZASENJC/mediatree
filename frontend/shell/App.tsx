@@ -1,20 +1,42 @@
-import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+/**
+ * The app shell (F3).
+ *
+ * What this file is: the shell half of `ADR-010` — login/session, navigation,
+ * theme, plus everything `04-hot-swap.md` §6 asks the shell to own (manifest
+ * state, error boundaries per mount point, safe-point swaps, the playback lock).
+ *
+ * What it is *not*: the pages. Each page lives in `frontend/features/*` and is
+ * mounted by `FeatureMountPoint` into its own React root, so `dispose()` has
+ * something to tear down (`03-contracts.md` §9, `04 §6.3`). Before F3 this file
+ * rendered them inline with `<Routes>`; the top bar, search, library switching,
+ * the settings drawer and the toasts stay here because they *are* the shell.
+ *
+ * The 12 storage keys from `05-data-compat.md` §5 are never renamed: they are read
+ * through the SDK's existing `getToken` / `getActiveLibrary` / `getUiPrefs`
+ * accessors, which write the same strings with the same formats as before.
+ */
+
+import { useState, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
-import { getActiveLibrary, setActiveLibrary, api, clearCache, MediaRoot, getToken, getMediaTokenSync } from '../sdk/api'
+import {
+  getActiveLibrary,
+  setActiveLibrary,
+  api,
+  clearCache,
+  MediaRoot,
+  getToken,
+  getMediaTokenSync,
+} from '../sdk/api'
 import { getUiPrefs, setUiPrefs, getUpdateNotification } from '../sdk/store'
 import { useToastController } from './toast'
 import { useTaskProgressController } from './taskProgress'
 import { useTheater } from './theater'
 import { useMediaGridMotion } from './useMediaGridMotion'
-import Home from '../features/home/index'
-import Browse from '../features/browse/index'
-import FolderPage from '../features/folder/index'
-import Detail from '../features/detail/index'
-import Favorites from '../features/favorites/index'
-import Settings from '../features/settings/index'
-import Login from '../features/login/index'
-import SetupWizard from '../features/setup/index'
+import { FeatureMountPoint } from './modules/FeatureMountPoint'
+import { ModuleStatusPanel } from './modules/ModuleStatusPanel'
+import type { Shell } from './modules/shell'
+import type { MountProps } from '../sdk/context/types'
 
 const navItems = [
   { path: '/', label: '首页' },
@@ -58,7 +80,15 @@ function getSettingsBackgroundRestoreY(scrollLock: SettingsBackgroundScrollLock)
   return scrollLock.y
 }
 
-export default function App() {
+/**
+ * `useLocation().state` is typed `any`; the drawer stores a whole location there
+ * (`CCR-001`). Narrowing it once keeps the rest of the component honest.
+ */
+type SettingsDrawerState = {
+  settingsBackgroundLocation?: { pathname: string; search: string; hash: string; state?: unknown; key?: string }
+}
+
+export default function App({ shell }: { shell: Shell }) {
   const location = useLocation()
   const navigate = useNavigate()
   useMediaGridMotion()
@@ -96,7 +126,7 @@ export default function App() {
 
   const settingsDrawerOpen = location.pathname === '/settings'
   const settingsBackgroundLocation = settingsDrawerOpen
-    ? (location.state as { settingsBackgroundLocation?: typeof location } | null)?.settingsBackgroundLocation
+    ? (location.state as SettingsDrawerState | null)?.settingsBackgroundLocation
     : null
   const mainRouteLocation = settingsDrawerOpen
     ? (settingsBackgroundLocation || { ...location, pathname: '/', search: '', hash: '' })
@@ -114,6 +144,40 @@ export default function App() {
 
   const topbarOpenByInteraction = topbarHovering || desktopSearchOpen || mobileNavOpen || mobileSearchOpen || showLibraryModal || settingsDrawerOpen
   const topbarShouldCompact = topbarWheelDirection === 'down' && !topbarOpenByInteraction
+
+  // ── shell wiring: route + manifest + safe point ─────────────────────────────
+
+  const manifestStatus = useSyncExternalStore(
+    shell.onManifestChange,
+    shell.manifestStatus,
+    shell.manifestStatus,
+  )
+  // The catalogue is data (`03 §9.1`'s `features[].routes`), so the route table is
+  // derived from it rather than hard-coded: a manifest that ships a new feature must
+  // be reachable without a shell rebuild.
+  const catalogFeatures = useSyncExternalStore(
+    shell.subscribeFeatures,
+    shell.featuresSnapshot,
+    shell.featuresSnapshot,
+  )
+
+  // The safe point's route is the shell's location: a navigation is the moment a
+  // pending swap is allowed to run (§6.2).
+  useEffect(() => {
+    shell.safePoint.setRoute(`${location.pathname}${location.search}`)
+  }, [shell, location.pathname, location.search])
+
+  // Search overlays and modals block a swap, so they are registered with the gate.
+  useEffect(() => {
+    if (!searchOpen && !showLibraryModal && !passwordTarget) return
+    const release: Array<() => void> = []
+    if (searchOpen) release.push(shell.safePoint.hold('modal'))
+    if (showLibraryModal) release.push(shell.safePoint.hold('modal'))
+    if (passwordTarget) release.push(shell.safePoint.hold('modal'))
+    return () => {
+      for (const fn of release) fn()
+    }
+  }, [shell, searchOpen, showLibraryModal, passwordTarget])
 
   const mountedRef = useRef(true)
   useEffect(() => {
@@ -318,7 +382,7 @@ export default function App() {
     if (mobileSearchOpen) searchInputRef.current?.focus()
   }, [mobileSearchOpen])
 
-  // 版本更新检查（每 15 分钟轮询）
+  // Version update check (every 15 minutes)
   useEffect(() => {
     if (!getToken()) return
     const check = async () => {
@@ -375,7 +439,7 @@ export default function App() {
     }).catch(() => setCheckingSetup(false))
   }, [])
 
-  // 离开详情页时自动退出剧院模式
+  // Leaving the detail page exits theater mode
   useEffect(() => {
     if (theaterMode && !location.pathname.startsWith('/detail/')) {
       setTheaterMode(false)
@@ -410,6 +474,12 @@ export default function App() {
     poll()
     return () => clearTimeout(scanTimerRef.current)
   }, [])
+
+  // Manifest: load once per session/server (04 §6.1 step 1).
+  useEffect(() => {
+    if (!getToken()) return
+    void shell.refreshManifest()
+  }, [shell])
 
   const doSwitch = (libPath: string) => {
     setActiveLibrary(libPath)
@@ -560,29 +630,102 @@ export default function App() {
     ) : null
   )
 
+  /**
+   * The catalogue's answer for "who owns this route". `/settings` is special: the
+   * drawer is not a page, so the *background* location decides what renders
+   * underneath it (`App.tsx` did the same with `mainRouteLocation`).
+   */
+  const activeRoute = (() => {
+    const match = shell.catalog.match(mainRouteLocation.pathname)
+    if (match) return match
+    if (mainRouteLocation.pathname === '/') {
+      return { pattern: '/', featureId: 'home', params: {} }
+    }
+    return null
+  })()
+
+  /**
+   * One mount point per route. `Route` decides *which* one renders, and the
+   * mount point owns its root, its error boundary and its lifetime — which is what
+   * makes `04 §6.3`'s "stats 归零" observable and what keeps one broken package
+   * from taking the navigation down with it.
+   */
+  const mountPoint = (
+    featureId: string,
+    params: Record<string, string>,
+    search: string,
+    extra: Record<string, unknown> = {},
+  ) => {
+    // `__route__` is the placeholder the catalogue-driven `<Route>` list passes: the
+    // actual id travels in `extra.featureId`, because `<Routes>` decides *which*
+    // route matched only once it has rendered.
+    const resolvedId = featureId === '__route__' ? String(extra.featureId ?? '') : featureId
+    const descriptor = shell.catalog.get(resolvedId)
+    const props: MountProps = {
+      params,
+      search,
+      featureId: resolvedId,
+      onLogin: loadLibraries,
+      onComplete: () => {
+        setShowSetup(false)
+        loadLibraries()
+      },
+      ...extra,
+    }
+    return (
+      <FeatureMountPoint
+        key={resolvedId}
+        featureId={resolvedId}
+        descriptor={descriptor}
+        runtime={shell.runtime}
+        playbackLock={shell.playbackLock}
+        safePoint={shell.safePoint}
+        props={props}
+        active
+      />
+    )
+  }
+
+  /**
+   * One `<Route>` per catalogue pattern. Derived from the catalogue (not hard-coded)
+   * so a manifest can add a page, and filtered to exclude the two features the shell
+   * mounts outside the router: the settings drawer and the login screen.
+   */
+  const routeEntries = (() => {
+    const skip = new Set(['settings', 'login', 'setup'])
+    const entries: Array<{ pattern: string; featureId: string }> = []
+    for (const descriptor of shell.catalog.all()) {
+      if (skip.has(descriptor.id)) continue
+      for (const pattern of descriptor.routes) {
+        if (pattern === '/settings') continue
+        entries.push({ pattern, featureId: descriptor.id })
+      }
+    }
+    // `/` has to stay last-considered but first-matched; `<Routes>` already ranks by
+    // specificity, so insertion order is only cosmetic.
+    void catalogFeatures
+    return entries
+  })()
+
   if (checkingSetup || checkingMediaToken) {
     return <div className="min-h-screen bg-aurora" />
   }
 
   if (!getToken()) {
-    return (
-      <Routes>
-        <Route path="*" element={<Login onLogin={loadLibraries} />} />
-      </Routes>
-    )
+    return mountPoint('login', {}, location.search, { onLogin: loadLibraries })
   }
 
   if (showSetup) {
-    return <SetupWizard onComplete={() => { setShowSetup(false); loadLibraries() }} />
+    return mountPoint('setup', {}, location.search, {
+      onComplete: () => {
+        setShowSetup(false)
+        loadLibraries()
+      },
+    })
   }
 
   if (location.pathname === '/login') {
-    return (
-      <Routes>
-        <Route path="/login" element={<Login onLogin={loadLibraries} />} />
-        <Route path="*" element={<Login onLogin={loadLibraries} />} />
-      </Routes>
-    )
+    return mountPoint('login', {}, location.search, { onLogin: loadLibraries })
   }
 
   return (
@@ -795,21 +938,45 @@ export default function App() {
       )}
 
       <main className={`flex-1 w-full min-h-0 ${theaterMode ? 'flex flex-col max-w-none mx-0 px-0 py-0' : 'mt-content mx-auto'}`}>
+        {/*
+          The route table is the catalogue's (`03 §9.1`'s features[].routes), rendered
+          as one mount point per route so a manifest-driven feature becomes reachable
+          without a shell rebuild. Exactly one of them is `active` at a time, and an
+          inactive mount point releases its feature's lifetime immediately — which is
+          what makes the unload check in `04 §6.3` observable.
+
+          `key={activeLib}` keeps the pre-F3 behaviour of remounting on a library
+          switch. `location={mainRouteLocation}` is the settings-drawer background
+          location, so opening the drawer does not disturb the page underneath.
+        */}
         <Routes key={activeLib} location={mainRouteLocation}>
-          <Route path="/" element={<Home />} />
-          <Route path="/browse" element={<Browse />} />
-          <Route path="/folder" element={<FolderPage />} />
-          <Route path="/detail/:id" element={<Detail />} />
-          <Route path="/favorites" element={<Favorites />} />
-          <Route path="/settings" element={<Home />} />
+          {routeEntries.map(entry => (
+            <Route
+              key={entry.featureId}
+              path={entry.pattern}
+              element={mountPoint('__route__', activeRoute?.params ?? {}, mainRouteLocation.search, { featureId: entry.featureId })}
+            />
+          ))}
+          {/* The underlay for a deep-linked drawer: there is no background location,
+              so the home page shows through, exactly as before F3. */}
+          <Route path="/settings" element={<FeatureMountPoint
+            key={`${activeLib}:home:underlay`}
+            featureId="home"
+            descriptor={shell.catalog.get('home')}
+            runtime={shell.runtime}
+            playbackLock={shell.playbackLock}
+            safePoint={shell.safePoint}
+            props={{ params: {}, search: mainRouteLocation.search, featureId: 'home' }}
+            active
+          />} />
         </Routes>
-        {settingsDrawerOpen && (
-          <Settings open onClose={closeSettingsDrawer} />
-        )}
+        {settingsDrawerOpen && mountPoint('settings', {}, '', { onClose: closeSettingsDrawer })}
         {searchOpen && (
           <div className="fixed inset-0 z-40" onClick={closeSearch} />
         )}
       </main>
+
+      {settingsDrawerOpen && <ModuleStatusPanel status={manifestStatus} shell={shell} />}
 
       {showLibraryModal && (
         <LibraryModal

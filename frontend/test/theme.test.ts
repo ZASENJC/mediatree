@@ -305,8 +305,11 @@ test('topbar keeps split liquid glass groups', () => {
   assert.match(app, /const openSettingsDrawer = \(\) => \{[\s\S]*navigate\('\/settings', \{ state: \{ settingsBackgroundLocation: mainRouteLocation \} \}\)/)
   assert.match(app, /const closeSettingsDrawer = \(\) => \{[\s\S]*navigate\('\/', \{ replace: true \}\)/)
   assert.match(app, /<Routes key=\{activeLib\} location=\{mainRouteLocation\}>/)
-  assert.match(app, /<Route path="\/settings" element=\{<Home \/>\} \/>/)
-  assert.match(app, /<Settings open onClose=\{closeSettingsDrawer\} \/>/)
+  // `/settings` is the drawer, and the drawer's *underlay* is the home feature mounted
+  // through the shell's mount point (F3 moved the pages out of this file's <Routes>).
+  assert.match(app, /<Route path="\/settings" element=\{<FeatureMountPoint/)
+  assert.match(app, /featureId="home"/)
+  assert.match(app, /settingsDrawerOpen && mountPoint\('settings', \{\}, '', \{ onClose: closeSettingsDrawer \}\)/)
   assert.match(app, /const onWheel = \(event: WheelEvent\) => \{[\s\S]*event\.deltaY > 0[\s\S]*event\.deltaY < 0[\s\S]*\}/)
   assert.match(app, /window\.addEventListener\('wheel', onWheel, \{ passive: true \}\)/)
   assert.doesNotMatch(app, /window\.scrollY > 8/)
@@ -1070,7 +1073,7 @@ test('browse and favorites keep the aligned page heading pattern while settings 
   assert.match(browseHeader, /padding-inline:\s*0;/)
   assert.match(browseHeader, /margin-bottom:\s*var\(--mt-home-library-title-gap\);/)
   assert.match(appSource, /onClick=\{openSettingsDrawer\}[\s\S]*aria-label="设置"/)
-  assert.match(appSource, /<Settings open onClose=\{closeSettingsDrawer\} \/>/)
+  assert.match(appSource, /settingsDrawerOpen && mountPoint\('settings', \{\}, '', \{ onClose: closeSettingsDrawer \}\)/)
   assert.match(settingsSource, /settings-drawer-panel/)
   assert.match(settingsSource, /settings-tab-rail/)
   assert.doesNotMatch(settingsSource, /home-aligned-page w-full min-w-0 space-y-5/)

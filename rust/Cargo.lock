@@ -956,6 +956,7 @@ name = "host"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "contracts",
  "futures-util",
  "http-body-util",
@@ -964,10 +965,13 @@ dependencies = [
  "mt-ipc",
  "mt-proc",
  "mt-store",
+ "ring",
  "rusqlite",
  "rustix",
  "serde",
  "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "tokio",
  "tower",

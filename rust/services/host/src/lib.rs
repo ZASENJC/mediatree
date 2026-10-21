@@ -18,6 +18,17 @@
 //! | **C4c** config and version | `specs/auth-gateway.md` §6, `specs/updater-delivery.md` Q5, DIFF-006 / DIFF-015 | [`config`] + [`version`] |
 //! | **C4d** logs and `runtime.db` | `02 §5`, `05 §6`, `03 §3.4` | [`logs`] + [`runtime_db`] |
 //!
+//! # C8's slice
+//!
+//! [`hotswap`] is the eight-step upgrade state machine of `04 §2`: staging, validation
+//! (ed25519 over the JCS form, `files[].sha256`, schema, protocol, routes, `state_version`),
+//! launching `gen+1`, waiting for `/internal/ready` plus the smoke check, the atomic switch,
+//! the drain, reclamation and cleanup — with all three of §2's refusal rows and all four of
+//! its "不能热替换" rows implemented. It is additive: nothing in [`supervisor`] changed
+//! behaviour, because `04 §1`'s supervision and `04 §2`'s upgrade are two different
+//! responsibilities and giving the host two answers to "why is this module running" would be
+//! a bug.
+//!
 //! [`http`] is the surface all four answer on, and [`bootstrap`] is the start-up
 //! sequence — including the DIFF-006 refusal, which is the one behaviour of this card
 //! a user can observe as "the service will not start".
@@ -52,6 +63,7 @@
 pub mod bootstrap;
 pub mod capabilities;
 pub mod config;
+pub mod hotswap;
 pub mod http;
 pub mod lifecycle;
 pub mod logs;
@@ -61,12 +73,13 @@ pub mod version;
 
 pub use capabilities::{Provider, Registration, Registry, Resolution};
 pub use config::{Config, ConfigError, ConfigFile, PatchError};
+pub use hotswap::{Engine, Outcome, Stage, TrustedKeys, Validated, ValidationFailure, CRASH_WATCH};
 pub use lifecycle::{
     backoff_for, FailureWindow, ModuleState, Policy, ReadinessStreak, DEGRADED_AFTER_FAILURES,
     FAILURE_LIMIT, FAILURE_WINDOW,
 };
 pub use logs::{LogFile, MAX_BYTES};
-pub use runtime_db::RuntimeDb;
+pub use runtime_db::{RuntimeDb, SwapOutcome};
 pub use supervisor::{Command, HostPaths, ModuleSpec, ModuleStatus, Recorder, Supervisor};
 pub use version::{CurrentSource, VersionState};
 

@@ -1,0 +1,412 @@
+{
+  "results": [
+    {
+      "name": "shell renders the top bar and mounts a feature root",
+      "ok": true,
+      "detail": "{\"roots\":[\"home\"],\"topbar\":true,\"title\":\"MediaTree\"}"
+    },
+    {
+      "name": "Python backend answers /modules/manifest.json with an HTML SPA fallback",
+      "ok": true,
+      "detail": "{\"status\":200,\"contentType\":\"text/html; charset=utf-8\",\"firstLine\":\"<!DOCTYPE html>\"}"
+    },
+    {
+      "name": "shell falls back to the built-in bundle on the Python backend",
+      "ok": true,
+      "detail": "{\"mode\":\"builtin\",\"reason\":\"endpoint_missing\",\"message\":\"正在使用内置版本\",\"url\":\"http://127.0.0.1:8971/modules/manifest.json\",\"version\":null,\"featureCount\":0,\"detail\":\"manifest endpoint returned text/html; charset=utf-8\"}"
+    },
+    {
+      "name": "the fallback message is the literal \"正在使用内置版本\"",
+      "ok": true,
+      "detail": "正在使用内置版本"
+    },
+    {
+      "name": "every page is on a built-in (not remote) feature package",
+      "ok": true,
+      "detail": "[\"home:builtin\",\"browse:builtin\",\"folder:builtin\",\"detail:builtin\",\"favorites:builtin\",\"settings:builtin\",\"login:builtin\",\"setup:builtin\",\"player:builtin\",\"extension-ass:builtin\",\"extension-vr:builtin\"]"
+    },
+    {
+      "name": "page / renders without a feature error",
+      "ok": true,
+      "detail": "{\"region\":\"home\",\"children\":1,\"error\":null}"
+    },
+    {
+      "name": "page /browse renders without a feature error",
+      "ok": true,
+      "detail": "{\"region\":\"browse\",\"children\":1,\"error\":null}"
+    },
+    {
+      "name": "page /favorites renders without a feature error",
+      "ok": true,
+      "detail": "{\"region\":\"favorites\",\"children\":1,\"error\":null}"
+    },
+    {
+      "name": "page /folder?path=%2F renders without a feature error",
+      "ok": true,
+      "detail": "{\"region\":\"folder\",\"children\":1,\"error\":null}"
+    },
+    {
+      "name": "page /detail/1 renders without a feature error",
+      "ok": true,
+      "detail": "{\"region\":\"detail\",\"children\":1,\"error\":null}"
+    },
+    {
+      "name": "page /settings renders without a feature error",
+      "ok": true,
+      "detail": "{\"region\":\"home\",\"children\":1,\"error\":null}"
+    },
+    {
+      "name": "a failing feature package shows an error in its own region, not a white screen",
+      "ok": true,
+      "detail": "{\"region\":\"e2e-broken\",\"errors\":1,\"text\":\"这个区域加载失败[e2e-broken] no built-in bundle registered for \\\"e2e-broken\\\"重试\"}"
+    },
+    {
+      "name": "the failing region offers a 重试 button",
+      "ok": true,
+      "detail": "重试"
+    },
+    {
+      "name": "navigation and the shell survive the failing feature package",
+      "ok": true,
+      "detail": "{\"nav\":true,\"errorsBefore\":0}"
+    },
+    {
+      "name": "hot swap replaces the mounted version",
+      "ok": true,
+      "detail": "{\"before\":\"1.1.01\",\"after\":\"1.1.01-e2e\",\"rendered\":true}"
+    },
+    {
+      "name": "a failed new version re-mounts the old one with its snapshot",
+      "ok": true,
+      "detail": "{\"swapped\":true,\"reloaded\":false,\"error\":null}"
+    },
+    {
+      "name": "playing a <video> acquires the playback lock and pins the player package",
+      "ok": true,
+      "detail": "{\"during\":{\"active\":true,\"holders\":1,\"fontUrl\":\"/fonts/SourceHanSansCN-Bold.woff2\",\"pending\":[]},\"pinned\":true}"
+    },
+    {
+      "name": "the subtitle font URL is part of the lock",
+      "ok": true,
+      "detail": "/fonts/SourceHanSansCN-Bold.woff2"
+    },
+    {
+      "name": "the player package is NOT swapped while playback is active",
+      "ok": true,
+      "detail": "{\"before\":\"1.1.01\",\"during\":\"1.1.01\",\"refused\":{\"swapped\":false,\"reloaded\":false,\"error\":null}}"
+    },
+    {
+      "name": "the swap runs once playback stops",
+      "ok": true,
+      "detail": "{\"after\":{\"active\":false,\"holders\":0,\"fontUrl\":\"/fonts/SourceHanSansCN-Bold.woff2\",\"pending\":[]},\"version\":\"9.9.99\"}"
+    },
+    {
+      "name": "after dispose() the lifetime counters return to zero (04 §6.3)",
+      "ok": true,
+      "detail": "{\"whileMounted\":{\"timeouts\":0,\"intervals\":0,\"listeners\":0,\"disposers\":2,\"disposed\":false},\"afterUnmount\":{\"timeouts\":0,\"intervals\":0,\"listeners\":0,\"disposers\":0,\"disposed\":true}}"
+    },
+    {
+      "name": "an import map is only installed when a manifest provides one (none on Python)",
+      "ok": true,
+      "detail": "{\"present\":false}"
+    }
+  ],
+  "summary": {
+    "pythonManifest": {
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "firstLine": "<!DOCTYPE html>"
+    },
+    "diagnostics": {
+      "manifest": {
+        "mode": "builtin",
+        "reason": "endpoint_missing",
+        "message": "正在使用内置版本",
+        "url": "http://127.0.0.1:8971/modules/manifest.json",
+        "version": null,
+        "featureCount": 0,
+        "detail": "manifest endpoint returned text/html; charset=utf-8"
+      },
+      "features": [
+        {
+          "id": "home",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": true
+        },
+        {
+          "id": "browse",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "folder",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "detail",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "favorites",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "settings",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "login",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "setup",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "player",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "extension-ass",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        },
+        {
+          "id": "extension-vr",
+          "version": "1.1.01",
+          "source": "builtin",
+          "pinned": false,
+          "mounted": false
+        }
+      ],
+      "safePoint": {
+        "route": "/",
+        "busy": {
+          "modal": 0,
+          "form": 0,
+          "video": 0,
+          "player": 0,
+          "custom": 0
+        },
+        "safe": true,
+        "routeAgeMs": 2498
+      }
+    },
+    "pages": [
+      {
+        "route": "/",
+        "path": "/",
+        "region": "home",
+        "error": null,
+        "bodyText": "MediaTree\n首页\n浏览\n收藏\nLi...\n1\n\nAction！\n\n2020",
+        "rootChildren": 1
+      },
+      {
+        "route": "/browse",
+        "path": "/browse",
+        "region": "browse",
+        "error": null,
+        "bodyText": "MediaTree\n首页\n浏览\n收藏\nLi...\n全部影片\n\n共 1 部\n\n文件夹\nAction\n1\n\nABP-123\n\nABP-123",
+        "rootChildren": 1
+      },
+      {
+        "route": "/favorites",
+        "path": "/favorites",
+        "region": "favorites",
+        "error": null,
+        "bodyText": "MediaTree\n首页\n浏览\n收藏\nLi...\n我的收藏\n\n共 0 部\n\n--\n\n还没有收藏影片\n\n在影片详情页点击收藏按钮即可添加",
+        "rootChildren": 1
+      },
+      {
+        "route": "/folder?path=%2F",
+        "path": "/folder?path=%2F",
+        "region": "folder",
+        "error": null,
+        "bodyText": "MediaTree\n首页\n浏览\n收藏\nLi...\n/\n\n0 部影片\n\n--\n\n此文件夹下没有影片",
+        "rootChildren": 1
+      },
+      {
+        "route": "/detail/1",
+        "path": "/detail/1",
+        "region": "detail",
+        "error": null,
+        "bodyText": "MediaTree\n首页\n浏览\n收藏\nLi...\n返回\n00:00\n100\n00:00 / 00:02\nIINA\nMPV\n复制链接\n光效\n\nNOW PLAYING\n\nAction！\nABP-123\n发行日\n2020-04-09\n喜欢\n1\n收",
+        "rootChildren": 1
+      },
+      {
+        "route": "/settings",
+        "path": "/settings",
+        "region": "home",
+        "error": null,
+        "bodyText": "MediaTree\n首页\n浏览\n收藏\nLi...\n1\n\nAction！\n\n2020\n\n功能包\n正在使用内置版本\n\n原因：manifest endpoint returned text/html; charset=utf-8\n\nhttp://",
+        "rootChildren": 1
+      }
+    ],
+    "errorBoundary": {
+      "beforeErrors": 0,
+      "homeBefore": 1,
+      "afterErrors": 1,
+      "errorText": "这个区域加载失败[e2e-broken] no built-in bundle registered for \"e2e-broken\"重试",
+      "retryText": "重试",
+      "nav": true,
+      "region": "e2e-broken",
+      "homeRendered": -1
+    },
+    "renderBoundary": {
+      "skipped": "React is not exposed for E2E"
+    },
+    "swap": {
+      "beforeVersion": "1.1.01",
+      "beforeStats": {
+        "timeouts": 0,
+        "intervals": 0,
+        "listeners": 0,
+        "disposers": 2,
+        "disposed": false
+      },
+      "result": {
+        "swapped": true,
+        "reloaded": false,
+        "error": null
+      },
+      "afterVersion": "1.1.01-e2e",
+      "afterStats": {
+        "timeouts": 0,
+        "intervals": 0,
+        "listeners": 0,
+        "disposers": 2,
+        "disposed": false
+      },
+      "stillRendered": true
+    },
+    "playbackLock": {
+      "mounted": true,
+      "during": {
+        "active": true,
+        "holders": 1,
+        "fontUrl": "/fonts/SourceHanSansCN-Bold.woff2",
+        "pending": []
+      },
+      "pinnedDuring": true,
+      "beforeVersion": "1.1.01",
+      "refused": {
+        "swapped": false,
+        "reloaded": false,
+        "error": null
+      },
+      "versionDuringPlayback": "1.1.01",
+      "after": {
+        "active": false,
+        "holders": 0,
+        "fontUrl": "/fonts/SourceHanSansCN-Bold.woff2",
+        "pending": []
+      },
+      "swapped": {
+        "swapped": true,
+        "reloaded": false,
+        "error": null
+      },
+      "versionAfter": "9.9.99"
+    },
+    "unload": {
+      "whileMounted": {
+        "timeouts": 0,
+        "intervals": 0,
+        "listeners": 0,
+        "disposers": 2,
+        "disposed": false
+      },
+      "afterUnmount": {
+        "timeouts": 0,
+        "intervals": 0,
+        "listeners": 0,
+        "disposers": 0,
+        "disposed": true
+      }
+    },
+    "importMap": {
+      "present": false
+    }
+  },
+  "consoleLines": [
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    },
+    {
+      "type": "log",
+      "text": "%c ArtPlayer %c 5.4.0 %c https://artplayer.org color: #fff; background: #5f5f5f color: #fff; background: #4bc729 "
+    }
+  ]
+}

@@ -70,10 +70,27 @@ rusqlite = { version = "0.38", features = ["bundled"] }
 # `#![forbid(unsafe_code)]` (red line 6). License MIT/Apache-2.0: allowed by
 # rust/deny.toml, and already in the lock graph through `tempfile`/`mio`.
 rustix = { version = "1", features = ["process"] }
+# Hot swap (C8) verifies an ed25519 signature over the JCS-canonical `module.json`
+# (03 §2). `ring` is ADR-004's crypto stack: it is already in the dependency graph
+# through `reqwest`'s rustls backend, its licence is `Apache-2.0 AND ISC` (both on
+# rust/deny.toml's allow list), and it exposes verification through safe Rust, so
+# `#![forbid(unsafe_code)]` still holds. The alternative (`ed25519-dalek`) would add
+# a second curve implementation for one call site.
+ring = "0.17"
+# `files[].sha256` (03 §2). `mt-auth` owns HMAC-SHA256 for tokens; a plain digest is
+# two lines here and keeps the host from re-exporting a token primitive it does not
+# issue.
+sha2 = "0.10"
+# `signature.sig` is Base64 (03 §2). `mt-auth`'s hex helpers are for tokens.
+base64 = "0.22"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }
 tempfile = "3"
+# The hot-swap acceptance test builds a real `.tar` application package, because
+# `mt_fs::archive::extract_file` is the code under test and a hand-built archive is
+# the only way to prove DIFF-055 stays closed on this path.
+tar = "0.4"
 # `oneshot` drives the axum router in tests without a socket, which keeps the
 # contract tests off the network entirely (06 section 3 red line 13).
 tower = { version = "0.5", features = ["util"] }

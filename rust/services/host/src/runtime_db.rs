@@ -18,6 +18,8 @@
 //! | `events` | the append-only event log of `03 §5` |
 //! | `consumer_offsets` | `(consumer, type) → seq`, at-least-once delivery |
 //! | `update_records` | 更新记录 (`02 §5`) |
+//! | `hot_swaps` | every activation attempt, with its outcome and reason (C8) |
+//! | `bad_versions` | versions `04 §2` row 3 marked after a post-swap crashloop (C8) |
 //!
 //! # At-least-once delivery and offsets (`03 §5`)
 //!
@@ -110,6 +112,28 @@ CREATE TABLE IF NOT EXISTS update_records (
     status      TEXT NOT NULL,
     note        TEXT,
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS hot_swaps (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    module            TEXT NOT NULL,
+    from_generation   INTEGER,
+    to_generation     INTEGER NOT NULL,
+    version           TEXT NOT NULL,
+    package_sha256    TEXT NOT NULL,
+    outcome           TEXT NOT NULL,
+    reason            TEXT,
+    created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS hot_swaps_by_module ON hot_swaps (module, id);
+
+CREATE TABLE IF NOT EXISTS bad_versions (
+    module     TEXT NOT NULL,
+    version    TEXT NOT NULL,
+    reason     TEXT NOT NULL,
+    marked_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (module, version)
 );
 "#;
 
@@ -220,6 +244,84 @@ pub struct UpdateRecord {
     pub note: Option<String>,
     /// Formatted creation timestamp.
     pub created_at: String,
+}
+
+/// How a hot-swap attempt ended, as `hot_swaps.outcome` spells it.
+///
+/// `04 §2` gives three refusals and one success, and the difference between them is what
+/// an operator has to act on, so each gets its own spelling rather than a boolean.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwapOutcome {
+    /// All eight steps completed: the new generation serves and the old one drained.
+    Activated,
+    /// Step 2 refused the package; the staging directory was deleted.
+    Refused,
+    /// Step 3 or 4 failed; the new process was ended and the route table never moved.
+    LaunchFailed,
+    /// Step 5 completed but the new generation crashed inside the 60 s window, so the
+    /// previous one was put back (`04 §2` row 3).
+    RolledBack,
+}
+
+impl SwapOutcome {
+    /// The `hot_swaps.outcome` spelling.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SwapOutcome::Activated => "activated",
+            SwapOutcome::Refused => "refused",
+            SwapOutcome::LaunchFailed => "launch_failed",
+            SwapOutcome::RolledBack => "rolled_back",
+        }
+    }
+
+    /// Parse the spelling back.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "activated" => Some(SwapOutcome::Activated),
+            "refused" => Some(SwapOutcome::Refused),
+            "launch_failed" => Some(SwapOutcome::LaunchFailed),
+            "rolled_back" => Some(SwapOutcome::RolledBack),
+            _ => None,
+        }
+    }
+}
+
+/// One `hot_swaps` row: an activation attempt and how it ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SwapRecord {
+    /// Auto-assigned id, monotone in attempt order.
+    pub id: i64,
+    /// Module id.
+    pub module: String,
+    /// The generation being replaced, when there was one.
+    pub from_generation: Option<u64>,
+    /// The generation the attempt would have installed (or did install).
+    pub to_generation: u64,
+    /// The package's `version` (ADR-009: the app-package version).
+    pub version: String,
+    /// The staging directory's hash (`02 §5`'s `<sha>`).
+    pub package_sha256: String,
+    /// How it ended.
+    pub outcome: SwapOutcome,
+    /// The Chinese reason, for every outcome except `activated`.
+    pub reason: Option<String>,
+    /// Formatted creation timestamp.
+    pub created_at: String,
+}
+
+/// One `bad_versions` row: a version `04 §2` row 3 says not to try again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BadVersion {
+    /// Module id.
+    pub module: String,
+    /// The version that crashlooped after a swap.
+    pub version: String,
+    /// Why it was marked.
+    pub reason: String,
+    /// When.
+    pub marked_at: String,
 }
 
 /// `data/runtime.db`, owned by the host.
@@ -688,6 +790,168 @@ impl RuntimeDb {
         }
         Ok(records)
     }
+
+    // ---- hot swap (C8) ---------------------------------------------------
+
+    /// Appends one activation attempt.
+    ///
+    /// Every attempt is recorded, including the refusals: `04 §2` requires the update
+    /// status to show *why* a package was refused, and the row is what survives the
+    /// restart that a user's next attempt will involve.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeDbError::Sqlite`] on a rejected statement.
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_swap(
+        &self,
+        module: &str,
+        from_generation: Option<u64>,
+        to_generation: u64,
+        version: &str,
+        package_sha256: &str,
+        outcome: SwapOutcome,
+        reason: Option<&str>,
+    ) -> Result<i64, RuntimeDbError> {
+        self.conn.execute(
+            "INSERT INTO hot_swaps
+                 (module, from_generation, to_generation, version, package_sha256, outcome, reason)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                module,
+                from_generation.map(generation_param),
+                generation_param(to_generation),
+                version,
+                package_sha256,
+                outcome.as_str(),
+                reason,
+            ],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Every activation attempt, newest first.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeDbError::Sqlite`] on a rejected statement or an unknown `outcome`
+    /// spelling — the latter is an error rather than a skipped row, because a row this
+    /// build cannot read is a version skew a reader has to see.
+    pub fn swaps(&self) -> Result<Vec<SwapRecord>, RuntimeDbError> {
+        let mut statement = self.conn.prepare(
+            "SELECT id, module, from_generation, to_generation, version, package_sha256,
+                    outcome, reason, created_at
+             FROM hot_swaps ORDER BY id DESC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            let outcome: String = row.get(6)?;
+            let Some(outcome) = SwapOutcome::parse(&outcome) else {
+                return Err(rusqlite::Error::FromSqlConversionFailure(
+                    6,
+                    rusqlite::types::Type::Text,
+                    Box::new(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        format!("unknown swap outcome `{outcome}`"),
+                    )),
+                ));
+            };
+            Ok(SwapRecord {
+                id: row.get(0)?,
+                module: row.get(1)?,
+                from_generation: row
+                    .get::<_, Option<i64>>(2)?
+                    .map(|value| u64::try_from(value.max(0)).unwrap_or(u64::MAX)),
+                to_generation: u64::try_from(row.get::<_, i64>(3)?.max(0)).unwrap_or(u64::MAX),
+                version: row.get(4)?,
+                package_sha256: row.get(5)?,
+                outcome,
+                reason: row.get(7)?,
+                created_at: row.get(8)?,
+            })
+        })?;
+        let mut records = Vec::new();
+        for row in rows {
+            records.push(row?);
+        }
+        Ok(records)
+    }
+
+    /// The last attempt for `module`, if any.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeDbError::Sqlite`] on a rejected statement.
+    pub fn last_swap(&self, module: &str) -> Result<Option<SwapRecord>, RuntimeDbError> {
+        Ok(self
+            .swaps()?
+            .into_iter()
+            .find(|record| record.module == module))
+    }
+
+    /// Marks `(module, version)` as bad (`04 §2` row 3: "把新版本标记为"坏版本"，之后不再
+    /// 自动尝试").
+    ///
+    /// Idempotent: a second mark keeps the first reason, because the first crash is the
+    /// informative one.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeDbError::Sqlite`] on a rejected statement.
+    pub fn mark_bad_version(
+        &self,
+        module: &str,
+        version: &str,
+        reason: &str,
+    ) -> Result<(), RuntimeDbError> {
+        self.conn.execute(
+            "INSERT INTO bad_versions (module, version, reason)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(module, version) DO NOTHING",
+            params![module, version, reason],
+        )?;
+        Ok(())
+    }
+
+    /// Every bad version, sorted by module then version.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeDbError::Sqlite`] on a rejected statement.
+    pub fn bad_versions(&self) -> Result<Vec<BadVersion>, RuntimeDbError> {
+        let mut statement = self.conn.prepare(
+            "SELECT module, version, reason, marked_at FROM bad_versions ORDER BY module, version",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(BadVersion {
+                module: row.get(0)?,
+                version: row.get(1)?,
+                reason: row.get(2)?,
+                marked_at: row.get(3)?,
+            })
+        })?;
+        let mut records = Vec::new();
+        for row in rows {
+            records.push(row?);
+        }
+        Ok(records)
+    }
+
+    /// Whether `(module, version)` is marked bad.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeDbError::Sqlite`] on a rejected statement.
+    pub fn is_bad_version(&self, module: &str, version: &str) -> Result<bool, RuntimeDbError> {
+        let found: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT 1 FROM bad_versions WHERE module = ?1 AND version = ?2",
+                params![module, version],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(found.is_some())
+    }
 }
 
 /// `u64` → SQLite's signed integer. A generation above `i64::MAX` is not a real
@@ -997,6 +1261,148 @@ mod tests {
         assert_eq!(stored[0].envelope, event);
         let keys: Vec<&str> = stored[0].envelope.data.keys().map(String::as_str).collect();
         assert_eq!(keys, ["module", "from", "to", "generation"]);
+    }
+
+    /// **C8**: every activation attempt is a row, including the refusals — `04 §2` requires
+    /// the update status to show *why* a package was refused, and the row is what survives
+    /// the restart a user's next attempt will involve.
+    #[test]
+    fn swap_attempts_are_recorded_including_their_reason() {
+        let db = db();
+        assert!(db.swaps().expect("empty").is_empty());
+        assert_eq!(db.last_swap("catalog").expect("query"), None);
+
+        let refused = db
+            .record_swap(
+                "catalog",
+                Some(3),
+                4,
+                "1.3.00",
+                &"a".repeat(64),
+                SwapOutcome::Refused,
+                Some("签名校验失败：清单内容与公钥的签名不匹配"),
+            )
+            .expect("insert");
+        let activated = db
+            .record_swap(
+                "catalog",
+                Some(3),
+                5,
+                "1.4.00",
+                &"b".repeat(64),
+                SwapOutcome::Activated,
+                None,
+            )
+            .expect("insert");
+        assert!(activated > refused);
+
+        let swaps = db.swaps().expect("swaps");
+        assert_eq!(swaps.len(), 2);
+        // Newest first.
+        assert_eq!(swaps[0].id, activated);
+        assert_eq!(swaps[0].outcome, SwapOutcome::Activated);
+        assert_eq!(swaps[0].reason, None, "a clean activation has no reason");
+        assert_eq!(swaps[0].from_generation, Some(3));
+        assert_eq!(swaps[0].to_generation, 5);
+        assert_eq!(swaps[0].version, "1.4.00");
+        assert_eq!(swaps[0].module, "catalog");
+        assert_eq!(swaps[0].package_sha256, "b".repeat(64));
+        assert!(!swaps[0].created_at.is_empty());
+
+        assert_eq!(swaps[1].outcome, SwapOutcome::Refused);
+        assert!(swaps[1]
+            .reason
+            .as_deref()
+            .is_some_and(|reason| reason.contains("签名校验失败")));
+
+        let last = db.last_swap("catalog").expect("query").expect("present");
+        assert_eq!(last.id, activated);
+        assert_eq!(db.last_swap("absent").expect("query"), None);
+    }
+
+    /// A first activation has no previous generation, which is `NULL` rather than `0` so the
+    /// two cases stay distinguishable.
+    #[test]
+    fn a_first_activation_records_no_previous_generation() {
+        let db = db();
+        db.record_swap(
+            "scan",
+            None,
+            1,
+            "1.2.00",
+            &"c".repeat(64),
+            SwapOutcome::LaunchFailed,
+            Some("新代次在 1500 毫秒内没有通过 /internal/ready"),
+        )
+        .expect("insert");
+        let record = db.last_swap("scan").expect("query").expect("present");
+        assert_eq!(record.from_generation, None);
+        assert_eq!(record.to_generation, 1);
+        assert_eq!(record.outcome, SwapOutcome::LaunchFailed);
+    }
+
+    /// `04 §2` row 3: "把新版本标记为坏版本，之后不再自动尝试". A second mark keeps the first
+    /// reason, because the first crash is the informative one.
+    #[test]
+    fn a_bad_version_is_sticky_across_attempts() {
+        let db = db();
+        assert!(!db.is_bad_version("catalog", "2.0.00").expect("query"));
+        db.mark_bad_version("catalog", "2.0.00", "第一次 crashloop")
+            .expect("mark");
+        assert!(db.is_bad_version("catalog", "2.0.00").expect("query"));
+        // A different version of the same module is not affected.
+        assert!(!db.is_bad_version("catalog", "2.0.01").expect("query"));
+        // A different module with the same version is not affected either.
+        assert!(!db.is_bad_version("scan", "2.0.00").expect("query"));
+
+        db.mark_bad_version("catalog", "2.0.00", "第二次，不该覆盖")
+            .expect("re-mark");
+        let bad = db.bad_versions().expect("list");
+        assert_eq!(bad.len(), 1);
+        assert_eq!(bad[0].reason, "第一次 crashloop");
+        assert_eq!(bad[0].module, "catalog");
+        assert_eq!(bad[0].version, "2.0.00");
+    }
+
+    /// The `outcome` column is a closed set; a row this build cannot read is an error rather
+    /// than a skipped row, because silently dropping one hides a version skew.
+    #[test]
+    fn an_unknown_swap_outcome_is_an_error_not_a_skipped_row() {
+        let db = db();
+        db.record_swap(
+            "catalog",
+            None,
+            1,
+            "1.2.00",
+            &"d".repeat(64),
+            SwapOutcome::Activated,
+            None,
+        )
+        .expect("insert");
+        // Write a spelling this build does not know, the way a newer host would.
+        db.connection()
+            .execute("UPDATE hot_swaps SET outcome = 'teleported'", [])
+            .expect("update");
+        let error = db
+            .swaps()
+            .expect_err("an unknown outcome must fail the read");
+        assert!(error.to_string().contains("teleported"), "{error}");
+    }
+
+    /// Every `SwapOutcome` spelling round-trips, which is what keeps the column and the enum
+    /// from drifting.
+    #[test]
+    fn swap_outcome_spellings_round_trip() {
+        for outcome in [
+            SwapOutcome::Activated,
+            SwapOutcome::Refused,
+            SwapOutcome::LaunchFailed,
+            SwapOutcome::RolledBack,
+        ] {
+            assert_eq!(SwapOutcome::parse(outcome.as_str()), Some(outcome));
+        }
+        assert_eq!(SwapOutcome::Activated.as_str(), "activated");
+        assert_eq!(SwapOutcome::parse("nonsense"), None);
     }
 
     /// Update records are append-only and newest-first.

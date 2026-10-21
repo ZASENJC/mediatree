@@ -1,0 +1,168 @@
+/**
+ * The built-in feature bundle — `04-hot-swap.md` §6.1's fallback, and the reason
+ * the app keeps working against the Python backend (ADR-001).
+ *
+ * ## Where the built-in bundle comes from
+ *
+ * §6.1 says the built-in version comes from `dist/modules/`. That directory is
+ * produced by the **build**, and F3 cannot change `vite.config.ts` (owned by F1,
+ * `06 §3` red line 1). The bundle is therefore expressed as static imports: Vite
+ * emits them as ordinary chunks the shell loads with no network round-trip, and
+ * they ship inside the APK by construction. Nothing in F3's contract depends on the
+ * file path — only on "the shell always has a working copy of every feature"; F8
+ * lands `dist/modules/` together with the server's static route.
+ *
+ * ## Why an adapter
+ *
+ * `frontend/features/*` are still plain components (F4 converts them one by one
+ * into `FeatureModule`s). Without an adapter the shell could not exercise the swap
+ * protocol, and `04 §6.3`'s unload check would have nothing to unmount. The adapter
+ * gives each page a root, a lifetime and a `dispose()`.
+ */
+
+import type { ComponentType } from 'react'
+import type { FeatureDescriptor, RawFeatureModule } from './descriptor'
+import { createBuiltinModule } from './builtinFeature'
+import type { ShellHistory } from './history'
+import { BUILTIN_ROUTES } from './builtinRoutes'
+
+import type { ReactElement } from 'react'
+import Home from '../../features/home'
+import Browse from '../../features/browse'
+import FolderPage from '../../features/folder'
+import Detail from '../../features/detail'
+import Favorites from '../../features/favorites'
+import Settings from '../../features/settings'
+import Login from '../../features/login'
+import SetupWizard from '../../features/setup'
+
+/**
+ * Version of the built-in bundle. A built-in package has no version of its own
+ * (`ADR-009`); it is the version of the shell that ships it, so a manifest
+ * advertising the same version for an id means "this exact bundle is installed".
+ */
+export const BUILTIN_BUNDLE_VERSION = '1.1.01'
+
+/**
+ * Stand-in for the packages the playback lock pins but F6 has not created yet.
+ *
+ * `04 §6.2` names `player`, `extension-ass` and `extension-vr`, and the lock can only
+ * pin a package the catalogue knows about. Today the player is a component *inside*
+ * the detail page and the extensions are loaded by it, so there is nothing to mount —
+ * but the catalogue entry has to exist for the pin to be real, and a placeholder that
+ * renders nothing is the honest representation of "not yet migrated". F6 replaces
+ * these three entries with the real bundles; the shell's side of the contract
+ * (mount, dispose, pin) does not change.
+ */
+function PlaybackPlaceholder(): ReactElement | null {
+  return null
+}
+
+/**
+ * The pages, keyed by feature id. Kept separate from {@link BUILTIN_ROUTES} so the
+ * route table stays importable in a plain unit test.
+ */
+export const BUILTIN_COMPONENTS: Record<string, ComponentType<Record<string, unknown>>> = {
+  home: Home as unknown as ComponentType<Record<string, unknown>>,
+  browse: Browse as unknown as ComponentType<Record<string, unknown>>,
+  folder: FolderPage as unknown as ComponentType<Record<string, unknown>>,
+  detail: Detail as unknown as ComponentType<Record<string, unknown>>,
+  favorites: Favorites as unknown as ComponentType<Record<string, unknown>>,
+  settings: Settings as unknown as ComponentType<Record<string, unknown>>,
+  login: Login as unknown as ComponentType<Record<string, unknown>>,
+  setup: SetupWizard as unknown as ComponentType<Record<string, unknown>>,
+  player: PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
+  'extension-ass': PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
+  'extension-vr': PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
+}
+
+export function builtinDescriptor(id: string): FeatureDescriptor | null {
+  const route = BUILTIN_ROUTES.find(item => item.id === id)
+  if (!route) return null
+  return {
+    id,
+    version: BUILTIN_BUNDLE_VERSION,
+    kind: 'frontend-feature',
+    source: 'builtin',
+    entry: `builtin:${id}`,
+    css: [],
+    routes: [...route.routes],
+    requires_api: [],
+  }
+}
+
+export function builtinDescriptors(): FeatureDescriptor[] {
+  return BUILTIN_ROUTES.map(route => builtinDescriptor(route.id)).filter(
+    (descriptor): descriptor is FeatureDescriptor => Boolean(descriptor),
+  )
+}
+
+/**
+ * Props handed to a built-in page. `router` is what the adapter needs to render the
+ * page inside the shell's single history; `featureId` keeps error output readable.
+ * The three callbacks are the props the pages declare today (`App.tsx` passed them
+ * as JSX props).
+ */
+export interface BuiltinMountExtras {
+  onLogin?: () => void
+  onComplete?: () => void
+  onClose?: () => void
+}
+
+export function builtinPropsFor(
+  featureId: string,
+  params: Record<string, string>,
+  search: string,
+  history: ShellHistory,
+  extras: BuiltinMountExtras = {},
+): Record<string, unknown> {
+  const props: Record<string, unknown> = { params, search, featureId, router: history }
+  if (featureId === 'login') props.onLogin = extras.onLogin ?? (() => {})
+  if (featureId === 'setup') props.onComplete = extras.onComplete ?? (() => {})
+  if (featureId === 'settings') {
+    props.open = true
+    props.onClose = extras.onClose ?? (() => {})
+  }
+  return props
+}
+
+/**
+ * The built-in loader registry. Each entry returns a **fresh** `FeatureModule`
+ * object, because two roots of the same page must never share a React root (the
+ * settings drawer renders on top of the page underneath it).
+ *
+ * The module's `mount` is wrapped so the adapter always receives the shell's
+ * history (`router`) and `featureId`: the mount point knows the route but not the
+ * shell internals, and the adapter needs the history to place the page in the
+ * router context. Wrapping here instead of at every call site keeps the runtime
+ * ignorant of built-in specifics.
+ */
+export function createBuiltinRegistry(options: {
+  history: ShellHistory
+}): Record<string, () => Promise<RawFeatureModule>> {
+  const registry: Record<string, () => Promise<RawFeatureModule>> = {}
+  for (const route of BUILTIN_ROUTES) {
+    const component = BUILTIN_COMPONENTS[route.id]
+    if (!component) continue
+    registry[route.id] = async () => {
+      const module = createBuiltinModule(
+        { id: route.id, version: BUILTIN_BUNDLE_VERSION, routes: route.routes, component },
+        { history: options.history },
+      )
+      const mount = module.mount!
+      const update = module.update
+      return {
+        ...module,
+        mount(el, ctx, props, snapshot) {
+          return mount(el, ctx, { router: options.history, featureId: route.id, ...(props ?? {}) }, snapshot)
+        },
+        update(props) {
+          return update?.({ router: options.history, featureId: route.id, ...(props ?? {}) })
+        },
+      } as RawFeatureModule
+    }
+  }
+  return registry
+}
+
+export type { ShellHistory }

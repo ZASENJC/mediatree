@@ -186,6 +186,50 @@ impl Gateway {
         self.routes.store(Arc::new(table));
     }
 
+    /// **04 §2 step 5's atomic switch for one module.**
+    ///
+    /// Publishes `endpoint` as the generation new requests go to, leaving every other module
+    /// exactly as it is. The publication is a single `ArcSwap::store`, so:
+    ///
+    /// * a request that already took a guard keeps the snapshot it started with, which is
+    ///   what lets the old generation finish its in-flight work (`04 §4`: "正在转发的请求持有
+    ///   旧快照，替换不会打断它们");
+    /// * a request that takes a guard after this call sees the new generation, and only ever
+    ///   one of the two — there is no window in which a module is either absent or listed
+    ///   twice.
+    ///
+    /// Building the new table with `rcu` (rather than a `load`/`store` pair) is what makes
+    /// the second guarantee hold under concurrency: two simultaneous swaps of *different*
+    /// modules each retry instead of one silently overwriting the other's change.
+    pub fn swap_module(&self, endpoint: crate::routing::ModuleEndpoint) {
+        self.routes.rcu(|current| {
+            let mut next = RoutingTable::clone(current);
+            next.set(endpoint.clone());
+            next
+        });
+    }
+
+    /// **04 §2's `degraded` rule, one module at a time.** `02 §4` requires the gateway to
+    /// answer 503 rather than forward to a module the host has declared unavailable, and
+    /// `04 §1` says the same for `draining`. Publishing the state without changing the
+    /// generation keeps the socket path in the log line, so a 503 still names where the
+    /// request *would* have gone.
+    pub fn set_module_state(&self, module: &str, state: crate::routing::ModuleState) {
+        self.routes.rcu(|current| {
+            let Some(endpoint) = current.module(module) else {
+                // Unknown module: nothing to publish, and inventing an endpoint would create
+                // a route to a socket the host never reported.
+                return RoutingTable::clone(current);
+            };
+            let mut next = RoutingTable::clone(current);
+            next.set(crate::routing::ModuleEndpoint {
+                state,
+                ..endpoint.clone()
+            });
+            next
+        });
+    }
+
     /// Replace the credentials (a password change, or `config.changed`).
     pub fn set_auth(&self, config: &AuthConfig) {
         self.auth.store(Arc::new(AuthSnapshot::new(config)));
@@ -246,6 +290,67 @@ mod tests {
             .downloads
             .mint("GET", "/api/backup", 100, "nonce")
             .is_some());
+    }
+
+    /// 04 §2 step 5: the switch is one atomic publication, and a guard taken before it keeps
+    /// the old generation.
+    #[test]
+    fn swapping_one_module_publishes_atomically_and_leaves_the_others_alone() {
+        let gateway = gateway(AuthConfig::uninitialized());
+        gateway.set_routes(RoutingTable::with_modules([
+            crate::routing::ModuleEndpoint::new("catalog", 1, "/run/mediatree/catalog/1.sock"),
+            crate::routing::ModuleEndpoint::new("scan", 4, "/run/mediatree/scan/4.sock"),
+        ]));
+
+        let held = gateway.routes();
+        gateway.swap_module(crate::routing::ModuleEndpoint::new(
+            "catalog",
+            2,
+            "/run/mediatree/catalog/2.sock",
+        ));
+
+        // The guard still names generation 1...
+        let before = held.module("catalog").expect("catalog");
+        assert_eq!(before.gen, 1);
+        assert_eq!(before.socket, "/run/mediatree/catalog/1.sock");
+        // ...and a fresh load names generation 2, with `scan` untouched.
+        let after = gateway.routes();
+        let catalog = after.module("catalog").expect("catalog");
+        assert_eq!(catalog.gen, 2);
+        assert_eq!(catalog.socket, "/run/mediatree/catalog/2.sock");
+        assert_eq!(after.module("scan").expect("scan").gen, 4);
+        assert_eq!(after.len(), 2, "no module was added or dropped");
+
+        // A request resolved through the new snapshot goes to generation 2.
+        match after.resolve("GET", "/api/folders") {
+            crate::routing::Resolution::Owned { endpoint, .. } => assert_eq!(endpoint.gen, 2),
+            other => panic!("expected Owned, got {other:?}"),
+        }
+    }
+
+    /// `04 §1`'s `degraded` / `draining` rule: publishing the state keeps the socket, so a
+    /// 503 can still name where the request would have gone.
+    #[test]
+    fn publishing_a_module_state_keeps_its_generation_and_socket() {
+        let gateway = gateway(AuthConfig::uninitialized());
+        gateway.set_routes(RoutingTable::with_modules([
+            crate::routing::ModuleEndpoint::new("catalog", 3, "/run/mediatree/catalog/3.sock"),
+        ]));
+        gateway.set_module_state("catalog", crate::routing::ModuleState::Unavailable);
+        let routes = gateway.routes();
+        let catalog = routes.module("catalog").expect("catalog");
+        assert_eq!(catalog.gen, 3);
+        assert_eq!(catalog.state, crate::routing::ModuleState::Unavailable);
+        assert!(!catalog.state.accepts_traffic());
+        match routes.resolve("GET", "/api/folders") {
+            crate::routing::Resolution::Unavailable { module, .. } => assert_eq!(module, "catalog"),
+            other => panic!("a degraded module must not be forwarded to: {other:?}"),
+        }
+
+        // An unknown module publishes nothing rather than inventing an endpoint.
+        gateway.set_module_state("ghost", crate::routing::ModuleState::Ready);
+        assert!(gateway.routes().module("ghost").is_none());
+        assert_eq!(gateway.routes().len(), 1);
     }
 
     #[test]
