@@ -124,6 +124,32 @@ pub fn get_library_passwords(conn: &Connection) -> Result<Vec<String>, QueryErro
     .map_err(QueryError::from)
 }
 
+/// `database.py:1443-1467` — the first half of `verify_library_password_v2`.
+///
+/// Returns the stored hash for one library, or `None` when the library has no
+/// row. Callers MUST fall back to
+/// [`crate::rows::LibrarySettingRow::password_hash`] before concluding that a
+/// library has no password: Python reads `library_passwords` first and
+/// `library_settings` second, and a library configured through the settings
+/// path has a row only in the latter.
+///
+/// # Errors
+///
+/// Propagates SQLite failures.
+pub fn get_library_password_hash(
+    conn: &Connection,
+    media_root: &str,
+) -> Result<Option<String>, QueryError> {
+    let mut stmt = conn
+        .prepare("SELECT password_hash FROM library_passwords WHERE media_root=?")
+        .map_err(QueryError::from)?;
+    let mut rows = stmt.query([media_root]).map_err(QueryError::from)?;
+    match rows.next().map_err(QueryError::from)? {
+        Some(row) => Ok(Some(row.get::<_, String>(0).map_err(QueryError::from)?)),
+        None => Ok(None),
+    }
+}
+
 /// What the caller must tell [`valid_scraper`] about the runtime configuration.
 ///
 /// `database.py:99-106` resolves a `library_settings.scraper` value against

@@ -52,9 +52,9 @@ pub use detail::{
     get_folder_specials, get_movie_detail, get_progress, FolderSpecials, ProgressSnapshot,
 };
 pub use misc::{
-    get_all_library_settings, get_categories, get_library_passwords, get_library_settings,
-    get_media_roots, get_review_queue, has_any_library_setting, valid_scraper, MediaRoot,
-    ReviewQueue, ScraperAvailability,
+    get_all_library_settings, get_categories, get_library_password_hash, get_library_passwords,
+    get_library_settings, get_media_roots, get_review_queue, has_any_library_setting,
+    valid_scraper, MediaRoot, ReviewQueue, ScraperAvailability,
 };
 pub use movies::{
     attach_progress, attach_tags_and_progress, decorate_local_episode_fields,
