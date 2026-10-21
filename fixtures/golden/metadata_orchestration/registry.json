@@ -1,0 +1,119 @@
+{
+ "count": 7,
+ "get_scraper": {
+  "''": {
+   "name": "auto",
+   "ok": true
+  },
+  "'bogus'": {
+   "error_type": "KeyError",
+   "message": "'Unknown scraper: bogus'",
+   "ok": false
+  },
+  "'javdatabase'": {
+   "name": "javdatabase",
+   "ok": true
+  },
+  "'none'": {
+   "name": "none",
+   "ok": true
+  },
+  "'tmdb'": {
+   "name": "tmdb_movie",
+   "ok": true
+  },
+  "'tmdb_collection'": {
+   "name": "tmdb_collection",
+   "ok": true
+  },
+  "None": {
+   "name": "auto",
+   "ok": true
+  }
+ },
+ "normalize_name": {
+  "' tmdb '": "tmdb_movie",
+  "''": "auto",
+  "'TMDB'": "tmdb_movie",
+  "'auto'": "auto",
+  "'bogus'": "bogus",
+  "'tmdb'": "tmdb_movie",
+  "'tmdb_movie'": "tmdb_movie",
+  "None": "auto"
+ },
+ "notes": {
+  "alias": "_normalize_name maps 'tmdb' -> 'tmdb_movie' (registry.py:178-182) and is the only alias; 'tmdb_tv_search' / 'tmdb_movie_search' are chain pseudo-steps, not registered scrapers, so get_scraper() raises KeyError for them.",
+  "enabled_flag": "ScraperInfo.enabled comes from the plugin.json manifest (registry.load_builtin_scraper:142), not from the DB control row; a built-in that is disabled in the DB is not in this list at all.",
+  "module_level_init": "registry.py:185 calls ensure_builtin_scrapers() at import time, so the registry is populated before any route runs; refresh_scraper_plugins clears and rebuilds it (registry.py:81-86).",
+  "source": "scrapers/registry.py:41-63,178-185"
+ },
+ "schema": "mediatree.golden.metadata_orchestration/1",
+ "scrapers": [
+  {
+   "enabled": true,
+   "label": "Auto",
+   "name": "auto",
+   "requires_api_key": false,
+   "supported_media_types": [
+    "anime",
+    "jav",
+    "movie",
+    "tv"
+   ]
+  },
+  {
+   "enabled": true,
+   "label": "Bangumi",
+   "name": "bangumi",
+   "requires_api_key": false,
+   "supported_media_types": [
+    "anime",
+    "tv"
+   ]
+  },
+  {
+   "enabled": true,
+   "label": "Javdatabase",
+   "name": "javdatabase",
+   "requires_api_key": false,
+   "supported_media_types": [
+    "jav",
+    "movie"
+   ]
+  },
+  {
+   "enabled": false,
+   "label": "None",
+   "name": "none",
+   "requires_api_key": false,
+   "supported_media_types": []
+  },
+  {
+   "enabled": true,
+   "label": "TMDB Collection",
+   "name": "tmdb_collection",
+   "requires_api_key": true,
+   "supported_media_types": [
+    "collection"
+   ]
+  },
+  {
+   "enabled": true,
+   "label": "TMDB Movie",
+   "name": "tmdb_movie",
+   "requires_api_key": true,
+   "supported_media_types": [
+    "movie"
+   ]
+  },
+  {
+   "enabled": true,
+   "label": "TMDB TV",
+   "name": "tmdb_tv",
+   "requires_api_key": true,
+   "supported_media_types": [
+    "tv"
+   ]
+  }
+ ]
+}

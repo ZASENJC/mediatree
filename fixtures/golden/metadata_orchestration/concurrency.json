@@ -1,0 +1,87 @@
+{
+ "notes": {
+  "bounded_int": "both values go through _bounded_int(value, default, minimum=1): a non-int falls back to the default (4 / 8) and anything <= 0 becomes 1 (scanner.py:50-55,545,60).",
+  "effective": "min(per_library, global) — the two semaphores are acquired nested (scanner.py:641-642), so the tighter one wins.",
+  "global_semaphore_identity": "_get_global_scrape_semaphore rebuilds the semaphore whenever the configured limit changes (scanner.py:61-63); the object is process-wide and shared by every library in the same process.",
+  "javdatabase_spacing": "javdb._rate_limit (javdb.py:24-32) serialises requests per process with a monotonic clock and the internal javdb_request_interval (3.0 s default, config.py:59); it is not user-configurable (config.py:17-23).",
+  "scraper_api_concurrency": "separate, per-upstream-module semaphores captured at import time: tmdb.py:12, bangumi.py:10, javdb.py:15 — all max(1, settings.scraper_api_concurrency) evaluated once, so a runtime change to the setting does NOT resize them.",
+  "serialisation": "per-library serialisation is the asyncio.Lock in scanner._scan_locks (scanner.py:799-804, 917-927); it guards the whole scan+scrape run for one media_root, and a second call sets _scan_pending (scanner.py:918-921). A re-entrant _scan_pending triggers exactly one more loop iteration (scanner.py:966-969).",
+  "source": "scanner.py:50-64 (_bounded_int / _get_global_scrape_semaphore), scanner.py:545-547 (two live semaphores), scanner.py:641-645 (nested acquisition)",
+  "write_serialisation": "_sqlite_write_semaphore (scanner.py:47) is held around _apply_scraped_data and cleanup, so writes are serial across libraries."
+ },
+ "rows": [
+  {
+   "effective_global": 16,
+   "effective_per_library": 8,
+   "global_setting": 16,
+   "max_active_concurrency_reported": 8,
+   "max_scrapers_in_flight": 8,
+   "per_library_setting": 8,
+   "total_folders": 10
+  },
+  {
+   "effective_global": 3,
+   "effective_per_library": 2,
+   "global_setting": 3,
+   "max_active_concurrency_reported": 2,
+   "max_scrapers_in_flight": 2,
+   "per_library_setting": 2,
+   "total_folders": 10
+  },
+  {
+   "effective_global": 2,
+   "effective_per_library": 4,
+   "global_setting": 2,
+   "max_active_concurrency_reported": 2,
+   "max_scrapers_in_flight": 2,
+   "per_library_setting": 4,
+   "total_folders": 10
+  },
+  {
+   "effective_global": 100,
+   "effective_per_library": 1,
+   "global_setting": 100,
+   "max_active_concurrency_reported": 1,
+   "max_scrapers_in_flight": 1,
+   "per_library_setting": 1,
+   "total_folders": 10
+  },
+  {
+   "effective_global": 1,
+   "effective_per_library": 100,
+   "global_setting": 1,
+   "max_active_concurrency_reported": 1,
+   "max_scrapers_in_flight": 1,
+   "per_library_setting": 100,
+   "total_folders": 10
+  },
+  {
+   "effective_global": 1,
+   "effective_per_library": 1,
+   "global_setting": 0,
+   "max_active_concurrency_reported": 1,
+   "max_scrapers_in_flight": 1,
+   "per_library_setting": 0,
+   "total_folders": 10
+  },
+  {
+   "effective_global": 8,
+   "effective_per_library": 4,
+   "global_setting": 8,
+   "max_active_concurrency_reported": 4,
+   "max_scrapers_in_flight": 4,
+   "per_library_setting": null,
+   "total_folders": 10
+  },
+  {
+   "effective_global": 8,
+   "effective_per_library": 4,
+   "global_setting": 8,
+   "max_active_concurrency_reported": 4,
+   "max_scrapers_in_flight": 4,
+   "per_library_setting": "abc",
+   "total_folders": 10
+  }
+ ],
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

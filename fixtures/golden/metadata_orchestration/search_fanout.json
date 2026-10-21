@@ -1,0 +1,1363 @@
+{
+ "cases": [
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
+   ],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
+    "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
+   ],
+   "normalized": "auto",
+   "query": "Dune",
+   "requests_issued": 4,
+   "result_count": 10,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/qVgZu5BTx6pu4owCvVOm4zjTfOi.jpg",
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "电影《沙丘》为观众呈现了一段神秘而感人至深的英雄之旅。天赋异禀的少年保罗·厄崔迪（提莫西·查拉梅 饰）被命运指引，为了保卫自己的家族和人民，决心前往浩瀚宇宙间最危险的星球，开启一场惊心动魄的冒险。与此同时，各路势力为了抢夺这颗星球上一种能够释放人类最大潜力的珍贵资源而纷纷加入战场。最终，唯有那些能够战胜内心恐惧的人才能生存下去。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/6hsJknqlPceFxExOe87z5VGgNG9.jpg",
+     "score": 7.8,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "438631",
+     "title": "沙丘",
+     "year": "2021"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/i5E9H7Ik0u61ylDDTbmUpTL3Yw.jpg",
+     "media_type": "movie",
+     "original_title": "Dune: Part Three",
+     "overview": "保罗·厄崔迪成为宇宙皇帝后，虽拥有预知未来的能力，却无法阻止以他之名发动的圣战席卷星系。在权力、信仰与个人命运的夹缝中，他逐渐走向无法回头的抉择与代价。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/f4Lk7UiJeiB3blJqQperI5HoxYY.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "1170608",
+     "title": "沙丘3",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg",
+     "media_type": "movie",
+     "original_title": "Dune: Part Two",
+     "overview": "《沙丘2》承接第一部剧情，讲述保罗·厄崔迪（提莫西·查拉梅 Timothée Chalamet 饰）被帕迪沙皇帝和哈克南人联手灭族后，在厄拉科斯星球遇到弗雷曼女战士契妮（赞达亚 Zendaya 饰）以及加入弗雷曼人后展开的传奇旅程。保罗与让他家破人亡的阴谋家们开战，同时面临着一生所爱与已知宇宙命运的两难选择。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9uaCR4HEZqxUqgORq0uZqTNm43G.jpg",
+     "score": 8.1,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "693134",
+     "title": "沙丘2",
+     "year": "2024"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/5wJ2tckpvwcxGCAgZiccodwEJpf.jpg",
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵在敌人哈肯南男爵的袭击下，被抢夺了沙丘星球的管理所有权。 浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。 公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震汤的挑战....",
+     "poster_url": "https://image.tmdb.org/t/p/w500/tiWTNR4f6oMYB09059YH8nDke5K.jpg",
+     "score": 6.197,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "841",
+     "title": "沙丘",
+     "year": "1984"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lDVl2jf6VB8ODl1olZ6FLvOV1gX.jpg",
+     "media_type": "movie",
+     "original_title": "Anatomie d'une chute",
+     "overview": "在贾斯汀·特里耶这部荣获奥斯卡奖的杰作中，我们看得越近，却知得越少。这部诡谲迷人的法庭惊悚片，审视着真实与虚构彼此侵蚀的边界。作家桑德拉·沃伊特（桑德拉·惠勒，摄人心魄的演绎）擅长将自身经历转化为自虚构文学，当她因丈夫坠楼身亡的疑案受审时——这究竟是谋杀还是自杀？——一场审判逐渐揭开一个破碎家庭的层层内幕。特里耶以室内心理剧的极简张力为核心，通过复杂而灵动的剪辑，构筑出一桩悬案；其终极指向并非死亡本身，而是我们每个人隐匿的生存真相。[标准收藏]",
+     "poster_url": "https://image.tmdb.org/t/p/w500/64sltz8tKvDxpIT7GHhFCyOVBKH.jpg",
+     "score": 7.5,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "915935",
+     "title": "坠落的审判",
+     "year": "2023"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lBoHzOgft2QfpjkVVvZCqeM4ttT.jpg",
+     "media_type": "tv",
+     "original_title": "Dune: Prophecy",
+     "overview": "秘密女性组织姐妹会的成员经过身体和心灵的严苛训练，有极强大的能量，是有力的政治和社会力量。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7KFlApfTLNMNh0y5Zp1ufsgfN0J.jpg",
+     "score": 7.204,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "90228",
+     "title": "沙丘：预言",
+     "year": "2024"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/rAJmWCqmEeRwlV5CxzbeQ3lSN5N.jpg",
+     "media_type": "tv",
+     "original_title": "Frank Herbert's Dune",
+     "overview": "电影《沙丘魔堡》是美国的科幻电影，故事发生在一个遥远的未来世界，那时人类的文明是由帝国、垄断恒星间运输的宇宙协会、掌握行星领土的领主共同支撑。沙丹四世是已知宇宙的帝王，他凭借索多长突击队控制着帝国，使反抗势力不敢妄动。凯勒丹因具威慑力而被送到沙的行星，这里出产能让宇航员具备特殊能力的香料，大部分香料开采被他和儿子保罗所控制，并组织费瑞曼人向全宇宙进行圣战，获得帝国的绝对权力。另有游戏《沙丘魔堡》。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/iIf5XeuuBKPtG6H7MfWLirbJGrQ.jpg",
+     "score": 6.779,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "19566",
+     "title": "沙丘魔堡2000",
+     "year": "2000"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/l6bFb6gurrDwja9w7wcyhZPBBpG.jpg",
+     "media_type": "tv",
+     "original_title": "Le temps d'une paix",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9ohxN0ekXsLzKgOG9op46axpyEY.jpg",
+     "score": 9.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "86046",
+     "title": "Le temps d'une paix",
+     "year": "1980"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8tko4lM3VE6Rpye7IbilDpdHsWh.jpg",
+     "media_type": "tv",
+     "original_title": "Frank Herbert's Children of Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵遭到敌人哈肯南男爵的袭击，失去了沙丘星球的管理所有权。浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震荡的挑战……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/yCP8lKXBMtcG1CU9K3NsWlu1RgF.jpg",
+     "score": 6.9,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "9156",
+     "title": "沙丘之子",
+     "year": "2003"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/4t9gRAssk8Ol6sbdTWIcvT76Ebn.jpg",
+     "media_type": "tv",
+     "original_title": "Be Dune Teen",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/eP3sReaCV2BUkc4bEEslaCb0Kww.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "307531",
+     "title": "Be Dune Teen",
+     "year": "2025"
+    }
+   ],
+   "scraper": "auto"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
+   ],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+   ],
+   "normalized": "auto",
+   "query": "白箱",
+   "requests_issued": 4,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "白はこの魔法使い",
+     "overview": "――扭曲的绝望的前方、出现在眼前的 是顶着奇异脑袋的魔法使。―― 两人平稳的生活 影子的话语 迷之男子 白箱之中，最后剩下的是……？ *探索型冒险小说类似的东西。 *少量的追逐，有时间限制。 *有少量的恐怖表现。 *以游戏性薄弱的故事为中心。 ――歪んだ絶望の先、目の前に現れたのは異形の頭の魔法使いでした。―― 穏やかなふたりの生 語りかける影 謎の男 白箱の中、最後に残るものは･･･？",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+     "score": 7.1,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "132471",
+     "title": "白箱魔法使",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "本作的故事主要围绕追逐梦想的五名女生——宫森葵、安原绘麻、坂木静香、藤堂美沙、今井绿展开，是一部描写以白箱的完成为目标而奋斗的她们，每天遇到的麻烦以及策划工作时碰到的纠葛与挫折，还有制作组在制作作品时的团结和冲突的动画业界的日常的群像剧作品。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/73/26/110467_Fx9tT.jpg",
+     "score": 8.7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "110467",
+     "title": "白箱",
+     "year": "2014"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "「アニメーション業界の今が、ここにある。」 2014年に放送され主人公・宮森あおいをはじめ5人の夢追う女の子を中心にアニメ業界のリアルを描いたことで話題をよんだTVアニメ「SHIROBAKO」。劇場版公開も控え注目度上昇の中、ありそうでなかったアニメ本編をなぞるファン待望のコミカライズが決定！ 少壮有為の作家、やとみ・藤田里奈が贈る原点回帰ストーリー、上映開始！",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/52/1c/300258_pGT3U.jpg",
+     "score": 9,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "300258",
+     "title": "白箱",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO ～上山高校アニメーション同好会～",
+     "overview": "TVA《白箱》衍生作品，讲述以安原絵麻为中心的高中部活——上山高中动画研究制作同好会的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/d9/ca/118880_CcpKI.jpg",
+     "score": 7.3,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "118880",
+     "title": "白箱 ～上山高校动画制作同好会～",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO 設定資料集",
+     "overview": "「SHIROBAKO」のはじまりを一冊の本に詰め込みました! 現在も日々「白箱」目指して鋭意制作中のオリジナルTVアニメーション「SHIROBAKO」が出来るまでを、なんと約400ページにて制作します! 全ページフルカラー ☆キャラクター設定 ☆美術設定 ☆プロップ&メカ設定 ☆全話より抜粋(予定)の美術ボード&背景集 ☆豪華キャスト&スタッフインタビュー ☆全話スタッフクレジット etc あおい、絵麻、しずか、美沙、みどり、ムサニの面々たちメインキャラクターから、個性豊かなサブキャラクターまで「SHIROBAKO」のために描き起こされた設定を全て掲載。 各キャラの机上小物設定から武蔵野アニメーションの構造に至るまでまるわかりの一冊になっております! さらに、監督水島努氏、キャラクターデザイン・総作画監督関口可奈味氏はじめ、「SHIROBAKO」メインスタッフ約20名の方にインタビュー! 「SHIROBAKO」制作裏話をたくさん教えていただきます。 もちろん劇中劇「えくそだすっ!」「第三飛行少女隊」第19話でエンディングを飾った「アンデスチャッキー」のキャラクター設定・プロップ&メカ設定・美術設定・美術ボード&背景集も掲載します! 「SHIROBAKO」を隅々まで知りたい方にオススメの一冊です!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/db/11/145571_RBthB.jpg",
+     "score": 8.4,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "145571",
+     "title": "白箱 设定资料集",
+     "year": "2015"
+    }
+   ],
+   "scraper": "auto"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
+   ],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+   ],
+   "normalized": "auto",
+   "query": "攻壳机动队",
+   "requests_issued": 4,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊",
+     "overview": "时间是西元2029年。经历过大战又重建的日本，医学、生物科技已经进步到足以让所有人的大脑直连网路。身体器官皆有生化义肢可替换，并可生产大量机械生化人，人类与机械心灵最后的区别在于是否拥有「灵魂=ghost」。在全面被通讯网路覆盖下，被无可计数的资讯及情报充斥着的世界，已然迈入超高度情报化的时代，但国家、民族以及犯罪，仍然存在于这个社会当中，甚至随著科技演进，处在濒临失控的边缘。为了对抗这些型态不断复杂化的犯罪行为，全身义肢化、肉身只剩大脑的顶尖骇客战军人：草薙素子少校，与公安部部长荒卷大辅筹措设立了一支具备雄厚资源与尖端科技军武、用以打击政经电脑犯罪与恐怖攻击的精锐谍报部队，人们称之为「攻壳机动队」…… 西暦2029年。通信ネットワークに覆われ、膨大な情報が世界を駆け巡っている超高度情報化社会。しかし国家や民族、そして犯罪は依然として存在していた。より複雑化していく犯罪に対抗すべく結成された特殊部隊……公安9課に所属するその組織の名は、『攻殻機動隊』！1989年より「ヤングマガジン海賊版」に連載され、緻密な物語構成と卓越した画力、そして膨大な情報量で大ヒットとなった士郎正宗作品！！",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg",
+     "score": 7.8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "25256",
+     "title": "攻壳机动队",
+     "year": "1991"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 THE GHOST IN THE SHELL",
+     "overview": "公元2029年。企业网络覆盖全球，电子和光在世界各地传播，但信息化尚未让国家和民族消失的近未来日本。接受过全身义体化改造的生化人草薙素子，率领着一支包含队员巴特在内的精锐部队，她渴望建立一支专门用来预防犯罪的特种部队。因此，拥有类似构想的内务省官员荒卷大辅招聘了草薙素子和她的团队，成立俗称「攻壳机动队」的维安组织「公安九课」。后来，公安九课在调查一起牵涉国际阴谋的电脑犯罪案件时，发现了神秘黑客「傀儡师」的存在。草薙素子将面临什么样的命运？傀儡师真正的目的又是什么？新时代的赛博朋克动作剧正式揭幕！ [简介原文] 西暦2029年。企業のネットが星を被い、電子や光が駆け巡っても国家や民族が消えてなくなる程情報化されていない近未来の日本。全身義体のサイボーグ・草薙素子は、バトーをはじめとする精鋭部隊を指揮するなかで、犯罪を未然に防ぐことを目的とした特殊部隊の設立を望んでいた。同様の部隊設立を構想していた内務省の荒巻大輔は草薙たちをスカウト。草薙たちは攻性の組織となる公安９課、“攻殻機動隊”としての活動を始める。国家間の謀略が渦巻く電脳犯罪に対峙していくなか、ある事件の捜査線上に正体不明のハッカー“人形使い”の存在が浮かび上がる。草薙を待ち受ける運命とは――そして、人形使いの目的とは。新時代のサイバーパンクアクション、始動――!!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/7e/10/496276_Qeu06.jpg",
+     "score": 7.1,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "496276",
+     "title": "攻壳机动队 THE GHOST IN THE SHELL",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX -狩人の領域-",
+     "overview": "在本作中玩家可以从4名角色中选择其一，驾驶蜘蛛版的大型步行装甲“攻壳车”投入战斗。与PSP的另外一款FPS《机密武装》相比，《攻壳机动队：S.A.C.》的剧情更加丰富，游戏过程中穿插了大量过场动画，并且在游戏中的各个阶段会出现各种特殊任务目标。在E3展上的试玩版中有两个关卡，其一是普通的作战关卡，另外一个是户外护卫任务。本作采用了最适合于PSP的FPS游戏操作方式，摇杆用来控制移动，目标瞄准采用智能辅助系统。战斗时除了可以选择人物外，还可以挑选武器，包括有远程武器、手枪、炸弹等，攻壳车也可以装备上5种武器或者工具。游戏种可以选择的武器有50多种。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/12/cc/80551_Sq509.jpg",
+     "score": 4.5,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "80551",
+     "title": "攻壳机动队SAC 猎人的领域",
+     "year": "2005"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "公元2029年3月，日本总理大臣暗杀事件出现。在闻所未闻的恐怖袭击中，草薙素子曾从属的“501机关”的上司库露兹也成为了被害者。——战后最凶恶的事件爆发，素子等人立刻开始搜査。 随着调查深入，素子开始追查犯人头目，为此，她召集曾合作过的能人异士。这些人大多从未有过团队合作的经验，因此最初并不顺利，但即使如此，大家也一点点揭示出事件的真相。 在大使馆中发生的人质事件、总理大臣暗杀事件的背后，他们发现了一种特殊的电脑病毒“fire starter”，随后大家发现，这件事与素子诞生的秘密有关…… 当理解恐怖事件的全貌之时，素子等“怪人集团”也陷入危机，渐渐走入绝境，此时素子向大家下令：“听从自己的GHOST”。 这便是后来以“STAND ALONE TEAM”闻名的“攻壳机动队”诞生的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/0a/4b/112770_2ITc3.jpg",
+     "score": 6.8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "112770",
+     "title": "攻壳机动队 新剧场版",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊〈2〉STAR SEED",
+     "overview": "低迷的经济、高科技的犯罪、充满暴力的人群，残酷的现实让人们的生活与不安紧紧地连在了一起，就连外太空的宇宙工场也不例外。真人尸体、机械躯体碎片四处横飞，工场内一片血腥。面对即将被大气层焚毁的危急时刻，孤立无援的攻壳机动队员们能否安全重返地球，还是个未知数……",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/bf/04/25258_4G04c.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "25258",
+     "title": "攻壳机动队：宇宙生化人",
+     "year": "1998"
+    }
+   ],
+   "scraper": "auto"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001",
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001",
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001",
+    "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
+   ],
+   "normalized": "auto",
+   "query": "SSIS-001",
+   "requests_issued": 4,
+   "result_count": 0,
+   "results": [],
+   "scraper": "auto"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune"
+   ],
+   "misses": [],
+   "normalized": "tmdb_movie",
+   "query": "Dune",
+   "requests_issued": 1,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/qVgZu5BTx6pu4owCvVOm4zjTfOi.jpg",
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "电影《沙丘》为观众呈现了一段神秘而感人至深的英雄之旅。天赋异禀的少年保罗·厄崔迪（提莫西·查拉梅 饰）被命运指引，为了保卫自己的家族和人民，决心前往浩瀚宇宙间最危险的星球，开启一场惊心动魄的冒险。与此同时，各路势力为了抢夺这颗星球上一种能够释放人类最大潜力的珍贵资源而纷纷加入战场。最终，唯有那些能够战胜内心恐惧的人才能生存下去。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/6hsJknqlPceFxExOe87z5VGgNG9.jpg",
+     "score": 7.8,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "438631",
+     "title": "沙丘",
+     "year": "2021"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/i5E9H7Ik0u61ylDDTbmUpTL3Yw.jpg",
+     "media_type": "movie",
+     "original_title": "Dune: Part Three",
+     "overview": "保罗·厄崔迪成为宇宙皇帝后，虽拥有预知未来的能力，却无法阻止以他之名发动的圣战席卷星系。在权力、信仰与个人命运的夹缝中，他逐渐走向无法回头的抉择与代价。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/f4Lk7UiJeiB3blJqQperI5HoxYY.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "1170608",
+     "title": "沙丘3",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg",
+     "media_type": "movie",
+     "original_title": "Dune: Part Two",
+     "overview": "《沙丘2》承接第一部剧情，讲述保罗·厄崔迪（提莫西·查拉梅 Timothée Chalamet 饰）被帕迪沙皇帝和哈克南人联手灭族后，在厄拉科斯星球遇到弗雷曼女战士契妮（赞达亚 Zendaya 饰）以及加入弗雷曼人后展开的传奇旅程。保罗与让他家破人亡的阴谋家们开战，同时面临着一生所爱与已知宇宙命运的两难选择。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9uaCR4HEZqxUqgORq0uZqTNm43G.jpg",
+     "score": 8.1,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "693134",
+     "title": "沙丘2",
+     "year": "2024"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/5wJ2tckpvwcxGCAgZiccodwEJpf.jpg",
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵在敌人哈肯南男爵的袭击下，被抢夺了沙丘星球的管理所有权。 浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。 公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震汤的挑战....",
+     "poster_url": "https://image.tmdb.org/t/p/w500/tiWTNR4f6oMYB09059YH8nDke5K.jpg",
+     "score": 6.197,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "841",
+     "title": "沙丘",
+     "year": "1984"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lDVl2jf6VB8ODl1olZ6FLvOV1gX.jpg",
+     "media_type": "movie",
+     "original_title": "Anatomie d'une chute",
+     "overview": "在贾斯汀·特里耶这部荣获奥斯卡奖的杰作中，我们看得越近，却知得越少。这部诡谲迷人的法庭惊悚片，审视着真实与虚构彼此侵蚀的边界。作家桑德拉·沃伊特（桑德拉·惠勒，摄人心魄的演绎）擅长将自身经历转化为自虚构文学，当她因丈夫坠楼身亡的疑案受审时——这究竟是谋杀还是自杀？——一场审判逐渐揭开一个破碎家庭的层层内幕。特里耶以室内心理剧的极简张力为核心，通过复杂而灵动的剪辑，构筑出一桩悬案；其终极指向并非死亡本身，而是我们每个人隐匿的生存真相。[标准收藏]",
+     "poster_url": "https://image.tmdb.org/t/p/w500/64sltz8tKvDxpIT7GHhFCyOVBKH.jpg",
+     "score": 7.5,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "915935",
+     "title": "坠落的审判",
+     "year": "2023"
+    }
+   ],
+   "scraper": "tmdb"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+   ],
+   "normalized": "tmdb_movie",
+   "query": "白箱",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+   ],
+   "normalized": "tmdb_movie",
+   "query": "攻壳机动队",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001"
+   ],
+   "normalized": "tmdb_movie",
+   "query": "SSIS-001",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune"
+   ],
+   "misses": [],
+   "normalized": "tmdb_movie",
+   "query": "Dune",
+   "requests_issued": 1,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/qVgZu5BTx6pu4owCvVOm4zjTfOi.jpg",
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "电影《沙丘》为观众呈现了一段神秘而感人至深的英雄之旅。天赋异禀的少年保罗·厄崔迪（提莫西·查拉梅 饰）被命运指引，为了保卫自己的家族和人民，决心前往浩瀚宇宙间最危险的星球，开启一场惊心动魄的冒险。与此同时，各路势力为了抢夺这颗星球上一种能够释放人类最大潜力的珍贵资源而纷纷加入战场。最终，唯有那些能够战胜内心恐惧的人才能生存下去。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/6hsJknqlPceFxExOe87z5VGgNG9.jpg",
+     "score": 7.8,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "438631",
+     "title": "沙丘",
+     "year": "2021"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/i5E9H7Ik0u61ylDDTbmUpTL3Yw.jpg",
+     "media_type": "movie",
+     "original_title": "Dune: Part Three",
+     "overview": "保罗·厄崔迪成为宇宙皇帝后，虽拥有预知未来的能力，却无法阻止以他之名发动的圣战席卷星系。在权力、信仰与个人命运的夹缝中，他逐渐走向无法回头的抉择与代价。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/f4Lk7UiJeiB3blJqQperI5HoxYY.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "1170608",
+     "title": "沙丘3",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg",
+     "media_type": "movie",
+     "original_title": "Dune: Part Two",
+     "overview": "《沙丘2》承接第一部剧情，讲述保罗·厄崔迪（提莫西·查拉梅 Timothée Chalamet 饰）被帕迪沙皇帝和哈克南人联手灭族后，在厄拉科斯星球遇到弗雷曼女战士契妮（赞达亚 Zendaya 饰）以及加入弗雷曼人后展开的传奇旅程。保罗与让他家破人亡的阴谋家们开战，同时面临着一生所爱与已知宇宙命运的两难选择。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9uaCR4HEZqxUqgORq0uZqTNm43G.jpg",
+     "score": 8.1,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "693134",
+     "title": "沙丘2",
+     "year": "2024"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/5wJ2tckpvwcxGCAgZiccodwEJpf.jpg",
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵在敌人哈肯南男爵的袭击下，被抢夺了沙丘星球的管理所有权。 浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。 公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震汤的挑战....",
+     "poster_url": "https://image.tmdb.org/t/p/w500/tiWTNR4f6oMYB09059YH8nDke5K.jpg",
+     "score": 6.197,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "841",
+     "title": "沙丘",
+     "year": "1984"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lDVl2jf6VB8ODl1olZ6FLvOV1gX.jpg",
+     "media_type": "movie",
+     "original_title": "Anatomie d'une chute",
+     "overview": "在贾斯汀·特里耶这部荣获奥斯卡奖的杰作中，我们看得越近，却知得越少。这部诡谲迷人的法庭惊悚片，审视着真实与虚构彼此侵蚀的边界。作家桑德拉·沃伊特（桑德拉·惠勒，摄人心魄的演绎）擅长将自身经历转化为自虚构文学，当她因丈夫坠楼身亡的疑案受审时——这究竟是谋杀还是自杀？——一场审判逐渐揭开一个破碎家庭的层层内幕。特里耶以室内心理剧的极简张力为核心，通过复杂而灵动的剪辑，构筑出一桩悬案；其终极指向并非死亡本身，而是我们每个人隐匿的生存真相。[标准收藏]",
+     "poster_url": "https://image.tmdb.org/t/p/w500/64sltz8tKvDxpIT7GHhFCyOVBKH.jpg",
+     "score": 7.5,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "915935",
+     "title": "坠落的审判",
+     "year": "2023"
+    }
+   ],
+   "scraper": "tmdb_movie"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+   ],
+   "normalized": "tmdb_movie",
+   "query": "白箱",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_movie"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+   ],
+   "normalized": "tmdb_movie",
+   "query": "攻壳机动队",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_movie"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001"
+   ],
+   "normalized": "tmdb_movie",
+   "query": "SSIS-001",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_movie"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
+   ],
+   "misses": [],
+   "normalized": "tmdb_tv",
+   "query": "Dune",
+   "requests_issued": 1,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lBoHzOgft2QfpjkVVvZCqeM4ttT.jpg",
+     "media_type": "tv",
+     "original_title": "Dune: Prophecy",
+     "overview": "秘密女性组织姐妹会的成员经过身体和心灵的严苛训练，有极强大的能量，是有力的政治和社会力量。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7KFlApfTLNMNh0y5Zp1ufsgfN0J.jpg",
+     "score": 7.204,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "90228",
+     "title": "沙丘：预言",
+     "year": "2024"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/rAJmWCqmEeRwlV5CxzbeQ3lSN5N.jpg",
+     "media_type": "tv",
+     "original_title": "Frank Herbert's Dune",
+     "overview": "电影《沙丘魔堡》是美国的科幻电影，故事发生在一个遥远的未来世界，那时人类的文明是由帝国、垄断恒星间运输的宇宙协会、掌握行星领土的领主共同支撑。沙丹四世是已知宇宙的帝王，他凭借索多长突击队控制着帝国，使反抗势力不敢妄动。凯勒丹因具威慑力而被送到沙的行星，这里出产能让宇航员具备特殊能力的香料，大部分香料开采被他和儿子保罗所控制，并组织费瑞曼人向全宇宙进行圣战，获得帝国的绝对权力。另有游戏《沙丘魔堡》。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/iIf5XeuuBKPtG6H7MfWLirbJGrQ.jpg",
+     "score": 6.779,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "19566",
+     "title": "沙丘魔堡2000",
+     "year": "2000"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/l6bFb6gurrDwja9w7wcyhZPBBpG.jpg",
+     "media_type": "tv",
+     "original_title": "Le temps d'une paix",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9ohxN0ekXsLzKgOG9op46axpyEY.jpg",
+     "score": 9.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "86046",
+     "title": "Le temps d'une paix",
+     "year": "1980"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8tko4lM3VE6Rpye7IbilDpdHsWh.jpg",
+     "media_type": "tv",
+     "original_title": "Frank Herbert's Children of Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵遭到敌人哈肯南男爵的袭击，失去了沙丘星球的管理所有权。浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震荡的挑战……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/yCP8lKXBMtcG1CU9K3NsWlu1RgF.jpg",
+     "score": 6.9,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "9156",
+     "title": "沙丘之子",
+     "year": "2003"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/4t9gRAssk8Ol6sbdTWIcvT76Ebn.jpg",
+     "media_type": "tv",
+     "original_title": "Be Dune Teen",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/eP3sReaCV2BUkc4bEEslaCb0Kww.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "307531",
+     "title": "Be Dune Teen",
+     "year": "2025"
+    }
+   ],
+   "scraper": "tmdb_tv"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+   ],
+   "normalized": "tmdb_tv",
+   "query": "白箱",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_tv"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+   ],
+   "normalized": "tmdb_tv",
+   "query": "攻壳机动队",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_tv"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001"
+   ],
+   "normalized": "tmdb_tv",
+   "query": "SSIS-001",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_tv"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune"
+   ],
+   "normalized": "tmdb_collection",
+   "query": "Dune",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_collection"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+   ],
+   "normalized": "tmdb_collection",
+   "query": "白箱",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_collection"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+   ],
+   "normalized": "tmdb_collection",
+   "query": "攻壳机动队",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_collection"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001"
+   ],
+   "normalized": "tmdb_collection",
+   "query": "SSIS-001",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "tmdb_collection"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
+   ],
+   "normalized": "bangumi",
+   "query": "Dune",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "bangumi"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
+   ],
+   "misses": [],
+   "normalized": "bangumi",
+   "query": "白箱",
+   "requests_issued": 1,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "白はこの魔法使い",
+     "overview": "――扭曲的绝望的前方、出现在眼前的 是顶着奇异脑袋的魔法使。―― 两人平稳的生活 影子的话语 迷之男子 白箱之中，最后剩下的是……？ *探索型冒险小说类似的东西。 *少量的追逐，有时间限制。 *有少量的恐怖表现。 *以游戏性薄弱的故事为中心。 ――歪んだ絶望の先、目の前に現れたのは異形の頭の魔法使いでした。―― 穏やかなふたりの生 語りかける影 謎の男 白箱の中、最後に残るものは･･･？",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+     "score": 7.1,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "132471",
+     "title": "白箱魔法使",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "本作的故事主要围绕追逐梦想的五名女生——宫森葵、安原绘麻、坂木静香、藤堂美沙、今井绿展开，是一部描写以白箱的完成为目标而奋斗的她们，每天遇到的麻烦以及策划工作时碰到的纠葛与挫折，还有制作组在制作作品时的团结和冲突的动画业界的日常的群像剧作品。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/73/26/110467_Fx9tT.jpg",
+     "score": 8.7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "110467",
+     "title": "白箱",
+     "year": "2014"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "「アニメーション業界の今が、ここにある。」 2014年に放送され主人公・宮森あおいをはじめ5人の夢追う女の子を中心にアニメ業界のリアルを描いたことで話題をよんだTVアニメ「SHIROBAKO」。劇場版公開も控え注目度上昇の中、ありそうでなかったアニメ本編をなぞるファン待望のコミカライズが決定！ 少壮有為の作家、やとみ・藤田里奈が贈る原点回帰ストーリー、上映開始！",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/52/1c/300258_pGT3U.jpg",
+     "score": 9,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "300258",
+     "title": "白箱",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO ～上山高校アニメーション同好会～",
+     "overview": "TVA《白箱》衍生作品，讲述以安原絵麻为中心的高中部活——上山高中动画研究制作同好会的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/d9/ca/118880_CcpKI.jpg",
+     "score": 7.3,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "118880",
+     "title": "白箱 ～上山高校动画制作同好会～",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO 設定資料集",
+     "overview": "「SHIROBAKO」のはじまりを一冊の本に詰め込みました! 現在も日々「白箱」目指して鋭意制作中のオリジナルTVアニメーション「SHIROBAKO」が出来るまでを、なんと約400ページにて制作します! 全ページフルカラー ☆キャラクター設定 ☆美術設定 ☆プロップ&メカ設定 ☆全話より抜粋(予定)の美術ボード&背景集 ☆豪華キャスト&スタッフインタビュー ☆全話スタッフクレジット etc あおい、絵麻、しずか、美沙、みどり、ムサニの面々たちメインキャラクターから、個性豊かなサブキャラクターまで「SHIROBAKO」のために描き起こされた設定を全て掲載。 各キャラの机上小物設定から武蔵野アニメーションの構造に至るまでまるわかりの一冊になっております! さらに、監督水島努氏、キャラクターデザイン・総作画監督関口可奈味氏はじめ、「SHIROBAKO」メインスタッフ約20名の方にインタビュー! 「SHIROBAKO」制作裏話をたくさん教えていただきます。 もちろん劇中劇「えくそだすっ!」「第三飛行少女隊」第19話でエンディングを飾った「アンデスチャッキー」のキャラクター設定・プロップ&メカ設定・美術設定・美術ボード&背景集も掲載します! 「SHIROBAKO」を隅々まで知りたい方にオススメの一冊です!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/db/11/145571_RBthB.jpg",
+     "score": 8.4,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "145571",
+     "title": "白箱 设定资料集",
+     "year": "2015"
+    }
+   ],
+   "scraper": "bangumi"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
+   ],
+   "misses": [],
+   "normalized": "bangumi",
+   "query": "攻壳机动队",
+   "requests_issued": 1,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊",
+     "overview": "时间是西元2029年。经历过大战又重建的日本，医学、生物科技已经进步到足以让所有人的大脑直连网路。身体器官皆有生化义肢可替换，并可生产大量机械生化人，人类与机械心灵最后的区别在于是否拥有「灵魂=ghost」。在全面被通讯网路覆盖下，被无可计数的资讯及情报充斥着的世界，已然迈入超高度情报化的时代，但国家、民族以及犯罪，仍然存在于这个社会当中，甚至随著科技演进，处在濒临失控的边缘。为了对抗这些型态不断复杂化的犯罪行为，全身义肢化、肉身只剩大脑的顶尖骇客战军人：草薙素子少校，与公安部部长荒卷大辅筹措设立了一支具备雄厚资源与尖端科技军武、用以打击政经电脑犯罪与恐怖攻击的精锐谍报部队，人们称之为「攻壳机动队」…… 西暦2029年。通信ネットワークに覆われ、膨大な情報が世界を駆け巡っている超高度情報化社会。しかし国家や民族、そして犯罪は依然として存在していた。より複雑化していく犯罪に対抗すべく結成された特殊部隊……公安9課に所属するその組織の名は、『攻殻機動隊』！1989年より「ヤングマガジン海賊版」に連載され、緻密な物語構成と卓越した画力、そして膨大な情報量で大ヒットとなった士郎正宗作品！！",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg",
+     "score": 7.8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "25256",
+     "title": "攻壳机动队",
+     "year": "1991"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 THE GHOST IN THE SHELL",
+     "overview": "公元2029年。企业网络覆盖全球，电子和光在世界各地传播，但信息化尚未让国家和民族消失的近未来日本。接受过全身义体化改造的生化人草薙素子，率领着一支包含队员巴特在内的精锐部队，她渴望建立一支专门用来预防犯罪的特种部队。因此，拥有类似构想的内务省官员荒卷大辅招聘了草薙素子和她的团队，成立俗称「攻壳机动队」的维安组织「公安九课」。后来，公安九课在调查一起牵涉国际阴谋的电脑犯罪案件时，发现了神秘黑客「傀儡师」的存在。草薙素子将面临什么样的命运？傀儡师真正的目的又是什么？新时代的赛博朋克动作剧正式揭幕！ [简介原文] 西暦2029年。企業のネットが星を被い、電子や光が駆け巡っても国家や民族が消えてなくなる程情報化されていない近未来の日本。全身義体のサイボーグ・草薙素子は、バトーをはじめとする精鋭部隊を指揮するなかで、犯罪を未然に防ぐことを目的とした特殊部隊の設立を望んでいた。同様の部隊設立を構想していた内務省の荒巻大輔は草薙たちをスカウト。草薙たちは攻性の組織となる公安９課、“攻殻機動隊”としての活動を始める。国家間の謀略が渦巻く電脳犯罪に対峙していくなか、ある事件の捜査線上に正体不明のハッカー“人形使い”の存在が浮かび上がる。草薙を待ち受ける運命とは――そして、人形使いの目的とは。新時代のサイバーパンクアクション、始動――!!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/7e/10/496276_Qeu06.jpg",
+     "score": 7.1,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "496276",
+     "title": "攻壳机动队 THE GHOST IN THE SHELL",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX -狩人の領域-",
+     "overview": "在本作中玩家可以从4名角色中选择其一，驾驶蜘蛛版的大型步行装甲“攻壳车”投入战斗。与PSP的另外一款FPS《机密武装》相比，《攻壳机动队：S.A.C.》的剧情更加丰富，游戏过程中穿插了大量过场动画，并且在游戏中的各个阶段会出现各种特殊任务目标。在E3展上的试玩版中有两个关卡，其一是普通的作战关卡，另外一个是户外护卫任务。本作采用了最适合于PSP的FPS游戏操作方式，摇杆用来控制移动，目标瞄准采用智能辅助系统。战斗时除了可以选择人物外，还可以挑选武器，包括有远程武器、手枪、炸弹等，攻壳车也可以装备上5种武器或者工具。游戏种可以选择的武器有50多种。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/12/cc/80551_Sq509.jpg",
+     "score": 4.5,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "80551",
+     "title": "攻壳机动队SAC 猎人的领域",
+     "year": "2005"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "公元2029年3月，日本总理大臣暗杀事件出现。在闻所未闻的恐怖袭击中，草薙素子曾从属的“501机关”的上司库露兹也成为了被害者。——战后最凶恶的事件爆发，素子等人立刻开始搜査。 随着调查深入，素子开始追查犯人头目，为此，她召集曾合作过的能人异士。这些人大多从未有过团队合作的经验，因此最初并不顺利，但即使如此，大家也一点点揭示出事件的真相。 在大使馆中发生的人质事件、总理大臣暗杀事件的背后，他们发现了一种特殊的电脑病毒“fire starter”，随后大家发现，这件事与素子诞生的秘密有关…… 当理解恐怖事件的全貌之时，素子等“怪人集团”也陷入危机，渐渐走入绝境，此时素子向大家下令：“听从自己的GHOST”。 这便是后来以“STAND ALONE TEAM”闻名的“攻壳机动队”诞生的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/0a/4b/112770_2ITc3.jpg",
+     "score": 6.8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "112770",
+     "title": "攻壳机动队 新剧场版",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊〈2〉STAR SEED",
+     "overview": "低迷的经济、高科技的犯罪、充满暴力的人群，残酷的现实让人们的生活与不安紧紧地连在了一起，就连外太空的宇宙工场也不例外。真人尸体、机械躯体碎片四处横飞，工场内一片血腥。面对即将被大气层焚毁的危急时刻，孤立无援的攻壳机动队员们能否安全重返地球，还是个未知数……",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/bf/04/25258_4G04c.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "25258",
+     "title": "攻壳机动队：宇宙生化人",
+     "year": "1998"
+    }
+   ],
+   "scraper": "bangumi"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
+   ],
+   "normalized": "bangumi",
+   "query": "SSIS-001",
+   "requests_issued": 1,
+   "result_count": 0,
+   "results": [],
+   "scraper": "bangumi"
+  },
+  {
+   "error": {
+    "message": "Javdatabase is only available for libraries using the javdatabase scraper",
+    "type": "ValueError"
+   },
+   "hits": [],
+   "misses": [],
+   "normalized": "javdatabase",
+   "query": "Dune",
+   "requests_issued": 0,
+   "result_count": 0,
+   "results": [],
+   "scraper": "javdatabase"
+  },
+  {
+   "error": {
+    "message": "Javdatabase is only available for libraries using the javdatabase scraper",
+    "type": "ValueError"
+   },
+   "hits": [],
+   "misses": [],
+   "normalized": "javdatabase",
+   "query": "白箱",
+   "requests_issued": 0,
+   "result_count": 0,
+   "results": [],
+   "scraper": "javdatabase"
+  },
+  {
+   "error": {
+    "message": "Javdatabase is only available for libraries using the javdatabase scraper",
+    "type": "ValueError"
+   },
+   "hits": [],
+   "misses": [],
+   "normalized": "javdatabase",
+   "query": "攻壳机动队",
+   "requests_issued": 0,
+   "result_count": 0,
+   "results": [],
+   "scraper": "javdatabase"
+  },
+  {
+   "error": {
+    "message": "Javdatabase is only available for libraries using the javdatabase scraper",
+    "type": "ValueError"
+   },
+   "hits": [],
+   "misses": [],
+   "normalized": "javdatabase",
+   "query": "SSIS-001",
+   "requests_issued": 0,
+   "result_count": 0,
+   "results": [],
+   "scraper": "javdatabase"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [],
+   "normalized": "none",
+   "query": "Dune",
+   "requests_issued": 0,
+   "result_count": 0,
+   "results": [],
+   "scraper": "none"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [],
+   "normalized": "none",
+   "query": "白箱",
+   "requests_issued": 0,
+   "result_count": 0,
+   "results": [],
+   "scraper": "none"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [],
+   "normalized": "none",
+   "query": "攻壳机动队",
+   "requests_issued": 0,
+   "result_count": 0,
+   "results": [],
+   "scraper": "none"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [],
+   "normalized": "none",
+   "query": "SSIS-001",
+   "requests_issued": 0,
+   "result_count": 0,
+   "results": [],
+   "scraper": "none"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
+   ],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
+    "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
+   ],
+   "normalized": "auto",
+   "query": "Dune",
+   "requests_issued": 4,
+   "result_count": 10,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/qVgZu5BTx6pu4owCvVOm4zjTfOi.jpg",
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "电影《沙丘》为观众呈现了一段神秘而感人至深的英雄之旅。天赋异禀的少年保罗·厄崔迪（提莫西·查拉梅 饰）被命运指引，为了保卫自己的家族和人民，决心前往浩瀚宇宙间最危险的星球，开启一场惊心动魄的冒险。与此同时，各路势力为了抢夺这颗星球上一种能够释放人类最大潜力的珍贵资源而纷纷加入战场。最终，唯有那些能够战胜内心恐惧的人才能生存下去。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/6hsJknqlPceFxExOe87z5VGgNG9.jpg",
+     "score": 7.8,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "438631",
+     "title": "沙丘",
+     "year": "2021"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/i5E9H7Ik0u61ylDDTbmUpTL3Yw.jpg",
+     "media_type": "movie",
+     "original_title": "Dune: Part Three",
+     "overview": "保罗·厄崔迪成为宇宙皇帝后，虽拥有预知未来的能力，却无法阻止以他之名发动的圣战席卷星系。在权力、信仰与个人命运的夹缝中，他逐渐走向无法回头的抉择与代价。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/f4Lk7UiJeiB3blJqQperI5HoxYY.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "1170608",
+     "title": "沙丘3",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg",
+     "media_type": "movie",
+     "original_title": "Dune: Part Two",
+     "overview": "《沙丘2》承接第一部剧情，讲述保罗·厄崔迪（提莫西·查拉梅 Timothée Chalamet 饰）被帕迪沙皇帝和哈克南人联手灭族后，在厄拉科斯星球遇到弗雷曼女战士契妮（赞达亚 Zendaya 饰）以及加入弗雷曼人后展开的传奇旅程。保罗与让他家破人亡的阴谋家们开战，同时面临着一生所爱与已知宇宙命运的两难选择。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9uaCR4HEZqxUqgORq0uZqTNm43G.jpg",
+     "score": 8.1,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "693134",
+     "title": "沙丘2",
+     "year": "2024"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/5wJ2tckpvwcxGCAgZiccodwEJpf.jpg",
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵在敌人哈肯南男爵的袭击下，被抢夺了沙丘星球的管理所有权。 浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。 公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震汤的挑战....",
+     "poster_url": "https://image.tmdb.org/t/p/w500/tiWTNR4f6oMYB09059YH8nDke5K.jpg",
+     "score": 6.197,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "841",
+     "title": "沙丘",
+     "year": "1984"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lDVl2jf6VB8ODl1olZ6FLvOV1gX.jpg",
+     "media_type": "movie",
+     "original_title": "Anatomie d'une chute",
+     "overview": "在贾斯汀·特里耶这部荣获奥斯卡奖的杰作中，我们看得越近，却知得越少。这部诡谲迷人的法庭惊悚片，审视着真实与虚构彼此侵蚀的边界。作家桑德拉·沃伊特（桑德拉·惠勒，摄人心魄的演绎）擅长将自身经历转化为自虚构文学，当她因丈夫坠楼身亡的疑案受审时——这究竟是谋杀还是自杀？——一场审判逐渐揭开一个破碎家庭的层层内幕。特里耶以室内心理剧的极简张力为核心，通过复杂而灵动的剪辑，构筑出一桩悬案；其终极指向并非死亡本身，而是我们每个人隐匿的生存真相。[标准收藏]",
+     "poster_url": "https://image.tmdb.org/t/p/w500/64sltz8tKvDxpIT7GHhFCyOVBKH.jpg",
+     "score": 7.5,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "915935",
+     "title": "坠落的审判",
+     "year": "2023"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lBoHzOgft2QfpjkVVvZCqeM4ttT.jpg",
+     "media_type": "tv",
+     "original_title": "Dune: Prophecy",
+     "overview": "秘密女性组织姐妹会的成员经过身体和心灵的严苛训练，有极强大的能量，是有力的政治和社会力量。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7KFlApfTLNMNh0y5Zp1ufsgfN0J.jpg",
+     "score": 7.204,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "90228",
+     "title": "沙丘：预言",
+     "year": "2024"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/rAJmWCqmEeRwlV5CxzbeQ3lSN5N.jpg",
+     "media_type": "tv",
+     "original_title": "Frank Herbert's Dune",
+     "overview": "电影《沙丘魔堡》是美国的科幻电影，故事发生在一个遥远的未来世界，那时人类的文明是由帝国、垄断恒星间运输的宇宙协会、掌握行星领土的领主共同支撑。沙丹四世是已知宇宙的帝王，他凭借索多长突击队控制着帝国，使反抗势力不敢妄动。凯勒丹因具威慑力而被送到沙的行星，这里出产能让宇航员具备特殊能力的香料，大部分香料开采被他和儿子保罗所控制，并组织费瑞曼人向全宇宙进行圣战，获得帝国的绝对权力。另有游戏《沙丘魔堡》。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/iIf5XeuuBKPtG6H7MfWLirbJGrQ.jpg",
+     "score": 6.779,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "19566",
+     "title": "沙丘魔堡2000",
+     "year": "2000"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/l6bFb6gurrDwja9w7wcyhZPBBpG.jpg",
+     "media_type": "tv",
+     "original_title": "Le temps d'une paix",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9ohxN0ekXsLzKgOG9op46axpyEY.jpg",
+     "score": 9.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "86046",
+     "title": "Le temps d'une paix",
+     "year": "1980"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8tko4lM3VE6Rpye7IbilDpdHsWh.jpg",
+     "media_type": "tv",
+     "original_title": "Frank Herbert's Children of Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵遭到敌人哈肯南男爵的袭击，失去了沙丘星球的管理所有权。浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震荡的挑战……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/yCP8lKXBMtcG1CU9K3NsWlu1RgF.jpg",
+     "score": 6.9,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "9156",
+     "title": "沙丘之子",
+     "year": "2003"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/4t9gRAssk8Ol6sbdTWIcvT76Ebn.jpg",
+     "media_type": "tv",
+     "original_title": "Be Dune Teen",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/eP3sReaCV2BUkc4bEEslaCb0Kww.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "307531",
+     "title": "Be Dune Teen",
+     "year": "2025"
+    }
+   ],
+   "scraper": "bogus"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
+   ],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+   ],
+   "normalized": "auto",
+   "query": "白箱",
+   "requests_issued": 4,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "白はこの魔法使い",
+     "overview": "――扭曲的绝望的前方、出现在眼前的 是顶着奇异脑袋的魔法使。―― 两人平稳的生活 影子的话语 迷之男子 白箱之中，最后剩下的是……？ *探索型冒险小说类似的东西。 *少量的追逐，有时间限制。 *有少量的恐怖表现。 *以游戏性薄弱的故事为中心。 ――歪んだ絶望の先、目の前に現れたのは異形の頭の魔法使いでした。―― 穏やかなふたりの生 語りかける影 謎の男 白箱の中、最後に残るものは･･･？",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+     "score": 7.1,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "132471",
+     "title": "白箱魔法使",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "本作的故事主要围绕追逐梦想的五名女生——宫森葵、安原绘麻、坂木静香、藤堂美沙、今井绿展开，是一部描写以白箱的完成为目标而奋斗的她们，每天遇到的麻烦以及策划工作时碰到的纠葛与挫折，还有制作组在制作作品时的团结和冲突的动画业界的日常的群像剧作品。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/73/26/110467_Fx9tT.jpg",
+     "score": 8.7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "110467",
+     "title": "白箱",
+     "year": "2014"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "「アニメーション業界の今が、ここにある。」 2014年に放送され主人公・宮森あおいをはじめ5人の夢追う女の子を中心にアニメ業界のリアルを描いたことで話題をよんだTVアニメ「SHIROBAKO」。劇場版公開も控え注目度上昇の中、ありそうでなかったアニメ本編をなぞるファン待望のコミカライズが決定！ 少壮有為の作家、やとみ・藤田里奈が贈る原点回帰ストーリー、上映開始！",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/52/1c/300258_pGT3U.jpg",
+     "score": 9,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "300258",
+     "title": "白箱",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO ～上山高校アニメーション同好会～",
+     "overview": "TVA《白箱》衍生作品，讲述以安原絵麻为中心的高中部活——上山高中动画研究制作同好会的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/d9/ca/118880_CcpKI.jpg",
+     "score": 7.3,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "118880",
+     "title": "白箱 ～上山高校动画制作同好会～",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "SHIROBAKO 設定資料集",
+     "overview": "「SHIROBAKO」のはじまりを一冊の本に詰め込みました! 現在も日々「白箱」目指して鋭意制作中のオリジナルTVアニメーション「SHIROBAKO」が出来るまでを、なんと約400ページにて制作します! 全ページフルカラー ☆キャラクター設定 ☆美術設定 ☆プロップ&メカ設定 ☆全話より抜粋(予定)の美術ボード&背景集 ☆豪華キャスト&スタッフインタビュー ☆全話スタッフクレジット etc あおい、絵麻、しずか、美沙、みどり、ムサニの面々たちメインキャラクターから、個性豊かなサブキャラクターまで「SHIROBAKO」のために描き起こされた設定を全て掲載。 各キャラの机上小物設定から武蔵野アニメーションの構造に至るまでまるわかりの一冊になっております! さらに、監督水島努氏、キャラクターデザイン・総作画監督関口可奈味氏はじめ、「SHIROBAKO」メインスタッフ約20名の方にインタビュー! 「SHIROBAKO」制作裏話をたくさん教えていただきます。 もちろん劇中劇「えくそだすっ!」「第三飛行少女隊」第19話でエンディングを飾った「アンデスチャッキー」のキャラクター設定・プロップ&メカ設定・美術設定・美術ボード&背景集も掲載します! 「SHIROBAKO」を隅々まで知りたい方にオススメの一冊です!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/db/11/145571_RBthB.jpg",
+     "score": 8.4,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "145571",
+     "title": "白箱 设定资料集",
+     "year": "2015"
+    }
+   ],
+   "scraper": "bogus"
+  },
+  {
+   "error": null,
+   "hits": [
+    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
+   ],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+   ],
+   "normalized": "auto",
+   "query": "攻壳机动队",
+   "requests_issued": 4,
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊",
+     "overview": "时间是西元2029年。经历过大战又重建的日本，医学、生物科技已经进步到足以让所有人的大脑直连网路。身体器官皆有生化义肢可替换，并可生产大量机械生化人，人类与机械心灵最后的区别在于是否拥有「灵魂=ghost」。在全面被通讯网路覆盖下，被无可计数的资讯及情报充斥着的世界，已然迈入超高度情报化的时代，但国家、民族以及犯罪，仍然存在于这个社会当中，甚至随著科技演进，处在濒临失控的边缘。为了对抗这些型态不断复杂化的犯罪行为，全身义肢化、肉身只剩大脑的顶尖骇客战军人：草薙素子少校，与公安部部长荒卷大辅筹措设立了一支具备雄厚资源与尖端科技军武、用以打击政经电脑犯罪与恐怖攻击的精锐谍报部队，人们称之为「攻壳机动队」…… 西暦2029年。通信ネットワークに覆われ、膨大な情報が世界を駆け巡っている超高度情報化社会。しかし国家や民族、そして犯罪は依然として存在していた。より複雑化していく犯罪に対抗すべく結成された特殊部隊……公安9課に所属するその組織の名は、『攻殻機動隊』！1989年より「ヤングマガジン海賊版」に連載され、緻密な物語構成と卓越した画力、そして膨大な情報量で大ヒットとなった士郎正宗作品！！",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg",
+     "score": 7.8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "25256",
+     "title": "攻壳机动队",
+     "year": "1991"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 THE GHOST IN THE SHELL",
+     "overview": "公元2029年。企业网络覆盖全球，电子和光在世界各地传播，但信息化尚未让国家和民族消失的近未来日本。接受过全身义体化改造的生化人草薙素子，率领着一支包含队员巴特在内的精锐部队，她渴望建立一支专门用来预防犯罪的特种部队。因此，拥有类似构想的内务省官员荒卷大辅招聘了草薙素子和她的团队，成立俗称「攻壳机动队」的维安组织「公安九课」。后来，公安九课在调查一起牵涉国际阴谋的电脑犯罪案件时，发现了神秘黑客「傀儡师」的存在。草薙素子将面临什么样的命运？傀儡师真正的目的又是什么？新时代的赛博朋克动作剧正式揭幕！ [简介原文] 西暦2029年。企業のネットが星を被い、電子や光が駆け巡っても国家や民族が消えてなくなる程情報化されていない近未来の日本。全身義体のサイボーグ・草薙素子は、バトーをはじめとする精鋭部隊を指揮するなかで、犯罪を未然に防ぐことを目的とした特殊部隊の設立を望んでいた。同様の部隊設立を構想していた内務省の荒巻大輔は草薙たちをスカウト。草薙たちは攻性の組織となる公安９課、“攻殻機動隊”としての活動を始める。国家間の謀略が渦巻く電脳犯罪に対峙していくなか、ある事件の捜査線上に正体不明のハッカー“人形使い”の存在が浮かび上がる。草薙を待ち受ける運命とは――そして、人形使いの目的とは。新時代のサイバーパンクアクション、始動――!!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/7e/10/496276_Qeu06.jpg",
+     "score": 7.1,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "496276",
+     "title": "攻壳机动队 THE GHOST IN THE SHELL",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX -狩人の領域-",
+     "overview": "在本作中玩家可以从4名角色中选择其一，驾驶蜘蛛版的大型步行装甲“攻壳车”投入战斗。与PSP的另外一款FPS《机密武装》相比，《攻壳机动队：S.A.C.》的剧情更加丰富，游戏过程中穿插了大量过场动画，并且在游戏中的各个阶段会出现各种特殊任务目标。在E3展上的试玩版中有两个关卡，其一是普通的作战关卡，另外一个是户外护卫任务。本作采用了最适合于PSP的FPS游戏操作方式，摇杆用来控制移动，目标瞄准采用智能辅助系统。战斗时除了可以选择人物外，还可以挑选武器，包括有远程武器、手枪、炸弹等，攻壳车也可以装备上5种武器或者工具。游戏种可以选择的武器有50多种。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/12/cc/80551_Sq509.jpg",
+     "score": 4.5,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "80551",
+     "title": "攻壳机动队SAC 猎人的领域",
+     "year": "2005"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "公元2029年3月，日本总理大臣暗杀事件出现。在闻所未闻的恐怖袭击中，草薙素子曾从属的“501机关”的上司库露兹也成为了被害者。——战后最凶恶的事件爆发，素子等人立刻开始搜査。 随着调查深入，素子开始追查犯人头目，为此，她召集曾合作过的能人异士。这些人大多从未有过团队合作的经验，因此最初并不顺利，但即使如此，大家也一点点揭示出事件的真相。 在大使馆中发生的人质事件、总理大臣暗杀事件的背后，他们发现了一种特殊的电脑病毒“fire starter”，随后大家发现，这件事与素子诞生的秘密有关…… 当理解恐怖事件的全貌之时，素子等“怪人集团”也陷入危机，渐渐走入绝境，此时素子向大家下令：“听从自己的GHOST”。 这便是后来以“STAND ALONE TEAM”闻名的“攻壳机动队”诞生的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/0a/4b/112770_2ITc3.jpg",
+     "score": 6.8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "112770",
+     "title": "攻壳机动队 新剧场版",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "攻殻機動隊〈2〉STAR SEED",
+     "overview": "低迷的经济、高科技的犯罪、充满暴力的人群，残酷的现实让人们的生活与不安紧紧地连在了一起，就连外太空的宇宙工场也不例外。真人尸体、机械躯体碎片四处横飞，工场内一片血腥。面对即将被大气层焚毁的危急时刻，孤立无援的攻壳机动队员们能否安全重返地球，还是个未知数……",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/bf/04/25258_4G04c.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "25258",
+     "title": "攻壳机动队：宇宙生化人",
+     "year": "1998"
+    }
+   ],
+   "scraper": "bogus"
+  },
+  {
+   "error": null,
+   "hits": [],
+   "misses": [
+    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001",
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001",
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001",
+    "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
+   ],
+   "normalized": "auto",
+   "query": "SSIS-001",
+   "requests_issued": 4,
+   "result_count": 0,
+   "results": [],
+   "scraper": "bogus"
+  }
+ ],
+ "notes": {
+  "auto_fanout": "for 'auto' every entry of _AUTO_MANUAL_SEARCH_CHAIN is queried and the results are concatenated in that order (tmdb_movie -> tmdb_tv -> tmdb_collection -> bangumi -> javdatabase); javdatabase is skipped unless the library uses it (scanner.py:1472-1475).",
+  "isolation": "one data dir per case, so a result with 0 requests means the chain short-circuited (none / invalid) rather than that it read another case's cache.",
+  "javdatabase_gate": "asking for javdatabase explicitly raises ValueError('Javdatabase is only available for libraries using the javdatabase scraper') when the library is not on it (scanner.py:1489-1493); the route turns that into HTTP 400 (main.py:474-476).",
+  "no_cache_wrapper": "search_for_scrape does not enter bypass_scraper_cache, so it runs with whatever the task's ContextVar holds (False for a fresh route task).",
+  "source": "scanner.py:1468-1497",
+  "tmdb_alias": "scraper='tmdb' is normalized to tmdb_movie, so the tmdb and tmdb_movie rows must be identical."
+ },
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

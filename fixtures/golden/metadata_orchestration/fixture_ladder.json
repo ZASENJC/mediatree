@@ -1,0 +1,336 @@
+{
+ "notes": {
+  "cover_download": "the expected cover-cache request is image.tmdb.org/t/p/w500/<poster>; only the two posters that A7 recorded are in the tape, so a rung can miss on the image CDN even when its metadata request hit.",
+  "source_matched_expectation": "expected_source is what the chain *should* answer with given the recordings; a False value is a replay gap, not a rule difference. The Rust port must reproduce the observed column values, and replay_coverage.json must be consulted before treating a rung as a behavioural assertion.",
+  "special_excluded": "a row with content_role='special' is filtered by SQL and never reaches a data source (see scan_skip_rules.json).",
+  "why_real": "these rungs run the real ``scrape_for_library`` against the real recordings; nothing is faked, so a rung whose outcome is empty reflects a gap in ``fixtures/upstream`` (see replay_coverage.json) rather than a behaviour choice."
+ },
+ "rungs": [
+  {
+   "case": "tmdb_id_exact_movie",
+   "chain": [
+    "tmdb_movie"
+   ],
+   "code": "X-01",
+   "expected_source": "tmdb",
+   "folder_levels": "Anime/Movie [tmdbid=603]",
+   "library_scraper": "tmdb_movie",
+   "local_metadata": "{}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": "4bcf61ea241051a2",
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": "tmdb",
+    "source_id": "603",
+    "title": "黑客帝国",
+    "tmdb_id": 603,
+    "tmdb_type": "movie"
+   },
+   "replay": {
+    "hits": [
+     "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+     "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"
+    ],
+    "misses": []
+   },
+   "source_matched_expectation": true
+  },
+  {
+   "case": "tmdb_id_exact_tv",
+   "chain": [
+    "tmdb_tv"
+   ],
+   "code": "X-01",
+   "expected_source": "tmdb",
+   "folder_levels": "Movies/TV [tmdbid=tv:1399]",
+   "library_scraper": "tmdb_tv",
+   "local_metadata": "{}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": null,
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": "tmdb",
+    "source_id": "1399",
+    "title": "权力的游戏",
+    "tmdb_id": 1399,
+    "tmdb_type": "tv"
+   },
+   "replay": {
+    "hits": [
+     "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+     "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN"
+    ],
+    "misses": [
+     "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg"
+    ]
+   },
+   "source_matched_expectation": true
+  },
+  {
+   "case": "auto_imdb_id",
+   "chain": [
+    "auto"
+   ],
+   "code": "X-01",
+   "expected_source": "tmdb",
+   "folder_levels": "The Matrix tt0133093",
+   "library_scraper": "auto",
+   "local_metadata": "{}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": "4bcf61ea241051a2",
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": "tmdb",
+    "source_id": "603",
+    "title": "黑客帝国",
+    "tmdb_id": 603,
+    "tmdb_type": "movie"
+   },
+   "replay": {
+    "hits": [
+     "GET https://api.themoviedb.org/3/find/tt0133093?external_source=imdb_id&language=zh-CN",
+     "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+     "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"
+    ],
+    "misses": []
+   },
+   "source_matched_expectation": true
+  },
+  {
+   "case": "javdatabase_explicit_code",
+   "chain": [
+    "javdatabase"
+   ],
+   "code": "SSIS-001",
+   "expected_source": "javdatabase",
+   "folder_levels": "SSIS-001",
+   "library_scraper": "javdatabase",
+   "local_metadata": "{\"jav_code_explicit\": true}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": null,
+    "javdb_id": "SSIS-001",
+    "pending_review": 0,
+    "scraper_source": "javdatabase",
+    "source_id": "SSIS-001",
+    "title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   "replay": {
+    "hits": [
+     "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001",
+     "GET https://www.javdatabase.com/movies/ssis-001/"
+    ],
+    "misses": [
+     "GET https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp"
+    ]
+   },
+   "source_matched_expectation": true
+  },
+  {
+   "case": "javdatabase_no_such_code",
+   "chain": [
+    "javdatabase"
+   ],
+   "code": "ZZZZ-999",
+   "expected_source": null,
+   "folder_levels": "ZZZZ-999",
+   "library_scraper": "javdatabase",
+   "local_metadata": "{\"jav_code_explicit\": true}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": null,
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": null,
+    "source_id": null,
+    "title": null,
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   "replay": {
+    "hits": [
+     "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ-999",
+     "GET https://www.javdatabase.com/movies/zzzz-999/",
+     "GET https://www.javdatabase.com/movies/zzzz999/",
+     "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ999",
+     "GET https://www.javdatabase.com/movies/zzzz/",
+     "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ"
+    ],
+    "misses": []
+   },
+   "source_matched_expectation": true
+  },
+  {
+   "case": "tmdb_title_search_has_candidates",
+   "chain": [
+    "auto"
+   ],
+   "code": "X-01",
+   "expected_source": "tmdb",
+   "folder_levels": "Dune",
+   "library_scraper": "auto",
+   "local_metadata": "{}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": null,
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": null,
+    "source_id": null,
+    "title": null,
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   "replay": {
+    "hits": [
+     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
+     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
+    ],
+    "misses": [
+     "GET https://api.themoviedb.org/3/movie/438631?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large",
+     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large&type=6"
+    ]
+   },
+   "source_matched_expectation": false
+  },
+  {
+   "case": "tmdb_title_search_no_candidates",
+   "chain": [
+    "auto"
+   ],
+   "code": "X-01",
+   "expected_source": null,
+   "folder_levels": "The.Matrix.1999.1080p.BluRay.x264",
+   "library_scraper": "auto",
+   "local_metadata": "{}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": null,
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": null,
+    "source_id": null,
+    "title": null,
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   "replay": {
+    "hits": [],
+    "misses": [
+     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=The%20Matrix%201999",
+     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=The%20Matrix%201999",
+     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix",
+     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix",
+     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix%20p",
+     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix%20p",
+     "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large",
+     "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large",
+     "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large&type=6",
+     "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large&type=6"
+    ]
+   },
+   "source_matched_expectation": true
+  },
+  {
+   "case": "bangumi_search_has_candidates",
+   "chain": [
+    "bangumi",
+    "tmdb_tv_search",
+    "tmdb_movie_search"
+   ],
+   "code": "X-01",
+   "expected_source": null,
+   "folder_levels": "白箱",
+   "library_scraper": "bangumi",
+   "local_metadata": "{}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": null,
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": null,
+    "source_id": null,
+    "title": null,
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   "replay": {
+    "hits": [
+     "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
+    ],
+    "misses": [
+     "GET https://api.bgm.tv/v0/subjects/132471",
+     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+    ]
+   },
+   "source_matched_expectation": true
+  },
+  {
+   "case": "bangumi_search_empty",
+   "chain": [
+    "bangumi",
+    "tmdb_tv_search",
+    "tmdb_movie_search"
+   ],
+   "code": "X-01",
+   "expected_source": null,
+   "folder_levels": "zzzz-no-such-anime-zzzz",
+   "library_scraper": "bangumi",
+   "local_metadata": "{}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": null,
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": null,
+    "source_id": null,
+    "title": null,
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   "replay": {
+    "hits": [],
+    "misses": [
+     "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large",
+     "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6",
+     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=zzzz%20no%20such%20anime%20zzzz",
+     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=zzzz%20no%20such%20anime%20zzzz"
+    ]
+   },
+   "source_matched_expectation": true
+  },
+  {
+   "case": "tmdb_collection_library",
+   "chain": [],
+   "code": "X-01",
+   "expected_source": null,
+   "folder_levels": "The Matrix",
+   "library_scraper": "tmdb_collection",
+   "local_metadata": "{}",
+   "observed": {
+    "bangumi_id": null,
+    "cover_local": null,
+    "javdb_id": null,
+    "pending_review": 0,
+    "scraper_source": null,
+    "source_id": null,
+    "title": null,
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   "replay": {
+    "hits": [],
+    "misses": []
+   },
+   "source_matched_expectation": true
+  }
+ ],
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

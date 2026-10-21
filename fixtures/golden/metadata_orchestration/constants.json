@@ -1,0 +1,68 @@
+{
+ "cache_key_sources": {
+  "bangumi_detail": "bangumi.py:130",
+  "bangumi_search": "bangumi.py:81-82",
+  "javdatabase": "scrapers/javdatabase_scraper.py:122",
+  "tmdb_collection": "tmdb.py:193",
+  "tmdb_detail": "tmdb.py:214-215",
+  "tmdb_imdb": "tmdb.py:378",
+  "tmdb_search": "tmdb.py:58-60",
+  "tmdb_search_collection": "tmdb.py:158-159"
+ },
+ "cache_keys": {
+  "bangumi_detail": "bangumi_detail:anime:{source_id}",
+  "bangumi_search": "bangumi_search:type{type|all}:{query}",
+  "javdatabase": "javdb_search:code:{code}",
+  "source_names": [
+   "tmdb",
+   "bangumi",
+   "javdatabase"
+  ],
+  "tmdb_collection": "tmdb_collection:v1:{source_id}",
+  "tmdb_detail": "tmdb_id:v3:{media_type}:{source_id}",
+  "tmdb_imdb": "tmdb_imdb:{imdb_id}",
+  "tmdb_search": "tmdb_search:{media_type|multi}:{query}",
+  "tmdb_search_collection": "tmdb_search:collection:{query}"
+ },
+ "config_defaults": {
+  "bangumi_cache_hours": 168,
+  "enable_builtin_scraper_plugins": true,
+  "javdb_cache_hours": 24,
+  "javdb_request_interval": 3.0,
+  "scrape_concurrency_per_library": 8,
+  "scrape_global_concurrency": 16,
+  "scraper_api_concurrency": 8,
+  "scraper_http_timeout": 10.0,
+  "tmdb_cache_hours": 168
+ },
+ "defaults_sources": {
+  "concurrency_bounds": "scanner.py:50-64,545-547",
+  "config_defaults": "config.py:53-73",
+  "internal_policy": "config.py:17-24,83-85 (every Settings.__init__ overwrites these four keys with the hard-coded defaults, so neither .env nor config.json can change them)",
+  "javdb_spacing": "javdb.py:24-32, settings.javdb_request_interval"
+ },
+ "env_only_keys": [
+  "enable_builtin_scraper_plugins",
+  "tmdb_api_key"
+ ],
+ "internal_policy_keys": [
+  "bangumi_cache_hours",
+  "javdb_cache_hours",
+  "javdb_request_interval",
+  "tmdb_cache_hours"
+ ],
+ "replay_env": {
+  "MT_NET_OFFLINE": "1",
+  "TZ": "UTC"
+ },
+ "runtime_values_after_reset": {
+  "bangumi_cache_hours": 168,
+  "javdb_cache_hours": 24,
+  "javdb_request_interval": 3.0,
+  "scrape_concurrency_per_library": 8,
+  "scrape_global_concurrency": 16,
+  "scraper_api_concurrency": 8,
+  "tmdb_cache_hours": 168
+ },
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

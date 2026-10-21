@@ -1,0 +1,68 @@
+{
+ "cache_policy": {
+  "context_var_type": "ContextVar'>",
+  "sequence": {
+   "cache_rows_after_empty_write": [
+    {
+     "query": "written-under-bypass",
+     "source": "tmdb"
+    }
+   ],
+   "flag_after_context": false,
+   "flag_inside_bypass": true,
+   "nested_bypass_flag": true,
+   "read_after_empty_payload_write": null,
+   "read_inside_bypass": null,
+   "read_without_bypass": {
+    "v": 1
+   },
+   "write_under_bypass_is_persisted": {
+    "v": 2
+   }
+  },
+  "source": "scraper_cache_policy.py:8-21 + database.py:1401-1441"
+ },
+ "cached_task": {
+  "sequence": {
+   "three_concurrent_same_key": {
+    "conclusion": "concurrent callers of the same key share one task (base.py:164-172) - this is the per-process de-duplication of duplicate requests, not a result cache.",
+    "factory_calls": 1,
+    "values": [
+     "value",
+     "value",
+     "value"
+    ]
+   },
+   "two_sequential_same_key": {
+    "conclusion": "the entry is popped as soon as the task is done (base.py:173-179), so sequential callers do NOT dedupe.",
+    "factory_calls": 2,
+    "first": "value",
+    "second": "value"
+   },
+   "under_bypass": {
+    "conclusion": "cached_task bypasses the task cache entirely when the ContextVar is set (base.py:161-162).",
+    "factory_calls": 1,
+    "value": "value"
+   }
+  },
+  "source": "scrapers/base.py:81-83,156-179"
+ },
+ "none_library": {
+  "sequence": {
+   "get_library_settings_scraper": "none",
+   "progress_after_call": {
+    "done": 0,
+    "status": "disabled",
+    "total": 0,
+    "trigger": null
+   }
+  },
+  "source": "scanner.py:503-513"
+ },
+ "notes": {
+  "bypass_read_only": "bypass_scraper_cache() only skips the *read* (database.get_scraper_cache returns None at database.py:1406-1407); writes still go through set_scraper_cache because that function has no bypass check (database.py:1430-1441).",
+  "contextvar_leaks_across_tasks": "ContextVar is per-asyncio-task; an entry point that wraps a *recursive call* (run_scan_for_root / rescrape_movie / rescrape_folder / apply_folder_scrape_result / rescrape_movie_manual / rescrape_folder_manual) relies on the recursion happening in the same task, which holds because it is a plain `await`, but NOT for children spawned with asyncio.create_task.",
+  "empty_payload": "set_scraper_cache deletes the row for {} / [] / None (database.py:1401-1403,1430-1437); get_scraper_cache also deletes a stale empty row it finds (database.py:1422-1425)."
+ },
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}
