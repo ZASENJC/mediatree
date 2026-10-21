@@ -1,13 +1,47 @@
 [package]
 name = "plugin-runner"
-version = "0.0.0"
-edition = "2021"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "MediaTree Wasm plugin host: one process per scraper component (ADR-005 / ADR-008)"
 
-# Placeholder so `rust/Cargo.toml` can list this member before the owning card's
-# code lands. Without a manifest here the whole workspace fails to resolve.
-# The owning card replaces this file. Keep `#![forbid(unsafe_code)]` in the crate
-# root (06-collaboration.md red line 6).
+# Task card E6. Hosts a `mediatree:scraper@1` Wasm Component and enforces every
+# rule in docs/rust-refactor/03-contracts.md section 8:
+#   * StoreLimits (64 MiB), fuel + epoch (30 s per call), 4 concurrent calls
+#   * `http-fetch` allowlist from `permissions.net`, host-side redirects with a
+#     re-check on every hop, 8 MiB response cap, `net.min_interval_ms` spacing
+#   * `cache-get` / `cache-put` with B4's settled semantics (bypass skips the
+#     read only; empty payloads DELETE; TTL clamped by `cache.max_ttl_secs`)
+#   * `config-get` limited to the manifest's `config_keys`
+#
+# Why `reqwest` directly and not `mt-net` (06 red line 5): `crates/mt-net` is
+# still C7's placeholder (`CRATE_IS_PLACEHOLDER`), exactly like the other lanes
+# that landed before their platform crates. The host reaches the network through
+# the `Transport` trait, so pointing it at `mt-net` later is a one-file change;
+# the policy `mt-net` has to obey (allowlist, per-hop redirect check, body cap,
+# interval) already lives here and is what the tests drive. `blocking` is
+# deliberate: the Wasmtime call path is synchronous (see `runtime.rs`), so a
+# host import cannot await a future without re-entering a runtime.
 
 [dependencies]
+wasmtime = "50"
+# WASI preview 2. A component built for `wasm32-wasip2` imports `wasi:io/poll`,
+# `wasi:clocks/*` and friends even when its own WIT world never mentions WASI, so
+# the linker must satisfy them or instantiation fails. The WASI surface is what
+# gives a plugin `std` (allocation, panic messages, time) and nothing else: no
+# filesystem, no network, no environment (see `runtime.rs`).
+wasmtime-wasi = "50"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "charset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
