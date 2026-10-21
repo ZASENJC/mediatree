@@ -8,6 +8,9 @@
 - **连接参数**：`journal_mode=WAL`、`foreign_keys=ON`、`busy_timeout=5000`。
 - **ID**：`movies.id` 是 AUTOINCREMENT。扫描按 `path` upsert，**绝不能**通过“先删后插”的方式更新（否则 `user_data.item_id` 会变成孤儿）。
 - **时间戳**：保留 `datetime('now')` 的写法和 TEXT 格式（`YYYY-MM-DD HH:MM:SS`，UTC）；扫描时 `created_at` 取文件夹 mtime 的**本地时间**格式化结果（`scanner.py:181`），Rust 必须复现这一时区行为（容器内通常是 UTC）。
+  - **这不是"容器内是 UTC 所以可以写死 UTC"**。B2 实测同一个 `mtime=1577836800`：`TZ=UTC` → `2020-01-01 00:00:00`，`TZ=Asia/Shanghai` → `08:00:00`，`TZ=America/New_York` → `2019-12-31 19:00:00`。容器里看着是 UTC，仅仅因为 `Dockerfile`、`docker/entrypoint.sh`、`docker-compose.yml` **都没有设 `TZ`**，这不是可依赖的不变量。Rust 用 `chrono::Local`，不要写死 UTC。
+  - 两个边界（B2 实测）：`if folder_mtime` 是真值判断，**mtime 为 0 时 `created_at` 整个字段缺失**；`getmtime` 抛 `OSError` 时同样缺失。`created_at` 是 upsert 之后单独一条 `UPDATE` 写入的（`database.py:246-248`），不是 upsert 的一部分。
+- **遍历顺序**：`os.walk` 的目录顺序**不排序**（`readdir` 顺序），目录内的 `media_files` 用 `sorted`。两者顺序实测不同，而 `movies.id` 是 AUTOINCREMENT，所以顺序会影响新行的 id 分配。`08-verification.md` §2 的数据库对比按 `path` 对齐，因此不要求 id 一致——但**任何"清库重扫"的路径都会破坏这一点**，见 [specs/scan.md](specs/scan.md) §3.1.3 的 `R-ORD-2`。
 - **JSON TEXT 列**：使用 `py_json_dumps()` 复现 Python `json.dumps(ensure_ascii=False)` 的输出（见 [03-contracts.md](03-contracts.md#12-序列化规则)）；`local_metadata` 中键的顺序与 Python 字典的插入顺序保持一致。
 - **特殊集过滤**：所有列表查询都带 `COALESCE(content_role,'main') != 'special'`。
 - **LIKE 转义**：`\` → `\\`、`%` → `\%`、`_` → `\_`，配合 `ESCAPE '\'`（`database.py:35-40`）。
