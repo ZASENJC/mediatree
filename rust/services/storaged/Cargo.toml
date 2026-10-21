@@ -4,11 +4,9 @@ version = "0.0.0"
 edition = "2021"
 publish = false
 license = "MIT"
+description = "MediaTree storaged: the only writer of data/browser.db"
 
-# D3 owns this crate. It is a placeholder body (`src/lib.rs`) but carries the
-# real dependency set on purpose: `rust/Cargo.lock` then resolves once, here, at
-# merge time, instead of every later card having to regenerate it and fight
-# unrelated lock churn. D3 replaces this manifest and the body together.
+# D3 owns this crate. See docs/rust-refactor/lanes/D/D3.md for the design notes.
 #
 # Keep `#![forbid(unsafe_code)]` in the crate root (06-collaboration.md red line 6).
 
@@ -19,6 +17,21 @@ rusqlite = { version = "0.38", features = ["bundled", "backup", "hooks"] }
 tar = "0.4"
 flate2 = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# `preserve_order` is mandatory, not cosmetic: 03-contracts.md §1.2 makes JSON key
+# order part of the contract ("字段顺序（前端测试可能依赖）"), and `CmdResponse.result`
+# carries `save_progress`'s dict verbatim. serde_json's default `Map` is a BTreeMap,
+# which would sort `ok, played, position, duration, progress_percent` into
+# `duration, ok, played, position, progress_percent` — a difference the contract
+# harness would flag on every progress save.
+serde_json = { version = "1", features = ["preserve_order"] }
 mt-store = { version = "0.0.0", path = "../../crates/mt-store" }
 storage-api = { version = "0.0.0", path = "../../crates/storage-api" }
+
+# The acceptance tests build real migrated databases as restore sources and drive
+# the real router over a real socket, so they need the same stack the service uses.
+# No test-only mocking crate: the whole point of these tests is that they run
+# against real files and real sockets.
+[dev-dependencies]
+mt-store = { version = "0.0.0", path = "../../crates/mt-store" }
+rusqlite = { version = "0.38", features = ["bundled", "backup", "hooks"] }
+tokio = { version = "1", features = ["full"] }
