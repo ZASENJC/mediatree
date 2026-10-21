@@ -1,12 +1,38 @@
 [package]
 name = "catalog"
-version = "0.0.0"
-edition = "2021"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "MediaTree catalog module: the read half of the catalog contract (task card E1a)"
 
-# Placeholder so `rust/Cargo.toml` can list this member before the owning card's
-# code lands. The owning card replaces this file. Keep `#![forbid(unsafe_code)]`
-# in the crate root (06-collaboration.md red line 6).
-
+# Task card E1a (`docs/rust-refactor/07-workstreams.md` row E1, read path first).
+#
+# Dependencies follow 06-collaboration.md red line 2: an E-lane module may use
+# `contracts`, `sdk` and the shared `mt-*` libraries — path dependencies also carry
+# `version = "0.0.0"` so a publish check cannot silently resolve to crates.io.
+# There is no `rusqlite` here on purpose (red line 3): every statement this module
+# needs already exists as a typed function in `mt-store`, and `check-sql` scans
+# `src/` for `SELECT `, `UPDATE ` and friends.
 [dependencies]
+contracts = { version = "0.0.0", path = "../../crates/contracts" }
+sdk = { version = "0.0.0", path = "../../crates/sdk" }
+mt-store = { version = "0.0.0", path = "../../crates/mt-store" }
+mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }
+axum = "0.8"
+# `ValidationError.input` is a `serde_json::Value` (contracts, C2), so building a
+# 422 envelope needs this crate even though the *responses* are rendered through
+# `mt_store::pyjson` for byte parity with Python.
+serde_json = "1"
+tracing = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
+tower = { version = "0.5", features = ["util"] }
+tempfile = "3"
+
+[lints.rust]
+# Red line 6 (06-collaboration.md): the crate root forbids unsafe code. The
+# attribute is also written literally in `src/lib.rs` because `check-owners` reads
+# the crate root text.
+unsafe_code = "forbid"
