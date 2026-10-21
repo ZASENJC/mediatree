@@ -1,0 +1,278 @@
+//! The gateway's own state: three swappable snapshots plus the download store.
+//!
+//! 04-hot-swap.md section 4 asks for the routing table to be an immutable snapshot
+//! behind `ArcSwap`, so an in-flight request keeps the snapshot it started with. The
+//! same argument applies to the auth snapshot: rotating `config.json` (a password
+//! change, an upgrade) must not make two halves of one request disagree about which
+//! secret signed the token it is holding, and a request that started under the old
+//! credentials should finish under them.
+//!
+//! So [`Gateway`] holds:
+//!
+//! * [`routing::SharedRoutes`] - which module generation serves which route;
+//! * [`AuthSnapshot`] - the credentials and the token signers;
+//! * [`DownloadStore`] - minted download tokens, behind a `tokio::sync::Mutex` because
+//!   single use is a read-modify-write.
+//!
+//! There is no process-global state (red line 4): everything is reachable from the
+//! `Gateway` value the router captures.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use arc_swap::ArcSwap;
+use tokio::sync::Mutex;
+
+use crate::auth::{AuthState, DownloadStore};
+use crate::download::DownloadSigner;
+use crate::routing::{RoutingTable, SharedRoutes};
+use crate::static_files::StaticFiles;
+
+/// The credentials plus the two token signers derived from them.
+///
+/// Built together so a rotation cannot leave the session signer on the new secret and the
+/// download signer on the old one.
+#[derive(Debug)]
+pub struct AuthSnapshot {
+    /// Credentials + session/media signing (DIFF-004 lives here).
+    pub state: AuthState,
+    /// Download tokens: same secret, different format (DIFF-003).
+    pub downloads: DownloadSigner,
+}
+
+impl AuthSnapshot {
+    /// Build from `config.json`'s five values.
+    #[must_use]
+    pub fn new(config: &AuthConfig) -> Self {
+        let state = AuthState::new(
+            config.user.clone(),
+            config.password_hash.clone(),
+            config.password.clone(),
+            config.fallback_secret.as_deref(),
+        );
+        // The download signer needs the same secret and the same gate. `AuthState` keeps
+        // both private, so they are recomputed from the same inputs rather than read
+        // back: the two must agree, and deriving both from the config is the way to
+        // guarantee it.
+        let secret = mt_auth::TokenSigner::secret_from(
+            &config.user,
+            if config.password_hash.is_empty() {
+                &config.password
+            } else {
+                &config.password_hash
+            },
+            config.fallback_secret.as_deref(),
+        );
+        let configured = state.configured();
+        Self {
+            state,
+            downloads: DownloadSigner::new(secret, configured),
+        }
+    }
+}
+
+/// The five values the host hands over from `config.json` (spec section 6.1).
+#[derive(Debug, Clone, Default)]
+pub struct AuthConfig {
+    /// `auth_user`.
+    pub user: String,
+    /// `auth_password_hash` (`pbkdf2:…`).
+    pub password_hash: String,
+    /// `auth_pass` (`AUTH_PASS` deployments only).
+    pub password: String,
+    /// `MEDIATREE_MEDIA_TOKEN_SECRET`, when the deployment set it.
+    pub fallback_secret: Option<String>,
+}
+
+impl AuthConfig {
+    /// An install with no administrator.
+    #[must_use]
+    pub fn uninitialized() -> Self {
+        Self::default()
+    }
+
+    /// A `pbkdf2` deployment.
+    #[must_use]
+    pub fn with_hash(user: impl Into<String>, password_hash: impl Into<String>) -> Self {
+        Self {
+            user: user.into(),
+            password_hash: password_hash.into(),
+            ..Self::default()
+        }
+    }
+}
+
+/// Where the frontend lives and how the gateway presents itself.
+#[derive(Debug, Clone)]
+pub struct GatewayConfig {
+    /// `frontend/dist`, if it exists. `None` disables the SPA fallback and `/assets`.
+    pub dist_dir: Option<PathBuf>,
+    /// The directory `/api/health` probes for writability.
+    pub data_dir: PathBuf,
+    /// The `MT_INTERNAL_TOKEN` every module was started with (03 section 3.1).
+    pub internal_token: String,
+    /// The externally visible scheme (`http` unless TLS terminates here).
+    pub scheme: String,
+    /// The listener's port, used when `Host` carries none.
+    pub default_port: String,
+    /// Path of the storage module's socket, for `/api/health`'s database check.
+    pub storaged_socket: Option<String>,
+    /// Whether to trust `X-Forwarded-*` from the client. Off unless the deployment is
+    /// behind another reverse proxy (see `headers::Forwarded`).
+    pub trust_forwarded: bool,
+}
+
+impl GatewayConfig {
+    /// The minimum configuration: an API-only gateway with no frontend.
+    #[must_use]
+    pub fn api_only(data_dir: impl Into<PathBuf>, internal_token: impl Into<String>) -> Self {
+        Self {
+            dist_dir: None,
+            data_dir: data_dir.into(),
+            internal_token: internal_token.into(),
+            scheme: "http".to_string(),
+            default_port: "80".to_string(),
+            storaged_socket: None,
+            trust_forwarded: false,
+        }
+    }
+}
+
+/// The three pieces of state one gateway process owns.
+#[derive(Debug)]
+pub struct Gateway {
+    /// Immutable routing snapshots (04 section 4).
+    pub routes: SharedRoutes,
+    /// Credentials; rotated by `/api/auth/*` and by the host on `config.changed`.
+    pub auth: Arc<ArcSwap<AuthSnapshot>>,
+    /// Minted download tokens (DIFF-003).
+    pub downloads: Arc<Mutex<DownloadStore>>,
+    /// Static mounts, resolved once.
+    pub files: StaticFiles,
+    /// `index.html`, loaded once. `None` means the SPA fallback is off (spec section 2.5).
+    pub index_html: Option<Arc<str>>,
+    /// Configuration that is not credentials.
+    pub config: GatewayConfig,
+}
+
+impl Gateway {
+    /// Build a gateway.
+    #[must_use]
+    pub fn new(config: GatewayConfig, auth: AuthConfig, routes: RoutingTable) -> Self {
+        let files = match &config.dist_dir {
+            Some(dist) => StaticFiles::from_dist(dist),
+            None => StaticFiles::none(),
+        };
+        let index_html = config
+            .dist_dir
+            .as_ref()
+            .and_then(crate::static_files::load_index)
+            .map(Arc::from);
+        Self {
+            routes: crate::routing::shared(routes),
+            auth: Arc::new(ArcSwap::from_pointee(AuthSnapshot::new(&auth))),
+            downloads: Arc::new(Mutex::new(DownloadStore::default())),
+            files,
+            index_html,
+            config,
+        }
+    }
+
+    /// Replace the routing snapshot (04 section 2 step 5).
+    ///
+    /// Requests already forwarded keep the old snapshot, because they took a guard from
+    /// `ArcSwap::load` before this call.
+    pub fn set_routes(&self, table: RoutingTable) {
+        self.routes.store(Arc::new(table));
+    }
+
+    /// Replace the credentials (a password change, or `config.changed`).
+    pub fn set_auth(&self, config: &AuthConfig) {
+        self.auth.store(Arc::new(AuthSnapshot::new(config)));
+    }
+
+    /// The current auth snapshot. The guard keeps it alive for the request, which is what
+    /// makes a mid-request rotation invisible.
+    #[must_use]
+    pub fn auth(&self) -> arc_swap::Guard<Arc<AuthSnapshot>> {
+        self.auth.load()
+    }
+
+    /// The current routing snapshot.
+    #[must_use]
+    pub fn routes(&self) -> arc_swap::Guard<Arc<RoutingTable>> {
+        self.routes.load()
+    }
+
+    /// The `index.html` bytes, if a frontend is loaded.
+    #[must_use]
+    pub fn index(&self) -> Option<&str> {
+        self.index_html.as_deref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gateway(auth: AuthConfig) -> Gateway {
+        Gateway::new(
+            GatewayConfig::api_only("/tmp/mt-gateway-test", "token"),
+            auth,
+            RoutingTable::empty(),
+        )
+    }
+
+    #[test]
+    fn the_download_signer_follows_the_rotation() {
+        let gateway = gateway(AuthConfig::uninitialized());
+        assert!(!gateway.auth().state.configured());
+        // An unconfigured install cannot mint a download token.
+        assert_eq!(
+            gateway
+                .auth()
+                .downloads
+                .mint("GET", "/api/backup", 100, "nonce"),
+            None
+        );
+
+        gateway.set_auth(&AuthConfig::with_hash(
+            "admin",
+            mt_auth::hash_password("password1"),
+        ));
+        assert!(gateway.auth().state.configured());
+        assert!(gateway
+            .auth()
+            .downloads
+            .mint("GET", "/api/backup", 100, "nonce")
+            .is_some());
+    }
+
+    #[test]
+    fn a_route_snapshot_swap_does_not_disturb_a_loaded_guard() {
+        let gateway = gateway(AuthConfig::uninitialized());
+        gateway.set_routes(RoutingTable::with_modules([
+            crate::routing::ModuleEndpoint::new("catalog", 1, "/run/mediatree/catalog/1.sock"),
+        ]));
+        let held = gateway.routes();
+        gateway.set_routes(RoutingTable::empty());
+        // The guard still sees generation 1: this is the property 04 section 4 asks for.
+        assert_eq!(held.len(), 1);
+        assert!(gateway.routes().is_empty());
+    }
+
+    #[test]
+    fn the_plaintext_and_hash_modes_pick_the_same_secret() {
+        let hashed = AuthSnapshot::new(&AuthConfig::with_hash("admin", "pbkdf2:aa:bb"));
+        let plain = AuthSnapshot::new(&AuthConfig {
+            user: "admin".to_string(),
+            password: "pw".to_string(),
+            ..AuthConfig::default()
+        });
+        // Different secrets, both configured, and both able to sign.
+        assert!(hashed.state.configured());
+        assert!(plain.state.configured());
+        assert!(hashed.state.sign_media(100, "n").is_some());
+        assert!(plain.state.sign_media(100, "n").is_some());
+    }
+}

@@ -1,0 +1,2097 @@
+{
+ "cases": [
+  {
+   "bytes": [],
+   "input": "",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97
+   ],
+   "input": " Y Q = = ",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "*",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "**",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "***",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "****",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97
+   ],
+   "input": "****YQ==",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "***=",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "***A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "***B",
+   "ok": false
+  },
+  {
+   "bytes": [],
+   "input": "**=",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "**=*",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "**==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "**=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "**BB",
+   "ok": false
+  },
+  {
+   "bytes": [],
+   "input": "*=",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "*=*",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "*=**",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "*=*=",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "*=*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=*B",
+   "ok": false
+  },
+  {
+   "bytes": [],
+   "input": "*==",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "*==*",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "*===",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "*==A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*==B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*=BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A=*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A==",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*A=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*AA*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*AA=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*AAA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*AAB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*AB*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*AB=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*ABA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*ABB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B=*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B==",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*B=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BA*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BA=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BAA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BAB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BB*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BB=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BBA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "*BBB",
+   "ok": false
+  },
+  {
+   "bytes": [
+    253,
+    132
+   ],
+   "input": "/-_YQ==",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "=",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "=*",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "=**",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "=***",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "=**=",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "=**A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=**B",
+   "ok": false
+  },
+  {
+   "bytes": [],
+   "input": "=*=",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "=*=*",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "=*==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "=*=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=*BB",
+   "ok": false
+  },
+  {
+   "bytes": [],
+   "input": "==",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "==*",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "==**",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "==*=",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "==*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==*B",
+   "ok": false
+  },
+  {
+   "bytes": [],
+   "input": "===",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "===*",
+   "ok": true
+  },
+  {
+   "bytes": [],
+   "input": "====",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "===A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "===B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "==BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A=*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A==",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=A=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=AA*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=AA=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=AAA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=AAB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=AB*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=AB=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=ABA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=ABB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B=*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B==",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=B=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BA*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BA=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BAA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BAB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BB*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BB=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BBA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "=BBB",
+   "ok": false
+  },
+  {
+   "bytes": [
+    97
+   ],
+   "input": "=YQ==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A***",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A**=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A**A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A**B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*=*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*==",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A*BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A==",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A==*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A===",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A==A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A==B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=A=",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    0
+   ],
+   "input": "A=A=A=A",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "A=AA",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    0,
+    0
+   ],
+   "input": "A=AAA",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "A=AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "A=Q=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AA*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AA**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AA*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AA*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AA*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AA=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AA=*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0
+   ],
+   "input": "AA==",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0
+   ],
+   "input": "AA==A",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "AA=A",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    0
+   ],
+   "input": "AA=A=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    0
+   ],
+   "input": "AA=A==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "AA=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AAA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AAA*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    0
+   ],
+   "input": "AAA=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    0
+   ],
+   "input": "AAA=A",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    0,
+    0
+   ],
+   "input": "AAAA",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "AAAAA",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    0,
+    1
+   ],
+   "input": "AAAB",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "AAB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AAB*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    0
+   ],
+   "input": "AAB=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    0,
+    64
+   ],
+   "input": "AABA",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    0,
+    65
+   ],
+   "input": "AABB",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB=*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0
+   ],
+   "input": "AB==",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0
+   ],
+   "input": "AB===",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0
+   ],
+   "input": "AB==CD==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "AB=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "AB=C",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    16
+   ],
+   "input": "AB=C=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    16,
+    131
+   ],
+   "input": "AB=CD",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    16,
+    131
+   ],
+   "input": "AB=CD==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "AB=CDEF",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "ABA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "ABA*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    16
+   ],
+   "input": "ABA=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    16,
+    0
+   ],
+   "input": "ABAA",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    16,
+    1
+   ],
+   "input": "ABAB",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "ABB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "ABB*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    16
+   ],
+   "input": "ABB=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    16,
+    64
+   ],
+   "input": "ABBA",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    16,
+    65
+   ],
+   "input": "ABBB",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    16
+   ],
+   "input": "ABC=D",
+   "ok": true
+  },
+  {
+   "bytes": [
+    0,
+    16,
+    131
+   ],
+   "input": "ABCD=",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "ABCDE",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "ABCDEFG",
+   "ok": false
+  },
+  {
+   "bytes": [
+    0,
+    16,
+    131,
+    16,
+    81,
+    135
+   ],
+   "input": "ABCDEFGH",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B***",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B**=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B**A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B**B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*=*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*==",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B*BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B8MatrixPass1",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B==",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B==*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B===",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B==A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B==B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=A*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=A=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=AA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=AB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=B*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=B=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "B=BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA=*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    4
+   ],
+   "input": "BA==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "BA=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BA=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BAA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BAA*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    4,
+    0
+   ],
+   "input": "BAA=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    4,
+    0,
+    0
+   ],
+   "input": "BAAA",
+   "ok": true
+  },
+  {
+   "bytes": [
+    4,
+    0,
+    1
+   ],
+   "input": "BAAB",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "BAB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BAB*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    4,
+    0
+   ],
+   "input": "BAB=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    4,
+    0,
+    64
+   ],
+   "input": "BABA",
+   "ok": true
+  },
+  {
+   "bytes": [
+    4,
+    0,
+    65
+   ],
+   "input": "BABB",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "BB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BB*",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BB**",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BB*=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BB*A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BB*B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BB=",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BB=*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    4
+   ],
+   "input": "BB==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "BB=A",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BB=B",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BBA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BBA*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    4,
+    16
+   ],
+   "input": "BBA=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    4,
+    16,
+    0
+   ],
+   "input": "BBAA",
+   "ok": true
+  },
+  {
+   "bytes": [
+    4,
+    16,
+    1
+   ],
+   "input": "BBAB",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "BBB",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "BBB*",
+   "ok": false
+  },
+  {
+   "bytes": [
+    4,
+    16
+   ],
+   "input": "BBB=",
+   "ok": true
+  },
+  {
+   "bytes": [
+    4,
+    16,
+    64
+   ],
+   "input": "BBBA",
+   "ok": true
+  },
+  {
+   "bytes": [
+    4,
+    16,
+    65
+   ],
+   "input": "BBBB",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "YQ",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "YQ=",
+   "ok": false
+  },
+  {
+   "bytes": [
+    97
+   ],
+   "input": "YQ==",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97
+   ],
+   "input": "YQ===",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97
+   ],
+   "input": "YQ==YQ==",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97
+   ],
+   "input": "YQ==extra",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97
+   ],
+   "input": "YR==",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "YWJjZA",
+   "ok": false
+  },
+  {
+   "bytes": null,
+   "input": "YWJjZA=",
+   "ok": false
+  },
+  {
+   "bytes": [
+    97,
+    98,
+    99,
+    100
+   ],
+   "input": "YWJjZA==",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97,
+    98,
+    99,
+    100
+   ],
+   "input": "YWJjZA==,",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97,
+    98,
+    99,
+    100
+   ],
+   "input": "YWJjZA==YWJjZA==",
+   "ok": true
+  },
+  {
+   "bytes": [
+    97,
+    108,
+    105,
+    99,
+    101,
+    58,
+    115,
+    51,
+    99,
+    114,
+    101,
+    116
+   ],
+   "input": "YWxpY2U6czNjcmV0",
+   "ok": true
+  },
+  {
+   "bytes": null,
+   "input": "notbase64**",
+   "ok": false
+  }
+ ],
+ "generated_by": "python3.11 base64.b64decode (CPython 3.11 binascii.a2b_base64, strict_mode=0)",
+ "note": "security.py:112 calls base64.b64decode(payload) with the default validate=False; this file is the measured behaviour the Rust port must match. 'bytes' is null exactly when CPython raised.",
+ "schema": "mediatree.gateway.b64_vectors/1"
+}

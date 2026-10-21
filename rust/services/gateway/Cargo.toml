@@ -4,9 +4,86 @@ version = "0.0.0"
 edition = "2021"
 publish = false
 license = "MIT"
+description = "MediaTree gateway: frozen allowlist, four auth levels, X-MT-* injection, UDS reverse proxy, SPA, CORS"
 
-# Placeholder so `rust/Cargo.toml` can list this member before the owning card's
-# code lands. The owning card replaces this file. Keep `#![forbid(unsafe_code)]`
-# in the crate root (06-collaboration.md red line 6).
-
+# C5 owns this crate (docs/rust-refactor/07-workstreams.md section 1).
+#
+# Dependency policy follows ADR-004: axum + tokio for HTTP, serde/serde_json for
+# JSON, tracing for logs. Three additions are explained where they appear:
+# `arc-swap` (04-hot-swap.md section 4 requires the route table be an immutable
+# snapshot swapped atomically), `flate2` (DIFF-013 gzip) and `sha2` (the
+# `sha256(method+path)[:16]` binding inside a download token, 03 section 7).
+#
+# Deliberately absent:
+#   * `hyper` as a direct dependency: the upstream client is hand-written over
+#     tokio's UDS so this card controls disconnect propagation and streaming
+#     instead of delegating them to a pooled connector. Hyper's HTTP/1 codec
+#     lives behind axum's `http1` feature for this `hyper` version.
+#   * `rusqlite`: red line 3. `/api/health` reads the storage module's readiness
+#     over `GET /internal/ready` instead of opening the database.
+#   * `tower-http`: its `CompressionLayer` decides by content type, whereas
+#     DIFF-013 needs the *route* to decide (a `206` and every byte-stream route
+#     stay uncompressed whatever their content type says). 60 lines of explicit
+#     policy are easier to verify against the spec than a layer's defaults.
 [dependencies]
+contracts = { version = "0.0.0", path = "../../crates/contracts" }
+mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }
+mt-fs = { version = "0.0.0", path = "../../crates/mt-fs" }
+mt-ipc = { version = "0.0.0", path = "../../crates/mt-ipc" }
+axum = { version = "0.8", features = ["json", "http1", "tokio"] }
+# `Body`/`Bytes`/`BodyExt` are what makes the response a stream rather than a
+# buffer, and `futures_util::Stream` is how the hand-written body implements it.
+bytes = "1"
+futures-util = { version = "0.3", default-features = false }
+http-body-util = "0.1"
+# `ServiceExt::oneshot` drives the router without binding a port, which is how the
+# B8 matrix replay stays fast. A normal dependency because the in-process CLI also
+# calls the router directly.
+tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = [
+  "rt",
+  "rt-multi-thread",
+  "net",
+  "time",
+  "sync",
+  "io-util",
+  "macros",
+  "signal",
+] }
+serde = { version = "1", features = ["derive"] }
+# `preserve_order` is not cosmetic: 03-contracts.md section 1.2 makes key order
+# observable, and the 503 envelope must serialise as `detail, code, module` in
+# that order (02-architecture.md section 4).
+serde_json = { version = "1", features = ["preserve_order"] }
+tracing = "0.1"
+# 04-hot-swap.md section 4: the route table is an immutable snapshot replaced
+# atomically, so a request already forwarded keeps its snapshot.
+arc-swap = "1"
+# DIFF-013 (approved): gzip for JSON and text responses, byte streams excluded.
+flate2 = "1"
+# `sha256(method+path)[:16]` binds a download token to one route (03 section 7).
+sha2 = "0.10"
+# The download token's HMAC and its constant-time comparisons. `mt-auth` owns the
+# four-part families; the five-part download format is gateway-side (03 section 7)
+# because single-use bookkeeping is request state, not a token primitive.
+hmac = "0.12"
+subtle = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# The integration tests boot the real router and a real UDS module, so they need the same
+# stack the service uses; `http-body-util` is how a test collects a streamed body, and
+# `sha2` is how the byte-stream tests prove nothing was altered.
+axum = { version = "0.8", features = ["json", "http1", "tokio"] }
+http-body-util = "0.1"
+sha2 = "0.10"
+# The gzip round-trip in `tests/spa_cors.rs` decodes the response it asserted was gzipped.
+flate2 = "1"
+mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }
+contracts = { version = "0.0.0", path = "../../crates/contracts" }
+
+[lints.rust]
+# 06-collaboration.md red line 6. Also written literally in `src/lib.rs`
+# because `check-owners` reads the crate root text.
+unsafe_code = "forbid"

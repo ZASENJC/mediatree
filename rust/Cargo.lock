@@ -95,6 +95,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
+name = "arc-swap"
+version = "1.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "380962b3d93b99642e50b9febf72c071e97e8b32d86eae9cf4ef582bb960ae6e"
+dependencies = [
+ "rustversion",
+]
+
+[[package]]
 name = "async-trait"
 version = "0.1.92"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -785,6 +794,26 @@ dependencies = [
 [[package]]
 name = "gateway"
 version = "0.0.0"
+dependencies = [
+ "arc-swap",
+ "axum",
+ "bytes",
+ "contracts",
+ "flate2",
+ "futures-util",
+ "hmac",
+ "http-body-util",
+ "mt-auth",
+ "mt-fs",
+ "mt-ipc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "tokio",
+ "tower",
+ "tracing",
+]
 
 [[package]]
 name = "generic-array"
