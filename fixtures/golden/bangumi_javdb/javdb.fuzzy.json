@@ -1,0 +1,321 @@
+{
+ "card_rule": "for each borderlesscard block, take the first <a href=\"/movies/...\"> (RELATIVE only), read the first 2-6 digit run from its text, keep the card whose number is strictly closest to the first 2-6 digit run of the requested code",
+ "cases": [
+  {
+   "cache_rows": [
+    {
+     "code": "ABP-123",
+     "data_bytes": 357,
+     "data_sha256": "b62e381d5c54291845f8f88b410cf333b0b0ae3398ccd93f84cd9e576831b9b2",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "code": "ABP-123",
+   "label": "closest-number",
+   "note": "three cards; |124-123|=1 beats |121-123|=|125-123|=2 → abp-124",
+   "request_keys": [
+    "search:ABP-123",
+    "direct:abp-123",
+    "direct:abp123",
+    "search:ABP123",
+    "direct:abp-124"
+   ],
+   "requests": [
+    {
+     "key": "search:ABP-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP-123"
+    },
+    {
+     "key": "direct:abp-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-123/"
+    },
+    {
+     "key": "direct:abp123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp123/"
+    },
+    {
+     "key": "search:ABP123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP123"
+    },
+    {
+     "key": "direct:abp-124",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-124/"
+    }
+   ],
+   "result_javdb_url": "https://www.javdatabase.com/movies/abp-124/",
+   "result_title": "ABP-124 Synthetic Title",
+   "returned_none": false
+  },
+  {
+   "cache_rows": [
+    {
+     "code": "ABP-123",
+     "data_bytes": 357,
+     "data_sha256": "b3b1e421c508b05bec1a026a87a40d4cf17937185f765e5c0c2fba0949314519",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "code": "ABP-123",
+   "label": "tie-keeps-first",
+   "note": "`diff < best_diff` is strict, so the first of two equidistant cards wins",
+   "request_keys": [
+    "search:ABP-123",
+    "direct:abp-123",
+    "direct:abp123",
+    "search:ABP123",
+    "direct:abp-121"
+   ],
+   "requests": [
+    {
+     "key": "search:ABP-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP-123"
+    },
+    {
+     "key": "direct:abp-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-123/"
+    },
+    {
+     "key": "direct:abp123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp123/"
+    },
+    {
+     "key": "search:ABP123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP123"
+    },
+    {
+     "key": "direct:abp-121",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-121/"
+    }
+   ],
+   "result_javdb_url": "https://www.javdatabase.com/movies/abp-121/",
+   "result_title": "ABP-121 Synthetic Title",
+   "returned_none": false
+  },
+  {
+   "cache_rows": [],
+   "code": "ABP-123",
+   "label": "no-numeric-card-text",
+   "note": "a card whose text has no 2-6 digit run is skipped; with no candidate the next variant is tried, and the last variant's empty page ends the loop with None",
+   "request_keys": [
+    "search:ABP-123",
+    "direct:abp-123",
+    "direct:abp123",
+    "search:ABP123",
+    "direct:abp",
+    "search:ABP"
+   ],
+   "requests": [
+    {
+     "key": "search:ABP-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP-123"
+    },
+    {
+     "key": "direct:abp-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-123/"
+    },
+    {
+     "key": "direct:abp123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp123/"
+    },
+    {
+     "key": "search:ABP123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP123"
+    },
+    {
+     "key": "direct:abp",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp/"
+    },
+    {
+     "key": "search:ABP",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP"
+    }
+   ],
+   "result_javdb_url": null,
+   "result_title": null,
+   "returned_none": true
+  },
+  {
+   "cache_rows": [],
+   "code": "ABP-123",
+   "label": "absolute-anchors-never-match",
+   "note": "the card regex requires a RELATIVE href (/movies/...); the live site emits absolute ones, so every real fuzzy candidate is discarded → None",
+   "request_keys": [
+    "search:ABP-123",
+    "direct:abp-123",
+    "direct:abp123",
+    "search:ABP123",
+    "direct:abp",
+    "search:ABP"
+   ],
+   "requests": [
+    {
+     "key": "search:ABP-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP-123"
+    },
+    {
+     "key": "direct:abp-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-123/"
+    },
+    {
+     "key": "direct:abp123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp123/"
+    },
+    {
+     "key": "search:ABP123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP123"
+    },
+    {
+     "key": "direct:abp",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp/"
+    },
+    {
+     "key": "search:ABP",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP"
+    }
+   ],
+   "result_javdb_url": null,
+   "result_title": null,
+   "returned_none": true
+  },
+  {
+   "cache_rows": [],
+   "code": "ABP-123",
+   "label": "fuzzy-search-5xx-aborts",
+   "note": "raise_for_status() on the fuzzy search page throws, and the outer except httpx.HTTPStatusError returns None immediately — the ABP variant is never tried",
+   "request_keys": [
+    "search:ABP-123",
+    "direct:abp-123",
+    "direct:abp123",
+    "search:ABP123"
+   ],
+   "requests": [
+    {
+     "key": "search:ABP-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP-123"
+    },
+    {
+     "key": "direct:abp-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-123/"
+    },
+    {
+     "key": "direct:abp123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp123/"
+    },
+    {
+     "key": "search:ABP123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP123"
+    }
+   ],
+   "result_javdb_url": null,
+   "result_title": null,
+   "returned_none": true
+  },
+  {
+   "cache_rows": [
+    {
+     "code": "ABP-123",
+     "data_bytes": 354,
+     "data_sha256": "502924db63d61039a7340f3aef00f9feea3afa2968af11e84c44a5890b0a7c84",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "code": "ABP-123",
+   "label": "fuzzy-direct-200-wins",
+   "note": "a 200 direct page longer than 5000 chars short-circuits to that URL; because the body also contains /movies/ the extra detail fetch is skipped and the page is parsed as-is (so the code is cached from a slug that does not match the request)",
+   "request_keys": [
+    "search:ABP-123",
+    "direct:abp-123",
+    "direct:abp123"
+   ],
+   "requests": [
+    {
+     "key": "search:ABP-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP-123"
+    },
+    {
+     "key": "direct:abp-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-123/"
+    },
+    {
+     "key": "direct:abp123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp123/"
+    }
+   ],
+   "result_javdb_url": "https://www.javdatabase.com/movies/abp123/",
+   "result_title": "ABP123 Synthetic Title",
+   "returned_none": false
+  },
+  {
+   "cache_rows": [
+    {
+     "code": "ABP-123",
+     "data_bytes": 54,
+     "data_sha256": "cc10285d68e49ab7775d0a93d6f52e99824264ecf47119e56323440197849f3b",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    },
+    {
+     "code": "ABP123",
+     "data_bytes": 54,
+     "data_sha256": "cc10285d68e49ab7775d0a93d6f52e99824264ecf47119e56323440197849f3b",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "code": "ABP-123",
+   "label": "variant-cache-hit-copies-row",
+   "note": "a cached variant short-circuits the loop and re-keys the payload under the requested code (javdb.py:281-285) — the ABP123 direct/search requests never happen",
+   "request_keys": [
+    "search:ABP-123",
+    "direct:abp-123"
+   ],
+   "requests": [
+    {
+     "key": "search:ABP-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ABP-123"
+    },
+    {
+     "key": "direct:abp-123",
+     "routed": true,
+     "url": "https://www.javdatabase.com/movies/abp-123/"
+    }
+   ],
+   "result_javdb_url": "https://x/",
+   "result_title": "VARIANT-CACHED",
+   "returned_none": false
+  }
+ ],
+ "detail_size_gate": "direct URLs must be status 200 AND len(text) > 5000 (javdb.py:272,290)",
+ "function": "javdb.search_javdb fuzzy block (javdb.py:276-331)",
+ "method": "_limited_get is stubbed; the real search_javdb decision code runs",
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "source": "javdatabase"
+}

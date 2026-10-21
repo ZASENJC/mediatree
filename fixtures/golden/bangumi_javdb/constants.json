@@ -1,0 +1,87 @@
+{
+ "cache_keys": {
+  "bangumi_detail": "bangumi_detail:anime:{source_id}  (source='bangumi')",
+  "bangumi_search": "bangumi_search:type{bangumi_type or 'all'}:{query}  (source='bangumi')",
+  "in_process_dedupe": "BaseScraper.cached_task key = (scraper name, *parts)",
+  "javdatabase_scraper": "javdb_search:code:{code}  (source='javdatabase')",
+  "javdb_cache_table": "code  (javdb_cache.code)"
+ },
+ "effective": {
+  "bangumi_cache_hours": 168,
+  "javdb_base_url": "https://www.javdatabase.com",
+  "javdb_cache_hours": 24,
+  "javdb_request_interval": 3.0,
+  "scraper_api_concurrency": 8,
+  "scraper_http_timeout": 10.0,
+  "tmdb_cache_hours": 168
+ },
+ "endpoints": {
+  "bangumi_base": "https://api.bgm.tv",
+  "bangumi_bgm_tv_usage": {
+   "detail_synthesises": "https://bgm.tv/subject/{id}  (bangumi.py:166)",
+   "host_requested": false,
+   "note": "bgm.tv is display-only; the frozen Python only requests api.bgm.tv / lain.bgm.tv",
+   "search_uses": "the upstream `url` field verbatim (bangumi.py:116), e.g. http://bgm.tv/subject/132471"
+  },
+  "bangumi_requests": {
+   "detail": "GET {base}/v0/subjects/{id}",
+   "search": "GET {base}/search/subject/{query}?responseGroup=large[&type=N]"
+  },
+  "javdb_requests": {
+   "direct": "GET {base}/movies/{code-lowercased}/",
+   "search": "GET {base}/?post_type=movies%2Cuncensored&s={code}"
+  }
+ },
+ "env_only_keys": [
+  "enable_builtin_scraper_plugins",
+  "tmdb_api_key"
+ ],
+ "exposure": {
+  "config_api_get_fields": [
+   "javdb_base_url",
+   "media_root",
+   "scrape_concurrency_per_library",
+   "scrape_global_concurrency",
+   "scraper_api_concurrency",
+   "scraper_http_timeout",
+   "tmdb_access_token",
+   "tmdb_configured",
+   "update_check_enabled",
+   "update_check_interval_hours"
+  ],
+  "note": "javdb_request_interval / *_cache_hours / tmdb_api_key never appear in /api/config",
+  "save_config_keys": [
+   "auth_password_hash",
+   "auth_user",
+   "javdb_base_url",
+   "scrape_concurrency_per_library",
+   "scrape_global_concurrency",
+   "scraper_api_concurrency",
+   "scraper_http_timeout",
+   "tmdb_access_token",
+   "update_check_enabled",
+   "update_check_interval_hours"
+  ]
+ },
+ "headers": {
+  "bangumi_accept": "application/json",
+  "bangumi_user_agent": "MediaTree/1.5 (https://github.com/mediatree)",
+  "follow_redirects": true,
+  "javdb_accept": "text/html,application/xhtml+xml",
+  "javdb_accept_language": "zh-CN,zh;q=0.9,en;q=0.8",
+  "javdb_user_agent": ""
+ },
+ "policy_defaults": {
+  "bangumi_cache_hours": 168,
+  "javdb_cache_hours": 24,
+  "javdb_request_interval": 3.0,
+  "tmdb_cache_hours": 168
+ },
+ "policy_keys": [
+  "bangumi_cache_hours",
+  "javdb_cache_hours",
+  "javdb_request_interval",
+  "tmdb_cache_hours"
+ ],
+ "schema": "mediatree.golden.bangumi_javdb/1"
+}

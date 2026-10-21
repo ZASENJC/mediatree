@@ -1,0 +1,80 @@
+{
+ "concurrent": {
+  "calls": 3,
+  "fake_clock_end": 1006.0,
+  "last_request_after": 1006.0,
+  "note": "three coroutines racing on the same lock still end up 3 s apart: the timestamp is read and written while the lock is held",
+  "seconds_actually_slept": [
+   3.0,
+   3.0
+  ]
+ },
+ "declared_in": "backend/app/config.py:19 (policy default) and :59 (field default)",
+ "enforcement": {
+  "choke_point": "_limited_get (javdb.py:34-37) awaits _rate_limit() before _javdb_semaphore",
+  "http_callers": [
+   "_limited_get",
+   "search_javdb"
+  ],
+  "limited_get_source": "async def _limited_get(client: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:\n    await _rate_limit()\n    async with _javdb_semaphore:\n        return await client.get(url, **kwargs)\n",
+  "mechanism": "single asyncio.Lock + monotonic timestamp",
+  "rate_limit_source": "async def _rate_limit():\n    global _last_request\n    async with _req_lock:\n        now = time.monotonic()\n        wait = settings.javdb_request_interval - (now - _last_request)\n        if wait > 0:\n            await asyncio.sleep(wait)\n        _last_request = time.monotonic()\n",
+  "state": "_last_request (module global, javdb.py:12) + _req_lock (asyncio.Lock, javdb.py:13)",
+  "timestamp_semantics": "start-to-start (the timestamp is written before the request is sent)"
+ },
+ "relaxed": {
+  "calls": [
+   {
+    "arrival": 1000.0,
+    "last_request_after": 1000.0,
+    "last_request_before": 990.0,
+    "now_before": 1000.0,
+    "predicted_wait": 0.0,
+    "slept": 0.0
+   }
+  ],
+  "concurrent": false,
+  "seconds_actually_slept": [],
+  "start_clock": 1000.0,
+  "start_last_request": 990.0
+ },
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "sequential": {
+  "calls": [
+   {
+    "arrival": 1000.0,
+    "last_request_after": 1000.0,
+    "last_request_before": 0.0,
+    "now_before": 1000.0,
+    "predicted_wait": 0.0,
+    "slept": 0.0
+   },
+   {
+    "arrival": 1000.0,
+    "last_request_after": 1003.0,
+    "last_request_before": 1000.0,
+    "now_before": 1000.0,
+    "predicted_wait": 3.0,
+    "slept": 3.0
+   },
+   {
+    "arrival": 1000.0,
+    "last_request_after": 1006.0,
+    "last_request_before": 1003.0,
+    "now_before": 1003.0,
+    "predicted_wait": 3.0,
+    "slept": 3.0
+   }
+  ],
+  "concurrent": false,
+  "seconds_actually_slept": [
+   3.0,
+   3.0
+  ],
+  "start_clock": 1000.0,
+  "start_last_request": 0.0
+ },
+ "setting": "settings.javdb_request_interval",
+ "source": "javdatabase",
+ "value": 3.0
+}

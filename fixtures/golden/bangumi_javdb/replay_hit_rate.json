@@ -1,0 +1,202 @@
+{
+ "hit_rate": 0.928571,
+ "per_scenario": [
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.search.攻壳机动队"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.search.攻壳机动队.type=2"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.search.白箱"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.search.zzzz-no-such-anime-zzzz"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.detail.8"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.detail.253"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.detail.999999999"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.search.SSIS-001"
+  },
+  {
+   "hits": 6,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 6,
+   "scenario": "javdb.search.ZZZZ-999"
+  },
+  {
+   "hits": 4,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 4,
+   "scenario": "javdb.search.ZZZZ999"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.search.ZZZZ"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.apply_fields.8"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.apply_fields.253"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 1,
+   "scenario": "bangumi.candidates.攻壳机动队"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.apply_fields.SSIS-001"
+  },
+  {
+   "hits": 6,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 6,
+   "scenario": "javdb.apply_fields.ZZZZ-999"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.candidates.SSIS-001"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [
+    "https://api.bgm.tv/v0/subjects/25256"
+   ],
+   "misses": 1,
+   "requests": 2,
+   "scenario": "bangumi.full_scrape.攻壳机动队"
+  },
+  {
+   "hits": 1,
+   "miss_urls": [
+    "https://api.bgm.tv/v0/subjects/132471"
+   ],
+   "misses": 1,
+   "requests": 2,
+   "scenario": "bangumi.full_scrape.白箱"
+  },
+  {
+   "hits": 0,
+   "miss_urls": [
+    "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large",
+    "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6"
+   ],
+   "misses": 2,
+   "requests": 2,
+   "scenario": "bangumi.full_scrape.zzzz-no-such-anime-zzzz"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.full_scrape.SSIS-001"
+  },
+  {
+   "hits": 6,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 6,
+   "scenario": "javdb.full_scrape.ZZZZ-999"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.full_scrape.gate.explicit_true"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.full_scrape.gate.missing_key"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.full_scrape.gate.not_a_bool"
+  },
+  {
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
+   "requests": 2,
+   "scenario": "javdb.full_scrape.gate.corrupt_json"
+  }
+ ],
+ "requests_attempted": 56,
+ "requests_hit": 52,
+ "requests_missed": 4,
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "tape": "fixtures/upstream/tape.jsonl",
+ "tape_recordings_bangumi": 8,
+ "tape_recordings_javdatabase": 8,
+ "tape_recordings_total": 48
+}

@@ -1,0 +1,80 @@
+{
+ "layer": "app.scrapers.bangumi_scraper.full_scrape",
+ "scenarios": [
+  {
+   "hit_count": 1,
+   "legacy": null,
+   "miss_count": 1,
+   "note": "within-source fallback chain",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
+    },
+    {
+     "hit": false,
+     "method": "GET",
+     "status": null,
+     "url": "https://api.bgm.tv/v0/subjects/25256"
+    }
+   ],
+   "result": null,
+   "returned_none": true,
+   "scenario": "bangumi.full_scrape.攻壳机动队"
+  },
+  {
+   "hit_count": 1,
+   "legacy": null,
+   "miss_count": 1,
+   "note": "within-source fallback chain",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
+    },
+    {
+     "hit": false,
+     "method": "GET",
+     "status": null,
+     "url": "https://api.bgm.tv/v0/subjects/132471"
+    }
+   ],
+   "result": null,
+   "returned_none": true,
+   "scenario": "bangumi.full_scrape.白箱"
+  },
+  {
+   "hit_count": 0,
+   "legacy": null,
+   "miss_count": 2,
+   "note": "within-source fallback chain",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": false,
+     "method": "GET",
+     "status": null,
+     "url": "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large"
+    },
+    {
+     "hit": false,
+     "method": "GET",
+     "status": null,
+     "url": "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6"
+    }
+   ],
+   "result": null,
+   "returned_none": true,
+   "scenario": "bangumi.full_scrape.zzzz-no-such-anime-zzzz"
+  }
+ ],
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "scope_note": "cross-source fallback (bangumi → tmdb_tv_search → tmdb_movie_search) is scanner.build_fallback_chain (scanner.py:212-218) and belongs to B3a",
+ "source": "bangumi"
+}
