@@ -1,0 +1,148 @@
+[
+  {
+    "case": "upload.no_file",
+    "content_bytes": 0,
+    "filename": null,
+    "integrity_after": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 1,
+      "movies": 24,
+      "tags": 0,
+      "user_data": 0
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "118cd745d75ee313bf76e5ad1a5e7cd0c5d00b876af98e7495fcfd6550fa8934",
+      "body_text": "{\"detail\":\"No file uploaded\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "upload.bad_suffix_txt",
+    "content_bytes": 5,
+    "filename": "backup.txt",
+    "integrity_after": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 1,
+      "movies": 24,
+      "tags": 0,
+      "user_data": 0
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "79a34f2ce95b7e2f494e84c102bce69426c0331328386804cdca9aee1687f5f8",
+      "body_text": "{\"detail\":\"Invalid file type, expected .db or .tar.gz\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "upload.bad_suffix_noext",
+    "content_bytes": 5,
+    "filename": "backup",
+    "integrity_after": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 1,
+      "movies": 24,
+      "tags": 0,
+      "user_data": 0
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "79a34f2ce95b7e2f494e84c102bce69426c0331328386804cdca9aee1687f5f8",
+      "body_text": "{\"detail\":\"Invalid file type, expected .db or .tar.gz\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "upload.db_not_sqlite",
+    "content_bytes": 2100,
+    "filename": "backup.db",
+    "integrity_after": {
+      "error": "DatabaseError: file is not a database",
+      "integrity_check": null
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "e41656eb2ba6c6293bf6dd928e5a88cdbc50535cab661c1969e0f598e497ed62",
+      "body_text": "Internal Server Error",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "text/plain; charset=utf-8",
+      "status": 500
+    }
+  },
+  {
+    "case": "upload.gz_not_tar",
+    "content_bytes": 11,
+    "filename": "backup.tar.gz",
+    "integrity_after": {
+      "error": "DatabaseError: file is not a database",
+      "integrity_check": null
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "e41656eb2ba6c6293bf6dd928e5a88cdbc50535cab661c1969e0f598e497ed62",
+      "body_text": "Internal Server Error",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "text/plain; charset=utf-8",
+      "status": 500
+    }
+  },
+  {
+    "case": "upload.tgz_suffix",
+    "content_bytes": 11,
+    "filename": "backup.tgz",
+    "integrity_after": {
+      "error": "DatabaseError: file is not a database",
+      "integrity_check": null
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "79a34f2ce95b7e2f494e84c102bce69426c0331328386804cdca9aee1687f5f8",
+      "body_text": "{\"detail\":\"Invalid file type, expected .db or .tar.gz\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "upload.empty_db",
+    "content_bytes": 0,
+    "filename": "backup.db",
+    "integrity_after": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 0,
+      "movies": 0,
+      "tags": 0,
+      "user_data": 0
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "74416eede9337cd607f087644e3d9739bda104d795e25eff2c678fb1d483318a",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    }
+  }
+]

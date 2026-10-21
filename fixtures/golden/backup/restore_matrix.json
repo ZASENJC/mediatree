@@ -1,0 +1,208 @@
+[
+  {
+    "candidate": {
+      "integrity_check": "ok",
+      "movie_rows": 0,
+      "page_size": 4096,
+      "pages": 35,
+      "path_name": "restore_empty.db",
+      "size": 593920
+    },
+    "case": "restore.no_writer.no_wal_hold",
+    "data_state_after": {
+      "-shm": 32768,
+      "-wal": 0,
+      "db": 143360
+    },
+    "data_state_before": {
+      "-shm": 32768,
+      "-wal": 8272,
+      "db": 593920
+    },
+    "integrity_after": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 0,
+      "movies": 0,
+      "tags": 0,
+      "user_data": 0
+    },
+    "reads_after": {
+      "/api/categories": {
+        "body": "[]",
+        "status": 200
+      },
+      "/api/detail/1": {
+        "body": "{\"detail\":\"Movie not found\"}",
+        "status": 404
+      },
+      "/api/folders": {
+        "body": "{\"tree\":[]}",
+        "status": 200
+      },
+      "/api/movies?limit=1": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      },
+      "/api/recent-watched": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      },
+      "/api/review-queue": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      }
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e16b4fef200f80c09dd4d3e48d1568b9b8c1bb14812770182a65d43d397c633",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    }
+  },
+  {
+    "case": "restore.no_writer.wal_present",
+    "data_state_after": {
+      "-shm": 32768,
+      "-wal": 0,
+      "db": 143360
+    },
+    "data_state_before": {
+      "-shm": 32768,
+      "-wal": 8272,
+      "db": 143360
+    },
+    "integrity_after": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 0,
+      "movies": 0,
+      "tags": 0,
+      "user_data": 0
+    },
+    "reads_after": {
+      "/api/categories": {
+        "body": "[]",
+        "status": 200
+      },
+      "/api/detail/1": {
+        "body": "{\"detail\":\"Movie not found\"}",
+        "status": 404
+      },
+      "/api/folders": {
+        "body": "{\"tree\":[]}",
+        "status": 200
+      },
+      "/api/movies?limit=1": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      },
+      "/api/recent-watched": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      },
+      "/api/review-queue": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      }
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e16b4fef200f80c09dd4d3e48d1568b9b8c1bb14812770182a65d43d397c633",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    }
+  },
+  {
+    "case": "restore.concurrent_writer",
+    "data_state_before": {
+      "db_present": true,
+      "wal_present": true
+    },
+    "integrity_check": "ok",
+    "reads_after": {
+      "/api/categories": {
+        "empty_result": true,
+        "status": 200
+      },
+      "/api/detail/1": {
+        "empty_result": false,
+        "status": 404
+      },
+      "/api/folders": {
+        "empty_result": false,
+        "status": 200
+      },
+      "/api/movies?limit=1": {
+        "empty_result": false,
+        "status": 200
+      },
+      "/api/recent-watched": {
+        "empty_result": false,
+        "status": 200
+      },
+      "/api/review-queue": {
+        "empty_result": false,
+        "status": 200
+      }
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e16b4fef200f80c09dd4d3e48d1568b9b8c1bb14812770182a65d43d397c633",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    },
+    "writer_can_still_write": true
+  },
+  {
+    "case": "restore.concurrent_writer_then_write",
+    "integrity_check": "ok",
+    "reads_after": {
+      "/api/categories": {
+        "empty_result": true,
+        "status": 200
+      },
+      "/api/detail/1": {
+        "empty_result": false,
+        "status": 404
+      },
+      "/api/folders": {
+        "empty_result": false,
+        "status": 200
+      },
+      "/api/movies?limit=1": {
+        "empty_result": false,
+        "status": 200
+      },
+      "/api/recent-watched": {
+        "empty_result": false,
+        "status": 200
+      },
+      "/api/review-queue": {
+        "empty_result": false,
+        "status": 200
+      }
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e16b4fef200f80c09dd4d3e48d1568b9b8c1bb14812770182a65d43d397c633",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    },
+    "writer_can_still_write": true
+  }
+]

@@ -1,0 +1,195 @@
+[
+  {
+    "case": "path.missing_key",
+    "payload": {},
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "bc1657c2c4a4d75d23f34b0d55b66009af4ac8c1530cb54656193afe6e516cc9",
+      "body_text": "{\"detail\":\"Backup file path required\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.empty",
+    "payload": {
+      "path": ""
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "bc1657c2c4a4d75d23f34b0d55b66009af4ac8c1530cb54656193afe6e516cc9",
+      "body_text": "{\"detail\":\"Backup file path required\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.null",
+    "payload": {
+      "path": null
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "bc1657c2c4a4d75d23f34b0d55b66009af4ac8c1530cb54656193afe6e516cc9",
+      "body_text": "{\"detail\":\"Backup file path required\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.relative_inside_data",
+    "payload": {
+      "path": "../../../../..${WORKDIR}/data/backups/ok.db"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e16b4fef200f80c09dd4d3e48d1568b9b8c1bb14812770182a65d43d397c633",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    }
+  },
+  {
+    "case": "path.outside_data",
+    "payload": {
+      "path": "${WORKDIR}/outside.db"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "ea2eafc3e99cf9929029298dcb215fa8b87bbf05fc4cdde8f44b600270fb64b3",
+      "body_text": "{\"detail\":\"Backup file path is outside data directory\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.traversal_string",
+    "payload": {
+      "path": "${WORKDIR}/data/backups/../../outside.db"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "ea2eafc3e99cf9929029298dcb215fa8b87bbf05fc4cdde8f44b600270fb64b3",
+      "body_text": "{\"detail\":\"Backup file path is outside data directory\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.bad_suffix",
+    "payload": {
+      "path": "${WORKDIR}/data/backups/nota.db.txt"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "cd49e351d8f5b991767aaac6bf7fce73580a385c137079bde71b5ace1d920592",
+      "body_text": "{\"detail\":\"Invalid backup file type: .txt\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.no_suffix",
+    "payload": {
+      "path": "/etc/passwd"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e27ddb7b32afd441bf6f5d7aeda2cb4da1f7e3e76ba47e95f8f4e53c4695e8f",
+      "body_text": "{\"detail\":\"Invalid backup file type: \"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.symlink_inside",
+    "payload": {
+      "path": "${WORKDIR}/data/backups/link_to_outside.db"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "ea2eafc3e99cf9929029298dcb215fa8b87bbf05fc4cdde8f44b600270fb64b3",
+      "body_text": "{\"detail\":\"Backup file path is outside data directory\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.not_found",
+    "payload": {
+      "path": "${WORKDIR}/data/backups/nope.db"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "70907c6c121634a5917b172b0f6b6a876fb6c394920df4c580961505236325ff",
+      "body_text": "{\"detail\":\"Backup file not found\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.dir_not_file",
+    "payload": {
+      "path": "${WORKDIR}/data/backups"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e27ddb7b32afd441bf6f5d7aeda2cb4da1f7e3e76ba47e95f8f4e53c4695e8f",
+      "body_text": "{\"detail\":\"Invalid backup file type: \"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "case": "path.gz_inside",
+    "payload": {
+      "path": "${WORKDIR}/data/backups/nota.gz"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "e41656eb2ba6c6293bf6dd928e5a88cdbc50535cab661c1969e0f598e497ed62",
+      "body_text": "Internal Server Error",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "text/plain; charset=utf-8",
+      "status": 500
+    }
+  },
+  {
+    "case": "path.uppercase_suffix",
+    "payload": {
+      "path": "${WORKDIR}/data/backups/big.DB"
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e16b4fef200f80c09dd4d3e48d1568b9b8c1bb14812770182a65d43d397c633",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    }
+  }
+]
