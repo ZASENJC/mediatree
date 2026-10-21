@@ -1,0 +1,54 @@
+{
+ "count": 3,
+ "diff": "DIFF-045",
+ "notes": {
+  "baseline_defect": "folders.py:78 calls ET.XMLParser(resolve_entities=False); the stdlib ElementTree parser does not accept that keyword, so it raises TypeError, caught by `except Exception: return {}`. Every NFO therefore yields {} — title/year/premiered/runtime are never applied.",
+  "expected_after_diff_045_source": "computed with xml.etree.ElementTree.parse and the field extraction copied verbatim from folders.py:83-123",
+  "rust_target": "parse successfully and return the same field set the Python body intends: nfo_type, title, original_title, plot, year(int), premiered, rating(float), runtime(int), genre(joined), actors(list), director, studio. Failure (missing/unparsable) still returns an empty dict, never raises.",
+  "source": "services/folders.py:76-123"
+ },
+ "results": [
+  {
+   "baseline_is_empty": true,
+   "baseline_parse_nfo": {},
+   "expected_after_diff_045": {
+    "genre": "Animation, Fantasy",
+    "nfo_type": "tvshow",
+    "plot": "A4 fixture tvshow NFO, not a real series.",
+    "premiered": "2023-09-29",
+    "title": "葬送的芙莉莲 (Fixture)",
+    "year": 2023
+   },
+   "file": "Anime/葬送的芙莉莲/tvshow.nfo"
+  },
+  {
+   "baseline_is_empty": true,
+   "baseline_parse_nfo": {},
+   "expected_after_diff_045": {},
+   "file": "Edge Cases/损坏NFO/movie.nfo"
+  },
+  {
+   "baseline_is_empty": true,
+   "baseline_parse_nfo": {},
+   "expected_after_diff_045": {
+    "actors": [
+     "Actor One",
+     "Actor Two"
+    ],
+    "director": "Fixture Director",
+    "genre": "Action, Sci-Fi",
+    "nfo_type": "movie",
+    "original_title": "The Matrix",
+    "plot": "A4 fixture NFO, not a real movie.",
+    "premiered": "1999-03-31",
+    "rating": 8.2,
+    "runtime": 2,
+    "studio": "Fixture Studio",
+    "title": "The Matrix (Fixture)",
+    "year": 1999
+   },
+   "file": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/movie.nfo"
+  }
+ ],
+ "schema": "mediatree.golden.scan/1"
+}

@@ -1,0 +1,8 @@
+{
+ "CLEANUP_MAX_REMOVAL_RATIO": 0.5,
+ "CLEANUP_RATIO_GUARD_MIN_ROWS": 20,
+ "cleanup_result_fields": [
+  "removed",
+  "skipped_reason"
+ ]
+}

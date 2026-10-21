@@ -1,0 +1,282 @@
+{
+ "count": 31,
+ "fixture_directories": [
+  {
+   "input": "",
+   "year": null
+  },
+  {
+   "input": "Anime",
+   "year": null
+  },
+  {
+   "input": "Anime/Movie [tmdbid=603]",
+   "year": null
+  },
+  {
+   "input": "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "year": null
+  },
+  {
+   "input": "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "year": null
+  },
+  {
+   "input": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]",
+   "year": null
+  },
+  {
+   "input": "Anime/葬送的芙莉莲",
+   "year": null
+  },
+  {
+   "input": "Anime/葬送的芙莉莲/Season 1",
+   "year": null
+  },
+  {
+   "input": "Anime/葬送的芙莉莲/Season 1/Subs",
+   "year": null
+  },
+  {
+   "input": "Anime/葬送的芙莉莲/Specials",
+   "year": null
+  },
+  {
+   "input": "Anime/葬送的芙莉莲/Subs",
+   "year": null
+  },
+  {
+   "input": "Anime/葬送的芙莉莲/sp",
+   "year": null
+  },
+  {
+   "input": "Edge Cases",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/.hidden",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/__MACOSX",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/单视频目录",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/同目录双集",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/损坏NFO",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/跳过目录",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/跳过目录/.hidden",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/跳过目录/__MACOSX",
+   "year": null
+  },
+  {
+   "input": "Edge Cases/跳过目录/正常子目录",
+   "year": null
+  },
+  {
+   "input": "JAV",
+   "year": null
+  },
+  {
+   "input": "JAV/ABP123",
+   "year": null
+  },
+  {
+   "input": "JAV/SNIS-001",
+   "year": null
+  },
+  {
+   "input": "Long Names",
+   "year": null
+  },
+  {
+   "input": "Movies",
+   "year": null
+  },
+  {
+   "input": "Movies/2019",
+   "year": null
+  },
+  {
+   "input": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264",
+   "year": 1999
+  },
+  {
+   "input": "Movies/2021",
+   "year": null
+  },
+  {
+   "input": "Movies/2021/沙丘 Dune (2021)",
+   "year": 2021
+  },
+  {
+   "input": "Movies/TV [tmdbid=tv:1399]",
+   "year": null
+  },
+  {
+   "input": "sp",
+   "year": null
+  },
+  {
+   "input": "中文目录",
+   "year": null
+  },
+  {
+   "input": "中文目录/电视剧",
+   "year": null
+  },
+  {
+   "input": "中文目录/电视剧/第一季",
+   "year": null
+  }
+ ],
+ "notes": {
+  "first_pattern": "[\\(\\[](\\d{4})[\\)\\]] → any 4-digit run inside brackets/parens, no range check",
+  "no_year_removal": "'2019' alone matches the second pattern via ^ and $",
+  "second_pattern": "(?:^|[._\\-\\s])(\\d{4})(?:[._\\-\\s]|$) after removing the literal substrings '1080p'/'2160p'/'720p', then range-gated to 1888..2030 inclusive",
+  "source": "services/folders.py:126-133"
+ },
+ "results": [
+  {
+   "input": "The.Matrix.1999.1080p",
+   "year": 1999
+  },
+  {
+   "input": "The.Matrix.1999.1080p.BluRay",
+   "year": 1999
+  },
+  {
+   "input": "沙丘 Dune (2021)",
+   "year": 2021
+  },
+  {
+   "input": "Movie [tmdbid=603]",
+   "year": null
+  },
+  {
+   "input": "[VCB-Studio] Sword Art Online [Ma10p_1080p]",
+   "year": null
+  },
+  {
+   "input": "Show.2160p",
+   "year": null
+  },
+  {
+   "input": "Show.1080p.2019",
+   "year": 2019
+  },
+  {
+   "input": "Show.720p.2019",
+   "year": 2019
+  },
+  {
+   "input": "1888.Trip",
+   "year": 1888
+  },
+  {
+   "input": "1887.Trip",
+   "year": null
+  },
+  {
+   "input": "2030.X",
+   "year": 2030
+  },
+  {
+   "input": "2031.X",
+   "year": null
+  },
+  {
+   "input": "no year",
+   "year": null
+  },
+  {
+   "input": "2019",
+   "year": 2019
+  },
+  {
+   "input": "2019.x",
+   "year": 2019
+  },
+  {
+   "input": "x.2019",
+   "year": 2019
+  },
+  {
+   "input": "x_2019_y",
+   "year": 2019
+  },
+  {
+   "input": "x-2019-y",
+   "year": 2019
+  },
+  {
+   "input": "x 2019 y",
+   "year": 2019
+  },
+  {
+   "input": "[2019] Show",
+   "year": 2019
+  },
+  {
+   "input": "(2019) Show",
+   "year": 2019
+  },
+  {
+   "input": "Show (2019) [1080p]",
+   "year": 2019
+  },
+  {
+   "input": "Show.1080p",
+   "year": null
+  },
+  {
+   "input": "Show.9999p",
+   "year": null
+  },
+  {
+   "input": "Show.2019p",
+   "year": null
+  },
+  {
+   "input": "12.3456",
+   "year": null
+  },
+  {
+   "input": "0.2019",
+   "year": 2019
+  },
+  {
+   "input": "2019年",
+   "year": null
+  },
+  {
+   "input": "x1920x1080p",
+   "year": null
+  },
+  {
+   "input": "1080p",
+   "year": null
+  },
+  {
+   "input": "2160p",
+   "year": null
+  }
+ ],
+ "schema": "mediatree.golden.scan/1"
+}

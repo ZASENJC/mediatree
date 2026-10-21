@@ -1,0 +1,370 @@
+{
+ "count": 12,
+ "notes": {
+  "diff_047": "skip_dir_bypassed vs skip_dir_effective are the matched pair: the same .hidden/__MACOSX names are scanned in the first and pruned in the second, purely because the parent directory happens to hold a video file. The Rust target prunes in both (DIFF-047); the harness must expect extra items in the bypassed layout for Python and none for Rust.",
+  "empty_dir": "scan_media emits nothing for a directory without video files (scanner.py:110-111) and nothing for a directory with no files at all",
+  "extensions": "Path(f).suffix.lower() in VIDEO_EXTS where VIDEO_EXTS comes from title_match.py:79 (11 entries, no .rmvb/.rm/.m2ts/.mts/.ogv)",
+  "root_level_files": "folder_levels is str(folder.relative_to(base)) → '.' for the root itself; detect_special_parent_levels('.') == None so the items are main",
+  "root_level_sp": "detect_special_parent_levels('sp') == '' → dirnames cleared and the whole subtree skipped (scanner.py:104-109); a media root that is *only* sp/ therefore yields an empty list, which run_scan_for_root turns into scanned_count=0 → cleanup guard 3"
+ },
+ "results": [
+  {
+   "desc": "a media root containing only sp/ → nothing is scanned",
+   "entries": {
+    "sp/a.mkv": "file",
+    "sp/deep/b.mkv": "file"
+   },
+   "item_count": 0,
+   "items": [],
+   "name": "root_sp_only"
+  },
+  {
+   "desc": "root-level sp/ is skipped entirely, siblings are scanned",
+   "entries": {
+    "main.mkv": "file",
+    "sp/a.mkv": "file"
+   },
+   "item_count": 1,
+   "items": [
+    {
+     "clean_title": "main",
+     "code": "main",
+     "content_role": "main",
+     "folder_levels": ".",
+     "relative_path": "main.mkv",
+     "special_parent_levels": null,
+     "title": "main"
+    }
+   ],
+   "name": "root_sp_plus_main"
+  },
+  {
+   "desc": "nested sp/ becomes content_role='special' with the ancestor prefix",
+   "entries": {
+    "Show/Show.S01E01.mkv": "file",
+    "Show/sp/bonus.mkv": "file"
+   },
+   "item_count": 2,
+   "items": [
+    {
+     "clean_title": "Show",
+     "code": "S-01",
+     "content_role": "main",
+     "folder_levels": "Show",
+     "relative_path": "Show/Show.S01E01.mkv",
+     "special_parent_levels": null,
+     "title": "Show"
+    },
+    {
+     "clean_title": "bonus",
+     "code": "bonus",
+     "content_role": "special",
+     "folder_levels": "Show/sp",
+     "relative_path": "Show/sp/bonus.mkv",
+     "special_parent_levels": "Show",
+     "title": "bonus"
+    }
+   ],
+   "name": "nested_sp"
+  },
+  {
+   "desc": "everything under a nested sp/ stays special, at any depth",
+   "entries": {
+    "Show/sp/a/b/c.mkv": "file"
+   },
+   "item_count": 1,
+   "items": [
+    {
+     "clean_title": "c",
+     "code": "c",
+     "content_role": "special",
+     "folder_levels": "Show/sp/a/b",
+     "relative_path": "Show/sp/a/b/c.mkv",
+     "special_parent_levels": "Show",
+     "title": "c"
+    }
+   ],
+   "name": "nested_sp_deep"
+  },
+  {
+   "desc": "the first special segment wins → parent is the prefix before it",
+   "entries": {
+    "A/sp/B/sp/c.mkv": "file"
+   },
+   "item_count": 1,
+   "items": [
+    {
+     "clean_title": "c",
+     "code": "c",
+     "content_role": "special",
+     "folder_levels": "A/sp/B/sp",
+     "relative_path": "A/sp/B/sp/c.mkv",
+     "special_parent_levels": "A",
+     "title": "c"
+    }
+   ],
+   "name": "sp_named_twice"
+  },
+  {
+   "desc": "empty directories produce no item ('Edge Cases/空目录' equivalent)",
+   "entries": {
+    "Show/Show.E01.mkv": "file",
+    "empty": "dir",
+    "empty/nested": "dir"
+   },
+   "item_count": 1,
+   "items": [
+    {
+     "clean_title": "Show",
+     "code": "E-01",
+     "content_role": "main",
+     "folder_levels": "Show",
+     "relative_path": "Show/Show.E01.mkv",
+     "special_parent_levels": null,
+     "title": "Show"
+    }
+   ],
+   "name": "empty_directories"
+  },
+  {
+   "desc": "DIFF-047 baseline: parent has NO video, so pruning never runs and .hidden/__MACOSX leak in",
+   "entries": {
+    "Edge Cases/.hidden/leak.mkv": "file",
+    "Edge Cases/__MACOSX/leak.mkv": "file",
+    "Edge Cases/正常子目录/ok.mkv": "file"
+   },
+   "item_count": 3,
+   "items": [
+    {
+     "clean_title": "leak",
+     "code": "leak",
+     "content_role": "main",
+     "folder_levels": "Edge Cases/.hidden",
+     "relative_path": "Edge Cases/.hidden/leak.mkv",
+     "special_parent_levels": null,
+     "title": "leak"
+    },
+    {
+     "clean_title": "leak",
+     "code": "leak",
+     "content_role": "main",
+     "folder_levels": "Edge Cases/__MACOSX",
+     "relative_path": "Edge Cases/__MACOSX/leak.mkv",
+     "special_parent_levels": null,
+     "title": "leak"
+    },
+    {
+     "clean_title": "ok",
+     "code": "ok",
+     "content_role": "main",
+     "folder_levels": "Edge Cases/正常子目录",
+     "relative_path": "Edge Cases/正常子目录/ok.mkv",
+     "special_parent_levels": null,
+     "title": "ok"
+    }
+   ],
+   "name": "skip_dir_bypassed"
+  },
+  {
+   "desc": "DIFF-047 baseline: parent HAS a video, so pruning runs and .hidden/__MACOSX are excluded",
+   "entries": {
+    "Edge Cases/.hidden/skip.mkv": "file",
+    "Edge Cases/__MACOSX/skip.mkv": "file",
+    "Edge Cases/正常子目录/ok.mkv": "file",
+    "Edge Cases/父目录视频.mkv": "file"
+   },
+   "item_count": 2,
+   "items": [
+    {
+     "clean_title": "父目录视频",
+     "code": "父目录视频",
+     "content_role": "main",
+     "folder_levels": "Edge Cases",
+     "relative_path": "Edge Cases/父目录视频.mkv",
+     "special_parent_levels": null,
+     "title": "父目录视频"
+    },
+    {
+     "clean_title": "ok",
+     "code": "ok",
+     "content_role": "main",
+     "folder_levels": "Edge Cases/正常子目录",
+     "relative_path": "Edge Cases/正常子目录/ok.mkv",
+     "special_parent_levels": null,
+     "title": "ok"
+    }
+   ],
+   "name": "skip_dir_effective"
+  },
+  {
+   "desc": "a video two levels down still does not enable pruning at the parent",
+   "entries": {
+    "Top/.hidden/leak.mkv": "file",
+    "Top/Sub/video.mkv": "file"
+   },
+   "item_count": 2,
+   "items": [
+    {
+     "clean_title": "leak",
+     "code": "leak",
+     "content_role": "main",
+     "folder_levels": "Top/.hidden",
+     "relative_path": "Top/.hidden/leak.mkv",
+     "special_parent_levels": null,
+     "title": "leak"
+    },
+    {
+     "clean_title": "video",
+     "code": "video",
+     "content_role": "main",
+     "folder_levels": "Top/Sub",
+     "relative_path": "Top/Sub/video.mkv",
+     "special_parent_levels": null,
+     "title": "video"
+    }
+   ],
+   "name": "skip_dir_parent_has_video_only_in_subdir"
+  },
+  {
+   "desc": "extensions are matched case-insensitively and .rmvb/.iso etc. are not in scanner VIDEO_EXTS",
+   "entries": {
+    "A/iso.iso": "file",
+    "A/mixed.Mp4": "file",
+    "A/rmvb.rmvb": "file",
+    "A/srt.srt": "file",
+    "A/upper.MKV": "file"
+   },
+   "item_count": 2,
+   "items": [
+    {
+     "clean_title": "mixed",
+     "code": "mixed",
+     "content_role": "main",
+     "folder_levels": "A",
+     "relative_path": "A/mixed.Mp4",
+     "special_parent_levels": null,
+     "title": "mixed"
+    },
+    {
+     "clean_title": "upper",
+     "code": "upper",
+     "content_role": "main",
+     "folder_levels": "A",
+     "relative_path": "A/upper.MKV",
+     "special_parent_levels": null,
+     "title": "upper"
+    }
+   ],
+   "name": "video_ext_case"
+  },
+  {
+   "desc": "files directly in the media root get folder_levels='.' and role main",
+   "entries": {
+    "Sub/child.mkv": "file",
+    "root.mkv": "file"
+   },
+   "item_count": 2,
+   "items": [
+    {
+     "clean_title": "root",
+     "code": "root",
+     "content_role": "main",
+     "folder_levels": ".",
+     "relative_path": "root.mkv",
+     "special_parent_levels": null,
+     "title": "root"
+    },
+    {
+     "clean_title": "child",
+     "code": "child",
+     "content_role": "main",
+     "folder_levels": "Sub",
+     "relative_path": "Sub/child.mkv",
+     "special_parent_levels": null,
+     "title": "child"
+    }
+   ],
+   "name": "root_level_files"
+  },
+  {
+   "desc": "every SPECIAL_DIR_NAMES member creates a special; a near-miss does not",
+   "entries": {
+    "Show/Extras/b.mkv": "file",
+    "Show/Extras2/f.mkv": "file",
+    "Show/NCED/d.mkv": "file",
+    "Show/Specials/a.mkv": "file",
+    "Show/behind the scenes/e.mkv": "file",
+    "Show/g.mkv": "file",
+    "Show/特典/c.mkv": "file"
+   },
+   "item_count": 7,
+   "items": [
+    {
+     "clean_title": "g",
+     "code": "g",
+     "content_role": "main",
+     "folder_levels": "Show",
+     "relative_path": "Show/g.mkv",
+     "special_parent_levels": null,
+     "title": "g"
+    },
+    {
+     "clean_title": "a",
+     "code": "a",
+     "content_role": "special",
+     "folder_levels": "Show/Specials",
+     "relative_path": "Show/Specials/a.mkv",
+     "special_parent_levels": "Show",
+     "title": "a"
+    },
+    {
+     "clean_title": "f",
+     "code": "f",
+     "content_role": "main",
+     "folder_levels": "Show/Extras2",
+     "relative_path": "Show/Extras2/f.mkv",
+     "special_parent_levels": null,
+     "title": "f"
+    },
+    {
+     "clean_title": "d",
+     "code": "d",
+     "content_role": "special",
+     "folder_levels": "Show/NCED",
+     "relative_path": "Show/NCED/d.mkv",
+     "special_parent_levels": "Show",
+     "title": "d"
+    },
+    {
+     "clean_title": "e",
+     "code": "e",
+     "content_role": "special",
+     "folder_levels": "Show/behind the scenes",
+     "relative_path": "Show/behind the scenes/e.mkv",
+     "special_parent_levels": "Show",
+     "title": "e"
+    },
+    {
+     "clean_title": "c",
+     "code": "c",
+     "content_role": "special",
+     "folder_levels": "Show/特典",
+     "relative_path": "Show/特典/c.mkv",
+     "special_parent_levels": "Show",
+     "title": "c"
+    },
+    {
+     "clean_title": "b",
+     "code": "b",
+     "content_role": "special",
+     "folder_levels": "Show/Extras",
+     "relative_path": "Show/Extras/b.mkv",
+     "special_parent_levels": "Show",
+     "title": "b"
+    }
+   ],
+   "name": "special_dir_names"
+  }
+ ],
+ "schema": "mediatree.golden.scan/1"
+}

@@ -1,0 +1,67 @@
+{
+ "all_items_have_created_at": true,
+ "conclusion": {
+  "container_behaviour": "the Docker image does not set TZ, so the container is UTC and the value equals the UTC clock — but a native/desktop deployment or a docker run with -e TZ=Asia/Shanghai is not.",
+  "failure_mode_if_ignored": "rows created by Rust would be 8h (or whatever the offset is) away from rows created by Python on a non-UTC host, and created_at ordering / folder created_max sorting would shift.",
+  "rust_must_reproduce_local_time": true,
+  "why": "datetime.fromtimestamp(ts) renders in the process-local timezone. Under TZ=UTC the result is the UTC wall clock; with TZ=Asia/Shanghai the same mtime renders 8 hours later (see tz_probes). created_at is TEXT and is compared by the data-compat export, so the Rust port must use the same local-time rule."
+ },
+ "distinct_created_at_values": [
+  "2020-01-01 00:00:00"
+ ],
+ "folder_mtime_epoch": 1577836800,
+ "folder_mtime_iso_utc": "2020-01-01T00:00:00Z",
+ "golden_run_tz": "UTC",
+ "notes": {
+  "format": "%Y-%m-%d %H:%M:%S — no timezone suffix, no fractional seconds",
+  "getmtime_failure": "OSError → folder_mtime = None → key omitted (scanner.py:126-129)",
+  "rescan_behaviour": "upsert_movie runs a separate `UPDATE movies SET created_at=?` only when data['created_at'] is truthy (database.py:246-248), so created_at follows the folder mtime on every scan",
+  "zero_mtime": "`if folder_mtime:` is truthiness, not `is not None`; an mtime of exactly 0 is falsy and the key is omitted entirely (scanner.py:180)"
+ },
+ "schema": "mediatree.golden.scan/1",
+ "source": "scanner.py:126-129 (folder mtime) and scanner.py:180-181 (formatting)",
+ "tz_probes": [
+  {
+   "label": "UTC",
+   "localtime_rendering": "2020-01-01 00:00:00",
+   "posix_tz": "UTC0",
+   "utc_offset_seconds": 0
+  },
+  {
+   "label": "UTC+8 (Asia/Shanghai)",
+   "localtime_rendering": "2020-01-01 08:00:00",
+   "posix_tz": "XXX-8",
+   "utc_offset_seconds": 28800
+  },
+  {
+   "label": "UTC-5 (America/New_York, EST)",
+   "localtime_rendering": "2019-12-31 19:00:00",
+   "posix_tz": "XXX+5",
+   "utc_offset_seconds": -18000
+  },
+  {
+   "label": "UTC+5:30 (Asia/Kolkata)",
+   "localtime_rendering": "2020-01-01 05:30:00",
+   "posix_tz": "XXX-5:30",
+   "utc_offset_seconds": 19800
+  },
+  {
+   "label": "UTC-3 (America/Sao_Paulo)",
+   "localtime_rendering": "2019-12-31 21:00:00",
+   "posix_tz": "XXX+3",
+   "utc_offset_seconds": -10800
+  },
+  {
+   "label": "UTC+14 (Pacific/Kiritimati)",
+   "localtime_rendering": "2020-01-01 14:00:00",
+   "posix_tz": "XXX-14",
+   "utc_offset_seconds": 50400
+  },
+  {
+   "label": "UTC-12 (Etc/GMT+12)",
+   "localtime_rendering": "2019-12-31 12:00:00",
+   "posix_tz": "XXX+12",
+   "utc_offset_seconds": -43200
+  }
+ ]
+}

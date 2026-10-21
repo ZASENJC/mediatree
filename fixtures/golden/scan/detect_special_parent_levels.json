@@ -1,0 +1,301 @@
+{
+ "count": 48,
+ "notes": {
+  "case_insensitive_segment": "part.lower() in SPECIAL_DIR_NAMES",
+  "first_segment_wins": "returns on the FIRST matching segment, so 'sp/A' → '' (root level) and 'A/sp/B/Specials' → 'A'",
+  "normalisation": "split on '/' after replacing '\\\\' with '/'; each part is stripped and empty parts and '.' are dropped",
+  "return_semantics": "None → path has no special segment; '' (empty string) → the special segment is at depth 0, i.e. the folder is a root-level sp folder and scanner.py:105-109 skips it entirely; non-empty string → the ancestor prefix before the first special segment, written to special_parent_levels.",
+  "source": "services/folders.py:147-152"
+ },
+ "results": [
+  {
+   "input": "",
+   "is_nested": false,
+   "is_root_level": false,
+   "result": null
+  },
+  {
+   "input": ".",
+   "is_nested": false,
+   "is_root_level": false,
+   "result": null
+  },
+  {
+   "input": "./",
+   "is_nested": false,
+   "is_root_level": false,
+   "result": null
+  },
+  {
+   "input": "sp",
+   "is_nested": false,
+   "is_root_level": true,
+   "result": ""
+  },
+  {
+   "input": "SP",
+   "is_nested": false,
+   "is_root_level": true,
+   "result": ""
+  },
+  {
+   "input": "Sp",
+   "is_nested": false,
+   "is_root_level": true,
+   "result": ""
+  },
+  {
+   "input": "sp/",
+   "is_nested": false,
+   "is_root_level": true,
+   "result": ""
+  },
+  {
+   "input": "A",
+   "is_nested": false,
+   "is_root_level": false,
+   "result": null
+  },
+  {
+   "input": "A/sp",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/SP",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/Sp",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/sp/deep",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/sp/deep/deeper",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/Specials",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/Special",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/Extra",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/Extras",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/bonus",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/extras",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/featurette",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/featurettes",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/behind the scenes",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/behind",
+   "is_nested": false,
+   "is_root_level": false,
+   "result": null
+  },
+  {
+   "input": "A/cm",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/cms",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/menu",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/ncop",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/nced",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/pv",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/特典",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/映像特典",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/花絮",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "sp/A",
+   "is_nested": false,
+   "is_root_level": true,
+   "result": ""
+  },
+  {
+   "input": "sp/sp",
+   "is_nested": false,
+   "is_root_level": true,
+   "result": ""
+  },
+  {
+   "input": "A//sp",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": " A / sp ",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A\\sp",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A\\sp\\deep",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "A/Special/Deep",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "A"
+  },
+  {
+   "input": "Show/Season 1/sp",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "Show/Season 1"
+  },
+  {
+   "input": "Show/sp/Season 1",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "Show"
+  },
+  {
+   "input": "Anime/葬送的芙莉莲/sp",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "Anime/葬送的芙莉莲"
+  },
+  {
+   "input": "Anime/葬送的芙莉莲/Specials",
+   "is_nested": true,
+   "is_root_level": false,
+   "result": "Anime/葬送的芙莉莲"
+  },
+  {
+   "input": "   ",
+   "is_nested": false,
+   "is_root_level": false,
+   "result": null
+  },
+  {
+   "input": "/",
+   "is_nested": false,
+   "is_root_level": false,
+   "result": null
+  },
+  {
+   "input": "//",
+   "is_nested": false,
+   "is_root_level": false,
+   "result": null
+  },
+  {
+   "input": "./sp",
+   "is_nested": false,
+   "is_root_level": true,
+   "result": ""
+  },
+  {
+   "input": "sp/.",
+   "is_nested": false,
+   "is_root_level": true,
+   "result": ""
+  }
+ ],
+ "schema": "mediatree.golden.scan/1"
+}

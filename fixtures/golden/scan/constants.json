@@ -1,0 +1,134 @@
+{
+ "covers": {
+  "EPISODE_IMAGE_MARKERS": [
+   "cover",
+   "still",
+   "thumb"
+  ],
+  "IMAGE_EXTS_sorted": [
+   ".jpeg",
+   ".jpg",
+   ".png",
+   ".webp"
+  ]
+ },
+ "folders": {
+  "COVER_NAMES_count": 16,
+  "COVER_NAMES_sorted": [
+   "backdrop.jpg",
+   "backdrop.png",
+   "banner.jpg",
+   "banner.png",
+   "cover.jpg",
+   "cover.png",
+   "fanart.jpg",
+   "fanart.png",
+   "folder.jpg",
+   "folder.png",
+   "movie-poster.jpg",
+   "movie-poster.png",
+   "poster.jpg",
+   "poster.png",
+   "season-poster.jpg",
+   "season-poster.png"
+  ],
+  "NFO_NAMES_sorted": [
+   "movie.nfo",
+   "tvshow.nfo"
+  ],
+  "SKIP_DIRS_sorted": [
+   ".DS_Store",
+   ".Trashes",
+   "Thumbs.db",
+   "__MACOSX"
+  ],
+  "SPECIAL_DIR_NAMES_count": 22,
+  "SPECIAL_DIR_NAMES_sorted": [
+   "behind the scenes",
+   "bonus",
+   "bonuses",
+   "cm",
+   "cms",
+   "extra",
+   "extras",
+   "featurette",
+   "featurettes",
+   "menu",
+   "menus",
+   "nced",
+   "ncop",
+   "pv",
+   "pvs",
+   "sp",
+   "special",
+   "specials",
+   "sps",
+   "映像特典",
+   "特典",
+   "花絮"
+  ]
+ },
+ "notes": {
+  "cover_names_is_set": "COVER_NAMES is a set; iteration order is hash-seeded (folders.py:5-7) and find_cover depends on it.",
+  "special_dir_names_is_set": "SPECIAL_DIR_NAMES is a set; detect_special_parent_levels only does membership tests, so order does not matter.",
+  "video_exts_two_definitions": "scanner.Video exts come from title_match.VIDEO_EXTS (11 entries); subtitles.py redefines its own 16-entry set (adds .rm/.rmvb/.m2ts/.mts/.ogv)."
+ },
+ "scanner": {
+  "VIDEO_EXTS_sorted": [
+   ".avi",
+   ".flv",
+   ".m4v",
+   ".mkv",
+   ".mov",
+   ".mp4",
+   ".mpeg",
+   ".mpg",
+   ".ts",
+   ".webm",
+   ".wmv"
+  ],
+  "cleanup": {
+   "CLEANUP_MAX_REMOVAL_RATIO": 0.5,
+   "CLEANUP_RATIO_GUARD_MIN_ROWS": 20
+  }
+ },
+ "schema": "mediatree.golden.scan/1",
+ "subtitles": {
+  "AUDIO_EXTS_sorted": [
+   ".aac",
+   ".ac3",
+   ".dts",
+   ".eac3",
+   ".flac",
+   ".mka",
+   ".opus"
+  ],
+  "SUBTITLE_DIR_NAMES": [
+   "Subs",
+   "subs",
+   "Subtitles",
+   "subtitles",
+   "Subtitle",
+   "subtitle",
+   "字幕"
+  ],
+  "VIDEO_EXTS_sorted": [
+   ".avi",
+   ".flv",
+   ".m2ts",
+   ".m4v",
+   ".mkv",
+   ".mov",
+   ".mp4",
+   ".mpeg",
+   ".mpg",
+   ".mts",
+   ".ogv",
+   ".rm",
+   ".rmvb",
+   ".ts",
+   ".webm",
+   ".wmv"
+  ]
+ }
+}

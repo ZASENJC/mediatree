@@ -1,0 +1,221 @@
+{
+ "fixture_cases": [
+  {
+   "result": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg",
+   "video": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv"
+  },
+  {
+   "result": null,
+   "video": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv"
+  },
+  {
+   "result": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.still.jpg",
+   "video": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv"
+  },
+  {
+   "result": "中文目录/电视剧/第一季/中文剧名 第一集.jpg",
+   "video": "中文目录/电视剧/第一季/中文剧名 第一集.mkv"
+  },
+  {
+   "result": null,
+   "video": "中文目录/电视剧/第一季/中文剧名 第二集.mkv"
+  },
+  {
+   "result": null,
+   "video": "Edge Cases/单视频目录/单视频.mkv"
+  },
+  {
+   "result": null,
+   "video": "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv"
+  }
+ ],
+ "notes": {
+  "candidate_order": "for ext in IMAGE_EXTS (a set → hash-seeded): {stem}{ext}; then for marker in EPISODE_IMAGE_MARKERS ('cover','still','thumb'): for ext in IMAGE_EXTS: {stem}.{marker}{ext}",
+  "source": "covers.py:156-173",
+  "stability": "the fixtures hold ONE still per video, so fixture_cases is stable and is the golden value. Where several extensions/markers exist the winner depends on PYTHONHASHSEED; those synthetic cases carry ambiguous=true and result=null on purpose. The Rust port should sort IMAGE_EXTS (and iterate a sorted marker list) so the choice becomes deterministic — see spec §6 S-05.",
+  "winner": "first candidate where exists() and is_file()"
+ },
+ "schema": "mediatree.golden.scan/1",
+ "synthetic_cases": [
+  {
+   "ambiguous": false,
+   "candidate_count": 0,
+   "created_files": [],
+   "dir": "plain",
+   "existing_candidates_sorted": [],
+   "result": null,
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 1,
+   "created_files": [
+    "movie.jpg"
+   ],
+   "dir": "with_jpg",
+   "existing_candidates_sorted": [
+    "movie.jpg"
+   ],
+   "result": "with_jpg/movie.jpg",
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 1,
+   "created_files": [
+    "movie.png"
+   ],
+   "dir": "with_png",
+   "existing_candidates_sorted": [
+    "movie.png"
+   ],
+   "result": "with_png/movie.png",
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 1,
+   "created_files": [
+    "movie.webp"
+   ],
+   "dir": "with_webp",
+   "existing_candidates_sorted": [
+    "movie.webp"
+   ],
+   "result": "with_webp/movie.webp",
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 1,
+   "created_files": [
+    "movie.jpeg"
+   ],
+   "dir": "with_jpeg",
+   "existing_candidates_sorted": [
+    "movie.jpeg"
+   ],
+   "result": "with_jpeg/movie.jpeg",
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 1,
+   "created_files": [
+    "movie.cover.jpg"
+   ],
+   "dir": "with_cover",
+   "existing_candidates_sorted": [
+    "movie.cover.jpg"
+   ],
+   "result": "with_cover/movie.cover.jpg",
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 1,
+   "created_files": [
+    "movie.still.jpg"
+   ],
+   "dir": "with_still",
+   "existing_candidates_sorted": [
+    "movie.still.jpg"
+   ],
+   "result": "with_still/movie.still.jpg",
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 1,
+   "created_files": [
+    "movie.thumb.jpg"
+   ],
+   "dir": "with_thumb",
+   "existing_candidates_sorted": [
+    "movie.thumb.jpg"
+   ],
+   "result": "with_thumb/movie.thumb.jpg",
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 3,
+   "created_files": [
+    "movie.cover.jpg",
+    "movie.still.jpg",
+    "movie.thumb.jpg"
+   ],
+   "dir": "with_all_markers",
+   "existing_candidates_sorted": [
+    "movie.cover.jpg",
+    "movie.still.jpg",
+    "movie.thumb.jpg"
+   ],
+   "result": "with_all_markers/movie.cover.jpg",
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": true,
+   "candidate_count": 4,
+   "created_files": [
+    "movie.jpeg",
+    "movie.jpg",
+    "movie.png",
+    "movie.webp"
+   ],
+   "dir": "with_all_exts",
+   "existing_candidates_sorted": [
+    "movie.jpeg",
+    "movie.jpg",
+    "movie.png",
+    "movie.webp"
+   ],
+   "result": null,
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 0,
+   "created_files": [
+    "other.jpg"
+   ],
+   "dir": "only_other_stem",
+   "existing_candidates_sorted": [],
+   "result": null,
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": true,
+   "candidate_count": 2,
+   "created_files": [
+    "movie.still.jpg",
+    "movie.still.png"
+   ],
+   "dir": "multi_ext_same_marker",
+   "existing_candidates_sorted": [
+    "movie.still.jpg",
+    "movie.still.png"
+   ],
+   "result": null,
+   "video": "movie.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 0,
+   "created_files": [],
+   "dir": "video_missing",
+   "existing_candidates_sorted": [],
+   "result": null,
+   "video": "ghost.mkv"
+  },
+  {
+   "ambiguous": false,
+   "candidate_count": 0,
+   "created_files": [],
+   "dir": "cjk_stem",
+   "existing_candidates_sorted": [],
+   "result": null,
+   "video": "中文剧名 第一集.mkv"
+  }
+ ]
+}
