@@ -12,9 +12,9 @@ Checks, in order:
    equals the status in that file, and **no rule uses a not-yet-approved DIFF as
    a waiver**. A pending DIFF may be recorded, but only with
    ``enforcement: refuse-pass`` and ``harness: pending``.
-3. **Coverage** - all 50 DIFF entries are covered exactly once, and every DIFF
-   is either backed by a rule or carries a ``verify`` field explaining how it is
-   checked outside the harness.
+3. **Coverage** - every DIFF entry in the registry is covered exactly once, and
+   every DIFF is either backed by a rule or carries a ``verify`` field explaining
+   how it is checked outside the harness.
 4. **Contract agreement** - route ids referenced by rules exist in
    ``contracts/routes.yaml``; table and column names exist in the golden SQLite
    database (or in ``db/migrations.py`` when the database is absent).
@@ -160,8 +160,12 @@ def parse_registry(path: Path) -> dict[str, dict]:
         stripped = line.strip()
         if not stripped.startswith("| DIFF-"):
             continue
-        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
-        if len(cells) < 9:
+        cells = _split_row(stripped)
+        if len(cells) != 9:
+            # A row whose cell count is off cannot be trusted: the status column
+            # (the last cell) would be read from the wrong index, resolve to
+            # "unknown" and silently stop an approved DIFF from waiving. Skip it
+            # rather than guess; 09's template row and any nested table land here.
             continue
         diff_id = cells[0]
         if not DIFF_ID_RE.match(diff_id):
@@ -173,6 +177,42 @@ def parse_registry(path: Path) -> dict[str, dict]:
             "status": cells[8],
         }
     return entries
+
+
+def _split_row(row: str) -> list[str]:
+    """Split a GFM table row on unescaped pipes.
+
+    ``\\|`` is a legitimate escaped pipe inside a cell (09-diff-registry.md uses
+    it for Rust type syntax such as ``string \\| StaffMember[]``). A naive
+    ``str.split("|")`` turns that into an extra column and shifts the status
+    column, which reads as "unknown" and silently disables the waiver for an
+    approved DIFF.
+    """
+    inner = row.strip()
+    if inner.startswith("|"):
+        inner = inner[1:]
+    if inner.endswith("|") and not inner.endswith("\\|"):
+        inner = inner[:-1]
+    cells: list[str] = []
+    current: list[str] = []
+    escaped = False
+    for char in inner:
+        if escaped:
+            current.append("\\" + char if char != "|" else "|")
+            escaped = False
+            continue
+        if char == "\\":
+            escaped = True
+            continue
+        if char == "|":
+            cells.append("".join(current).strip())
+            current = []
+            continue
+        current.append(char)
+    if escaped:
+        current.append("\\")
+    cells.append("".join(current).strip())
+    return cells
 
 
 def status_kind(status: str) -> str:
@@ -827,15 +867,21 @@ def negative_test(document: dict, registry: dict[str, dict], routes: dict[str, d
     """
     import copy
 
+    # Resolved from the registry instead of hardcoded: when a DIFF gets approved
+    # the mutation has to move to one that is still pending, otherwise the test
+    # mutates an approved rule and asserts an error that can no longer happen.
+    pending = _first_pending_routed(Ruleset(document, registry), registry)
+    pending_unrouted = _first_pending(Ruleset(document, registry), registry)
+
     mutations = [
         (
-            "pending DIFF promoted to a waiver (DIFF-013)",
-            lambda doc: _force(doc, "DIFF-013", {"enforcement": "waive", "harness": "applicable"}),
-            "must be 'pending'",
+            f"pending DIFF promoted to a waiver ({pending_unrouted})",
+            lambda doc: _force(doc, pending_unrouted, {"enforcement": "waive", "harness": "applicable"}),
+            "refuse-pass",
         ),
         (
-            "pending DIFF promoted to a waiver, harness also changed (DIFF-050)",
-            lambda doc: _force(doc, "DIFF-050", {"enforcement": "waive", "harness": "applicable"}),
+            f"pending DIFF promoted to a waiver, harness also changed ({pending})",
+            lambda doc: _force(doc, pending, {"enforcement": "waive", "harness": "applicable"}),
             "refuse-pass",
         ),
         (
@@ -952,7 +998,29 @@ def negative_test(document: dict, registry: dict[str, dict], routes: dict[str, d
             print(f"     expected an error containing {expected!r}, got {report.errors[:2]}")
     print()
     print(f"negative tests: {len(mutations) - failures}/{len(mutations)} caught")
+
+    # A separate guard, because it is about parsing, not about the mutated
+    # document: GFM lets a cell contain an escaped pipe (``\\|``). Splitting on a
+    # bare "|" produces an extra column and shifts the status cell, which reads
+    # as "unknown" and silently disables the waiver of an approved DIFF.
+    escaped_ok = _check_escaped_pipe_row()
+    failures += 0 if escaped_ok else 1
+    print(
+        f"{'ok  ' if escaped_ok else 'FAIL'} {'escaped pipe in a registry row is not a cell break':62}"
+        " -> escaped pipe"
+    )
+    print()
+    print(f"negative tests: {len(mutations) + 1 - failures}/{len(mutations) + 1} caught")
     return 0 if failures == 0 else 1
+
+
+def _check_escaped_pipe_row() -> bool:
+    """``_split_row`` must keep ``\\|`` inside one cell and yield exactly 9 cells."""
+    row = (
+        "| DIFF-999 | t | src | py | SDK 层 `a: string \\| b` | impact | cmp | C1 | 已批准 |"
+    )
+    cells = _split_row(row)
+    return len(cells) == 9 and cells[8] == "已批准" and "string | b" in cells[4]
 
 
 def _force(document: dict, diff: str, patch: dict) -> None:
@@ -1087,8 +1155,14 @@ def self_test(document: dict, registry: dict[str, dict]) -> int:
     cases = [
         ("approved DIFF that grants a waiver", "DIFF-001", "playback.stream", "waived"),
         ("approved DIFF with do-not-waive", "DIFF-015", "host.version", "fail"),
-        ("pending DIFF", "DIFF-013", None, "fail"),
-        ("pending DIFF on its own route", "DIFF-016", "subtitles.fonts.upload", "fail"),
+        # Pending samples are resolved from the registry, not hardcoded: a DIFF
+        # that gets approved must stop being used as the "pending" fixture, or
+        # this self-test starts asserting the wrong thing.
+        (f"pending DIFF ({_first_pending(ruleset, registry)})",
+         _first_pending(ruleset, registry), None, "fail"),
+        (f"pending DIFF on its own route ({_first_pending_routed(ruleset, registry)})",
+         _first_pending_routed(ruleset, registry),
+         _first_pending_route(ruleset, registry), "fail"),
         ("approved DIFF on a route outside its scope", "DIFF-001", "catalog.movies", "fail"),
         ("no DIFF at all", None, None, "fail"),
         ("DIFF that does not exist", "DIFF-999", None, "fail"),
@@ -1105,13 +1179,38 @@ def self_test(document: dict, registry: dict[str, dict]) -> int:
         if not ok:
             print(f"     reason: {verdict.reason}")
     # A difference with no difference observed is always a pass.
-    verdict = ruleset.verdict_for("DIFF-013", difference=False)
+    pending_any = _first_pending(ruleset, registry)
+    verdict = ruleset.verdict_for(pending_any, difference=False)
     ok = verdict.verdict == "pass"
     failures += 0 if ok else 1
     print(f"{'ok  ' if ok else 'FAIL'} {'identical responses':45} expected=pass    got={verdict.verdict}")
     print()
     print(f"self-test: {len(cases) + 1 - failures}/{len(cases) + 1} passed")
     return 0 if failures == 0 else 1
+
+
+def _first_pending(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
+    """A DIFF the registry still marks 待批准, resolved from the registry itself."""
+    for diff in sorted(registry):
+        if status_kind(registry[diff]["status"]) == "pending":
+            return diff
+    return None
+
+
+def _first_pending_routed(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
+    """A pending DIFF that also has a rule, so the scope check is exercised."""
+    for diff in sorted(registry):
+        if status_kind(registry[diff]["status"]) == "pending" and diff in ruleset.rules_by_diff:
+            return diff
+    return _first_pending(ruleset, registry)
+
+
+def _first_pending_route(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
+    diff = _first_pending_routed(ruleset, registry)
+    if diff is None:
+        return None
+    routes = ruleset._scope_routes(ruleset.rules_by_diff[diff])
+    return routes[0] if routes else None
 
 
 # --------------------------------------------------------------------------- #
