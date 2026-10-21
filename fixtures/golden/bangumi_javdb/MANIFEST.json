@@ -1,5 +1,5 @@
 {
- "aggregate_sha256": "393a87d28121c53a0a002c4b59f6e17a8d3b7131d85aa221e3a3f7aa7c99ccf2",
+ "aggregate_sha256": "68e5accb0a9b6af0b62bea170295f7451e8897ec8131ae97a97c3646241a7cd7",
  "apply_fields": {
   "bangumi_filled": 16,
   "javdatabase_filled": 17,
@@ -56,7 +56,7 @@
   "apply_fields.coverage.json": "7dae26b13439f204a5d08019c0635c3631fc56108961425d6100301ab18e8fb9",
   "bangumi.api.json": "f047025b2b43ef255e0c2d42f207723c65ef2312f4f3793df8dd58f84caee7e7",
   "bangumi.apply_fields.json": "7ef13a992bd9cb76260d8e262acd4ab4235409a7cbc35a84dd1cd8474e141f03",
-  "bangumi.full_scrape.json": "f2fba784491e858f9c5cb8f3d5cf23d79b6cd1e7969f48bbefffd34f3b51b2ee",
+  "bangumi.full_scrape.json": "b7783002b2aa36673b358c2762dece467e2d2f08af33003a2f40a719b0702b36",
   "bangumi.infobox.json": "3929c1574f5f52615f7a99f3953d37f8683c211daea0831178ed51638bc4fcf5",
   "constants.json": "41dc3b7bb24728e691522c07d42f90c13976c9e7dfbdd2f274407a3127c8db9d",
   "javdb.apply_fields.json": "5ef3ba15f4e8108223c77e557f9a0d6e51474d54cf6ebe915cfca2f0648bac15",
@@ -67,22 +67,17 @@
   "javdb.pure.json": "52508af5582d30becb33023d2ebfb20b5a87f1e2858be988848f12b7b7c2e78d",
   "javdb.search.json": "d5b51091597133552afd443b32e5a5868b05b1621d34fd5dc612943ec7a1f6c9",
   "rate_limit.json": "fc5b0aa3411a17280f195bab866dad3e7df4090a505cf3236bca205233e22369",
-  "replay_hit_rate.json": "9bcc2bfdebcaf3353f3afa8813e85941ffbaf3f8c47727a56ba09da46c7b5f3c"
+  "replay_hit_rate.json": "c02860ed9c8a02a781efac2b33587f68626a65c27a28957b168a9c6b455374e9"
  },
  "python_implementation": "cpython",
  "python_isolated": true,
  "python_version": "Python 3.11.15",
  "replay": {
-  "hit_rate": 0.928571,
-  "missed_urls": [
-   "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large",
-   "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6",
-   "https://api.bgm.tv/v0/subjects/132471",
-   "https://api.bgm.tv/v0/subjects/25256"
-  ],
+  "hit_rate": 1.0,
+  "missed_urls": [],
   "requests_attempted": 56,
-  "requests_hit": 52,
-  "requests_missed": 4
+  "requests_hit": 56,
+  "requests_missed": 0
  },
  "schema": "mediatree.golden.bangumi_javdb/1",
  "source_sha256": {
@@ -95,8 +90,8 @@
   "backend/app/scrapers/base.py": "e6af62c9457220a3b94c213941468eebfcc4e8c844911d42f2af1540d495ef69",
   "backend/app/scrapers/javdatabase_scraper.py": "2a5b2a1fea2652043c48a0e6860eddf735316cfc960eb4d42fb9fbc426335cc0",
   "backend/app/scrapers/utils.py": "84c7759e92c50ccc5f9253b8ac1f8e0fbe9b6d206d3736c2cb25ac2d37701620",
-  "fixtures/upstream/MANIFEST.json": "c7f2728e57a422442a899bf3054a2d656fa9155ddfc34bca5e5834d02efd751d",
-  "fixtures/upstream/tape.jsonl": "eb2fdf889153e739f73053ad177b118dc2793829d563153cd552656388ba2c8c",
+  "fixtures/upstream/MANIFEST.json": "5949d68447e758cc5a7212fccb3e1153d228cc520d4f9a8350263b4b4c54c36a",
+  "fixtures/upstream/tape.jsonl": "e9c2aec3183a4bb796ef9e37bbc8adabd8cc9ef68bdb4b187cf3d795ad6e2648",
   "tools/golden/upstream_replay.py": "a4e4434edcd9c07fdfa5949432502fd3d10c32e3cb7debb2b358a48fcb7f7bbb"
  },
  "synthetic_scenarios": {
@@ -116,8 +111,8 @@
    "lain.bgm.tv(image_cdn, referenced only)": 1
   },
   "source_sha256": {
-   "fixtures/upstream/MANIFEST.json": "c7f2728e57a422442a899bf3054a2d656fa9155ddfc34bca5e5834d02efd751d",
-   "fixtures/upstream/tape.jsonl": "eb2fdf889153e739f73053ad177b118dc2793829d563153cd552656388ba2c8c"
+   "fixtures/upstream/MANIFEST.json": "5949d68447e758cc5a7212fccb3e1153d228cc520d4f9a8350263b4b4c54c36a",
+   "fixtures/upstream/tape.jsonl": "e9c2aec3183a4bb796ef9e37bbc8adabd8cc9ef68bdb4b187cf3d795ad6e2648"
   },
   "tape": "fixtures/upstream/tape.jsonl"
  }

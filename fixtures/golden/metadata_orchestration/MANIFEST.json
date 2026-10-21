@@ -1,5 +1,5 @@
 {
- "aggregate_sha256": "078fa528de6d6b9ca48642de19e6b2ba86176a097dd1092a0cb311209c64713b",
+ "aggregate_sha256": "8f3779f0e86768c8bb5d0d17abdeacea6b13ff9fe61a2b1d0af12e5d4d7e5246",
  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
  "dataset_count": 14,
  "datasets": [
@@ -28,7 +28,7 @@
    "applied": true,
    "files": 46
   },
-  "upstream_recordings": 48,
+  "upstream_recordings": 392,
   "upstream_tape": "fixtures/upstream/tape.jsonl"
  },
  "generation_command": "python3.11 rust/tools/fixture-gen/generate.py --out fixtures/media --restore-mtimes && PYTHONPATH=backend TZ=UTC MT_NET_OFFLINE=1 python3.11 -I tools/golden/metadata_orchestration.py --out fixtures/golden/metadata_orchestration/",
@@ -37,28 +37,28 @@
  "generator_version": 1,
  "offline": "1",
  "output_sha256": {
-  "accept_predicate.json": "82fd703940ecd3aad226992dde9f074c3317ac3a5ea9a76b8d2d9bcad1c1c668",
-  "cache_reuse.json": "7a8995dbe17bd273e9841394a5beec80a09c9e0652e09e8a8c6b6f045e5ea26e",
+  "accept_predicate.json": "effef7b5c253daa0950d59fdf43fce28157bd87eb67961eccdf15bb1d8516497",
+  "cache_reuse.json": "e8ec27812c9e8f684dc745be95f9b45bf26435e065094f9003e00ee12c4fccc5",
   "chain_structure.json": "5ba5e38460b7c2a82c000c00b2741296dc7b0242e46e0e9a26e7f7c763131ae3",
   "chain_under_plugin_states.json": "7fc28c5f517ee5cf428682b4faae10b9d472cb8d8adccab6de394cf57c2412c3",
   "concurrency.json": "dd6fa96c47b7dd233fdc365f0f45db63a720712d52c615ecdd7182ed143b2509",
   "constants.json": "ead569cdd69bbd3587c82233b00688d3b1f70e0a462b0f08e91037cc7b8cbe5e",
   "entry_points.json": "c5c0e3b318936564005aa857de6b2b5ab7e5b7c4eee67dc85c83c5d37e86ee74",
-  "fixture_ladder.json": "a9e886889f24675ceb880f3ddb4bb29a226e337a28ac6efa6ae8ff5391b835c3",
+  "fixture_ladder.json": "bff60ed3d4eb64ec13734ad5004df427cc3778dda307d4d416c3d8d3d5aa6dd1",
   "none_and_cache_policy.json": "4fe83a36416595a28bf52e84e72d6abdbb4b1d4f1c3b7d0c8653617a14f945e9",
   "none_entry.json": "f2ec1ddc02420f439e8218ddd8f4a6991e52fdc5dc241fcd6eebaf3629eee478",
   "registry.json": "f571ad93cbb4326878802aea8fb41eabe5352fd55aa363ca2d518ffffc560980",
-  "replay_coverage.json": "40eff5a3ad3c21cd53ae5b173fa8e412155548a906df684290622e97fbf2649d",
+  "replay_coverage.json": "047406cdc1eae98471d054e6404a2355eea9f86d9537832f8fb074c62f57f117",
   "scan_skip_rules.json": "4b96f36b364f12048e314cc648e2ab0d6f0730aa35642afa45eb9a66dec9673a",
-  "search_fanout.json": "40e6733937067d9d1808a35e3d35f752bb58553166b3e55090f29f849dfe46fa"
+  "search_fanout.json": "31015c0a9eafde28550f3a99cb3b70980f94303ea24cc3d005e377584b8eca6c"
  },
  "python_implementation": "cpython",
  "python_isolated": true,
  "python_version": "3.11.15",
  "replay_hit_rate": {
-  "hit_rate": 0.336538,
-  "hits": 35,
-  "misses": 69
+  "hit_rate": 1.0,
+  "hits": 97,
+  "misses": 0
  },
  "schema": "mediatree.golden.metadata_orchestration/1",
  "source_sha256": {

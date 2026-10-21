@@ -1,5 +1,5 @@
 {
- "hit_rate": 0.928571,
+ "hit_rate": 1.0,
  "per_scenario": [
   {
    "hits": 1,
@@ -121,30 +121,23 @@
    "scenario": "javdb.candidates.SSIS-001"
   },
   {
-   "hits": 1,
-   "miss_urls": [
-    "https://api.bgm.tv/v0/subjects/25256"
-   ],
-   "misses": 1,
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
    "requests": 2,
    "scenario": "bangumi.full_scrape.攻壳机动队"
   },
   {
-   "hits": 1,
-   "miss_urls": [
-    "https://api.bgm.tv/v0/subjects/132471"
-   ],
-   "misses": 1,
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
    "requests": 2,
    "scenario": "bangumi.full_scrape.白箱"
   },
   {
-   "hits": 0,
-   "miss_urls": [
-    "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large",
-    "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6"
-   ],
-   "misses": 2,
+   "hits": 2,
+   "miss_urls": [],
+   "misses": 0,
    "requests": 2,
    "scenario": "bangumi.full_scrape.zzzz-no-such-anime-zzzz"
   },
@@ -192,8 +185,8 @@
   }
  ],
  "requests_attempted": 56,
- "requests_hit": 52,
- "requests_missed": 4,
+ "requests_hit": 56,
+ "requests_missed": 0,
  "schema": "mediatree.golden.bangumi_javdb/1",
  "tape": "fixtures/upstream/tape.jsonl",
  "tape_recordings_bangumi": 8,

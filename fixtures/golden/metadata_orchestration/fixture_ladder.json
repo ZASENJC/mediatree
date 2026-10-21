@@ -48,7 +48,7 @@
    "local_metadata": "{}",
    "observed": {
     "bangumi_id": null,
-    "cover_local": null,
+    "cover_local": "2d2bb6491d3ec997",
     "javdb_id": null,
     "pending_review": 0,
     "scraper_source": "tmdb",
@@ -60,11 +60,10 @@
    "replay": {
     "hits": [
      "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+     "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
      "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN"
     ],
-    "misses": [
-     "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg"
-    ]
+    "misses": []
    },
    "source_matched_expectation": true
   },
@@ -111,7 +110,7 @@
    "local_metadata": "{\"jav_code_explicit\": true}",
    "observed": {
     "bangumi_id": null,
-    "cover_local": null,
+    "cover_local": "c7c132282c4ed058",
     "javdb_id": "SSIS-001",
     "pending_review": 0,
     "scraper_source": "javdatabase",
@@ -123,11 +122,10 @@
    "replay": {
     "hits": [
      "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001",
-     "GET https://www.javdatabase.com/movies/ssis-001/"
-    ],
-    "misses": [
+     "GET https://www.javdatabase.com/movies/ssis-001/",
      "GET https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp"
-    ]
+    ],
+    "misses": []
    },
    "source_matched_expectation": true
   },
@@ -177,27 +175,25 @@
    "local_metadata": "{}",
    "observed": {
     "bangumi_id": null,
-    "cover_local": null,
+    "cover_local": "7196154ba90a1ffb",
     "javdb_id": null,
     "pending_review": 0,
-    "scraper_source": null,
-    "source_id": null,
-    "title": null,
-    "tmdb_id": null,
-    "tmdb_type": null
+    "scraper_source": "tmdb",
+    "source_id": "438631",
+    "title": "沙丘",
+    "tmdb_id": 438631,
+    "tmdb_type": "movie"
    },
    "replay": {
     "hits": [
      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
-     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
-    ],
-    "misses": [
+     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
      "GET https://api.themoviedb.org/3/movie/438631?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
-     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large",
-     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large&type=6"
-    ]
+     "GET https://image.tmdb.org/t/p/w500/6hsJknqlPceFxExOe87z5VGgNG9.jpg"
+    ],
+    "misses": []
    },
-   "source_matched_expectation": false
+   "source_matched_expectation": true
   },
   {
    "case": "tmdb_title_search_no_candidates",
@@ -211,31 +207,27 @@
    "local_metadata": "{}",
    "observed": {
     "bangumi_id": null,
-    "cover_local": null,
+    "cover_local": "4bcf61ea241051a2",
     "javdb_id": null,
     "pending_review": 0,
-    "scraper_source": null,
-    "source_id": null,
-    "title": null,
-    "tmdb_id": null,
-    "tmdb_type": null
+    "scraper_source": "tmdb",
+    "source_id": "603",
+    "title": "黑客帝国",
+    "tmdb_id": 603,
+    "tmdb_type": "movie"
    },
    "replay": {
-    "hits": [],
-    "misses": [
+    "hits": [
      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=The%20Matrix%201999",
      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=The%20Matrix%201999",
      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix",
      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix",
-     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix%20p",
-     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix%20p",
-     "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large",
-     "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large",
-     "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large&type=6",
-     "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large&type=6"
-    ]
+     "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+     "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"
+    ],
+    "misses": []
    },
-   "source_matched_expectation": true
+   "source_matched_expectation": false
   },
   {
    "case": "bangumi_search_has_candidates",
@@ -250,27 +242,25 @@
    "library_scraper": "bangumi",
    "local_metadata": "{}",
    "observed": {
-    "bangumi_id": null,
-    "cover_local": null,
+    "bangumi_id": "132471",
+    "cover_local": "4b45911db145875f",
     "javdb_id": null,
     "pending_review": 0,
-    "scraper_source": null,
-    "source_id": null,
-    "title": null,
+    "scraper_source": "bangumi",
+    "source_id": "132471",
+    "title": "白箱魔法使",
     "tmdb_id": null,
     "tmdb_type": null
    },
    "replay": {
     "hits": [
-     "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
-    ],
-    "misses": [
+     "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large",
      "GET https://api.bgm.tv/v0/subjects/132471",
-     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
-     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
-    ]
+     "GET https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg"
+    ],
+    "misses": []
    },
-   "source_matched_expectation": true
+   "source_matched_expectation": false
   },
   {
    "case": "bangumi_search_empty",
@@ -296,13 +286,13 @@
     "tmdb_type": null
    },
    "replay": {
-    "hits": [],
-    "misses": [
+    "hits": [
      "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large",
      "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6",
      "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=zzzz%20no%20such%20anime%20zzzz",
      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=zzzz%20no%20such%20anime%20zzzz"
-    ]
+    ],
+    "misses": []
    },
    "source_matched_expectation": true
   },

@@ -4,16 +4,15 @@
    "error": null,
    "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
-    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
-   ],
-   "misses": [
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "auto",
    "query": "Dune",
    "requests_issued": 4,
-   "result_count": 10,
+   "result_count": 18,
    "results": [
     {
      "backdrop_url": "https://image.tmdb.org/t/p/w1280/qVgZu5BTx6pu4owCvVOm4zjTfOi.jpg",
@@ -144,6 +143,110 @@
      "source_id": "307531",
      "title": "Be Dune Teen",
      "year": "2025"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/fahk0Fu7VUUfK6IkTt1R3waOD9F.jpg",
+     "media_type": "collection",
+     "original_title": "Dune Collection",
+     "overview": "该系列是好莱坞史诗级科幻冒险两部曲（2021《沙丘》、2024《沙丘 2》），以沙漠星球、香料资源、家族纷争与末世预言为核心，是科幻史诗片的标杆系列。\r 系列以少年保罗・厄崔迪的命运为主线：讲述他所在的家族遭人背叛、流亡沙漠，在弗雷曼人的帮助下历经磨难，从贵族子弟成长为引领反抗的天选之子，带领族群对抗帝国强权与邪恶势力，为星球的未来与信仰展开终极决战。两部均以宏大震撼的世界观、极致唯美的视听美学与深刻的宿命主题，奠定科幻史诗的经典范式。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/wCJLSmZwX2q1ziFHTsNlKXHxpeR.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "726871",
+     "title": "沙丘（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/aabPyPAA6E8hJ7tUipwunr3Itzb.jpg",
+     "media_type": "collection",
+     "original_title": "Legally Blonde Collection",
+     "overview": "《律政俏佳人》讲述了艾丽·伍兹的喜剧冒险故事，该角色在系列电影中由瑞茜·威瑟斯彭饰演。她是一位金发碧眼的加州大学洛杉矶分校姐妹会主席，考入法学院后，以标志性的粉色风格闯荡世界。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/6crEyDi1SbXuN3brjyrCCV2uOy2.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "86024",
+     "title": "律政俏佳人（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/7YtskA8cdK2WO7l7MKwMHt5Pqxt.jpg",
+     "media_type": "collection",
+     "original_title": "The Princess Diaries Collection",
+     "overview": "《公主日记》是一部美国青少年浪漫喜剧集，由加里·马歇尔执导，吉娜·温德科斯编剧，改编自梅格·卡博特2000年同名小说。它由安妮·海瑟薇（在她的电影处女作中）饰演米娅·塞莫波利斯（Mia Thermopolis），一个发现自己是虚构的热那亚王国王位继承人的青少年，由她的祖母女王道瓦格·克拉丽斯·雷纳尔迪（朱莉·安德鲁斯饰）统治。续集为2004年8月发行的《公主日记2：皇家订婚》。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/3uDvh88xbVpRKMBw5JD0gbptvPJ.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "107674",
+     "title": "公主日记（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune",
+     "overview": "弗兰克·赫伯特以精细入微的笔法创造了一个与地球截然不同的世界。行星阿拉吉斯。既是英勇豪迈、心计深沉的亚崔迪家族的领地，是阴鸷冷酷、顽强剽悍的弗瑞曼人的故乡，也是庞大无匹、可以吞噬一切的沙虫的巢穴。它所出产的，更是整个人类宇宙梦寐以求的珍宝——香料。 以这颗行星为舞台，上演着英勇和怯懦、高尚和卑鄙、忠诚和背叛的大剧，它的一举一动。都牵动着整个人类宇宙。 人们常常用另一个名字称呼这颗干旱的星球——沙丘。 在这部规模宏大、情节曲折的宇宙史诗的序曲中，亚崔迪家族陷入了绝境，少年保罗的父亲莱托·亚崔迪公爵被银河皇帝转封到了字宙中惟一出产香料的星球一一“沙丘”星。世人皆知，这是亚崔迪家族的死敌哈肯尼男爵的诡计，他要在这里将亚崔迪家族赶尽杀绝。 但是，如果少年保罗能够证明自己是神秘的比·吉斯特姐妹会培育出来的可以同时存在于不同时空的超人，是沙丘星上的土著弗瑞曼人传说中的带领他们赢得自由的“天外纶音”，亚崔迪家族就还有一线生机…… 本书一经面世，便受到空前好评，先后荣获了星云奖和雨果奖的最佳长篇奖，更被读者评为“有史以来最富想像力的作品”。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/fc/b5/19748_0sC3J.jpg",
+     "score": 7.7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "19748",
+     "title": "沙丘",
+     "year": "1965"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune",
+     "overview": "Feature adaptation of Frank Herbert's science fiction novel, about the son of a noble family entrusted with the protection of the most valuable asset and most vital element in the galaxy.",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/57/4e/351322_bJsg8.jpg",
+     "score": 7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "351322",
+     "title": "沙丘",
+     "year": "2021"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune II",
+     "overview": "Dune II: The Building of a Dynasty (titled Dune II: Battle for Arrakis in Europe and Dune: The Battle for Arrakis for the North American Mega Drive/Genesis port respectively) is a real-time strategy Dune video game developed by Westwood Studios and released by Virgin Games in December 1992. It is based upon David Lynch's 1984 movie Dune, an adaptation of Frank Herbert's science fiction novel of the same name. While not necessarily the first real-time strategy (RTS) video game, Dune II established the format that would be followed for years to come. As such, Dune II is the archetypal \"real-time strategy\" game. Striking a balance between complexity and innovation, it was a huge success and laid the foundation for Command & Conquer, Warcraft, StarCraft, and many other RTS games that followed. 简介来自英文维基百科。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/04/21/256461_74Q2v.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "256461",
+     "title": "沙丘II 新王朝",
+     "year": ""
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune: Awakening",
+     "overview": "《Dune: Awakening 沙丘：觉醒》是一款拥有沉浸式冒险和角色扮演玩法的开放世界生存游戏。你可以独自游玩，或与好友探索、建造、制作，并展开一段震撼人心的沙丘故事，在宇宙中最传奇的星球体验从生存到伟大的蜕变。只是记住：沙虫始终会来。 你被贝尼杰瑟里特选中，作为她们的代理人前往厄拉科斯，揭开弗雷曼人失踪的谜团。拜访厄拉奇恩和哈加盆地等地，遇见雷托·厄崔迪公爵和菲得-罗萨·哈克南等熟悉角色，同时展开一段前所未有、只属于你的史诗级沙丘故事。 无论你是更喜欢独自游玩还是与朋友作伴，《Dune: Awakening 沙丘：觉醒》都将带你探索广阔开放的厄拉科斯世界。这里处处充满待解之谜、待查之事、待制作的道具、待组装的载具以及待建造的基地。你可以选择以何种路线实现从生存到伟大的蜕变。 避开游荡的沙虫。寻找背阴处以躲避炽热的阳光。研习慢速刀法或学习掌握门泰特和贝尼杰瑟里特的力量。建造朴素的家园或庞大的基地，并用装饰体现你角色的独特个性。攀登山峰或制造你的扑翼机冲上云霄。 《Dune: Awakening 沙丘：觉醒》为你呈现了一个无比生动、活灵活现的沙丘世界，规模前所未有。 探索广袤的开放世界沙丘 探索活力四射又让人沉迷的厄拉科斯，体验沙漠腹地高低起伏的沙丘、隐蔽的弗雷曼人洞穴和厄拉奇恩繁华的城市街道。用志贺藤钩爪攀爬高耸的山峰，驾驶你亲手制造的扑翼机飞越沙虫肆虐的沙地。在高耸于你上方的巨大沙暴席卷整个大地时，逃出它毁灭一切的魔掌，然后在太阳西沉时安静欣赏一会厄拉科斯的美景。 展开一段史诗级、电影化叙事的沙丘故事 在《Dune: Awakening 沙丘：觉醒》中，你将走进沙丘系列书籍和电影，近距离体验一个无比神奇的科幻世界。加入厄崔迪或哈克南家族，在探索各家独特故事的同时逐步崛起。遇见雷托公爵和菲得-罗萨等熟悉角色，调查弗雷曼人神秘失踪事件，并发现关于你自己过去的真相。展开一段史诗级、电影化叙事的沙丘故事，它提出了一个令人困惑的问题：如果保罗·厄崔迪从未出生会怎样？ 成为战斗和生存大师 厄拉科斯是一场少有人能幸存的试炼，活下来的人会觉醒。学习在厄拉科斯的独特气候下求生，寻找背阴处，从你敌人的尸体提取液体并将其净化为水。研习帝国学派的教导，解锁各类强大的能力、武器和工具。发挥步兵无与伦比的火力，利用贝尼杰瑟里特的音言控制敌人，设下门泰特的狡猾陷阱，或掌握剑术大师独一无二的死亡之舞。 打造你的据点，制作你的扑翼机 在厄拉科斯规划你的小天地，建造属于你的行动基地。从小型哨站到高大复杂的据点，逐步建造厄崔迪或哈克南风格，或任何其他可用风格的建筑，然后加以装饰来彰显你的个性。给基地配备强大的制作机械和香料精炼厂，你的力量和财富就会随之增长。你的制作范围从实用沙漠生存道具到全部载具无所不有，比如沙地车和扑翼机。 在一个大型世界单独游玩，与好友或他人同乐 单独游戏，与朋友组队，或进入有成百上千名其他玩家的广阔世界，参与厄拉科斯的政治斗争。提供你自己的服务器，从第三方提供商租用服务器，或在官方服务器上游戏。完整的单人游玩模式将于9月22日上线，届时还会公布许多其他更新和改进。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/fd/41/397692_DDD0B.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "397692",
+     "title": "沙丘：觉醒",
+     "year": "2025"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune (1992)",
+     "overview": "Dune is a 1992 adventure strategy game based on the 1965 novel of the same name by Frank Herbert. It was developed by Cryo Interactive and published by Virgin Interactive. Dune blends adventure with economic and military strategy. Loosely following the story of the novel, the game casts the player as Paul Atreides, with the ultimate goal of driving the House Harkonnen from the planet Arrakis, while managing spice extraction, military, and, later, ecology through the native Fremen tribes. As the player progresses, his troops are equipped with weapons from \"crysknives\" to atomics, tap into Paul's latent psychic powers, and get acquainted with such characters from the novel as Chani and Liet-Kynes. Released for the Amiga and IBM PC compatibles, it was one of the first floppy games to be converted to CD format, which included footage of the David Lynch film, voice-acting for all speaking roles, and improved 3D-rendered traveling and location screens. This version, a mix of the Amiga graphics and the extras of the PC-CD version, was also released on the Sega CD / Mega CD console. The audio track, created by Stéphane Picq and Philip Ulrich, was released by Cryo (formerly Exxos) on the album Dune: Spice Opera.",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/2e/6f/484457_3hH43.jpg",
+     "score": 8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "484457",
+     "title": "沙丘（1992）",
+     "year": ""
     }
    ],
    "scraper": "auto"
@@ -151,18 +254,69 @@
   {
    "error": null,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
-   ],
-   "misses": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
-    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "auto",
    "query": "白箱",
    "requests_issued": 4,
-   "result_count": 5,
+   "result_count": 9,
    "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8GZe3pmu2Nhg1hRdXwMp6g7v06P.jpg",
+     "media_type": "movie",
+     "original_title": "劇場版 SHIROBAKO",
+     "overview": "上山高中动画同好会的5人，以葫芦屋的甜甜圈起誓，发誓总有一天一定要一起制作动画作品。她们毕业后各自在不同的地方从事着动画制作。  宫森葵经历了《Exodus!》《第三飞行少女队》的制作，渐渐接近了梦想，慢慢开始考虑自己真正想做的事。  在那之后，过了4年。每天奔忙于工作的葵在早会后，被渡边叫去委任制作新策划的剧场用动画片。可是，这个策划有个意想不到的陷阱。以现在公司的情况能够推进剧场用动画片吗？葵充满了不安……  与新的同伴——宫井枫和武藏野动画的成员们合作，向着完成作品的目标着手行动。  究竟，能赶得上剧场版的交货吗？",
+     "poster_url": "https://image.tmdb.org/t/p/w500/iLhFDeAdgZF5THhE54m8ki0IWW6.jpg",
+     "score": 6.9,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "532323",
+     "title": "白箱 剧场版",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/4BArwnYeYaut6Y6jgri02A9jFcm.jpg",
+     "media_type": "movie",
+     "original_title": "Blanco en blanco",
+     "overview": "婚礼摄影师变得过于一个年轻的准新娘产生兴趣。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/zE2C5sHIQIVTPbDvYkQLB0Cc07a.jpg",
+     "score": 6.1,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "618225",
+     "title": "白上加白",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/hqR3WzHVWALLvHk3omNgtbiMTH4.jpg",
+     "media_type": "movie",
+     "original_title": "Confessions of a Box Man",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/gAmPATRDV4reLzmXOrx9g1YqhAw.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "735501",
+     "title": "Confessions of a Box Man",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/3K37gBsWIPWhKKT5DMW37bOnp4k.jpg",
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "所谓的“白箱”，是指在动画放送之前，专门制作赠送给参与了动画制作的工作人员们的录像带，其本身拥有着令人感动的悠久历史，因为这些录像带通常都被装在白色的盒子里，所以被成为“白箱”。一直坚守着自己理想的制作人宫森葵、个性认真但有些懦弱的原画师安原绘麻、怀才不遇的声优坂木静香、CG画师藤堂美沙和容易沉迷与自身兴趣爱好的剧本作家今井绿，五个个性迥异的女孩，朝着顺利完成白箱的梦想共同努力迈进，在这条并不轻松的道路上，会发生哪些有趣的故事呢？",
+     "poster_url": "https://image.tmdb.org/t/p/w500/pGcyyvixbsJpgMngSCULFvbnpBK.jpg",
+     "score": 7.8,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "64492",
+     "title": "白箱",
+     "year": "2014"
+    },
     {
      "backdrop_url": null,
      "media_type": "tv",
@@ -234,18 +388,186 @@
   {
    "error": null,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
-   ],
-   "misses": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
-    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "auto",
    "query": "攻壳机动队",
    "requests_issued": 4,
-   "result_count": 5,
+   "result_count": 18,
    "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/dDVqfmCzSy3TKSmiS2pJ9QB5E3P.jpg",
+     "media_type": "movie",
+     "original_title": "Ghost in the Shell",
+     "overview": "近未来，人类的各种器官均可实现移植，一时间机器人、生化人、仿生人充斥世间，与人类真假莫辨。某座繁华都市的大厦内，汉卡公司高管正与非洲来宾洽谈业务，突然宴会变成血腥大屠杀，暴走的机器人大开杀戒。隶属公安九课的米拉·基里安少佐（斯嘉丽·约翰逊 Scarlett Johansson 饰）带领巴特（皮鲁·埃斯贝克 Pilou Asbæk 饰）等手下赶往现场，平息事态。根据对暴走艺伎机器人的调查发现，被称作“久世”的神秘之人策划了这一系列的行动，而且他的目标全部指向了掌握着生化前沿尖端科技的汉卡公司及其研发人员。经过一番凶险的周旋，少佐逐渐逼近真相，同时也渐渐解开了发生在自己身上的惊天秘密……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/59sbos18ncRopJeusTHztjFUAjV.jpg",
+     "score": 6.116,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "315837",
+     "title": "攻壳机动队",
+     "year": "2017"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/jIpagj2Dud9g3ZVJFvaWikEWsYz.jpg",
+     "media_type": "movie",
+     "original_title": "GHOST IN THE SHELL / 攻殻機動隊",
+     "overview": "公元2029年，未来世界是高科技与信息化的世界。人类生活水平的提高伴随着犯罪活动的高科技化，于是，专门镇压高科技犯罪的特殊部队——公安9课成立了。队长草薙素子，作为一位全身“义体化”的女警，带领公安9课不断展开行动。这次，公安9课帮助公安6课秘密解决了一位程序员外逃他国的麻烦琐事，又卷入传说中的黑客“傀儡师”的犯罪事件。当行动陷入僵局之际，傀儡师竟然不请自来，出现在公安9课！素子与她的战友们，不知不觉地被卷入了一场涉及政府的阴谋之中。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/lmvZpjzulqjQGgR6zcHHR74S6ZH.jpg",
+     "score": 7.929,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "9323",
+     "title": "攻壳机动队",
+     "year": "1995"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8AGLGUYg9UqcDWXtAH0t7InsBd.jpg",
+     "media_type": "movie",
+     "original_title": "イノセンス",
+     "overview": "草薙素子之后，巴特与侦探出身的陀古萨结为搭档。近期发生多起机器人偶杀害主人继而自杀的事件，由于受害者家属均无公诉，且死者中有政客与公安官员，于是公安9课派出巴特小组调查此案。杀人人偶皆为荒凉地带公司出品的哈德莉机型，应部分顾客要求，该机型同时具备异性玩伴的功能，巴特从荒凉地带公司出货官遇害入手，卷入与黑帮的战斗，期间有人入侵他的大脑，使其自残。巴特决定直奔荒凉地带总部，他与陀古萨拜访了择捉岛上的黑客基姆，后者布下系统陷阱，幸有素子提出警告避免陀古萨陷入控制。依靠基姆这条线索，巴特登上了荒凉地带公司设立在海上的工厂船，素子再次降临他的身边，与其并肩作战。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/jtWgvH1SqvaHtwRwOWnmIvpYOsV.jpg",
+     "score": 7.361,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "12140",
+     "title": "攻壳机动队2：无罪",
+     "year": "2004"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/xl7yVV8WH71aOBfcTgnkoGOx2qz.jpg",
+     "media_type": "movie",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX Solid State Society",
+     "overview": "时间指向2034年，在“难民事件”之后的第2年，加入了20名新人而新生的公安9课再次被卷入了事件之中。这些事件就是于以梵之刺青为标志的13名恐怖分子相关的连续自杀事件以及机场人质劫持事件。最后，9课将劫持人质的罪犯逼入了绝境，他边说着：“傀儡廻来了 ”边自杀了。同时，数个离奇事件同时发生了……这其中一定存在着超巫师级的黑客之影…… “傀儡廻”到底是何方神圣？巴特和素子之间会如何？“傀儡廻”和素子的关系又是什么？而这一连串事件的元凶是谁？最后事件的结果会是？答案就将在这如同谜题套谜题的Solid State Society里被一一揭晓……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/cZGAWVbnziB9jl7ef1G2eULA0bb.jpg",
+     "score": 7.5,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "18874",
+     "title": "攻壳机动队：SSS",
+     "year": "2007"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/m2qvBj43KuC67plFDTHbNWyxuew.jpg",
+     "media_type": "movie",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "2029年3月某日，某国大使馆遭到一群经大规模义体改造的武装分子的入侵，众多外国使节及其同侪眷属沦为人质，事态十万火急。草薙素子 召集巴特、陀古萨 等得力属下，并制定了周密的营救计划。谁知当一切都按部就班进行之时，意外突然发生。与此同时，距离大使馆不远的一座摩天大楼内，日本首相遭到密码箱炸弹的暗杀，素子之前的上司陆军501机关的机关长库露兹 也在爆炸中丧生。经过缜密追查，素子等人发现一种能够篡改记忆的病毒正在网络蔓延，而她的身世居然和一连串的事件有着密切联系。危机当前，阴谋悄然复出水面…… 本片根据士郎正宗的同名原作改编，系《攻壳机动队》诞生25周年纪念作品。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7dHzNAi6Ae85FGOOFcZFxmFCxnf.jpg",
+     "score": 6.6,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "334376",
+     "title": "攻壳机动队：新剧场版",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2rvFW70UeOMCTXGmYHij1bwHCiu.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX",
+     "overview": "公元2030年，经历了4次世界大战的世界面临更严峻的挑战。随着人类义体化等科技的不断发展，犯罪行为也日渐离奇复杂。为了解决这类案件，日本内务省的直属部队——公安9课，这个对外不存在的特种部队，在队长草薙素子的带领下向恶势力发起制裁。而面对公安9课的，是高度发达的科技下创造的案件、权力政治斗争的阴谋、与以笑脸男为代表的Stand Alone Complex犯罪。 ",
+     "poster_url": "https://image.tmdb.org/t/p/w500/cN5xiie7ZvN5JbXdsl1YA09Sh8i.jpg",
+     "score": 8.227,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "1095",
+     "title": "攻壳机动队 STAND ALONE COMPLEX",
+     "year": "2002"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/71R1H3crMMHhIv48Cott4Q7RFwy.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 ARISE ALTERNATIVE ARCHITECTURE",
+     "overview": "　　某年的圣诞夜，大批民众聚集到某栋大厦门外，抗议国家与库赞共和国的纯净水合作计划。与此同时，交通网络以及相关电子系统遭到入侵而全面失灵，随后更有维持治安的警察掏枪射击抗议民众。值此危急时刻，公安九课少校的草薙素子（坂本真绫 配音）率领队员巴特（松田健一郎 配音）、陀古萨（新垣樽助 配音）等人迅速展开行动，与恐怖分子和黑客展开连番恶斗。这支个性满满且身怀绝技的机动部队，还要追溯到2027年6月的某天。时任陆军机密部队501机关中佐的真室在街头被人杀害，公安9课课长荒卷大辅（塾一久 配音）在墓地与生化人草薙素子首次邂逅。后者接受荒卷的委托追查真相，在这一过程中和巴特等人邂逅。这正是一段传奇部队“攻壳机动队”成立前夕的故事……\n\n　　本片根据士郎正宗的原作改编。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/qCX5Jb1uaKrFVTfOnT265tdzvJT.jpg",
+     "score": 7.1,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "62070",
+     "title": "攻壳机动队 ARISE",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2L4ob76e1tp6fgMXgMD2BC2hSUT.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 SAC_2045",
+     "overview": "2045年，世界陷入系统性的“持续战争”中，然而公众仍未意识到人类的存亡可能掌握在 AI 手里。在神秘的“新人类”出现后，全身义体化的少校草薙素子所在的公安九课作为雇佣兵登场。由于超级大国都试图把控局面，公安九课因此进行了重组。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/bffIYJghpffIPwLvbu5GptYBDVF.jpg",
+     "score": 6.5,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "90293",
+     "title": "攻壳机动队：SAC_2045",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/app8YXZ4NS0hMTYZuIA6zx92xVm.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 THE GHOST IN THE SHELL",
+     "overview": "公元2029年，近未来日本高度信息化，电子网络覆盖全球。全身义体化的草薙素子与巴特等人受荒卷大辅招募，组建公安九课，专门打击网络犯罪与国际阴谋。随着神秘黑客“傀儡师”现身，一场关乎人类、意识与未来的赛博朋克危机就此展开。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7R6QmLPC5OOTKooMxAeI4SJQ6h3.jpg",
+     "score": 8.1,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "255358",
+     "title": "攻壳机动队 THE GHOST IN THE SHELL",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "タチコマな日々",
+     "overview": "《塔奇克马的日常》（英文：Ghost in the Shell: Tachikoma Days，日文：タチコマな日々，Tachikoma na Hibi；亦称作 Tachikoma Specials）是随 DVD 附赠的特典动画短片。该短片放置于 DVD 版电视动画《攻壳机动队》每一集的片尾。整体风格轻松诙谐，主角为公安九课配备的思考战车塔奇克马（Tachikoma）。内容除包含部分富有哲思的剧情探讨外，还对 TV 版动画剧情起到补充完善的作用。\n\n已发行的《攻壳机动队 STAND ALONE COMPLEX》以及续作《攻壳机动队 S.A.C. 2nd GIG》每一集末尾都附带这部短篇，单集时长约一分钟。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/alr8HD5Dg9TasKG4KBiYZk8ImwJ.jpg",
+     "score": 10.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "330635",
+     "title": "攻壳机动队：塔奇克马的日常",
+     "year": "2002"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2QMQ9RLB18mICobLaFaYjrfAACr.jpg",
+     "media_type": "collection",
+     "original_title": "GHOST IN THE SHELL シリーズ",
+     "overview": "该片改编自士郎正宗的同名科幻漫画，讲述了在“平行世界”的2029年，全世界被庞大信息网络连为一体，人类的各种组织器官均可被人造化，各种新型的犯罪事件也随之产生，日本国家公共安全委员成立下属秘密行动小组“攻壳机动队”，专门解决这类事件的故事。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/5tGSkNV03Q1Zr779oin11fhnaLD.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "23026",
+     "title": "攻壳机动队（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/vZ4GEdYIipwXF37BGKN1kgb8BIG.jpg",
+     "media_type": "collection",
+     "original_title": "攻殻機動隊ARISEコレクション",
+     "overview": "本片根据士郎正宗的原作改编，电影采用了新的人物设计，这是一段攻壳机动队成立前夕鲜为人知而又影响深远的故事。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/wlPmzvnoARcfy4KUi7tHswNZZwH.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "196753",
+     "title": "攻壳机动队：崛起（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/sD5JkMG9J7PFH6fwWta2RaL4mZy.jpg",
+     "media_type": "collection",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX コレクション",
+     "overview": "故事发生在虚构的2030年的日本，特殊部队\"公安九课\"的成员们受命解决各种犯罪、间谍和恐怖主义案件。这其中也包括曾在不久以前轰动一时、但一直未能被主管警署侦破的\"笑面男\"事件。在展开独立调查的过程中，公安九课的成员们发现，\"笑面男\"事件的真相远比它最初显现的要复杂得多。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/q2wZH57ZkRqvJGkOxbTtlTVnmR1.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "443996",
+     "title": "攻壳机动队S.A.C.（系列）",
+     "year": ""
+    },
     {
      "backdrop_url": null,
      "media_type": "tv",
@@ -316,13 +638,13 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001",
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001",
     "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "auto",
    "query": "SSIS-001",
    "requests_issued": 4,
@@ -411,36 +733,142 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
    ],
+   "misses": [],
    "normalized": "tmdb_movie",
    "query": "白箱",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 3,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8GZe3pmu2Nhg1hRdXwMp6g7v06P.jpg",
+     "media_type": "movie",
+     "original_title": "劇場版 SHIROBAKO",
+     "overview": "上山高中动画同好会的5人，以葫芦屋的甜甜圈起誓，发誓总有一天一定要一起制作动画作品。她们毕业后各自在不同的地方从事着动画制作。  宫森葵经历了《Exodus!》《第三飞行少女队》的制作，渐渐接近了梦想，慢慢开始考虑自己真正想做的事。  在那之后，过了4年。每天奔忙于工作的葵在早会后，被渡边叫去委任制作新策划的剧场用动画片。可是，这个策划有个意想不到的陷阱。以现在公司的情况能够推进剧场用动画片吗？葵充满了不安……  与新的同伴——宫井枫和武藏野动画的成员们合作，向着完成作品的目标着手行动。  究竟，能赶得上剧场版的交货吗？",
+     "poster_url": "https://image.tmdb.org/t/p/w500/iLhFDeAdgZF5THhE54m8ki0IWW6.jpg",
+     "score": 6.9,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "532323",
+     "title": "白箱 剧场版",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/4BArwnYeYaut6Y6jgri02A9jFcm.jpg",
+     "media_type": "movie",
+     "original_title": "Blanco en blanco",
+     "overview": "婚礼摄影师变得过于一个年轻的准新娘产生兴趣。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/zE2C5sHIQIVTPbDvYkQLB0Cc07a.jpg",
+     "score": 6.1,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "618225",
+     "title": "白上加白",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/hqR3WzHVWALLvHk3omNgtbiMTH4.jpg",
+     "media_type": "movie",
+     "original_title": "Confessions of a Box Man",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/gAmPATRDV4reLzmXOrx9g1YqhAw.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "735501",
+     "title": "Confessions of a Box Man",
+     "year": "2020"
+    }
+   ],
    "scraper": "tmdb"
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
    ],
+   "misses": [],
    "normalized": "tmdb_movie",
    "query": "攻壳机动队",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/dDVqfmCzSy3TKSmiS2pJ9QB5E3P.jpg",
+     "media_type": "movie",
+     "original_title": "Ghost in the Shell",
+     "overview": "近未来，人类的各种器官均可实现移植，一时间机器人、生化人、仿生人充斥世间，与人类真假莫辨。某座繁华都市的大厦内，汉卡公司高管正与非洲来宾洽谈业务，突然宴会变成血腥大屠杀，暴走的机器人大开杀戒。隶属公安九课的米拉·基里安少佐（斯嘉丽·约翰逊 Scarlett Johansson 饰）带领巴特（皮鲁·埃斯贝克 Pilou Asbæk 饰）等手下赶往现场，平息事态。根据对暴走艺伎机器人的调查发现，被称作“久世”的神秘之人策划了这一系列的行动，而且他的目标全部指向了掌握着生化前沿尖端科技的汉卡公司及其研发人员。经过一番凶险的周旋，少佐逐渐逼近真相，同时也渐渐解开了发生在自己身上的惊天秘密……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/59sbos18ncRopJeusTHztjFUAjV.jpg",
+     "score": 6.116,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "315837",
+     "title": "攻壳机动队",
+     "year": "2017"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/jIpagj2Dud9g3ZVJFvaWikEWsYz.jpg",
+     "media_type": "movie",
+     "original_title": "GHOST IN THE SHELL / 攻殻機動隊",
+     "overview": "公元2029年，未来世界是高科技与信息化的世界。人类生活水平的提高伴随着犯罪活动的高科技化，于是，专门镇压高科技犯罪的特殊部队——公安9课成立了。队长草薙素子，作为一位全身“义体化”的女警，带领公安9课不断展开行动。这次，公安9课帮助公安6课秘密解决了一位程序员外逃他国的麻烦琐事，又卷入传说中的黑客“傀儡师”的犯罪事件。当行动陷入僵局之际，傀儡师竟然不请自来，出现在公安9课！素子与她的战友们，不知不觉地被卷入了一场涉及政府的阴谋之中。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/lmvZpjzulqjQGgR6zcHHR74S6ZH.jpg",
+     "score": 7.929,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "9323",
+     "title": "攻壳机动队",
+     "year": "1995"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8AGLGUYg9UqcDWXtAH0t7InsBd.jpg",
+     "media_type": "movie",
+     "original_title": "イノセンス",
+     "overview": "草薙素子之后，巴特与侦探出身的陀古萨结为搭档。近期发生多起机器人偶杀害主人继而自杀的事件，由于受害者家属均无公诉，且死者中有政客与公安官员，于是公安9课派出巴特小组调查此案。杀人人偶皆为荒凉地带公司出品的哈德莉机型，应部分顾客要求，该机型同时具备异性玩伴的功能，巴特从荒凉地带公司出货官遇害入手，卷入与黑帮的战斗，期间有人入侵他的大脑，使其自残。巴特决定直奔荒凉地带总部，他与陀古萨拜访了择捉岛上的黑客基姆，后者布下系统陷阱，幸有素子提出警告避免陀古萨陷入控制。依靠基姆这条线索，巴特登上了荒凉地带公司设立在海上的工厂船，素子再次降临他的身边，与其并肩作战。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/jtWgvH1SqvaHtwRwOWnmIvpYOsV.jpg",
+     "score": 7.361,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "12140",
+     "title": "攻壳机动队2：无罪",
+     "year": "2004"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/xl7yVV8WH71aOBfcTgnkoGOx2qz.jpg",
+     "media_type": "movie",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX Solid State Society",
+     "overview": "时间指向2034年，在“难民事件”之后的第2年，加入了20名新人而新生的公安9课再次被卷入了事件之中。这些事件就是于以梵之刺青为标志的13名恐怖分子相关的连续自杀事件以及机场人质劫持事件。最后，9课将劫持人质的罪犯逼入了绝境，他边说着：“傀儡廻来了 ”边自杀了。同时，数个离奇事件同时发生了……这其中一定存在着超巫师级的黑客之影…… “傀儡廻”到底是何方神圣？巴特和素子之间会如何？“傀儡廻”和素子的关系又是什么？而这一连串事件的元凶是谁？最后事件的结果会是？答案就将在这如同谜题套谜题的Solid State Society里被一一揭晓……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/cZGAWVbnziB9jl7ef1G2eULA0bb.jpg",
+     "score": 7.5,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "18874",
+     "title": "攻壳机动队：SSS",
+     "year": "2007"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/m2qvBj43KuC67plFDTHbNWyxuew.jpg",
+     "media_type": "movie",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "2029年3月某日，某国大使馆遭到一群经大规模义体改造的武装分子的入侵，众多外国使节及其同侪眷属沦为人质，事态十万火急。草薙素子 召集巴特、陀古萨 等得力属下，并制定了周密的营救计划。谁知当一切都按部就班进行之时，意外突然发生。与此同时，距离大使馆不远的一座摩天大楼内，日本首相遭到密码箱炸弹的暗杀，素子之前的上司陆军501机关的机关长库露兹 也在爆炸中丧生。经过缜密追查，素子等人发现一种能够篡改记忆的病毒正在网络蔓延，而她的身世居然和一连串的事件有着密切联系。危机当前，阴谋悄然复出水面…… 本片根据士郎正宗的同名原作改编，系《攻壳机动队》诞生25周年纪念作品。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7dHzNAi6Ae85FGOOFcZFxmFCxnf.jpg",
+     "score": 6.6,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "334376",
+     "title": "攻壳机动队：新剧场版",
+     "year": "2015"
+    }
+   ],
    "scraper": "tmdb"
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001"
    ],
+   "misses": [],
    "normalized": "tmdb_movie",
    "query": "SSIS-001",
    "requests_issued": 1,
@@ -529,36 +957,142 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
    ],
+   "misses": [],
    "normalized": "tmdb_movie",
    "query": "白箱",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 3,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8GZe3pmu2Nhg1hRdXwMp6g7v06P.jpg",
+     "media_type": "movie",
+     "original_title": "劇場版 SHIROBAKO",
+     "overview": "上山高中动画同好会的5人，以葫芦屋的甜甜圈起誓，发誓总有一天一定要一起制作动画作品。她们毕业后各自在不同的地方从事着动画制作。  宫森葵经历了《Exodus!》《第三飞行少女队》的制作，渐渐接近了梦想，慢慢开始考虑自己真正想做的事。  在那之后，过了4年。每天奔忙于工作的葵在早会后，被渡边叫去委任制作新策划的剧场用动画片。可是，这个策划有个意想不到的陷阱。以现在公司的情况能够推进剧场用动画片吗？葵充满了不安……  与新的同伴——宫井枫和武藏野动画的成员们合作，向着完成作品的目标着手行动。  究竟，能赶得上剧场版的交货吗？",
+     "poster_url": "https://image.tmdb.org/t/p/w500/iLhFDeAdgZF5THhE54m8ki0IWW6.jpg",
+     "score": 6.9,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "532323",
+     "title": "白箱 剧场版",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/4BArwnYeYaut6Y6jgri02A9jFcm.jpg",
+     "media_type": "movie",
+     "original_title": "Blanco en blanco",
+     "overview": "婚礼摄影师变得过于一个年轻的准新娘产生兴趣。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/zE2C5sHIQIVTPbDvYkQLB0Cc07a.jpg",
+     "score": 6.1,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "618225",
+     "title": "白上加白",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/hqR3WzHVWALLvHk3omNgtbiMTH4.jpg",
+     "media_type": "movie",
+     "original_title": "Confessions of a Box Man",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/gAmPATRDV4reLzmXOrx9g1YqhAw.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "735501",
+     "title": "Confessions of a Box Man",
+     "year": "2020"
+    }
+   ],
    "scraper": "tmdb_movie"
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
    ],
+   "misses": [],
    "normalized": "tmdb_movie",
    "query": "攻壳机动队",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/dDVqfmCzSy3TKSmiS2pJ9QB5E3P.jpg",
+     "media_type": "movie",
+     "original_title": "Ghost in the Shell",
+     "overview": "近未来，人类的各种器官均可实现移植，一时间机器人、生化人、仿生人充斥世间，与人类真假莫辨。某座繁华都市的大厦内，汉卡公司高管正与非洲来宾洽谈业务，突然宴会变成血腥大屠杀，暴走的机器人大开杀戒。隶属公安九课的米拉·基里安少佐（斯嘉丽·约翰逊 Scarlett Johansson 饰）带领巴特（皮鲁·埃斯贝克 Pilou Asbæk 饰）等手下赶往现场，平息事态。根据对暴走艺伎机器人的调查发现，被称作“久世”的神秘之人策划了这一系列的行动，而且他的目标全部指向了掌握着生化前沿尖端科技的汉卡公司及其研发人员。经过一番凶险的周旋，少佐逐渐逼近真相，同时也渐渐解开了发生在自己身上的惊天秘密……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/59sbos18ncRopJeusTHztjFUAjV.jpg",
+     "score": 6.116,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "315837",
+     "title": "攻壳机动队",
+     "year": "2017"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/jIpagj2Dud9g3ZVJFvaWikEWsYz.jpg",
+     "media_type": "movie",
+     "original_title": "GHOST IN THE SHELL / 攻殻機動隊",
+     "overview": "公元2029年，未来世界是高科技与信息化的世界。人类生活水平的提高伴随着犯罪活动的高科技化，于是，专门镇压高科技犯罪的特殊部队——公安9课成立了。队长草薙素子，作为一位全身“义体化”的女警，带领公安9课不断展开行动。这次，公安9课帮助公安6课秘密解决了一位程序员外逃他国的麻烦琐事，又卷入传说中的黑客“傀儡师”的犯罪事件。当行动陷入僵局之际，傀儡师竟然不请自来，出现在公安9课！素子与她的战友们，不知不觉地被卷入了一场涉及政府的阴谋之中。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/lmvZpjzulqjQGgR6zcHHR74S6ZH.jpg",
+     "score": 7.929,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "9323",
+     "title": "攻壳机动队",
+     "year": "1995"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8AGLGUYg9UqcDWXtAH0t7InsBd.jpg",
+     "media_type": "movie",
+     "original_title": "イノセンス",
+     "overview": "草薙素子之后，巴特与侦探出身的陀古萨结为搭档。近期发生多起机器人偶杀害主人继而自杀的事件，由于受害者家属均无公诉，且死者中有政客与公安官员，于是公安9课派出巴特小组调查此案。杀人人偶皆为荒凉地带公司出品的哈德莉机型，应部分顾客要求，该机型同时具备异性玩伴的功能，巴特从荒凉地带公司出货官遇害入手，卷入与黑帮的战斗，期间有人入侵他的大脑，使其自残。巴特决定直奔荒凉地带总部，他与陀古萨拜访了择捉岛上的黑客基姆，后者布下系统陷阱，幸有素子提出警告避免陀古萨陷入控制。依靠基姆这条线索，巴特登上了荒凉地带公司设立在海上的工厂船，素子再次降临他的身边，与其并肩作战。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/jtWgvH1SqvaHtwRwOWnmIvpYOsV.jpg",
+     "score": 7.361,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "12140",
+     "title": "攻壳机动队2：无罪",
+     "year": "2004"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/xl7yVV8WH71aOBfcTgnkoGOx2qz.jpg",
+     "media_type": "movie",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX Solid State Society",
+     "overview": "时间指向2034年，在“难民事件”之后的第2年，加入了20名新人而新生的公安9课再次被卷入了事件之中。这些事件就是于以梵之刺青为标志的13名恐怖分子相关的连续自杀事件以及机场人质劫持事件。最后，9课将劫持人质的罪犯逼入了绝境，他边说着：“傀儡廻来了 ”边自杀了。同时，数个离奇事件同时发生了……这其中一定存在着超巫师级的黑客之影…… “傀儡廻”到底是何方神圣？巴特和素子之间会如何？“傀儡廻”和素子的关系又是什么？而这一连串事件的元凶是谁？最后事件的结果会是？答案就将在这如同谜题套谜题的Solid State Society里被一一揭晓……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/cZGAWVbnziB9jl7ef1G2eULA0bb.jpg",
+     "score": 7.5,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "18874",
+     "title": "攻壳机动队：SSS",
+     "year": "2007"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/m2qvBj43KuC67plFDTHbNWyxuew.jpg",
+     "media_type": "movie",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "2029年3月某日，某国大使馆遭到一群经大规模义体改造的武装分子的入侵，众多外国使节及其同侪眷属沦为人质，事态十万火急。草薙素子 召集巴特、陀古萨 等得力属下，并制定了周密的营救计划。谁知当一切都按部就班进行之时，意外突然发生。与此同时，距离大使馆不远的一座摩天大楼内，日本首相遭到密码箱炸弹的暗杀，素子之前的上司陆军501机关的机关长库露兹 也在爆炸中丧生。经过缜密追查，素子等人发现一种能够篡改记忆的病毒正在网络蔓延，而她的身世居然和一连串的事件有着密切联系。危机当前，阴谋悄然复出水面…… 本片根据士郎正宗的同名原作改编，系《攻壳机动队》诞生25周年纪念作品。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7dHzNAi6Ae85FGOOFcZFxmFCxnf.jpg",
+     "score": 6.6,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "334376",
+     "title": "攻壳机动队：新剧场版",
+     "year": "2015"
+    }
+   ],
    "scraper": "tmdb_movie"
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001"
    ],
+   "misses": [],
    "normalized": "tmdb_movie",
    "query": "SSIS-001",
    "requests_issued": 1,
@@ -647,36 +1181,116 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
    ],
+   "misses": [],
    "normalized": "tmdb_tv",
    "query": "白箱",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 1,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/3K37gBsWIPWhKKT5DMW37bOnp4k.jpg",
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "所谓的“白箱”，是指在动画放送之前，专门制作赠送给参与了动画制作的工作人员们的录像带，其本身拥有着令人感动的悠久历史，因为这些录像带通常都被装在白色的盒子里，所以被成为“白箱”。一直坚守着自己理想的制作人宫森葵、个性认真但有些懦弱的原画师安原绘麻、怀才不遇的声优坂木静香、CG画师藤堂美沙和容易沉迷与自身兴趣爱好的剧本作家今井绿，五个个性迥异的女孩，朝着顺利完成白箱的梦想共同努力迈进，在这条并不轻松的道路上，会发生哪些有趣的故事呢？",
+     "poster_url": "https://image.tmdb.org/t/p/w500/pGcyyvixbsJpgMngSCULFvbnpBK.jpg",
+     "score": 7.8,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "64492",
+     "title": "白箱",
+     "year": "2014"
+    }
+   ],
    "scraper": "tmdb_tv"
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
    ],
+   "misses": [],
    "normalized": "tmdb_tv",
    "query": "攻壳机动队",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2rvFW70UeOMCTXGmYHij1bwHCiu.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX",
+     "overview": "公元2030年，经历了4次世界大战的世界面临更严峻的挑战。随着人类义体化等科技的不断发展，犯罪行为也日渐离奇复杂。为了解决这类案件，日本内务省的直属部队——公安9课，这个对外不存在的特种部队，在队长草薙素子的带领下向恶势力发起制裁。而面对公安9课的，是高度发达的科技下创造的案件、权力政治斗争的阴谋、与以笑脸男为代表的Stand Alone Complex犯罪。 ",
+     "poster_url": "https://image.tmdb.org/t/p/w500/cN5xiie7ZvN5JbXdsl1YA09Sh8i.jpg",
+     "score": 8.227,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "1095",
+     "title": "攻壳机动队 STAND ALONE COMPLEX",
+     "year": "2002"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/71R1H3crMMHhIv48Cott4Q7RFwy.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 ARISE ALTERNATIVE ARCHITECTURE",
+     "overview": "　　某年的圣诞夜，大批民众聚集到某栋大厦门外，抗议国家与库赞共和国的纯净水合作计划。与此同时，交通网络以及相关电子系统遭到入侵而全面失灵，随后更有维持治安的警察掏枪射击抗议民众。值此危急时刻，公安九课少校的草薙素子（坂本真绫 配音）率领队员巴特（松田健一郎 配音）、陀古萨（新垣樽助 配音）等人迅速展开行动，与恐怖分子和黑客展开连番恶斗。这支个性满满且身怀绝技的机动部队，还要追溯到2027年6月的某天。时任陆军机密部队501机关中佐的真室在街头被人杀害，公安9课课长荒卷大辅（塾一久 配音）在墓地与生化人草薙素子首次邂逅。后者接受荒卷的委托追查真相，在这一过程中和巴特等人邂逅。这正是一段传奇部队“攻壳机动队”成立前夕的故事……\n\n　　本片根据士郎正宗的原作改编。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/qCX5Jb1uaKrFVTfOnT265tdzvJT.jpg",
+     "score": 7.1,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "62070",
+     "title": "攻壳机动队 ARISE",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2L4ob76e1tp6fgMXgMD2BC2hSUT.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 SAC_2045",
+     "overview": "2045年，世界陷入系统性的“持续战争”中，然而公众仍未意识到人类的存亡可能掌握在 AI 手里。在神秘的“新人类”出现后，全身义体化的少校草薙素子所在的公安九课作为雇佣兵登场。由于超级大国都试图把控局面，公安九课因此进行了重组。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/bffIYJghpffIPwLvbu5GptYBDVF.jpg",
+     "score": 6.5,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "90293",
+     "title": "攻壳机动队：SAC_2045",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/app8YXZ4NS0hMTYZuIA6zx92xVm.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 THE GHOST IN THE SHELL",
+     "overview": "公元2029年，近未来日本高度信息化，电子网络覆盖全球。全身义体化的草薙素子与巴特等人受荒卷大辅招募，组建公安九课，专门打击网络犯罪与国际阴谋。随着神秘黑客“傀儡师”现身，一场关乎人类、意识与未来的赛博朋克危机就此展开。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7R6QmLPC5OOTKooMxAeI4SJQ6h3.jpg",
+     "score": 8.1,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "255358",
+     "title": "攻壳机动队 THE GHOST IN THE SHELL",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "タチコマな日々",
+     "overview": "《塔奇克马的日常》（英文：Ghost in the Shell: Tachikoma Days，日文：タチコマな日々，Tachikoma na Hibi；亦称作 Tachikoma Specials）是随 DVD 附赠的特典动画短片。该短片放置于 DVD 版电视动画《攻壳机动队》每一集的片尾。整体风格轻松诙谐，主角为公安九课配备的思考战车塔奇克马（Tachikoma）。内容除包含部分富有哲思的剧情探讨外，还对 TV 版动画剧情起到补充完善的作用。\n\n已发行的《攻壳机动队 STAND ALONE COMPLEX》以及续作《攻壳机动队 S.A.C. 2nd GIG》每一集末尾都附带这部短篇，单集时长约一分钟。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/alr8HD5Dg9TasKG4KBiYZk8ImwJ.jpg",
+     "score": 10.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "330635",
+     "title": "攻壳机动队：塔奇克马的日常",
+     "year": "2002"
+    }
+   ],
    "scraper": "tmdb_tv"
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001"
    ],
+   "misses": [],
    "normalized": "tmdb_tv",
    "query": "SSIS-001",
    "requests_issued": 1,
@@ -686,23 +1300,63 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune"
    ],
+   "misses": [],
    "normalized": "tmdb_collection",
    "query": "Dune",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 3,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/fahk0Fu7VUUfK6IkTt1R3waOD9F.jpg",
+     "media_type": "collection",
+     "original_title": "Dune Collection",
+     "overview": "该系列是好莱坞史诗级科幻冒险两部曲（2021《沙丘》、2024《沙丘 2》），以沙漠星球、香料资源、家族纷争与末世预言为核心，是科幻史诗片的标杆系列。\r 系列以少年保罗・厄崔迪的命运为主线：讲述他所在的家族遭人背叛、流亡沙漠，在弗雷曼人的帮助下历经磨难，从贵族子弟成长为引领反抗的天选之子，带领族群对抗帝国强权与邪恶势力，为星球的未来与信仰展开终极决战。两部均以宏大震撼的世界观、极致唯美的视听美学与深刻的宿命主题，奠定科幻史诗的经典范式。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/wCJLSmZwX2q1ziFHTsNlKXHxpeR.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "726871",
+     "title": "沙丘（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/aabPyPAA6E8hJ7tUipwunr3Itzb.jpg",
+     "media_type": "collection",
+     "original_title": "Legally Blonde Collection",
+     "overview": "《律政俏佳人》讲述了艾丽·伍兹的喜剧冒险故事，该角色在系列电影中由瑞茜·威瑟斯彭饰演。她是一位金发碧眼的加州大学洛杉矶分校姐妹会主席，考入法学院后，以标志性的粉色风格闯荡世界。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/6crEyDi1SbXuN3brjyrCCV2uOy2.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "86024",
+     "title": "律政俏佳人（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/7YtskA8cdK2WO7l7MKwMHt5Pqxt.jpg",
+     "media_type": "collection",
+     "original_title": "The Princess Diaries Collection",
+     "overview": "《公主日记》是一部美国青少年浪漫喜剧集，由加里·马歇尔执导，吉娜·温德科斯编剧，改编自梅格·卡博特2000年同名小说。它由安妮·海瑟薇（在她的电影处女作中）饰演米娅·塞莫波利斯（Mia Thermopolis），一个发现自己是虚构的热那亚王国王位继承人的青少年，由她的祖母女王道瓦格·克拉丽斯·雷纳尔迪（朱莉·安德鲁斯饰）统治。续集为2004年8月发行的《公主日记2：皇家订婚》。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/3uDvh88xbVpRKMBw5JD0gbptvPJ.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "107674",
+     "title": "公主日记（系列）",
+     "year": ""
+    }
+   ],
    "scraper": "tmdb_collection"
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
    ],
+   "misses": [],
    "normalized": "tmdb_collection",
    "query": "白箱",
    "requests_issued": 1,
@@ -712,23 +1366,63 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
    ],
+   "misses": [],
    "normalized": "tmdb_collection",
    "query": "攻壳机动队",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 3,
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2QMQ9RLB18mICobLaFaYjrfAACr.jpg",
+     "media_type": "collection",
+     "original_title": "GHOST IN THE SHELL シリーズ",
+     "overview": "该片改编自士郎正宗的同名科幻漫画，讲述了在“平行世界”的2029年，全世界被庞大信息网络连为一体，人类的各种组织器官均可被人造化，各种新型的犯罪事件也随之产生，日本国家公共安全委员成立下属秘密行动小组“攻壳机动队”，专门解决这类事件的故事。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/5tGSkNV03Q1Zr779oin11fhnaLD.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "23026",
+     "title": "攻壳机动队（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/vZ4GEdYIipwXF37BGKN1kgb8BIG.jpg",
+     "media_type": "collection",
+     "original_title": "攻殻機動隊ARISEコレクション",
+     "overview": "本片根据士郎正宗的原作改编，电影采用了新的人物设计，这是一段攻壳机动队成立前夕鲜为人知而又影响深远的故事。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/wlPmzvnoARcfy4KUi7tHswNZZwH.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "196753",
+     "title": "攻壳机动队：崛起（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/sD5JkMG9J7PFH6fwWta2RaL4mZy.jpg",
+     "media_type": "collection",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX コレクション",
+     "overview": "故事发生在虚构的2030年的日本，特殊部队\"公安九课\"的成员们受命解决各种犯罪、间谍和恐怖主义案件。这其中也包括曾在不久以前轰动一时、但一直未能被主管警署侦破的\"笑面男\"事件。在展开独立调查的过程中，公安九课的成员们发现，\"笑面男\"事件的真相远比它最初显现的要复杂得多。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/q2wZH57ZkRqvJGkOxbTtlTVnmR1.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "443996",
+     "title": "攻壳机动队S.A.C.（系列）",
+     "year": ""
+    }
+   ],
    "scraper": "tmdb_collection"
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001"
    ],
+   "misses": [],
    "normalized": "tmdb_collection",
    "query": "SSIS-001",
    "requests_issued": 1,
@@ -738,15 +1432,81 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "bangumi",
    "query": "Dune",
    "requests_issued": 1,
-   "result_count": 0,
-   "results": [],
+   "result_count": 5,
+   "results": [
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune",
+     "overview": "弗兰克·赫伯特以精细入微的笔法创造了一个与地球截然不同的世界。行星阿拉吉斯。既是英勇豪迈、心计深沉的亚崔迪家族的领地，是阴鸷冷酷、顽强剽悍的弗瑞曼人的故乡，也是庞大无匹、可以吞噬一切的沙虫的巢穴。它所出产的，更是整个人类宇宙梦寐以求的珍宝——香料。 以这颗行星为舞台，上演着英勇和怯懦、高尚和卑鄙、忠诚和背叛的大剧，它的一举一动。都牵动着整个人类宇宙。 人们常常用另一个名字称呼这颗干旱的星球——沙丘。 在这部规模宏大、情节曲折的宇宙史诗的序曲中，亚崔迪家族陷入了绝境，少年保罗的父亲莱托·亚崔迪公爵被银河皇帝转封到了字宙中惟一出产香料的星球一一“沙丘”星。世人皆知，这是亚崔迪家族的死敌哈肯尼男爵的诡计，他要在这里将亚崔迪家族赶尽杀绝。 但是，如果少年保罗能够证明自己是神秘的比·吉斯特姐妹会培育出来的可以同时存在于不同时空的超人，是沙丘星上的土著弗瑞曼人传说中的带领他们赢得自由的“天外纶音”，亚崔迪家族就还有一线生机…… 本书一经面世，便受到空前好评，先后荣获了星云奖和雨果奖的最佳长篇奖，更被读者评为“有史以来最富想像力的作品”。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/fc/b5/19748_0sC3J.jpg",
+     "score": 7.7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "19748",
+     "title": "沙丘",
+     "year": "1965"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune",
+     "overview": "Feature adaptation of Frank Herbert's science fiction novel, about the son of a noble family entrusted with the protection of the most valuable asset and most vital element in the galaxy.",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/57/4e/351322_bJsg8.jpg",
+     "score": 7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "351322",
+     "title": "沙丘",
+     "year": "2021"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune II",
+     "overview": "Dune II: The Building of a Dynasty (titled Dune II: Battle for Arrakis in Europe and Dune: The Battle for Arrakis for the North American Mega Drive/Genesis port respectively) is a real-time strategy Dune video game developed by Westwood Studios and released by Virgin Games in December 1992. It is based upon David Lynch's 1984 movie Dune, an adaptation of Frank Herbert's science fiction novel of the same name. While not necessarily the first real-time strategy (RTS) video game, Dune II established the format that would be followed for years to come. As such, Dune II is the archetypal \"real-time strategy\" game. Striking a balance between complexity and innovation, it was a huge success and laid the foundation for Command & Conquer, Warcraft, StarCraft, and many other RTS games that followed. 简介来自英文维基百科。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/04/21/256461_74Q2v.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "256461",
+     "title": "沙丘II 新王朝",
+     "year": ""
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune: Awakening",
+     "overview": "《Dune: Awakening 沙丘：觉醒》是一款拥有沉浸式冒险和角色扮演玩法的开放世界生存游戏。你可以独自游玩，或与好友探索、建造、制作，并展开一段震撼人心的沙丘故事，在宇宙中最传奇的星球体验从生存到伟大的蜕变。只是记住：沙虫始终会来。 你被贝尼杰瑟里特选中，作为她们的代理人前往厄拉科斯，揭开弗雷曼人失踪的谜团。拜访厄拉奇恩和哈加盆地等地，遇见雷托·厄崔迪公爵和菲得-罗萨·哈克南等熟悉角色，同时展开一段前所未有、只属于你的史诗级沙丘故事。 无论你是更喜欢独自游玩还是与朋友作伴，《Dune: Awakening 沙丘：觉醒》都将带你探索广阔开放的厄拉科斯世界。这里处处充满待解之谜、待查之事、待制作的道具、待组装的载具以及待建造的基地。你可以选择以何种路线实现从生存到伟大的蜕变。 避开游荡的沙虫。寻找背阴处以躲避炽热的阳光。研习慢速刀法或学习掌握门泰特和贝尼杰瑟里特的力量。建造朴素的家园或庞大的基地，并用装饰体现你角色的独特个性。攀登山峰或制造你的扑翼机冲上云霄。 《Dune: Awakening 沙丘：觉醒》为你呈现了一个无比生动、活灵活现的沙丘世界，规模前所未有。 探索广袤的开放世界沙丘 探索活力四射又让人沉迷的厄拉科斯，体验沙漠腹地高低起伏的沙丘、隐蔽的弗雷曼人洞穴和厄拉奇恩繁华的城市街道。用志贺藤钩爪攀爬高耸的山峰，驾驶你亲手制造的扑翼机飞越沙虫肆虐的沙地。在高耸于你上方的巨大沙暴席卷整个大地时，逃出它毁灭一切的魔掌，然后在太阳西沉时安静欣赏一会厄拉科斯的美景。 展开一段史诗级、电影化叙事的沙丘故事 在《Dune: Awakening 沙丘：觉醒》中，你将走进沙丘系列书籍和电影，近距离体验一个无比神奇的科幻世界。加入厄崔迪或哈克南家族，在探索各家独特故事的同时逐步崛起。遇见雷托公爵和菲得-罗萨等熟悉角色，调查弗雷曼人神秘失踪事件，并发现关于你自己过去的真相。展开一段史诗级、电影化叙事的沙丘故事，它提出了一个令人困惑的问题：如果保罗·厄崔迪从未出生会怎样？ 成为战斗和生存大师 厄拉科斯是一场少有人能幸存的试炼，活下来的人会觉醒。学习在厄拉科斯的独特气候下求生，寻找背阴处，从你敌人的尸体提取液体并将其净化为水。研习帝国学派的教导，解锁各类强大的能力、武器和工具。发挥步兵无与伦比的火力，利用贝尼杰瑟里特的音言控制敌人，设下门泰特的狡猾陷阱，或掌握剑术大师独一无二的死亡之舞。 打造你的据点，制作你的扑翼机 在厄拉科斯规划你的小天地，建造属于你的行动基地。从小型哨站到高大复杂的据点，逐步建造厄崔迪或哈克南风格，或任何其他可用风格的建筑，然后加以装饰来彰显你的个性。给基地配备强大的制作机械和香料精炼厂，你的力量和财富就会随之增长。你的制作范围从实用沙漠生存道具到全部载具无所不有，比如沙地车和扑翼机。 在一个大型世界单独游玩，与好友或他人同乐 单独游戏，与朋友组队，或进入有成百上千名其他玩家的广阔世界，参与厄拉科斯的政治斗争。提供你自己的服务器，从第三方提供商租用服务器，或在官方服务器上游戏。完整的单人游玩模式将于9月22日上线，届时还会公布许多其他更新和改进。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/fd/41/397692_DDD0B.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "397692",
+     "title": "沙丘：觉醒",
+     "year": "2025"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune (1992)",
+     "overview": "Dune is a 1992 adventure strategy game based on the 1965 novel of the same name by Frank Herbert. It was developed by Cryo Interactive and published by Virgin Interactive. Dune blends adventure with economic and military strategy. Loosely following the story of the novel, the game casts the player as Paul Atreides, with the ultimate goal of driving the House Harkonnen from the planet Arrakis, while managing spice extraction, military, and, later, ecology through the native Fremen tribes. As the player progresses, his troops are equipped with weapons from \"crysknives\" to atomics, tap into Paul's latent psychic powers, and get acquainted with such characters from the novel as Chani and Liet-Kynes. Released for the Amiga and IBM PC compatibles, it was one of the first floppy games to be converted to CD format, which included footage of the David Lynch film, voice-acting for all speaking roles, and improved 3D-rendered traveling and location screens. This version, a mix of the Amiga graphics and the extras of the PC-CD version, was also released on the Sega CD / Mega CD console. The audio track, created by Stéphane Picq and Philip Ulrich, was released by Cryo (formerly Exxos) on the album Dune: Spice Opera.",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/2e/6f/484457_3hH43.jpg",
+     "score": 8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "484457",
+     "title": "沙丘（1992）",
+     "year": ""
+    }
+   ],
    "scraper": "bangumi"
   },
   {
@@ -909,10 +1669,10 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "bangumi",
    "query": "SSIS-001",
    "requests_issued": 1,
@@ -1024,16 +1784,15 @@
    "error": null,
    "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
-    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
-   ],
-   "misses": [
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "auto",
    "query": "Dune",
    "requests_issued": 4,
-   "result_count": 10,
+   "result_count": 18,
    "results": [
     {
      "backdrop_url": "https://image.tmdb.org/t/p/w1280/qVgZu5BTx6pu4owCvVOm4zjTfOi.jpg",
@@ -1164,6 +1923,110 @@
      "source_id": "307531",
      "title": "Be Dune Teen",
      "year": "2025"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/fahk0Fu7VUUfK6IkTt1R3waOD9F.jpg",
+     "media_type": "collection",
+     "original_title": "Dune Collection",
+     "overview": "该系列是好莱坞史诗级科幻冒险两部曲（2021《沙丘》、2024《沙丘 2》），以沙漠星球、香料资源、家族纷争与末世预言为核心，是科幻史诗片的标杆系列。\r 系列以少年保罗・厄崔迪的命运为主线：讲述他所在的家族遭人背叛、流亡沙漠，在弗雷曼人的帮助下历经磨难，从贵族子弟成长为引领反抗的天选之子，带领族群对抗帝国强权与邪恶势力，为星球的未来与信仰展开终极决战。两部均以宏大震撼的世界观、极致唯美的视听美学与深刻的宿命主题，奠定科幻史诗的经典范式。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/wCJLSmZwX2q1ziFHTsNlKXHxpeR.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "726871",
+     "title": "沙丘（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/aabPyPAA6E8hJ7tUipwunr3Itzb.jpg",
+     "media_type": "collection",
+     "original_title": "Legally Blonde Collection",
+     "overview": "《律政俏佳人》讲述了艾丽·伍兹的喜剧冒险故事，该角色在系列电影中由瑞茜·威瑟斯彭饰演。她是一位金发碧眼的加州大学洛杉矶分校姐妹会主席，考入法学院后，以标志性的粉色风格闯荡世界。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/6crEyDi1SbXuN3brjyrCCV2uOy2.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "86024",
+     "title": "律政俏佳人（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/7YtskA8cdK2WO7l7MKwMHt5Pqxt.jpg",
+     "media_type": "collection",
+     "original_title": "The Princess Diaries Collection",
+     "overview": "《公主日记》是一部美国青少年浪漫喜剧集，由加里·马歇尔执导，吉娜·温德科斯编剧，改编自梅格·卡博特2000年同名小说。它由安妮·海瑟薇（在她的电影处女作中）饰演米娅·塞莫波利斯（Mia Thermopolis），一个发现自己是虚构的热那亚王国王位继承人的青少年，由她的祖母女王道瓦格·克拉丽斯·雷纳尔迪（朱莉·安德鲁斯饰）统治。续集为2004年8月发行的《公主日记2：皇家订婚》。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/3uDvh88xbVpRKMBw5JD0gbptvPJ.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "107674",
+     "title": "公主日记（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune",
+     "overview": "弗兰克·赫伯特以精细入微的笔法创造了一个与地球截然不同的世界。行星阿拉吉斯。既是英勇豪迈、心计深沉的亚崔迪家族的领地，是阴鸷冷酷、顽强剽悍的弗瑞曼人的故乡，也是庞大无匹、可以吞噬一切的沙虫的巢穴。它所出产的，更是整个人类宇宙梦寐以求的珍宝——香料。 以这颗行星为舞台，上演着英勇和怯懦、高尚和卑鄙、忠诚和背叛的大剧，它的一举一动。都牵动着整个人类宇宙。 人们常常用另一个名字称呼这颗干旱的星球——沙丘。 在这部规模宏大、情节曲折的宇宙史诗的序曲中，亚崔迪家族陷入了绝境，少年保罗的父亲莱托·亚崔迪公爵被银河皇帝转封到了字宙中惟一出产香料的星球一一“沙丘”星。世人皆知，这是亚崔迪家族的死敌哈肯尼男爵的诡计，他要在这里将亚崔迪家族赶尽杀绝。 但是，如果少年保罗能够证明自己是神秘的比·吉斯特姐妹会培育出来的可以同时存在于不同时空的超人，是沙丘星上的土著弗瑞曼人传说中的带领他们赢得自由的“天外纶音”，亚崔迪家族就还有一线生机…… 本书一经面世，便受到空前好评，先后荣获了星云奖和雨果奖的最佳长篇奖，更被读者评为“有史以来最富想像力的作品”。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/fc/b5/19748_0sC3J.jpg",
+     "score": 7.7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "19748",
+     "title": "沙丘",
+     "year": "1965"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune",
+     "overview": "Feature adaptation of Frank Herbert's science fiction novel, about the son of a noble family entrusted with the protection of the most valuable asset and most vital element in the galaxy.",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/57/4e/351322_bJsg8.jpg",
+     "score": 7,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "351322",
+     "title": "沙丘",
+     "year": "2021"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune II",
+     "overview": "Dune II: The Building of a Dynasty (titled Dune II: Battle for Arrakis in Europe and Dune: The Battle for Arrakis for the North American Mega Drive/Genesis port respectively) is a real-time strategy Dune video game developed by Westwood Studios and released by Virgin Games in December 1992. It is based upon David Lynch's 1984 movie Dune, an adaptation of Frank Herbert's science fiction novel of the same name. While not necessarily the first real-time strategy (RTS) video game, Dune II established the format that would be followed for years to come. As such, Dune II is the archetypal \"real-time strategy\" game. Striking a balance between complexity and innovation, it was a huge success and laid the foundation for Command & Conquer, Warcraft, StarCraft, and many other RTS games that followed. 简介来自英文维基百科。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/04/21/256461_74Q2v.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "256461",
+     "title": "沙丘II 新王朝",
+     "year": ""
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune: Awakening",
+     "overview": "《Dune: Awakening 沙丘：觉醒》是一款拥有沉浸式冒险和角色扮演玩法的开放世界生存游戏。你可以独自游玩，或与好友探索、建造、制作，并展开一段震撼人心的沙丘故事，在宇宙中最传奇的星球体验从生存到伟大的蜕变。只是记住：沙虫始终会来。 你被贝尼杰瑟里特选中，作为她们的代理人前往厄拉科斯，揭开弗雷曼人失踪的谜团。拜访厄拉奇恩和哈加盆地等地，遇见雷托·厄崔迪公爵和菲得-罗萨·哈克南等熟悉角色，同时展开一段前所未有、只属于你的史诗级沙丘故事。 无论你是更喜欢独自游玩还是与朋友作伴，《Dune: Awakening 沙丘：觉醒》都将带你探索广阔开放的厄拉科斯世界。这里处处充满待解之谜、待查之事、待制作的道具、待组装的载具以及待建造的基地。你可以选择以何种路线实现从生存到伟大的蜕变。 避开游荡的沙虫。寻找背阴处以躲避炽热的阳光。研习慢速刀法或学习掌握门泰特和贝尼杰瑟里特的力量。建造朴素的家园或庞大的基地，并用装饰体现你角色的独特个性。攀登山峰或制造你的扑翼机冲上云霄。 《Dune: Awakening 沙丘：觉醒》为你呈现了一个无比生动、活灵活现的沙丘世界，规模前所未有。 探索广袤的开放世界沙丘 探索活力四射又让人沉迷的厄拉科斯，体验沙漠腹地高低起伏的沙丘、隐蔽的弗雷曼人洞穴和厄拉奇恩繁华的城市街道。用志贺藤钩爪攀爬高耸的山峰，驾驶你亲手制造的扑翼机飞越沙虫肆虐的沙地。在高耸于你上方的巨大沙暴席卷整个大地时，逃出它毁灭一切的魔掌，然后在太阳西沉时安静欣赏一会厄拉科斯的美景。 展开一段史诗级、电影化叙事的沙丘故事 在《Dune: Awakening 沙丘：觉醒》中，你将走进沙丘系列书籍和电影，近距离体验一个无比神奇的科幻世界。加入厄崔迪或哈克南家族，在探索各家独特故事的同时逐步崛起。遇见雷托公爵和菲得-罗萨等熟悉角色，调查弗雷曼人神秘失踪事件，并发现关于你自己过去的真相。展开一段史诗级、电影化叙事的沙丘故事，它提出了一个令人困惑的问题：如果保罗·厄崔迪从未出生会怎样？ 成为战斗和生存大师 厄拉科斯是一场少有人能幸存的试炼，活下来的人会觉醒。学习在厄拉科斯的独特气候下求生，寻找背阴处，从你敌人的尸体提取液体并将其净化为水。研习帝国学派的教导，解锁各类强大的能力、武器和工具。发挥步兵无与伦比的火力，利用贝尼杰瑟里特的音言控制敌人，设下门泰特的狡猾陷阱，或掌握剑术大师独一无二的死亡之舞。 打造你的据点，制作你的扑翼机 在厄拉科斯规划你的小天地，建造属于你的行动基地。从小型哨站到高大复杂的据点，逐步建造厄崔迪或哈克南风格，或任何其他可用风格的建筑，然后加以装饰来彰显你的个性。给基地配备强大的制作机械和香料精炼厂，你的力量和财富就会随之增长。你的制作范围从实用沙漠生存道具到全部载具无所不有，比如沙地车和扑翼机。 在一个大型世界单独游玩，与好友或他人同乐 单独游戏，与朋友组队，或进入有成百上千名其他玩家的广阔世界，参与厄拉科斯的政治斗争。提供你自己的服务器，从第三方提供商租用服务器，或在官方服务器上游戏。完整的单人游玩模式将于9月22日上线，届时还会公布许多其他更新和改进。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/fd/41/397692_DDD0B.jpg",
+     "score": 6.6,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "397692",
+     "title": "沙丘：觉醒",
+     "year": "2025"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "Dune (1992)",
+     "overview": "Dune is a 1992 adventure strategy game based on the 1965 novel of the same name by Frank Herbert. It was developed by Cryo Interactive and published by Virgin Interactive. Dune blends adventure with economic and military strategy. Loosely following the story of the novel, the game casts the player as Paul Atreides, with the ultimate goal of driving the House Harkonnen from the planet Arrakis, while managing spice extraction, military, and, later, ecology through the native Fremen tribes. As the player progresses, his troops are equipped with weapons from \"crysknives\" to atomics, tap into Paul's latent psychic powers, and get acquainted with such characters from the novel as Chani and Liet-Kynes. Released for the Amiga and IBM PC compatibles, it was one of the first floppy games to be converted to CD format, which included footage of the David Lynch film, voice-acting for all speaking roles, and improved 3D-rendered traveling and location screens. This version, a mix of the Amiga graphics and the extras of the PC-CD version, was also released on the Sega CD / Mega CD console. The audio track, created by Stéphane Picq and Philip Ulrich, was released by Cryo (formerly Exxos) on the album Dune: Spice Opera.",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/2e/6f/484457_3hH43.jpg",
+     "score": 8,
+     "scraper": "bangumi",
+     "source": "bangumi",
+     "source_id": "484457",
+     "title": "沙丘（1992）",
+     "year": ""
     }
    ],
    "scraper": "bogus"
@@ -1171,18 +2034,69 @@
   {
    "error": null,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
-   ],
-   "misses": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
-    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "auto",
    "query": "白箱",
    "requests_issued": 4,
-   "result_count": 5,
+   "result_count": 9,
    "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8GZe3pmu2Nhg1hRdXwMp6g7v06P.jpg",
+     "media_type": "movie",
+     "original_title": "劇場版 SHIROBAKO",
+     "overview": "上山高中动画同好会的5人，以葫芦屋的甜甜圈起誓，发誓总有一天一定要一起制作动画作品。她们毕业后各自在不同的地方从事着动画制作。  宫森葵经历了《Exodus!》《第三飞行少女队》的制作，渐渐接近了梦想，慢慢开始考虑自己真正想做的事。  在那之后，过了4年。每天奔忙于工作的葵在早会后，被渡边叫去委任制作新策划的剧场用动画片。可是，这个策划有个意想不到的陷阱。以现在公司的情况能够推进剧场用动画片吗？葵充满了不安……  与新的同伴——宫井枫和武藏野动画的成员们合作，向着完成作品的目标着手行动。  究竟，能赶得上剧场版的交货吗？",
+     "poster_url": "https://image.tmdb.org/t/p/w500/iLhFDeAdgZF5THhE54m8ki0IWW6.jpg",
+     "score": 6.9,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "532323",
+     "title": "白箱 剧场版",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/4BArwnYeYaut6Y6jgri02A9jFcm.jpg",
+     "media_type": "movie",
+     "original_title": "Blanco en blanco",
+     "overview": "婚礼摄影师变得过于一个年轻的准新娘产生兴趣。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/zE2C5sHIQIVTPbDvYkQLB0Cc07a.jpg",
+     "score": 6.1,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "618225",
+     "title": "白上加白",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/hqR3WzHVWALLvHk3omNgtbiMTH4.jpg",
+     "media_type": "movie",
+     "original_title": "Confessions of a Box Man",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/gAmPATRDV4reLzmXOrx9g1YqhAw.jpg",
+     "score": 0.0,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "735501",
+     "title": "Confessions of a Box Man",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/3K37gBsWIPWhKKT5DMW37bOnp4k.jpg",
+     "media_type": "tv",
+     "original_title": "SHIROBAKO",
+     "overview": "所谓的“白箱”，是指在动画放送之前，专门制作赠送给参与了动画制作的工作人员们的录像带，其本身拥有着令人感动的悠久历史，因为这些录像带通常都被装在白色的盒子里，所以被成为“白箱”。一直坚守着自己理想的制作人宫森葵、个性认真但有些懦弱的原画师安原绘麻、怀才不遇的声优坂木静香、CG画师藤堂美沙和容易沉迷与自身兴趣爱好的剧本作家今井绿，五个个性迥异的女孩，朝着顺利完成白箱的梦想共同努力迈进，在这条并不轻松的道路上，会发生哪些有趣的故事呢？",
+     "poster_url": "https://image.tmdb.org/t/p/w500/pGcyyvixbsJpgMngSCULFvbnpBK.jpg",
+     "score": 7.8,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "64492",
+     "title": "白箱",
+     "year": "2014"
+    },
     {
      "backdrop_url": null,
      "media_type": "tv",
@@ -1254,18 +2168,186 @@
   {
    "error": null,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
-   ],
-   "misses": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
-    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "auto",
    "query": "攻壳机动队",
    "requests_issued": 4,
-   "result_count": 5,
+   "result_count": 18,
    "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/dDVqfmCzSy3TKSmiS2pJ9QB5E3P.jpg",
+     "media_type": "movie",
+     "original_title": "Ghost in the Shell",
+     "overview": "近未来，人类的各种器官均可实现移植，一时间机器人、生化人、仿生人充斥世间，与人类真假莫辨。某座繁华都市的大厦内，汉卡公司高管正与非洲来宾洽谈业务，突然宴会变成血腥大屠杀，暴走的机器人大开杀戒。隶属公安九课的米拉·基里安少佐（斯嘉丽·约翰逊 Scarlett Johansson 饰）带领巴特（皮鲁·埃斯贝克 Pilou Asbæk 饰）等手下赶往现场，平息事态。根据对暴走艺伎机器人的调查发现，被称作“久世”的神秘之人策划了这一系列的行动，而且他的目标全部指向了掌握着生化前沿尖端科技的汉卡公司及其研发人员。经过一番凶险的周旋，少佐逐渐逼近真相，同时也渐渐解开了发生在自己身上的惊天秘密……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/59sbos18ncRopJeusTHztjFUAjV.jpg",
+     "score": 6.116,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "315837",
+     "title": "攻壳机动队",
+     "year": "2017"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/jIpagj2Dud9g3ZVJFvaWikEWsYz.jpg",
+     "media_type": "movie",
+     "original_title": "GHOST IN THE SHELL / 攻殻機動隊",
+     "overview": "公元2029年，未来世界是高科技与信息化的世界。人类生活水平的提高伴随着犯罪活动的高科技化，于是，专门镇压高科技犯罪的特殊部队——公安9课成立了。队长草薙素子，作为一位全身“义体化”的女警，带领公安9课不断展开行动。这次，公安9课帮助公安6课秘密解决了一位程序员外逃他国的麻烦琐事，又卷入传说中的黑客“傀儡师”的犯罪事件。当行动陷入僵局之际，傀儡师竟然不请自来，出现在公安9课！素子与她的战友们，不知不觉地被卷入了一场涉及政府的阴谋之中。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/lmvZpjzulqjQGgR6zcHHR74S6ZH.jpg",
+     "score": 7.929,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "9323",
+     "title": "攻壳机动队",
+     "year": "1995"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8AGLGUYg9UqcDWXtAH0t7InsBd.jpg",
+     "media_type": "movie",
+     "original_title": "イノセンス",
+     "overview": "草薙素子之后，巴特与侦探出身的陀古萨结为搭档。近期发生多起机器人偶杀害主人继而自杀的事件，由于受害者家属均无公诉，且死者中有政客与公安官员，于是公安9课派出巴特小组调查此案。杀人人偶皆为荒凉地带公司出品的哈德莉机型，应部分顾客要求，该机型同时具备异性玩伴的功能，巴特从荒凉地带公司出货官遇害入手，卷入与黑帮的战斗，期间有人入侵他的大脑，使其自残。巴特决定直奔荒凉地带总部，他与陀古萨拜访了择捉岛上的黑客基姆，后者布下系统陷阱，幸有素子提出警告避免陀古萨陷入控制。依靠基姆这条线索，巴特登上了荒凉地带公司设立在海上的工厂船，素子再次降临他的身边，与其并肩作战。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/jtWgvH1SqvaHtwRwOWnmIvpYOsV.jpg",
+     "score": 7.361,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "12140",
+     "title": "攻壳机动队2：无罪",
+     "year": "2004"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/xl7yVV8WH71aOBfcTgnkoGOx2qz.jpg",
+     "media_type": "movie",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX Solid State Society",
+     "overview": "时间指向2034年，在“难民事件”之后的第2年，加入了20名新人而新生的公安9课再次被卷入了事件之中。这些事件就是于以梵之刺青为标志的13名恐怖分子相关的连续自杀事件以及机场人质劫持事件。最后，9课将劫持人质的罪犯逼入了绝境，他边说着：“傀儡廻来了 ”边自杀了。同时，数个离奇事件同时发生了……这其中一定存在着超巫师级的黑客之影…… “傀儡廻”到底是何方神圣？巴特和素子之间会如何？“傀儡廻”和素子的关系又是什么？而这一连串事件的元凶是谁？最后事件的结果会是？答案就将在这如同谜题套谜题的Solid State Society里被一一揭晓……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/cZGAWVbnziB9jl7ef1G2eULA0bb.jpg",
+     "score": 7.5,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "18874",
+     "title": "攻壳机动队：SSS",
+     "year": "2007"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/m2qvBj43KuC67plFDTHbNWyxuew.jpg",
+     "media_type": "movie",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "2029年3月某日，某国大使馆遭到一群经大规模义体改造的武装分子的入侵，众多外国使节及其同侪眷属沦为人质，事态十万火急。草薙素子 召集巴特、陀古萨 等得力属下，并制定了周密的营救计划。谁知当一切都按部就班进行之时，意外突然发生。与此同时，距离大使馆不远的一座摩天大楼内，日本首相遭到密码箱炸弹的暗杀，素子之前的上司陆军501机关的机关长库露兹 也在爆炸中丧生。经过缜密追查，素子等人发现一种能够篡改记忆的病毒正在网络蔓延，而她的身世居然和一连串的事件有着密切联系。危机当前，阴谋悄然复出水面…… 本片根据士郎正宗的同名原作改编，系《攻壳机动队》诞生25周年纪念作品。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7dHzNAi6Ae85FGOOFcZFxmFCxnf.jpg",
+     "score": 6.6,
+     "scraper": "tmdb_movie",
+     "source": "tmdb",
+     "source_id": "334376",
+     "title": "攻壳机动队：新剧场版",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2rvFW70UeOMCTXGmYHij1bwHCiu.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX",
+     "overview": "公元2030年，经历了4次世界大战的世界面临更严峻的挑战。随着人类义体化等科技的不断发展，犯罪行为也日渐离奇复杂。为了解决这类案件，日本内务省的直属部队——公安9课，这个对外不存在的特种部队，在队长草薙素子的带领下向恶势力发起制裁。而面对公安9课的，是高度发达的科技下创造的案件、权力政治斗争的阴谋、与以笑脸男为代表的Stand Alone Complex犯罪。 ",
+     "poster_url": "https://image.tmdb.org/t/p/w500/cN5xiie7ZvN5JbXdsl1YA09Sh8i.jpg",
+     "score": 8.227,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "1095",
+     "title": "攻壳机动队 STAND ALONE COMPLEX",
+     "year": "2002"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/71R1H3crMMHhIv48Cott4Q7RFwy.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 ARISE ALTERNATIVE ARCHITECTURE",
+     "overview": "　　某年的圣诞夜，大批民众聚集到某栋大厦门外，抗议国家与库赞共和国的纯净水合作计划。与此同时，交通网络以及相关电子系统遭到入侵而全面失灵，随后更有维持治安的警察掏枪射击抗议民众。值此危急时刻，公安九课少校的草薙素子（坂本真绫 配音）率领队员巴特（松田健一郎 配音）、陀古萨（新垣樽助 配音）等人迅速展开行动，与恐怖分子和黑客展开连番恶斗。这支个性满满且身怀绝技的机动部队，还要追溯到2027年6月的某天。时任陆军机密部队501机关中佐的真室在街头被人杀害，公安9课课长荒卷大辅（塾一久 配音）在墓地与生化人草薙素子首次邂逅。后者接受荒卷的委托追查真相，在这一过程中和巴特等人邂逅。这正是一段传奇部队“攻壳机动队”成立前夕的故事……\n\n　　本片根据士郎正宗的原作改编。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/qCX5Jb1uaKrFVTfOnT265tdzvJT.jpg",
+     "score": 7.1,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "62070",
+     "title": "攻壳机动队 ARISE",
+     "year": "2015"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2L4ob76e1tp6fgMXgMD2BC2hSUT.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 SAC_2045",
+     "overview": "2045年，世界陷入系统性的“持续战争”中，然而公众仍未意识到人类的存亡可能掌握在 AI 手里。在神秘的“新人类”出现后，全身义体化的少校草薙素子所在的公安九课作为雇佣兵登场。由于超级大国都试图把控局面，公安九课因此进行了重组。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/bffIYJghpffIPwLvbu5GptYBDVF.jpg",
+     "score": 6.5,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "90293",
+     "title": "攻壳机动队：SAC_2045",
+     "year": "2020"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/app8YXZ4NS0hMTYZuIA6zx92xVm.jpg",
+     "media_type": "tv",
+     "original_title": "攻殻機動隊 THE GHOST IN THE SHELL",
+     "overview": "公元2029年，近未来日本高度信息化，电子网络覆盖全球。全身义体化的草薙素子与巴特等人受荒卷大辅招募，组建公安九课，专门打击网络犯罪与国际阴谋。随着神秘黑客“傀儡师”现身，一场关乎人类、意识与未来的赛博朋克危机就此展开。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7R6QmLPC5OOTKooMxAeI4SJQ6h3.jpg",
+     "score": 8.1,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "255358",
+     "title": "攻壳机动队 THE GHOST IN THE SHELL",
+     "year": "2026"
+    },
+    {
+     "backdrop_url": null,
+     "media_type": "tv",
+     "original_title": "タチコマな日々",
+     "overview": "《塔奇克马的日常》（英文：Ghost in the Shell: Tachikoma Days，日文：タチコマな日々，Tachikoma na Hibi；亦称作 Tachikoma Specials）是随 DVD 附赠的特典动画短片。该短片放置于 DVD 版电视动画《攻壳机动队》每一集的片尾。整体风格轻松诙谐，主角为公安九课配备的思考战车塔奇克马（Tachikoma）。内容除包含部分富有哲思的剧情探讨外，还对 TV 版动画剧情起到补充完善的作用。\n\n已发行的《攻壳机动队 STAND ALONE COMPLEX》以及续作《攻壳机动队 S.A.C. 2nd GIG》每一集末尾都附带这部短篇，单集时长约一分钟。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/alr8HD5Dg9TasKG4KBiYZk8ImwJ.jpg",
+     "score": 10.0,
+     "scraper": "tmdb_tv",
+     "source": "tmdb",
+     "source_id": "330635",
+     "title": "攻壳机动队：塔奇克马的日常",
+     "year": "2002"
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/2QMQ9RLB18mICobLaFaYjrfAACr.jpg",
+     "media_type": "collection",
+     "original_title": "GHOST IN THE SHELL シリーズ",
+     "overview": "该片改编自士郎正宗的同名科幻漫画，讲述了在“平行世界”的2029年，全世界被庞大信息网络连为一体，人类的各种组织器官均可被人造化，各种新型的犯罪事件也随之产生，日本国家公共安全委员成立下属秘密行动小组“攻壳机动队”，专门解决这类事件的故事。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/5tGSkNV03Q1Zr779oin11fhnaLD.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "23026",
+     "title": "攻壳机动队（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/vZ4GEdYIipwXF37BGKN1kgb8BIG.jpg",
+     "media_type": "collection",
+     "original_title": "攻殻機動隊ARISEコレクション",
+     "overview": "本片根据士郎正宗的原作改编，电影采用了新的人物设计，这是一段攻壳机动队成立前夕鲜为人知而又影响深远的故事。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/wlPmzvnoARcfy4KUi7tHswNZZwH.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "196753",
+     "title": "攻壳机动队：崛起（系列）",
+     "year": ""
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/sD5JkMG9J7PFH6fwWta2RaL4mZy.jpg",
+     "media_type": "collection",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX コレクション",
+     "overview": "故事发生在虚构的2030年的日本，特殊部队\"公安九课\"的成员们受命解决各种犯罪、间谍和恐怖主义案件。这其中也包括曾在不久以前轰动一时、但一直未能被主管警署侦破的\"笑面男\"事件。在展开独立调查的过程中，公安九课的成员们发现，\"笑面男\"事件的真相远比它最初显现的要复杂得多。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/q2wZH57ZkRqvJGkOxbTtlTVnmR1.jpg",
+     "score": null,
+     "scraper": "tmdb_collection",
+     "source": "tmdb_collection",
+     "source_id": "443996",
+     "title": "攻壳机动队S.A.C.（系列）",
+     "year": ""
+    },
     {
      "backdrop_url": null,
      "media_type": "tv",
@@ -1336,13 +2418,13 @@
   },
   {
    "error": null,
-   "hits": [],
-   "misses": [
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001",
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001",
     "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
    ],
+   "misses": [],
    "normalized": "auto",
    "query": "SSIS-001",
    "requests_issued": 4,

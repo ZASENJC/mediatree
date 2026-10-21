@@ -883,8 +883,17 @@
    "scraper_source_after": null
   },
   {
-   "applied": [],
-   "apply_reached": false,
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-12",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "35024",
+     "title": "Show!音乐中心"
+    }
+   ],
+   "apply_reached": true,
    "case": "tmdb_tv_search",
    "db_title_after": null,
    "expression": {
@@ -913,8 +922,17 @@
    "scraper_source_after": null
   },
   {
-   "applied": [],
-   "apply_reached": false,
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-13",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "37165",
+     "title": "楚门的世界"
+    }
+   ],
+   "apply_reached": true,
    "case": "tmdb_movie_search",
    "db_title_after": null,
    "expression": {

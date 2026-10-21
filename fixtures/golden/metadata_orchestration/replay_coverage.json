@@ -2,58 +2,55 @@
  "distinct_hits": [
   "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large",
   "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large",
-  "GET https://api.themoviedb.org/3/find/tt0133093?external_source=imdb_id&language=zh-CN",
-  "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
-  "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
-  "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
-  "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN",
-  "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
-  "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
-  "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001",
-  "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ",
-  "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ-999",
-  "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ999",
-  "GET https://www.javdatabase.com/movies/ssis-001/",
-  "GET https://www.javdatabase.com/movies/zzzz-999/",
-  "GET https://www.javdatabase.com/movies/zzzz/",
-  "GET https://www.javdatabase.com/movies/zzzz999/"
- ],
- "distinct_misses": [
   "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large",
-  "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large&type=6",
   "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large",
-  "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large",
-  "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large&type=6",
-  "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large",
-  "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large&type=6",
   "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large",
   "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6",
   "GET https://api.bgm.tv/v0/subjects/132471",
+  "GET https://api.themoviedb.org/3/find/tt0133093?external_source=imdb_id&language=zh-CN",
+  "GET https://api.themoviedb.org/3/movie/37165?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
   "GET https://api.themoviedb.org/3/movie/438631?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+  "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
   "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
   "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
   "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
   "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001",
   "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
   "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+  "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
   "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001",
   "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Show",
   "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=The%20Matrix%201999",
   "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix",
-  "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix%20p",
   "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=zzzz%20no%20such%20anime%20zzzz",
   "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
   "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+  "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
   "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001",
   "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Show",
   "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=The%20Matrix%201999",
   "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix",
-  "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix%20p",
   "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=zzzz%20no%20such%20anime%20zzzz",
+  "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/35024/season/1?language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/35024?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
   "GET https://api.themoviedb.org/3/tv/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
   "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
-  "GET https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp"
+  "GET https://image.tmdb.org/t/p/w500/6hsJknqlPceFxExOe87z5VGgNG9.jpg",
+  "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+  "GET https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+  "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001",
+  "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ",
+  "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ-999",
+  "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ999",
+  "GET https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp",
+  "GET https://www.javdatabase.com/movies/ssis-001/",
+  "GET https://www.javdatabase.com/movies/zzzz-999/",
+  "GET https://www.javdatabase.com/movies/zzzz/",
+  "GET https://www.javdatabase.com/movies/zzzz999/"
  ],
+ "distinct_misses": [],
  "notes": {
   "a5_lesson": "A7 recorded a fixed set of URLs (48 recordings); scan-derived search queries are produced by title_match.build_search_queries, so a recorded search for 'Dune' only hits if the fixture folder name cleans to exactly 'Dune'. This golden therefore uses folder names taken from the recordings where a rule needs a real answer, and reports every miss instead of substituting a response.",
   "no_fabrication": "a miss is recorded as a miss. The script never patches a response in to make a rung pass.",
@@ -75,17 +72,16 @@
   },
   {
    "case": "fixture_ladder/tmdb_id_exact_tv",
-   "hit_count": 2,
-   "hit_rate": 0.666667,
+   "hit_count": 3,
+   "hit_rate": 1.0,
    "hits": [
     "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
     "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN"
    ],
    "library_scraper": "tmdb_tv",
-   "miss_count": 1,
-   "misses": [
-    "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg"
-   ],
+   "miss_count": 0,
+   "misses": [],
    "section": "fixture_ladder"
   },
   {
@@ -104,17 +100,16 @@
   },
   {
    "case": "fixture_ladder/javdatabase_explicit_code",
-   "hit_count": 2,
-   "hit_rate": 0.666667,
+   "hit_count": 3,
+   "hit_rate": 1.0,
    "hits": [
     "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001",
-    "GET https://www.javdatabase.com/movies/ssis-001/"
-   ],
-   "library_scraper": "javdatabase",
-   "miss_count": 1,
-   "misses": [
+    "GET https://www.javdatabase.com/movies/ssis-001/",
     "GET https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp"
    ],
+   "library_scraper": "javdatabase",
+   "miss_count": 0,
+   "misses": [],
    "section": "fixture_ladder"
   },
   {
@@ -136,71 +131,63 @@
   },
   {
    "case": "fixture_ladder/tmdb_title_search_has_candidates",
-   "hit_count": 2,
-   "hit_rate": 0.4,
+   "hit_count": 4,
+   "hit_rate": 1.0,
    "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
-    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
+    "GET https://api.themoviedb.org/3/movie/438631?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "GET https://image.tmdb.org/t/p/w500/6hsJknqlPceFxExOe87z5VGgNG9.jpg"
    ],
    "library_scraper": "auto",
-   "miss_count": 3,
-   "misses": [
-    "GET https://api.themoviedb.org/3/movie/438631?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
-    "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large",
-    "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large&type=6"
-   ],
+   "miss_count": 0,
+   "misses": [],
    "section": "fixture_ladder"
   },
   {
    "case": "fixture_ladder/tmdb_title_search_no_candidates",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "library_scraper": "auto",
-   "miss_count": 10,
-   "misses": [
+   "hit_count": 6,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=The%20Matrix%201999",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=The%20Matrix%201999",
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix",
-    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=the%20matrix%20p",
-    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=the%20matrix%20p",
-    "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large",
-    "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large",
-    "GET https://api.bgm.tv/search/subject/The%20Matrix%201999?responseGroup=large&type=6",
-    "GET https://api.bgm.tv/search/subject/the%20matrix?responseGroup=large&type=6"
+    "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"
    ],
+   "library_scraper": "auto",
+   "miss_count": 0,
+   "misses": [],
    "section": "fixture_ladder"
   },
   {
    "case": "fixture_ladder/bangumi_search_has_candidates",
-   "hit_count": 1,
-   "hit_rate": 0.25,
+   "hit_count": 3,
+   "hit_rate": 1.0,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
+    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large",
+    "GET https://api.bgm.tv/v0/subjects/132471",
+    "GET https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg"
    ],
    "library_scraper": "bangumi",
-   "miss_count": 3,
-   "misses": [
-    "GET https://api.bgm.tv/v0/subjects/132471",
-    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
-    "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
-   ],
+   "miss_count": 0,
+   "misses": [],
    "section": "fixture_ladder"
   },
   {
    "case": "fixture_ladder/bangumi_search_empty",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "library_scraper": "bangumi",
-   "miss_count": 4,
-   "misses": [
+   "hit_count": 4,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large",
     "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=zzzz%20no%20such%20anime%20zzzz",
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=zzzz%20no%20such%20anime%20zzzz"
    ],
+   "library_scraper": "bangumi",
+   "miss_count": 0,
+   "misses": [],
    "section": "fixture_ladder"
   },
   {
@@ -215,61 +202,58 @@
   },
   {
    "case": "search_fanout/auto/Dune",
-   "hit_count": 2,
-   "hit_rate": 0.5,
+   "hit_count": 4,
+   "hit_rate": 1.0,
    "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
-    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
-   ],
-   "miss_count": 2,
-   "misses": [
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/auto/白箱",
-   "hit_count": 1,
-   "hit_rate": 0.25,
+   "hit_count": 4,
+   "hit_rate": 1.0,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
-   ],
-   "miss_count": 3,
-   "misses": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
-    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/auto/攻壳机动队",
-   "hit_count": 1,
-   "hit_rate": 0.25,
+   "hit_count": 4,
+   "hit_rate": 1.0,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
-   ],
-   "miss_count": 3,
-   "misses": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
-    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/auto/SSIS-001",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 4,
-   "misses": [
+   "hit_count": 4,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001",
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001",
     "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
@@ -285,35 +269,35 @@
   },
   {
    "case": "search_fanout/tmdb/白箱",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb/攻壳机动队",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb/SSIS-001",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
@@ -329,35 +313,35 @@
   },
   {
    "case": "search_fanout/tmdb_movie/白箱",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb_movie/攻壳机动队",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb_movie/SSIS-001",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
@@ -373,90 +357,90 @@
   },
   {
    "case": "search_fanout/tmdb_tv/白箱",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb_tv/攻壳机动队",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb_tv/SSIS-001",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb_collection/Dune",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb_collection/白箱",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb_collection/攻壳机动队",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/tmdb_collection/SSIS-001",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/bangumi/Dune",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
@@ -483,13 +467,13 @@
   },
   {
    "case": "search_fanout/bangumi/SSIS-001",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 1,
-   "misses": [
+   "hit_count": 1,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
@@ -566,102 +550,92 @@
   },
   {
    "case": "search_fanout/bogus/Dune",
-   "hit_count": 2,
-   "hit_rate": 0.5,
+   "hit_count": 4,
+   "hit_rate": 1.0,
    "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Dune",
-    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune"
-   ],
-   "miss_count": 2,
-   "misses": [
+    "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
     "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/bogus/白箱",
-   "hit_count": 1,
-   "hit_rate": 0.25,
+   "hit_count": 4,
+   "hit_rate": 1.0,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
-   ],
-   "miss_count": 3,
-   "misses": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
-    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1"
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E7%99%BD%E7%AE%B1",
+    "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/bogus/攻壳机动队",
-   "hit_count": 1,
-   "hit_rate": 0.25,
+   "hit_count": 4,
+   "hit_rate": 1.0,
    "hits": [
-    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
-   ],
-   "miss_count": 3,
-   "misses": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
-    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F"
+    "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "search_fanout/bogus/SSIS-001",
-   "hit_count": 0,
-   "hit_rate": 0.0,
-   "hits": [],
-   "miss_count": 4,
-   "misses": [
+   "hit_count": 4,
+   "hit_rate": 1.0,
+   "hits": [
     "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001",
     "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=SSIS-001",
     "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=SSIS-001",
     "GET https://api.bgm.tv/search/subject/SSIS-001?responseGroup=large"
    ],
+   "miss_count": 0,
+   "misses": [],
    "section": "search_fanout"
   },
   {
    "case": "cache_reuse/run1",
-   "hit_count": 4,
-   "hit_rate": 0.666667,
+   "hit_count": 6,
+   "hit_rate": 1.0,
    "hits": [
     "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
     "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "GET https://api.themoviedb.org/3/tv/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
     "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
     "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN"
    ],
-   "miss_count": 2,
-   "misses": [
-    "GET https://api.themoviedb.org/3/tv/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
-    "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg"
-   ],
+   "miss_count": 0,
+   "misses": [],
    "section": "cache_reuse"
   },
   {
    "case": "cache_reuse/run2",
    "hit_count": 0,
-   "hit_rate": 0.0,
+   "hit_rate": null,
    "hits": [],
-   "miss_count": 2,
-   "misses": [
-    "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
-    "GET https://api.themoviedb.org/3/tv/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN"
-   ],
+   "miss_count": 0,
+   "misses": [],
    "section": "cache_reuse"
   },
   {
    "case": "cache_reuse/run3",
    "hit_count": 0,
-   "hit_rate": 0.0,
+   "hit_rate": null,
    "hits": [],
-   "miss_count": 2,
-   "misses": [
-    "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
-    "GET https://api.themoviedb.org/3/tv/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN"
-   ],
+   "miss_count": 0,
+   "misses": [],
    "section": "cache_reuse"
   }
  ],
@@ -669,9 +643,9 @@
  "tape": {
   "capabilities": {
    "auth_error": 2,
-   "detail": 9,
+   "detail": 108,
    "episode_images": 1,
-   "image_cdn": 4,
+   "image_cdn": 79,
    "images": 2,
    "keywords": 2,
    "person": 1,
@@ -679,18 +653,19 @@
    "person_images": 1,
    "release_dates": 1,
    "reviews": 2,
-   "search": 12,
+   "search": 81,
    "search_backdrops": 3,
-   "season_episode": 2,
+   "search_fixture_variant": 76,
+   "season_episode": 27,
    "season_images": 1,
    "videos": 4
   },
   "path": "fixtures/upstream/tape.jsonl",
-  "recordings": 48
+  "recordings": 392
  },
  "totals": {
-  "hit_rate": 0.336538,
-  "hits": 35,
-  "misses": 69
+  "hit_rate": 1.0,
+  "hits": 97,
+  "misses": 0
  }
 }
