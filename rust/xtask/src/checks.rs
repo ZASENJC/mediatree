@@ -20,17 +20,17 @@ const STORAGE_ALLOWED: &[&str] = &["services/storaged/", "crates/mt-store/", "se
 /// Everything a module may depend on: pure shared libraries plus the contract
 /// crates (red line 2).
 const MODULE_DEPENDENCY_ALLOWLIST: &[&str] = &[
-    "rust/crates/contracts/",
-    "rust/crates/storage-api/",
-    "rust/crates/sdk/",
-    "rust/crates/mt-ipc/",
-    "rust/crates/mt-proc/",
-    "rust/crates/mt-net/",
-    "rust/crates/mt-fs/",
-    "rust/crates/mt-auth/",
-    "rust/crates/mt-naming/",
-    "rust/crates/mt-localmeta/",
-    "rust/crates/mt-store/",
+    "crates/contracts/",
+    "crates/storage-api/",
+    "crates/sdk/",
+    "crates/mt-ipc/",
+    "crates/mt-proc/",
+    "crates/mt-net/",
+    "crates/mt-fs/",
+    "crates/mt-auth/",
+    "crates/mt-naming/",
+    "crates/mt-localmeta/",
+    "crates/mt-store/",
 ];
 
 /// Path whose *source* is not subject to the source-level red lines.
