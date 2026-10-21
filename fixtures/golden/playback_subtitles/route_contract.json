@@ -1,0 +1,243 @@
+{
+ "notes": {
+  "count": 21,
+  "handler_count": "20 handler functions behind 22 decorators (two GET+HEAD pairs: api_default_subtitle_font and api_serve_font)",
+  "source": "contracts/routes.yaml / fixtures/http-corpus/manifest.json — restated, not re-derived; any divergence is a contract bug, not a spec bug"
+ },
+ "rows": [
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-001",
+    "DIFF-004",
+    "DIFF-010"
+   ],
+   "id": "playback.stream",
+   "method": "GET",
+   "owner": "playback",
+   "path": "/api/stream/{movie_id}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004",
+    "DIFF-010"
+   ],
+   "id": "media_probe.media_info",
+   "method": "GET",
+   "owner": "media-probe",
+   "path": "/api/media-info/{movie_id}",
+   "stream": false
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004",
+    "DIFF-010"
+   ],
+   "id": "artwork.cover",
+   "method": "GET",
+   "owner": "artwork",
+   "path": "/api/cover/{movie_id}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004"
+   ],
+   "id": "artwork.continue_cover",
+   "method": "GET",
+   "owner": "artwork",
+   "path": "/api/continue-cover/{movie_id}",
+   "stream": true
+  },
+  {
+   "auth": "app",
+   "diffs": [],
+   "id": "artwork.continue_cover_reset",
+   "method": "POST",
+   "owner": "artwork",
+   "path": "/api/continue-cover-reset/{movie_id}",
+   "stream": false
+  },
+  {
+   "auth": "public",
+   "diffs": [],
+   "id": "artwork.cached_cover",
+   "method": "GET",
+   "owner": "artwork",
+   "path": "/api/cached-cover/{cache_key}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004",
+    "DIFF-010"
+   ],
+   "id": "artwork.episode_still",
+   "method": "GET",
+   "owner": "artwork",
+   "path": "/api/episode-still/{movie_id}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004"
+   ],
+   "id": "artwork.thumbnail",
+   "method": "GET",
+   "owner": "artwork",
+   "path": "/api/thumbnail/{movie_id}/{index}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004",
+    "DIFF-010"
+   ],
+   "id": "subtitles.tracks",
+   "method": "GET",
+   "owner": "subtitles",
+   "path": "/api/subtitle-tracks/{movie_id}",
+   "stream": false
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004",
+    "DIFF-010",
+    "DIFF-046"
+   ],
+   "id": "subtitles.subtitle",
+   "method": "GET",
+   "owner": "subtitles",
+   "path": "/api/subtitle/{movie_id}/{track_index}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004",
+    "DIFF-010",
+    "DIFF-046"
+   ],
+   "id": "subtitles.subtitle_content",
+   "method": "GET",
+   "owner": "subtitles",
+   "path": "/api/subtitle-content/{movie_id}/{track_index}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004",
+    "DIFF-046"
+   ],
+   "id": "subtitles.subtitle_file",
+   "method": "GET",
+   "owner": "subtitles",
+   "path": "/api/subtitle-file/{movie_id}/{track_index}/{filename}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004"
+   ],
+   "id": "playback.external_playlist",
+   "method": "GET",
+   "owner": "playback",
+   "path": "/api/external-play/{filename}",
+   "stream": true
+  },
+  {
+   "auth": "public",
+   "diffs": [],
+   "id": "subtitles.fonts.list",
+   "method": "GET",
+   "owner": "subtitles",
+   "path": "/api/subtitle-fonts",
+   "stream": false
+  },
+  {
+   "auth": "public",
+   "diffs": [],
+   "id": "subtitles.fonts.default.head",
+   "method": "HEAD",
+   "owner": "subtitles",
+   "path": "/api/subtitle-fonts/default",
+   "stream": true
+  },
+  {
+   "auth": "public",
+   "diffs": [],
+   "id": "subtitles.fonts.default.get",
+   "method": "GET",
+   "owner": "subtitles",
+   "path": "/api/subtitle-fonts/default",
+   "stream": true
+  },
+  {
+   "auth": "app",
+   "diffs": [
+    "DIFF-016"
+   ],
+   "id": "subtitles.fonts.upload",
+   "method": "POST",
+   "owner": "subtitles",
+   "path": "/api/subtitle-fonts/upload",
+   "stream": false
+  },
+  {
+   "auth": "app",
+   "diffs": [
+    "DIFF-054"
+   ],
+   "id": "subtitles.fonts.delete",
+   "method": "DELETE",
+   "owner": "subtitles",
+   "path": "/api/subtitle-fonts/{name}",
+   "stream": false
+  },
+  {
+   "auth": "public",
+   "diffs": [
+    "DIFF-048"
+   ],
+   "id": "subtitles.fonts.serve.head",
+   "method": "HEAD",
+   "owner": "subtitles",
+   "path": "/api/subtitle-fonts/{*name}",
+   "stream": true
+  },
+  {
+   "auth": "public",
+   "diffs": [
+    "DIFF-048"
+   ],
+   "id": "subtitles.fonts.serve.get",
+   "method": "GET",
+   "owner": "subtitles",
+   "path": "/api/subtitle-fonts/{*name}",
+   "stream": true
+  },
+  {
+   "auth": "media",
+   "diffs": [
+    "DIFF-004",
+    "DIFF-011"
+   ],
+   "id": "playback.media_file",
+   "method": "GET",
+   "owner": "playback",
+   "path": "/api/media/{*file_path}",
+   "stream": true
+  }
+ ],
+ "schema": "mediatree.golden.playback_subtitles/1"
+}

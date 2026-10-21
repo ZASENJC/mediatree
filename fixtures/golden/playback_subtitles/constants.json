@@ -1,0 +1,166 @@
+{
+ "covers": {
+  "EPISODE_IMAGE_MARKERS": [
+   "cover",
+   "still",
+   "thumb"
+  ],
+  "IMAGE_EXTS_sorted": [
+   ".jpeg",
+   ".jpg",
+   ".png",
+   ".webp"
+  ],
+  "continue_snapshot_min_seconds": 1.0,
+  "continue_snapshot_scale": "scale='min(640,iw)':-2",
+  "still_default_seconds": 30.0,
+  "still_scale": "scale='min(480,iw)':-2"
+ },
+ "notes": {
+  "encoding_order_is_broken": "subtitles.py:43-56 + :68-91 — see encoding_detection.json and spec §3.3; DIFF-046",
+  "font_upload_uses_temp_name": "routers/subtitles.py:211-226 → subtitles.py:231-238 — see font_management.json and spec §3.6; F-13 / DIFF-016",
+  "range_parsing_is_broken": "stream.py:122-131 — see range_matrix.json and spec §3.1; K-02 / DIFF-001",
+  "sync_subprocess_in_handler": "stream.py:36, subtitles.py:252,623,693, covers.py:63,192 — see sync_subprocess.json and spec §3.7; F-03 / DIFF-010",
+  "two_get_head_handlers": "routers/subtitles.py:202-208 (default font) and :236-242 (serve font); ADR-013 keeps two rows for each"
+ },
+ "schema": "mediatree.golden.playback_subtitles/1",
+ "stream": {
+  "MIME_MAP": {
+   ".3g2": "video/3gpp2",
+   ".3gp": "video/3gpp",
+   ".asf": "video/x-ms-asf",
+   ".avi": "video/x-msvideo",
+   ".divx": "video/x-msvideo",
+   ".flv": "video/x-flv",
+   ".m4v": "video/mp4",
+   ".mkv": "video/x-matroska",
+   ".mov": "video/quicktime",
+   ".mp4": "video/mp4",
+   ".mpeg": "video/mpeg",
+   ".mpg": "video/mpeg",
+   ".ogm": "video/ogg",
+   ".ogv": "video/ogg",
+   ".rm": "application/vnd.rn-realmedia",
+   ".rmvb": "application/vnd.rn-realmedia",
+   ".ts": "video/mp2t",
+   ".webm": "video/webm",
+   ".wmv": "video/x-ms-wmv"
+  },
+  "MIME_MAP_count": 19,
+  "MIME_MAP_fallback": "video/mp4 (stream.py:85, `.get(ext, ...)` for unknown ext)",
+  "PROBE_CACHE_TTL": 30.0,
+  "chunk_size_full_stream": 8388608,
+  "chunk_size_range_stream": 8388608,
+  "probe_cache_max_entries": 128,
+  "probe_timeout_seconds": 10,
+  "range_stream_status": 206,
+  "transcode_audio_bitrate": "192k",
+  "transcode_audio_channels": 2,
+  "transcode_audio_codec": "aac",
+  "transcode_audio_video_codec": "copy",
+  "transcode_full_crf": 23,
+  "transcode_full_preset": "ultrafast",
+  "transcode_full_video_codec": "libx264",
+  "unsatisfiable_has_content_range": false,
+  "unsatisfiable_status": 416
+ },
+ "subtitles": {
+  "AUDIO_EXTS_sorted": [
+   ".aac",
+   ".ac3",
+   ".dts",
+   ".eac3",
+   ".flac",
+   ".mka",
+   ".opus"
+  ],
+  "CJK_FONT_RE": "(source\\s*han|noto\\s*sans\\s*cjk|noto\\s*serif\\s*cjk|noto.*cjk|wenquanyi|wqy|pingfang|hiragino|yu\\s*gothic|meiryo|simhei|simsun|yahei|microsoft\\s*yahei|songti|heiti|思源|宋体|黑体|微软雅黑|蘋方|苹方|ヒラギノ|游ゴシック|メイリオ)",
+  "CJK_FONT_RE_flags": 34,
+  "ENCODING_GUESS": [
+   "utf-8-sig",
+   "utf-8",
+   "utf-16",
+   "utf-16-le",
+   "utf-16-be",
+   "gb18030",
+   "gbk",
+   "big5",
+   "shift_jis",
+   "euc-jp",
+   "cp949",
+   "latin-1"
+  ],
+  "EXTERNAL_SUB_CACHE_TTL": 5.0,
+  "FONT_EXTS_sorted": [
+   ".otf",
+   ".ttc",
+   ".ttf",
+   ".woff",
+   ".woff2"
+  ],
+  "SUBTITLE_CONTENT_TYPES": {
+   ".ass": "text/plain",
+   ".srt": "application/x-subrip",
+   ".ssa": "text/plain",
+   ".vtt": "text/vtt"
+  },
+  "SUBTITLE_DIR_NAMES": [
+   "Subs",
+   "subs",
+   "Subtitles",
+   "subtitles",
+   "Subtitle",
+   "subtitle",
+   "字幕"
+  ],
+  "SUBTITLE_EXTS_sorted": [
+   ".ass",
+   ".idx",
+   ".srt",
+   ".ssa",
+   ".sub",
+   ".vtt"
+  ],
+  "SYSTEM_FONT_PRIORITY": [
+   "SourceHanSansCN-Bold.woff2",
+   "SourceHanSansCN-Regular.woff2",
+   "NotoSansCJK-Regular.ttc",
+   "NotoSansCJK-Bold.ttc",
+   "NotoSerifCJK-Regular.ttc",
+   "NotoSerifCJK-Bold.ttc",
+   "wqy-microhei.ttc"
+  ],
+  "TEXT_SUBTITLE_EXTS_sorted": [
+   ".ass",
+   ".srt",
+   ".ssa",
+   ".vtt"
+  ],
+  "VIDEO_EXTS_sorted": [
+   ".avi",
+   ".flv",
+   ".m2ts",
+   ".m4v",
+   ".mkv",
+   ".mov",
+   ".mp4",
+   ".mpeg",
+   ".mpg",
+   ".mts",
+   ".ogv",
+   ".rm",
+   ".rmvb",
+   ".ts",
+   ".webm",
+   ".wmv"
+  ],
+  "system_font_cap": 32,
+  "system_font_roots": [
+   "/usr/share/fonts/opentype/noto",
+   "/usr/share/fonts/truetype/noto",
+   "/usr/share/fonts/truetype/wqy",
+   "/System/Library/Fonts",
+   "/Library/Fonts"
+  ]
+ }
+}

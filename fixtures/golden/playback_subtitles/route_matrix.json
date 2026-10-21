@@ -1,0 +1,804 @@
+{
+ "notes": {
+  "cors_asymmetry": "/api/subtitle adds Access-Control-Allow-Origin, /api/subtitle-content does not (routers/subtitles.py:86-89 vs :119-122)",
+  "external_offset": "routers/subtitles.py:51 assigns 1000+i, so external indices are not stable if the matched set changes",
+  "font_routes_public": "security.py:41-44 makes GET/HEAD on /api/subtitle-fonts* public, so these handlers run before auth",
+  "handler_level_not_wire": "status/headers here come from the Starlette response object, i.e. what the handler decides; middleware, auth (DIFF-004) and h11 framing are covered by fixtures/http-corpus and must not be re-derived here",
+  "stubbed": "get_movie_detail is replaced by a fixture lookup and require_media_access by a no-op, so the script never opens the golden database through the app pool; both stubs are restored in a finally block"
+ },
+ "route_count": 9,
+ "rows": [
+  {
+   "body_length": 279,
+   "body_preview": "[{\"codec\": \"srt\", \"format\": \"srt\", \"index\": 1000, \"is_external\": true, \"language\": \"zh-cn\", \"name\": \"葬送的芙莉莲 S01E01.chs.srt\", \"source\": \"external\", \"stream_index\": -1, \"title\": \"葬送的�",
+   "body_sha256": "80ff49aa3ce8ae225c2d66c3b3b3d4dbf79310a82a4bdf53b5d044e51c6e3f5e",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": [
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1000,
+     "is_external": true,
+     "language": "zh-cn",
+     "name": "葬送的芙莉莲 S01E01.chs.srt",
+     "source": "external",
+     "stream_index": -1,
+     "title": "葬送的芙莉莲 S01E01.chs.srt",
+     "url": "/api/subtitle/5/1000",
+     "web_supported": true
+    }
+   ],
+   "method": "GET",
+   "note": "embedded tracks keep the ffprobe index; external ones start at 1000",
+   "request": "/api/subtitle-tracks/5",
+   "route_id": "subtitles.tracks",
+   "status": 200
+  },
+  {
+   "body_length": 1124,
+   "body_preview": "[{\"codec\": \"srt\", \"format\": \"srt\", \"index\": 1000, \"is_external\": true, \"language\": \"zh-cn\", \"name\": \"葬送的芙莉莲 S01E02.chs.srt\", \"source\": \"external\", \"stream_index\": -1, \"title\": \"葬送的�",
+   "body_sha256": "d06823ffe0d59500ee558f5820b09ce97ce7192dbd40ab96511559434ce0a5c6",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": [
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1000,
+     "is_external": true,
+     "language": "zh-cn",
+     "name": "葬送的芙莉莲 S01E02.chs.srt",
+     "source": "external",
+     "stream_index": -1,
+     "title": "葬送的芙莉莲 S01E02.chs.srt",
+     "url": "/api/subtitle/6/1000",
+     "web_supported": true
+    },
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1001,
+     "is_external": true,
+     "language": "zh-tw",
+     "name": "葬送的芙莉莲 S01E02.cht.srt",
+     "source": "external",
+     "stream_index": -1,
+     "title": "葬送的芙莉莲 S01E02.cht.srt",
+     "url": "/api/subtitle/6/1001",
+     "web_supported": true
+    },
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1002,
+     "is_external": true,
+     "language": "und",
+     "name": "葬送的芙莉莲 S01E02.utf16.srt",
+     "source": "external",
+     "stream_index": -1,
+     "title": "葬送的芙莉莲 S01E02.utf16.srt",
+     "url": "/api/subtitle/6/1002",
+     "web_supported": true
+    },
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1003,
+     "is_external": true,
+     "language": "und",
+     "name": "葬送的芙莉莲 S01E02.utf8bom.srt",
+     "source": "external",
+     "stream_index": -1,
+     "title": "葬送的芙莉莲 S01E02.utf8bom.srt",
+     "url": "/api/subtitle/6/1003",
+     "web_supported": true
+    }
+   ],
+   "method": "GET",
+   "note": "embedded tracks keep the ffprobe index; external ones start at 1000",
+   "request": "/api/subtitle-tracks/6",
+   "route_id": "subtitles.tracks",
+   "status": 200
+  },
+  {
+   "body_length": 248,
+   "body_preview": "[{\"codec\": \"ass\", \"format\": \"ass\", \"index\": 1000, \"is_external\": true, \"language\": \"zh-cn\", \"name\": \"单视频.chs.ass\", \"source\": \"external\", \"stream_index\": -1, \"title\": \"单视频.chs.ass\", \"url\": ",
+   "body_sha256": "df597a9b6e4efee25b6fc5cb013b1f25f14249b3cf92d09a200e150e44f5a740",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": [
+    {
+     "codec": "ass",
+     "format": "ass",
+     "index": 1000,
+     "is_external": true,
+     "language": "zh-cn",
+     "name": "单视频.chs.ass",
+     "source": "external",
+     "stream_index": -1,
+     "title": "单视频.chs.ass",
+     "url": "/api/subtitle/11/1000",
+     "web_supported": true
+    }
+   ],
+   "method": "GET",
+   "note": "embedded tracks keep the ffprobe index; external ones start at 1000",
+   "request": "/api/subtitle-tracks/11",
+   "route_id": "subtitles.tracks",
+   "status": 200
+  },
+  {
+   "body_length": 197,
+   "body_preview": "[{\"codec\": \"ass\", \"format\": \"ass\", \"index\": 2, \"is_external\": false, \"language\": \"chi\", \"source\": \"embedded\", \"stream_index\": 2, \"title\": \"chi\", \"url\": \"/api/subtitle/20/2\", \"web_supported\": true}]",
+   "body_sha256": "3689c9e4bbf94b84e2c07cfb2a1e5e055dec69405fc462d349da69d4921e2e22",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": [
+    {
+     "codec": "ass",
+     "format": "ass",
+     "index": 2,
+     "is_external": false,
+     "language": "chi",
+     "source": "embedded",
+     "stream_index": 2,
+     "title": "chi",
+     "url": "/api/subtitle/20/2",
+     "web_supported": true
+    }
+   ],
+   "method": "GET",
+   "note": "embedded tracks keep the ffprobe index; external ones start at 1000",
+   "request": "/api/subtitle-tracks/20",
+   "route_id": "subtitles.tracks",
+   "status": 200
+  },
+  {
+   "body_length": 482,
+   "body_preview": "[{\"codec\": \"subrip\", \"format\": \"subrip\", \"index\": 2, \"is_external\": false, \"language\": \"eng\", \"source\": \"embedded\", \"stream_index\": 2, \"title\": \"eng\", \"url\": \"/api/subtitle/21/2\", \"web_supported\": tru",
+   "body_sha256": "b6d8ad5c48795b63c9abb7c2999bdb59100d326544ea89f0c58e5543b12de913",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": [
+    {
+     "codec": "subrip",
+     "format": "subrip",
+     "index": 2,
+     "is_external": false,
+     "language": "eng",
+     "source": "embedded",
+     "stream_index": 2,
+     "title": "eng",
+     "url": "/api/subtitle/21/2",
+     "web_supported": true
+    },
+    {
+     "codec": "ass",
+     "format": "ass",
+     "index": 1000,
+     "is_external": true,
+     "language": "zh",
+     "name": "沙丘 Dune (2021) - 2160p.chi.ass",
+     "source": "external",
+     "stream_index": -1,
+     "title": "沙丘 Dune (2021) - 2160p.chi.ass",
+     "url": "/api/subtitle/21/1000",
+     "web_supported": true
+    }
+   ],
+   "method": "GET",
+   "note": "embedded tracks keep the ffprobe index; external ones start at 1000",
+   "request": "/api/subtitle-tracks/21",
+   "route_id": "subtitles.tracks",
+   "status": 200
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [],
+   "headers": {},
+   "method": "GET",
+   "note": "embedded tracks keep the ffprobe index; external ones start at 1000",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle-tracks/999999",
+   "route_id": "subtitles.tracks",
+   "status": 404
+  },
+  {
+   "body_length": 604,
+   "body_preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, Back",
+   "body_sha256": "eaf08774e82dba9e4c24245e0ddfa6a039e7022050ab00ec3bfe14f375090518",
+   "diffs": [],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "604",
+    "content-type": "text/plain; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "",
+   "raised": null,
+   "request": "/api/subtitle/20/2",
+   "route_id": "subtitles.subtitle",
+   "status": 200
+  },
+  {
+   "body_length": 67,
+   "body_preview": "WEBVTT\n\n00:00.100 --> 00:01.900\n[A4 fixture] embedded SRT subtitle\n",
+   "body_sha256": "6f9624d65eacaff943deb865f46a278dc05131569a2d49fdbc4e9e93705d1dca",
+   "diffs": [],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "67",
+    "content-type": "text/vtt; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "",
+   "raised": null,
+   "request": "/api/subtitle/21/2",
+   "route_id": "subtitles.subtitle",
+   "status": 200
+  },
+  {
+   "body_length": 624,
+   "body_preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, Back",
+   "body_sha256": "de5d2860473d807f9c8210638504f17610dcd358ba506ef349fc565b480312e0",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "624",
+    "content-type": "text/plain; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "",
+   "raised": null,
+   "request": "/api/subtitle/21/1000",
+   "route_id": "subtitles.subtitle",
+   "status": 200
+  },
+  {
+   "body_length": 177,
+   "body_preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\n简体中文 GBK 外挂字幕\n\n2\n00:00:02.000 --> 00:00:03.000\n第二行对白。\n\n3\n00:00:03.100 --> 00:00:04.000\nGBK odd-length sample\n",
+   "body_sha256": "04b614c66569242b05b33f9951a533954b97f7d840eac64b5957d80006e6bbb8",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "177",
+    "content-type": "text/vtt; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "",
+   "raised": null,
+   "request": "/api/subtitle/6/1000",
+   "route_id": "subtitles.subtitle",
+   "status": 200
+  },
+  {
+   "body_length": 123,
+   "body_preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\n羉砰いゅ Big5 本辊\n\n2\n00:00:02.000 --> 00:00:03.000\n材︽癸フ\n",
+   "body_sha256": "0f9d0910d60e0c328301976b143bf68f9bbacf80a0261d1ad655c14aa32d8694",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "123",
+    "content-type": "text/vtt; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "",
+   "raised": null,
+   "request": "/api/subtitle/6/1001",
+   "route_id": "subtitles.subtitle",
+   "status": 200
+  },
+  {
+   "body_length": 60,
+   "body_preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\nUTF-16 外挂字幕\n",
+   "body_sha256": "978f421abfa593083855b7a3270af8f748e1f6c1f4c6e984189b186efabe465e",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "60",
+    "content-type": "text/vtt; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "",
+   "raised": null,
+   "request": "/api/subtitle/6/1002",
+   "route_id": "subtitles.subtitle",
+   "status": 200
+  },
+  {
+   "body_length": 63,
+   "body_preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\nUTF-8 BOM 外挂字幕\n",
+   "body_sha256": "15fa210ab55f6f84b99c934d7dad34fcef82aa8a623fd3a9e04db46673e20e6c",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "63",
+    "content-type": "text/vtt; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "",
+   "raised": null,
+   "request": "/api/subtitle/6/1003",
+   "route_id": "subtitles.subtitle",
+   "status": 200
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "headers": {},
+   "method": "GET",
+   "note": "",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle/5/1000",
+   "route_id": "subtitles.subtitle",
+   "status": 404
+  },
+  {
+   "body_length": 626,
+   "body_preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, Back",
+   "body_sha256": "5e6d6364091cad3431f60b0531576b15c3603f6a9af137219bb52965238e5c13",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "626",
+    "content-type": "text/plain; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "",
+   "raised": null,
+   "request": "/api/subtitle/11/1000",
+   "route_id": "subtitles.subtitle",
+   "status": 200
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "headers": {},
+   "method": "GET",
+   "note": "",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle/12/1000",
+   "route_id": "subtitles.subtitle",
+   "status": 404
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [],
+   "headers": {},
+   "method": "GET",
+   "note": "",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle/999999/0",
+   "route_id": "subtitles.subtitle",
+   "status": 404
+  },
+  {
+   "body_length": 67,
+   "body_preview": "WEBVTT\n\n00:00.100 --> 00:01.900\n[A4 fixture] embedded SRT subtitle\n",
+   "body_sha256": "6f9624d65eacaff943deb865f46a278dc05131569a2d49fdbc4e9e93705d1dca",
+   "diffs": [],
+   "error": null,
+   "headers": {
+    "content-length": "67",
+    "content-type": "text/vtt; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "same payload as /api/subtitle without Access-Control-Allow-Origin",
+   "raised": null,
+   "request": "/api/subtitle-content/21/2",
+   "route_id": "subtitles.subtitle_content",
+   "status": 200
+  },
+  {
+   "body_length": 624,
+   "body_preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, Back",
+   "body_sha256": "de5d2860473d807f9c8210638504f17610dcd358ba506ef349fc565b480312e0",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "624",
+    "content-type": "text/plain; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "same payload as /api/subtitle without Access-Control-Allow-Origin",
+   "raised": null,
+   "request": "/api/subtitle-content/21/1000",
+   "route_id": "subtitles.subtitle_content",
+   "status": 200
+  },
+  {
+   "body_length": 177,
+   "body_preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\n简体中文 GBK 外挂字幕\n\n2\n00:00:02.000 --> 00:00:03.000\n第二行对白。\n\n3\n00:00:03.100 --> 00:00:04.000\nGBK odd-length sample\n",
+   "body_sha256": "04b614c66569242b05b33f9951a533954b97f7d840eac64b5957d80006e6bbb8",
+   "diffs": [
+    "DIFF-046"
+   ],
+   "error": null,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "content-length": "177",
+    "content-type": "text/vtt; charset=utf-8"
+   },
+   "method": "GET",
+   "note": "same payload as /api/subtitle without Access-Control-Allow-Origin",
+   "raised": null,
+   "request": "/api/subtitle-content/6/1000",
+   "route_id": "subtitles.subtitle_content",
+   "status": 200
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [],
+   "headers": {},
+   "method": "GET",
+   "note": "same payload as /api/subtitle without Access-Control-Allow-Origin",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle-content/21/100",
+   "route_id": "subtitles.subtitle_content",
+   "status": 404
+  },
+  {
+   "body_length": 624,
+   "body_preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, Back",
+   "body_sha256": "de5d2860473d807f9c8210638504f17610dcd358ba506ef349fc565b480312e0",
+   "diffs": [],
+   "error": null,
+   "headers": {
+    "accept-ranges": "bytes",
+    "access-control-allow-origin": "*",
+    "content-disposition": "attachment; filename*=utf-8''%E6%B2%99%E4%B8%98%20Dune%20%282021%29%20-%202160p.chi.ass",
+    "content-length": "624",
+    "content-type": "audio/aac",
+    "etag": "\"dd28903a1291f00dba470c8290e1a5f1\"",
+    "last-modified": "Wed, 01 Jan 2020 00:00:00 GMT"
+   },
+   "method": "GET",
+   "note": "filename only affects Content-Disposition",
+   "raised": null,
+   "request": "/api/subtitle-file/21/1000/x.ass",
+   "route_id": "subtitles.subtitle_file",
+   "status": 200
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [],
+   "headers": {},
+   "method": "GET",
+   "note": "filename only affects Content-Disposition",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle-file/21/2/x.ass",
+   "route_id": "subtitles.subtitle_file",
+   "status": 404
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [],
+   "headers": {},
+   "method": "GET",
+   "note": "filename only affects Content-Disposition",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle-file/21/1999/x.ass",
+   "route_id": "subtitles.subtitle_file",
+   "status": 404
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [],
+   "headers": {},
+   "method": "GET",
+   "note": "filename only affects Content-Disposition",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle-file/999999/1000/x.ass",
+   "route_id": "subtitles.subtitle_file",
+   "status": 404
+  },
+  {
+   "body_length": 340,
+   "body_preview": "#EXTM3U\n#EXTVLCOPT:sub-file=http://127.0.0.1/api/subtitle-file/5/1000/%E8%91%AC%E9%80%81%E7%9A%84%E8%8A%99%E8%8E%89%E8%8E%B2%20S01E01.chs.srt\n#EXT-X-MPV-OPT:sub-file=http://127.0.0.1/api/subtitle-file",
+   "body_sha256": "88a00371ba303cb669e5d7532fec83c602342d8fe5a6f078e274db39a6d54b93",
+   "diffs": [],
+   "error": null,
+   "headers": {
+    "content-disposition": "attachment; filename=\"mediatree-5.m3u\"",
+    "content-length": "340",
+    "content-type": "audio/x-mpegurl"
+   },
+   "method": "GET",
+   "note": "absolute URLs are rebuilt from request.base_url",
+   "raised": null,
+   "request": "/api/external-play/5.m3u",
+   "route_id": "playback.external_playlist",
+   "status": 200
+  },
+  {
+   "body_length": 310,
+   "body_preview": "#EXTM3U\n#EXTVLCOPT:sub-file=http://127.0.0.1/api/subtitle-file/21/1000/%E6%B2%99%E4%B8%98%20Dune%20%282021%29%20-%202160p.chi.ass\n#EXT-X-MPV-OPT:sub-file=http://127.0.0.1/api/subtitle-file/21/1000/%E6",
+   "body_sha256": "12a413e45f7297d80bc1926b959ecc4b4c98576575bbfd48b8890231fc1f30ef",
+   "diffs": [],
+   "error": null,
+   "headers": {
+    "content-disposition": "attachment; filename=\"mediatree-21.m3u\"",
+    "content-length": "310",
+    "content-type": "audio/x-mpegurl"
+   },
+   "method": "GET",
+   "note": "absolute URLs are rebuilt from request.base_url",
+   "raised": null,
+   "request": "/api/external-play/21.m3u",
+   "route_id": "playback.external_playlist",
+   "status": 200
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [],
+   "headers": {},
+   "method": "GET",
+   "note": "absolute URLs are rebuilt from request.base_url",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/external-play/999999.m3u",
+   "route_id": "playback.external_playlist",
+   "status": 404
+  },
+  {
+   "body_length": 488,
+   "body_preview": "{\"fonts\": [{\"default\": true, \"family\": \"Hiragino Sans GB\", \"name\": \"system/Hiragino Sans GB.ttc\", \"size\": 23510656, \"source\": \"system\"}, {\"default\": false, \"family\": \"Songti\", \"name\": \"system/Songti.t",
+   "body_sha256": "4b8b2a5bfd10944e94fb53aa61949c67332bf18673a01cda1421aacc2214d0ad",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": {
+    "fonts": [
+     {
+      "default": true,
+      "family": "Hiragino Sans GB",
+      "name": "system/Hiragino Sans GB.ttc",
+      "size": 23510656,
+      "source": "system"
+     },
+     {
+      "default": false,
+      "family": "Songti",
+      "name": "system/Songti.ttc",
+      "size": 66902744,
+      "source": "system"
+     },
+     {
+      "default": false,
+      "family": "STHeiti Light",
+      "name": "system/STHeiti Light.ttc",
+      "size": 55775164,
+      "source": "system"
+     },
+     {
+      "default": false,
+      "family": "STHeiti Medium",
+      "name": "system/STHeiti Medium.ttc",
+      "size": 55746488,
+      "source": "system"
+     }
+    ]
+   },
+   "method": "GET",
+   "note": "machine specific (host fonts); recorded for shape only",
+   "request": "/api/subtitle-fonts",
+   "route_id": "subtitles.fonts.list",
+   "status": 200
+  },
+  {
+   "body_length": 23510656,
+   "body_preview": "ttcf\u0000\u0002\u0000\u0000\u0000\u0000\u0000\u0004\u0000\u0000\u0000(\u0000\u0000\u00014\u0000\u0000\u0002@\u0000\u0000\u0003L\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000OTTO\u0000\u0010\u0001\u0000\u0000\u0004\u0000\u0000BASE\u001b�\u0018�\u0000\u00003l\u0000\u0000\u0000�CFF d\u001a\u0016\u001c\u0000\u0006��\u0000��gGPOS\nP[4\u0000\u0000AX\u0000\u0000\u0004�GSUB\u0014vV�\u0001b��\u0000\u0000�|OS/2�0\u0017V\u0000\u00002�\u0000\u0000\u0000`VORG\u001b��\u0014\u0000\u00009p\u0000\u0000\u00034cmap�)��\u0001cvl\u0000\u0003H\u0013head�\"a\u0013\u0000\u0000\u0004�\u0000\u0000\u00006hhea\b�Z�\u0000\u00002\u001c\u0000\u0000\u0000$hmtx",
+   "body_sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a",
+   "diffs": [],
+   "error": null,
+   "headers": {
+    "accept-ranges": "bytes",
+    "cache-control": "public, max-age=86400",
+    "content-length": "23510656",
+    "content-type": "font/collection",
+    "etag": "\"6f485066a2f4a58646a483bcc6867f7c\"",
+    "last-modified": "Thu, 24 Sep 2026 07:10:37 GMT"
+   },
+   "method": "GET",
+   "note": "machine specific",
+   "raised": null,
+   "request": "/api/subtitle-fonts/default",
+   "route_id": "subtitles.fonts.default",
+   "status": 200
+  },
+  {
+   "body_length": 0,
+   "body_preview": "",
+   "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "diffs": [
+    "DIFF-048"
+   ],
+   "error": null,
+   "headers": {},
+   "method": "GET",
+   "note": "empty name → 500 in Python (DIFF-048); unknown system/ → 500",
+   "raised": "RuntimeError: File at path <tmp>/data/fonts is not a file.",
+   "request": "/api/subtitle-fonts/",
+   "route_id": "subtitles.fonts.serve",
+   "status": 500
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [
+    "DIFF-048"
+   ],
+   "headers": {},
+   "method": "GET",
+   "note": "empty name → 500 in Python (DIFF-048); unknown system/ → 500",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/subtitle-fonts/nope.ttf",
+   "route_id": "subtitles.fonts.serve",
+   "status": 404
+  },
+  {
+   "body_length": 0,
+   "body_preview": "",
+   "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "diffs": [
+    "DIFF-048"
+   ],
+   "error": null,
+   "headers": {},
+   "method": "GET",
+   "note": "empty name → 500 in Python (DIFF-048); unknown system/ → 500",
+   "raised": "RuntimeError: File at path . is not a file.",
+   "request": "/api/subtitle-fonts/system/NoSuchFont.ttc",
+   "route_id": "subtitles.fonts.serve",
+   "status": 500
+  },
+  {
+   "body_length": 136,
+   "body_preview": "{\"audio_channels\": 2, \"audio_codec\": \"aac\", \"container\": \"mkv\", \"duration\": 2.023, \"external_audio_tracks\": \"[]\", \"video_codec\": \"h264\"}",
+   "body_sha256": "e711009e4652384b2da7b277e270554563e84085d493319e5d746882e12a14b6",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "external_audio_tracks": "[]",
+    "video_codec": "h264"
+   },
+   "method": "GET",
+   "note": "",
+   "request": "/api/media-info/20",
+   "route_id": "media_probe.media_info",
+   "status": 200
+  },
+  {
+   "body_length": 137,
+   "body_preview": "{\"audio_channels\": 2, \"audio_codec\": \"eac3\", \"container\": \"mkv\", \"duration\": 2.005, \"external_audio_tracks\": \"[]\", \"video_codec\": \"hevc\"}",
+   "body_sha256": "4c13ad9362aec8cb274a35fe1b59472d2b45449c13b5b07e56649ba45a0a1a0c",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": {
+    "audio_channels": 2,
+    "audio_codec": "eac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "external_audio_tracks": "[]",
+    "video_codec": "hevc"
+   },
+   "method": "GET",
+   "note": "",
+   "request": "/api/media-info/21",
+   "route_id": "media_probe.media_info",
+   "status": 200
+  },
+  {
+   "body_length": 136,
+   "body_preview": "{\"audio_channels\": 2, \"audio_codec\": \"ac3\", \"container\": \"mkv\", \"duration\": 2.005, \"external_audio_tracks\": \"[]\", \"video_codec\": \"h264\"}",
+   "body_sha256": "21ec6e22b85bdc54efcfe868da4370ce3269d064356c7747137b7858d9119c2a",
+   "diffs": [],
+   "headers": {
+    "content-type": "application/json"
+   },
+   "json": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "external_audio_tracks": "[]",
+    "video_codec": "h264"
+   },
+   "method": "GET",
+   "note": "",
+   "request": "/api/media-info/5",
+   "route_id": "media_probe.media_info",
+   "status": 200
+  },
+  {
+   "body_length": 0,
+   "body_preview": null,
+   "body_sha256": null,
+   "detail": "Not Found",
+   "diffs": [],
+   "headers": {},
+   "method": "GET",
+   "note": "",
+   "raised": "HTTPException: 404: Not Found",
+   "request": "/api/media-info/999999",
+   "route_id": "media_probe.media_info",
+   "status": 404
+  }
+ ],
+ "schema": "mediatree.golden.playback_subtitles/1"
+}

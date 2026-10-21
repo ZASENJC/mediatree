@@ -1,0 +1,197 @@
+{
+ "FONT_EXTS_sorted": [
+  ".otf",
+  ".ttc",
+  ".ttf",
+  ".woff",
+  ".woff2"
+ ],
+ "data_dir": "<tmp>/data",
+ "default_font": {
+  "name": "Hiragino Sans GB.ttc",
+  "path": "/System/Library/Fonts/Hiragino Sans GB.ttc",
+  "source": "system"
+ },
+ "fonts_dir": "<tmp>/data/fonts",
+ "list_fonts": [
+  {
+   "default": true,
+   "family": "Hiragino Sans GB",
+   "name": "system/Hiragino Sans GB.ttc",
+   "size": 23510656,
+   "source": "system"
+  },
+  {
+   "default": false,
+   "family": "Songti",
+   "name": "system/Songti.ttc",
+   "size": 66902744,
+   "source": "system"
+  },
+  {
+   "default": false,
+   "family": "STHeiti Light",
+   "name": "system/STHeiti Light.ttc",
+   "size": 55775164,
+   "source": "system"
+  },
+  {
+   "default": false,
+   "family": "STHeiti Medium",
+   "name": "system/STHeiti Medium.ttc",
+   "size": 55746488,
+   "source": "system"
+  }
+ ],
+ "resolve_font_path": [
+  {
+   "basename_only": "fonts",
+   "exists": true,
+   "is_dir": true,
+   "name": "",
+   "resolved": "<tmp>/data/fonts",
+   "resolved_str_equals_dot": false
+  },
+  {
+   "basename_only": "nope.ttf",
+   "exists": false,
+   "is_dir": false,
+   "name": "nope.ttf",
+   "resolved": "<tmp>/data/fonts/nope.ttf",
+   "resolved_str_equals_dot": false
+  },
+  {
+   "basename_only": "",
+   "exists": true,
+   "is_dir": true,
+   "name": "system/NoSuchFont.ttc",
+   "resolved": ".",
+   "resolved_str_equals_dot": true
+  },
+  {
+   "basename_only": "escape.ttf",
+   "exists": false,
+   "is_dir": false,
+   "name": "../escape.ttf",
+   "resolved": "<tmp>/data/fonts/escape.ttf",
+   "resolved_str_equals_dot": false
+  },
+  {
+   "basename_only": "font.ttf",
+   "exists": false,
+   "is_dir": false,
+   "name": "sub/dir/font.ttf",
+   "resolved": "<tmp>/data/fonts/font.ttf",
+   "resolved_str_equals_dot": false
+  },
+  {
+   "basename_only": "Hiragino Sans GB.ttc",
+   "exists": true,
+   "is_dir": false,
+   "name": "system/Hiragino Sans GB.ttc",
+   "resolved": "/System/Library/Fonts/Hiragino Sans GB.ttc",
+   "resolved_str_equals_dot": false
+  }
+ ],
+ "rules": {
+  "default_choice": "subtitles.py:164-176 — uploaded CJK-matching fonts first (sorted by _font_rank), else the first system font",
+  "delete": "subtitles.py:241-247 — get_fonts_dir() / Path(name).name, unlink if it exists; a name containing '/' is basename'd first, so the route must reject those itself (DIFF-054)",
+  "empty_name": "resolve_font_path('') → the fonts directory itself, exists() is True → FileResponse(directory) → RuntimeError → 500 (DIFF-048)",
+  "family_reading": "subtitles.py:189-228 — fontTools nameID 16 then nameID 1; .ttc prefers a face whose family matches SC|CN|GB|TC|HK|JP|KR; on ImportError or any error it falls back to the file stem",
+  "list_fonts_shape": "subtitles.py:100-121 — uploaded entries carry the bare file name and source='uploaded'; system entries are prefixed 'system/' and carry source='system'; `default` is a path comparison against get_default_subtitle_font_path()",
+  "system_prefix": "subtitles.py:180-186 — a name starting with 'system/' is reduced to Path(name).name and looked up among _system_cjk_fonts() by exact file name; when nothing matches it returns Path('') whose str() is '.' (a directory), so routers/subtitles.py:240 `p.exists()` is True and FileResponse raises → 500",
+  "system_scan": "subtitles.py:142-161 — @lru_cache(maxsize=1); rglob each of the five roots, keep files whose suffix is in FONT_EXTS and whose NAME matches CJK_FONT_RE, sort by _font_rank, keep the first 32",
+  "uploaded_lookup": "subtitles.py:186 — otherwise get_fonts_dir() / Path(name).name, i.e. only the basename is used, so '../x' cannot escape the fonts directory"
+ },
+ "schema": "mediatree.golden.playback_subtitles/1",
+ "system_fonts": {
+  "cap": 32,
+  "count": 4,
+  "entries": [
+   {
+    "family": "Hiragino Sans GB",
+    "name": "Hiragino Sans GB.ttc",
+    "path": "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    "rank": [
+     50,
+     "hiragino sans gb.ttc"
+    ],
+    "size": 23510656
+   },
+   {
+    "family": "Songti",
+    "name": "Songti.ttc",
+    "path": "/System/Library/Fonts/Supplemental/Songti.ttc",
+    "rank": [
+     100,
+     "songti.ttc"
+    ],
+    "size": 66902744
+   },
+   {
+    "family": "STHeiti Light",
+    "name": "STHeiti Light.ttc",
+    "path": "/System/Library/Fonts/STHeiti Light.ttc",
+    "rank": [
+     100,
+     "stheiti light.ttc"
+    ],
+    "size": 55775164
+   },
+   {
+    "family": "STHeiti Medium",
+    "name": "STHeiti Medium.ttc",
+    "path": "/System/Library/Fonts/STHeiti Medium.ttc",
+    "rank": [
+     100,
+     "stheiti medium.ttc"
+    ],
+    "size": 55746488
+   }
+  ],
+  "is_lru_cached": true,
+  "lru_cache_info": {
+   "currsize": 1,
+   "hits": 3,
+   "maxsize": 1,
+   "misses": 1
+  },
+  "machine_specific": true,
+  "machine_specific_note": "this list is whatever the host has installed; the Rust test must compare the *rule* (filter + rank + cap), not the names",
+  "roots": [
+   "/usr/share/fonts/opentype/noto",
+   "/usr/share/fonts/truetype/noto",
+   "/usr/share/fonts/truetype/wqy",
+   "/System/Library/Fonts",
+   "/Library/Fonts"
+  ]
+ },
+ "upload": {
+  "delete_by_original_name_returns": true,
+  "delete_by_temp_name_returns": true,
+  "original_name_case": {
+   "family": "MyFancyFont",
+   "installed_exists": true,
+   "installed_name": "MyFancyFont.ttf",
+   "note": "install_font copies <source>.name, so the caller determines the final name",
+   "source_name": "MyFancyFont.ttf"
+  },
+  "route_validation": {
+   "allowed_suffixes": [
+    ".ttf",
+    ".otf",
+    ".ttc",
+    ".woff",
+    ".woff2"
+   ],
+   "content_not_validated": "routers/subtitles.py:213 checks the suffix only; a 25-byte non-font file is accepted and stored (F-13)",
+   "error_detail": "Only font files allowed (.ttf, .otf, .ttc, .woff, .woff2)",
+   "error_status": 400
+  },
+  "temp_name_case": {
+   "family": "tmpab12cd34",
+   "installed_name": "tmpab12cd34.ttf",
+   "source_name": "tmpab12cd34.ttf"
+  }
+ }
+}

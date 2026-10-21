@@ -1,0 +1,821 @@
+{
+ "cache": {
+  "copy_semantics": "dict() on both write and read, so callers cannot corrupt it",
+  "eviction": "when len > 128, drop the entry with the smallest stored timestamp",
+  "global": "module-level dict guarded by a threading.Lock (01-findings §4 list)",
+  "key": "f'{file_path}:{os.path.getmtime(file_path)}'",
+  "max_entries": 128,
+  "path_missing": "_cached_probe raises FileNotFoundError from os.path.getmtime before any subprocess runs, so get_media_info's try/except is what turns a missing file into zeroed fields",
+  "ttl_seconds": 30.0
+ },
+ "notes": {
+  "codec_selection": "first stream with codec_type=='video' / =='audio'; when there is no audio stream, audio_codec is '' and audio_channels is 0",
+  "container": "file suffix lowercased without the dot, not the format name",
+  "duration_field": "float(format.duration) — a string in ffprobe JSON, 0.0 when absent",
+  "probe_argv": [
+   "ffprobe",
+   "-v",
+   "quiet",
+   "-print_format",
+   "json",
+   "-show_format",
+   "-show_streams",
+   "<path>"
+  ]
+ },
+ "rows": [
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 1,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 2,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 3,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.005000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "movie_id": 4,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+   "size": 16852,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "ac3",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": null,
+     "codec_name": "ass",
+     "codec_type": "subtitle",
+     "index": 2,
+     "language": "jpn",
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.005000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "movie_id": 5,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv",
+   "size": 16124,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "ac3",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 6,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 7,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 8,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 9,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Edge Cases/.hidden/隐藏目录里的视频.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 10,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Edge Cases/__MACOSX/资源分支视频.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 11,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Edge Cases/单视频目录/单视频.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 12,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Edge Cases/同目录双集/迷你系列 01.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 13,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Edge Cases/同目录双集/迷你系列 02.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 14,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Edge Cases/损坏NFO/损坏NFO视频.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 15,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 16,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Edge Cases/跳过目录/父目录视频.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.000000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mp4",
+    "duration": 2.0,
+    "video_codec": "h264"
+   },
+   "movie_id": 17,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/JAV/ABP123/ABP123.mp4",
+   "size": 15084,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": "und",
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": "und",
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.005000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "movie_id": 18,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/JAV/SNIS-001/SNIS-001.mkv",
+   "size": 16124,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "ac3",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 19,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 20,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+   "size": 15111,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": null,
+     "codec_name": "ass",
+     "codec_type": "subtitle",
+     "index": 2,
+     "language": "chi",
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.005000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "eac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "hevc"
+   },
+   "movie_id": 21,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+   "size": 13817,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "hevc",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "eac3",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": null,
+     "codec_name": "subrip",
+     "codec_type": "subtitle",
+     "index": 2,
+     "language": "eng",
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 22,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.023000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "movie_id": 23,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/中文目录/电视剧/第一季/中文剧名 第一集.mkv",
+   "size": 14371,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "aac",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  },
+  {
+   "format_duration": "2.005000",
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "movie_id": 24,
+   "mtime_epoch": 1577836800,
+   "path": "fixtures/media/中文目录/电视剧/第一季/中文剧名 第二集.mkv",
+   "size": 16124,
+   "streams": [
+    {
+     "channels": null,
+     "codec_name": "h264",
+     "codec_type": "video",
+     "index": 0,
+     "language": null,
+     "title": null
+    },
+    {
+     "channels": 2,
+     "codec_name": "ac3",
+     "codec_type": "audio",
+     "index": 1,
+     "language": null,
+     "title": null
+    }
+   ]
+  }
+ ],
+ "schema": "mediatree.golden.playback_subtitles/1"
+}

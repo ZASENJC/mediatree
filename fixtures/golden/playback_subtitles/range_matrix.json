@@ -1,0 +1,981 @@
+{
+ "counts": {
+  "b7_extra": 26,
+  "no_range": 1,
+  "total": 36,
+  "verification_4_4": 9
+ },
+ "file_size": 15111,
+ "full_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+ "mime": "video/x-matroska",
+ "movie_id": 20,
+ "notes": {
+  "416_body_empty": "stream.py:130 `Response(status_code=416)` → empty body, **no Content-Range**; DIFF-001 requires `bytes */size`.",
+  "500_text": "unhandled ValueError is rendered by Starlette's ServerErrorMiddleware: 21 bytes, text/plain; charset=utf-8, body 'Internal Server Error'.",
+  "cors_headers_only_on_206": "stream.py:144-155 attaches Access-Control-Allow-*/Expose-Headers only to the 206 branch; the 200 branch (stream.py:112-119) only sets Access-Control-Allow-Origin.",
+  "declared_vs_delivered": "several 206 rows declare a Content-Length larger than the bytes they deliver ('bytes=100-999999', 'bytes=0-999999999', 'bytes=0-16124'); uvicorn raises ClientDisconnected/warning on those. The delivered_bytes column is the truth, and DIFF-001 fixes it by clamping.",
+  "transport_rows": [
+   "bytes=200-100"
+  ]
+ },
+ "referenced_path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+ "rows": [
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "actual_bytes": 15111,
+    "clamped_end": 15110,
+    "content_length": 15111,
+    "content_range": "bytes 0-15110/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-15110/15111",
+    "declared_content_length": 15111,
+    "delivered_bytes": 15111,
+    "delivered_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "disk_slice_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "15111",
+     "content-range": "bytes 0-15110/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "actual_bytes": 1,
+    "clamped_end": 0,
+    "content_length": 1,
+    "content_range": "bytes 0-0/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-0/15111",
+    "declared_content_length": 1,
+    "delivered_bytes": 1,
+    "delivered_sha256": "58f7b0780592032e4d8602a3e8690fb2c701b2e1dd546e703445aabd6469734d",
+    "disk_slice_sha256": "58f7b0780592032e4d8602a3e8690fb2c701b2e1dd546e703445aabd6469734d",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "1",
+     "content-range": "bytes 0-0/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-0",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "actual_bytes": 100,
+    "clamped_end": 199,
+    "content_length": 100,
+    "content_range": "bytes 100-199/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 100-199/15111",
+    "declared_content_length": 100,
+    "delivered_bytes": 100,
+    "delivered_sha256": "1fe9f666e54b3a6de0dfd8616b091458d9e7a046b7932139aeaf4d7805a158cc",
+    "disk_slice_sha256": "1fe9f666e54b3a6de0dfd8616b091458d9e7a046b7932139aeaf4d7805a158cc",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "100",
+     "content-range": "bytes 100-199/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=100-199",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: ''",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=-500",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: ''",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=-0",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "outcome": "416",
+    "reason": "start >= file_size (stream.py:129)"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": 0,
+    "delivered_bytes": 0,
+    "delivered_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exception": null,
+    "headers": {
+     "content-length": "0"
+    },
+    "outcome": "416",
+    "status": 416,
+    "transport_error": null
+   },
+   "range_header": "bytes=999999999-",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "content_length": -99,
+    "outcome": "broken_connection",
+    "reason": "negative Content-Length handed to h11"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exception": null,
+    "headers": {},
+    "outcome": "broken_connection",
+    "status": null,
+    "transport_error": "RemoteProtocolError: Server disconnected without sending a response."
+   },
+   "range_header": "bytes=200-100",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "actual_bytes": 15111,
+    "clamped_end": 15110,
+    "content_length": 1000000000,
+    "content_range": "bytes 0-999999999/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-999999999/15111",
+    "declared_content_length": 1000000000,
+    "delivered_bytes": 15111,
+    "delivered_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "disk_slice_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "1000000000",
+     "content-range": "bytes 0-999999999/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-999999999",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "verification_4_4",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: '1,5'",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-1,5-6",
+   "why": "08 §4.4"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 2,
+    "clamped_end": 15110,
+    "content_length": 2,
+    "content_range": "bytes 15109-15110/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 15109-15110/15111",
+    "declared_content_length": 2,
+    "delivered_bytes": 2,
+    "delivered_sha256": "69a409043f045dd98b0fc1d90f09314e7d4e26a61ffc396d039e1bdd05462738",
+    "disk_slice_sha256": "69a409043f045dd98b0fc1d90f09314e7d4e26a61ffc396d039e1bdd05462738",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "2",
+     "content-range": "bytes 15109-15110/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=15109-15110",
+   "why": "last two bytes, end == size-1 exactly"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 1,
+    "clamped_end": 15110,
+    "content_length": 1,
+    "content_range": "bytes 15110-15110/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 15110-15110/15111",
+    "declared_content_length": 1,
+    "delivered_bytes": 1,
+    "delivered_sha256": "e632b7095b0bf32c260fa4c539e9fd7b852d0de454e9be26f24d0d6f91d069d3",
+    "disk_slice_sha256": "e632b7095b0bf32c260fa4c539e9fd7b852d0de454e9be26f24d0d6f91d069d3",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "1",
+     "content-range": "bytes 15110-15110/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=15110-15110",
+   "why": "single byte at EOF"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 1,
+    "clamped_end": 15110,
+    "content_length": 1,
+    "content_range": "bytes 15110-15110/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 15110-15110/15111",
+    "declared_content_length": 1,
+    "delivered_bytes": 1,
+    "delivered_sha256": "e632b7095b0bf32c260fa4c539e9fd7b852d0de454e9be26f24d0d6f91d069d3",
+    "disk_slice_sha256": "e632b7095b0bf32c260fa4c539e9fd7b852d0de454e9be26f24d0d6f91d069d3",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "1",
+     "content-range": "bytes 15110-15110/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=15110-",
+   "why": "start == size-1, open ended → 1 byte"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "416",
+    "reason": "start >= file_size (stream.py:129)"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": 0,
+    "delivered_bytes": 0,
+    "delivered_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exception": null,
+    "headers": {
+     "content-length": "0"
+    },
+    "outcome": "416",
+    "status": 416,
+    "transport_error": null
+   },
+   "range_header": "bytes=15111-",
+   "why": "start == size → must be 416"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "416",
+    "reason": "start >= file_size (stream.py:129)"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": 0,
+    "delivered_bytes": 0,
+    "delivered_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exception": null,
+    "headers": {
+     "content-length": "0"
+    },
+    "outcome": "416",
+    "status": 416,
+    "transport_error": null
+   },
+   "range_header": "bytes=15211-",
+   "why": "start far past EOF → must be 416"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 15111,
+    "clamped_end": 15110,
+    "content_length": 15111,
+    "content_range": "bytes 0-15110/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-15110/15111",
+    "declared_content_length": 15111,
+    "delivered_bytes": 15111,
+    "delivered_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "disk_slice_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "15111",
+     "content-range": "bytes 0-15110/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-15110",
+   "why": "end == size-1, the whole file as a 206"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 15111,
+    "clamped_end": 15110,
+    "content_length": 15112,
+    "content_range": "bytes 0-15111/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-15111/15111",
+    "declared_content_length": 15112,
+    "delivered_bytes": 15111,
+    "delivered_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "disk_slice_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "15112",
+     "content-range": "bytes 0-15111/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-15111",
+   "why": "end == size (one past) → must clamp to size-1"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 15111,
+    "clamped_end": 15110,
+    "content_length": 100000,
+    "content_range": "bytes 0-99999/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-99999/15111",
+    "declared_content_length": 100000,
+    "delivered_bytes": 15111,
+    "delivered_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "disk_slice_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "100000",
+     "content-range": "bytes 0-99999/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-99999",
+   "why": "end far past EOF → must clamp"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 15011,
+    "clamped_end": 15110,
+    "content_length": 999900,
+    "content_range": "bytes 100-999999/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 100-999999/15111",
+    "declared_content_length": 999900,
+    "delivered_bytes": 15011,
+    "delivered_sha256": "de0daf2a1e76814b33158b6d50d3e02c43f6402857e20ba16749037d80f8d69d",
+    "disk_slice_sha256": "de0daf2a1e76814b33158b6d50d3e02c43f6402857e20ba16749037d80f8d69d",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "999900",
+     "content-range": "bytes 100-999999/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=100-999999",
+   "why": "end far past EOF with a non-zero start"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: ''",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=-15111",
+   "why": "suffix equal to the whole file"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: ''",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=-15112",
+   "why": "suffix larger than the file → whole file"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: ''",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=-1",
+   "why": "suffix of one byte"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: ''",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=-1000",
+   "why": "suffix larger than the file"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: ''",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=",
+   "why": "empty spec"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: ''",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=-",
+   "why": "bare dash"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: 'abc'",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=abc",
+   "why": "non numeric start"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: 'abc'",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-abc",
+   "why": "non numeric end"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: 'items=0'",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "items=0-5",
+   "why": "wrong unit"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: 'BYTES=0'",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "BYTES=0-99",
+   "why": "the parser strips the literal 'bytes=' only, so the unit is case sensitive"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: 'bytes =0'",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes =0-99",
+   "why": "space before the '=' defeats the prefix strip"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 100,
+    "clamped_end": 99,
+    "content_length": 100,
+    "content_range": "bytes 0-99/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-99/15111",
+    "declared_content_length": 100,
+    "delivered_bytes": 100,
+    "delivered_sha256": "e4405190d627d29dceaea62fde90eac51f560e53a7d1526774bbdda543c28b2c",
+    "disk_slice_sha256": "e4405190d627d29dceaea62fde90eac51f560e53a7d1526774bbdda543c28b2c",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "100",
+     "content-range": "bytes 0-99/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes= 0-99",
+   "why": "leading space is swallowed by int()"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 100,
+    "clamped_end": 99,
+    "content_length": 100,
+    "content_range": "bytes 0-99/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-99/15111",
+    "declared_content_length": 100,
+    "delivered_bytes": 100,
+    "delivered_sha256": "e4405190d627d29dceaea62fde90eac51f560e53a7d1526774bbdda543c28b2c",
+    "disk_slice_sha256": "e4405190d627d29dceaea62fde90eac51f560e53a7d1526774bbdda543c28b2c",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "100",
+     "content-range": "bytes 0-99/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=0 - 99",
+   "why": "spaces around the dash are swallowed by int()"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 6,
+    "clamped_end": 10,
+    "content_length": 6,
+    "content_range": "bytes 5-10/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 5-10/15111",
+    "declared_content_length": 6,
+    "delivered_bytes": 6,
+    "delivered_sha256": "052f3e43f484ab9f5217f2c3d14c29623b6be8b94cf27633244f76e6d46a7de8",
+    "disk_slice_sha256": "052f3e43f484ab9f5217f2c3d14c29623b6be8b94cf27633244f76e6d46a7de8",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "6",
+     "content-range": "bytes 5-10/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=+5-10",
+   "why": "int() accepts a leading plus sign"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 1,
+    "clamped_end": 5,
+    "content_length": 1,
+    "content_range": "bytes 5-5/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 5-5/15111",
+    "declared_content_length": 1,
+    "delivered_bytes": 1,
+    "delivered_sha256": "df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c",
+    "disk_slice_sha256": "df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "1",
+     "content-range": "bytes 5-5/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=5-5-5",
+   "why": "extra dash: split('-')[1] wins, the third field is ignored"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "outcome": "500_raised",
+    "reason": "int() raised inside _range_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": null,
+    "delivered_bytes": 0,
+    "delivered_sha256": null,
+    "exception": "ValueError: invalid literal for int() with base 10: '0x10'",
+    "headers": {},
+    "outcome": "500_raised",
+    "status": null,
+    "transport_error": null
+   },
+   "range_header": "bytes=0x10-0x20",
+   "why": "int() base 10 rejects hex"
+  },
+  {
+   "class": "b7_extra",
+   "oracle": {
+    "actual_bytes": 1,
+    "clamped_end": 0,
+    "content_length": 1,
+    "content_range": "bytes 0-0/15111",
+    "outcome": "206",
+    "reason": "no clamping of end, no suffix support"
+   },
+   "python": {
+    "bytes_match_disk_slice": true,
+    "content_range": "bytes 0-0/15111",
+    "declared_content_length": 1,
+    "delivered_bytes": 1,
+    "delivered_sha256": "58f7b0780592032e4d8602a3e8690fb2c701b2e1dd546e703445aabd6469734d",
+    "disk_slice_sha256": "58f7b0780592032e4d8602a3e8690fb2c701b2e1dd546e703445aabd6469734d",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-headers": "Range, Content-Type",
+     "access-control-allow-origin": "*",
+     "access-control-expose-headers": "Content-Range, Accept-Ranges, Content-Length",
+     "content-length": "1",
+     "content-range": "bytes 0-0/15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "206",
+    "status": 206,
+    "transport_error": null
+   },
+   "range_header": "bytes=0-0-0",
+   "why": "three fields again, middle one wins"
+  },
+  {
+   "class": "no_range",
+   "oracle": {
+    "outcome": "200",
+    "reason": "no Range header → _full_stream"
+   },
+   "python": {
+    "content_range": null,
+    "declared_content_length": 15111,
+    "delivered_bytes": 15111,
+    "delivered_sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+    "exception": null,
+    "headers": {
+     "accept-ranges": "bytes",
+     "access-control-allow-origin": "*",
+     "content-length": "15111",
+     "content-type": "video/x-matroska"
+    },
+    "outcome": "200",
+    "status": 200,
+    "transport_error": null
+   },
+   "range_header": null,
+   "why": "no Range header → _full_stream"
+  }
+ ],
+ "schema": "mediatree.golden.playback_subtitles/1"
+}

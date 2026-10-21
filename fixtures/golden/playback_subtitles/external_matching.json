@@ -1,0 +1,744 @@
+{
+ "fixtures": [
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 1,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "movie tmdbid=603",
+   "video_stem": "Movie [tmdbid=603]"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 2,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+   "video_episode": 1,
+   "video_files_in_folder": 1,
+   "video_series_key": "sousou no frieren 01",
+   "video_stem": "[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 3,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+   "video_episode": 2,
+   "video_files_in_folder": 1,
+   "video_series_key": "sousou no frieren 02",
+   "video_stem": "[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 4,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+   "video_episode": 1,
+   "video_files_in_folder": 1,
+   "video_series_key": "sword art online",
+   "video_stem": "[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac]"
+  },
+  {
+   "candidates": [
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt"
+   ],
+   "matched": [
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1000,
+     "is_external": true,
+     "language": "zh-cn",
+     "name": "葬送的芙莉莲 S01E01.chs.srt",
+     "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+     "title": "葬送的芙莉莲 S01E01.chs",
+     "web_supported": true
+    }
+   ],
+   "movie_id": 5,
+   "scores": [
+    {
+     "candidate": "葬送的芙莉莲 S01E02.chs.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1",
+     "openlist_fallback_eligible": true,
+     "raw_score": 0
+    },
+    {
+     "candidate": "葬送的芙莉莲 S01E02.cht.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1",
+     "openlist_fallback_eligible": true,
+     "raw_score": 0
+    },
+    {
+     "candidate": "葬送的芙莉莲 S01E02.utf16.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1",
+     "openlist_fallback_eligible": true,
+     "raw_score": 0
+    },
+    {
+     "candidate": "葬送的芙莉莲 S01E02.utf8bom.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1",
+     "openlist_fallback_eligible": true,
+     "raw_score": 0
+    },
+    {
+     "candidate": "葬送的芙莉莲 S01E01.chs.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1/Subs",
+     "openlist_fallback_eligible": false,
+     "raw_score": 116
+    }
+   ],
+   "single_video_folder": false,
+   "video": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv",
+   "video_episode": 1,
+   "video_files_in_folder": 2,
+   "video_series_key": "葬送的芙莉莲",
+   "video_stem": "葬送的芙莉莲 S01E01"
+  },
+  {
+   "candidates": [
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+    "fixtures/media/Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt"
+   ],
+   "matched": [
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1000,
+     "is_external": true,
+     "language": "zh-cn",
+     "name": "葬送的芙莉莲 S01E02.chs.srt",
+     "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+     "title": "葬送的芙莉莲 S01E02.chs",
+     "web_supported": true
+    },
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1001,
+     "is_external": true,
+     "language": "zh-tw",
+     "name": "葬送的芙莉莲 S01E02.cht.srt",
+     "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+     "title": "葬送的芙莉莲 S01E02.cht",
+     "web_supported": true
+    },
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1002,
+     "is_external": true,
+     "language": "und",
+     "name": "葬送的芙莉莲 S01E02.utf16.srt",
+     "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+     "title": "葬送的芙莉莲 S01E02.utf16",
+     "web_supported": true
+    },
+    {
+     "codec": "srt",
+     "format": "srt",
+     "index": 1003,
+     "is_external": true,
+     "language": "und",
+     "name": "葬送的芙莉莲 S01E02.utf8bom.srt",
+     "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+     "title": "葬送的芙莉莲 S01E02.utf8bom",
+     "web_supported": true
+    }
+   ],
+   "movie_id": 6,
+   "scores": [
+    {
+     "candidate": "葬送的芙莉莲 S01E02.chs.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1",
+     "openlist_fallback_eligible": true,
+     "raw_score": 116
+    },
+    {
+     "candidate": "葬送的芙莉莲 S01E02.cht.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1",
+     "openlist_fallback_eligible": true,
+     "raw_score": 116
+    },
+    {
+     "candidate": "葬送的芙莉莲 S01E02.utf16.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1",
+     "openlist_fallback_eligible": true,
+     "raw_score": 90
+    },
+    {
+     "candidate": "葬送的芙莉莲 S01E02.utf8bom.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1",
+     "openlist_fallback_eligible": true,
+     "raw_score": 90
+    },
+    {
+     "candidate": "葬送的芙莉莲 S01E01.chs.srt",
+     "candidate_dir": "fixtures/media/Anime/葬送的芙莉莲/Season 1/Subs",
+     "openlist_fallback_eligible": false,
+     "raw_score": 0
+    }
+   ],
+   "single_video_folder": false,
+   "video": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv",
+   "video_episode": 2,
+   "video_files_in_folder": 2,
+   "video_series_key": "葬送的芙莉莲",
+   "video_stem": "葬送的芙莉莲 S01E02"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 7,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "葬送的芙莉莲 sp01",
+   "video_stem": "葬送的芙莉莲 SP01"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 8,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "葬送的芙莉莲 nced",
+   "video_stem": "葬送的芙莉莲 NCED"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 9,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Edge Cases/.hidden/隐藏目录里的视频.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "隐藏目录里的视频",
+   "video_stem": "隐藏目录里的视频"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 10,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Edge Cases/__MACOSX/资源分支视频.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "资源分支视频",
+   "video_stem": "资源分支视频"
+  },
+  {
+   "candidates": [
+    "fixtures/media/Edge Cases/单视频目录/单视频.chs.ass"
+   ],
+   "matched": [
+    {
+     "codec": "ass",
+     "format": "ass",
+     "index": 1000,
+     "is_external": true,
+     "language": "zh-cn",
+     "name": "单视频.chs.ass",
+     "path": "fixtures/media/Edge Cases/单视频目录/单视频.chs.ass",
+     "title": "单视频.chs",
+     "web_supported": true
+    }
+   ],
+   "movie_id": 11,
+   "scores": [
+    {
+     "candidate": "单视频.chs.ass",
+     "candidate_dir": "fixtures/media/Edge Cases/单视频目录",
+     "openlist_fallback_eligible": true,
+     "raw_score": 116
+    }
+   ],
+   "single_video_folder": true,
+   "video": "fixtures/media/Edge Cases/单视频目录/单视频.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "单视频",
+   "video_stem": "单视频"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 12,
+   "scores": [],
+   "single_video_folder": false,
+   "video": "fixtures/media/Edge Cases/同目录双集/迷你系列 01.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 2,
+   "video_series_key": "迷你系列 01",
+   "video_stem": "迷你系列 01"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 13,
+   "scores": [],
+   "single_video_folder": false,
+   "video": "fixtures/media/Edge Cases/同目录双集/迷你系列 02.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 2,
+   "video_series_key": "迷你系列 02",
+   "video_stem": "迷你系列 02"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 14,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Edge Cases/损坏NFO/损坏NFO视频.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "损坏nfo视频",
+   "video_stem": "损坏NFO视频"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 15,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "正常子目录视频",
+   "video_stem": "正常子目录视频"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 16,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Edge Cases/跳过目录/父目录视频.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "父目录视频",
+   "video_stem": "父目录视频"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 17,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/JAV/ABP123/ABP123.mp4",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "abp123",
+   "video_stem": "ABP123"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 18,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/JAV/SNIS-001/SNIS-001.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "snis 001",
+   "video_stem": "SNIS-001"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 19,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "long file name 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789",
+   "video_stem": "Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 20,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "the matrix 1999",
+   "video_stem": "The.Matrix.1999.1080p.BluRay.x264"
+  },
+  {
+   "candidates": [
+    "fixtures/media/Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass"
+   ],
+   "matched": [
+    {
+     "codec": "ass",
+     "format": "ass",
+     "index": 1000,
+     "is_external": true,
+     "language": "zh",
+     "name": "沙丘 Dune (2021) - 2160p.chi.ass",
+     "path": "fixtures/media/Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass",
+     "title": "沙丘 Dune (2021) - 2160p.chi",
+     "web_supported": true
+    }
+   ],
+   "movie_id": 21,
+   "scores": [
+    {
+     "candidate": "沙丘 Dune (2021) - 2160p.chi.ass",
+     "candidate_dir": "fixtures/media/Movies/2021/沙丘 Dune (2021)",
+     "openlist_fallback_eligible": true,
+     "raw_score": 116
+    }
+   ],
+   "single_video_folder": true,
+   "video": "fixtures/media/Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 1,
+   "video_series_key": "沙丘 dune",
+   "video_stem": "沙丘 Dune (2021) - 2160p"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 22,
+   "scores": [],
+   "single_video_folder": true,
+   "video": "fixtures/media/Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv",
+   "video_episode": 1,
+   "video_files_in_folder": 1,
+   "video_series_key": "game of thrones",
+   "video_stem": "Game.of.Thrones.S01E01"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 23,
+   "scores": [],
+   "single_video_folder": false,
+   "video": "fixtures/media/中文目录/电视剧/第一季/中文剧名 第一集.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 2,
+   "video_series_key": "中文剧名 第一集",
+   "video_stem": "中文剧名 第一集"
+  },
+  {
+   "candidates": [],
+   "matched": [],
+   "movie_id": 24,
+   "scores": [],
+   "single_video_folder": false,
+   "video": "fixtures/media/中文目录/电视剧/第一季/中文剧名 第二集.mkv",
+   "video_episode": null,
+   "video_files_in_folder": 2,
+   "video_series_key": "中文剧名 第二集",
+   "video_stem": "中文剧名 第二集"
+  }
+ ],
+ "rules": {
+  "SUBTITLE_DIR_NAMES": [
+   "Subs",
+   "subs",
+   "Subtitles",
+   "subtitles",
+   "Subtitle",
+   "subtitle",
+   "字幕"
+  ],
+  "cache": "subtitles.py:277-281,331-335 — 5 s TTL, at most 256 entries, evicting the oldest timestamp; the caller always receives a shallow copy of each dict",
+  "collect_dirs": "subtitles.py:389-424 — the video folder, `<folder>/<SUBTITLE_DIR_NAMES>` and `<folder>/<SUBTITLE_DIR_NAMES>/<folder.name>`, plus the same two under the PARENT folder; one level of subdirectories inside each scan dir is also walked",
+  "language_guess": "subtitles.py:602-618 — filename tokens only; zh-cn / zh-tw are checked before the generic zh bucket, then jpn / kor / eng, else 'und'",
+  "openlist_fallback": "subtitles.py:297-298 — only when score<=0 AND the episode numbers are compatible AND _is_openlist_related_subtitle() is true: a single-video folder accepts any text subtitle in the same folder / a SUBTITLE_DIR_NAMES folder directly above it, and any folder whose normalized name equals the video stem or the video folder name. The awarded score is 35.",
+  "route_index": "routers/subtitles.py:51 — external tracks are numbered 1000+i in the order find_external_subtitles returned them",
+  "score_ladder": [
+   "120 raw stem == video stem",
+   "116 strip_language_suffix(stem) == video stem",
+   "0 when both have episode numbers and they differ",
+   "0 when exactly one of them has an episode number",
+   "100 normalized equal",
+   "96 strip lang suffix of normalized equal",
+   "90 normalized startswith '<video> '",
+   "80 normalized startswith video",
+   "60..80 token overlap (60 + 4*n, capped at +20)",
+   "88 same episode + series key substring on either side",
+   "72 same episode, different series key",
+   "0 otherwise"
+  ],
+  "single_candidate_fallback": "subtitles.py:302-303 — if nothing scored and the folder has exactly ONE subtitle candidate, it is attached with score 10",
+  "sort": "subtitles.py:307 — descending score, then ascending lowercased file name; first occurrence of a path wins (paths are de-duplicated by dev/inode)"
+ },
+ "schema": "mediatree.golden.playback_subtitles/1",
+ "synthetic": [
+  {
+   "case": "exact",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "und",
+     "path": "<tmp>/matching/exact/Show.S01E01.srt"
+    }
+   ],
+   "note": "raw stem equality → 120",
+   "subtitle_files": [
+    "<tmp>/matching/exact/Show.S01E01.srt"
+   ],
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "case": "lang_suffix",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "zh",
+     "path": "<tmp>/matching/lang_suffix/Show.S01E01.zh.srt"
+    }
+   ],
+   "note": "strip_language_suffix equality → 116",
+   "subtitle_files": [
+    "<tmp>/matching/lang_suffix/Show.S01E01.zh.srt"
+   ],
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "case": "wrong_episode",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "zh",
+     "path": "<tmp>/matching/wrong_episode/Show.S01E02.zh.srt"
+    }
+   ],
+   "note": "episode mismatch → score 0, but the single-candidate fallback (subtitles.py:302-303) still attaches it with score 10 because the folder holds exactly one subtitle",
+   "subtitle_files": [
+    "<tmp>/matching/wrong_episode/Show.S01E02.zh.srt"
+   ],
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "case": "prefix",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "zh",
+     "path": "<tmp>/matching/prefix/Show.S01E01.Extended.zh.srt"
+    }
+   ],
+   "note": "normalized startswith '<video> ' → 90",
+   "subtitle_files": [
+    "<tmp>/matching/prefix/Show.S01E01.Extended.zh.srt"
+   ],
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "case": "token_overlap",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "und",
+     "path": "<tmp>/matching/token_overlap/Some.Show.srt"
+    }
+   ],
+   "note": "token overlap → 60 + 4*|intersection|",
+   "subtitle_files": [
+    "<tmp>/matching/token_overlap/Some.Show.srt"
+   ],
+   "video": "Some.Show.2020.mkv"
+  },
+  {
+   "case": "single_video_any",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "eng",
+     "path": "<tmp>/matching/single_video_any/English.srt"
+    }
+   ],
+   "note": "single-video folder accepts an unrelated text subtitle with score 35",
+   "subtitle_files": [
+    "<tmp>/matching/single_video_any/English.srt"
+   ],
+   "video": "Movie.mkv"
+  },
+  {
+   "case": "single_video_but_binary_ext",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "und",
+     "path": "<tmp>/matching/single_video_but_binary_ext/Movie.sub"
+    }
+   ],
+   "note": ".sub is in SUBTITLE_EXTS but not TEXT_SUBTITLE_EXTS → no 35 fallback",
+   "subtitle_files": [
+    "<tmp>/matching/single_video_but_binary_ext/Movie.sub"
+   ],
+   "video": "Movie.mkv"
+  },
+  {
+   "case": "only_candidate",
+   "extra_videos": [
+    "Show.S01E02.mkv"
+   ],
+   "matched": [
+    {
+     "language": "und",
+     "path": "<tmp>/matching/only_candidate/Unrelated.srt"
+    }
+   ],
+   "note": "multi-video folder with a single candidate → score 10 fallback",
+   "subtitle_files": [
+    "<tmp>/matching/only_candidate/Unrelated.srt"
+   ],
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "case": "two_videos_no_match",
+   "extra_videos": [
+    "Show.S01E02.mkv"
+   ],
+   "matched": [
+    {
+     "language": "und",
+     "path": "<tmp>/matching/two_videos_no_match/A.srt"
+    },
+    {
+     "language": "und",
+     "path": "<tmp>/matching/two_videos_no_match/B.srt"
+    }
+   ],
+   "note": "neither scores (no episode, no token overlap) and there are two candidates, so the score-10 fallback does not apply; both still match through the OpenList rule _is_openlist_related_subtitle because the parent folder name equals the video folder name (subtitles.py:503-506)",
+   "subtitle_files": [
+    "<tmp>/matching/two_videos_no_match/A.srt",
+    "<tmp>/matching/two_videos_no_match/B.srt"
+   ],
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "case": "subs_dir",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "jpn",
+     "path": "<tmp>/matching/subs_dir/Subs/Show.S01E01.ja.ass"
+    }
+   ],
+   "note": "Subs/ is scanned; .ass is a text subtitle",
+   "subtitle_files": [
+    "<tmp>/matching/subs_dir/Subs/Show.S01E01.ja.ass"
+   ],
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "case": "subs_dir_nested_season",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "zh",
+     "path": "<tmp>/matching/subs_dir_nested_season/Subs/Season 1/Show.S01E01.zh.srt"
+    }
+   ],
+   "note": "Subs/<folder.name>/ is scanned when the video lives in a season folder",
+   "subtitle_files": [
+    "<tmp>/matching/subs_dir_nested_season/Subs/Season 1/Show.S01E01.zh.srt"
+   ],
+   "video": "Season 1/Show.S01E01.mkv"
+  },
+  {
+   "case": "parent_subs",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "zh",
+     "path": "<tmp>/matching/parent_subs/Subs/Show.S01E01.zh.srt"
+    }
+   ],
+   "note": "a Subs/ folder under the PARENT of the video folder is scanned too",
+   "subtitle_files": [
+    "<tmp>/matching/parent_subs/Subs/Show.S01E01.zh.srt"
+   ],
+   "video": "Season 1/Show.S01E01.mkv"
+  },
+  {
+   "case": "language_tokens",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "zh-cn",
+     "path": "<tmp>/matching/language_tokens/Show.chs.ass"
+    },
+    {
+     "language": "zh-cn",
+     "path": "<tmp>/matching/language_tokens/Show.chs.srt"
+    },
+    {
+     "language": "zh-tw",
+     "path": "<tmp>/matching/language_tokens/Show.cht.srt"
+    }
+   ],
+   "note": "chs→zh-cn, cht→zh-tw; ordering breaks ties by file name",
+   "subtitle_files": [
+    "<tmp>/matching/language_tokens/Show.chs.srt",
+    "<tmp>/matching/language_tokens/Show.cht.srt",
+    "<tmp>/matching/language_tokens/Show.chs.ass"
+   ],
+   "video": "Show.mkv"
+  },
+  {
+   "case": "idx_binary",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "und",
+     "path": "<tmp>/matching/idx_binary/Movie.idx"
+    }
+   ],
+   "note": ".idx matches by stem but web_supported is false",
+   "subtitle_files": [
+    "<tmp>/matching/idx_binary/Movie.idx"
+   ],
+   "video": "Movie.mkv"
+  },
+  {
+   "case": "unicode_stem",
+   "extra_videos": [],
+   "matched": [
+    {
+     "language": "zh-cn",
+     "path": "<tmp>/matching/unicode_stem/中文剧名 第一集.chs.srt"
+    }
+   ],
+   "note": "CJK stems match normally",
+   "subtitle_files": [
+    "<tmp>/matching/unicode_stem/中文剧名 第一集.chs.srt"
+   ],
+   "video": "中文剧名 第一集.mkv"
+  }
+ ]
+}
