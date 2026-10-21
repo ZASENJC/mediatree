@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 require('../node_modules/sucrase/register')
 
-const { normalizeLibraryScraperOptions, normalizeScraperOptions } = require('../src/scrapers.ts')
+const { normalizeLibraryScraperOptions, normalizeScraperOptions } = require('../sdk/scrapers.ts')
 
 const scraper = overrides => ({
   name: 'base',

@@ -3,8 +3,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const repoRoot = path.resolve(__dirname, '..')
-const settingsSource = fs.readFileSync(path.join(repoRoot, 'src/pages/settings/Settings.tsx'), 'utf8')
-const apiTypesSource = fs.readFileSync(path.join(repoRoot, 'src/api/types.ts'), 'utf8')
+const settingsSource = fs.readFileSync(path.join(repoRoot, 'features/settings/Settings.tsx'), 'utf8')
+const apiTypesSource = fs.readFileSync(path.join(repoRoot, 'sdk/api/types.ts'), 'utf8')
 
 assert.ok(
   !settingsSource.includes('javdbEnabled') && !settingsSource.includes('setJavdbEnabled'),

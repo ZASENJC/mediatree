@@ -4,13 +4,23 @@
   "version": "0.1.0",
   "type": "module",
   "packageManager": "npm@11.12.1",
+  "workspaces": [
+    "shell",
+    "sdk",
+    "components",
+    "features/*",
+    "extensions/*",
+    "legacy"
+  ],
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "theme:test": "node scripts/run-theme-tests.mjs",
+    "test:scrapers": "node scripts/test-scraper-options.cjs && node scripts/test-settings-scraper-config.cjs",
     "preview": "vite preview",
     "cap": "cap",
     "android:sync": "npm run build && cap sync android",
