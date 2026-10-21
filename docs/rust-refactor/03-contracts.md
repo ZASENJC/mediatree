@@ -23,6 +23,19 @@
 
 新增的 `code` 字段只出现在新增的 503 场景里，不影响旧前端读取 `detail`。
 
+### 1.1.1 谁来拒绝"空名"这类请求（C5/E14 的边界）
+
+有些 404 是**白名单命中但资源不存在**，例如 `GET /api/subtitle-fonts/`（尾斜杠空名，DIFF-048）与 `DELETE` 同 URL（DIFF-054）。
+
+**归属规则：由拥有该路由的模块返回 404，网关不特判。**
+
+理由：
+- 网关的职责是鉴权、路由、透传（ADR-007），它不知道 `/api/subtitle-fonts/` 之后是"字体库"这种业务概念；
+- 让网关特判等于把白名单谓词和资源语义耦合，下一个类似路径（例如 `/api/scraper-plugins/`）又要再加一条；
+- 白名单谓词 7（`/api/subtitle-fonts/` 前缀 + GET/HEAD）**仍然放行**——放行不等于 200，模块返回 404 完全合法。
+
+因此 E14 必须在 handler 里对空名返回 **404**，不要指望网关拦。同理 DIFF-054 的 DELETE 也在模块内判定。
+
 ### 1.2 序列化规则
 
 - 字段名、字段顺序（前端测试可能依赖）、空值表示（`null` 和缺省字段的区别）、数字类型（`int` 还是 `float`，例如 `duration`、`position`）、排序与分页语义，都以 A6 录制的 Python 响应为准。
@@ -354,6 +367,8 @@ export type ShellStorageKey =
 - 应用壳为每个功能包挂载点包一层错误边界：加载或渲染失败时，只在该区域显示错误和“重试”按钮。
 - **API 缓存键**：`serverUrl | sha256(token)[:8] | activeLibrary | featureId | contractVersion | url`。相同键的进行中请求会合并（single-flight）。`session.onChange` 触发时整体清空缓存；事件带有失效标签（例如 `movies:<media_root>`）时，按标签清除对应缓存。
 - 播放相关的扩展（`extension-ass`、`extension-vr`）同样遵守上述生命周期规则，并额外导出 `capabilities()`，供播放器功能包按需加载。
+- **`FeatureLifetime` 必须提供 `dispose()` / `disposed` / `stats()`**（CCR-004）。没有 `dispose()` 就没有"卸载"这个动作，F3 无法切换功能包；没有 `stats()` 就无法断言 04 §6.3 的 8 类计数归零。`stats()` 至少返回 `{timeouts, intervals, listeners, disposers}`。
+- **`ApiClient` 必须提供 `cacheKey()` / `invalidate()` / `clear()` / `stats()` / `scope`**（CCR-004）。理由：契约要求键包含 6 个维度、要求按标签失效，但若没有自省接口，"键符合契约"和"失效生效"都只是声明而不是可测事实。
 - **存储键的两条硬规则**（CCR-002）：① `ctx.storage.get/set/remove` 一律加 `mediatree:<featureId>:` 前缀，功能包自己的数据只能走这里；② 壳级既有键（`05-data-compat.md` §5 的 12 项）**一个都不改名**，只能通过 `ctx.storage.raw` / `ctx.storage.session` 访问，且 `raw` 对白名单外的键抛错。理由：给 `mediatree_token`、`mediatree_active_theme`、`mediatree_pos_*` 加前缀等于升级后用户被登出、主题与续播进度全部丢失。
 - **导航状态**（CCR-001）：功能包不能直接 `useLocation()`，跨页过渡状态通过 `ctx.navigate({state})` 写入、`ctx.locationState()` / `ctx.onNavigate()` 读取。现有 3 处依赖见 CCR-001 的动机表。
 - **请求取消**：`ctx.api` 的每次请求必须自动绑定 `ctx.lifetime.signal`。注意现状并非如此——`api/client.ts` 虽支持 `AbortSignal`，但全库只有 1 处真的传入（`VideoPlayer.tsx:400-401`），F2 必须真正实现，否则 F6 的卸载检查（04 §6.3 的“进行中的 fetch”）无从判定。

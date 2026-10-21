@@ -314,7 +314,7 @@ def _sign_token(kind, expiry, nonce):
 | 2 | 恰好 4 段 | 3 段、5 段、1 段全部 False |
 | 4 | kind 用**常数时间**比较 | 普通 `==` 不是常数时间；行为相同但安全要求不同 |
 | 5 | `int()` 的宽松性：接受 `+42`、` 42 `、`1_000`、Unicode 数字 | Rust `i64::from_str` 接受 `+42`，不接受 `1_000` 与全角数字。**差异不影响结论**（见下一格） |
-| 5b | 但**签名覆盖的是原始字符串**（`payload = f"{kind}:{expiry_raw}:{nonce}"` 用的是原始 `expiry_raw`） | 所以 `+1704...` 能通过（payload 一致、`int()` 也能解析），而 `1_704...` 一定失败（payload 变了）。Rust 必须**先解析再重签，且用原始字面量重签** |
+| 5b | **签名覆盖的是 `int()` 之后的归一化值**，不是原始字面量（`security.py:79` 调 `_sign_token(kind, expiry, nonce)`，传的是 `expiry` 而非 `expiry_raw`） | 所以 `+1704...` **与 ` 1704...`、`1_704...` 全部能通过**——只要 `int()` 能解析，重签用的就是归一化后的十进制值。**Rust 必须先解析成整数，再用整数重签**（不是用原始字面量）。C7 已实测确认，并由金标 `media.expiry-plus-sign` 钉住。~~原始字面量~~ 的说法是错的（总协调 2026-10-21 更正） |
 | 7 | **`<` 严格小于**：`expiry == now` 通过 | 写成 `<=` 会让边界差 1 秒（金标 `media.expiry-equal-now` = True） |
 | 7b | `nonce` 空串即 False | 与签名无关，单独一条 |
 | 9 | 只比较字符串，不做 hex 解码 | 大写 hex 被**拒绝**（`media.sig-uppercase-hex` = False） |
@@ -1087,7 +1087,7 @@ MT_NET_OFFLINE=1 TZ=UTC PYTHONPATH=backend python3.11 -I \
 
 1. **公开白名单**：用一张表（`match_kind`, `pattern`, `allowed_methods`），7 条，**在媒体/应用鉴权之前**判定。`GET/HEAD` 限定不要漏（§1）。
 2. **中间件顺序**：SPA 最外层 → CORS → Auth。Rust 的 `tower` 层顺序与 Python 相反（tower 是"先加的在最外层"），**不要照抄调用顺序**（§2）。
-3. **token**：4 段、`split(':')`、`<` 严格比较、原始字面量重签、小写 hex、常数时间比较（§3.3）。
+3. **token**：4 段、`split(':')`、`<` 严格比较、**用 `int()` 归一化后的值重签**、小写 hex、常数时间比较（§3.3）。
 4. **DIFF-004**：`auth_configured` 为假 → 不签不验，媒体路由一律 401；但 `/api/auth/setup`、`/api/auth/status`、`/api/health`、`/api/version` 仍公开（§4.4）。
 5. **Basic（OPEN-5）**：大小写敏感、单空格、`partition(':')`（§3.4）。
 6. **`config.json`**：10 个字段、原顺序、原子写、读失败拒启动；6 个键不接受配置文件（§6）。
