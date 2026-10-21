@@ -1,0 +1,12 @@
+[package]
+name = "host"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+# Placeholder so `rust/Cargo.toml` can list this member before the owning card's
+# code lands. The owning card replaces this file. Keep `#![forbid(unsafe_code)]`
+# in the crate root (06-collaboration.md red line 6).
+
+[dependencies]

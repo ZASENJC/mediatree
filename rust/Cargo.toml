@@ -45,11 +45,11 @@ members = [
   # "crates/mt-naming",       # E3  anime_naming.py + title_match.py
   # "crates/mt-localmeta",    # E3  services/folders.py + local artwork lookups
   "crates/mt-store",          # D1  migrations; D2 adds read-only connections, authorizer, py_json_dumps
-  # "services/host",          # C4  PID 1 supervisor, capabilities, runtime.db
-  # "services/gateway",       # C5  frozen allowlist, UDS reverse proxy, SPA
+  "services/host",        # C4  PID 1 supervisor, capabilities, runtime.db
+  "services/gateway",     # C5  frozen allowlist, UDS reverse proxy, SPA
   "services/storaged",        # D3  the only writer
   "services/plugin-runner",   # E6  one process per Wasm plugin
-  # "modules/catalog",        # E1
+  "modules/catalog",      # E1  read path first, then writes
   # "modules/user-state",     # E2
   # "modules/scan",           # E3
   # "modules/watcher",        # E4
