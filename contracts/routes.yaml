@@ -257,7 +257,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'media_root required'}"
-    diffs: []
+    diffs: [DIFF-014]
     notes: "scraper='none' also cancels the running scrape and clears scraped data (event library.settings_changed in Rust)."
   - id: catalog.folders
     method: GET
@@ -280,7 +280,7 @@ routes:
       body_fields: []
     responses:
       200: "{tree: [FolderNode]}"
-    diffs: []
+    diffs: [DIFF-021]
     notes: FolderNode includes random_cover chosen with random.choice (non-deterministic; DIFF-012 normalization).
   - id: catalog.search
     method: GET
@@ -730,7 +730,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'folder required' | 'Failed' | <error>}"
-    diffs: []
+    diffs: [DIFF-030]
     notes: Writes fanart_local for the folder and its sub-folders.
   - id: artwork.folder_cover
     method: POST
@@ -749,7 +749,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'folder and url required' | 'Cover change failed' | <error>}"
-    diffs: []
+    diffs: [DIFF-030]
     notes: "Cover cache key is md5(url)[:16] (05-data-compat.md section 4)."
   - id: catalog.folder_edit
     method: PUT
@@ -768,7 +768,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'folder required' | 'Edit failed' | 'No fields to update'}"
-    diffs: []
+    diffs: [DIFF-030]
     notes: fields accepts title/release_date/duration; applies to the folder and sub-folders.
   - id: catalog.folder_delete
     method: POST
@@ -900,7 +900,7 @@ routes:
       200: multipart upload -> "{ok: true, cover_local: str}"; URL source -> "{ok: true, cover_local: str|null, cover_remote: str}"
       400: "{detail: 'No cover source provided'}"
       404: "{detail: 'Not Found'}"
-    diffs: []
+    diffs: [DIFF-049]
     notes: "Signature is (data: dict = None, file: UploadFile = File(None)); FastAPI therefore parses the body as multipart, so the JSON {'url': ...} branch used by api.changeCover(id, urlString) can never be reached and always answers 400 'No cover source provided'. Recorded as a finding, not patched (Python is frozen)."
   - id: catalog.movie_edit
     method: PUT
@@ -1184,7 +1184,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: []
+    diffs: [DIFF-019]
     notes: "No frontend caller: the review UI has not been shipped yet (endpoints.ts has no reviewQueue method)."
   - id: catalog.review_queue.approve
     method: POST
@@ -1203,7 +1203,7 @@ routes:
       body_fields: []
     responses:
       200: "{ok: true}"
-    diffs: []
+    diffs: [DIFF-019]
     notes: No frontend caller.
   - id: catalog.review_queue.clear
     method: POST
@@ -1221,7 +1221,7 @@ routes:
       body_fields: []
     responses:
       200: "{ok: true}"
-    diffs: []
+    diffs: [DIFF-019]
     notes: No frontend caller.
   - id: playback.media_file
     method: GET
@@ -1284,7 +1284,7 @@ routes:
     responses:
       200: "{backdrops: [ImageRef], logos: [ImageRef]}"
       503: "{detail: 'TMDB not configured'}"
-    diffs: []
+    diffs: [DIFF-020]
     notes: "Falls back to an inline [tmdbid=NNN] token parsed out of folder_levels."
   - id: metadata.tmdb_images
     method: GET
@@ -1884,7 +1884,7 @@ routes:
       body_fields: []
     responses:
       200: "{items: [{name, label, description, supported_media_types, requires_api_key, enabled, builtin}]}"
-    diffs: []
+    diffs: [DIFF-014]
     notes: Disabled built-ins disappear from this list but stay visible in /api/scraper-plugins.
   - id: metadata.scraper_plugins.list
     method: GET
@@ -1942,7 +1942,7 @@ routes:
       200: "{ok: true, plugin: ScraperPlugin}"
       400: "{detail: 'Plugin load failed'}"
       404: "{detail: 'Plugin not found'}"
-    diffs: []
+    diffs: [DIFF-014]
     notes: Unexpected loader exceptions are swallowed into 400 after record_plugin_error.
   - id: metadata.scraper_plugins.disable
     method: POST
@@ -1962,7 +1962,7 @@ routes:
     responses:
       200: "{ok: true, plugin: ScraperPlugin}"
       404: "{detail: 'Plugin not found'}"
-    diffs: []
+    diffs: [DIFF-014]
     notes: Built-ins can be disabled without losing their Settings row.
   - id: metadata.scraper_plugins.delete
     method: DELETE
@@ -1983,7 +1983,7 @@ routes:
       200: "{ok: true}"
       404: "{detail: 'Plugin not found'}"
       409: "{detail: 'Plugin is used by a library'}"
-    diffs: []
+    diffs: [DIFF-014]
     notes: Deleting a built-in only hides it for the current configuration.
   - id: subtitles.tracks
     method: GET
@@ -2036,7 +2036,7 @@ routes:
       200: "text/vtt (or ASS passthrough); charset=utf-8; Access-Control-Allow-Origin: *"
       404: "{detail: 'Not Found'}"
       401: "{detail: 'Unauthorized'}"
-    diffs: [DIFF-004, DIFF-010]
+    diffs: [DIFF-004, DIFF-010, DIFF-046]
     notes: "track_index >= 1000 selects an external subtitle file."
   - id: subtitles.subtitle_content
     method: GET
@@ -2063,7 +2063,7 @@ routes:
       200: text/vtt; charset=utf-8 (no CORS header)
       404: "{detail: 'Not Found'}"
       401: "{detail: 'Unauthorized'}"
-    diffs: [DIFF-004, DIFF-010]
+    diffs: [DIFF-004, DIFF-010, DIFF-046]
     notes: Same payload as /api/subtitle without Access-Control-Allow-Origin; fetched by api.subtitleContent with a Bearer header.
   - id: subtitles.subtitle_file
     method: GET
@@ -2091,7 +2091,7 @@ routes:
       200: "FileResponse with Content-Disposition; Access-Control-Allow-Origin: *"
       404: "{detail: 'Not Found'}"
       401: "{detail: 'Unauthorized'}"
-    diffs: [DIFF-004]
+    diffs: [DIFF-004, DIFF-046]
     notes: "Linked from the generated .m3u (#EXTVLCOPT:sub-file) rather than from endpoints.ts, hence empty frontend_callers. filename is ignored except for the download name; track_index must be >= 1000."
   - id: playback.external_playlist
     method: GET
@@ -2241,7 +2241,7 @@ routes:
     responses:
       200: "font headers only; Cache-Control: public, max-age=86400"
       404: "{detail: 'Not Found'}"
-    diffs: []
+    diffs: [DIFF-048]
     notes: "HEAD half of api_serve_font (line 236); same handler as the GET entry, so the body is empty but Content-Type/Length/Cache-Control are identical (verified: axum answers HEAD for a catch-all GET route). frontend_callers is empty on purpose (A2, ADR-013): api.fontUrl only builds a URL string, so no HEAD request originates from the frontend." 
   - id: subtitles.fonts.serve.get
     method: GET
@@ -2264,7 +2264,7 @@ routes:
     responses:
       200: "font bytes; media type by suffix; Cache-Control: public, max-age=86400"
       404: "{detail: 'Not Found'}"
-    diffs: []
+    diffs: [DIFF-048]
     notes: "GET half of api_serve_font (line 237). resolve_font_path also serves system/<basename> from the bundled CJK fonts, so a two-segment name is legitimate here - unlike the DELETE route. /default and /upload stay separate entries because matchit gives static segments priority over the catch-all (verified locally). Behaviour to decide: a trailing empty name (GET /api/subtitle-fonts/) matches {name:path} in Python with name='', resolve_font_path('') returns the fonts directory, and FileResponse raises -> 500; axum answers 404 for the same URL because {*name} needs one segment. Recommend 404 and register it as a DIFF before implementation (reported in lanes/A/A1.md)."
   - id: host.version
     method: GET

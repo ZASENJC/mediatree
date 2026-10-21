@@ -48,7 +48,14 @@ import yaml_subset  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT = REPO_ROOT / "contracts" / "routes.yaml"
 SECURITY_PY = REPO_ROOT / "backend" / "app" / "security.py"
-ENDPOINTS_TS = REPO_ROOT / "frontend" / "src" / "api" / "endpoints.ts"
+# F1 (npm workspaces) moved the API client out of src/: it now lives at
+# frontend/sdk/api/endpoints.ts. Resolve both locations so the validator keeps
+# working across the restructure instead of silently breaking on a path move.
+_ENDPOINTS_CANDIDATES = (
+    REPO_ROOT / "frontend" / "sdk" / "api" / "endpoints.ts",
+    REPO_ROOT / "frontend" / "src" / "api" / "endpoints.ts",
+)
+ENDPOINTS_TS = next((p for p in _ENDPOINTS_CANDIDATES if p.is_file()), _ENDPOINTS_CANDIDATES[1])
 
 REQUIRED_FIELDS = [
     "id",
