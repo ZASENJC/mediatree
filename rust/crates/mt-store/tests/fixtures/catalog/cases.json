@@ -1,0 +1,621 @@
+{
+  "cases": [
+    {
+      "args": {
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_default"
+    },
+    {
+      "args": {
+        "limit": 3,
+        "offset": 0
+      },
+      "kind": "movies",
+      "name": "movies_first_page"
+    },
+    {
+      "args": {
+        "limit": 3,
+        "offset": 3
+      },
+      "kind": "movies",
+      "name": "movies_second_page"
+    },
+    {
+      "args": {
+        "limit": 3,
+        "offset": 999
+      },
+      "kind": "movies",
+      "name": "movies_offset_past_end"
+    },
+    {
+      "args": {
+        "limit": 0
+      },
+      "kind": "movies",
+      "name": "movies_limit_zero"
+    },
+    {
+      "args": {
+        "limit": -1
+      },
+      "kind": "movies",
+      "name": "movies_negative_limit"
+    },
+    {
+      "args": {
+        "limit": 5,
+        "offset": -3
+      },
+      "kind": "movies",
+      "name": "movies_negative_offset"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "sort": "created_asc"
+      },
+      "kind": "movies",
+      "name": "movies_created_asc"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "sort": "release_date_desc"
+      },
+      "kind": "movies",
+      "name": "movies_release_date_desc"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "sort": "release_date_asc"
+      },
+      "kind": "movies",
+      "name": "movies_release_date_asc"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "sort": "name"
+      },
+      "kind": "movies",
+      "name": "movies_name"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "sort": "not_a_sort"
+      },
+      "kind": "movies",
+      "name": "movies_unknown_sort"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "sort": ""
+      },
+      "kind": "movies",
+      "name": "movies_sort_empty"
+    },
+    {
+      "args": {
+        "folder": "Show",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_folder_exact"
+    },
+    {
+      "args": {
+        "folder": "Show/S01",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_folder_descendant"
+    },
+    {
+      "args": {
+        "folder": "Nope",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_folder_no_match"
+    },
+    {
+      "args": {
+        "folder": "Likeness",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_folder_likeness"
+    },
+    {
+      "args": {
+        "folder": "Likeness_Extra",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_folder_likeness_underscore"
+    },
+    {
+      "args": {
+        "folder": "100%",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_folder_like_percent"
+    },
+    {
+      "args": {
+        "folder": "",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_folder_root_empty"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "tag": "favorite"
+      },
+      "kind": "movies",
+      "name": "movies_tag_favorite"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "tag": "watched"
+      },
+      "kind": "movies",
+      "name": "movies_tag_watched"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "tag": "no-such-tag"
+      },
+      "kind": "movies",
+      "name": "movies_tag_missing"
+    },
+    {
+      "args": {
+        "code": "ALPHA",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_code_like"
+    },
+    {
+      "args": {
+        "code": "%",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_code_percent"
+    },
+    {
+      "args": {
+        "code": "_",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_code_underscore"
+    },
+    {
+      "args": {
+        "code": "\\",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_code_backslash"
+    },
+    {
+      "args": {
+        "actress": "Actress A",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_actress_like"
+    },
+    {
+      "args": {
+        "actress": "Name_With",
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_actress_underscore"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "staff": "Cast A"
+      },
+      "kind": "movies",
+      "name": "movies_staff_like"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "staff": "\\"
+      },
+      "kind": "movies",
+      "name": "movies_staff_backslash"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "media_root": "/media/library2"
+      },
+      "kind": "movies",
+      "name": "movies_media_root_other"
+    },
+    {
+      "args": {
+        "category_id": 1,
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_category_with_ids"
+    },
+    {
+      "args": {
+        "category_id": 2,
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_category_empty_ids"
+    },
+    {
+      "args": {
+        "category_id": 9999,
+        "limit": 100
+      },
+      "kind": "movies",
+      "name": "movies_category_missing"
+    },
+    {
+      "args": {
+        "folder": "Show",
+        "limit": 50,
+        "media_root": "/media/library",
+        "sort": "name",
+        "tag": "watched"
+      },
+      "kind": "movies",
+      "name": "movies_multi_filter"
+    },
+    {
+      "args": {
+        "q": "Show"
+      },
+      "kind": "search",
+      "name": "search_default"
+    },
+    {
+      "args": {
+        "field": "staff",
+        "q": "Cast A"
+      },
+      "kind": "search",
+      "name": "search_staff"
+    },
+    {
+      "args": {
+        "q": "zzzz-not-found"
+      },
+      "kind": "search",
+      "name": "search_no_match"
+    },
+    {
+      "args": {
+        "q": "%"
+      },
+      "kind": "search",
+      "name": "search_percent"
+    },
+    {
+      "args": {
+        "q": "_"
+      },
+      "kind": "search",
+      "name": "search_underscore"
+    },
+    {
+      "args": {
+        "q": "\\"
+      },
+      "kind": "search",
+      "name": "search_backslash"
+    },
+    {
+      "args": {
+        "media_root": "/media/library2",
+        "q": "Show"
+      },
+      "kind": "search",
+      "name": "search_media_root"
+    },
+    {
+      "args": {
+        "limit": 2,
+        "offset": 1,
+        "q": "Show"
+      },
+      "kind": "search",
+      "name": "search_paging"
+    },
+    {
+      "args": {
+        "q": ""
+      },
+      "kind": "search",
+      "name": "search_empty_q"
+    },
+    {
+      "args": {
+        "field": "unknown",
+        "q": "Show"
+      },
+      "kind": "search",
+      "name": "search_field_ignored"
+    },
+    {
+      "args": {},
+      "kind": "tree",
+      "name": "folder_tree_all"
+    },
+    {
+      "args": {
+        "media_root": "/media/library"
+      },
+      "kind": "tree",
+      "name": "folder_tree_root"
+    },
+    {
+      "args": {
+        "media_root": "/media/library2"
+      },
+      "kind": "tree",
+      "name": "folder_tree_other"
+    },
+    {
+      "args": {
+        "media_root": "/media/none"
+      },
+      "kind": "tree",
+      "name": "folder_tree_missing_root"
+    },
+    {
+      "args": {
+        "folder": "Show",
+        "media_root": "/media/library"
+      },
+      "kind": "specials",
+      "name": "specials_show_visible"
+    },
+    {
+      "args": {
+        "folder": "Show",
+        "include_movies": true,
+        "media_root": "/media/library"
+      },
+      "kind": "specials",
+      "name": "specials_show_include"
+    },
+    {
+      "args": {
+        "folder": "Likeness",
+        "media_root": "/media/library"
+      },
+      "kind": "specials",
+      "name": "specials_likeness_hidden"
+    },
+    {
+      "args": {
+        "folder": "Show/S01",
+        "media_root": "/media/library"
+      },
+      "kind": "specials",
+      "name": "specials_s01"
+    },
+    {
+      "args": {
+        "folder": "Nope",
+        "media_root": "/media/library"
+      },
+      "kind": "specials",
+      "name": "specials_no_such_folder"
+    },
+    {
+      "args": {
+        "folder": "Show",
+        "media_root": "/media/library2"
+      },
+      "kind": "specials",
+      "name": "specials_other_root"
+    },
+    {
+      "args": {
+        "folder": "Likeness",
+        "include_movies": true,
+        "media_root": "/media/library"
+      },
+      "kind": "specials",
+      "name": "specials_prefix_escape"
+    },
+    {
+      "args": {
+        "id": 1
+      },
+      "kind": "detail",
+      "name": "detail_alpha"
+    },
+    {
+      "args": {
+        "id": 13
+      },
+      "kind": "detail",
+      "name": "detail_special"
+    },
+    {
+      "args": {
+        "id": 999999
+      },
+      "kind": "detail",
+      "name": "detail_missing"
+    },
+    {
+      "args": {
+        "id": 1
+      },
+      "kind": "progress",
+      "name": "progress_alpha"
+    },
+    {
+      "args": {
+        "id": 2
+      },
+      "kind": "progress",
+      "name": "progress_beta"
+    },
+    {
+      "args": {
+        "id": 13
+      },
+      "kind": "progress",
+      "name": "progress_special"
+    },
+    {
+      "args": {
+        "id": 999999
+      },
+      "kind": "progress",
+      "name": "progress_missing"
+    },
+    {
+      "args": {},
+      "kind": "categories",
+      "name": "categories"
+    },
+    {
+      "args": {},
+      "kind": "media_roots",
+      "name": "media_roots"
+    },
+    {
+      "args": {},
+      "kind": "library_passwords",
+      "name": "library_passwords"
+    },
+    {
+      "args": {},
+      "kind": "library_settings_all",
+      "name": "library_settings_all"
+    },
+    {
+      "args": {
+        "media_root": "/media/library"
+      },
+      "kind": "library_settings",
+      "name": "library_settings_media_root"
+    },
+    {
+      "args": {
+        "media_root": "/media/library2"
+      },
+      "kind": "library_settings",
+      "name": "library_settings_other"
+    },
+    {
+      "args": {
+        "media_root": "/media/none"
+      },
+      "kind": "library_settings",
+      "name": "library_settings_missing"
+    },
+    {
+      "args": {
+        "media_root": ""
+      },
+      "kind": "library_settings",
+      "name": "library_settings_empty"
+    },
+    {
+      "args": {},
+      "kind": "has_any_library_setting",
+      "name": "has_any_library_setting"
+    },
+    {
+      "args": {},
+      "kind": "review_queue",
+      "name": "review_queue"
+    },
+    {
+      "args": {},
+      "kind": "recent",
+      "name": "recent_default"
+    },
+    {
+      "args": {
+        "media_root": "/media/library2"
+      },
+      "kind": "recent",
+      "name": "recent_other_root"
+    },
+    {
+      "args": {
+        "limit": 1
+      },
+      "kind": "recent",
+      "name": "recent_limit_1"
+    },
+    {
+      "args": {
+        "offset": 1
+      },
+      "kind": "recent",
+      "name": "recent_offset_1"
+    },
+    {
+      "args": {
+        "limit": 0
+      },
+      "kind": "recent",
+      "name": "recent_limit_zero"
+    },
+    {
+      "args": {},
+      "kind": "expr_display_media_count",
+      "name": "expr_display_media_count"
+    },
+    {
+      "args": {},
+      "kind": "expr_main_content_where",
+      "name": "expr_main_content_where"
+    },
+    {
+      "args": {},
+      "kind": "like_escape",
+      "name": "like_escape"
+    },
+    {
+      "args": {},
+      "kind": "file_title_from_path",
+      "name": "file_title_from_path"
+    },
+    {
+      "args": {},
+      "kind": "episode_label",
+      "name": "episode_label"
+    },
+    {
+      "args": {},
+      "kind": "decode_json_list",
+      "name": "decode_json_list"
+    }
+  ]
+}

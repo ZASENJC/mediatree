@@ -1,0 +1,422 @@
+{
+  "python_version": "3.11.15",
+  "command": "python3.11 rust/crates/mt-store/tools/make_pyjson_vectors.py",
+  "generator": "json.dumps(value, ensure_ascii=False) / json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True)",
+  "vector_count": 54,
+  "vectors": [
+    {
+      "name": "null",
+      "value": null,
+      "compact": "null",
+      "indent2_sorted": "null"
+    },
+    {
+      "name": "true",
+      "value": true,
+      "compact": "true",
+      "indent2_sorted": "true"
+    },
+    {
+      "name": "false",
+      "value": false,
+      "compact": "false",
+      "indent2_sorted": "false"
+    },
+    {
+      "name": "int_zero",
+      "value": 0,
+      "compact": "0",
+      "indent2_sorted": "0"
+    },
+    {
+      "name": "int_positive",
+      "value": 42,
+      "compact": "42",
+      "indent2_sorted": "42"
+    },
+    {
+      "name": "int_negative",
+      "value": -7,
+      "compact": "-7",
+      "indent2_sorted": "-7"
+    },
+    {
+      "name": "int_64bit_max",
+      "value": 9223372036854775807,
+      "compact": "9223372036854775807",
+      "indent2_sorted": "9223372036854775807"
+    },
+    {
+      "name": "empty_string",
+      "value": "",
+      "compact": "\"\"",
+      "indent2_sorted": "\"\""
+    },
+    {
+      "name": "ascii_string",
+      "value": "abc",
+      "compact": "\"abc\"",
+      "indent2_sorted": "\"abc\""
+    },
+    {
+      "name": "cjk_string",
+      "value": "中文标题",
+      "compact": "\"中文标题\"",
+      "indent2_sorted": "\"中文标题\""
+    },
+    {
+      "name": "emoji_string",
+      "value": "🎬🎥",
+      "compact": "\"🎬🎥\"",
+      "indent2_sorted": "\"🎬🎥\""
+    },
+    {
+      "name": "rtl_string",
+      "value": "עברית",
+      "compact": "\"עברית\"",
+      "indent2_sorted": "\"עברית\""
+    },
+    {
+      "name": "combined_string",
+      "value": "混合 mixed 文字 ✨",
+      "compact": "\"混合 mixed 文字 ✨\"",
+      "indent2_sorted": "\"混合 mixed 文字 ✨\""
+    },
+    {
+      "name": "float_zero",
+      "value": 0.0,
+      "compact": "0.0",
+      "indent2_sorted": "0.0"
+    },
+    {
+      "name": "float_negative_zero",
+      "value": -0.0,
+      "compact": "-0.0",
+      "indent2_sorted": "-0.0"
+    },
+    {
+      "name": "float_integral",
+      "value": 1.0,
+      "compact": "1.0",
+      "indent2_sorted": "1.0"
+    },
+    {
+      "name": "float_half",
+      "value": 4.5,
+      "compact": "4.5",
+      "indent2_sorted": "4.5"
+    },
+    {
+      "name": "float_hundred",
+      "value": 100.0,
+      "compact": "100.0",
+      "indent2_sorted": "100.0"
+    },
+    {
+      "name": "float_tenth",
+      "value": 0.1,
+      "compact": "0.1",
+      "indent2_sorted": "0.1"
+    },
+    {
+      "name": "float_third",
+      "value": 0.3333333333333333,
+      "compact": "0.3333333333333333",
+      "indent2_sorted": "0.3333333333333333"
+    },
+    {
+      "name": "float_1e15",
+      "value": 1000000000000000.0,
+      "compact": "1000000000000000.0",
+      "indent2_sorted": "1000000000000000.0"
+    },
+    {
+      "name": "float_1e16",
+      "value": 1e+16,
+      "compact": "1e+16",
+      "indent2_sorted": "1e+16"
+    },
+    {
+      "name": "float_1e17",
+      "value": 1e+17,
+      "compact": "1e+17",
+      "indent2_sorted": "1e+17"
+    },
+    {
+      "name": "float_1e_4",
+      "value": 0.0001,
+      "compact": "0.0001",
+      "indent2_sorted": "0.0001"
+    },
+    {
+      "name": "float_1e_5",
+      "value": 1e-05,
+      "compact": "1e-05",
+      "indent2_sorted": "1e-05"
+    },
+    {
+      "name": "float_1e300",
+      "value": 1.5e+300,
+      "compact": "1.5e+300",
+      "indent2_sorted": "1.5e+300"
+    },
+    {
+      "name": "float_subnormal",
+      "value": 2.5e-308,
+      "compact": "2.5e-308",
+      "indent2_sorted": "2.5e-308"
+    },
+    {
+      "name": "float_infinity",
+      "value": Infinity,
+      "compact": "Infinity",
+      "indent2_sorted": "Infinity"
+    },
+    {
+      "name": "float_negative_infinity",
+      "value": -Infinity,
+      "compact": "-Infinity",
+      "indent2_sorted": "-Infinity"
+    },
+    {
+      "name": "float_nan",
+      "value": NaN,
+      "compact": "NaN",
+      "indent2_sorted": "NaN"
+    },
+    {
+      "name": "escape_quote",
+      "value": "a\"b",
+      "compact": "\"a\\\"b\"",
+      "indent2_sorted": "\"a\\\"b\""
+    },
+    {
+      "name": "escape_backslash",
+      "value": "a\\b",
+      "compact": "\"a\\\\b\"",
+      "indent2_sorted": "\"a\\\\b\""
+    },
+    {
+      "name": "escape_controls",
+      "value": "a\nb\tc\rd\be\ff",
+      "compact": "\"a\\nb\\tc\\rd\\be\\ff\"",
+      "indent2_sorted": "\"a\\nb\\tc\\rd\\be\\ff\""
+    },
+    {
+      "name": "escape_c0",
+      "value": "\u0000\u0001\u001f",
+      "compact": "\"\\u0000\\u0001\\u001f\"",
+      "indent2_sorted": "\"\\u0000\\u0001\\u001f\""
+    },
+    {
+      "name": "escape_del",
+      "value": "ab",
+      "compact": "\"ab\"",
+      "indent2_sorted": "\"ab\""
+    },
+    {
+      "name": "escape_slash",
+      "value": "a/b",
+      "compact": "\"a/b\"",
+      "indent2_sorted": "\"a/b\""
+    },
+    {
+      "name": "escape_html_chars",
+      "value": "<script>&'\"",
+      "compact": "\"<script>&'\\\"\"",
+      "indent2_sorted": "\"<script>&'\\\"\""
+    },
+    {
+      "name": "empty_array",
+      "value": [],
+      "compact": "[]",
+      "indent2_sorted": "[]"
+    },
+    {
+      "name": "empty_object",
+      "value": {},
+      "compact": "{}",
+      "indent2_sorted": "{}"
+    },
+    {
+      "name": "array_of_ints",
+      "value": [
+        1,
+        2,
+        3
+      ],
+      "compact": "[1, 2, 3]",
+      "indent2_sorted": "[\n  1,\n  2,\n  3\n]"
+    },
+    {
+      "name": "array_of_nulls",
+      "value": [
+        null,
+        null
+      ],
+      "compact": "[null, null]",
+      "indent2_sorted": "[\n  null,\n  null\n]"
+    },
+    {
+      "name": "array_mixed",
+      "value": [
+        1,
+        "two",
+        3.0,
+        null,
+        true,
+        false
+      ],
+      "compact": "[1, \"two\", 3.0, null, true, false]",
+      "indent2_sorted": "[\n  1,\n  \"two\",\n  3.0,\n  null,\n  true,\n  false\n]"
+    },
+    {
+      "name": "object_insertion_order",
+      "value": {
+        "b": 1,
+        "a": 2,
+        "c": 3
+      },
+      "compact": "{\"b\": 1, \"a\": 2, \"c\": 3}",
+      "indent2_sorted": "{\n  \"a\": 2,\n  \"b\": 1,\n  \"c\": 3\n}"
+    },
+    {
+      "name": "object_nested",
+      "value": {
+        "outer": {
+          "inner": {
+            "leaf": 1
+          }
+        }
+      },
+      "compact": "{\"outer\": {\"inner\": {\"leaf\": 1}}}",
+      "indent2_sorted": "{\n  \"outer\": {\n    \"inner\": {\n      \"leaf\": 1\n    }\n  }\n}"
+    },
+    {
+      "name": "object_nulls",
+      "value": {
+        "a": null,
+        "b": 2
+      },
+      "compact": "{\"a\": null, \"b\": 2}",
+      "indent2_sorted": "{\n  \"a\": null,\n  \"b\": 2\n}"
+    },
+    {
+      "name": "object_cjk_keys",
+      "value": {
+        "标题": "值",
+        "年份": 2024
+      },
+      "compact": "{\"标题\": \"值\", \"年份\": 2024}",
+      "indent2_sorted": "{\n  \"年份\": 2024,\n  \"标题\": \"值\"\n}"
+    },
+    {
+      "name": "cast_shape",
+      "value": [
+        {
+          "name": "Cast A",
+          "role": "Lead"
+        },
+        {
+          "name": "演员 B",
+          "role": ""
+        }
+      ],
+      "compact": "[{\"name\": \"Cast A\", \"role\": \"Lead\"}, {\"name\": \"演员 B\", \"role\": \"\"}]",
+      "indent2_sorted": "[\n  {\n    \"name\": \"Cast A\",\n    \"role\": \"Lead\"\n  },\n  {\n    \"name\": \"演员 B\",\n    \"role\": \"\"\n  }\n]"
+    },
+    {
+      "name": "crew_shape",
+      "value": [
+        {
+          "name": "Director A",
+          "job": "Director"
+        },
+        {
+          "name": "工作室",
+          "job": "Studio",
+          "source": "javdb"
+        }
+      ],
+      "compact": "[{\"name\": \"Director A\", \"job\": \"Director\"}, {\"name\": \"工作室\", \"job\": \"Studio\", \"source\": \"javdb\"}]",
+      "indent2_sorted": "[\n  {\n    \"job\": \"Director\",\n    \"name\": \"Director A\"\n  },\n  {\n    \"job\": \"Studio\",\n    \"name\": \"工作室\",\n    \"source\": \"javdb\"\n  }\n]"
+    },
+    {
+      "name": "external_audio_tracks",
+      "value": [],
+      "compact": "[]",
+      "indent2_sorted": "[]"
+    },
+    {
+      "name": "external_audio_tracks_full",
+      "value": [
+        {
+          "index": 0,
+          "language": "jpn",
+          "title": "日语"
+        },
+        {
+          "index": 1,
+          "language": "eng",
+          "title": "English"
+        }
+      ],
+      "compact": "[{\"index\": 0, \"language\": \"jpn\", \"title\": \"日语\"}, {\"index\": 1, \"language\": \"eng\", \"title\": \"English\"}]",
+      "indent2_sorted": "[\n  {\n    \"index\": 0,\n    \"language\": \"jpn\",\n    \"title\": \"日语\"\n  },\n  {\n    \"index\": 1,\n    \"language\": \"eng\",\n    \"title\": \"English\"\n  }\n]"
+    },
+    {
+      "name": "local_metadata",
+      "value": {
+        "fanart_local": "fanart-alpha",
+        "cover_local": "cover-alpha",
+        "title": "本地标题",
+        "year": 2024,
+        "has_nfo": true,
+        "nfo_title": null
+      },
+      "compact": "{\"fanart_local\": \"fanart-alpha\", \"cover_local\": \"cover-alpha\", \"title\": \"本地标题\", \"year\": 2024, \"has_nfo\": true, \"nfo_title\": null}",
+      "indent2_sorted": "{\n  \"cover_local\": \"cover-alpha\",\n  \"fanart_local\": \"fanart-alpha\",\n  \"has_nfo\": true,\n  \"nfo_title\": null,\n  \"title\": \"本地标题\",\n  \"year\": 2024\n}"
+    },
+    {
+      "name": "categories_movie_ids",
+      "value": [
+        1,
+        2,
+        13
+      ],
+      "compact": "[1, 2, 13]",
+      "indent2_sorted": "[\n  1,\n  2,\n  13\n]"
+    },
+    {
+      "name": "review_candidates",
+      "value": {
+        "search_name": "review me",
+        "code": "BETA-002"
+      },
+      "compact": "{\"search_name\": \"review me\", \"code\": \"BETA-002\"}",
+      "indent2_sorted": "{\n  \"code\": \"BETA-002\",\n  \"search_name\": \"review me\"\n}"
+    },
+    {
+      "name": "deep_nesting",
+      "value": {
+        "a": [
+          {
+            "b": [
+              {
+                "c": [
+                  1,
+                  2,
+                  {
+                    "d": "深"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "compact": "{\"a\": [{\"b\": [{\"c\": [1, 2, {\"d\": \"深\"}]}]}]}",
+      "indent2_sorted": "{\n  \"a\": [\n    {\n      \"b\": [\n        {\n          \"c\": [\n            1,\n            2,\n            {\n              \"d\": \"深\"\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}"
+    }
+  ]
+}
