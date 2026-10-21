@@ -5,9 +5,13 @@ edition = "2021"
 publish = false
 license = "MIT"
 
-# Placeholder so `rust/Cargo.toml` can list this member before the owning card's
-# code lands. Without a manifest here the whole workspace fails to resolve.
-# The owning card replaces this file. Keep `#![forbid(unsafe_code)]` in the crate
-# root (06-collaboration.md red line 6).
+# D3 owns this crate. Placeholder body, real dependency set - see storaged's
+# manifest for why the dependencies land here at merge time rather than later.
+# No rusqlite and no SQL (red line 3: check-sql allows SQL only in
+# services/storaged, crates/mt-store and services/host).
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tar = "0.4"
+flate2 = "1"

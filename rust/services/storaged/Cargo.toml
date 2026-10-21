@@ -5,9 +5,20 @@ edition = "2021"
 publish = false
 license = "MIT"
 
-# Placeholder so `rust/Cargo.toml` can list this member before the owning card's
-# code lands. Without a manifest here the whole workspace fails to resolve.
-# The owning card replaces this file. Keep `#![forbid(unsafe_code)]` in the crate
-# root (06-collaboration.md red line 6).
+# D3 owns this crate. It is a placeholder body (`src/lib.rs`) but carries the
+# real dependency set on purpose: `rust/Cargo.lock` then resolves once, here, at
+# merge time, instead of every later card having to regenerate it and fight
+# unrelated lock churn. D3 replaces this manifest and the body together.
+#
+# Keep `#![forbid(unsafe_code)]` in the crate root (06-collaboration.md red line 6).
 
 [dependencies]
+tokio = { version = "1", features = ["full"] }
+axum = "0.8"
+rusqlite = { version = "0.38", features = ["bundled", "backup", "hooks"] }
+tar = "0.4"
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+mt-store = { path = "../../crates/mt-store" }
+storage-api = { path = "../../crates/storage-api" }
