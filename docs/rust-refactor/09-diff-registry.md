@@ -75,6 +75,8 @@
 | DIFF-059 | 刮削缓存 TTL 用本地时区比较 SQLite 的 UTC 时间戳 | B4 D-B4-03 | `scraper_cache.fetched_at` 由 `datetime('now')` 写入（UTC），但过期判断在 Python 侧用本地时间比较 → UTC+8 机器上条目**提前 8 小时过期**（缓存实际有效 160h 而非 168h） | 统一用 UTC 比较（数据库里存的就是 UTC），或把 `fetched_at` 读出来用 `chrono` 按 UTC 解析。TTL 仍是 168h 内部策略 | 缓存命中率提升，上游请求减少（用户不可见，但影响刮削速度） | 缓存行为测试（不进 HTTP harness） | E7、E8、E9 | 待批准 |
 | DIFF-060 | auto 的 ID 路径比 `scrape_result_to_legacy` 少 13 个键，`replace=True` 时会清空 6 个非空列 | B4 D-B4-09 | `_tmdb_scrape_data`（auto 的精确 ID 路径）产出的字段集比 `scrape_result_to_legacy` 少 13 个键，其中 `content_rating`、`genre`、`javdb_thumbnails`、`status`、`studios`、`tagline` 在原路径里**有非空值**。`replace=True` 应用时这些列会被写成 NULL/空 | Rust 让两条路径产出**同一套** `apply-fields`（补齐这 6 个字段），使 auto 路径不再丢字段 | auto 刮削器的结果更完整（用户可见：类型、制片厂、tagline 不再丢失） | 逐字段比较导出；auto 路径的 6 个字段按 Rust 的完整值判定 | E10、E7 | 待批准 |
 
+| DIFF-061 | 前端 `Movie.cast`/`crew` 声明为数组，但列表接口返回字符串 → 列表页 `.map()` 会 TypeError | A3 §4（总协调实证） | `frontend/sdk/api/types.ts:153` 声明 `cast?: {...}[]`（数组）。实际：`/api/movies` 的 `movies[0].cast` 是**字符串** `'[{"name": "基努·里维斯", ...}]'`（实测 A6 语料）；`/api/detail/{id}` 是**已解析数组**；`/api/folder/specials` 被 `_decorate_special_movie_fields` 覆盖成 `[]`。前端若在列表页对 `cast` 调 `.map()` 会抛 TypeError | SDK 层**按端点区分类型**：`MovieListItem.cast: string \| StaffMember[]`（列表接口不解析），`MovieDetail.cast: StaffMember[]`。**不要**在后端统一解码——那会让所有列表接口偏离 Python，A6 语料立刻抓到 | 列表页不再可能因 cast 崩溃；行为与现状一致（现状是字符串） | 逐字段比较响应 | F2、F5、C2 | 已批准 |
+
 ## 登记模板
 
 ```

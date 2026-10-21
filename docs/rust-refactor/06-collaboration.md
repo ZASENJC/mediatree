@@ -80,6 +80,8 @@
 评审者按下列清单逐项检查，并在 PR 评论中给出结论：**通过**、**需修改（附严重级别）**或**阻断**。
 
 1. **行为等价**：对照 spec 和 Python 源码，逐条确认分支、默认值、空值、排序、错误文案是否一致；有差异的必须能找到对应的 DIFF。
+   - **JSON TEXT 列的形态必须按端点区分**（A3 实测）：`cast` / `crew` 在 `/api/detail/{id}` 是**已解析数组**，在所有列表接口（movies / favorites / search / recent-watched / review-queue）里是**原始字符串**，而 `/api/folder/specials` 是**空数组**。因此 `mt-store` 的**列表查询必须返回原始 TEXT，只有 detail 查询解码**。统一解码会让每个列表接口偏离 Python，contract-harness 会立刻抓到。
+   - 同类陷阱：`progress_percent` 是 **integer**（`int(round(...))`），不是 float；`library_settings.enabled` 与 `movies.pending_review` 是 **0/1 integer**，相邻的其它布尔字段是 `true/false`。
 2. **契约**：路由、DTO、错误信封、事件、存储命令是否与 `contracts` 一致；是否有未走 CCR 的改动。
 3. **隔离**：是否违反第 3 节红线；是否偷偷依赖了其他模块的内部实现。
 4. **安全**：路径穿越、符号链接、SSRF、解压炸弹、命令注入（外部进程参数必须按数组传递，不允许拼接 shell 字符串，updater 生成的脚本除外，且必须经过 `shell_quote`）、日志中是否泄露敏感信息、内部令牌校验、`X-MT-*` 头能否被伪造。
