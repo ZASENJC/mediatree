@@ -543,6 +543,19 @@ pub fn check_owners(root: &Path) -> Report {
     for manifest in &all_manifests {
         report.scanned += 1;
         let resolved = canonical(manifest);
+        // A crate that declares its own `[workspace]` table is a separate
+        // workspace root, not a member of this one. Adding it to `members`
+        // would make cargo fail with "multiple workspace roots found", so it is
+        // legitimately absent by construction. `rust/tools/contract-harness`
+        // (A10) is the first such crate: it is a standalone tool with its own
+        // lock file, built and tested from its own directory.
+        if support::is_workspace_root(&resolved) {
+            report.notes.push(format!(
+                "{} is a separate workspace root, so it is not a member",
+                manifest.display()
+            ));
+            continue;
+        }
         // rust/Cargo.toml *is* the workspace, so it is never one of its members.
         if resolved != root_manifest && !member_manifests.contains(&resolved) {
             report.push(Finding::in_file(

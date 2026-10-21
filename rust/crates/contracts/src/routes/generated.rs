@@ -82,7 +82,7 @@ pub const ROUTES: &[Route] = &[
         }],
         body_fields: &[],
         frontend_callers: &["scanStatus", "scanStatusAll"],
-        diffs: &[],
+        diffs: &["DIFF-065"],
     },
     Route {
         id: "scan.log",
@@ -177,7 +177,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["librarySettings"],
-        diffs: &[],
+        diffs: &["DIFF-064"],
     },
     Route {
         id: "catalog.library_settings.save",
@@ -199,7 +199,7 @@ pub const ROUTES: &[Route] = &[
             "enabled",
         ],
         frontend_callers: &["saveLibrarySetting"],
-        diffs: &["DIFF-014"],
+        diffs: &["DIFF-014", "DIFF-062"],
     },
     Route {
         id: "catalog.folders",
@@ -273,7 +273,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["search"],
-        diffs: &[],
+        diffs: &["DIFF-061"],
     },
     Route {
         id: "catalog.movies",
@@ -360,7 +360,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["movies"],
-        diffs: &[],
+        diffs: &["DIFF-061"],
     },
     Route {
         id: "catalog.favorites",
@@ -405,7 +405,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["favorites"],
-        diffs: &[],
+        diffs: &["DIFF-061"],
     },
     Route {
         id: "catalog.detail",
@@ -421,7 +421,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["detail"],
-        diffs: &[],
+        diffs: &["DIFF-061"],
     },
     Route {
         id: "user_state.progress.get",
@@ -453,7 +453,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["position", "duration", "stopped", "snapshot"],
         frontend_callers: &["saveProgress"],
-        diffs: &[],
+        diffs: &["DIFF-052"],
     },
     Route {
         id: "host.config.get",
@@ -974,7 +974,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["name", "movie_ids"],
         frontend_callers: &["createCategory"],
-        diffs: &[],
+        diffs: &["DIFF-051"],
     },
     Route {
         id: "catalog.categories.update",
@@ -990,7 +990,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["name", "movie_ids"],
         frontend_callers: &["updateCategory"],
-        diffs: &[],
+        diffs: &["DIFF-051"],
     },
     Route {
         id: "catalog.categories.delete",
@@ -1487,7 +1487,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["path"],
         frontend_callers: &[],
-        diffs: &["DIFF-007"],
+        diffs: &["DIFF-007", "DIFF-066"],
     },
     Route {
         id: "backup.restore_upload",
@@ -1503,7 +1503,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["file"],
         frontend_callers: &[],
-        diffs: &["DIFF-007"],
+        diffs: &["DIFF-007", "DIFF-066"],
     },
     Route {
         id: "playback.stream",
@@ -1973,7 +1973,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["deleteFont"],
-        diffs: &[],
+        diffs: &["DIFF-054"],
     },
     Route {
         id: "subtitles.fonts.serve.head",
@@ -2059,7 +2059,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["version", "mode"],
         frontend_callers: &["performUpdate"],
-        diffs: &[],
+        diffs: &["DIFF-053"],
     },
     Route {
         id: "updater.status",
@@ -2075,7 +2075,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["updateStatus"],
-        diffs: &[],
+        diffs: &["DIFF-057"],
     },
     Route {
         id: "updater.rollback",

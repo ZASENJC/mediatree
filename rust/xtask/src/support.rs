@@ -467,3 +467,18 @@ mod tests {
         assert!(without.to_string().contains("nope"));
     }
 }
+
+/// True when this Cargo.toml declares its own `[workspace]` table.
+///
+/// Such a crate is a separate workspace root rather than a member of
+/// `rust/Cargo.toml`. Listing it in `members` would make cargo fail with
+/// "multiple workspace roots found", so `check-owners` must treat it as
+/// legitimately absent instead of reporting it as unowned.
+pub fn is_workspace_root(manifest: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(manifest) else {
+        return false;
+    };
+    text.lines()
+        .map(str::trim)
+        .any(|line| line == "[workspace]" || line == "[workspace.package]")
+}
