@@ -1,16 +1,39 @@
 [package]
 name = "contracts"
-version = "0.0.0"
-edition = "2021"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "MediaTree contract crate: route DTOs, ModuleManifest, events, error envelope"
 
-# C2 owns this crate. This skeleton only exists so `rust/Cargo.toml` can list it
-# as a workspace member before C2's code lands - without it the whole workspace
-# fails to resolve ("failed to load manifest for workspace member"), which would
-# block every other card.
+# Contract crate for the Rust rewrite and the frontend SDK (07-workstreams.md C2).
+# Dependencies are deliberately narrow: this crate describes *shapes*, so it must
+# stay usable from every module, plugin runner and service.
 #
-# C2 replaces this file and fills in src/lib.rs. Keep `#![forbid(unsafe_code)]`
-# in the crate root once it exists (06-collaboration.md red line 6).
-
+# ADR-004 fixes the serialization stack (serde / serde_json / schemars). Nothing
+# here may touch SQLite: red line 3 of 06-collaboration.md, enforced by
+# `cargo xtask check-sql`, bans `rusqlite` and SQL literals outside the storage
+# layer, and a contract crate able to reach the database would become a second
+# owner of 05-data-compat.md.
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+# `preserve_order` is not optional. 03-contracts.md section 1.2 makes JSON key
+# order part of the contract ("字段顺序（前端测试可能依赖）"), and the
+# byte-for-byte corpus round-trip in tests/corpus_roundtrip.rs is this card's
+# acceptance criterion. serde_json's default BTreeMap-backed `Map` sorts keys,
+# which would reorder every object the moment a DTO is deserialized into a Value.
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+# `regex` is what ADR-004 names as the supported pattern engine ("`regex`, never
+# fancy-regex"). The schema tests use it through `tests/support/schema_validator.rs`,
+# a validator for the exact keyword subset `contracts/*.schema.json` uses.
+#
+# Why not the `jsonschema` crate: it declares `fancy-regex` as a non-optional
+# dependency, and ADR-004 bans that crate outright with `rust/deny.toml` denying
+# it. Adding `jsonschema` would fail `cargo deny check`, which is part of the
+# definition of done, so the keyword subset is implemented here instead.
+regex = "1"
+
+[lints.rust]
+unsafe_code = "forbid"

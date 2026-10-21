@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mediatree.local/contracts/events.schema.json",
+  "title": "MediaTree event envelope",
+  "description": "The event envelope defined by docs/rust-refactor/03-contracts.md section 5. Delivery is at-least-once and consumers track offsets per (consumer, type), so every handler must be idempotent; same-key events are delivered in publish order.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "version",
+    "source",
+    "ts",
+    "key",
+    "data"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+      "description": "ULID: 26 Crockford base32 characters, monotonic within a publisher."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "system.started",
+        "library.registered",
+        "library.settings_changed",
+        "setup.completed",
+        "fs.changed",
+        "scan.completed",
+        "metadata.applied",
+        "playback.progress_saved",
+        "config.changed",
+        "plugins.changed",
+        "module.state_changed"
+      ],
+      "description": "Registered event type (02-architecture.md section 3.2)."
+    },
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Payload version. Bumping it is a contract change because generations overlap during a hot swap."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*@[0-9]+$",
+      "description": "<module-id>@<generation>, e.g. scan@7."
+    },
+    "ts": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$",
+      "description": "ISO-8601 UTC with a Z suffix. The SQLite text format used elsewhere (YYYY-MM-DD HH:MM:SS) is not valid here."
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Partition and ordering key: library:<media_root>, module:<id> or plugins:<scope>. Same-key events are ordered per consumer."
+    },
+    "data": {
+      "type": "object",
+      "description": "Payload. The per-type shapes are below; an event type without a registered payload accepts any object."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "scan.completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^library:.+$"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "media_root",
+              "trigger",
+              "total",
+              "removed",
+              "cleanup_skipped"
+            ],
+            "properties": {
+              "media_root": {
+                "type": "string",
+                "minLength": 1
+              },
+              "trigger": {
+                "type": "string"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "removed": {
+                "type": "integer"
+              },
+              "cleanup_skipped": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "module.state_changed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^module:.+$"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "module",
+              "from",
+              "to",
+              "generation"
+            ],
+            "properties": {
+              "module": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "description": "Payload of module.state_changed (04-hot-swap.md)."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "library.settings_changed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^library:.+$"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "media_root",
+              "scraper"
+            ],
+            "properties": {
+              "media_root": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scraper": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "description": "Payload of library.settings_changed."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "fs.changed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^library:.+$"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "media_root",
+              "paths",
+              "coalesced"
+            ],
+            "properties": {
+              "media_root": {
+                "type": "string",
+                "minLength": 1
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "coalesced": {
+                "type": "boolean"
+              }
+            },
+            "description": "Payload of fs.changed. Coalesced under overflow but never dropped (DIFF-005)."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "playback.progress_saved"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "movie_id",
+              "position",
+              "played"
+            ],
+            "properties": {
+              "movie_id": {
+                "type": "integer"
+              },
+              "position": {
+                "type": "number"
+              },
+              "duration": {
+                "type": "number"
+              },
+              "played": {
+                "type": "boolean"
+              }
+            },
+            "description": "Payload of playback.progress_saved."
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "version",
+        "source",
+        "ts",
+        "key",
+        "data"
+      ]
+    }
+  }
+}
