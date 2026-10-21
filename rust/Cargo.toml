@@ -35,8 +35,8 @@ members = [
   "xtask",
   # --- added by later cards, in card order --------------------------------
   "crates/contracts",         # C2  DTO, ModuleManifest, events, error envelope
-  # "crates/storage-api",     # D2  storaged command definitions
-  # "crates/sdk",             # C3  Module trait, in-process / UDS runners
+  "crates/storage-api",       # D3  storaged command definitions
+  "crates/sdk",               # C3  Module trait, in-process / UDS runners
   "crates/mt-ipc",            # C7  UDS client + server, X-MT-* headers
   "crates/mt-proc",           # C7  external processes (ffmpeg / ffprobe / docker)
   "crates/mt-net",            # C7  outbound HTTP with host allowlist
@@ -47,8 +47,8 @@ members = [
   "crates/mt-store",          # D1  migrations; D2 adds read-only connections, authorizer, py_json_dumps
   # "services/host",          # C4  PID 1 supervisor, capabilities, runtime.db
   # "services/gateway",       # C5  frozen allowlist, UDS reverse proxy, SPA
-  # "services/storaged",      # D3  the only writer
-  # "services/plugin-runner", # E-  one process per Wasm plugin
+  "services/storaged",        # D3  the only writer
+  "services/plugin-runner",   # E6  one process per Wasm plugin
   # "modules/catalog",        # E1
   # "modules/user-state",     # E2
   # "modules/scan",           # E3
