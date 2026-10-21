@@ -931,5 +931,114 @@
   "poster_path": "https://image.tmdb.org/t/p/w500/1s8KblZdxNMggNrnE190q6R3g7v.jpg",
   "season_number": 1
  },
- "season_2_missing": null
+ "season_2_missing": {
+  "air_date": "2012-04-01",
+  "episode_count": 10,
+  "episodes": [
+   {
+    "air_date": "2012-04-01",
+    "episode_number": 1,
+    "name": "北境不忘",
+    "overview": "提利昂抵达君临，在新旧威胁之下巩固乔佛里的王座，此时丹妮莉丝在红荒漠寻找盟友和水。",
+    "runtime": 53,
+    "still_path": "https://image.tmdb.org/t/p/w300/gGHtlTvHpSGZ8DIrxMyK3Ewkc1Y.jpg",
+    "vote_average": 8.209,
+    "vote_count": 244
+   },
+   {
+    "air_date": "2012-04-08",
+    "episode_number": 2,
+    "name": "夜之国度",
+    "overview": "艾莉亚和一名新任守夜人的好友分享秘密；斥候向丹妮莉丝带回令人困扰的消息；席恩回到家乡铁群岛；提利昂主持正义。",
+    "runtime": 54,
+    "still_path": "https://image.tmdb.org/t/p/w300/3EW7wYNXUVaHT4XRuIoNFrqhZh5.jpg",
+    "vote_average": 7.933,
+    "vote_count": 225
+   },
+   {
+    "air_date": "2012-04-15",
+    "episode_number": 3,
+    "name": "逝者未亡",
+    "overview": "提利昂铲除一名间谍；凯特琳与新任国王和王后见面；布兰有着无尽的梦境；席恩受洗于淹神。",
+    "runtime": 53,
+    "still_path": "https://image.tmdb.org/t/p/w300/neKkHgfX7dgi4E47GKT7bYciq93.jpg",
+    "vote_average": 8.26,
+    "vote_count": 217
+   },
+   {
+    "air_date": "2012-04-22",
+    "episode_number": 4,
+    "name": "骸骨花园",
+    "overview": "凯特琳试图从两位国王手中解救他们；提利昂利用胁迫手段；丹妮莉丝找到同盟。",
+    "runtime": 51,
+    "still_path": "https://image.tmdb.org/t/p/w300/5LhAdNG7NGipDOv2dF9ZPMAe2qh.jpg",
+    "vote_average": 8.267,
+    "vote_count": 217
+   },
+   {
+    "air_date": "2012-04-29",
+    "episode_number": 5,
+    "name": "赫伦堡幽灵",
+    "overview": "拜拉席恩的敌对行动终结；提利昂得知瑟曦的秘密武器；丹妮莉丝遭受损失；守夜人来到古老的要塞先民之地。",
+    "runtime": 55,
+    "still_path": "https://image.tmdb.org/t/p/w300/h7HHSQtEyf7cNBYR2G9DjQ78EgV.jpg",
+    "vote_average": 8.225,
+    "vote_count": 211
+   },
+   {
+    "air_date": "2012-05-06",
+    "episode_number": 6,
+    "name": "新旧诸神",
+    "overview": "艾莉亚有一个意料外的访客；丹妮莉丝誓言取回属于她的一切；乔佛里遭遇他的人民；科林给琼恩一个证明自己的机会。",
+    "runtime": 54,
+    "still_path": "https://image.tmdb.org/t/p/w300/zUgvLgKhI7XbjU4cAW9qffL6ImQ.jpg",
+    "vote_average": 8.286,
+    "vote_count": 217
+   },
+   {
+    "air_date": "2012-05-13",
+    "episode_number": 7,
+    "name": "毁誉之人",
+    "overview": "詹姆遇见远亲；席恩展开搜索；丹妮莉丝接到邀请。",
+    "runtime": 56,
+    "still_path": "https://image.tmdb.org/t/p/w300/oB8TBIIf0MT4W3oqZKEANHdS8rj.jpg",
+    "vote_average": 8.182,
+    "vote_count": 214
+   },
+   {
+    "air_date": "2012-05-20",
+    "episode_number": 8,
+    "name": "临冬城王子",
+    "overview": "席恩掌管一切；艾莉亚要求贾昆偿债；罗柏遭到背叛；史坦尼斯和戴佛斯接近目的地。",
+    "runtime": 54,
+    "still_path": "https://image.tmdb.org/t/p/w300/4W90HbZcVG54m8HoxaZmXc8rzjy.jpg",
+    "vote_average": 8.062,
+    "vote_count": 211
+   },
+   {
+    "air_date": "2012-05-27",
+    "episode_number": 9,
+    "name": "黑水河之战",
+    "overview": "史坦尼斯大军压境，君临城内提利昂与兰尼斯特家族准备奋战!",
+    "runtime": 55,
+    "still_path": "https://image.tmdb.org/t/p/w300/rX44Vfd0iiZDIJWHYZg9j4yLSP9.jpg",
+    "vote_average": 8.983,
+    "vote_count": 241
+   },
+   {
+    "air_date": "2012-06-03",
+    "episode_number": 10,
+    "name": "凡人终将一死",
+    "overview": "提利昂惊觉情势已变，乔佛里国王玩起悬赏的游戏。当席恩的人马占上风之时，鲁温学士提供了最后的建议。艾莉亚从贾昆那里获得礼物，丹尼莉斯走到了奇异之境，琼恩向断掌柯林证明自己的能耐。",
+    "runtime": 64,
+    "still_path": "https://image.tmdb.org/t/p/w300/u46jn12qEyaCOe1oqJBwPvL5d7R.jpg",
+    "vote_average": 8.768,
+    "vote_count": 222
+   }
+  ],
+  "name": "第 2 季",
+  "overview": "本季内容主要来自于冰与火之歌系列小说第二部《列王的纷争》。\n\n艾德·史塔克死后，其属臣拥戴他的长子罗柏·史塔克为北境之王。由罗柏率领的北境大军与兰尼斯特实力相互对峙，蓝礼·拜拉席恩的南境雄兵则不断朝君临开拔，还有动向不明的史坦尼斯·拜拉席恩，以及西北黑海之上的铁群岛诸民。戍守北疆的守夜人与境外蛮族一决生死。龙之母丹妮莉丝·坦格利安带着老弱残兵组成的卡拉萨，跟随彗星的轨迹，穿越茫茫洪荒，朝遥远渺茫的复国大业进发。凛冬将至，冷风渐起。随着第二季剧情进入阴暗梦魇，艾莉亚·史塔克仍然处于兰尼斯特家族的囚禁之中；泰瑞欧尽自己最大的努力在君临城清除险恶之徒；蓝礼和史坦尼斯处于战争的边缘，尽管凯特琳·史塔克恳求两人联手对付共同的敌人；珊莎·史塔克仍然受困于残忍且越来越疯狂的乔佛里·拜拉席恩及他渴望权力的母亲手中；史塔克家族的男丁们则各自分散于从河间地到绝境长城之间的广袤土地上。与此同时，龙母丹妮莉丝和她衣衫褴褛的多斯拉克人在魁尔斯城看到了一线新希望。",
+  "poster_path": "https://image.tmdb.org/t/p/w500/zCOeZnkoeK0bZ8CDsrf95eVLSRh.jpg",
+  "season_number": 2
+ }
 }

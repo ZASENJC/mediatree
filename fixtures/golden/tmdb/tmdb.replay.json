@@ -1,5 +1,5 @@
 {
- "api_hit_rate": 0.8214285714285714,
+ "api_hit_rate": 1.0,
  "api_hits": [
   "GET https://api.themoviedb.org/3/collection/2344?language=zh-CN",
   "GET https://api.themoviedb.org/3/movie/603/images?include_image_language=zh%2Cen%2Cnull",
@@ -8,6 +8,7 @@
   "GET https://api.themoviedb.org/3/movie/603/reviews?language=en-US&page=1",
   "GET https://api.themoviedb.org/3/movie/603/videos?language=zh-CN",
   "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+  "GET https://api.themoviedb.org/3/movie/999999999?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
   "GET https://api.themoviedb.org/3/person/6384/combined_credits?language=zh-CN",
   "GET https://api.themoviedb.org/3/person/6384/images",
   "GET https://api.themoviedb.org/3/person/6384?append_to_response=external_ids&language=zh-CN",
@@ -18,10 +19,17 @@
   "GET https://api.themoviedb.org/3/tv/1399/images?include_image_language=zh%2Cen%2Cnull",
   "GET https://api.themoviedb.org/3/tv/1399/keywords",
   "GET https://api.themoviedb.org/3/tv/1399/reviews?language=en-US&page=1",
+  "GET https://api.themoviedb.org/3/tv/1399/season/0?language=zh-CN",
   "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/1/images?include_image_language=zh%2Cnull",
   "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/1?append_to_response=credits&language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/2?append_to_response=credits&language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/3?append_to_response=credits&language=zh-CN",
   "GET https://api.themoviedb.org/3/tv/1399/season/1/images?include_image_language=zh%2Cnull",
   "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/1399/season/2/episode/1?append_to_response=credits&language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/1399/season/2/episode/2?append_to_response=credits&language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/1399/season/2/episode/3?append_to_response=credits&language=zh-CN",
+  "GET https://api.themoviedb.org/3/tv/1399/season/2?language=zh-CN",
   "GET https://api.themoviedb.org/3/tv/1399/videos?language=zh-CN",
   "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN"
  ],
@@ -33,24 +41,11 @@
   "movie/999999999 404 is recorded with the bare URL (no append_to_response), so the frozen code misses it and returns None through its own exception handler",
   "title search for the A4 fixture folder names is NOT recorded (the tape only has Dune / 千与千寻 / The Matrix collection)"
  ],
- "hits": 24,
- "miss_classification": {
-  "GET https://api.themoviedb.org/3/movie/999999999?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN": "api_hard_other",
-  "GET https://api.themoviedb.org/3/tv/1399/season/0?language=zh-CN": "api_hard_season",
-  "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/2?append_to_response=credits&language=zh-CN": "api_hard_episode",
-  "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/3?append_to_response=credits&language=zh-CN": "api_hard_episode",
-  "GET https://api.themoviedb.org/3/tv/1399/season/2?language=zh-CN": "api_hard_season",
-  "GET https://image.tmdb.org/t/p/w300/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg": "image_cdn_soft",
-  "GET https://image.tmdb.org/t/p/w300/Ai2UPMWv38xGjOgNBuA1o8w8dUI.jpg": "image_cdn_soft",
-  "GET https://image.tmdb.org/t/p/w300/eU7iftaj8ZTy4WADhEURDM75CSv.jpg": "image_cdn_soft",
-  "GET https://image.tmdb.org/t/p/w300/l0GJx3IR8YasbztTJi5uK0XqkEo.jpg": "image_cdn_soft",
-  "GET https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg": "image_cdn_soft",
-  "GET https://image.tmdb.org/t/p/w300/u7e1qSWE6v8jfY9vGNrckX47DGN.jpg": "image_cdn_soft",
-  "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg": "image_cdn_soft"
- },
- "misses_total": 13,
+ "hits": 39,
+ "miss_classification": {},
+ "misses_total": 0,
  "schema": "mediatree.golden.tmdb/1",
- "tape_records_total": 48,
+ "tape_records_total": 173,
  "tmdb_capabilities": [
   "detail",
   "episode_images",
@@ -64,25 +59,13 @@
   "reviews",
   "search",
   "search_backdrops",
+  "search_fixture_variant",
   "season_episode",
   "season_images",
   "videos"
  ],
- "tmdb_recordings": 30,
- "unique_api_hits": 23,
- "unique_hits": 24,
- "unique_misses": [
-  "GET https://api.themoviedb.org/3/movie/999999999?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
-  "GET https://api.themoviedb.org/3/tv/1399/season/0?language=zh-CN",
-  "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/2?append_to_response=credits&language=zh-CN",
-  "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/3?append_to_response=credits&language=zh-CN",
-  "GET https://api.themoviedb.org/3/tv/1399/season/2?language=zh-CN",
-  "GET https://image.tmdb.org/t/p/w300/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg",
-  "GET https://image.tmdb.org/t/p/w300/Ai2UPMWv38xGjOgNBuA1o8w8dUI.jpg",
-  "GET https://image.tmdb.org/t/p/w300/eU7iftaj8ZTy4WADhEURDM75CSv.jpg",
-  "GET https://image.tmdb.org/t/p/w300/l0GJx3IR8YasbztTJi5uK0XqkEo.jpg",
-  "GET https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg",
-  "GET https://image.tmdb.org/t/p/w300/u7e1qSWE6v8jfY9vGNrckX47DGN.jpg",
-  "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg"
- ]
+ "tmdb_recordings": 131,
+ "unique_api_hits": 31,
+ "unique_hits": 39,
+ "unique_misses": []
 }

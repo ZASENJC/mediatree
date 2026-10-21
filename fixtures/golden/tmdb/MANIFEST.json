@@ -1,12 +1,12 @@
 {
- "aggregate_sha256": "a518eb1fa8ddb19295d967fbf982793657f57979ef497eac5ce119bc7158ae21",
+ "aggregate_sha256": "73f4465598632468746ce728ffb98470324a49eca4d00eee85df20426abad04d",
  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
  "generator": "tools/golden/tmdb.py",
  "offline": "1",
  "outputs": {
-  "tmdb.a4_query_hitrate.json": "12a57f64c0b5d1e13a81d8389d5d6071ad8ca858eec84e00230a592edd302b4f",
+  "tmdb.a4_query_hitrate.json": "c68d4baf3f9c5b138b2bbf9a14f1b912419bab92a9c6076919d23c925fd0ea8f",
   "tmdb.apply_fields.json": "48cf185ba7b4de8f21295b8efb8f22c3ceb256fcac9e22ef98a6d2664f5bf8f1",
-  "tmdb.apply_write.json": "6e2e6156dda9cba86130ba1fb04c8ac0b16ee167f3aaec2392d98e06ba6913c8",
+  "tmdb.apply_write.json": "103eef62faff4488ef58cdbfc779e17e73f30a9ffdc7dac07b1f92fc5779bcdf",
   "tmdb.auto_path.json": "d48c7bd054872ccc28f79c4bc4e498838512eec897de50876993c0734ba18228",
   "tmdb.cache.json": "1b58857384748249e3c20daf0908047f7000e6564a6edf0f36f7cb4be49a4ba2",
   "tmdb.chain.json": "6ba3a8e059bae145aff9e6c4e698893d3a8c3e33500dfbd67d596e74ea92be75",
@@ -14,32 +14,19 @@
   "tmdb.detail.json": "89ea1d83a2b7867a3fcc9cbf1d4491d7c9ff4a5682e913776cd998d49e64dffe",
   "tmdb.extras.json": "511ec9381f30a2ba04a1c732496542156c026037c12d38ed6d92f9ceba33d23e",
   "tmdb.logo.json": "35fe0abda365961c01871ab95880a9c83a83fd5d3417011619e5795032f57a69",
-  "tmdb.replay.json": "fb203ff8e63071b95344512c01af15a5c686d04cedf67659c1f0568da93c1ff0",
+  "tmdb.replay.json": "30d7927879e0c295cb9c3c36f2efbaac8b6fefb9f75d86a87598d17847e840ef",
   "tmdb.search.json": "7e63919d4ba336531a30fb68b73419505d113ee96c38e36c498ba531532769ef",
-  "tmdb.season.json": "264da6ea49e69d9aaae7a25858ecd82300be933243037baa2141bc9780bb3f63",
-  "tmdb.season_merge.json": "f695b8fd24f18e31a30bc2216dfe6cc7dac27230f1677e3a158cb22bcaa20af4",
+  "tmdb.season.json": "46138999368d962d350c34d440c0e15b4ef5f3daff304ae3a780250fb90bcfe6",
+  "tmdb.season_merge.json": "c3a82b1e8807a4a99cf7566fc58b8270147eda8e28984c5967351f48eac15f15",
   "tmdb.transport.json": "fd7ef65ad8958b57169f3b26bd5478d3f7d7888bcd87923d01fb91187e2159eb"
  },
  "python_isolated": true,
  "python_version": "Python 3.11.15",
  "replay": {
-  "hits": 24,
-  "misses_total": 13,
-  "unique_hits": 24,
-  "unique_misses": [
-   "GET https://api.themoviedb.org/3/movie/999999999?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
-   "GET https://api.themoviedb.org/3/tv/1399/season/0?language=zh-CN",
-   "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/2?append_to_response=credits&language=zh-CN",
-   "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/3?append_to_response=credits&language=zh-CN",
-   "GET https://api.themoviedb.org/3/tv/1399/season/2?language=zh-CN",
-   "GET https://image.tmdb.org/t/p/w300/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg",
-   "GET https://image.tmdb.org/t/p/w300/Ai2UPMWv38xGjOgNBuA1o8w8dUI.jpg",
-   "GET https://image.tmdb.org/t/p/w300/eU7iftaj8ZTy4WADhEURDM75CSv.jpg",
-   "GET https://image.tmdb.org/t/p/w300/l0GJx3IR8YasbztTJi5uK0XqkEo.jpg",
-   "GET https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg",
-   "GET https://image.tmdb.org/t/p/w300/u7e1qSWE6v8jfY9vGNrckX47DGN.jpg",
-   "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg"
-  ]
+  "hits": 39,
+  "misses_total": 0,
+  "unique_hits": 39,
+  "unique_misses": []
  },
  "schema": "mediatree.golden.tmdb/1",
  "source_sha256": {
