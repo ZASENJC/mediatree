@@ -52,7 +52,7 @@ FFMPEG = shutil.which("ffmpeg") or "ffmpeg"
 FFPROBE = shutil.which("ffprobe") or "ffprobe"
 
 # 由仓库维护、不由本脚本产出的文件（不进入 MANIFEST.files）。
-REPO_OWNED = {"MANIFEST.json"}
+REPO_OWNED = {"MANIFEST.json", ".gitkeep"}
 
 # 操作系统 / 编辑器在夹具目录里留下的垃圾文件。绝不进清单、绝不计入 sha256：
 # ``.DS_Store`` 由 macOS Finder 生成且被仓库 .gitignore 忽略，如果把它写进
@@ -386,7 +386,12 @@ def generate(out_dir: Path, force: bool) -> dict:
 
     # 1) 目录（中文路径、Season 目录、sp、空目录等）。
     for entry in samples["dirs"]:
-        (out_dir / entry["directory"]).mkdir(parents=True, exist_ok=True)
+        target_dir = out_dir / entry["directory"]
+        target_dir.mkdir(parents=True, exist_ok=True)
+        # 空目录在 git 里无法被跟踪（`git clone` 后消失，MANIFEST 声明 36 个目录、
+        # 磁盘只剩 35 个，扫描结果就会不一致）。放一个 .gitkeep 占位；它在
+        # REPO_OWNED 里，因此不进 MANIFEST、也不影响扫描。
+        (target_dir / ".gitkeep").write_bytes(b"")
 
     # 2) 内嵌字幕的源文件：先落到 .staging，作为 ffmpeg 的 -f ass/-f srt 输入。
     staging = out_dir / ".staging"
@@ -472,7 +477,7 @@ def generate(out_dir: Path, force: bool) -> dict:
         if not path.is_file():
             continue
         relative = rel(path, out_dir)
-        if relative in REPO_OWNED or is_os_junk(relative):
+        if relative in REPO_OWNED or Path(relative).name in REPO_OWNED or is_os_junk(relative):
             continue
         stat = path.stat()
         entry: dict = {
