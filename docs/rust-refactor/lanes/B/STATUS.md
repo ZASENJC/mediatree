@@ -7,19 +7,21 @@
 
 ## 当前任务卡
 
-| 卡 | 主题 | 负责人 | 分支 / worktree | 状态 | 最近更新 |
-|---|---|---|---|---|---|
-| B1 | 命名解析 | 待指派 | `rr/B-B1-naming` / `/Volumes/STU/Code/mediatree-wt/B1` | 待开始 | 2026-10-21 |
-| B2 | 扫描与本地元数据 | 待指派 | 待建 | 待开始 | 2026-10-21 |
-| B3 | 元数据编排与字段合并 | 待指派 | 待建 | 待开始（XL，须拆 B3a/B3b/B3c） | 2026-10-21 |
-| B4 | TMDB 数据源 | 待指派 | 待建 | 待开始 | 2026-10-21 |
-| B5 | Bangumi / Javdatabase | 待指派 | 待建 | 待开始 | 2026-10-21 |
-| B6 | 目录查询与用户状态 | 待指派 | `rr/B-B6-catalog-queries` / `/Volumes/STU/Code/mediatree-wt/B6` | 待开始 | 2026-10-21 |
-| B7 | 播放、探测与字幕 | 待指派 | 待建 | 待开始 | 2026-10-21 |
-| B8 | 鉴权、配置与网关行为 | 待指派 | 待建 | 待开始 | 2026-10-21 |
-| B9 | 更新器与交付 | 待指派 | 待建 | 待开始 | 2026-10-21 |
-| B10 | 备份与恢复 | 待指派 | 待建 | 待开始（小卡，可与其他卡合并派发） | 2026-10-21 |
-| B11 | 前端清单 | 待指派 | `rr/B-B11-frontend-inventory` / `/Volumes/STU/Code/mediatree-wt/B11` | 待开始 | 2026-10-21 |
+| 卡 | 角色 | 分支 / worktree | 状态 | 备注 |
+|---|---|---|---|---|
+| B1 | 规格探索者 | `rr/B-B1-naming` | 完成 | 477 样本；5 处 lookaround 有反证 |
+| B2 | 规格探索者 | `rr/B-B2-scan-spec` | 完成 | 23 函数 / 124 处 file:line；清理 21 场景 |
+| B6 | 规格探索者 | `rr/B-B6-catalog-queries` | 完成 | 三个悬案结论；14 条 DIFF |
+| B11 | 规格探索者 | `rr/B-B11-frontend-inventory` | 完成 | 推翻 CLAUDE.md 的 sortOptions 误判 |
+| B3a | 规格探索者 | `rr/B3a-metadata-orchestration` | 进行中 | 元数据编排 |
+| B4 | 规格探索者 | `rr/B4-tmdb-spec` | 进行中 | TMDB 数据源 |
+| B5 | 规格探索者 | `rr/B5-bangumi-javdb` | 进行中 | Bangumi / Javdatabase |
+| B7 | 规格探索者 | `rr/B7-playback-subtitles` | 进行中 | 播放 / 探测 / 字幕 |
+| B8 | 规格探索者 | `rr/B8-auth-gateway` | 排队中 | 待并发名额 |
+| B9 | 规格探索者 | `rr/B9-updater-delivery` | 进行中 | 更新器与交付 |
+| B10 | 规格探索者 | `rr/B10-backup-spec` | 排队中 | 待并发名额 |
+
+> 卡级证据见同目录 `<卡号>.md`（ADR-012）。本文件只作索引与结论，由总协调在合并后维护。
 
 ## 进展
 - 2026-10-21 A0：基线 commit `7975fff` 确定。**B 车道所有 spec 与金标必须在 `MANIFEST.json` 中写入该 commit**；`01-findings.md` 的行号以该 commit 为准。

@@ -7,16 +7,11 @@
 
 ## 当前任务卡
 
-| 卡 | 内容 | 依赖 | 负责人 | 状态 | 规模 |
-|---|---|---|---|---|---|
-| F1 | npm workspaces 重组（shell / sdk / features / extensions，输出布局不变） | B11 | 待指派 | 待开始 | M |
-| F2 | `@mediatree/sdk`（FeatureContext、按作用域隔离的缓存、生命周期、下载 URL） | F1、C2 | 待指派 | 待开始 | M |
-| F3 | 应用壳（登录会话、导航、主题、清单加载与回退、错误边界、安全点热替换、播放锁定） | F2 | 待指派 | 待开始 | L |
-| F4 | 功能包迁移（home → browse → folder → detail → favorites → login → setup） | F3 | 待指派 | 待开始 | XL（每包一张子卡） |
-| F5 | 设置面板拆分（备份改用下载 token） | F3、C5 | 待指派 | 待开始 | L |
-| F6 | 播放器功能包 + `extension-ass` + `extension-vr` | F3 | 待指派 | 待开始 | XL |
-| F7 | 测试迁移（Vitest / RTL / Playwright，摆脱源文本断言） | F1 | 待指派 | 待开始 | L |
-| F8 | Android（内置功能包、服务器清单优先 + 回退、CORS） | F3、C5 | 待指派 | 待开始 | M |
+| 卡 | 角色 | 分支 / worktree | 状态 | 备注 |
+|---|---|---|---|---|
+| F1 | 实现者 | `rr/F1-workspaces` | 完成 | dist 字节级一致；theme:test 50/50 |
+
+> 卡级证据见同目录 `<卡号>.md`（ADR-012）。本文件只作索引与结论，由总协调在合并后维护。
 
 ## 进展
 - 2026-10-21 A0：基线 commit 确定。F 车道 W0 只派 F1，且 F1 依赖 B11。
