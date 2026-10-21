@@ -1,13 +1,50 @@
 [package]
 name = "sdk"
-version = "0.0.0"
-edition = "2021"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "MediaTree module SDK: Module trait, in-process and UDS runners, internal token, /internal/* endpoints"
 
-# Placeholder so `rust/Cargo.toml` can list this member before the owning card's
-# code lands. Without a manifest here the whole workspace fails to resolve.
-# The owning card replaces this file. Keep `#![forbid(unsafe_code)]` in the crate
-# root (06-collaboration.md red line 6).
-
+# C3 owns this crate (`rust/Cargo.toml` comment block, 07-workstreams.md section 1).
+#
+# The dependency set is exactly ADR-004's HTTP stack: tokio + axum + tower (+
+# hyper for the module-side internal client). Nothing here reaches SQLite (red
+# line 3), spawns a process (red line 5) or makes an outbound network request:
+# a module talks to host over a UDS socket and nothing else. `check-deps`,
+# `check-sql` and `check-globals` all run against this file and `src/`.
+#
+# Feature choices worth recording:
+#   * `axum` keeps its default features (json / http1 / query / tracing). The
+#     `json` feature is what makes `axum::Json` available for /internal/* replies.
+#   * `hyper` is `http1` + `client` only: the SDK's *client* is the module-side
+#     internal API caller (03 section 3.4). The server side is axum.
+#   * `tower` is `util` + `make` + `timeout`: `ServiceExt::oneshot` is how an
+#     in-process mount is invoked (no socket involved) and `MakeService` is what
+#     an embedding host needs to build one service per connection.
+#   * `tracing-subscriber` pulls `json` for MT_LOG_FORMAT=json (03 section 3.1)
+#     and `env-filter` so `RUST_LOG` keeps working next to it.
 [dependencies]
+contracts = { version = "0.0.0", path = "../contracts" }
+# `preserve_order` must match the contract crate: /internal/state and the config
+# snapshot round-trip JSON a module received, and reordering keys there would
+# silently break the byte-level promises of 03 section 1.2.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+axum = "0.8"
+hyper = { version = "1", features = ["http1", "client"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "time", "sync", "signal", "io-util", "macros"] }
+tower = { version = "0.5", features = ["util", "make", "timeout"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter", "fmt"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+
+[lints.rust]
+# Red line 6 (06-collaboration.md): the crate root forbids unsafe code. The
+# attribute is also written literally in `src/lib.rs` because `check-owners` reads
+# the crate root text.
+unsafe_code = "forbid"
