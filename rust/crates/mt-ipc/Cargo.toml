@@ -2,14 +2,21 @@
 name = "mt-ipc"
 version = "0.0.0"
 edition = "2021"
+rust-version = "1.82"
 publish = false
 license = "MIT"
+description = "MediaTree internal IPC: UDS client/server, X-MT-* headers, internal token, NDJSON streams"
 
-# C7 owns this crate. This skeleton only exists so `rust/Cargo.toml` can list it
-# as a workspace member before C7's code lands - without it the whole workspace
-# fails to resolve with "failed to load manifest for workspace member", which
-# would block every other card. C7 replaces this file.
-#
-# Keep `#![forbid(unsafe_code)]` in the crate root (06-collaboration.md red line 6).
-
+# C7's shared library for 03-contracts.md section 3. The server is hand-written
+# instead of axum/hyper because the internal surface is five fixed endpoints with
+# JSON bodies; the crate then has exactly one dependency (`subtle`, for the constant-
+# time token comparison) and nothing to keep in sync with the public HTTP stack that
+# C4/C5 own.
 [dependencies]
+# Constant-time comparison for `X-MT-Internal-Token`. A normal `==` on a 64-char hex
+# string leaks the length of the matching prefix through timing; it is a cheap fix and
+# the token is the only thing standing between a compromised process and the module.
+subtle = "2"
+
+[lints.rust]
+unsafe_code = "forbid"

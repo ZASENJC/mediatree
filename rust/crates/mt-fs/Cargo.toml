@@ -2,14 +2,28 @@
 name = "mt-fs"
 version = "0.0.0"
 edition = "2021"
+rust-version = "1.82"
 publish = false
 license = "MIT"
+description = "MediaTree path safety: containment, symlink-escape rejection, atomic writes, safe archive extraction"
 
-# C7 owns this crate. This skeleton only exists so `rust/Cargo.toml` can list it
-# as a workspace member before C7's code lands - without it the whole workspace
-# fails to resolve with "failed to load manifest for workspace member", which
-# would block every other card. C7 replaces this file.
+# C7's shared library for 06-collaboration.md red line 5 ("涉及文件路径的操作必须通过
+# mt-fs"). Every filesystem operation a module needs goes through this crate, so the
+# containment rules live in exactly one place.
 #
-# Keep `#![forbid(unsafe_code)]` in the crate root (06-collaboration.md red line 6).
-
+# `tar` is the archive reader the updater (DIFF-055) and backup restore (DIFF-066)
+# both need. It is a pure-Rust, std-only parser; the alternative (shelling out to
+# `tar`) would mean a subprocess and therefore an argv-injection surface.
 [dependencies]
+tar = "0.4"
+# `mediatree-app-<ver>.tar.gz` is gzip. `tar-rs` does not decode compression itself,
+# so the decoder is wired up here. `flate2` with the default (pure-Rust
+# `miniz_oxide`) backend keeps the musl image free of a C zlib dependency.
+flate2 = "1"
+
+[dev-dependencies]
+# Sibling-directory temp roots and the DIFF-055 archive fixtures.
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"

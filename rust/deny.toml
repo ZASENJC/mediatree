@@ -45,6 +45,14 @@ multiple-versions = "warn"
 wildcards = "deny"
 highlight = "all"
 
+# These three MUST sit under `[bans]` and BEFORE the first `[[bans.deny]]` table.
+# TOML assigns a bare key to the most recent table header, so writing them after
+# an array-of-tables silently re-parents them into the last deny entry and the
+# whole file fails to deserialize. (E6 found this; it had been broken since C1.)
+allow = []
+skip = []
+skip-tree = []
+
 # ADR-004: HTTPS goes through rustls. Anything that pulls in OpenSSL makes the
 # musl multi-arch build require a C toolchain and a system library that the
 # target image does not have; native-tls/schannel/security-framework are the
@@ -74,21 +82,17 @@ name = "fancy-regex"
 # ADR-004: rusqlite is built with `bundled` (+ hooks, backup). Depending on the
 # system SQLite or on an async SQL wrapper defeats both the authorizer/backup
 # access we need and the "no system libsqlite3" image constraint.
-[[bans.deny]]
-name = "libsqlite3-sys"
+# `[[bans.deny]]` entries are crates forbidden outright.
 [[bans.deny]]
 name = "sqlx"
 [[bans.deny]]
 name = "tokio-rusqlite"
-
-# `[bans.allow]` lists crates allowed to appear more than once. Empty on
-# purpose: any duplicate needs a written reason here, reviewed by C2's owner.
-allow = []
-
-# `[bans.skip]` / `[bans.skip-tree]` exempt a crate (or its whole subtree) from
-# the ban list. Empty for now - an exemption without an ADR reference is a bug.
-skip = []
-skip-tree = []
+# NOTE: `libsqlite3-sys` is deliberately NOT banned. ADR-004 requires rusqlite
+# with the `bundled` feature, and `bundled` compiles SQLite from source through
+# libsqlite3-sys - so banning it would contradict the architecture decision.
+# The original intent ("no system SQLite") is enforced by `bundled` itself,
+# which never links the system library. Banning only the *non-bundled* usage
+# cannot be expressed in deny.toml, so the ADR wins and the entry is removed.
 
 # --------------------------------------------------------------------------- #
 # licenses
@@ -98,6 +102,10 @@ skip-tree = []
 # permissive licenses that tokio / axum / wasmtime / rusqlite trees carry.
 # GPL/AGPL/SSPL are deliberately absent: they cannot ship inside the image.
 allow = [
+    # webpki-roots bundles the Mozilla root store for rustls. Chosen deliberately:
+    # deny.toml bans rustls-native-certs, so this is the only remaining path for
+    # reqwest(rustls-tls). Community Data License, permissive, no copyleft.
+    "CDLA-Permissive-2.0",
   "MIT",
   "MIT-0",
   "Apache-2.0",
