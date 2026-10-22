@@ -39,7 +39,11 @@ export default defineConfig({
     environmentOptions: {
       jsdom: { url: 'http://localhost/' },
     },
-    include: ['test/sdk/**/*.test.ts', 'test/shell/**/*.test.{ts,tsx}'],
+    include: [
+      'test/sdk/**/*.test.ts',
+      'test/shell/**/*.test.{ts,tsx}',
+      'test/features/**/*.test.{ts,tsx}',
+    ],
     // React 18's `act()` needs `IS_REACT_ACT_ENVIRONMENT`, and jsdom needs a
     // `matchMedia` stub; both are inert for the node-environment SDK suite.
     setupFiles: ['test/shell/setup.ts'],

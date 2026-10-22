@@ -8,16 +8,22 @@
  * produced by the **build**, and F3 cannot change `vite.config.ts` (owned by F1,
  * `06 §3` red line 1). The bundle is therefore expressed as static imports: Vite
  * emits them as ordinary chunks the shell loads with no network round-trip, and
- * they ship inside the APK by construction. Nothing in F3's contract depends on the
+ * they ship inside the APK by construction. Nothing in the contract depends on the
  * file path — only on "the shell always has a working copy of every feature"; F8
  * lands `dist/modules/` together with the server's static route.
  *
- * ## Why an adapter
+ * ## Two kinds of entry
  *
- * `frontend/features/*` are still plain components (F4 converts them one by one
- * into `FeatureModule`s). Without an adapter the shell could not exercise the swap
- * protocol, and `04 §6.3`'s unload check would have nothing to unmount. The adapter
- * gives each page a root, a lifetime and a `dispose()`.
+ * F4 migrates pages one at a time, so the registry holds two shapes:
+ *
+ * - **real feature packages** (`home`, `browse`) — `createHomeFeature()` /
+ *   `createBrowseFeature()` return a `FeatureModule` that owns its React root, its
+ *   lifetime and a real `snapshot()`. They are registered as-is; nothing wraps
+ *   them, because wrapping would swallow exactly the behaviour F4 exists to add
+ *   (`04 §6.3`'s counters, §6.2's snapshot round trip).
+ * - **not-yet-migrated pages** — still plain components, wrapped by
+ *   `builtinFeature.tsx`'s adapter, which gives them a root and a `dispose()` so
+ *   `04 §6.3` has something to unmount even before their own card lands.
  */
 
 import type { ComponentType } from 'react'
@@ -25,10 +31,10 @@ import type { FeatureDescriptor, RawFeatureModule } from './descriptor'
 import { createBuiltinModule } from './builtinFeature'
 import type { ShellHistory } from './history'
 import { BUILTIN_ROUTES } from './builtinRoutes'
+import { createHomeFeature } from '../../features/home'
+import { createBrowseFeature } from '../../features/browse'
 
 import type { ReactElement } from 'react'
-import Home from '../../features/home'
-import Browse from '../../features/browse'
 import FolderPage from '../../features/folder'
 import Detail from '../../features/detail'
 import Favorites from '../../features/favorites'
@@ -59,12 +65,10 @@ function PlaybackPlaceholder(): ReactElement | null {
 }
 
 /**
- * The pages, keyed by feature id. Kept separate from {@link BUILTIN_ROUTES} so the
- * route table stays importable in a plain unit test.
+ * The not-yet-migrated pages, keyed by feature id. Kept separate from
+ * {@link BUILTIN_ROUTES} so the route table stays importable in a plain unit test.
  */
 export const BUILTIN_COMPONENTS: Record<string, ComponentType<Record<string, unknown>>> = {
-  home: Home as unknown as ComponentType<Record<string, unknown>>,
-  browse: Browse as unknown as ComponentType<Record<string, unknown>>,
   folder: FolderPage as unknown as ComponentType<Record<string, unknown>>,
   detail: Detail as unknown as ComponentType<Record<string, unknown>>,
   favorites: Favorites as unknown as ComponentType<Record<string, unknown>>,
@@ -74,6 +78,17 @@ export const BUILTIN_COMPONENTS: Record<string, ComponentType<Record<string, unk
   player: PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
   'extension-ass': PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
   'extension-vr': PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
+}
+
+/**
+ * Feature ids that ship as real packages (`FeatureModule`, `03 §9`). Everything
+ * else in {@link BUILTIN_ROUTES} goes through the adapter until its own card
+ * migrates it.
+ */
+export const BUILTIN_PACKAGE_IDS = ['home', 'browse'] as const
+
+export function isBuiltinPackage(id: string): boolean {
+  return (BUILTIN_PACKAGE_IDS as readonly string[]).includes(id)
 }
 
 export function builtinDescriptor(id: string): FeatureDescriptor | null {
@@ -102,6 +117,9 @@ export function builtinDescriptors(): FeatureDescriptor[] {
  * page inside the shell's single history; `featureId` keeps error output readable.
  * The three callbacks are the props the pages declare today (`App.tsx` passed them
  * as JSX props).
+ *
+ * A real package ignores all of them: its `mount` reads `ctx` and the mount props
+ * the shell already supplies (`params` / `search`).
  */
 export interface BuiltinMountExtras {
   onLogin?: () => void
@@ -126,16 +144,23 @@ export function builtinPropsFor(
   return props
 }
 
+/** Real packages, one factory call per mount (two roots of one page must coexist). */
+function createPackageModule(id: string): RawFeatureModule | null {
+  if (id === 'home') return createHomeFeature(BUILTIN_BUNDLE_VERSION) as RawFeatureModule
+  if (id === 'browse') return createBrowseFeature(BUILTIN_BUNDLE_VERSION) as RawFeatureModule
+  return null
+}
+
 /**
  * The built-in loader registry. Each entry returns a **fresh** `FeatureModule`
  * object, because two roots of the same page must never share a React root (the
  * settings drawer renders on top of the page underneath it).
  *
- * The module's `mount` is wrapped so the adapter always receives the shell's
- * history (`router`) and `featureId`: the mount point knows the route but not the
- * shell internals, and the adapter needs the history to place the page in the
- * router context. Wrapping here instead of at every call site keeps the runtime
- * ignorant of built-in specifics.
+ * For adapter-wrapped pages the module's `mount` is wrapped so the adapter always
+ * receives the shell's history (`router`) and `featureId`: the mount point knows the
+ * route but not the shell internals, and the adapter needs the history to place the
+ * page in the router context. Wrapping here instead of at every call site keeps the
+ * runtime ignorant of built-in specifics.
  */
 export function createBuiltinRegistry(options: {
   history: ShellHistory
@@ -143,10 +168,18 @@ export function createBuiltinRegistry(options: {
   const registry: Record<string, () => Promise<RawFeatureModule>> = {}
   for (const route of BUILTIN_ROUTES) {
     const component = BUILTIN_COMPONENTS[route.id]
-    if (!component) continue
+    const isPackage = isBuiltinPackage(route.id)
+    if (!component && !isPackage) continue
     registry[route.id] = async () => {
+      const asPackage = createPackageModule(route.id)
+      if (asPackage) return asPackage
       const module = createBuiltinModule(
-        { id: route.id, version: BUILTIN_BUNDLE_VERSION, routes: route.routes, component },
+        {
+          id: route.id,
+          version: BUILTIN_BUNDLE_VERSION,
+          routes: route.routes,
+          component: component!,
+        },
         { history: options.history },
       )
       const mount = module.mount!
@@ -154,7 +187,12 @@ export function createBuiltinRegistry(options: {
       return {
         ...module,
         mount(el, ctx, props, snapshot) {
-          return mount(el, ctx, { router: options.history, featureId: route.id, ...(props ?? {}) }, snapshot)
+          return mount(
+            el,
+            ctx,
+            { router: options.history, featureId: route.id, ...(props ?? {}) },
+            snapshot,
+          )
         },
         update(props) {
           return update?.({ router: options.history, featureId: route.id, ...(props ?? {}) })

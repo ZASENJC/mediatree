@@ -1,27 +1,50 @@
-import { useEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react'
-import { useSearchParams, useNavigate } from 'react-router-dom'
-import { api, Movie, FolderNode } from '../../sdk/api'
-import { getExcluded, setExcluded } from '../../sdk/store'
-import { getCached, setCache } from '../../sdk/cache'
-import { saveScrollPos } from '../../sdk/scroll'
+/**
+ * Browse feature package — the page (`04-hot-swap.md` §6, `03-contracts.md` §9).
+ *
+ * Migrated from `pages/browse/Browse.tsx`, then `features/browse/Browse.tsx`,
+ * which imported the shell's `api`, `store`, `cache` and `scroll` singletons. Every
+ * one of those now comes from the `FeatureContext`:
+ *
+ * - `api.movies()` / `api.folders()` → `runtime.api` on top of `ctx.api`,
+ * - `getCached` / `setCache` → `ctx.api`'s scoped cache (same 120 s TTL, K-05 fix),
+ * - `getExcluded` / `setExcluded` → `ctx.storage.raw` (`mediatree_excluded`, §5 —
+ *   the key keeps its name and its JSON-array format),
+ * - `saveScrollPos` → `runtime.saveScroll` on `ctx.storage.session` (`scroll_*`),
+ * - `useNavigate` / `useSearchParams` → `ctx.navigate` + the mount props' `search`
+ *   (CCR-001: a package may not own router state),
+ * - `window.setTimeout` for the mobile drawer and the opening animation →
+ *   `runtime.timers` (`ctx.lifetime`), so `dispose()` clears them (§6.3).
+ *
+ * `BROWSE_SORT_OPTIONS` still comes from `sdk/sortOptions.ts`: B11 §8 confirmed
+ * that file is **live** (three importers) and must not be deleted.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import type { FeatureContext, MountProps } from '../../sdk/context/types'
+import type { FolderNode, Movie } from '../../sdk/api/types'
 import { WatchedBadge } from '../../components/WatchedBadge'
 import SortDropdown from '../../components/SortDropdown'
-
 import { BROWSE_SORT_OPTIONS } from '../../sdk/sortOptions'
+import type { BrowseRuntime } from './runtime'
 
 const MOBILE_TREE_EXIT_MS = 300
 const BROWSE_OPENING_ANIMATION_MS = 1680
 const BROWSE_OPENING_MAX_ITEMS = 48
 
-export default function Browse() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const navigate = useNavigate()
-  const initFolder = searchParams.get('folder') || ''
-  const initActress = searchParams.get('actress') || ''
-  const initStaff = searchParams.get('staff') || ''
-  const initCode = searchParams.get('code') || ''
-  const initMediaRoot = searchParams.get('media_root') || ''
-  const sort = searchParams.get('sort') || 'created_desc'
+export interface BrowsePageProps {
+  ctx: FeatureContext
+  runtime: BrowseRuntime
+  mountProps: MountProps
+}
+
+export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps) {
+  const params = useMemo(() => new URLSearchParams(mountProps.search || ''), [mountProps.search])
+  const initFolder = params.get('folder') || ''
+  const initActress = params.get('actress') || ''
+  const initStaff = params.get('staff') || ''
+  const initCode = params.get('code') || ''
+  const initMediaRoot = params.get('media_root') || ''
+  const sort = params.get('sort') || 'created_desc'
 
   const [movies, setMovies] = useState<Movie[]>([])
   const [total, setTotal] = useState(0)
@@ -32,16 +55,30 @@ export default function Browse() {
   const [staff, setStaff] = useState(initStaff)
   const [codeQuery, setCodeQuery] = useState(initCode)
   const [folders, setFolders] = useState<FolderNode[]>([])
-  const [excluded, setExcludedState] = useState<Set<string>>(getExcluded())
+  const [excluded, setExcludedState] = useState<Set<string>>(() => runtime.excluded())
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false)
   const [mobileTreeClosing, setMobileTreeClosing] = useState(false)
   const [browseOpening, setBrowseOpening] = useState(false)
-  const mobileTreeCloseTimer = useRef<number | null>(null)
+  const mobileTreeCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const browseOpeningStartedRef = useRef(false)
   const pageSize = 48
 
+  /** `snapshot()` reads these; they mirror the values the user has chosen. */
+  useEffect(() => {
+    runtime.publishSnapshotInputs({ sort, searchQuery: codeQuery, folder, page })
+  }, [runtime, sort, codeQuery, folder, page])
+
+  // Restored snapshots: open on the page the previous version was showing.
+  useEffect(() => {
+    const restored = runtime.restored
+    if (!restored) return
+    if (restored.page > 0) setPage(restored.page)
+    if (restored.folder) setFolder(restored.folder)
+    if (restored.searchQuery) setCodeQuery(restored.searchQuery)
+  }, [runtime])
+
   const sortedFolders = useMemo(() => {
-    const toTime = (value?: string) => value ? new Date(value).getTime() || 0 : 0
+    const toTime = (value?: string) => (value ? new Date(value).getTime() || 0 : 0)
     const sortNodes = (nodes: FolderNode[]): FolderNode[] => {
       let sorted = [...nodes]
       if (sort === 'random') {
@@ -66,8 +103,11 @@ export default function Browse() {
   }, [folders, sort])
 
   useEffect(() => {
-    api.folders().then(data => setFolders(data.tree))
-  }, [])
+    runtime.api
+      .folders()
+      .then(data => setFolders(data.tree))
+      .catch(() => {})
+  }, [runtime])
 
   useEffect(() => {
     setPage(0)
@@ -75,42 +115,41 @@ export default function Browse() {
 
   useEffect(() => {
     setLoading(true)
-    const params: Record<string, string | number> = {
-      sort,
-      limit: pageSize,
-      offset: page * pageSize,
-    }
-    if (folder) params.folder = folder
-    if (actress) params.actress = actress
-    if (staff) params.staff = staff
-    if (codeQuery) params.code = codeQuery
-    if (initMediaRoot) params.media_root = initMediaRoot
+    // One abortable, generation-guarded read per (filters, page): a slow page-0
+    // response can no longer overwrite a fresh page-1 one.
+    runtime
+      .loadMovies({
+        folder: folder || undefined,
+        actress: actress || undefined,
+        staff: staff || undefined,
+        code: codeQuery || undefined,
+        media_root: initMediaRoot || undefined,
+        sort,
+        limit: pageSize,
+        offset: page * pageSize,
+      })
+      .then(data => {
+        setMovies(data.movies)
+        setTotal(data.total)
+      })
+      .catch(() => {
+        // An abort means a newer request owns the state; nothing to report.
+      })
+      .finally(() => setLoading(false))
+  }, [runtime, folder, actress, staff, page, sort, codeQuery, initMediaRoot])
 
-    const cacheKey = `movies_${JSON.stringify(params)}`
-    const cached = getCached<{ movies: Movie[]; total: number }>(cacheKey)
-    if (cached) {
-      setMovies(cached.movies)
-      setTotal(cached.total)
-      setLoading(false)
-      return
-    }
-
-    api.movies(params).then((data) => {
-      setMovies(data.movies)
-      setTotal(data.total)
-      setCache(cacheKey, data)
-    }).catch(() => {}).finally(() => setLoading(false))
-  }, [folder, actress, staff, page, sort, codeQuery])
-
-  const toggleExclude = useCallback((path: string) => {
-    setExcludedState(prev => {
-      const n = new Set(prev)
-      if (n.has(path)) n.delete(path)
-      else n.add(path)
-      setExcluded(n)
-      return n
-    })
-  }, [])
+  const toggleExclude = useCallback(
+    (path: string) => {
+      setExcludedState(prev => {
+        const n = new Set(prev)
+        if (n.has(path)) n.delete(path)
+        else n.add(path)
+        runtime.setExcluded(n)
+        return n
+      })
+    },
+    [runtime],
+  )
 
   const totalPages = Math.ceil(total / pageSize)
 
@@ -126,40 +165,44 @@ export default function Browse() {
   }
 
   const handleSortChange = (key: string) => {
-    const p = new URLSearchParams(searchParams)
+    const p = new URLSearchParams(mountProps.search || '')
     if (key === 'created_desc') p.delete('sort')
     else p.set('sort', key)
     if (folder) p.set('folder', folder)
     if (actress) p.set('actress', actress)
     if (staff) p.set('staff', staff)
     if (codeQuery) p.set('code', codeQuery)
-    setSearchParams(p, { replace: true })
+    ctx.navigate(`/browse?${p.toString()}`, { replace: true })
   }
 
   const openMobileTree = useCallback(() => {
     if (mobileTreeCloseTimer.current) {
-      window.clearTimeout(mobileTreeCloseTimer.current)
+      runtime.timers.clearTimeout(mobileTreeCloseTimer.current)
       mobileTreeCloseTimer.current = null
     }
     setMobileTreeClosing(false)
     setMobileTreeOpen(true)
-  }, [])
+  }, [runtime])
 
   const closeMobileTree = useCallback(() => {
     if (!mobileTreeOpen || mobileTreeClosing) return
     setMobileTreeClosing(true)
-    mobileTreeCloseTimer.current = window.setTimeout(() => {
+    mobileTreeCloseTimer.current = runtime.timers.setTimeout(() => {
       setMobileTreeOpen(false)
       setMobileTreeClosing(false)
       mobileTreeCloseTimer.current = null
     }, MOBILE_TREE_EXIT_MS)
-  }, [mobileTreeClosing, mobileTreeOpen])
+  }, [runtime, mobileTreeClosing, mobileTreeOpen])
 
-  useEffect(() => () => {
-    if (mobileTreeCloseTimer.current) {
-      window.clearTimeout(mobileTreeCloseTimer.current)
-    }
-  }, [])
+  useEffect(
+    () => () => {
+      if (mobileTreeCloseTimer.current) {
+        runtime.timers.clearTimeout(mobileTreeCloseTimer.current)
+        mobileTreeCloseTimer.current = null
+      }
+    },
+    [runtime],
+  )
 
   useEffect(() => {
     if (loading || browseOpeningStartedRef.current) return
@@ -167,9 +210,9 @@ export default function Browse() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     setBrowseOpening(true)
-    const timer = window.setTimeout(() => setBrowseOpening(false), BROWSE_OPENING_ANIMATION_MS)
-    return () => window.clearTimeout(timer)
-  }, [loading])
+    const timer = runtime.timers.setTimeout(() => setBrowseOpening(false), BROWSE_OPENING_ANIMATION_MS)
+    return () => runtime.timers.clearTimeout(timer)
+  }, [runtime, loading])
 
   const handleFolderSelect = (path: string) => {
     setFolder(path)
@@ -177,7 +220,7 @@ export default function Browse() {
     const p = new URLSearchParams()
     if (path) p.set('folder', path)
     if (sort !== 'created_desc') p.set('sort', sort)
-    setSearchParams(p, { replace: true })
+    ctx.navigate(`/browse?${p.toString()}`, { replace: true })
   }
 
   const renderFolderTree = (scrollClass = 'max-h-[65vh]') => (
@@ -185,7 +228,7 @@ export default function Browse() {
       {sortedFolders.length === 0 ? (
         <p className="text-xs text-gray-600 px-2">无文件夹</p>
       ) : (
-        sortedFolders.map((node) => (
+        sortedFolders.map(node => (
           <TreeItem
             key={node.path}
             node={node}
@@ -201,7 +244,9 @@ export default function Browse() {
   )
 
   return (
-    <div className={`home-aligned-page browse-page space-y-5 ${browseOpening ? 'is-browse-opening' : ''}`}>
+    <div
+      className={`home-aligned-page browse-page space-y-5 ${browseOpening ? 'is-browse-opening' : ''}`}
+    >
       <div className="home-section-header browse-library-header">
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
@@ -216,13 +261,27 @@ export default function Browse() {
             </button>
             <div className="min-w-0">
               <h2 className="home-section-title truncate">
-                {staff ? `Staff: ${decodeURIComponent(staff)}` : actress ? `演员: ${decodeURIComponent(actress)}` : codeQuery ? `搜索: ${decodeURIComponent(codeQuery)}` : folder ? `浏览: ${decodeURIComponent(folder)}` : '全部影片'}
+                {staff
+                  ? `Staff: ${decodeURIComponent(staff)}`
+                  : actress
+                    ? `演员: ${decodeURIComponent(actress)}`
+                    : codeQuery
+                      ? `搜索: ${decodeURIComponent(codeQuery)}`
+                      : folder
+                        ? `浏览: ${decodeURIComponent(folder)}`
+                        : '全部影片'}
               </h2>
               <p className="mt-1 text-xs text-gray-500">共 {total} 部</p>
             </div>
           </div>
         </div>
-        <SortDropdown options={BROWSE_SORT_OPTIONS} current={sort} onChange={handleSortChange} variant="menu" size="heading" />
+        <SortDropdown
+          options={BROWSE_SORT_OPTIONS}
+          current={sort}
+          onChange={handleSortChange}
+          variant="menu"
+          size="heading"
+        />
       </div>
 
       {mobileTreeOpen && (
@@ -231,7 +290,9 @@ export default function Browse() {
             className={`absolute inset-0 bg-black/20 ${mobileTreeClosing ? 'mobile-folder-backdrop-out' : 'mobile-folder-backdrop-in'}`}
             onClick={closeMobileTree}
           />
-          <aside className={`mobile-folder-drawer absolute left-0 top-0 flex h-full w-[82vw] max-w-xs flex-col overflow-hidden rounded-r-[2rem] bg-[rgba(8,10,18,0.86)] p-4 shadow-[24px_0_80px_rgba(0,0,0,0.42),inset_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-2xl ${mobileTreeClosing ? 'mobile-folder-drawer-out' : 'mobile-folder-drawer-in'}`}>
+          <aside
+            className={`mobile-folder-drawer absolute left-0 top-0 flex h-full w-[82vw] max-w-xs flex-col overflow-hidden rounded-r-[2rem] bg-[rgba(8,10,18,0.86)] p-4 shadow-[24px_0_80px_rgba(0,0,0,0.42),inset_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-2xl ${mobileTreeClosing ? 'mobile-folder-drawer-out' : 'mobile-folder-drawer-in'}`}
+          >
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.2em] text-apple-blue/70">Folders</p>
@@ -253,16 +314,21 @@ export default function Browse() {
       <div className="flex gap-10">
         <div className="hidden w-60 shrink-0 lg:block">
           <div className="glass-panel sticky top-28 p-4">
-            <h3 className="mb-3 text-xs font-medium uppercase tracking-[0.24em] text-gray-500">文件夹</h3>
+            <h3 className="mb-3 text-xs font-medium uppercase tracking-[0.24em] text-gray-500">
+              文件夹
+            </h3>
             {renderFolderTree()}
           </div>
         </div>
 
         <div className="min-w-0 flex-1">
           {loading ? (
-            <div className="home-poster-grid media-grid">
+            <div className="home-poster-grid media-grid" data-media-grid-motion="feature">
               {Array.from({ length: 12 }).map((_, i) => (
-                <div key={i} className="home-poster-card aspect-[2/3] animate-pulse rounded-2xl bg-white/[0.06] media-grid-card" />
+                <div
+                  key={i}
+                  className="home-poster-card aspect-[2/3] animate-pulse rounded-2xl bg-white/[0.06] media-grid-card"
+                />
               ))}
             </div>
           ) : movies.length === 0 ? (
@@ -272,22 +338,29 @@ export default function Browse() {
             </div>
           ) : (
             <>
-              <div className="home-poster-grid media-grid">
+              <div className="home-poster-grid media-grid" data-media-grid-motion="feature">
                 {movies.map((movie, index) => (
                   <div
                     key={movie.id}
-                    onClick={() => { saveScrollPos(); navigate(`/detail/${movie.id}`) }}
+                    onClick={() => {
+                      runtime.saveScroll()
+                      ctx.navigate(`/detail/${movie.id}`)
+                    }}
                     className="glass-card apple-focus home-poster-card media-grid-card group cursor-pointer overflow-hidden"
-                    style={{ '--home-opening-index': Math.min(index, BROWSE_OPENING_MAX_ITEMS) } as CSSProperties}
+                    style={
+                      {
+                        '--home-opening-index': Math.min(index, BROWSE_OPENING_MAX_ITEMS),
+                      } as CSSProperties
+                    }
                   >
                     <div className="relative aspect-[2/3] overflow-hidden bg-white/[0.04]">
                       <img
-                        src={api.coverUrl(movie.id)}
+                        src={runtime.api.coverUrl(movie.id)}
                         alt={movie.code}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         loading="lazy"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = 'none'
+                        onError={e => {
+                          ;(e.target as HTMLImageElement).style.display = 'none'
                         }}
                       />
                       {(() => {
@@ -298,7 +371,10 @@ export default function Browse() {
                             <WatchedBadge watched={watched} />
                             {!watched && progress > 0 && progress < 90 && (
                               <div className="absolute bottom-0 left-0 right-0 z-20 h-1 bg-white/15 backdrop-blur">
-                                <div className="h-full rounded-r-full bg-apple-blue shadow-glow" style={{ width: `${progress}%` }} />
+                                <div
+                                  className="h-full rounded-r-full bg-apple-blue shadow-glow"
+                                  style={{ width: `${progress}%` }}
+                                />
                               </div>
                             )}
                           </>
@@ -348,7 +424,14 @@ export default function Browse() {
   )
 }
 
-function TreeItem({ node, selectedPath, onSelect, excluded, onToggleExclude, depth }: {
+function TreeItem({
+  node,
+  selectedPath,
+  onSelect,
+  excluded,
+  onToggleExclude,
+  depth,
+}: {
   node: FolderNode
   selectedPath: string
   onSelect: (path: string) => void
@@ -373,17 +456,20 @@ function TreeItem({ node, selectedPath, onSelect, excluded, onToggleExclude, dep
       >
         {hasChildren && (
           <span
-            onClick={(e) => { e.stopPropagation(); setOpen(!open) }}
+            onClick={e => {
+              e.stopPropagation()
+              setOpen(!open)
+            }}
             className="w-4 shrink-0 cursor-pointer text-center text-[10px] text-gray-500 hover:text-white"
           >
-            {open ? '\u25BC' : '\u25B6'}
+            {open ? '▼' : '▶'}
           </span>
         )}
         {!hasChildren && <span className="w-4 shrink-0" />}
         <input
           type="checkbox"
           checked={included}
-          onChange={(e) => {
+          onChange={e => {
             e.stopPropagation()
             onToggleExclude(node.path)
           }}
@@ -396,20 +482,24 @@ function TreeItem({ node, selectedPath, onSelect, excluded, onToggleExclude, dep
           {node.name}
         </span>
         {node.movie_count > 0 && (
-          <span className="shrink-0 rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-gray-500">{node.movie_count}</span>
+          <span className="shrink-0 rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-gray-500">
+            {node.movie_count}
+          </span>
         )}
       </div>
-      {open && hasChildren && node.children!.map((child) => (
-        <TreeItem
-          key={child.path + (child.name || '')}
-          node={child}
-          selectedPath={selectedPath}
-          onSelect={onSelect}
-          excluded={excluded}
-          onToggleExclude={onToggleExclude}
-          depth={depth + 1}
-        />
-      ))}
+      {open &&
+        hasChildren &&
+        node.children!.map(child => (
+          <TreeItem
+            key={child.path + (child.name || '')}
+            node={child}
+            selectedPath={selectedPath}
+            onSelect={onSelect}
+            excluded={excluded}
+            onToggleExclude={onToggleExclude}
+            depth={depth + 1}
+          />
+        ))}
     </div>
   )
 }

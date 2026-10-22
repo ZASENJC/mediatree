@@ -128,7 +128,14 @@ export function useMediaGridMotion() {
       resizeObserver.observe(grid)
     }
     const syncGrids = () => {
-      document.querySelectorAll('.media-grid:not([data-media-grid-motion="off"])').forEach(observeGrid)
+      // Ownership handshake (F4): `data-media-grid-motion="off"` keeps its old
+      // meaning (no motion at all), and `="feature"` marks a grid whose motion is
+      // driven by the feature package that rendered it (`shell/modules/gridMotion.ts`)
+      // — two drivers on one card would double the animation, and the package's
+      // `dispose()` could not account for the shell's frames (`04 §6.3`).
+      document
+        .querySelectorAll('.media-grid:not([data-media-grid-motion="off"]):not([data-media-grid-motion="feature"])')
+        .forEach(observeGrid)
       for (const grid of Array.from(grids)) {
         if (!document.contains(grid)) {
           grids.delete(grid)
