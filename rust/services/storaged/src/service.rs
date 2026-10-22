@@ -38,6 +38,7 @@ use storage_api::{
 };
 
 use crate::admin::Admin;
+use crate::catalog::{self, CatalogOutcome};
 use crate::commands::{self, ProgressOutcome, UpsertItem};
 use crate::lease::{Acquired, LeaseRegistry, SharedLeases};
 use crate::writer::Writer;
@@ -180,6 +181,9 @@ impl Service {
             .with_hint("the owning card lands the body; the registry entry reserves the name"));
         }
         request.validate_lease(command)?;
+        // PBKDF2 runs here, before any transaction opens (`03 §4` keeps write
+        // transactions short; DIFF-008 bans long work inside one).
+        let request = self.hash_passwords(command, request)?;
 
         match command {
             // The two admin commands take the global maintenance lease *themselves*
@@ -190,11 +194,28 @@ impl Service {
             CommandName::LeaseAcquire => self.lease_acquire(&request.args),
             CommandName::LeaseRenew => self.lease_renew(&request.args),
             CommandName::LeaseRelease => self.lease_release(&request.args),
-            CommandName::AdminSnapshot => self.snapshot(request),
-            CommandName::AdminRestore => self.restore(request),
-            CommandName::AdminMigrate => self.migrate(request),
-            _ => self.run_write(command, request),
+            CommandName::AdminSnapshot => self.snapshot(&request),
+            CommandName::AdminRestore => self.restore(&request),
+            CommandName::AdminMigrate => self.migrate(&request),
+            _ => self.run_write(command, &request),
         }
+    }
+
+    /// Replaces clear-text passwords with their stored hashes, outside any transaction.
+    ///
+    /// Two commands carry one (`catalog.library_passwords.set`, `catalog.setup.save`);
+    /// everything else is returned unchanged. See [`catalog::hash_passwords`].
+    fn hash_passwords(
+        &self,
+        command: CommandName,
+        request: &CmdRequest,
+    ) -> Result<CmdRequest, StoragedError> {
+        let args = catalog::hash_passwords(command, &request.args)?;
+        Ok(CmdRequest {
+            scope: request.scope.clone(),
+            fence: request.fence,
+            args,
+        })
     }
 
     /// Dispatches a `POST /batch` body.
@@ -234,14 +255,22 @@ impl Service {
                     hint: Some(format!("batch entry {index}")),
                     ..error
                 })?;
-            resolved.push((index, command));
+            // Same pre-hash as the single-command path, so a batched password write
+            // does not run PBKDF2 under the write lock either.
+            let request = self
+                .hash_passwords(command, &entry.as_request())
+                .map_err(|error| StoragedError {
+                    hint: Some(format!("batch entry {index}")),
+                    ..error
+                })?;
+            resolved.push((index, command, request));
         }
 
         // A batch may mix fenced and unfenced commands (same owner), so each chunk
         // authorizes its own fences. Lease commands inside a batch would make the
         // chunk's fence state depend on its position; they are rejected outright
         // rather than half-supported.
-        if let Some((index, command)) = resolved.iter().find(|(_, command)| {
+        if let Some((index, command, _)) = resolved.iter().find(|(_, command, _)| {
             matches!(
                 command,
                 CommandName::LeaseAcquire
@@ -271,12 +300,9 @@ impl Service {
                 let prepared: Vec<(CommandName, CmdRequest, usize)> = group
                     .iter()
                     .enumerate()
-                    .map(|(position, entry)| {
-                        (
-                            resolved[offset + position].1,
-                            entry.as_request(),
-                            offset + position,
-                        )
+                    .map(|(position, _entry)| {
+                        let index = offset + position;
+                        (resolved[index].1, resolved[index].2.clone(), index)
                     })
                     .collect();
                 self.run_batch_chunk(&prepared, &mut group_responses)
@@ -347,16 +373,19 @@ impl Service {
                     CommandName::ScanCleanupMissing => {
                         self.cleanup_missing(transaction, &request.args, *index)?
                     }
-                    other => {
-                        // Unreachable: the pre-pass rejects everything else. Kept as
-                        // a rejection rather than a panic so a future registry entry
-                        // that forgets to extend both matches is a 500 with a
-                        // message, not a crash.
-                        return Err(StoragedError::new(
-                            ErrorCode::NotImplemented,
-                            format!("`{}` has no batch body", other.as_str()),
-                        ));
-                    }
+                    other => match self.catalog_command(*other, transaction, &request.args)? {
+                        Some(response) => response,
+                        None => {
+                            // Unreachable: the pre-pass rejects everything without a
+                            // body. Kept as a rejection rather than a panic so a future
+                            // registry entry that forgets to extend both matches is a
+                            // 500 with a message, not a crash.
+                            return Err(StoragedError::new(
+                                ErrorCode::NotImplemented,
+                                format!("`{}` has no batch body", other.as_str()),
+                            ));
+                        }
+                    },
                 };
                 out.push(response.clone().with_optional_fence(*fence));
             }
@@ -412,11 +441,282 @@ impl Service {
                 self.save_progress(transaction, args, 0)
             }
             CommandName::ScanCleanupMissing => self.cleanup_missing(transaction, args, 0),
-            other => Err(StoragedError::new(
-                ErrorCode::NotImplemented,
-                format!("`{}` has no body", other.as_str()),
-            )),
+            other => {
+                // Every catalog entry of 03 §4.2 has a body (D3b). A name that falls
+                // through here is either an E10/E11 reservation (`501` via
+                // `implemented: false`, caught in `dispatch`) or a registry entry
+                // somebody forgot to route.
+                if let Some(response) = self.catalog_command(command, transaction, args)? {
+                    return Ok(response);
+                }
+                Err(StoragedError::new(
+                    ErrorCode::NotImplemented,
+                    format!("`{}` has no body", other.as_str()),
+                ))
+            }
         }
+    }
+
+    /// Runs one of the fourteen `catalog` write commands (D3b).
+    ///
+    /// Returns `None` when `command` is not one of them, so the caller keeps the
+    /// "registry entry without a body" error in one place. Splitting it out of
+    /// [`Service::run_body`] keeps that function's match short enough to read against
+    /// `03 §4.2`'s table.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the command body returns.
+    fn catalog_command(
+        &self,
+        command: CommandName,
+        transaction: &rusqlite::Transaction<'_>,
+        args: &serde_json::Value,
+    ) -> Result<Option<CmdResponse>, StoragedError> {
+        let outcome: CatalogOutcome = match command {
+            CommandName::CatalogSetupSave => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    #[serde(default)]
+                    libraries: Vec<serde_json::Value>,
+                    /// Only logged: `config.json` belongs to the host (05 §3).
+                    #[serde(default)]
+                    #[allow(dead_code)]
+                    tmdb_access_token: Option<String>,
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                let mut libraries = Vec::with_capacity(parsed.libraries.len());
+                for (index, entry) in parsed.libraries.iter().enumerate() {
+                    libraries.push(catalog::SetupLibrary::parse(index, entry)?);
+                }
+                let availability = catalog::scraper_availability(transaction)?;
+                catalog::setup_save(transaction, &libraries, &availability)?
+            }
+            CommandName::CatalogLibrarySettingsSave => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    media_root: String,
+                    #[serde(default)]
+                    scraper: Option<String>,
+                    #[serde(default = "default_tmdb_key")]
+                    tmdb_key: serde_json::Value,
+                    #[serde(default)]
+                    password_hash: Option<String>,
+                    #[serde(default = "default_enabled")]
+                    enabled: serde_json::Value,
+                }
+                // Python's `data.get(key, default)`: the default applies to an **absent**
+                // key only, and a present `null` is bound as SQL `NULL`.
+                fn default_tmdb_key() -> serde_json::Value {
+                    serde_json::Value::String(String::new())
+                }
+                fn default_enabled() -> serde_json::Value {
+                    serde_json::Value::Number(1.into())
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                let availability = catalog::scraper_availability(transaction)?;
+                catalog::library_settings_save(
+                    transaction,
+                    &catalog::LibrarySettingsArgs {
+                        media_root: parsed.media_root,
+                        scraper: parsed.scraper,
+                        tmdb_key: parsed.tmdb_key,
+                        // `data.get("password_hash") or None`.
+                        password_hash: parsed.password_hash.filter(|hash| !hash.is_empty()),
+                        enabled: parsed.enabled,
+                    },
+                    &availability,
+                )?
+            }
+            CommandName::CatalogLibraryPasswordsSet => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    media_root: String,
+                    /// Already hashed by [`catalog::hash_passwords`] before the
+                    /// transaction opened: 100 000 PBKDF2 iterations are long work and
+                    /// `03 §4` keeps write transactions short. `null` means "delete the
+                    /// row" (`database.py:1252-1259`).
+                    #[serde(default)]
+                    password_hash: Option<String>,
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::library_passwords_set(
+                    transaction,
+                    &parsed.media_root,
+                    parsed.password_hash.as_deref(),
+                )?
+            }
+            CommandName::CatalogFolderEdit => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    folder_levels: String,
+                    media_root: String,
+                    #[serde(default = "default_fields")]
+                    fields: serde_json::Value,
+                    #[serde(default)]
+                    include_specials: bool,
+                }
+                fn default_fields() -> serde_json::Value {
+                    serde_json::json!({})
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                let fields = catalog::FolderEditFields::parse(&parsed.fields)?;
+                catalog::folder_edit(
+                    transaction,
+                    &parsed.folder_levels,
+                    &parsed.media_root,
+                    &fields,
+                    parsed.include_specials,
+                )?
+            }
+            CommandName::CatalogFolderDelete => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    folder_levels: String,
+                    media_root: String,
+                    /// DIFF-030's exception: absent means "delete the whole directory",
+                    /// which includes its specials.
+                    #[serde(default = "default_true")]
+                    include_specials: bool,
+                }
+                fn default_true() -> bool {
+                    true
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::folder_delete(
+                    transaction,
+                    &parsed.folder_levels,
+                    &parsed.media_root,
+                    parsed.include_specials,
+                )?
+            }
+            CommandName::CatalogFolderSetWatched => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    folder_levels: String,
+                    #[serde(default)]
+                    media_root: String,
+                    #[serde(default = "default_watched")]
+                    tag: String,
+                    #[serde(default = "default_true")]
+                    add: bool,
+                    #[serde(default)]
+                    include_specials: bool,
+                }
+                fn default_watched() -> String {
+                    "watched".to_owned()
+                }
+                fn default_true() -> bool {
+                    true
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::folder_set_watched(
+                    transaction,
+                    &parsed.folder_levels,
+                    &parsed.media_root,
+                    &parsed.tag,
+                    parsed.add,
+                    parsed.include_specials,
+                )?
+            }
+            CommandName::CatalogFolderSpecialsSet => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    media_root: String,
+                    folder_levels: String,
+                    #[serde(default)]
+                    show_specials: bool,
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::folder_specials_set(
+                    transaction,
+                    &parsed.media_root,
+                    &parsed.folder_levels,
+                    parsed.show_specials,
+                )?
+            }
+            CommandName::CatalogMovieEdit => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    movie_id: i64,
+                    #[serde(default)]
+                    fields: serde_json::Map<String, serde_json::Value>,
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::movie_edit(transaction, parsed.movie_id, &parsed.fields)?
+            }
+            CommandName::CatalogMovieDelete => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    movie_id: i64,
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::movie_delete(transaction, parsed.movie_id)?
+            }
+            CommandName::CatalogCategoriesCreate => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    name: String,
+                    #[serde(default = "default_movie_ids")]
+                    movie_ids: serde_json::Value,
+                }
+                fn default_movie_ids() -> serde_json::Value {
+                    serde_json::json!([])
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::categories_save(transaction, None, &parsed.name, &parsed.movie_ids)?
+            }
+            CommandName::CatalogCategoriesUpdate => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    id: i64,
+                    name: String,
+                    #[serde(default = "default_movie_ids")]
+                    movie_ids: serde_json::Value,
+                }
+                fn default_movie_ids() -> serde_json::Value {
+                    serde_json::json!([])
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::categories_save(
+                    transaction,
+                    Some(parsed.id),
+                    &parsed.name,
+                    &parsed.movie_ids,
+                )?
+            }
+            CommandName::CatalogCategoriesDelete => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    id: i64,
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::categories_delete(transaction, parsed.id)?
+            }
+            CommandName::CatalogReviewApprove => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    movie_id: i64,
+                    #[serde(default)]
+                    include_specials: bool,
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::review_approve(transaction, parsed.movie_id, parsed.include_specials)?
+            }
+            CommandName::CatalogReviewClear => {
+                #[derive(serde::Deserialize)]
+                struct Args {
+                    #[serde(default)]
+                    include_specials: bool,
+                }
+                let parsed = parse_args::<Args>(command, args)?;
+                catalog::review_clear(transaction, parsed.include_specials)?
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(
+            CmdResponse::new(command, outcome.result).with_rows(outcome.rows.unwrap_or(0)),
+        ))
     }
 
     // --- command bodies --------------------------------------------------- //
@@ -851,6 +1151,27 @@ impl Service {
     pub fn batch_chunk(&self) -> usize {
         self.config.batch_chunk.max(1)
     }
+}
+
+/// Deserialises one command's arguments, naming the command in the error.
+///
+/// A shape mismatch is [`ErrorCode::InvalidArguments`] (`400`) and never a panic: the
+/// caller is another process, and the whole point of the envelope is that a version
+/// skew must be diagnosable from the error body.
+///
+/// # Errors
+///
+/// [`ErrorCode::InvalidArguments`] when `args` is not the shape `T` declares.
+fn parse_args<T: serde::de::DeserializeOwned>(
+    command: CommandName,
+    args: &serde_json::Value,
+) -> Result<T, StoragedError> {
+    serde_json::from_value(args.clone()).map_err(|error| {
+        StoragedError::new(
+            ErrorCode::InvalidArguments,
+            format!("{}: {error}", command.as_str()),
+        )
+    })
 }
 
 #[cfg(test)]

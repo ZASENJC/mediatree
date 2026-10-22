@@ -630,3 +630,159 @@ fn error_status_mapping_matches_the_contract() {
     assert_eq!(ErrorCode::RestoreRejected.status(), 400);
     assert_eq!(ErrorCode::ArchiveTooLarge.status(), 400);
 }
+
+// --------------------------------------------------------------------------- //
+// D3b: the fourteen catalog writes over the real router
+// --------------------------------------------------------------------------- //
+
+/// A catalog write reaches its body through the router, and the owner check still
+/// applies.
+///
+/// Two things this pins that the unit tests cannot: the command is dispatchable over
+/// HTTP with the catalog module's headers, and `X-MT-Module: scan` is still a `403`
+/// even though the body now exists. The second is the ADR-006 column-group rule, and it
+/// would be easy to lose while adding fourteen entries to one match.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_catalog_write_runs_over_http_and_respects_the_owner() {
+    let server = TestServer::start("d3b-catalog", true).await;
+
+    let (status, body) = server
+        .post(
+            "/cmd/catalog.folder_specials.set",
+            "catalog",
+            &serde_json::json!({
+                "args": {
+                    "media_root": "/media/http",
+                    "folder_levels": "Show",
+                    "show_specials": true,
+                }
+            }),
+        )
+        .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        body["name"],
+        serde_json::json!("catalog.folder_specials.set")
+    );
+    assert_eq!(body["result"]["show_specials"], serde_json::json!(true));
+
+    // The same command from another column group is refused before any write.
+    let (status, body) = server
+        .post(
+            "/cmd/catalog.folder_specials.set",
+            "scan",
+            &serde_json::json!({"args": {
+                "media_root": "/media/http",
+                "folder_levels": "Show",
+                "show_specials": false,
+            }}),
+        )
+        .await;
+    assert_eq!(status, 403, "{body}");
+    assert_eq!(body["code"], serde_json::json!("owner_mismatch"));
+    server.abort();
+}
+
+/// `catalog.folder.delete` is the one catalog command `03 §4.2` fences, and it is a
+/// `400` without a fence even over HTTP — never `fence: 0`.
+#[tokio::test(flavor = "multi_thread")]
+async fn folder_delete_needs_a_fence_over_http() {
+    let server = TestServer::start("d3b-fence", true).await;
+    let (status, body) = server
+        .post(
+            "/cmd/catalog.folder.delete",
+            "catalog",
+            &serde_json::json!({"args": {
+                "folder_levels": "Show",
+                "media_root": "/media/http",
+            }}),
+        )
+        .await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body["code"], serde_json::json!("scope_required"));
+
+    // With a scope but no fence the answer names the fence specifically.
+    let (status, body) = server
+        .post(
+            "/cmd/catalog.folder.delete",
+            "catalog",
+            &serde_json::json!({
+                "scope": "library:/media/http",
+                "args": {"folder_levels": "Show", "media_root": "/media/http"},
+            }),
+        )
+        .await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body["code"], serde_json::json!("fence_required"));
+    server.abort();
+}
+
+/// A stale fence is rejected for `catalog.folder.delete` exactly as for `scan.*`.
+///
+/// This is the acceptance line "catalog.folder.delete 必须带 fence，stale fence 被拒",
+/// checked through the same transport the module uses.
+#[tokio::test(flavor = "multi_thread")]
+async fn folder_delete_rejects_a_stale_fence_over_http() {
+    let server = TestServer::start("d3b-stale", true).await;
+    let acquire = |holder: &str| {
+        serde_json::json!({
+            "args": {"scope": "library:/media/http", "holder": holder, "ttl_ms": 60000}
+        })
+    };
+    let (_, first) = server
+        .post("/cmd/lease.acquire", "catalog", &acquire("catalog@1"))
+        .await;
+    let old = first["result"]["fence"].as_u64().expect("fence");
+    let (_, second) = server
+        .post("/cmd/lease.acquire", "catalog", &acquire("catalog@2"))
+        .await;
+    let new = second["result"]["fence"].as_u64().expect("fence");
+    assert!(new > old);
+
+    let delete = |fence: u64| {
+        serde_json::json!({
+            "scope": "library:/media/http",
+            "fence": fence,
+            "args": {"folder_levels": "Show", "media_root": "/media/http"},
+        })
+    };
+    let (status, body) = server
+        .post("/cmd/catalog.folder.delete", "catalog", &delete(old))
+        .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(body["code"], serde_json::json!("stale_fence"));
+
+    let (status, body) = server
+        .post("/cmd/catalog.folder.delete", "catalog", &delete(new))
+        .await;
+    assert_eq!(status, 200, "{body}");
+    server.abort();
+}
+
+/// A batched catalog write commits in one transaction, and the batch is one owner.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_catalog_batch_commits_in_one_transaction() {
+    let server = TestServer::start("d3b-batch", true).await;
+    let entries: Vec<serde_json::Value> = (0..3)
+        .map(|index| {
+            serde_json::json!({
+                "name": "catalog.categories.create",
+                "args": {"name": format!("batch-{index}"), "movie_ids": [index]},
+            })
+        })
+        .collect();
+    let (status, body) = server
+        .post("/batch", "catalog", &serde_json::Value::Array(entries))
+        .await;
+    assert_eq!(status, 200, "{body}");
+    let responses = body["responses"].as_array().expect("responses");
+    assert_eq!(responses.len(), 3);
+    for (index, response) in responses.iter().enumerate() {
+        assert_eq!(
+            response["result"]["id"],
+            serde_json::json!(index as i64 + 1),
+            "a category insert must report its id: {response}"
+        );
+    }
+    server.abort();
+}

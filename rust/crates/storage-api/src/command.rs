@@ -14,6 +14,24 @@
 //! `501 not_implemented` instead of `400 unknown_command`, because the difference
 //! matters to the caller: one means "your contract version is old", the other
 //! means "this card has not landed yet".
+//!
+//! # D3b landed the fourteen `catalog` write commands
+//!
+//! `03 §4.2` lists fourteen catalog commands beyond `catalog.tags.add` /
+//! `.remove`. E1b implemented the module half (route, validation, wire shape,
+//! lease choreography) and recorded the gap in
+//! `docs/rust-refactor/lanes/E/E1b.md` §5; D3b is the card that supplies the
+//! bodies, so all sixteen `catalog` entries are now `implemented: true`. The
+//! remaining `false` entries are the `metadata.*` / `artwork.*` commands owned by
+//! E10 / E11, which is why the flag still exists.
+//!
+//! Two of those fourteen carry a `content_role` filter that Python does not
+//! have, because DIFF-019 / DIFF-030 are approved fixes: the caller passes
+//! `include_specials`, and storaged applies
+//! `COALESCE(content_role, 'main') != 'special'` when it is `false`. The flag is
+//! part of the *command arguments*, not of this registry: whether a particular
+//! call should skip specials is a property of the operation, not of the command
+//! name.
 
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +64,48 @@ pub enum CommandName {
     CatalogTagsAdd,
     /// `catalog.tags.remove {movie_id, tag}` → `{removed}`; unfenced (03 §4.2).
     CatalogTagsRemove,
+
+    // --- the other fourteen catalog writes (D3b) --------------------------
+    /// `catalog.setup.save {libraries[], tmdb_access_token}` → the stored library
+    /// rows; unfenced, owner catalog.
+    CatalogSetupSave,
+    /// `catalog.library_settings.save {media_root, scraper, tmdb_key,
+    /// password_hash, enabled}` → `{}`; unfenced, owner catalog.
+    CatalogLibrarySettingsSave,
+    /// `catalog.library_passwords.set {media_root, password}` → `{stored}`;
+    /// unfenced, owner catalog. The password travels in clear text because
+    /// hashing is the storage layer's policy (`mt-auth`'s format).
+    CatalogLibraryPasswordsSet,
+    /// `catalog.folder.edit {folder_levels, media_root, fields, include_specials}`
+    /// → `{updated}`; unfenced, owner catalog. **DIFF-030** when
+    /// `include_specials == false`.
+    CatalogFolderEdit,
+    /// `catalog.folder.set_watched {folder_levels, media_root, tag, add,
+    /// include_specials}` → `{updated}`; unfenced, owner catalog.
+    CatalogFolderSetWatched,
+    /// `catalog.folder_specials.set {media_root, folder_levels, show_specials}`
+    /// → `{show_specials}`; unfenced, owner catalog.
+    CatalogFolderSpecialsSet,
+    /// `catalog.movie.edit {movie_id, fields}` → `{updated}`; unfenced, owner
+    /// catalog.
+    CatalogMovieEdit,
+    /// `catalog.movie.delete {movie_id}` → `{deleted}`; unfenced, owner catalog.
+    CatalogMovieDelete,
+    /// `catalog.categories.create {name, movie_ids}` → `{id}`; unfenced, owner
+    /// catalog.
+    CatalogCategoriesCreate,
+    /// `catalog.categories.update {id, name, movie_ids}` → `{updated}`;
+    /// unfenced, owner catalog.
+    CatalogCategoriesUpdate,
+    /// `catalog.categories.delete {id}` → `{deleted}`; unfenced, owner catalog.
+    CatalogCategoriesDelete,
+    /// `catalog.review.approve {movie_id, include_specials}` → `{updated}`;
+    /// unfenced, owner catalog. **DIFF-019** when `include_specials == false`.
+    CatalogReviewApprove,
+    /// `catalog.review.clear {include_specials}` → `{updated}`; unfenced, owner
+    /// catalog. **DIFF-019**: Python has no `WHERE` at all.
+    CatalogReviewClear,
+
     /// `user_state.save_progress_with_watched {movie_id, position, duration}`
     /// → the `save_progress` result dict; unfenced, single transaction, CCR-003.
     UserStateSaveProgressWithWatched,
@@ -77,10 +137,10 @@ pub enum CommandName {
     ArtworkSetFolderCover,
     /// `artwork.set_folder_backdrop`; unfenced, owner artwork (E11).
     ArtworkSetFolderBackdrop,
-    /// `folder.delete`, the one catalog command §4.2 marks as fenced (E1).
+    /// `catalog.folder.delete {folder_levels, media_root, include_specials}` →
+    /// `{deleted}`; **fenced**, the one catalog command §4.2 marks as needing a
+    /// lease (E1b / D3b).
     CatalogFolderDelete,
-    /// `setup.save`; unfenced, owner catalog (E1).
-    CatalogSetupSave,
 }
 
 /// Which column group owns a command (ADR-006: "每条命令都属于某个列组").
@@ -151,6 +211,23 @@ impl CommandName {
             ScanCleanupMissing => ("scan.cleanup_missing", "scan", Scoped, true),
             CatalogTagsAdd => ("catalog.tags.add", "catalog", NoLease, true),
             CatalogTagsRemove => ("catalog.tags.remove", "catalog", NoLease, true),
+            CatalogSetupSave => ("catalog.setup.save", "catalog", NoLease, true),
+            CatalogLibrarySettingsSave => {
+                ("catalog.library_settings.save", "catalog", NoLease, true)
+            }
+            CatalogLibraryPasswordsSet => {
+                ("catalog.library_passwords.set", "catalog", NoLease, true)
+            }
+            CatalogFolderEdit => ("catalog.folder.edit", "catalog", NoLease, true),
+            CatalogFolderSetWatched => ("catalog.folder.set_watched", "catalog", NoLease, true),
+            CatalogFolderSpecialsSet => ("catalog.folder_specials.set", "catalog", NoLease, true),
+            CatalogMovieEdit => ("catalog.movie.edit", "catalog", NoLease, true),
+            CatalogMovieDelete => ("catalog.movie.delete", "catalog", NoLease, true),
+            CatalogCategoriesCreate => ("catalog.categories.create", "catalog", NoLease, true),
+            CatalogCategoriesUpdate => ("catalog.categories.update", "catalog", NoLease, true),
+            CatalogCategoriesDelete => ("catalog.categories.delete", "catalog", NoLease, true),
+            CatalogReviewApprove => ("catalog.review.approve", "catalog", NoLease, true),
+            CatalogReviewClear => ("catalog.review.clear", "catalog", NoLease, true),
             UserStateSaveProgressWithWatched => (
                 "user_state.save_progress_with_watched",
                 "user-state",
@@ -170,8 +247,7 @@ impl CommandName {
             ArtworkSetCoverLocal => ("artwork.set_cover_local", "artwork", NoLease, false),
             ArtworkSetFolderCover => ("artwork.set_folder_cover", "artwork", NoLease, false),
             ArtworkSetFolderBackdrop => ("artwork.set_folder_backdrop", "artwork", NoLease, false),
-            CatalogFolderDelete => ("catalog.folder.delete", "catalog", Scoped, false),
-            CatalogSetupSave => ("catalog.setup.save", "catalog", NoLease, false),
+            CatalogFolderDelete => ("catalog.folder.delete", "catalog", Scoped, true),
         };
         CommandSpec {
             name,
@@ -233,6 +309,20 @@ pub const COMMANDS: &[CommandName] = {
         ScanCleanupMissing,
         CatalogTagsAdd,
         CatalogTagsRemove,
+        CatalogSetupSave,
+        CatalogLibrarySettingsSave,
+        CatalogLibraryPasswordsSet,
+        CatalogFolderEdit,
+        CatalogFolderDelete,
+        CatalogFolderSetWatched,
+        CatalogFolderSpecialsSet,
+        CatalogMovieEdit,
+        CatalogMovieDelete,
+        CatalogCategoriesCreate,
+        CatalogCategoriesUpdate,
+        CatalogCategoriesDelete,
+        CatalogReviewApprove,
+        CatalogReviewClear,
         UserStateSaveProgressWithWatched,
         AdminSnapshot,
         AdminRestore,
@@ -245,8 +335,6 @@ pub const COMMANDS: &[CommandName] = {
         ArtworkSetCoverLocal,
         ArtworkSetFolderCover,
         ArtworkSetFolderBackdrop,
-        CatalogFolderDelete,
-        CatalogSetupSave,
     ]
 };
 

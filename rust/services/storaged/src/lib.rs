@@ -11,7 +11,8 @@
 //! |---|---|
 //! | [`writer`] | the one connection, `BEGIN IMMEDIATE` short transactions |
 //! | [`lease`] | scopes, monotonic fences, the `409 stale_fence` gate |
-//! | [`commands`] | the command bodies, transcribed from the frozen Python |
+//! | [`commands`] | the command bodies D3 landed first, transcribed from the frozen Python |
+//! | [`catalog`] | the fourteen `catalog` write commands (D3b), including DIFF-019 / DIFF-030 |
 //! | [`admin`] | `admin.snapshot` / `admin.restore` (DIFF-002 / 007 / 066 / 067) |
 //! | [`service`] | dispatch, batching, and the maintenance path |
 //! | [`log`] | structured JSON lines and the counters `/internal/metrics` exposes |
@@ -52,6 +53,7 @@
 #![deny(rust_2018_idioms)]
 
 pub mod admin;
+pub mod catalog;
 pub mod commands;
 pub mod error;
 pub mod http;

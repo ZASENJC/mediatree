@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 /// `admin.rs` is deliberately **not** in this list. It runs outside a transaction
 /// (the restore swaps files while the writer is closed) and it is *supposed* to do
 /// filesystem IO. `writer.rs` opens transactions but holds no command body.
-const IN_TRANSACTION: &[&str] = &["src/commands.rs", "src/service.rs"];
+const IN_TRANSACTION: &[&str] = &["src/commands.rs", "src/catalog.rs", "src/service.rs"];
 
 /// Tokens that mean "this code talks to the outside world".
 ///
@@ -227,7 +227,10 @@ fn every_source_file_is_classified() {
             .to_string_lossy()
             .replace('\\', "/");
         let relative = relative.trim_start_matches("./").to_owned();
-        if relative.ends_with("commands.rs") || relative.ends_with("service.rs") {
+        if relative.ends_with("commands.rs")
+            || relative.ends_with("catalog.rs")
+            || relative.ends_with("service.rs")
+        {
             continue;
         }
         assert!(

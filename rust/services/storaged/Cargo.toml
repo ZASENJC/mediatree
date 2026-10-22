@@ -33,6 +33,12 @@ serde = { version = "1", features = ["derive"] }
 # harness would flag on every progress save.
 serde_json = { version = "1", features = ["preserve_order"] }
 mt-store = { version = "0.0.0", path = "../../crates/mt-store" }
+# `catalog.library_passwords.set` and `catalog.setup.save` store a password, and
+# `05-data-compat.md` §2 fixes the format as `pbkdf2:<salt16B hex>:<key32B hex>`
+# (sha256, 100 000 iterations). `mt-auth` is C7's transcription of it, so storaged
+# reuses it rather than re-deriving the format — a second implementation is exactly
+# how the salt length or the iteration count drifts.
+mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }
 storage-api = { version = "0.0.0", path = "../../crates/storage-api" }
 
 # The acceptance tests build real migrated databases as restore sources and drive
