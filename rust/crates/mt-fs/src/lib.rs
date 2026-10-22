@@ -24,8 +24,8 @@ pub mod archive;
 pub mod path;
 
 pub use archive::{
-    extract, extract_file, resolve_link_target, validate_all, validate_member, ArchiveError,
-    ExtractReport, Limits, ValidatedMember,
+    extract, extract_file, resolve_link_target, validate_all, validate_member, writable_mode,
+    ArchiveError, ExtractReport, Limits, ValidatedMember,
 };
 pub use path::{
     clean_untrusted, read_capped, write_atomic, write_atomic_with, Contained, PathError, Root,

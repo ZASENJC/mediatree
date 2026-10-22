@@ -261,6 +261,67 @@ async fn five_failures_disable_a_module_and_an_operator_must_enable_it() {
     assert!(status.needs_operator);
     assert!(status.last_error.is_some());
 
+    // **The breaker sticks.** `04 §7` item 4 and `02 §4` both promise that `disabled`
+    // lasts until a human intervenes, so neither automatic path may leave it:
+    //
+    // * the backoff retry (`Command::Retry`, which `schedule_restart` sends) is a
+    //   no-op — `transition` has no `disabled + backoff_elapsed` arrow, and the
+    //   supervisor short-circuits a timer that fires on a module the breaker owns;
+    // * an operator `restart` does not clear the failure window, so the next crash
+    //   trips the breaker again immediately.
+    //
+    // Before the fix both were spelled `Command::Enable`, which reset the window and
+    // turned `disabled` back into `crashloop` on the next timer tick (the P1 report's
+    // defect 4).
+    let before = futures_lite_block(&supervisor, "flapping");
+    assert_eq!(before, Some(ModuleState::Disabled));
+    let generation_before = generation_of(&supervisor, "flapping");
+    for attempt in 1..=3 {
+        supervisor
+            .apply_command(Command::Retry {
+                module: "flapping".to_string(),
+            })
+            .await
+            .expect("a stale backoff timer is a no-op, not an error");
+        assert_eq!(
+            futures_lite_block(&supervisor, "flapping"),
+            Some(ModuleState::Disabled),
+            "retry {attempt} must not move a disabled module"
+        );
+        assert_eq!(
+            generation_of(&supervisor, "flapping"),
+            generation_before,
+            "retry {attempt} must not start a generation"
+        );
+    }
+    // And no retry timer may have been left behind by the trip itself: `disabled`
+    // schedules nothing, so waiting out the shortest ladder step changes nothing.
+    tokio::time::sleep(Duration::from_millis(1_200)).await;
+    assert_eq!(
+        futures_lite_block(&supervisor, "flapping"),
+        Some(ModuleState::Disabled),
+        "1.2 s later (past backoff_for(1)) the breaker is still tripped"
+    );
+    // An operator `restart` is not an enable either: `04 §1` gives `disabled` exactly
+    // one outgoing arrow, and it starts at `enable`.
+    let refused = supervisor
+        .apply_command(Command::Restart {
+            module: "flapping".to_string(),
+        })
+        .await;
+    assert!(
+        matches!(
+            refused,
+            Err(host::supervisor::SupervisorError::RefusedTransition { .. })
+        ),
+        "an operator restart must be refused while disabled, got {refused:?}"
+    );
+    assert_eq!(
+        futures_lite_block(&supervisor, "flapping"),
+        Some(ModuleState::Disabled),
+        "the refusal must leave the state alone"
+    );
+
     // An operator `enable` clears the breaker.
     supervisor
         .apply_command(Command::Enable {
@@ -274,6 +335,7 @@ async fn five_failures_disable_a_module_and_an_operator_must_enable_it() {
         "after an operator enable: {}",
         status.state
     );
+    assert!(!status.needs_operator, "the operator answered the request");
     supervisor.shutdown().await;
 }
 
@@ -461,9 +523,13 @@ fn futures_lite_block(supervisor: &Supervisor, module: &str) -> Option<ModuleSta
 }
 
 fn generation_now(supervisor: &Supervisor) -> u64 {
+    generation_of(supervisor, "catalog")
+}
+
+fn generation_of(supervisor: &Supervisor, module: &str) -> u64 {
     tokio::task::block_in_place(|| {
         tokio::runtime::Handle::current()
-            .block_on(supervisor.status("catalog"))
+            .block_on(supervisor.status(module))
             .map(|status| status.generation)
             .unwrap_or(0)
     })

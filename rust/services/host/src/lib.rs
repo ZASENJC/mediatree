@@ -67,6 +67,7 @@ pub mod hotswap;
 pub mod http;
 pub mod lifecycle;
 pub mod logs;
+pub mod modules;
 pub mod runtime_db;
 pub mod supervisor;
 pub mod version;

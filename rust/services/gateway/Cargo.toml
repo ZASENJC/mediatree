@@ -69,6 +69,13 @@ sha2 = "0.10"
 hmac = "0.12"
 subtle = "2"
 
+# The shipped binary (task card C4b). A supervisor can only `exec` a file, and until
+# this target existed `mt-host` had nothing to start for the public HTTP edge
+# (`07-workstreams.md` §2 condition ①, `lanes/_gates/P1.md` §3 defect 2).
+[[bin]]
+name = "mt-gateway"
+path = "src/main.rs"
+
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }
 serde_json = { version = "1", features = ["preserve_order"] }

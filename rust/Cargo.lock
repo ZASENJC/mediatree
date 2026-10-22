@@ -1564,6 +1564,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 name = "plugin-runner"
 version = "0.0.0"
 dependencies = [
+ "axum",
  "clap",
  "reqwest",
  "serde",

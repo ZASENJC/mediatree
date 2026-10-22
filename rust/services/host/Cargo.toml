@@ -114,3 +114,10 @@ unsafe_code = "forbid"
 [[example]]
 name = "observe_backoff"
 path = "examples/observe_backoff.rs"
+
+# The C4b acceptance reader for the `hot_swaps` wiring: runs the production
+# `swap_and_record` against a real `runtime.db` and prints the row it wrote, so the
+# report can show the table an operator would query.
+[[example]]
+name = "record_swap"
+path = "examples/record_swap.rs"

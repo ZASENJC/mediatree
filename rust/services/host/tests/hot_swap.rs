@@ -2027,3 +2027,89 @@ fn an_internal_response_reports_success_and_parses_the_drain_shape() {
     );
     assert_eq!(report.pending_tasks().len(), 1);
 }
+
+/// **`hot_swaps` really gets written** — the production caller `Outcome::record()` and
+/// `RuntimeDb::record_swap` were missing (`lanes/_gates/P1.md` §3.1 defect 7).
+///
+/// The assertion is on the *database*, not on the returned `Outcome`: a host that swapped
+/// correctly and forgot the row is exactly the defect, and only reading the table catches
+/// it. Both halves are covered — a refusal (which is what the update panel displays) and a
+/// clean activation (which is what the history timeline is made of).
+#[test]
+fn every_swap_is_written_to_hot_swaps() {
+    let harness = Harness::new("record");
+    let behaviour = Behaviour::plain();
+
+    // --- a refusal: an unsigned stage is refused at step 2 ----------------------
+    let good = harness.stage("1.2.00", 1);
+    let current = boot(&harness, &good, &behaviour, 1);
+    let second = harness.stage("1.2.01", 1);
+    // Strip the signature so step 2 refuses it, leaving the serving generation alone.
+    let text = std::fs::read_to_string(second.manifest_path()).expect("manifest");
+    let mut document: serde_json::Value = serde_json::from_str(&text).expect("json");
+    document["signature"] = serde_json::Value::Null;
+    std::fs::write(
+        second.manifest_path(),
+        serde_json::to_string_pretty(&document).expect("render"),
+    )
+    .expect("write");
+
+    let runtime = std::sync::Mutex::new(harness.runtime_db());
+    let switcher = RecordingSwitcher::new();
+    let refused = harness.block_on(host::hotswap::swap_and_record(
+        &harness.engine(&behaviour),
+        &runtime,
+        &second,
+        Some(current),
+        &harness.policy(),
+        &switcher,
+    ));
+    assert!(
+        matches!(refused, Outcome::Refused { .. }),
+        "an unsigned package must be refused, got {:?}",
+        refused.reason()
+    );
+
+    let rows = harness.runtime_db().swaps().expect("hot_swaps");
+    assert_eq!(rows.len(), 1, "the refusal is a row: {rows:?}");
+    assert_eq!(rows[0].module, "catalog");
+    assert_eq!(rows[0].outcome, SwapOutcome::Refused);
+    assert_eq!(rows[0].version, "1.2.01");
+    assert_eq!(rows[0].from_generation, Some(1));
+    assert_eq!(rows[0].to_generation, 2);
+    assert_eq!(
+        rows[0].package_sha256, second.package_sha256,
+        "the row names the stage it came from (02 §5)"
+    );
+    let reason = rows[0].reason.as_deref().unwrap_or_default();
+    assert!(!reason.is_empty(), "04 §2 row 1 needs the Chinese reason");
+    assert!(
+        reason.chars().any(|character| character as u32 > 0x2e80),
+        "the reason must be the Chinese text the update status shows: {reason}"
+    );
+
+    // --- a clean activation ----------------------------------------------------
+    let current = boot(&harness, &harness.stage("1.2.02", 1), &behaviour, 2);
+    let third = harness.stage("1.3.00", 1);
+    let outcome = harness.block_on(host::hotswap::swap_and_record(
+        &harness.engine(&behaviour),
+        &runtime,
+        &third,
+        Some(current),
+        &harness.policy(),
+        &switcher,
+    ));
+    assert!(
+        matches!(outcome, Outcome::Activated(_)),
+        "expected activation, got {:?}",
+        outcome.reason()
+    );
+    let rows = harness.runtime_db().swaps().expect("hot_swaps");
+    assert_eq!(rows.len(), 2, "a second row per attempt: {rows:?}");
+    assert_eq!(rows[0].outcome, SwapOutcome::Activated);
+    assert_eq!(rows[0].version, "1.3.00");
+    assert_eq!(rows[0].to_generation, 3);
+    assert!(rows[0].reason.is_none(), "an activation has no reason");
+    // The refusal is still there, newest-first ordering intact.
+    assert_eq!(rows[1].outcome, SwapOutcome::Refused);
+}

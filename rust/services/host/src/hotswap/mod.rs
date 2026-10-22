@@ -52,6 +52,7 @@ pub mod engine;
 pub mod jcs;
 pub mod package;
 pub mod process;
+pub mod record;
 pub mod signature;
 pub mod staging;
 
@@ -69,6 +70,7 @@ pub use process::{
     InternalCallError, InternalResponse, LaunchError, LaunchFuture, Launcher, ProcessLauncher,
     SpawnPlan, TerminateFuture, WaitFuture, DRAIN_POLL_INTERVAL, READY_POLL_INTERVAL,
 };
+pub use record::{swap_and_record, swap_watch_and_record, SwapTarget};
 pub use signature::{verify, SignatureError, TrustedKeys, Verified, KEYS_DIR};
 pub use staging::{
     drain_mode as staging_drain_mode, environment_change, validate, Policy, Running,

@@ -10,6 +10,14 @@ description = "MediaTree storaged: the only writer of data/browser.db"
 #
 # Keep `#![forbid(unsafe_code)]` in the crate root (06-collaboration.md red line 6).
 
+# The shipped binary (task card C4b). Until it existed, storaged was a pure library and
+# a supervisor had nothing to `exec`: `07-workstreams.md` §2's first P1 condition
+# ("host 启动 … storaged …") could not be met. `src/main.rs` is the twenty lines that
+# bind `Service` to `03 §3.1`'s socket; every behaviour stays in the library.
+[[bin]]
+name = "mt-storaged"
+path = "src/main.rs"
+
 [dependencies]
 tokio = { version = "1", features = ["full"] }
 axum = "0.8"

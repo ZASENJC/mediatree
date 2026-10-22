@@ -213,6 +213,12 @@ fn every_source_file_is_classified() {
         "src/admin.rs",
         "src/http.rs",
         "src/log.rs",
+        // The shipped binary (task card C4b): it opens the writer, binds the socket
+        // and waits for `SIGTERM`. It never starts a transaction, so there is nothing
+        // for DIFF-008 to scan; the classification is required because the check is
+        // "every file under src/ is accounted for", which is what keeps a future
+        // handler from being added unscanned.
+        "src/main.rs",
     ];
     for entry in walk_sources() {
         let relative = entry

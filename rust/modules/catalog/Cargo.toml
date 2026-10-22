@@ -25,11 +25,23 @@ axum = "0.8"
 # `mt_store::pyjson` for byte parity with Python.
 serde_json = "1"
 tracing = "0.1"
+# The shipped binary (`src/main.rs`, task card C4b) needs a runtime to call
+# `Sdk::serve_uds`. `signal` is what `ModuleHandle::watch_os_signals` subscribes to;
+# without it a packaged catalog could only be stopped by `SIGKILL`, and `04 §1`'s
+# drain (`SIGTERM` → 2 s → `SIGKILL`) would lose its first half. It was a
+# dev-dependency before, so the feature set only grows by `signal`.
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "signal"] }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }
 tempfile = "3"
+
+# The shipped binary (task card C4b). A module is started by `mt-host` through
+# `ModuleSpec::program`, which must be an executable: without this target the
+# supervisor could not start catalog at all (`lanes/_gates/P1.md` §3 defect 2).
+[[bin]]
+name = "mod-catalog"
+path = "src/main.rs"
 
 [lints.rust]
 # Red line 6 (06-collaboration.md): the crate root forbids unsafe code. The

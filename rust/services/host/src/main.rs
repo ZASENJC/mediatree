@@ -101,7 +101,57 @@ async fn run() -> Result<(), u8> {
     lock_down(&socket);
     eprintln!("host: 已监听 {}", socket.display());
 
-    // 4. DIFF-009: schedule the one-shot `media_root = ''` migration, on its own task
+    // 4. Module discovery, start-up, and the two loops (`02 §1`, `04 §1`).
+    //
+    //    This block is the production caller `Supervisor::declare` /
+    //    `record_ready_probe` / `record_exit` never had (P1 report §3 defects 1 and 5).
+    //    It runs on its own task so the internal socket starts accepting first: a
+    //    module's SDK may read `/internal/config` while it mounts, and a listener that
+    //    nobody is accepting on would make that call wait for the whole discovery pass.
+    let supervisor = bootstrapped.supervisor.clone();
+    let modules_root = bootstrapped.state.host_paths().data_dir.join("modules");
+    let registry = bootstrapped.state.registry_handle();
+    let modules_handle = tokio::spawn({
+        let supervisor = supervisor.clone();
+        async move {
+            let discovery = match host::modules::discover(&modules_root) {
+                Ok(discovery) => discovery,
+                Err(error) => {
+                    // The directory exists but cannot be listed. Refusing to start the
+                    // host would turn a permissions problem into a dead container, so
+                    // this is reported and the host runs with no modules — which
+                    // `/api/modules` shows as an empty list rather than a lie.
+                    eprintln!("host: 模块发现失败：{error}（不启动任何模块）");
+                    return host::modules::Running::default();
+                }
+            };
+            for (id, reason) in &discovery.skipped {
+                eprintln!("host: 跳过模块 {id}：{reason}");
+            }
+            let problems = {
+                let mut registry = registry
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                host::modules::register_capabilities(&mut registry, &discovery)
+            };
+            for problem in problems {
+                eprintln!("host: 能力注册问题：{problem}");
+            }
+            let started = host::modules::start_all(&supervisor, &discovery).await;
+            eprintln!(
+                "host: 已声明并启动 {} 个模块（{}）",
+                started.len(),
+                if started.is_empty() {
+                    "data/modules 下没有 module.json".to_string()
+                } else {
+                    started.join(", ")
+                }
+            );
+            host::modules::start_loops(supervisor)
+        }
+    });
+
+    // 5. DIFF-009: schedule the one-shot `media_root = ''` migration, on its own task
     //    because storaged (the only writer, and a child of this process) may still be
     //    opening `browser.db`. The marker lives in runtime.db, so this is safe to
     //    repeat: an already-migrated database is a no-op.
@@ -139,17 +189,22 @@ async fn run() -> Result<(), u8> {
         });
     }
 
-    // 5. Serve until a signal, then forward it to every child.
+    // 6. Serve until a signal, then forward it to every child.
     let app = router(Arc::clone(&bootstrapped.state));
     let supervisor = bootstrapped.supervisor.clone();
     let served = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal());
     if let Err(error) = served.await {
         eprintln!("host: 服务异常退出: {error}");
+        modules_handle.abort();
         supervisor.shutdown().await;
         return Err(2);
     }
     // `04 §1` / `ADR-005`: SIGTERM reaches every module's process group.
     eprintln!("host: 收到停止信号，正在转发 SIGTERM");
+    // Stop the loops first: the probe would otherwise keep counting failures against
+    // children that are being terminated, and `shutdown` would race a `record_exit`
+    // that schedules a restart of a module it is about to stop.
+    modules_handle.abort();
     supervisor.shutdown().await;
     Ok(())
 }

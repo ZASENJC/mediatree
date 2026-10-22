@@ -35,10 +35,26 @@ wasmtime-wasi = "50"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "charset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4", features = ["derive"] }
+# Serves the supervised shape in `src/module.rs` (`/internal/*` + `/call`).
+axum = "0.8"
+
+# The **supervised** shape (task card C4b): `mt-host` starts this binary and drives it
+# over `/call` on `MT_SOCKET`. `src/main.rs` keeps the stdin/stdout NDJSON contract
+# `E6`/`E8` already test, so both transports reach the same `PluginRunner`; see
+# `src/module.rs` for why that is a second binary rather than a rewrite.
+#
+# `axum` is the one dependency this binary adds, and it is ADR-004's HTTP stack: every
+# other service in the workspace (`host`, `gateway`, `storaged`) serves with it, and
+# `03 §3.3` requires the same `/internal/*` shape here. Hand-writing a second HTTP/1.1
+# parser for five routes would be the kind of duplicate that `mt-ipc`'s own docs warn
+# about.
+[[bin]]
+name = "mt-plugin-runner"
+path = "src/module.rs"
 
 [dev-dependencies]
 tempfile = "3"

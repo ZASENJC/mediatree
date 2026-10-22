@@ -185,6 +185,13 @@ pub struct ValidatedMember {
     pub is_directory: bool,
     /// Declared size in bytes (0 for directories).
     pub size: u64,
+    /// The `mode` bits the archive records for this member.
+    ///
+    /// Kept because an application package ships **executables** (`bin/mod-catalog`,
+    /// `bin/mt-host`) and a plain `0644` write turns every one of them into a file
+    /// the host cannot `exec` (P1 report §3.1 defect 6: the first real package swap
+    /// failed with `EACCES` and looked like "the engine cannot start modules").
+    pub mode: u32,
 }
 
 fn entry_kind_label(entry_type: tar::EntryType) -> &'static str {
@@ -270,6 +277,7 @@ pub fn validate_member<R: Read>(
         destination: contained.into_path(),
         is_directory: entry_type.is_dir(),
         size: header.size().unwrap_or(0),
+        mode: header.mode().unwrap_or(0),
     })
 }
 
@@ -433,10 +441,62 @@ fn write_members<R: Read>(
 
         let mut file = file;
         let copied = io::copy(&mut entry, &mut file).map_err(ArchiveError::Io)?;
+        // Drop the handle before chmod: on some filesystems a mode change on an open
+        // write handle is either ignored or races the flush.
+        drop(file);
+        restore_mode(&member.destination, member.mode);
         report.bytes = report.bytes.saturating_add(copied);
         report.files += 1;
     }
     Ok(())
+}
+
+/// The mode a member is written with, derived from the archive's own `mode` bits.
+///
+/// # Why this is a normalisation rather than a copy
+///
+/// A tar header's `mode` is attacker-controlled data. Restoring it verbatim would
+/// let a package ship a world-writable `0o666` file or a `setuid` one, and neither
+/// has a legitimate reading for an application package or a backup. What the
+/// archive legitimately carries is **one** bit of information the unpacker cannot
+/// infer: "this member is a program". So the rule is:
+///
+/// * any executable bit set (`mode & 0o111`) → `0o755`;
+/// * otherwise → `0o644`.
+///
+/// Without it, every packaged module binary lands as `0644` and the host's
+/// `exec` fails with `EACCES` — which is exactly DIFF-055's neighbour defect: the
+/// first real `<package>` swap in `04 §2` step 3 could never start
+/// (`docs/rust-refactor/lanes/_gates/P1.md` §3.1 defect 6).
+#[must_use]
+pub fn writable_mode(archive_mode: u32) -> u32 {
+    if archive_mode & 0o111 != 0 {
+        0o755
+    } else {
+        0o644
+    }
+}
+
+/// Applies [`writable_mode`] to a freshly written file.
+///
+/// A non-unix target keeps the default, since its permission model is not the tar
+/// one; the module binaries in an application package are a unix concern only.
+fn restore_mode(destination: &Path, archive_mode: u32) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = writable_mode(archive_mode);
+        // Best effort: the caller's `Root` already contains the path, and a
+        // permission bit is not worth failing an otherwise complete extraction
+        // (a read-only filesystem would report EROFS here and the content is
+        // already correct). A caller that needs the bits to be exact asserts on
+        // the result, as the acceptance test does.
+        let _ = fs::set_permissions(destination, fs::Permissions::from_mode(mode));
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (destination, archive_mode);
+    }
 }
 
 /// Is the file gzip-compressed? Checks the magic bytes rather than the extension,
@@ -514,6 +574,8 @@ pub fn extract<R: Read>(
                 })
                 .map_err(ArchiveError::Io)?;
             let copied = io::copy(&mut entry, &mut file).map_err(ArchiveError::Io)?;
+            drop(file);
+            restore_mode(&member.destination, member.mode);
             report.bytes = report.bytes.saturating_add(copied);
             report.files += 1;
         }
@@ -603,11 +665,26 @@ mod tests {
     }
 
     fn append_file(archive: &mut tar::Builder<Vec<u8>>, name: &str, contents: &[u8]) {
+        append_file_with_mode(archive, name, contents, 0o644);
+    }
+
+    fn append_file_with_mode(
+        archive: &mut tar::Builder<Vec<u8>>,
+        name: &str,
+        contents: &[u8],
+        mode: u32,
+    ) {
         let mut header = tar::Header::new_gnu();
         header.set_size(contents.len() as u64);
-        header.set_mode(0o644);
+        header.set_mode(mode);
         header.set_cksum();
         archive.append_data(&mut header, name, contents).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn mode_of(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path).unwrap().permissions().mode() & 0o777
     }
 
     fn append_symlink(archive: &mut tar::Builder<Vec<u8>>, name: &str, target: &str) {
@@ -854,5 +931,83 @@ mod tests {
             matches!(error, ArchiveError::PathEscape { .. }),
             "got {error:?}"
         );
+    }
+
+    /// The mapping is the whole contract: one executable bit means "this is a
+    /// program", everything else is data.
+    #[test]
+    fn writable_mode_keeps_the_executable_bit_and_nothing_else() {
+        for executable in [0o755u32, 0o750, 0o555, 0o111, 0o700] {
+            assert_eq!(writable_mode(executable), 0o755, "{executable:o}");
+        }
+        for plain in [0o644u32, 0o600, 0o444, 0o400, 0] {
+            assert_eq!(writable_mode(plain), 0o644, "{plain:o}");
+        }
+        // Never world-writable, never setuid, whatever the header claimed.
+        assert_eq!(writable_mode(0o777), 0o755);
+        assert_eq!(writable_mode(0o4755), 0o755);
+        assert_eq!(writable_mode(0o666), 0o644);
+    }
+
+    /// **The P1 defect**: a packaged module binary must come out executable.
+    ///
+    /// `04 §2` step 3 spawns `bin/mod-catalog` straight out of the staging
+    /// directory. Writing it `0644` made every first swap of a real package fail
+    /// with `EACCES` — which reads as "the engine cannot start modules".
+    #[cfg(unix)]
+    #[test]
+    fn extraction_restores_the_executable_bit() {
+        let temp = TempRoot::new();
+        let bytes = build_archive(|archive| {
+            append_file_with_mode(archive, "bin/mod-catalog", b"\x7fELF", 0o755);
+            append_file_with_mode(archive, "module.json", b"{}", 0o644);
+            append_file_with_mode(archive, "bin/nested/helper", b"#!/bin/sh\n", 0o750);
+        });
+        let archive_path = temp.dir.path().join("pkg.tar");
+        fs::write(&archive_path, &bytes).unwrap();
+        let output_dir = temp.dir.path().join("out");
+        fs::create_dir_all(&output_dir).unwrap();
+        let out_root = Root::new(&output_dir).unwrap();
+
+        let report = extract_file(&archive_path, &out_root, Limits::default()).unwrap();
+        assert_eq!(report.files, 3);
+        assert_eq!(mode_of(&output_dir.join("bin/mod-catalog")), 0o755);
+        assert_eq!(mode_of(&output_dir.join("module.json")), 0o644);
+        assert_eq!(mode_of(&output_dir.join("bin/nested/helper")), 0o755);
+    }
+
+    /// The streaming path (`extract`) restores the bit too, not just `extract_file`.
+    #[cfg(unix)]
+    #[test]
+    fn streaming_extraction_restores_the_executable_bit() {
+        let temp = TempRoot::new();
+        let bytes = build_archive(|archive| {
+            append_file_with_mode(archive, "bin/mt-host", b"#!/bin/sh\n", 0o755);
+        });
+        let archive = tar::Archive::new(Cursor::new(bytes));
+        extract(archive, &temp.root, Limits::default()).unwrap();
+        assert_eq!(mode_of(&temp.dir.path().join("bin/mt-host")), 0o755);
+    }
+
+    /// Overwriting an existing tree (an in-place upgrade) re-applies the mode, so a
+    /// previously non-executable file is fixed by the upgrade.
+    #[cfg(unix)]
+    #[test]
+    fn re_extraction_applies_the_mode_to_an_existing_file() {
+        let temp = TempRoot::new();
+        let target = temp.dir.path().join("bin/mod-catalog");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(&target, b"old").unwrap();
+        // The file a first (buggy) extraction would have left behind.
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+
+        let bytes = build_archive(|archive| {
+            append_file_with_mode(archive, "bin/mod-catalog", b"new", 0o755);
+        });
+        let archive = tar::Archive::new(Cursor::new(bytes));
+        extract(archive, &temp.root, Limits::default()).unwrap();
+        assert_eq!(mode_of(&target), 0o755);
+        assert_eq!(fs::read(&target).unwrap(), b"new");
     }
 }

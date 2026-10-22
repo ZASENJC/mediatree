@@ -283,6 +283,31 @@ impl ModuleProcess {
         self.group = None;
         (code, started.elapsed())
     }
+
+    /// Polls for an exit without waiting (`Child::try_wait`).
+    ///
+    /// `None` means "still running"; `Some(code)` is the same shape as [`Self::wait`].
+    /// This is what the host's exit watcher uses: a module runs for hours, so the
+    /// watcher must not block a task per module for that whole time, and the
+    /// supervisor must keep answering `/api/modules` meanwhile.
+    ///
+    /// The process group is forgotten once the child is reaped, so the handle's
+    /// `Drop` cannot `SIGKILL` a group id the kernel has already recycled.
+    pub fn try_wait(&mut self) -> Option<Option<i32>> {
+        match self.child.try_wait() {
+            Ok(Some(status)) => {
+                self.group = None;
+                Some(status.code())
+            }
+            Ok(None) => None,
+            // A reaped-but-unreadable status means it is gone; report an exit rather
+            // than pretending a dead process is alive forever.
+            Err(_) => {
+                self.group = None;
+                Some(None)
+            }
+        }
+    }
 }
 
 impl Drop for ModuleProcess {
@@ -467,6 +492,9 @@ struct Slot {
     /// How many consecutive failures, which is the backoff index.
     consecutive_failures: u32,
     process: Option<ModuleProcess>,
+    /// When this generation came up, so `03 §2`'s `health.ready_timeout_ms` can be
+    /// applied to failed probes (a module that is slow to boot is not a crash).
+    started_at: Option<Instant>,
 }
 
 impl Slot {
@@ -480,7 +508,27 @@ impl Slot {
             last_error: None,
             consecutive_failures: 0,
             process: None,
+            started_at: None,
         }
+    }
+
+    /// Whether `health.ready_timeout_ms` has elapsed since this generation started.
+    ///
+    /// `03 §2` calls it the module's start-up budget; a failed probe inside it means
+    /// "still starting", and only a probe after it may move `starting` to `crashloop`.
+    fn startup_budget_elapsed(&self, clock: &dyn Clock) -> bool {
+        let Some(started) = self.started_at else {
+            // No known start time (a slot a test drove by hand): treat the budget as
+            // spent, so the documented `starting → crashloop` arrow still fires.
+            return true;
+        };
+        // The injected clock, not `Instant::now`: a unit test that advances a
+        // `ManualClock` must be able to age the budget out without sleeping 10 s.
+        let elapsed = clock
+            .now()
+            .checked_duration_since(started)
+            .unwrap_or_default();
+        elapsed >= Duration::from_millis(u64::from(self.spec.manifest.health.ready_timeout_ms))
     }
 
     fn status(&self) -> ModuleStatus {
@@ -497,9 +545,30 @@ impl Slot {
 }
 
 /// What a caller can ask the supervisor to do.
+///
+/// # `Enable` versus `Retry`, and why the difference is load-bearing
+///
+/// `04 §7` item 4 and `02 §4` both say a `disabled` module stays `disabled` until a
+/// human enables it, and [`ModuleState::needs_operator`] is what
+/// `GET /api/modules` reports. That only holds if the **automatic** backoff retry is
+/// not the same operation as an **operator** enable:
+///
+/// * [`Command::Enable`] is the operator's word. On a `disabled` module it clears
+///   the breaker ([`FailureWindow::reset`]) and starts a new generation, because
+///   "需要人工启用" means the human reset it, not just the process.
+/// * [`Command::Retry`] is the backoff timer expiring. It is
+///   [`LifecycleEvent::BackoffElapsed`], it never touches the breaker, and it is
+///   **refused** from `disabled` — so a module the breaker shut down cannot come
+///   back on its own no matter how many retries were already in flight when it
+///   tripped.
+///
+/// Before this split the two shared `Enable`, which made `disabled` a state that
+/// lasted until the next scheduled retry (measured: the demo's 3.4 timeline at
+/// `+0 ms`) — the P1 report's defect 4.
 #[derive(Debug, Clone)]
 pub enum Command {
-    /// `POST /api/modules/{id}/enable`.
+    /// `POST /api/modules/{id}/enable`, and the initial start: **operator** intent.
+    /// Clears the breaker when the module is `disabled`.
     Enable {
         /// Module id.
         module: String,
@@ -509,8 +578,16 @@ pub enum Command {
         /// Module id.
         module: String,
     },
-    /// `POST /api/modules/{id}/restart`.
+    /// `POST /api/modules/{id}/restart`: an operator restart. Does **not** clear the
+    /// breaker, and is refused on a `disabled` module (`Enable` is the way back).
     Restart {
+        /// Module id.
+        module: String,
+    },
+    /// The backoff delay of `04 §1` elapsed: try once more, breaker untouched.
+    ///
+    /// Refused from `disabled`, which is what makes the breaker stick.
+    Retry {
         /// Module id.
         module: String,
     },
@@ -735,6 +812,48 @@ impl Supervisor {
         &self.inner.paths
     }
 
+    /// `MT_INTERNAL_TOKEN`, so the probe loop can authenticate its `/internal/ready`
+    /// calls (`03 §3.2`).
+    ///
+    /// A getter rather than letting the caller build the probe itself: the token is
+    /// the supervisor's, and a second copy in `main` would be a second place for it
+    /// to leak.
+    #[must_use]
+    pub fn internal_token(&self) -> &str {
+        &self.inner.internal_token
+    }
+
+    /// The module's own start-up budget: `03 §2`'s `health.ready_timeout_ms`.
+    ///
+    /// The probe loop needs it to tell "still booting" from "not ready": a module that
+    /// opens a database or instantiates a Wasm store takes longer than one 2 s tick,
+    /// and judging it immediately would turn a slow start into `crashloop`.
+    pub async fn ready_timeout(&self, module: &str) -> Option<Duration> {
+        let slots = self.inner.slots.lock().await;
+        slots.get(module).map(|slot| {
+            Duration::from_millis(u64::from(slot.spec.manifest.health.ready_timeout_ms))
+        })
+    }
+
+    /// Non-blocking exit check for one module's child, for the host's exit watcher.
+    ///
+    /// Returns `None` while the process is alive (or when the module has no process),
+    /// `Some(code)` once it has been reaped. The caller feeds that to
+    /// [`Supervisor::record_exit`], which is the only place the backoff and breaker
+    /// see it — so "the process died" and "the supervisor decided what to do about
+    /// it" stay one call apart.
+    ///
+    /// Reaping here rather than in `record_exit` is deliberate: `try_wait` is what
+    /// tells the OS the status was collected, and calling it twice would return
+    /// `None` the second time on some platforms.
+    pub async fn poll_exit(&self, module: &str) -> Option<Option<i32>> {
+        let mut slots = self.inner.slots.lock().await;
+        slots
+            .get_mut(module)
+            .and_then(|slot| slot.process.as_mut())
+            .and_then(ModuleProcess::try_wait)
+    }
+
     /// Registers a module without starting it. Idempotent.
     pub async fn declare(&self, spec: ModuleSpec) {
         let mut slots = self.inner.slots.lock().await;
@@ -811,6 +930,8 @@ impl Supervisor {
             Command::Enable { module } => (module.clone(), LifecycleEvent::Enable),
             Command::Disable { module } => (module.clone(), LifecycleEvent::Disable),
             Command::Restart { module } => (module.clone(), LifecycleEvent::Restart),
+            // `04 §1`'s backoff timer. Its own event, so `disabled` can refuse it.
+            Command::Retry { module } => (module.clone(), LifecycleEvent::BackoffElapsed),
             Command::Shutdown => {
                 self.shutdown().await;
                 return Ok(0);
@@ -828,10 +949,22 @@ impl Supervisor {
             let previous_state = slot.state;
 
             // An operator `enable` clears the breaker: "需要人工启用" means the human
-            // reset it, not just the process.
+            // reset it, not just the process. `Restart` and `Retry` deliberately do
+            // not: an automatic retry that reset the counter would make `disabled`
+            // last only until the next timer (the P1 report's defect 4).
             if matches!(event, LifecycleEvent::Enable) && slot.state == ModuleState::Disabled {
                 slot.failures.reset();
                 slot.consecutive_failures = 0;
+            }
+
+            // A backoff timer only ever starts a `crashloop` module. Anything else
+            // means the timer is stale (the module recovered, or the breaker took
+            // over), and restarting a healthy generation because a timer fired would
+            // be a self-inflicted outage.
+            if matches!(event, LifecycleEvent::BackoffElapsed)
+                && slot.state != ModuleState::Crashloop
+            {
+                return Ok(slot.generation);
             }
 
             let next = transition(slot.state, &event, &slot.streak).map_err(|refused| {
@@ -841,7 +974,12 @@ impl Supervisor {
                 }
             })?;
             if next == slot.state
-                && !matches!(event, LifecycleEvent::Enable | LifecycleEvent::Restart)
+                && !matches!(
+                    event,
+                    LifecycleEvent::Enable
+                        | LifecycleEvent::Restart
+                        | LifecycleEvent::BackoffElapsed
+                )
             {
                 return Ok(slot.generation);
             }
@@ -887,6 +1025,10 @@ impl Supervisor {
                     return Ok(generation);
                 };
                 slot.process = Some(process);
+                // `03 §2`'s start-up budget is measured from here, not from the
+                // `declare`: a module that sat queued behind a 30 s backoff would
+                // otherwise spend its whole budget before it was ever spawned.
+                slot.started_at = Some(self.inner.clock.now());
                 self.record_started(slot, generation).await;
                 Ok(generation)
             }
@@ -947,12 +1089,19 @@ impl Supervisor {
     ///
     /// Core services never reach `disabled` (`Policy::CoreService`), they keep
     /// retrying at the 30 s ceiling.
+    ///
+    /// Returns the state it settled on, so a caller can tell "a retry is due" from
+    /// "the breaker took over". Scheduling a retry after the `disabled` branch is the
+    /// second half of the P1 report's defect 4: even with [`Command::Retry`] the
+    /// timer would fire on a module that must not come back by itself, and an
+    /// operator watching the log would see a stream of refusals instead of one
+    /// decision.
     async fn escalate_or_crashloop(
         &self,
         slot: &mut Slot,
         from: ModuleState,
         error: Option<String>,
-    ) {
+    ) -> ModuleState {
         slot.streak.reset();
         let next = if slot.failures.tripped() && slot.spec.policy.disables_on_breach() {
             ModuleState::Disabled
@@ -980,6 +1129,7 @@ impl Supervisor {
         recordings.record(&change);
         drop(recordings);
         let _ = self.inner.changes.send(change);
+        next
     }
 
     /// Records a `/internal/ready` outcome, applying the `degraded` rule of 04 §1
@@ -1004,6 +1154,20 @@ impl Supervisor {
             } else {
                 LifecycleEvent::ReadyProbeFailed
             };
+            // A **failed** probe while the module is still inside `03 §2`'s
+            // `health.ready_timeout_ms` start-up budget is "not up yet", not "broken".
+            // Without this, a module whose boot takes longer than one 2 s probe tick
+            // (a Wasm plugin instantiating a Wasmtime store, a catalog opening a
+            // database) goes `starting → crashloop` before it ever had a chance to
+            // answer — measured against `mt-plugin-runner` while wiring the loop.
+            // A successful probe is never suppressed, so a fast module still becomes
+            // `ready` on the first tick.
+            if !healthy
+                && slot.state == ModuleState::Starting
+                && !slot.startup_budget_elapsed(self.inner.clock.as_ref())
+            {
+                return;
+            }
             let Ok(next) = transition(previous, &event, &slot.streak) else {
                 return;
             };
@@ -1095,14 +1259,21 @@ impl Supervisor {
                 let _ = self.inner.changes.send(change);
             }
             (Some((delay, error)), previous) => {
-                {
+                let next = {
                     let mut slots = self.inner.slots.lock().await;
                     let Some(slot) = slots.get_mut(module) else {
                         return;
                     };
-                    self.escalate_or_crashloop(slot, previous, error).await;
+                    self.escalate_or_crashloop(slot, previous, error).await
+                };
+                // `04 §1` schedules a retry for `crashloop` and for nothing else: a
+                // `disabled` module has to stay down until an operator enables it,
+                // which is what `ModuleState::needs_operator` promises the UI. The
+                // pre-fix code scheduled unconditionally, so the retry timer was the
+                // only thing keeping `disabled` from being the resting state.
+                if next == ModuleState::Crashloop {
+                    self.schedule_restart(module.to_string(), delay);
                 }
-                self.schedule_restart(module.to_string(), delay);
             }
         }
     }
@@ -1113,11 +1284,29 @@ impl Supervisor {
     /// The restart runs on a task of its own so a caller (`record_exit`, a kill
     /// test) is not blocked for up to 30 seconds. The handle is cloned because
     /// `tokio::spawn` needs `'static`; the clone shares the same state.
+    ///
+    /// It sends [`Command::Retry`], **not** [`Command::Enable`]. That is the whole of
+    /// the `disabled` guarantee: a retry that arrived at a module the breaker has
+    /// since shut down is refused (`disabled` has no `backoff_elapsed` arrow), and
+    /// even if it had one it would not clear the failure window. An operator
+    /// `POST /api/modules/{id}/enable` is the only way back.
     fn schedule_restart(&self, module: String, delay: Duration) {
         let supervisor = self.clone();
         tokio::spawn(async move {
             tokio::time::sleep(delay).await;
-            let _ = supervisor.apply_command(Command::Enable { module }).await;
+            match supervisor.apply_command(Command::Retry { module }).await {
+                // The refusals are the interesting ones: `disabled` refuses the
+                // retry by design, and an unknown module (a slot removed while the
+                // timer was pending) is nothing to log.
+                Err(SupervisorError::RefusedTransition { .. })
+                | Err(SupervisorError::State { .. })
+                | Ok(_) => {}
+                Err(SupervisorError::Spawn { module, detail }) => {
+                    // The retry itself will have moved the slot to `crashloop` and
+                    // scheduled the next timer; nothing else to do here.
+                    eprintln!("host: retry of `{module}` failed to spawn: {detail}");
+                }
+            }
         });
     }
 
