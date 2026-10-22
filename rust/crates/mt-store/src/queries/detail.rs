@@ -385,7 +385,12 @@ fn is_falsy(value: Option<&Value>) -> bool {
 /// position (the golden `progress_special` covers it), and a missing movie is
 /// **not** a 404: `total = 0` yields `{0, false, 0}`.
 ///
-/// `progress_percent` is a **float** here (`15.0` in `progress_beta.json`),
+/// `progress_percent` is a **float** here — but this is `/api/progress/{id}`
+/// (`get_progress`), NOT the detail or list responses. Those go through
+/// `attach_progress`, which returns an **integer** via `python_round_to_i64`
+/// (`int(round(...))` in Python). A3 measured both: detail gives `22`,
+/// progress gives `22.058823529411764`. Getting these two confused is easy
+/// because the field name is identical.
 /// unlike the list endpoints' integer percent, because Python computes
 /// `position / total * 100` without `round`.
 ///
