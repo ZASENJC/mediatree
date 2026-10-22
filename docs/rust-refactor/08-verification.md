@@ -145,6 +145,24 @@ PATH="$HOME/.cargo/bin:$PATH" cargo test --workspace
 
 `cargo deny check` 不带参数时还会跑 `advisories`，需要联网拉 RustSec 数据库；离线时用 `cargo deny check bans licenses sources`。
 
+### 5.3 压测必须用 Bearer，不能用 Basic（C9 实测，**必读**）
+
+`mt-auth` 的 Basic 校验**每请求跑 100,000 次 PBKDF2**。C9 实测：
+
+| 认证方式 | 单请求耗时 |
+|---|---|
+| Basic | **1.23 s** |
+| Bearer | **0.8 ms** |
+
+C9 第一版压测用 Basic，p99 报出 **5000 ms** —— **量的是密钥派生，不是平台性能**。Rust 平台本身的 p99 是 8.0 ms。
+
+**约定**：
+1. **所有延迟与吞吐断言一律用 Bearer**（真实浏览器登录后用的也是 Bearer，所以这更接近真实负载）。
+2. Basic 只在"兼容外部播放器"这类功能测试里用，**不参与性能对比**。
+3. 若必须测 Basic 路径，单独列为"认证开销"指标，不与平台指标混算。
+
+不遵守这条会得出"Rust 比 Python 慢三个数量级"的错误结论。
+
 ## 6. 门槛报告格式（`lanes/_gates/<wave>.md`）
 
 ```
