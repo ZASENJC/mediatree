@@ -708,6 +708,27 @@ impl Supervisor {
         self.inner.changes.subscribe()
     }
 
+    /// Hands the live generation handle over to the caller (C8's swap, C9's demo).
+    ///
+    /// Hot swap needs to keep a superseded generation alive after its state has
+    /// moved on: 04 §2 row 3 requires the old generation to still be draining and
+    /// unreclaimed so a crashlooping replacement can be rolled back to it. The
+    /// supervisor's slot cannot model that on its own - the slot tracks one
+    /// current generation - so ownership of the process is transferred out rather
+    /// than shared.
+    ///
+    /// After this call the slot no longer owns the process: it will not reap it,
+    /// will not restart it, and its state no longer reflects it. The caller is
+    /// responsible for stopping it. Returns `None` when the module has no running
+    /// process, which includes the case where it was already handed over or has
+    /// already been reaped.
+    pub async fn take_process(&self, module_id: &str) -> Option<ModuleProcess> {
+        let mut slots = self.inner.slots.lock().await;
+        slots
+            .get_mut(module_id)
+            .and_then(|slot| slot.process.take())
+    }
+
     /// The paths the host hands to children.
     #[must_use]
     pub fn paths(&self) -> &HostPaths {
