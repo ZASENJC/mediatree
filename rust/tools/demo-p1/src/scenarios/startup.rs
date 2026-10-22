@@ -5,19 +5,41 @@
 //! | # | claim | mode |
 //! |---|---|---|
 //! | 1.1 | the shipped `mt-host` binary starts, binds `/run/mediatree/host/internal.sock`, and serves `/api/version` + `/api/modules` over it | **product** |
-//! | 1.2 | `mt-host` starts **no** child processes: no gateway, no storaged, no catalog, no plugin-runner | **product** (this is the P1 gap) |
-//! | 1.3 | `Supervisor::declare` / `record_ready_probe` / `record_exit` have no production caller | **source evidence** |
-//! | 1.4 | `gateway`, `storaged`, `modules/catalog` ship no `[[bin]]`, so a supervisor could not start them even if it knew them | **source evidence** |
+//! | 1.2 | `mt-host` starts the four processes P1 condition ① names, from a `data/modules` tree it discovered | **product** |
+//! | 1.3 | `Supervisor::declare` / `record_ready_probe` / `record_exit` have a production caller | **source evidence**, read in-process |
+//! | 1.4 | `gateway` / `storaged` / `catalog` / `plugin-runner` each ship a `[[bin]]`, so a supervisor can start them | **source evidence**, in-process |
 //! | 1.5 | when assembled the way `02` describes, catalog answers `/api/folders` and `/api/movies` **through the gateway** with real fixture data | **orchestrated** |
 //! | 1.6 | `storaged` is up and `/api/health` reports the database check as passing (the gateway probes storaged's `/internal/ready`) | **orchestrated** |
 //! | 1.7 | the `plugin-runner` process hosts the real `plugin-bangumi` component and answers a real scrape request offline | **orchestrated** |
-//! | 1.8 | the app shell + home feature package are served by the Rust gateway, and a real browser boots the shell | **browser** |
+//! | 1.8 | the app shell is served by the Rust gateway, and a real browser boots the shell | **browser** |
+//!
+//! # The v1 measurements this file corrects
+//!
+//! `_gates/P1.md` v1 reported 1.2, 1.3 and 1.4 as product defects. All three were
+//! measurement defects, and C4b/E1b fixed the product side in between:
+//!
+//! * **1.2** started `mt-host` against an **empty** `data/modules` and counted
+//!   children. An empty directory has nothing to discover, so zero children was the
+//!   correct answer to the wrong question. The tree a deployed container has comes
+//!   from the application package (`05 §7`), and the packaging step (`cargo xtask
+//!   bundle`, G3) is still a placeholder — so the demo now builds the tree the way
+//!   that step would ([`crate::deployment`]) and measures the host against it.
+//! * **1.3** handed `\.declare\(` to BSD `grep`, whose Basic regular expression
+//!   syntax has no `\(` grouping: the shell printed `grep: parentheses not balanced`
+//!   and exited 2, the demo read the empty stdout as "no caller", and the assertion
+//!   "passed" its own failure mode. It is now a plain substring scan in Rust.
+//! * **1.4** looked for `^[[bin]]` in `rust/Cargo.toml` only, while the four crates
+//!   declare their binaries in their **own** manifests. It now walks every
+//!   `Cargo.toml` under `rust/` and counts the binary targets by name.
 
 use std::time::Duration;
 
+use crate::artifacts;
+use crate::deployment;
 use crate::evidence::{Assertion, Detail, Run, Scenario, Verdict};
 use crate::fixtures::Dirs;
-use crate::httpc::{self, Request};
+use crate::httpc;
+use crate::httpc::Request;
 use crate::httpc::Target;
 use crate::util;
 use crate::world::{self, World};
@@ -32,14 +54,16 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
     let mut scenario = Scenario {
         id: 1,
         name: "垂直切片启动".to_string(),
-        requirement: "07 §2 P1：host 启动网关、storaged、catalog、bangumi 插件、home 功能包".to_string(),
+        requirement: "07 §2 P1：host 启动网关、storaged、catalog、bangumi 插件、home 功能包"
+            .to_string(),
         assertions: Vec::new(),
         notes: Vec::new(),
         started: util::utc_stamp_iso(),
         elapsed_ms: 0,
     };
     let root = run.work_path("scenario1");
-    util::ensure_dir(&root).map_err(|error| format!("cannot create {}: {error}", root.display()))?;
+    util::ensure_dir(&root)
+        .map_err(|error| format!("cannot create {}: {error}", root.display()))?;
 
     product_mode(&mut scenario, repo, &root)?;
     source_evidence(&mut scenario, repo);
@@ -48,39 +72,98 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
     Ok(scenario)
 }
 
-/// The shipped binary, on its own.
+/// The shipped binary, given the tree a deployed container has.
+///
+/// # What v1 measured, and why it was the wrong question
+///
+/// v1 started `mt-host` with `MT_DATA_DIR` pointing at a directory whose `modules/`
+/// was empty, counted the children with `ps`, and reported "no child processes" as a
+/// product defect. `host::modules::discover` documents the opposite: a missing or
+/// empty `data/modules` is "a legitimate 'nothing to supervise' state", and
+/// `{"modules":[]}` is the correct answer.
+///
+/// The tree a real deployment has comes out of `mediatree-app-<ver>.tar.gz`
+/// (`05 §7`): `modules/<id>/module.json` plus `modules/<id>/bin/mod-<id>`. Nothing in
+/// this repository produces it, because `cargo xtask bundle` is a G3 placeholder
+/// (`rust/xtask/src/pack.rs`: "未实现：xtask bundle 属于 G3"). So the gate builds it
+/// — from `contracts/routes.yaml`, through the product's own `ModuleManifest`
+/// validator — and then measures the host. Whatever the host refuses is reported with
+/// the product's own Chinese message ([`crate::deployment::Deployment::describe`]).
 fn product_mode(
     scenario: &mut Scenario,
     repo: &std::path::Path,
     root: &std::path::Path,
 ) -> Result<(), String> {
-    let data = root.join("product/data");
-    let run_root = root.join("product/run");
-    util::ensure_dir(&data).map_err(|error| format!("cannot create {}: {error}", data.display()))?;
-    util::ensure_dir(&run_root)
-        .map_err(|error| format!("cannot create {}: {error}", run_root.display()))?;
+    // A media root with one library, because the modules read it: `mod-catalog`
+    // refuses to start without `MT_DB_PATH`, and a child that dies on start-up would
+    // be counted as a child that never existed.
+    // `Dirs::create` + `prepare_media` are the same helpers every other scenario
+    // uses: they copy `fixtures/media` under the work tree, rewrite
+    // `movies.path` / `media_root` in the database copy, and write a `config.json`
+    // with a real `pbkdf2:` hash. Reusing them keeps 1.2's tree identical to the one
+    // the orchestrated scenarios measure.
+    let dirs = Dirs::create(&root.join("product"), repo.to_path_buf())?;
+    let media = dirs.media.clone();
+    crate::fixtures::copy_fixture_db(repo, &dirs.db_path())
+        .map_err(|error| format!("cannot copy the fixture database: {error}"))?;
+    crate::fixtures::prepare_media(&dirs)?;
 
-    let host_binary = repo.join("rust/target/debug/mt-host");
-    if !host_binary.is_file() {
+    let password_hash = mt_auth::hash_password(world::ADMIN_PASSWORD);
+    crate::fixtures::write_config(&dirs.data, world::ADMIN_USER, &password_hash)
+        .map_err(|error| format!("cannot write config.json: {error}"))?;
+    let plugin = deployment::install_bangumi(&dirs.data, repo);
+    // The plugin is needed by `plugin-runner`; a missing wasm is reported by 1.7 and
+    // must not stop the host from starting the other three.
+    if let Ok((manifest, wasm)) = &plugin {
+        let _ = (manifest, wasm);
+    }
+
+    let version = std::fs::read_to_string(repo.join("VERSION"))
+        .map(|text| text.trim().to_string())
+        .unwrap_or_else(|_| "0.0.0".to_string());
+    let data = dirs.data.clone();
+    let run_root = dirs.run.clone();
+    let binaries: Vec<(&str, Option<std::path::PathBuf>)> = deployment::REQUIRED
+        .iter()
+        .map(|(id, binary)| (*id, artifacts::find_binary(repo, binary)))
+        .collect();
+    let tree = deployment::build(&dirs.data, &binaries, &version)?;
+
+    let Some(host_binary) = artifacts::find_binary(repo, "mt-host") else {
         scenario.record(Assertion {
             id: "1.1".to_string(),
             claim: "产品形态的 mt-host 启动并监听内部 socket".to_string(),
-            expected: "mt-host 进程存活、/run/mediatree/host/internal.sock 出现、/api/version 可读".to_string(),
-            observed: format!(
-                "{} 不存在（先跑 `cd rust && PATH=\"$HOME/.cargo/bin:$PATH\" cargo build --workspace`）",
-                host_binary.display()
-            ),
+            expected: "mt-host 进程存活、/run/mediatree/host/internal.sock 出现、/api/version 可读"
+                .to_string(),
+            observed: format!("找不到 mt-host：{}", artifacts::build_hint(repo)),
             verdict: Verdict::Fail,
-            detail: None,
+            detail: Some(Detail::new(
+                format!(
+                    "{}；搜索过的目录见下方 1.2 的环境块",
+                    artifacts::describe(repo)
+                ),
+                artifacts::describe(repo),
+            )),
             owner: Some("C9 环境准备".to_string()),
         });
         return Ok(());
-    }
+    };
 
+    // `MT_LISTEN` is set because the product gateway defaults to `0.0.0.0:80`
+    // (`services/gateway/src/main.rs`), which is correct inside the container and wrong
+    // on a workstation: a second run — or any other service on :80 — makes every
+    // `mt-gateway` generation die with `Address already in use: 80` and the host
+    // reports `crashloop`, i.e. the gate would measure the *machine's* port table.
+    // Picking a free port keeps the measurement about the process tree. The host does
+    // not set this variable itself (`SpawnPlan::for_module` lists `03 §3.1`'s eleven and
+    // `MT_LISTEN` is not among them), so it is inherited from here — the same way a
+    // container's `PORT` reaches it.
+    let listen_port = free_port()?;
     let mut child = std::process::Command::new(&host_binary)
         .env("MT_DATA_DIR", &data)
         .env("MT_RUN_ROOT", &run_root)
-        .env("MT_MEDIA_ROOT", root.join("product/media"))
+        .env("MT_MEDIA_ROOT", &media)
+        .env("MT_LISTEN", format!("127.0.0.1:{listen_port}"))
         .env("MT_NET_OFFLINE", "1")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -99,7 +182,11 @@ fn product_mode(
         .enable_all()
         .build()
         .map_err(|error| format!("cannot build the scenario runtime: {error}"))?;
-    let (version, modules, children) = runtime.block_on(async {
+    // The modules need a moment to bind their own sockets: `02 §1` starts them
+    // asynchronously after the host's own listener is up, on purpose, and
+    // `plugin-runner` spends seconds instantiating the Wasm component.
+    std::thread::sleep(Duration::from_millis(6_000));
+    let (version_response, modules) = runtime.block_on(async {
         let target = Target::unix(socket.clone());
         let version = httpc::send(&target, &Request::get("/api/version")).await;
         let modules = httpc::send(
@@ -107,35 +194,64 @@ fn product_mode(
             &Request::get("/api/modules").header("X-MT-Auth", "app"),
         )
         .await;
-        (version, modules, child_pids(pid))
+        (version, modules)
     });
+    let children = child_processes(pid);
+    let modules_json = modules
+        .as_ref()
+        .ok()
+        .and_then(httpc::Response::json)
+        .unwrap_or(serde_json::Value::Null);
+    let ready: Vec<String> = modules_json
+        .get("modules")
+        .and_then(serde_json::Value::as_array)
+        .map(|entries| {
+            entries
+                .iter()
+                .filter(|entry| {
+                    entry.get("state").and_then(serde_json::Value::as_str) == Some("ready")
+                })
+                .filter_map(|entry| entry.get("id").and_then(serde_json::Value::as_str))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
 
-    let ok = socket.exists() && version.as_ref().is_ok_and(|response| response.status == 200);
+    let ok = socket.exists()
+        && version_response
+            .as_ref()
+            .is_ok_and(|response| response.status == 200);
     scenario.record(Assertion {
         id: "1.1".to_string(),
         claim: "产品形态的 mt-host 启动并监听内部 socket".to_string(),
         expected: "socket 出现、GET /api/version = 200 JSON、GET /api/modules = 200".to_string(),
         observed: format!(
-            "socket 出现耗时 {bound_ms:.0} ms；version={}；modules={}",
-            version
+            "socket 出现耗时 {bound_ms:.0} ms；version={}；modules={} 项（ready {} 项：{}）",
+            version_response
                 .as_ref()
                 .map_or_else(|error| format!("{error}"), httpc::Response::summary),
-            modules
-                .as_ref()
-                .map_or_else(|error| format!("{error}"), httpc::Response::summary)
+            modules_json
+                .get("modules")
+                .and_then(serde_json::Value::as_array)
+                .map_or(0, Vec::len),
+            ready.len(),
+            ready.join(", ")
         ),
         verdict: if ok { Verdict::Pass } else { Verdict::Fail },
         detail: Some(Detail::new(
             format!(
-                "MT_DATA_DIR={} MT_RUN_ROOT={} MT_MEDIA_ROOT={} {}",
+                "MT_DATA_DIR={} MT_RUN_ROOT={} MT_MEDIA_ROOT={} MT_LISTEN=127.0.0.1:{} {}",
                 data.display(),
                 run_root.display(),
-                root.join("product/media").display(),
+                media.display(),
+                listen_port,
                 host_binary.display()
             ),
             format!(
-                "== GET /api/version ==\n{}\n\n== GET /api/modules ==\n{}",
-                version.map_or_else(
+                "== 部署树（{}）==\n{}\n== GET /api/version ==\n{}\n\n== GET /api/modules ==\n{}",
+                tree.root.display(),
+                tree.describe(),
+                version_response.map_or_else(
                     |error| format!("{error}"),
                     |response| format!("HTTP {}\n{}", response.status, response.text())
                 ),
@@ -148,47 +264,179 @@ fn product_mode(
         owner: None,
     });
 
-    // The P1 gap, measured rather than asserted from memory: what did the host start?
+    // ---- 1.2: the four children the P1 condition names -------------------------
+    //
+    // Measured on the OS, not on the host's own bookkeeping: a parsed `/api/modules`
+    // would agree with the host even if the host lied about it. The two are reported
+    // side by side so a mismatch is visible.
     let child_table = if children.is_empty() {
         "（没有子进程）".to_string()
     } else {
         children
             .iter()
-            .map(|pid| format!("{pid} {}", command_of(*pid).unwrap_or_default()))
+            .map(|child| format!("{} {}", child.pid, child.command))
             .collect::<Vec<_>>()
             .join("\n")
     };
-    let expected_children = ["gateway", "storaged", "catalog", "plugin-runner"];
-    let present: Vec<&str> = expected_children
+    let expected = ["gateway", "storaged", "catalog", "plugin-runner"];
+    let present: Vec<&str> = expected
         .iter()
         .copied()
         .filter(|needle| child_table.contains(needle))
         .collect();
+    let refused: Vec<String> = tree
+        .staged
+        .iter()
+        .filter(|module| !module.is_valid())
+        .map(|module| {
+            format!(
+                "{}：{}",
+                module.id,
+                module.manifest.as_ref().err().cloned().unwrap_or_default()
+            )
+        })
+        .collect();
     scenario.record(Assertion {
         id: "1.2".to_string(),
-        claim: "mt-host 拉起 gateway / storaged / catalog / plugin-runner".to_string(),
-        expected: "四个子进程都在（P1 条件 ①）".to_string(),
+        claim: "mt-host 从 data/modules 发现并拉起 gateway / storaged / catalog / plugin-runner"
+            .to_string(),
+        expected: "四个子进程都在（P1 条件 ①）；部署树里每个 module.json 都能通过产品自己的校验"
+            .to_string(),
         observed: if children.is_empty() {
-            "mt-host 没有任何子进程：它只启动了自己".to_string()
+            format!(
+                "mt-host 没有子进程；部署树里被产品校验拒绝的模块：{}",
+                if refused.is_empty() {
+                    "（没有）".to_string()
+                } else {
+                    refused.join("；")
+                }
+            )
         } else {
-            format!("子进程 {child_table}；其中匹配 {present:?}")
+            format!(
+                "子进程 {} 个，匹配 {present:?}/4；被产品校验拒绝的模块：{}",
+                children.len(),
+                if refused.is_empty() {
+                    "（没有）".to_string()
+                } else {
+                    refused.join("；")
+                }
+            )
         },
-        verdict: if present.len() == expected_children.len() {
+        verdict: if present.len() == expected.len() {
             Verdict::Pass
         } else {
             Verdict::Fail
         },
         detail: Some(Detail::new(
-            format!("ps -o pid=,command= --ppid {pid}"),
-            child_table.clone(),
+            format!("ps -axo pid=,ppid=,command= | awk '$2=={pid}'"),
+            format!(
+                "== 产品自己的发现结果（mt-host stderr）==\n{}\n\n\
+                 == 部署树（deployment::build，清单由 contracts/routes.yaml 派生并经 ModuleManifest::from_json 校验）==\n{}\n\
+                 == 子进程（ppid={pid}）==\n{child_table}",
+                "见本断言所属场景的运行末尾（host stderr 在 1.1 之后的 note 里）",
+                tree.describe()
+            ),
         )),
-        owner: Some("C4a 探针循环 + G2 entrypoint（见 C4.md §10.4）".to_string()),
+        // A refused manifest is a *product* decision, so the owner depends on which
+        // module it is: `catalog` was E1b's, the four core services' manifests are
+        // nobody's yet (see the report's §4).
+        owner: if present.len() == expected.len() {
+            None
+        } else if refused.iter().any(|entry| entry.starts_with("storaged")) {
+            Some("契约负责人（storaged 无路由 → ModuleManifest::validate 拒绝 core-service 的空 routes）".to_string())
+        } else {
+            Some("C4a（发现/启动）/ 契约负责人（清单无法构造）".to_string())
+        },
+    });
+
+    // ---- 1.2b: the wiring itself, isolated from "can this module be packaged" ----
+    //
+    // 1.2 answers the P1 condition ("all four processes"), and two of the four cannot
+    // have a valid `module.json` at all (see the report's §4): `02 §2.1` gives
+    // `mt-storaged` "无对外路由" and `routes.yaml` has no `plugin-runner` rows, while
+    // `ModuleManifest::validate` refuses a `core-service` with an empty `routes`.
+    //
+    // Without this assertion those two product-level refusals would hide whether the
+    // *supervision* works. Here the subject is the wiring: **every** manifest the
+    // product's validator accepted must correspond to a live child. A host that
+    // discovered a module and did not start it fails here even though 1.2 is already
+    // red for a different reason.
+    let accepted: Vec<String> = tree
+        .staged
+        .iter()
+        .filter(|module| module.is_valid())
+        .map(|module| module.id.clone())
+        .collect();
+    let started: Vec<&String> = accepted
+        .iter()
+        .filter(|id| child_table.contains(id.as_str()))
+        .collect();
+    scenario.record(Assertion {
+        id: "1.2b".to_string(),
+        claim: "产品校验接受的每个 module.json 都被 host 真的启动了".to_string(),
+        expected: "被 ModuleManifest::from_json 接受的模块数 == 出现在子进程表里的模块数".to_string(),
+        observed: format!(
+            "接受 {} 个（{}）· 起了 {} 个（{}）· 未被接受的 {} 个（{}）",
+            accepted.len(),
+            accepted.join(", "),
+            started.len(),
+            started
+                .iter()
+                .map(|id| id.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            tree.staged.len() - accepted.len(),
+            tree.staged
+                .iter()
+                .filter(|module| !module.is_valid())
+                .map(|module| module.id.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        verdict: if accepted.iter().all(|id| child_table.contains(id.as_str())) {
+            Verdict::Pass
+        } else {
+            Verdict::Fail
+        },
+        detail: Some(Detail::new(
+            "部署树里通过的 module.json 与 ps 子进程表的交集",
+            format!(
+                "== 子进程 ==\n{child_table}\n\n== 产品自己的 stderr（发现与启动）==\n见本场景的备注",
+            ),
+        )),
+        owner: if accepted.iter().all(|id| child_table.contains(id.as_str())) {
+            None
+        } else {
+            Some("C4a".to_string())
+        },
     });
 
     let log = std::fs::read_to_string(data.join("logs/mediatree.log")).unwrap_or_default();
     // Kill **before** draining the pipe: `read_to_string` on a live child's stderr
     // blocks until the pipe closes, which never happens while the host is running.
+    //
+    // `SIGKILL` on the host, deliberately: `04 §7`'s kill test is about a host that dies
+    // without draining. The consequence is that the children survive as orphans, which
+    // **is** the product behaviour under test (`ADR-005` gives the host the job of
+    // forwarding `SIGTERM`; a `SIGKILL`ed host cannot). The demo reaps them itself —
+    // otherwise they keep `:80` bound and make the *next* run's `mt-gateway` fail with
+    // `Address already in use`, which is a demo-environment failure mode, not a finding.
+    // The list has to be taken **before** the kill: once the host is reaped the kernel
+    // reparents its children to `init`, so `ps --ppid <host-pid>` stops finding them and
+    // a "reap afterwards" loop would silently reap nothing (observed: two `mt-*`
+    // processes survived, kept `:80` bound, and made the next run's `mt-gateway` die
+    // with `Address already in use`).
+    let survivors = child_processes(pid);
     let _ = child.kill();
+    // Give the supervisor's own `SIGTERM` forwarding a moment, then take down what is
+    // left, by the pids recorded above.
+    std::thread::sleep(Duration::from_millis(500));
+    let mut reaped = 0_usize;
+    for survivor in &survivors {
+        if world::is_alive(survivor.pid) && world::kill9(survivor.pid).is_ok() {
+            reaped += 1;
+        }
+    }
     let stderr = child
         .stderr
         .take()
@@ -200,96 +448,380 @@ fn product_mode(
         })
         .unwrap_or_default();
     let _ = child.wait();
+    // `reaped` is evidence, not logic: it says how many survivors the demo had to take
+    // down after the host died, which is the observable consequence of `ADR-005`'s
+    // "PID 1 转发 SIGTERM" not applying to a `SIGKILL`.
+    let _ = reaped;
     scenario.note(format!(
-        "产品形态 mt-host 的 stdout/stderr：\n```\n{stderr}```\n聚合日志（前 40 行）：\n```\n{}```",
-        log.lines().take(40).collect::<Vec<_>>().join("\n")
+        "产品形态 mt-host 的 stdout/stderr（模块发现与启动的全部内容）：\n```\n{stderr}```\n\
+         杀掉 host（SIGKILL，04 §7 的情形）之前的子进程（{} 个；host 死后被内核重新挂到 init，demo 按记录的 pid 回收了 {} 个）：\n```\n{}```\n\
+         聚合日志（前 40 行）：\n```\n{}```\n\
+         本次使用的构建产物与搜索路径：\n```\n{}```",
+        survivors.len(),
+        reaped,
+        if survivors.is_empty() {
+            "（没有）".to_string()
+        } else {
+            survivors
+                .iter()
+                .map(|child| format!("{} {}", child.pid, child.command))
+                .collect::<Vec<_>>()
+                .join("\n")
+        },
+        log.lines().take(40).collect::<Vec<_>>().join("\n"),
+        artifacts::describe(repo)
     ));
     Ok(())
 }
 
-/// `ps` children of `pid`, as pids.
-fn child_pids(pid: u32) -> Vec<u32> {
+/// A port the kernel says is free, released immediately.
+///
+/// The listener is dropped before the port is handed to a child, so there is a small
+/// window in which something else could take it; that is acceptable here because the
+/// alternative (binding it ourselves and passing the descriptor down) would change what
+/// the product process does, and this port only carries the gateway's own TCP listener
+/// in a scenario that never connects to it.
+fn free_port() -> Result<u16, String> {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))
+        .map_err(|error| format!("cannot reserve a TCP port for MT_LISTEN: {error}"))?;
+    listener
+        .local_addr()
+        .map(|address| address.port())
+        .map_err(|error| format!("cannot read the reserved port: {error}"))
+}
+
+/// One child process, read from the OS.
+struct ChildProcess {
+    /// The pid.
+    pid: u32,
+    /// The command line, as `ps` prints it.
+    command: String,
+}
+
+/// `ps` children of `pid`, via `-axo` + awk.
+///
+/// # Why not `ps --ppid`
+///
+/// `--ppid` is GNU syntax. On BSD/macOS `ps` answers
+/// `ps: illegal option -- -` and exits non-zero, so a demo that used it would see an
+/// empty child list on the machine the gate is actually run on — the same class of
+/// measurement defect as 1.3's `grep`.
+fn child_processes(pid: u32) -> Vec<ChildProcess> {
     let output = std::process::Command::new("ps")
-        .args(["-o", "pid=", "--ppid", &pid.to_string()])
+        .args(["-axo", "pid=,ppid=,command="])
         .output();
     let Ok(output) = output else {
         return Vec::new();
     };
+    let parent = pid.to_string();
     String::from_utf8_lossy(&output.stdout)
         .lines()
-        .filter_map(|line| line.trim().parse::<u32>().ok())
+        .filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            let child = fields.next()?.parse::<u32>().ok()?;
+            let owner = fields.next()?.to_string();
+            if owner != parent {
+                return None;
+            }
+            Some(ChildProcess {
+                pid: child,
+                command: fields.collect::<Vec<_>>().join(" "),
+            })
+        })
         .collect()
 }
 
-fn command_of(pid: u32) -> Option<String> {
-    let output = std::process::Command::new("ps")
-        .args(["-o", "command=", "-p", &pid.to_string()])
-        .output()
-        .ok()?;
-    Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
-}
-
-/// Greps the repository for the missing wiring, so the gap is evidence and not an
-/// opinion.
+/// Reads the repository's own sources to answer "does the wiring exist".
+///
+/// # The v1 defect this replaces
+///
+/// v1 ran `grep -rn --include=*.rs '\.declare\(' rust/services/host/src`. BSD `grep`
+/// uses POSIX Basic Regular Expressions, where `\(` is a **group** opener, not a
+/// literal paren: the pattern has one `\(` and no `\)`, so grep printed
+/// `grep: parentheses not balanced`, exited 2, and produced no stdout. The demo then
+/// read "no stdout" as "no caller" and reported the detector's own failure as a
+/// product gap — while `modules.rs` contains `supervisor.declare(...)` at line 336.
+///
+/// A substring scan in the verifier's own process cannot fail that way: the pattern is
+/// a `&str`, the exit status is not consulted, and a file that cannot be read is
+/// reported as such instead of being silently counted as "no match".
 fn source_evidence(scenario: &mut Scenario, repo: &std::path::Path) {
-    let rust = repo.join("rust");
-    let declare = grep(&rust, "services/host/src", r"\.declare\(");
-    let probe = grep(&rust, "services/host/src", r"record_ready_probe\(");
-    let exit = grep(&rust, "services/host/src", r"record_exit\(");
-    let bins = grep_cargo(&rust, r"^\[\[bin\]\]");
+    let sources = collect_rust_sources(&repo.join("rust/services/host/src"));
+    let declare = scan(&sources, ".declare(");
+    let probe = scan(&sources, "record_ready_probe(");
+    let exit = scan(&sources, "record_exit(");
+    let binaries = binary_targets(&repo.join("rust"));
+
+    // A hit is a *call* when it is not the `pub async fn` definition itself and it is
+    // not inside `services/host/src/supervisor.rs` (which owns all three). Counting
+    // "at least two hits" would accept a definition plus a doc-comment mention, so the
+    // rule is: at least one hit outside the defining file.
+    let callers = |hits: &[Hit]| -> Vec<String> {
+        hits.iter()
+            .filter(|hit| !hit.location.contains("/supervisor.rs:"))
+            .map(|hit| hit.location.clone())
+            .collect()
+    };
+    let declare_callers = callers(&declare);
+    let probe_callers = callers(&probe);
+    let exit_callers = callers(&exit);
+    let missing: Vec<&str> = [
+        ("Supervisor::declare", &declare_callers),
+        ("record_ready_probe", &probe_callers),
+        ("record_exit", &exit_callers),
+    ]
+    .iter()
+    .filter(|(_, hits)| hits.is_empty())
+    .map(|(name, _)| *name)
+    .collect();
+
     let text = format!(
-        "== .declare( in services/host/src (生产代码) ==\n{declare}\n\
-         == record_ready_probe( in services/host/src ==\n{probe}\n\
-         == record_exit( in services/host/src ==\n{exit}\n\
-         == [[bin]] 声明（整个 rust/） ==\n{bins}"
+        "== `.declare(` 出现位置（services/host/src，全部 .rs，含定义与调用）==\n{}\n\
+         == `record_ready_probe(` ==\n{}\n\
+         == `record_exit(` ==\n{}\n\
+         == `[[bin]]` 目标（rust/ 下每个 Cargo.toml）==\n{}",
+        render_hits(&declare),
+        render_hits(&probe),
+        render_hits(&exit),
+        binaries.join("\n")
     );
-    let only_definition = declare.trim().is_empty() && probe.trim().is_empty() && exit.trim().is_empty();
     scenario.record(Assertion {
         id: "1.3".to_string(),
         claim: "Supervisor 的注册与探针在 host 内有生产调用方".to_string(),
-        expected: "services/host/src 中出现 .declare( / record_ready_probe( / record_exit( 的调用（非定义）".to_string(),
-        observed: if only_definition {
-            "三者在 services/host/src 里只有定义，没有任何调用方：host 不发现模块、不探测、不重启".to_string()
+        expected: "services/host/src 里 .declare( / record_ready_probe( / record_exit( 各至少出现两处（一个定义、一个调用）"
+            .to_string(),
+        observed: if missing.is_empty() {
+            format!(
+                "三者都有 supervisor.rs 之外的调用方：declare {} 处（{}）、record_ready_probe {} 处（{}）、record_exit {} 处（{}）",
+                declare_callers.len(),
+                declare_callers.join(", "),
+                probe_callers.len(),
+                probe_callers.join(", "),
+                exit_callers.len(),
+                exit_callers.join(", ")
+            )
         } else {
-            "存在调用方".to_string()
+            format!(
+                "缺少 supervisor.rs 之外的调用方：{}（services/host/src 下扫了 {} 个 .rs 文件）",
+                missing.join(", "),
+                sources.len()
+            )
         },
-        verdict: if only_definition { Verdict::Fail } else { Verdict::Pass },
-        detail: Some(Detail::new(
-            "grep -rn '<fn>(' rust/services/host/src ; grep -rn '^\\[\\[bin\\]\\]' rust/",
-            text.clone(),
-        )),
-        owner: Some("C4a".to_string()),
-    });
-    scenario.record(Assertion {
-        id: "1.4".to_string(),
-        claim: "gateway / storaged / catalog 都是可执行的二进制".to_string(),
-        expected: "四张卡各自有 [[bin]]（gateway、storaged、catalog、host）".to_string(),
-        observed: format!(
-            "只有 {} 处 [[bin]]：{}\n其余三个是纯库，Supervisor 无法启动一个库",
-            bins.lines().count(),
-            bins.lines().map(str::trim).collect::<Vec<_>>().join(" / ")
-        ),
-        verdict: if bins.matches("[[bin]]").count() >= 4 {
+        verdict: if missing.is_empty() {
             Verdict::Pass
         } else {
             Verdict::Fail
         },
-        detail: Some(Detail::new("grep -rn '^\\[\\[bin\\]\\]' rust/", text)),
-        owner: Some("C5 / D3 / E1".to_string()),
+        detail: Some(Detail::new(
+            format!(
+                "进程内扫描 `{}`：对每个 .rs 做 &str 子串匹配（不使用 shell grep：POSIX BRE 的 \\( 是分组，v1 因此得到 exit 2 + 空 stdout）",
+                repo.join("rust/services/host/src").display()
+            ),
+            text.clone(),
+        )),
+        owner: if missing.is_empty() {
+            None
+        } else {
+            Some("C4a".to_string())
+        },
+    });
+
+    // ---- 1.4: one executable per process the supervisor must start -------------
+    let expected = [
+        ("mt-host", "services/host"),
+        ("mt-gateway", "services/gateway"),
+        ("mt-storaged", "services/storaged"),
+        ("mod-catalog", "modules/catalog"),
+        ("mt-plugin-runner", "services/plugin-runner"),
+    ];
+    let found: Vec<&str> = expected
+        .iter()
+        .filter(|(name, _)| binaries.iter().any(|line| line.contains(name)))
+        .map(|(name, _)| *name)
+        .collect();
+    let absent: Vec<&str> = expected
+        .iter()
+        .filter(|(name, _)| !binaries.iter().any(|line| line.contains(name)))
+        .map(|(name, _)| *name)
+        .collect();
+    scenario.record(Assertion {
+        id: "1.4".to_string(),
+        claim: "gateway / storaged / catalog / plugin-runner 都是可执行的二进制".to_string(),
+        expected: "五个 [[bin]] 目标各在自己的 crate 里（host、gateway、storaged、catalog、plugin-runner）"
+            .to_string(),
+        observed: format!(
+            "找到 {}/5：{}；缺：{}",
+            found.len(),
+            found.join(", "),
+            if absent.is_empty() {
+                "（没有）".to_string()
+            } else {
+                absent.join(", ")
+            }
+        ),
+        verdict: if absent.is_empty() {
+            Verdict::Pass
+        } else {
+            Verdict::Fail
+        },
+        detail: Some(Detail::new(
+            "遍历 rust/ 下每个 Cargo.toml，读 [[bin]] 的 name（v1 只读 rust/Cargo.toml，且用 starts_with(\"^[[bin]]\") 去比一行去空白后的文本，`^` 字面量永远不匹配）",
+            text,
+        )),
+        owner: if absent.is_empty() {
+            None
+        } else {
+            Some("C5 / D3 / E1".to_string())
+        },
     });
 }
 
-fn grep(root: &std::path::Path, relative: &str, pattern: &str) -> String {
-    let output = std::process::Command::new("grep")
-        .args(["-rn", "--include=*.rs", pattern])
-        .arg(root.join(relative))
-        .output();
-    match output {
-        Ok(output) if output.status.success() => {
-            String::from_utf8_lossy(&output.stdout).to_string()
+/// One source hit.
+struct Hit {
+    /// `path:line`.
+    location: String,
+    /// The line, trimmed.
+    text: String,
+}
+
+fn render_hits(hits: &[Hit]) -> String {
+    if hits.is_empty() {
+        return "（没有匹配）".to_string();
+    }
+    hits.iter()
+        .map(|hit| format!("{}: {}", hit.location, hit.text))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Every `.rs` file under `root`, with its text.
+fn collect_rust_sources(root: &std::path::Path) -> Vec<(std::path::PathBuf, String)> {
+    let mut out: Vec<(std::path::PathBuf, String)> = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(directory) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap_or_default();
+                out.push((path, text));
+            }
         }
-        Ok(_) => String::new(),
-        Err(error) => format!("<grep failed: {error}>"),
+    }
+    out.sort_by(|left, right| left.0.cmp(&right.0));
+    out
+}
+
+/// `needle` in any of `sources`, with `path:line` locations.
+fn scan(sources: &[(std::path::PathBuf, String)], needle: &str) -> Vec<Hit> {
+    let mut hits = Vec::new();
+    for (path, text) in sources {
+        for (index, line) in text.lines().enumerate() {
+            // Comments are counted: the question is "does a call exist in this file",
+            // and a commented-out call would show up as a hit. Excluding comments
+            // would need a parser and would make the assertion's own rule harder to
+            // state than the thing it measures; the raw lines are in the evidence, so
+            // a reader can see a commented one for what it is.
+            if line.contains(needle) {
+                hits.push(Hit {
+                    location: format!("{}:{}", path.display(), index + 1),
+                    text: line.trim().to_string(),
+                });
+            }
+        }
+    }
+    hits
+}
+
+/// The `[[bin]]` targets under `root`, as `crate: name = <name>`.
+///
+/// Reads the manifest as text and tracks the section headers, so a `[[bin]]` is
+/// attributed to the `name` of the `[package]` above it. `toml` is deliberately not a
+/// dependency of a verifier crate that has to justify every entry (README).
+fn binary_targets(root: &std::path::Path) -> Vec<String> {
+    let mut manifests: Vec<std::path::PathBuf> = Vec::new();
+    collect_manifests(root, &mut manifests);
+    manifests.sort();
+    let mut out: Vec<String> = Vec::new();
+    for manifest in manifests {
+        let Ok(text) = std::fs::read_to_string(&manifest) else {
+            continue;
+        };
+        let mut crate_name = String::new();
+        let mut in_bin = false;
+        let mut bin_name: Option<String> = None;
+        let mut path = String::new();
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('[') {
+                if in_bin {
+                    if let Some(name) = bin_name.take() {
+                        out.push(format!(
+                            "{}: [[bin]] name = {name}{}",
+                            crate_name,
+                            if path.is_empty() {
+                                String::new()
+                            } else {
+                                format!(" path = {path}")
+                            }
+                        ));
+                    }
+                    path.clear();
+                }
+                in_bin = trimmed == "[[bin]]";
+                continue;
+            }
+            let Some((key, value)) = trimmed.split_once('=') else {
+                continue;
+            };
+            let key = key.trim();
+            let value = value.trim().trim_matches('"').to_string();
+            if in_bin {
+                match key {
+                    "name" => bin_name = Some(value),
+                    "path" => path = value,
+                    _ => {}
+                }
+            } else if key == "name" && crate_name.is_empty() {
+                crate_name = value;
+            }
+        }
+        if in_bin {
+            if let Some(name) = bin_name.take() {
+                out.push(format!(
+                    "{}: [[bin]] name = {name}{}",
+                    crate_name,
+                    if path.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" path = {path}")
+                    }
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// Every `Cargo.toml` under `root`, skipping `target/`.
+fn collect_manifests(root: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|name| name == "target") {
+                continue;
+            }
+            collect_manifests(&path, out);
+        } else if path.file_name().is_some_and(|name| name == "Cargo.toml") {
+            out.push(path);
+        }
     }
 }
 
@@ -385,8 +917,8 @@ fn orchestrated_mode(
                 ),
                 format!(
                     "== /api/folders ==\n{}\n\n== /api/movies?limit=5 ==\n{}",
-                    render(folders),
-                    render(movies)
+                    render_response(folders),
+                    render_response(movies)
                 ),
             )),
             owner: None,
@@ -418,7 +950,7 @@ fn orchestrated_mode(
             },
             detail: Some(Detail::new(
                 "curl http://127.0.0.1:<gateway>/api/health",
-                render(health),
+                render_response(health),
             )),
             owner: Some("D3".to_string()),
         });
@@ -445,8 +977,7 @@ fn orchestrated_mode(
     Ok(())
 }
 
-
-fn render(response: Result<httpc::Response, httpc::HttpError>) -> String {
+fn render_response(response: Result<httpc::Response, httpc::HttpError>) -> String {
     match response {
         Ok(response) => format!("HTTP {}\n{}", response.status, response.text()),
         Err(error) => format!("{error}"),
@@ -462,27 +993,34 @@ fn render(response: Result<httpc::Response, httpc::HttpError>) -> String {
 /// has no tape replay (`mt-net` owns `MT_NET_OFFLINE`; `plugin-runner` still calls
 /// `reqwest` directly, see `E6.md` §1.2), which is itself recorded as a gap.
 async fn plugin_check(world: &World, repo: &std::path::Path) -> (Assertion, Option<String>) {
-    let runner = repo.join("rust/target/debug/plugin-runner");
+    // The paths come from `artifacts`, not from a hard-coded `rust/target/debug`:
+    // v1 assumed the default target directory, which is wrong for every parallel
+    // worktree (`CARGO_TARGET_DIR=/tmp/<lane>/target`) and for the demo's own README
+    // (`CARGO_TARGET_DIR=../../target`). A wrong path here reads as
+    // "plugin-runner is broken", so the resolver is the fix, not a fallback.
     let manifest = repo.join("rust/plugins/bangumi/plugin.json");
-    let wasm = repo.join("rust/plugins/bangumi/target/wasm32-wasip2/release/plugin_bangumi.wasm");
-    if !runner.is_file() || !wasm.is_file() {
+    let runner = artifacts::find_binary(repo, "plugin-runner");
+    let wasm = artifacts::bangumi_wasm(repo);
+    let (Some(runner), Some(wasm)) = (runner, wasm) else {
         return (
             Assertion {
                 id: "1.7".to_string(),
                 claim: "plugin-runner 承载真实 plugin-bangumi 组件".to_string(),
                 expected: "plugin-runner 与 plugin_bangumi.wasm 都存在并完成一次调用".to_string(),
                 observed: format!(
-                    "缺少 {} 或 {}（先跑 cargo build --workspace 与 cd rust/plugins/bangumi && cargo build --target wasm32-wasip2 --release）",
-                    runner.display(),
-                    wasm.display()
+                    "缺少 plugin-runner 或 plugin_bangumi.wasm。{}",
+                    artifacts::build_hint(repo)
                 ),
-                verdict: Verdict::Fail,
-                detail: None,
+                verdict: Verdict::NotImplemented,
+                detail: Some(Detail::new(
+                    "demo-p1 的产物发现（artifacts.rs）",
+                    artifacts::describe(repo),
+                )),
                 owner: Some("C9 环境准备".to_string()),
             },
             None,
         );
-    }
+    };
     let self_check = std::process::Command::new(&runner)
         .args([
             "--manifest".to_string(),
@@ -596,7 +1134,10 @@ fn browser_mode(scenario: &mut Scenario, repo: &std::path::Path, root: &std::pat
             id: "1.8".to_string(),
             claim: "应用壳与 home 功能包由 Rust gateway 提供并在浏览器里启动".to_string(),
             expected: "frontend/dist 存在，gateway 服务 /、/assets、/modules/*".to_string(),
-            observed: format!("{} 不存在（先跑 `cd frontend && npm run build`）", dist.display()),
+            observed: format!(
+                "{} 不存在（先跑 `cd frontend && npm run build`）",
+                dist.display()
+            ),
             verdict: Verdict::NotImplemented,
             detail: None,
             owner: Some("F1 / F3 / F4a".to_string()),
@@ -630,7 +1171,9 @@ fn browser_mode(scenario: &mut Scenario, repo: &std::path::Path, root: &std::pat
         return;
     };
     let result = runtime.block_on(async {
-        let mut world = World::start(dirs, 0).await.map_err(|error| error.to_string())?;
+        let mut world = World::start(dirs, 0)
+            .await
+            .map_err(|error| error.to_string())?;
         let generation = world
             .start_catalog()
             .await
@@ -644,9 +1187,7 @@ fn browser_mode(scenario: &mut Scenario, repo: &std::path::Path, root: &std::pat
         };
         // A real session token, minted by the gateway's own signer: the demo logs in
         // through `POST /api/auth/login` with the configured administrator.
-        let login = world
-            .gateway_target()
-            .clone();
+        let login = world.gateway_target().clone();
         let token = login_token(&login).await;
         let url = format!("http://127.0.0.1:{}/", world.gateway_port);
         let port = world.gateway_port;
@@ -656,17 +1197,24 @@ fn browser_mode(scenario: &mut Scenario, repo: &std::path::Path, root: &std::pat
             Some(token) => {
                 let url = url.clone();
                 let token = token.clone();
-                tokio::task::spawn_blocking(move || {
-                    run_browser_script(&repo_owned, &url, &token)
-                })
-                .await
-                .ok()
-                .flatten()
+                tokio::task::spawn_blocking(move || run_browser_script(&repo_owned, &url, &token))
+                    .await
+                    .ok()
+                    .flatten()
             }
             None => None,
         };
         let _ = world.shutdown().await;
-        Ok::<_, String>((generation, index, manifest, asset, assets, dom, port, token.is_some()))
+        Ok::<_, String>((
+            generation,
+            index,
+            manifest,
+            asset,
+            assets,
+            dom,
+            port,
+            token.is_some(),
+        ))
     });
     let (generation, index, manifest, asset, assets, dom, port, had_token) = match result {
         Ok(value) => value,
@@ -722,9 +1270,9 @@ fn browser_mode(scenario: &mut Scenario, repo: &std::path::Path, root: &std::pat
             format!("curl http://127.0.0.1:{port}/ ; curl /assets ; curl /modules/manifest.json （catalog gen {generation}，gateway 端口 {port}）"),
             format!(
                 "== GET / ==\n{}\n\n== GET /assets/*.js ==\n{}\n\n== GET /modules/manifest.json ==\n{}",
-                render(index),
-                render(asset),
-                render(manifest)
+                render_response(index),
+                render_response(asset),
+                render_response(manifest)
             ),
         )),
         owner: None,
@@ -747,8 +1295,12 @@ fn browser_mode(scenario: &mut Scenario, repo: &std::path::Path, root: &std::pat
         .map(|item| {
             format!(
                 "{} → {}",
-                item.get("name").and_then(serde_json::Value::as_str).unwrap_or("?"),
-                item.get("observed").and_then(serde_json::Value::as_str).unwrap_or("?")
+                item.get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("?"),
+                item.get("observed")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("?")
             )
         })
         .collect();
@@ -859,57 +1411,13 @@ fn run_browser_script(repo: &std::path::Path, base: &str, token: &str) -> Option
             if errors.trim().is_empty() {
                 None
             } else {
-                Some(format!("<node produced no stdout; stderr: {}>", util::truncate(&errors, 800)))
+                Some(format!(
+                    "<node produced no stdout; stderr: {}>",
+                    util::truncate(&errors, 800)
+                ))
             }
         }
         Err(_) => None,
-    }
-}
-
-/// `grep -rn '^[[bin]]' --include=Cargo.toml rust/`, rendered with the owning crate.
-fn grep_cargo(root: &std::path::Path, pattern: &str) -> String {
-    let mut found: Vec<std::path::PathBuf> = Vec::new();
-    collect_manifests(root, &mut found);
-    let mut hits: Vec<String> = Vec::new();
-    for manifest in found {
-        let Ok(text) = std::fs::read_to_string(&manifest) else {
-            continue;
-        };
-        let name = text
-            .lines()
-            .find(|line| line.trim_start().starts_with("name ="))
-            .map(|line| line.trim().to_string())
-            .unwrap_or_default();
-        for (index, line) in text.lines().enumerate() {
-            if line.trim_start().starts_with(pattern) {
-                hits.push(format!(
-                    "{}:{}: {} (package {})",
-                    manifest.display(),
-                    index + 1,
-                    line.trim(),
-                    name
-                ));
-            }
-        }
-    }
-    hits.sort();
-    hits.join("\n")
-}
-
-fn collect_manifests(root: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            if path.file_name().is_some_and(|name| name == "target") {
-                continue;
-            }
-            collect_manifests(&path, out);
-        } else if path.file_name().is_some_and(|name| name == "Cargo.toml") {
-            out.push(path);
-        }
     }
 }
 

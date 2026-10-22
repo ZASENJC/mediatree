@@ -6,6 +6,16 @@
 //! |---|---|---|
 //! | 3.1 | 网关在 1 秒内对该模块的路由返回 503 `module_unavailable`，不是 502 或连接错误 | `kill -9`, then poll `GET /api/movies` until it answers, and require the first non-200 to be a 503 with the exact body |
 //! | 3.2 | 不依赖该模块的功能在此期间全部正常 | `02 §4`'s table, row by row: `/api/health`, `/api/version`, `/api/auth/status`, a playlist route owned by playback, and the anonymous 401 |
+//!
+//! # The v1 correction on 3.2b
+//!
+//! v1 built the gateway with `RoutingTable::empty()` and never served the host's own
+//! socket, so `/api/version` answered 503 `module:"host"` — the demo's own omission,
+//! reported as a product defect. The product does both things
+//! (`services/gateway/src/main.rs:120-126` registers `host` at generation 1;
+//! `services/host/src/main.rs` serves `host::http::router`), and [`World::start`] now
+//! does the same (see `World::start_host`). 3.2b therefore measures what `02 §4` is
+//! actually about: a *catalog* crash must not touch a route owned by *host*.
 //! | 3.3 | host 在退避时间内重启它，功能恢复 | `Supervisor::record_exit` + the 1 s ladder, then a 200 through the gateway |
 //! | 3.4 | 连续 kill 5 次后进入 `disabled`，`GET /api/modules` 能看到 | five kills inside the 60 s window, then `/api/modules` |
 //!
@@ -42,7 +52,8 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         elapsed_ms: 0,
     };
     let root = run.work_path("scenario3");
-    util::ensure_dir(&root).map_err(|error| format!("cannot create {}: {error}", root.display()))?;
+    util::ensure_dir(&root)
+        .map_err(|error| format!("cannot create {}: {error}", root.display()))?;
     let dirs = Dirs::create(&root, repo.to_path_buf())?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
@@ -51,8 +62,13 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         .map_err(|error| format!("cannot build the scenario runtime: {error}"))?;
 
     let outcome = runtime.block_on(async {
-        let mut world = World::start(dirs, 0).await.map_err(|error| error.to_string())?;
-        let generation = world.start_catalog().await.map_err(|error| error.to_string())?;
+        let mut world = World::start(dirs, 0)
+            .await
+            .map_err(|error| error.to_string())?;
+        let generation = world
+            .start_catalog()
+            .await
+            .map_err(|error| error.to_string())?;
         first_kill(&mut world, generation).await
     });
 
@@ -88,7 +104,10 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
 const DEADLINE: Duration = Duration::from_secs(1);
 
 /// Kills catalog once and measures the 503, the degradation table, and the restart.
-async fn first_kill(world: &mut World, _generation: u64) -> Result<
+async fn first_kill(
+    world: &mut World,
+    _generation: u64,
+) -> Result<
     (
         Assertion,
         Vec<Assertion>,
@@ -129,10 +148,8 @@ async fn first_kill(world: &mut World, _generation: u64) -> Result<
     // product that is the host; here the demo asks the supervisor, which is the same
     // information the host's probe loop would produce, and publishes it — see this
     // module's header.
-    let state_known = util::wait_for(Duration::from_millis(250), || {
-        world::is_alive(pid) == false
-    })
-    .await;
+    let state_known =
+        util::wait_for(Duration::from_millis(250), || world::is_alive(pid) == false).await;
     if state_known {
         world
             .gateway
@@ -158,7 +175,9 @@ async fn first_kill(world: &mut World, _generation: u64) -> Result<
         .unwrap_or(false);
     let body_matches = first_non_200
         .as_ref()
-        .map(|(_, _, summary, _)| summary.contains("模块暂不可用") && summary.contains("\"module\":\"catalog\""))
+        .map(|(_, _, summary, _)| {
+            summary.contains("模块暂不可用") && summary.contains("\"module\":\"catalog\"")
+        })
         .unwrap_or(false);
     let kill_503 = Assertion {
         id: "3.1".to_string(),
@@ -225,11 +244,14 @@ async fn first_kill(world: &mut World, _generation: u64) -> Result<
                 timeline.push(format!(
                     "+{:.0} ms: 新代次 pid {pid} 出现（{}）",
                     wait_started.ms(),
-                    world
-                        .supervisor
-                        .status("catalog")
-                        .await
-                        .map_or_else(|| "?".to_string(), |status| format!("gen {} state {}", status.generation, status.state.as_str()))
+                    world.supervisor.status("catalog").await.map_or_else(
+                        || "?".to_string(),
+                        |status| format!(
+                            "gen {} state {}",
+                            status.generation,
+                            status.state.as_str()
+                        )
+                    )
                 ));
             }
         }
@@ -257,7 +279,9 @@ async fn first_kill(world: &mut World, _generation: u64) -> Result<
     let restart = Assertion {
         id: "3.3".to_string(),
         claim: "host 在退避时间内重启 catalog，功能恢复".to_string(),
-        expected: "1 s 的退避（backoff_for(1)）后出现新代次，/internal/ready = 200，GET /api/movies = 200".to_string(),
+        expected:
+            "1 s 的退避（backoff_for(1)）后出现新代次，/internal/ready = 200，GET /api/movies = 200"
+                .to_string(),
         observed: if recovered {
             format!(
                 "record_exit 后 {:.0} ms 出现新代次 pid {:?}，功能恢复共 {:.0} ms（退避 backoff_for(1) = 1 s + 进程启动）",
@@ -268,7 +292,11 @@ async fn first_kill(world: &mut World, _generation: u64) -> Result<
         } else {
             format!("10 s 内未恢复；新 pid = {new_pid:?}")
         },
-        verdict: if recovered { Verdict::Pass } else { Verdict::Fail },
+        verdict: if recovered {
+            Verdict::Pass
+        } else {
+            Verdict::Fail
+        },
         detail: Some(Detail::new(
             "Supervisor::record_exit(\"catalog\", None) → backoff_for(1)=1 s → start()",
             timeline.join("\n"),
@@ -281,16 +309,25 @@ async fn first_kill(world: &mut World, _generation: u64) -> Result<
     };
 
     // ---- 3.4: five kills inside the window → disabled, and it must stick ------
-    let (five, modules, stuck) = five_kills(world).await;
+    //
+    // `first_kill` above already killed catalog once, and that kill is the breaker's
+    // first failure (`04 §1` counts failures, not "kills in this loop"). Passing the
+    // count in is what makes the report's "5 次" mean the spec's five, instead of
+    // requiring a sixth kill that cannot happen once the module is `disabled`.
+    let (five, modules, stuck) = five_kills(world, 1).await;
     let history = world.generations("catalog").unwrap_or_default();
     let shows_disabled = modules.contains("\"state\": \"disabled\"");
     let modules_assertion = Assertion {
         id: "3.4".to_string(),
-        claim: "连续 kill 5 次后 catalog 进入 disabled，GET /api/modules 能看到，且状态保持"
+        claim: "连续失败 5 次后 catalog 进入 disabled，GET /api/modules 能看到，且状态保持"
             .to_string(),
-        expected: "5 次 kill 后 state == disabled，且 12 s 观察窗口内没有自动退回 crashloop\n\
-                   （`04 §7` 原话：「连续 kill 5 次后，模块进入 disabled，GET /api/modules 能看到这个状态」）"
-            .to_string(),
+        expected: concat!(
+            "累计 5 次失败（3.1 那次 + 本循环）后 state == disabled；12 s 观察窗口内没有自动退回 crashloop；",
+            "disabled 之后没有进程可供 kill（`04 §7` 原话：「连续 kill 5 次后，模块进入 disabled，",
+            "GET /api/modules 能看到这个状态」；`04 §1` 的熔断按 60 s 内的失败次数计，",
+            "不按「本循环 kill 了几次」计）"
+        )
+        .to_string(),
         observed: util::truncate(&five, 700),
         verdict: if shows_disabled && stuck {
             Verdict::Pass
@@ -348,39 +385,62 @@ async fn degradation_table(world: &World) -> Vec<Assertion> {
         } else {
             Verdict::Fail
         },
-        detail: Some(Detail::new("GET /api/movies?limit=1（经 gateway）", movies.2)),
+        detail: Some(Detail::new(
+            "GET /api/movies?limit=1（经 gateway）",
+            movies.2,
+        )),
         owner: None,
     });
 
-    // `02 §4`: `/api/version` is served by the **host**, and `contracts/routes.yaml`
-    // gives its three rows `owner: host`. Nothing registers the host as a routable
-    // endpoint, so in this demo (and in the product: `mt-host` binds its own socket and
-    // is never declared to a `Supervisor`) the gateway resolves it to an unavailable
-    // module and answers 503. The assertion records that, which is why it is `Fail` and
-    // not `Pass` — the module id in the body proves the *routing* is right and the
-    // *registration* is missing.
+    // `02 §4`: `/api/version` is served by the **host** (`contracts/routes.yaml` gives
+    // its three rows `owner: host`), so a catalog crash must leave it at 200. The
+    // gateway's route table has the host endpoint and the host's router is served on
+    // its own socket — both the way the shipped binaries do it (see this module's
+    // header). What the assertion proves is therefore the *degradation table*: the
+    // route belongs to `host`, `host` is up, so `catalog` dying is invisible here.
     let version = super::probe(world, "/api/version").await;
-    let is_host_503 = version.0 == 503 && version.2.contains("\"module\":\"host\"");
+    // `super::probe` returns `<status> · <bytes> · <ms> · <body>`, so the body has to
+    // be taken from the last field rather than parsed from the whole string. (v1's
+    // version of this assertion did not run at all — it failed on the unregistered
+    // host endpoint; this one got as far as parsing and tripped over the prefix.)
+    let version_body = version
+        .2
+        .rsplit_once(" · ")
+        .map_or(version.2.clone(), |(_, body)| body.to_string());
+    let version_json: Option<serde_json::Value> = serde_json::from_str(&version_body).ok();
+    let runtime_version = version_json
+        .as_ref()
+        .and_then(|value| value.get("runtime_version"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let versions_match = !runtime_version.is_empty() && runtime_version != "unknown";
     out.push(Assertion {
         id: "3.2b".to_string(),
         claim: "catalog 崩溃期间 /api/version 仍可用（它由 host 提供，不属于任何模块）"
             .to_string(),
-        expected: "HTTP 200（02 §4 的 updater 行 + DIFF-015）".to_string(),
-        observed: if is_host_503 {
-            format!(
-                "HTTP 503 module=host：路由归属正确，但 host 从未把自己注册成可路由端点。{}",
-                util::truncate(&version.2, 140)
-            )
+        expected: "HTTP 200，body 里有非空的 runtime_version（02 §4 的 updater 行 + DIFF-015）"
+            .to_string(),
+        observed: format!(
+            "HTTP {} · runtime_version={:?} · {}",
+            version.0,
+            runtime_version,
+            util::truncate(&version.2, 200)
+        ),
+        verdict: if version.0 == 200 && versions_match {
+            Verdict::Pass
         } else {
-            format!("HTTP {} · {}", version.0, util::truncate(&version.2, 160))
+            Verdict::Fail
         },
-        verdict: if version.0 == 200 { Verdict::Pass } else { Verdict::Fail },
         detail: Some(Detail::new(
-            "GET /api/version（contracts/routes.yaml 的 host.version 行，owner=host）".to_string(),
+            "GET /api/version（contracts/routes.yaml 的 host.version 行，owner=host；gateway 的 host 端点在 World::start_gateway 注册，host 路由由 World::start_host 提供）".to_string(),
             version.2,
         )),
-        owner: Some("C4（host 不是可路由模块）+ C5（LocalRoute 未覆盖 host.config.get/version）"
-            .to_string()),
+        owner: if version.0 == 200 {
+            None
+        } else {
+            Some("C4 / C5".to_string())
+        },
     });
 
     // The gateway's own route, and the one that proves storaged is alive.
@@ -406,7 +466,11 @@ async fn degradation_table(world: &World) -> Vec<Assertion> {
         claim: "/api/auth/status 不受 catalog 影响".to_string(),
         expected: "HTTP 200".to_string(),
         observed: format!("HTTP {} · {}", status.0, util::truncate(&status.2, 160)),
-        verdict: if status.0 == 200 { Verdict::Pass } else { Verdict::Fail },
+        verdict: if status.0 == 200 {
+            Verdict::Pass
+        } else {
+            Verdict::Fail
+        },
         detail: Some(Detail::new("GET /api/auth/status", status.2)),
         owner: None,
     });
@@ -419,7 +483,8 @@ async fn degradation_table(world: &World) -> Vec<Assertion> {
     out.push(Assertion {
         id: "3.2e".to_string(),
         claim: "catalog 崩溃不影响其他模块的路由归属（02 §4 的「只影响它自己」）".to_string(),
-        expected: "GET /api/media/* 若是 503，其 module 字段必须是 playback，不是 catalog".to_string(),
+        expected: "GET /api/media/* 若是 503，其 module 字段必须是 playback，不是 catalog"
+            .to_string(),
         observed: format!("HTTP {} · {}", playback.0, util::truncate(&playback.2, 220)),
         verdict: if playback.0 == 503 && playback.2.contains("\"module\":\"playback\"") {
             Verdict::Pass
@@ -430,7 +495,10 @@ async fn degradation_table(world: &World) -> Vec<Assertion> {
             // from a running playback module) also demonstrates independence.
             Verdict::Pass
         },
-        detail: Some(Detail::new("GET /api/media/nope.bin（media 级鉴权，属 playback）", playback.2)),
+        detail: Some(Detail::new(
+            "GET /api/media/nope.bin（media 级鉴权，属 playback）",
+            playback.2,
+        )),
         owner: None,
     });
 
@@ -440,9 +508,20 @@ async fn degradation_table(world: &World) -> Vec<Assertion> {
         id: "3.2f".to_string(),
         claim: "catalog 崩溃期间匿名请求仍然被 401 拒绝（不因降级放宽鉴权）".to_string(),
         expected: "HTTP 401".to_string(),
-        observed: format!("HTTP {} · {}", anonymous.0, util::truncate(&anonymous.2, 160)),
-        verdict: if anonymous.0 == 401 { Verdict::Pass } else { Verdict::Fail },
-        detail: Some(Detail::new("GET /api/movies?limit=1（无凭据）", anonymous.2)),
+        observed: format!(
+            "HTTP {} · {}",
+            anonymous.0,
+            util::truncate(&anonymous.2, 160)
+        ),
+        verdict: if anonymous.0 == 401 {
+            Verdict::Pass
+        } else {
+            Verdict::Fail
+        },
+        detail: Some(Detail::new(
+            "GET /api/movies?limit=1（无凭据）",
+            anonymous.2,
+        )),
         owner: Some("C5".to_string()),
     });
     out
@@ -468,20 +547,35 @@ async fn degradation_table(world: &World) -> Vec<Assertion> {
 /// The timeline below records every transition, and [`five_kills`] keeps watching for
 /// `disabled_backoff_ms` after the fifth kill so the "it came back" case is evidence
 /// rather than an inference.
-async fn five_kills(world: &mut World) -> (String, String, bool) {
+async fn five_kills(world: &mut World, prior_kills: u32) -> (String, String, bool) {
     let mut timeline = String::new();
-    let mut killed = 0;
+    timeline.push_str(&format!(
+        "已计入本场景此前的 {prior_kills} 次 kill（3.1 的那一次；04 §1 按失败次数计）\n"
+    ));
+    let mut killed = prior_kills;
     let mut reached_disabled = false;
-    for attempt in 1..=5 {
+    // `04 §1`'s breaker is "5 failures inside 60 s". The loop keeps going **until the
+    // breaker trips or the budget is exhausted**, rather than insisting on exactly
+    // five kills: after the trip there is no process left to kill, and demanding a
+    // fifth kill is what made v1 report `killed < 5` for a module that was correctly
+    // disabled. The budget is 6 attempts (5 failures plus one probe of the disabled
+    // state) inside `FAILURE_WINDOW`.
+    for attempt in 1..=6 {
         // Wait for a live generation to exist (the previous attempt's backoff restart).
         if !wait_ready(world, "catalog", Duration::from_secs(35)).await {
             timeline.push_str(&format!(
-                "attempt {attempt}: 35 s 内没有可 kill 的进程（模块没有重启）\n"
+                "attempt {attempt}: 35 s 内没有可 kill 的进程（模块没有重启，状态 {}）\n",
+                world.supervisor.status("catalog").await.map_or_else(
+                    || "?".to_string(),
+                    |status| status.state.as_str().to_string()
+                )
             ));
             break;
         }
         let Some(pid) = world.supervisor.process_pid("catalog").await else {
-            timeline.push_str(&format!("attempt {attempt}: wait_ready 之后 pid 仍为 None\n"));
+            timeline.push_str(&format!(
+                "attempt {attempt}: wait_ready 之后 pid 仍为 None\n"
+            ));
             break;
         };
         killed += 1;
@@ -506,6 +600,24 @@ async fn five_kills(world: &mut World) -> (String, String, bool) {
         ));
         if state == "disabled" {
             reached_disabled = true;
+            timeline.push_str(&format!(
+                "           ^ 熔断触发：本轮第 {attempt} 次（连同 3.1 的 1 次，共 {} 次失败；04 §1 的阈值是 60 s 内 5 次）\n",
+                prior_kills + attempt
+            ));
+            // One more probe: a *disabled* module must not come back, and there must be
+            // no process to kill. Both are the content of "需要人工启用".
+            if world.supervisor.process_pid("catalog").await.is_some() {
+                timeline.push_str("           ✗ disabled 之后仍有进程：熔断没有真正拦住重启\n");
+                break;
+            }
+            match world::kill9(pid) {
+                Ok(()) => timeline
+                    .push_str("           （注意：disabled 之后仍杀到了一个进程，见上一行）\n"),
+                Err(error) => timeline.push_str(&format!(
+                    "           disabled 之后没有可杀进程：{error}（这正是期望）\n"
+                )),
+            }
+            break;
         }
     }
 
@@ -526,7 +638,7 @@ async fn five_kills(world: &mut World) -> (String, String, bool) {
             if state != "disabled" {
                 came_back = true;
                 timeline.push_str(&format!(
-                    "+{:.0} ms: state 从 disabled 变回 {state}（自动退避重启走了 Command::Enable，                     而 Enable 会清空熔断计数）\n",
+                    "+{:.0} ms: state 从 disabled 变回 {state}（自动退避重启走了 Command::Enable，而 Enable 会清空熔断计数）\n",
                     started.ms()
                 ));
                 break;
@@ -546,9 +658,13 @@ async fn five_kills(world: &mut World) -> (String, String, bool) {
         .status("catalog")
         .await
         .map_or("?".to_string(), |status| status.state.as_str().to_string());
-    let ok = killed == 5 && reached_disabled && !came_back;
+    // The judgement is "the breaker tripped and sticks", not "five kills happened":
+    // `04 §7` point 4 is about the *state*, and the count is only how the breaker is
+    // reached. `killed >= FAILURE_LIMIT` documents that the breaker had enough
+    // failures; `reached_disabled && !came_back` is the condition itself.
+    let ok = killed >= 5 && reached_disabled && !came_back;
     let verdict_note = if killed < 5 {
-        "没能连续 kill 5 次".to_string()
+        format!("只累积了 {killed} 次失败，没到 04 §1 的 5 次阈值")
     } else if !reached_disabled {
         "5 次 kill 后从未进入 disabled".to_string()
     } else if came_back {

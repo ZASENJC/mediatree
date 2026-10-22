@@ -127,6 +127,8 @@ dependencies = [
  "mt-store",
  "sdk",
  "serde_json",
+ "storage-api",
+ "tokio",
  "tracing",
 ]
 
@@ -1038,6 +1040,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "flate2",
+ "mt-auth",
  "mt-store",
  "rusqlite",
  "serde",

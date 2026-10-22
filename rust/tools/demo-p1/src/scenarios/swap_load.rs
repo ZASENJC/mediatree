@@ -14,6 +14,20 @@
 //! quotable. The 100 rps target is verified from the sample count and the window, not
 //! assumed.
 //!
+//! # The v1 correction on 2.0a / 2.0b
+//!
+//! v1 asked the engine to accept the **shipped 13-route** catalog manifest and wrote
+//! "refused" as the pass condition for 2.0b — i.e. it asserted that the defect existed.
+//! E1a/E1b then delivered the 16 write routes and `modules/catalog/module.json`
+//! (`cargo xtask check-routes`: 29/29), so with the delivered manifest the engine must
+//! **accept** it, and a refusal is now the failure.
+//!
+//! What replaces the old "is the check strict?" assertion is a strictness probe that
+//! cannot go stale: the demo takes the real 29-route manifest, removes one row, and
+//! requires the engine to refuse **that**. A validator that accepted everything would
+//! fail it; a validator that rejected the complete manifest would fail 2.0a. 2.0a and
+//! 2.0b therefore fail in opposite directions, which is what makes the pair meaningful.
+//!
 //! # Why the swap happens in the middle of the load and not before it
 //!
 //! `04 §4` says a request already forwarding keeps its old `ArcSwap` snapshot. A swap
@@ -52,15 +66,17 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
     let mut scenario = Scenario {
         id: 2,
         name: "负载下热替换 catalog".to_string(),
-        requirement: "08 §4.2：100 rps 的列表请求负载下替换 catalog，失败请求数为 0，p99 延迟增幅不超过 50%"
-            .to_string(),
+        requirement:
+            "08 §4.2：100 rps 的列表请求负载下替换 catalog，失败请求数为 0，p99 延迟增幅不超过 50%"
+                .to_string(),
         assertions: Vec::new(),
         notes: Vec::new(),
         started: util::utc_stamp_iso(),
         elapsed_ms: 0,
     };
     let root = run.work_path("scenario2");
-    util::ensure_dir(&root).map_err(|error| format!("cannot create {}: {error}", root.display()))?;
+    util::ensure_dir(&root)
+        .map_err(|error| format!("cannot create {}: {error}", root.display()))?;
     let dirs = Dirs::create(&root, repo.to_path_buf())?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
@@ -69,8 +85,13 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         .map_err(|error| format!("cannot build the scenario runtime: {error}"))?;
 
     let outcome = runtime.block_on(async {
-        let mut world = World::start(dirs, 0).await.map_err(|error| error.to_string())?;
-        let generation = world.start_catalog().await.map_err(|error| error.to_string())?;
+        let mut world = World::start(dirs, 0)
+            .await
+            .map_err(|error| error.to_string())?;
+        let generation = world
+            .start_catalog()
+            .await
+            .map_err(|error| error.to_string())?;
         // A browser logs in once and sends `Bearer` from then on; so does the load
         // generator, for the reason spelled out on `World::session_token`.
         let token = world.login().await.map_err(|error| error.to_string())?;
@@ -87,22 +108,23 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         // bound meaningless in either direction.
         let baseline = drive_load(&world, &token, WINDOW_MS).await;
 
-        // The real run: load + one swap 40 % of the way in.
-        // 2.4's subject: the manifest the **shipped** `mod-catalog` would have (13
-        // read routes, `modules/catalog/src/routes.rs`) against C8's step-2 route
-        // check, which compares both directions against `contracts/routes.yaml` (29
-        // catalog rows). This is where the real swap stops, so it is measured
-        // separately and reported.
-        let shipped = shipped_manifest_refusal(&mut world, generation).await;
+        // The real run: load + one swap 40 % of the way through.
+        //
+        // 2.0a's subject is the **delivered** `module.json` (`E1b`: 29/29 routes,
+        // `cargo xtask check-routes` green). The engine must accept it; a refusal here
+        // is the failure. 2.0b then proves the check is still strict by handing the
+        // engine the same manifest with one row removed.
+        let delivered = delivered_manifest_verdict(&mut world, generation).await;
+        let strict = route_check_strictness(&mut world, generation).await;
         let loaded = drive_load_with_swap(&mut world, generation, &token).await;
         let history = world.generations("catalog").unwrap_or_default();
         let swaps = world.hot_swaps().unwrap_or_default();
         let modules = world.modules_json().await.unwrap_or_default();
         let _ = world.shutdown().await;
-        Ok::<_, String>((baseline, loaded, shipped, history, swaps, modules))
+        Ok::<_, String>((baseline, loaded, delivered, strict, history, swaps, modules))
     });
 
-    let (baseline, loaded, shipped, history, swaps, modules) = match outcome {
+    let (baseline, loaded, delivered, strict, history, swaps, modules) = match outcome {
         Ok(value) => value,
         Err(error) => {
             scenario.record(Assertion {
@@ -137,9 +159,7 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
             Verdict::Fail
         },
         detail: Some(Detail::new(
-            format!(
-                "{LOAD_PATH} × {WINDOW_MS} ms，16 个并发虚拟用户\n{baseline_summary}"
-            ),
+            format!("{LOAD_PATH} × {WINDOW_MS} ms，16 个并发虚拟用户\n{baseline_summary}"),
             loaded_summary.clone(),
         )),
         owner: None,
@@ -150,17 +170,22 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         claim: "替换期间失败请求数为 0（08 §4.2 的硬条件）".to_string(),
         expected: "failed = 0；每个响应都是 HTTP 200".to_string(),
         observed: format!(
-            "attempted={} ok={} failed={}{}",
+            "attempted={} ok={} failed={} · 替换：{}{}",
             loaded.attempted,
             loaded.ok,
             loaded.failed,
+            loaded.swap_summary(),
             if loaded.failures.is_empty() {
                 String::new()
             } else {
                 format!(" · {}", loaded.failures.join(" / "))
             }
         ),
-        verdict: if loaded.failed == 0 { Verdict::Pass } else { Verdict::Fail },
+        verdict: if loaded.failed == 0 {
+            Verdict::Pass
+        } else {
+            Verdict::Fail
+        },
         detail: Some(Detail::new(
             format!("{LOAD_PATH} × {WINDOW_MS} ms，中途一次 Engine::swap"),
             format!(
@@ -169,7 +194,13 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
                 if loaded.failures.is_empty() {
                     "（无）".to_string()
                 } else {
-                    loaded.failures.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+                    loaded
+                        .failures
+                        .iter()
+                        .take(20)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join("\n")
                 }
             ),
         )),
@@ -219,74 +250,129 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         owner: None,
     });
 
-    // 2.0 — the blocker, measured before the mechanism is demonstrated.
+    // ---- 2.0a: the **delivered** manifest must be accepted ---------------------
+    //
+    // "Delivered" means `catalog::manifest::catalog_manifest()` — the document
+    // `rust/modules/catalog/module.json` is byte-identical to (the crate has a test
+    // for that) and the one `cargo xtask check-routes` compares with
+    // `contracts/routes.yaml` (29/29 after E1b).
     scenario.record(Assertion {
         id: "2.0a".to_string(),
-        claim: "在出厂代码下，catalog 的热替换可以被激活".to_string(),
-        expected: "Engine::swap 接受出厂的 mod-catalog 清单（13 条读路由）并激活 gen N+1".to_string(),
-        observed: if shipped.refused {
-            format!(
-                "被拒绝：{}（`modules/catalog/src/routes.rs` 只声明读路由，写路由未随 E1a 交付）",
-                shipped.reason
-            )
+        claim: "出厂 mod-catalog 的清单能被热替换引擎接受（29/29 条契约路由）".to_string(),
+        expected: "Engine::swap 不因第 2 步的路由校验拒绝它；激活 gen N+1".to_string(),
+        observed: if delivered.refused {
+            format!("被拒绝：{}（{}）", delivered.reason, delivered.counts)
         } else {
-            format!("激活成功（{}）", shipped.counts)
+            format!("接受并激活（{}）", delivered.counts)
         },
-        verdict: if shipped.refused { Verdict::Fail } else { Verdict::Pass },
+        verdict: if delivered.refused {
+            Verdict::Fail
+        } else {
+            Verdict::Pass
+        },
         detail: Some(Detail::new(
             format!(
-                "把 `catalog::manifest::catalog_manifest()`（{}）打成签名包，交给 Engine::swap",
-                shipped.counts
+                "把 `catalog::manifest::catalog_manifest()`（{}）打成签名包，交给 Engine::swap；\
+                 该文档与 rust/modules/catalog/module.json 逐字节相同（manifest_file 测试）",
+                delivered.counts
             ),
-            shipped.reason.clone(),
+            format!(
+                "refused={}\n原因：{}\n== hot_swaps ==\n{swaps}",
+                delivered.refused, delivered.reason
+            ),
         )),
-        owner: Some("E1a（16 条写路由未交付）+ E1b（module.json）".to_string()),
+        owner: if delivered.refused {
+            Some("E1b（catalog 清单与契约不一致）".to_string())
+        } else {
+            None
+        },
     });
+
+    // ---- 2.0b: and the check is still strict -----------------------------------
+    //
+    // v1's 2.0b asserted that the engine refused the *shipped* manifest, i.e. it wrote
+    // the defect into the pass condition; once E1b delivered the routes it could only
+    // go red. This probe does not depend on which defect exists today: it takes the
+    // **real** manifest, drops one row, and requires a refusal that names the missing
+    // route. A validator that accepted anything would pass 2.0a and fail this; a
+    // validator that rejected everything would fail 2.0a.
     scenario.record(Assertion {
         id: "2.0b".to_string(),
-        claim: "热替换引擎的校验按契约缺一不可（这是 2.0a 的原因，不是缺陷）".to_string(),
-        expected: "缺失的契约路由数 > 0，且被拒绝时给出中文原因".to_string(),
+        claim: "热替换引擎的路由校验按契约缺一不可（少一条就被拒绝）".to_string(),
+        expected: "把真实清单删掉一条路由后，Engine::swap 拒绝激活，中文原因指出那一条".to_string(),
         observed: format!(
-            "{} · 缺失 {} 条 · 原因含「路由与契约不一致」={}",
-            shipped.counts,
-            shipped.missing,
-            shipped.reason.contains("路由与契约不一致")
+            "{}；{}；原因含缺失路由 id={}",
+            strict.counts,
+            if strict.refused {
+                format!("被拒绝：{}", util::truncate(&strict.reason, 240))
+            } else {
+                "未被拒绝（校验放水）".to_string()
+            },
+            strict.names_row
         ),
-        verdict: if shipped.missing > 0 && shipped.reason.contains("路由与契约不一致") {
+        verdict: if strict.refused && strict.names_row {
             Verdict::Pass
         } else {
             Verdict::Fail
         },
         detail: Some(Detail::new(
-            "contracts::routes::by_owner(\"catalog\").len() vs catalog 清单的 routes.len()".to_string(),
-            format!("{}\n原因全文：{}", shipped.counts, shipped.reason),
+            format!(
+                "catalog_manifest() 去掉 1 条路由（{}）后打成签名包，交给 Engine::swap",
+                strict.removed
+            ),
+            format!(
+                "{} · refused={} · 缺失行出现在原因里={}\n原因全文：{}\n\
+                 （对照：完整清单 refused={}）",
+                strict.counts, strict.refused, strict.names_row, strict.reason, delivered.refused
+            ),
         )),
-        owner: None,
+        owner: if strict.refused && strict.names_row {
+            None
+        } else {
+            Some("C8（第 2 步的路由校验）".to_string())
+        },
     });
+    let activated_rows = swaps.matches("outcome=activated").count();
+    let swap_activated = matches!(&loaded.swap, Some(Ok(_)));
     scenario.record(Assertion {
         id: "2.4".to_string(),
         claim: "替换确实发生了：新代次接管，且 hot_swaps 记录了 activated".to_string(),
-        expected: "hot_swaps 有一行 outcome=activated，且引擎报告 gen N → gen N+1".to_string(),
+        expected: "本轮 Engine::swap 返回 Activated，且 hot_swaps 里 activated 行数 ≥ 1"
+            .to_string(),
         observed: format!(
-            "hot_swaps 行数={} · activated {} 行 · 第一行={}",
+            "本轮替换：{} · hot_swaps 行数={}，其中 activated {} 行",
+            loaded.swap_summary(),
             swaps.lines().count(),
-            swaps.matches("outcome=activated").count(),
-            swaps.lines().next().unwrap_or("(none)")
+            activated_rows
         ),
-        // `generations` alone cannot carry this assertion: after the engine takes the
-        // live handle, `Supervisor::start` is not what launches gen N+1, so no
-        // `record_generation_started` row is written for it. `hot_swaps` is the engine's
-        // own record of the activation and is the honest subject.
-        verdict: if swaps.contains("outcome=activated") {
+        // Two independent witnesses, and both are required:
+        //
+        // * `loaded.swap` is the value `Engine::swap` returned *during the load*, so a
+        //   store-only check cannot pass if nothing was swapped;
+        // * `hot_swaps` is the persisted row, so a return value nobody recorded cannot
+        //   pass either.
+        //
+        // `generations` alone cannot carry this: after the engine takes the live
+        // handle, `Supervisor::start` is not what launches gen N+1, so
+        // `record_generation_started` never sees it.
+        verdict: if swap_activated && activated_rows >= 1 {
             Verdict::Pass
         } else {
             Verdict::Fail
         },
         detail: Some(Detail::new(
-            "runtime.db: SELECT * FROM generations / hot_swaps".to_string(),
-            format!("== generations ==\n{history}\n== hot_swaps ==\n{swaps}"),
+            "runtime.db: SELECT * FROM generations / hot_swaps；本轮 Engine::swap 的返回值"
+                .to_string(),
+            format!(
+                "== 本轮 swap ==\n{}\n== generations ==\n{history}\n== hot_swaps ==\n{swaps}",
+                loaded.swap_summary()
+            ),
         )),
-        owner: Some("C8".to_string()),
+        owner: if swap_activated && activated_rows >= 1 {
+            None
+        } else {
+            Some("C8".to_string())
+        },
     });
 
     scenario.note(format!(
@@ -306,7 +392,9 @@ fn record(
     result: &std::sync::Arc<std::sync::Mutex<LoadResult>>,
     outcome: Result<crate::httpc::Response, crate::httpc::HttpError>,
 ) {
-    let mut guard = result.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = result
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     guard.attempted += 1;
     match outcome {
         Ok(response) if response.status == 200 => {
@@ -346,6 +434,14 @@ pub struct LoadResult {
     pub failures: Vec<String>,
     /// Round trips of the successful requests.
     pub latency: Samples,
+    /// The swap this run performed, when it performed one.
+    ///
+    /// **Separate from `failures` on purpose.** `08 §4.2`'s "失败请求数为 0" is about
+    /// *requests*; a swap that did not activate is a different assertion (2.4). v1
+    /// pushed the swap's error into `failures` without incrementing `failed`, so 2.2
+    /// read `failed=0` while printing "swap 失败" in the same line — a report that
+    /// contradicts itself.
+    pub swap: Option<Result<super::SwapReport, String>>,
 }
 
 impl LoadResult {
@@ -360,6 +456,15 @@ impl LoadResult {
             self.latency.p99(),
             self.latency.max()
         )
+    }
+
+    /// The swap outcome, rendered for evidence.
+    fn swap_summary(&self) -> String {
+        match &self.swap {
+            None => "（本轮没有替换）".to_string(),
+            Some(Ok(report)) => format!("activated gen {} → gen {}", report.from, report.to),
+            Some(Err(error)) => format!("失败：{error}"),
+        }
     }
 }
 
@@ -385,10 +490,7 @@ pub async fn drive_load(world: &World, token: &str, window_ms: u64) -> LoadResul
                 let request = crate::httpc::Request::get(LOAD_PATH)
                     .bearer(&token)
                     .timeout(Duration::from_secs(30));
-                record(
-                    &result,
-                    crate::httpc::send(&target, &request).await,
-                );
+                record(&result, crate::httpc::send(&target, &request).await);
                 // 16 users × 160 ms = 100 rps, on an absolute deadline so slow
                 // requests do not accumulate drift.
                 next += Duration::from_millis(TICK_MS);
@@ -412,11 +514,7 @@ pub async fn drive_load(world: &World, token: &str, window_ms: u64) -> LoadResul
 }
 
 /// Drives `WINDOW_MS` of load and swaps catalog 40 % of the way in.
-pub async fn drive_load_with_swap(
-    world: &mut World,
-    generation: u64,
-    token: &str,
-) -> LoadResult {
+pub async fn drive_load_with_swap(world: &mut World, generation: u64, token: &str) -> LoadResult {
     drive_load_with_swap_at(world, generation, token, (WINDOW_MS as f64 * 0.4) as u64).await
 }
 
@@ -475,63 +573,186 @@ pub async fn drive_load_with_swap_at(
         let _ = worker.await;
     }
     let mut guard = result.lock().unwrap_or_else(|p| p.into_inner());
-    if let Err(error) = swap {
-        guard
-            .failures
-            .push(format!("swap 失败（不是请求失败，但阻止了 2.4）: {error}"));
-    }
+    guard.swap = Some(swap);
     guard.clone()
 }
 
-/// What happened when the engine was handed the manifest a **shipped** `mod-catalog`
-/// would have today.
+/// What the strictness probe did: drop one real route, offer the package, expect a
+/// refusal that names it.
 #[derive(Debug, Clone)]
-pub struct ShippedRefusal {
-    /// Whether the engine refused it.
+pub struct Strictness {
+    /// Whether the engine refused.
     pub refused: bool,
     /// The Chinese reason, verbatim.
     pub reason: String,
-    /// How many contract routes the module's manifest is missing.
-    pub missing: usize,
-    /// The route count in the contract vs the shipped manifest.
+    /// Whether the reason names the row that was removed.
+    pub names_row: bool,
+    /// The row that was removed, `"<method> <path> <id>"`.
+    pub removed: String,
+    /// Route counts, contract vs offered manifest.
     pub counts: String,
 }
 
-/// Runs `Engine::swap` with the shipped 13-route catalog manifest.
+/// Removes one route from the **delivered** catalog manifest and asks the engine to
+/// activate it.
 ///
-/// Nothing is faked: the package is built and signed by the demo's own key, staged by
-/// C8's `stage_package`, and handed to C8's `Engine::swap` with the live generation. The
-/// only difference from a successful swap is the manifest's route list, which is
-/// exactly the input the check is about.
-pub async fn shipped_manifest_refusal(world: &mut World, generation: u64) -> ShippedRefusal {
-    let manifest = crate::fixtures::catalog_read_manifest();
+/// The removed row is chosen from the middle of the list (`routes.len() / 2`) rather
+/// than the first or last: a validator that compared only the endpoints of a sorted
+/// list would pass with either of those, and there is no reason to make the probe
+/// cheap to pass.
+///
+/// # What this measures that 2.0a cannot
+///
+/// 2.0a is "the complete manifest is accepted". If the engine's route check were
+/// deleted, 2.0a would still pass. This is the other half: a manifest with one missing
+/// row must be refused, and the refusal must name the row (`04 §2` row 1: 更新状态显示
+/// 失败原因). Together they pin the check from both sides.
+pub async fn route_check_strictness(world: &mut World, _generation: u64) -> Strictness {
+    let mut manifest = crate::fixtures::catalog_read_manifest();
     let contract_rows = contracts::routes::by_owner("catalog").len();
-    let shipped_rows = manifest.routes.len();
-    let counts = format!("契约 {contract_rows} 条 / 出厂清单 {shipped_rows} 条");
-    let package = match super::package_for(world, &manifest, "shipped-manifest") {
+    if manifest.routes.is_empty() {
+        return Strictness {
+            refused: false,
+            reason: "出厂清单没有路由，无法做缺一不可的探针".to_string(),
+            names_row: false,
+            removed: "<none>".to_string(),
+            counts: format!("契约 {contract_rows} 条 / 出厂清单 0 条"),
+        };
+    }
+    let index = manifest.routes.len() / 2;
+    let removed_route = manifest.routes.remove(index);
+    let removed = format!(
+        "{} {} {}",
+        removed_route.method, removed_route.path, removed_route.id
+    );
+    let offered = manifest.routes.len();
+    let counts = format!("契约 {contract_rows} 条 / 提供的清单 {offered} 条（删掉 1 条）");
+    manifest.version = "0.0.missing-route".to_string();
+
+    let package = match super::package_for(world, &manifest, "missing-route") {
         Ok(package) => package,
         Err(error) => {
-            return ShippedRefusal {
+            return Strictness {
                 refused: false,
-                reason: format!("构建出厂清单包失败：{error}"),
-                missing: contract_rows.saturating_sub(shipped_rows),
+                reason: format!("构建缺一条路由的包失败：{error}"),
+                names_row: false,
+                removed,
                 counts,
             }
         }
     };
     if let Err(error) = world.take_catalog().await {
-        return ShippedRefusal {
+        return Strictness {
             refused: false,
             reason: format!("无法移交句柄：{error}"),
-            missing: contract_rows.saturating_sub(shipped_rows),
+            names_row: false,
+            removed,
             counts,
         };
     }
     let Some(current) = world.live_catalog.take() else {
-        return ShippedRefusal {
+        return Strictness {
             refused: false,
             reason: "live_catalog 为空".to_string(),
-            missing: contract_rows.saturating_sub(shipped_rows),
+            names_row: false,
+            removed,
+            counts,
+        };
+    };
+    let current_generation = current.generation;
+    let policy = host::hotswap::Policy::trusting(
+        world
+            .key
+            .trusted()
+            .unwrap_or_else(|_| host::hotswap::TrustedKeys::empty()),
+    );
+    let switcher = super::GatewaySwitcher {
+        gateway: std::sync::Arc::clone(&world.gateway),
+    };
+    // The live generation, not the caller's number: the previous probe may already
+    // have installed gen N+1, and a stale "from" would make the evidence claim a
+    // transition that did not happen.
+    let from = current_generation;
+    let outcome = world
+        .engine
+        .swap(&package.stage, Some(current), &policy, &switcher)
+        .await;
+    let refused = matches!(outcome, host::hotswap::Outcome::Refused { .. });
+    let reason = outcome.reason().unwrap_or_default().to_string();
+    let recorded = outcome.record();
+    let _ = world.record_swap(
+        "catalog",
+        Some(from),
+        from + 1,
+        &manifest.version,
+        &package.sha,
+        recorded,
+        Some(&reason),
+    );
+    super::keep_live_generation(world, outcome);
+    // The reason must name the row that went missing. `check_routes` reports
+    // `契约中的路由 GET /api/… <id> 没有出现在清单里`, so the row's path is the
+    // cheapest stable needle.
+    let names_row = reason.contains(&removed_route.path);
+    Strictness {
+        refused,
+        reason,
+        names_row,
+        removed,
+        counts,
+    }
+}
+
+/// What happened when the engine was handed the manifest `modules/catalog` **ships
+/// today** (`catalog::manifest::catalog_manifest()`, 29 routes since `E1b`).
+///
+/// The type is named "verdict" rather than "refusal" because since `E1b` the expected
+/// answer is an *activation*: 2.0a asserts that the delivered manifest is accepted, and
+/// a `Refused` outcome there is the failure. The refusal path is still handled, because
+/// a gate that cannot report a refusal cannot be believed when it reports an activation.
+#[derive(Debug, Clone)]
+pub struct DeliveredVerdict {
+    /// Whether the engine refused it.
+    pub refused: bool,
+    /// The Chinese reason, verbatim.
+    pub reason: String,
+    /// The route count in the contract vs the delivered manifest.
+    pub counts: String,
+}
+
+/// Runs `Engine::swap` with the **delivered** catalog manifest and reports what the
+/// engine did with it.
+///
+/// Nothing is faked: the package is built and signed by the demo's own key, staged by
+/// C8's `stage_package`, and handed to C8's `Engine::swap` with the live generation. The
+/// only difference from a successful swap is the manifest's route list, which is
+/// exactly the input the check is about.
+pub async fn delivered_manifest_verdict(world: &mut World, generation: u64) -> DeliveredVerdict {
+    let manifest = crate::fixtures::catalog_read_manifest();
+    let contract_rows = contracts::routes::by_owner("catalog").len();
+    let delivered_rows = manifest.routes.len();
+    let counts = format!("契约 {contract_rows} 条 / 出厂清单 {delivered_rows} 条");
+    let package = match super::package_for(world, &manifest, "delivered-manifest") {
+        Ok(package) => package,
+        Err(error) => {
+            return DeliveredVerdict {
+                refused: false,
+                reason: format!("构建出厂清单包失败：{error}"),
+                counts,
+            }
+        }
+    };
+    if let Err(error) = world.take_catalog().await {
+        return DeliveredVerdict {
+            refused: false,
+            reason: format!("无法移交句柄：{error}"),
+            counts,
+        };
+    }
+    let Some(current) = world.live_catalog.take() else {
+        return DeliveredVerdict {
+            refused: false,
+            reason: "live_catalog 为空".to_string(),
             counts,
         };
     };
@@ -544,7 +765,7 @@ pub async fn shipped_manifest_refusal(world: &mut World, generation: u64) -> Shi
     let switcher = super::GatewaySwitcher {
         gateway: std::sync::Arc::clone(&world.gateway),
     };
-    let mut outcome = world
+    let outcome = world
         .engine
         .swap(&package.stage, Some(current), &policy, &switcher)
         .await;
@@ -559,16 +780,19 @@ pub async fn shipped_manifest_refusal(world: &mut World, generation: u64) -> Shi
         outcome.record(),
         Some(&reason),
     );
-    // A refusal hands the untouched generation back; keep owning it so the following
-    // load run still has a catalog to talk to.
-    if let Some(previous) = outcome.previous() {
-        world.live_catalog = Some(previous);
-        world.publish_catalog(generation);
-    }
-    ShippedRefusal {
+    // **Both** paths hand a live generation back, and both must be kept.
+    //
+    // * a refusal returns the untouched generation, so the following load run still
+    //   has a catalog to talk to;
+    // * an activation returns the *new* generation, and `CurrentGeneration` owns a
+    //   `ModuleProcess` whose `Drop` kills the process group — so a caller that
+    //   dropped it would terminate the very module it just started. (`swap_once` in
+    //   `mod.rs` gets this right; an earlier version of this probe did not, and the
+    //   consequence was "take_process returned None" for every later probe.)
+    super::keep_live_generation(world, outcome);
+    DeliveredVerdict {
         refused,
         reason,
-        missing: contract_rows.saturating_sub(shipped_rows),
         counts,
     }
 }

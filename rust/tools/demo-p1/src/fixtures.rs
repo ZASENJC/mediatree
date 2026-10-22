@@ -15,9 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use contracts::manifest::{
-    ModuleManifest,
-};
+use contracts::manifest::ModuleManifest;
 
 use crate::util;
 
@@ -222,7 +220,12 @@ pub fn prepare_media(dirs: &Dirs) -> Result<(), String> {
     let connection = rusqlite::Connection::open(dirs.db_path())
         .map_err(|error| format!("cannot open {}: {error}", dirs.db_path().display()))?;
     let mut total = 0_i64;
-    for table in ["movies", "library_settings", "library_passwords", "folder_special_settings"] {
+    for table in [
+        "movies",
+        "library_settings",
+        "library_passwords",
+        "folder_special_settings",
+    ] {
         total += connection
             .execute(
                 &format!("UPDATE {table} SET media_root = ?1 WHERE media_root <> ?1"),
@@ -294,7 +297,8 @@ pub fn write_config(data_dir: &Path, user: &str, password_hash: &str) -> Result<
     });
     let text = serde_json::to_string_pretty(&document)
         .map_err(|error| format!("cannot serialise config.json: {error}"))?;
-    util::write_file(&path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    util::write_file(&path, text)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     Ok(path)
 }
 
@@ -318,17 +322,31 @@ pub fn write_probe_media(dir: &Path, size_mb: usize) -> Result<(PathBuf, String)
         state ^= state << 5;
         bytes.push((state & 0xff) as u8);
     }
-    util::write_file(&path, &bytes).map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    util::write_file(&path, &bytes)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     Ok((path, util::sha256_hex(&bytes)))
 }
 
-/// The catalog manifest E1a ships in memory (`13` of the contract's `29` rows).
+/// The catalog manifest the delivered module ships: `catalog::catalog_manifest()`.
+///
+/// # Why this is the crate's own document and no longer a demo-built one
+///
+/// `_gates/P1.md` v1 measured `manifest_for("catalog", …)` — a hand-built document
+/// with the 16 write routes and only `catalog.read@1` — because `E1a` had delivered 13
+/// read routes and `E1b`'s `module.json` did not exist yet. Both landed
+/// (`97c62e7`, 29/29 in `cargo xtask check-routes`), so the honest manifest is the one
+/// `modules/catalog` generates from its own `ROUTES`, and the on-disk
+/// `rust/modules/catalog/module.json` is byte-identical to it (the crate's
+/// `tests/manifest_file.rs` asserts that).
+///
+/// This is not cosmetic. The engine compares a swap candidate's `provides` with the
+/// running generation's, so a demo-built document that offered only
+/// `catalog.read@1` was refused with "catalog 的新代次不再提供 catalog.read@1,
+/// catalog.write@1 中的全部能力" the moment the *real* manifest was the running one —
+/// a refusal produced entirely by the fixture, not by the product.
 #[must_use]
 pub fn catalog_manifest() -> ModuleManifest {
-    // `03 §2` requires `name@major`, and `Capability::parse` enforces the shape; a bare
-    // `movies` is refused. `catalog.read@1` is the name `modules/catalog`'s own manifest
-    // uses.
-    manifest_for("catalog", "mod-catalog", &["catalog.read@1"])
+    crate::fixtures::catalog_read_manifest()
 }
 
 /// A manifest for `module`, carrying **every** route `contracts/routes.yaml` assigns
@@ -422,14 +440,13 @@ pub fn manifest_for(module: &str, entry: &str, capabilities: &[&str]) -> ModuleM
     })
 }
 
-/// The manifest a **shipped** `mod-catalog` would have today: only the 13 read routes
-/// `modules/catalog/src/routes.rs` actually declares.
+/// `modules/catalog`'s own manifest (`29` routes since `E1b`).
 ///
-/// Used by scenario 2 to show the engine refusing it.
+/// Kept as a separate name because scenario 2 has two subjects and the *name* should
+/// say which one it is holding: `catalog_read_manifest()` is "what the module
+/// actually ships", and it is no longer a 13-route subset.
 #[must_use]
 pub fn catalog_read_manifest() -> ModuleManifest {
-    // `catalog::manifest::catalog_manifest()` is the crate's own document, built from
-    // `READ_ROUTES` — the honest "what ships today".
     catalog::manifest::catalog_manifest()
 }
 
@@ -505,7 +522,8 @@ impl ReleaseKey {
     #[must_use]
     pub fn sign(&self, canonical: &str) -> String {
         use base64::Engine as _;
-        base64::engine::general_purpose::STANDARD.encode(self.keypair.sign(canonical.as_bytes()).as_ref())
+        base64::engine::general_purpose::STANDARD
+            .encode(self.keypair.sign(canonical.as_bytes()).as_ref())
     }
 }
 
@@ -668,9 +686,7 @@ fn build(
 
     // 2. The tar.
     let module_dir = manifest.id.clone();
-    let path = dirs
-        .packages
-        .join(format!("{}-{label}.tar", manifest.id));
+    let path = dirs.packages.join(format!("{}-{label}.tar", manifest.id));
     let file = std::fs::File::create(&path)
         .map_err(|error| format!("cannot create {}: {error}", path.display()))?;
     let mut builder = tar::Builder::new(file);

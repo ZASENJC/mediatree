@@ -25,8 +25,13 @@
 //!    launcher. `rust/tools/demo-p1/src/children.rs` carries the shells.
 //! 3. **Nothing pushes module state into the gateway's route table.** `lanes/C/C5.md`
 //!    §8 says "模块就绪状态通过 `Gateway::set_routes` 推送" and no card implements the
-//!    push. [`World::spawn_state_bridge`] is that push, written in the demo so the
-//!    503 assertion is measurable; it is reported as a C4/C5 integration gap.
+//!    push. [`World::publish_catalog`] / [`World::set_module_unavailable`] are that
+//!    push, written in the demo so the 503 assertion is measurable; it is reported as
+//!    a C4/C5 integration gap. Note what the *product* gateway binary does do: it
+//!    registers the **host** endpoint at generation 1 (`services/gateway/src/main.rs`
+//!    lines 120-126), because the host is `restart-only` and never swaps. [`World`]
+//!    now performs the same registration, so a 503 for `/api/version` would be a real
+//!    defect rather than an artefact of an empty route table.
 //! 4. **`Supervisor::take_process` returns `ModuleProcess`, which does not implement
 //!    `hotswap::process::ChildProcess`.** The handoff C8 asked for therefore cannot
 //!    be consumed by C8's engine without a bridge. [`PidChild`] is that bridge
@@ -85,6 +90,18 @@ pub struct World {
     /// the same box. The measured difference is recorded in the P1 report as an
     /// observation about `mt-auth`.
     pub session_token: Option<String>,
+    /// `MT_RUN_ROOT/host/internal.sock` — where the **real** `host::http` router is
+    /// served, so `/api/version` and `/api/config` answer through the gateway.
+    ///
+    /// `02 §1` gives the host three rows (`GET/POST /api/config`, `GET /api/version`)
+    /// and `03 §3.2` says the gateway forwards them to this socket. The orchestrator
+    /// used to leave the endpoint unregistered (`RoutingTable::empty()`), which made
+    /// `/api/version` answer 503 `module:"host"` — an artefact of the demo, reported by
+    /// P1 v1 as a product defect. See [`World::start_host`].
+    pub host_socket: PathBuf,
+    /// The host router's state, kept alive for the run so its `Arc`s are not dropped
+    /// while the listener still serves.
+    pub host_state: Option<Arc<host::http::AppState>>,
     /// The gateway's TCP port (`0` means "the kernel picked one", resolved on start).
     pub gateway_port: u16,
     /// The catalog generation currently published to the gateway.
@@ -179,7 +196,10 @@ impl World {
                     "MT_STORAGED_SOCKET".to_string(),
                     paths.storaged_socket.display().to_string(),
                 ),
-                ("MT_DB_PATH".to_string(), dirs.db_path().display().to_string()),
+                (
+                    "MT_DB_PATH".to_string(),
+                    dirs.db_path().display().to_string(),
+                ),
                 (
                     "MT_RUNTIME_DB_PATH".to_string(),
                     dirs.data.join("runtime.db").display().to_string(),
@@ -202,6 +222,8 @@ impl World {
                 gateway::AuthConfig::uninitialized(),
                 gateway::routing::RoutingTable::empty(),
             )),
+            host_socket: PathBuf::from(&paths.host_socket),
+            host_state: None,
             gateway_port: 0,
             session_token: None,
             catalog_generation: 0,
@@ -209,6 +231,7 @@ impl World {
             transcript: Vec::new(),
         };
         world.start_storaged().await?;
+        world.start_host().await?;
         world.start_gateway(gateway_port, password_hash).await?;
         Ok(world)
     }
@@ -231,12 +254,9 @@ impl World {
         );
         let socket_for_task = socket.clone();
         tokio::spawn(async move {
-            let result = storaged::http::serve_uds(
-                &socket_for_task,
-                state,
-                std::future::pending::<()>(),
-            )
-            .await;
+            let result =
+                storaged::http::serve_uds(&socket_for_task, state, std::future::pending::<()>())
+                    .await;
             eprintln!("demo-p1: storaged exited: {result:?}");
         });
         let up = util::wait_for(Duration::from_secs(20), || socket.exists()).await;
@@ -257,16 +277,106 @@ impl World {
         Ok(())
     }
 
+    /// Serves **`host::http::router`** on `/run/mediatree/host/internal.sock`.
+    ///
+    /// # Why the demo has to run the host's HTTP surface at all
+    ///
+    /// `02 §2.1` gives `mt-host` three public rows — `GET /api/config`,
+    /// `POST /api/config`, `GET /api/version` — and `contracts/routes.yaml` marks them
+    /// `owner: host`. `03 §3.2` says the gateway proxies those rows to the host's own
+    /// socket. In production the process serving that socket is `mt-host`
+    /// (`services/host/src/main.rs`: `router(state)` + `axum::serve`).
+    ///
+    /// `P1` v1's scenario 3 asserted `/api/version` = 200 through the gateway but
+    /// built the gateway with `RoutingTable::empty()` and never served this socket, so
+    /// the assertion measured a demo omission. Both halves are now what the product
+    /// does:
+    ///
+    /// * this function serves the shipped router (`host::http::router`, same state
+    ///   type, same `AppState::new`), and
+    /// * [`World::start_gateway`] registers the `host` endpoint at generation 1, which
+    ///   is `services/gateway/src/main.rs:120-126`.
+    ///
+    /// The state is built with the **same supervisor** the rest of the world uses, so
+    /// `/api/modules` through the gateway and `Supervisor::statuses()` cannot disagree.
+    ///
+    /// # Errors
+    ///
+    /// When `runtime.db` cannot be opened or the socket cannot be bound.
+    async fn start_host(&mut self) -> Result<(), WorldError> {
+        let config_file = host::config::ConfigFile::load(self.dirs.data.join("config.json"))
+            .map_err(|error| {
+                WorldError(format!("cannot load config.json for the host: {error}"))
+            })?;
+        let version = host::version::VersionState::new(
+            // `VERSION` is the repository's own file (ADR-009: modules carry the
+            // app-package version). Reading it keeps `/api/version` non-empty instead
+            // of the literal `unknown` a fabricated state would produce.
+            std::fs::read_to_string(self.dirs.repo.join("VERSION"))
+                .map(|text| text.trim().to_string())
+                .unwrap_or_else(|_| "0.0.0".to_string()),
+            std::fs::read_to_string(self.dirs.repo.join("VERSION"))
+                .map(|text| text.trim().to_string())
+                .unwrap_or_else(|_| "0.0.0".to_string()),
+            host::CurrentSource::Base,
+        );
+        // The same registry the supervisor's recorder writes into: a clone shares
+        // nothing, so `AppState` gets the `Arc` the recorder holds. That is what makes
+        // `GET /api/capabilities` and `Supervisor::statuses()` agree.
+        let registry = Arc::clone(&self.registry);
+        let registry_state = registry
+            .lock()
+            .map_err(|error| WorldError(format!("capability registry lock: {error}")))?
+            .clone();
+        let runtime = host::runtime_db::RuntimeDb::open(&self.dirs.data)
+            .map_err(|error| WorldError(format!("cannot open runtime.db for the host: {error}")))?;
+        let state = Arc::new(host::http::AppState::new(
+            config_file,
+            version,
+            registry_state,
+            runtime,
+            self.supervisor.clone(),
+            self.dirs.media.display().to_string(),
+            self.internal_token.clone(),
+            self.host_socket.clone(),
+        ));
+        if let Some(parent) = self.host_socket.parent() {
+            util::ensure_dir(parent).map_err(|error| {
+                WorldError(format!("cannot create {}: {error}", parent.display()))
+            })?;
+        }
+        let _ = std::fs::remove_file(&self.host_socket);
+        let listener = tokio::net::UnixListener::bind(&self.host_socket).map_err(|error| {
+            WorldError(format!(
+                "cannot bind the host socket {}: {error}",
+                self.host_socket.display()
+            ))
+        })?;
+        let router = host::http::router(Arc::clone(&state));
+        tokio::spawn(async move {
+            let served = axum::serve(listener, router)
+                .with_graceful_shutdown(std::future::pending::<()>())
+                .await;
+            eprintln!("demo-p1: host http exited: {served:?}");
+        });
+        self.host_state = Some(state);
+        self.transcript.push((
+            format!(
+                "host —— host::http::router + axum::serve({})",
+                self.host_socket.display()
+            ),
+            "AppState::new(config.json, VersionState, Registry, RuntimeDb, Supervisor, …)"
+                .to_string(),
+        ));
+        Ok(())
+    }
+
     /// Builds the gateway and serves it on a TCP port.
     ///
     /// A real TCP listener rather than `oneshot`, because every latency number in
     /// scenario 2 and every 503 deadline in scenario 3 has to include the connect and
     /// the proxy hop a browser would pay.
-    async fn start_gateway(
-        &mut self,
-        port: u16,
-        password_hash: String,
-    ) -> Result<(), WorldError> {
+    async fn start_gateway(&mut self, port: u16, password_hash: String) -> Result<(), WorldError> {
         let mut config =
             gateway::GatewayConfig::api_only(&self.dirs.data, self.internal_token.clone());
         config.dist_dir = self.dirs.dist.clone();
@@ -276,6 +386,18 @@ impl World {
             config,
             auth,
             gateway::routing::RoutingTable::empty(),
+        ));
+        // **The product's own registration, reproduced.** `services/gateway/src/main.rs`
+        // publishes `host` at generation 1 so `/api/version` and `/api/config` reach
+        // `mt-host`'s socket instead of answering 503 `module:"host"`. An earlier
+        // version of the demo built the gateway with `RoutingTable::empty()` and never
+        // did this, so assertion 3.2b measured the demo's omission and reported it as
+        // a product defect (P1 v1 §3 row 4). Doing it here makes 3.2b measure the
+        // gateway's degradation behaviour, which is what `02 §4` is about.
+        gateway.swap_module(gateway::routing::ModuleEndpoint::new(
+            "host",
+            1,
+            self.host_socket.display().to_string(),
         ));
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
             .await
@@ -374,7 +496,10 @@ impl World {
             .swap_module(gateway::routing::ModuleEndpoint::new(
                 "playback",
                 generation,
-                self.dirs.socket("playback", generation).display().to_string(),
+                self.dirs
+                    .socket("playback", generation)
+                    .display()
+                    .to_string(),
             ));
         Ok(generation)
     }
@@ -490,7 +615,11 @@ impl World {
         let request = Request::get(path)
             .header("X-MT-Internal-Token", self.internal_token.clone())
             .header("X-MT-Auth", "app");
-        httpc::send(&Target::unix(self.dirs.socket(module, generation)), &request).await
+        httpc::send(
+            &Target::unix(self.dirs.socket(module, generation)),
+            &request,
+        )
+        .await
     }
 
     /// The capabilities the running modules declared.
@@ -765,7 +894,10 @@ impl std::fmt::Debug for PidChild {
         formatter
             .debug_struct("PidChild")
             .field("module", &self.module)
-            .field("pid", &self.process.as_ref().and_then(|process| process.pid()))
+            .field(
+                "pid",
+                &self.process.as_ref().and_then(|process| process.pid()),
+            )
             .finish()
     }
 }
@@ -894,7 +1026,9 @@ pub fn resolve_movie_path(
         .map_err(|error| format!("movies row failed: {error}"))?
     {
         Some(row) => {
-            let path: String = row.get(0).map_err(|error| format!("path column: {error}"))?;
+            let path: String = row
+                .get(0)
+                .map_err(|error| format!("path column: {error}"))?;
             Ok(Some(path))
         }
         None => Ok(None),

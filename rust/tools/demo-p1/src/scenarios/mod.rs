@@ -175,7 +175,8 @@ fn requirement_of(id: u32) -> String {
     match id {
         1 => "07 §2 P1：host 启动网关、storaged、catalog、bangumi 插件、home 功能包".to_string(),
         2 => "07 §2 P1 + 08 §4.2：100 rps 下替换 catalog，失败请求数 0，p99 增幅 ≤ 50%".to_string(),
-        3 => "07 §2 P1 + 08 §4.1 + 04 §7：kill -9 后 1 s 内 503、降级、退避重启、5 次后 disabled".to_string(),
+        3 => "07 §2 P1 + 08 §4.1 + 04 §7：kill -9 后 1 s 内 503、降级、退避重启、5 次后 disabled"
+            .to_string(),
         4 => "07 §2 P1 + 04 §2：损坏包拒绝激活，旧代次继续服务，状态显示中文原因".to_string(),
         5 => "07 §2 P1：播放期间替换 catalog，播放不中断".to_string(),
         6 => "08 §5 / §5.1：≥5 次采样、中位数与 p95、指标 4 用频率配对".to_string(),
@@ -208,7 +209,8 @@ fn performance(run: &mut Run, repo: &std::path::Path) -> Result<Scenario, String
     };
     let rounds = if run.quick { 5 } else { 9 };
     let root = run.work_path("perf");
-    util::ensure_dir(&root).map_err(|error| format!("cannot create {}: {error}", root.display()))?;
+    util::ensure_dir(&root)
+        .map_err(|error| format!("cannot create {}: {error}", root.display()))?;
     let dirs = Dirs::create(&root, repo.to_path_buf())?;
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -218,8 +220,13 @@ fn performance(run: &mut Run, repo: &std::path::Path) -> Result<Scenario, String
         .map_err(|error| format!("cannot build the performance runtime: {error}"))?;
 
     let evidence = runtime.block_on(async {
-        let mut world = World::start(dirs, 0).await.map_err(|error| error.to_string())?;
-        let generation = world.start_catalog().await.map_err(|error| error.to_string())?;
+        let mut world = World::start(dirs, 0)
+            .await
+            .map_err(|error| error.to_string())?;
+        let generation = world
+            .start_catalog()
+            .await
+            .map_err(|error| error.to_string())?;
         // A session token, for the same reason as scenario 2: `mt-auth`'s Basic check
         // costs 1.23 s of PBKDF2 per request, which would swamp the 1 ms route this
         // scenario measures. With Bearer the number is the platform's, not the KDF's.
@@ -305,7 +312,11 @@ fn performance(run: &mut Run, repo: &std::path::Path) -> Result<Scenario, String
             "{rounds} 轮 × 15 次 = {} 次（每类）",
             idle.len().max(paired.len()).max(load.len())
         ),
-        verdict: if rounds >= 5 && !median_paired.is_nan() { Verdict::Pass } else { Verdict::Fail },
+        verdict: if rounds >= 5 && !median_paired.is_nan() {
+            Verdict::Pass
+        } else {
+            Verdict::Fail
+        },
         detail: Some(Detail::new("demo-p1 run --scenario 6", table.clone())),
         owner: None,
     });
@@ -411,7 +422,10 @@ async fn swap_and_sample(world: &mut World, _generation: u64, count: usize) -> s
         if index == 3 {
             // Mid-run replacement: the swap takes a few hundred milliseconds and the
             // samples either side of it are what the p99 is about.
-            if swap_once(world, &format!("0.0.{}", 10 + index)).await.is_ok() {
+            if swap_once(world, &format!("0.0.{}", 10 + index))
+                .await
+                .is_ok()
+            {
                 swaps_done += 1;
             }
         }
@@ -489,15 +503,53 @@ pub async fn swap_once(world: &mut World, version: &str) -> Result<SwapReport, S
             // Row 1: the previous generation was never touched, and it is handed back
             // so the call site can keep serving from it.
             if let Some(previous) = other.previous() {
-                world.gateway.swap_module(gateway::routing::ModuleEndpoint::new(
-                    "catalog",
-                    previous.generation,
-                    previous.socket.display().to_string(),
-                ));
+                world
+                    .gateway
+                    .swap_module(gateway::routing::ModuleEndpoint::new(
+                        "catalog",
+                        previous.generation,
+                        previous.socket.display().to_string(),
+                    ));
                 world.catalog_generation = previous.generation;
                 world.live_catalog = Some(previous);
             }
             Err(reason.unwrap_or_else(|| "swap did not activate".to_string()))
+        }
+    }
+}
+
+/// Keeps whatever generation an [`Outcome`](host::hotswap::Outcome) handed back,
+/// and publishes it to the gateway.
+///
+/// # Why every caller needs this, and what happens without it
+///
+/// [`host::hotswap::CurrentGeneration`] **owns** a `ModuleProcess`, and that type's
+/// `Drop` sends `SIGKILL` to the process group. So an `Outcome` that is not unpacked
+/// is not inert: dropping it terminates the generation it describes.
+///
+/// * an *activation* carries the new generation in `Activated.live`, which
+///   [`Outcome::previous`](host::hotswap::Outcome::previous) returns as `None` — a
+///   caller that only handled the refusal path silently killed the module it had just
+///   installed, and the next `Supervisor::take_process` answered `None`;
+/// * a *refusal* / *launch failure* / *rollback* carries the generation that keeps
+///   serving, which must be published back.
+///
+/// Both paths therefore store the handle on [`World::live_catalog`] (where a product
+/// host would keep it between swaps) and re-point the gateway at it. This is the
+/// mechanism behind scenario 2's and 3's "the module vanished after one successful
+/// swap" symptom, so it is one function rather than three copies.
+pub fn keep_live_generation(world: &mut World, outcome: host::hotswap::Outcome) {
+    match outcome {
+        host::hotswap::Outcome::Activated(activated) => {
+            let host::hotswap::Activated { live, .. } = *activated;
+            world.publish_catalog(live.generation);
+            world.live_catalog = Some(live);
+        }
+        mut other => {
+            if let Some(previous) = other.previous() {
+                world.publish_catalog(previous.generation);
+                world.live_catalog = Some(previous);
+            }
         }
     }
 }
@@ -590,11 +642,7 @@ fn build_catalog_package(
         .entry_path(manifest)
         .map_err(|error| format!("entry_path failed: {error:?}"))?;
     fixtures::make_executable(&entry)?;
-    Ok(StagedPackage {
-        stage,
-        path,
-        sha,
-    })
+    Ok(StagedPackage { stage, path, sha })
 }
 
 /// Builds a deliberately broken package for scenario 4.
@@ -638,21 +686,13 @@ pub fn broken_package(
         .entry_path(&manifest)
         .map_err(|error| format!("entry_path failed: {error:?}"))?;
     fixtures::make_executable(&entry)?;
-    Ok(StagedPackage {
-        stage,
-        path,
-        sha,
-    })
+    Ok(StagedPackage { stage, path, sha })
 }
 
 /// Issues one request and renders it for an evidence block.
 pub async fn probe(world: &World, path: &str) -> (u16, Duration, String) {
     match world.gateway_get(path).await {
-        Ok(response) => (
-            response.status,
-            response.elapsed,
-            response.summary(),
-        ),
+        Ok(response) => (response.status, response.elapsed, response.summary()),
         Err(error) => (0, Duration::ZERO, format!("{error}")),
     }
 }
@@ -660,11 +700,7 @@ pub async fn probe(world: &World, path: &str) -> (u16, Duration, String) {
 /// Issues one anonymous request (401 path).
 pub async fn probe_anonymous(world: &World, path: &str) -> (u16, Duration, String) {
     match world.gateway_get_anonymous(path).await {
-        Ok(response) => (
-            response.status,
-            response.elapsed,
-            response.summary(),
-        ),
+        Ok(response) => (response.status, response.elapsed, response.summary()),
         Err(error) => (0, Duration::ZERO, format!("{error}")),
     }
 }
@@ -676,4 +712,3 @@ pub fn unavailable_body(module: &str) -> String {
         "{{\"detail\":\"模块暂不可用\",\"code\":\"module_unavailable\",\"module\":\"{module}\"}}"
     )
 }
-

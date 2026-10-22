@@ -59,7 +59,9 @@
 
 #![forbid(unsafe_code)]
 
+mod artifacts;
 mod children;
+mod deployment;
 mod evidence;
 mod fixtures;
 mod httpc;
@@ -274,9 +276,14 @@ fn probe(args: &[String]) -> Result<ExitCode, String> {
         .build()
         .map_err(|error| format!("cannot build a runtime: {error}"))?;
     runtime.block_on(async {
-        let mut world = world::World::start(dirs, 0).await.map_err(|e| e.to_string())?;
+        let mut world = world::World::start(dirs, 0)
+            .await
+            .map_err(|e| e.to_string())?;
         let generation = world.start_catalog().await.map_err(|e| e.to_string())?;
-        println!("gateway 127.0.0.1:{} · catalog gen {generation}", world.gateway_port);
+        println!(
+            "gateway 127.0.0.1:{} · catalog gen {generation}",
+            world.gateway_port
+        );
         println!("== through the gateway ==");
         for index in 0..count {
             let started = util::Stopwatch::start();
@@ -342,13 +349,21 @@ fn hold(args: &[String]) -> Result<ExitCode, String> {
         .build()
         .map_err(|error| format!("cannot build a runtime: {error}"))?;
     runtime.block_on(async {
-        let mut world = world::World::start(dirs, 0).await.map_err(|e| e.to_string())?;
+        let mut world = world::World::start(dirs, 0)
+            .await
+            .map_err(|e| e.to_string())?;
         let generation = world.start_catalog().await.map_err(|e| e.to_string())?;
         let hash = mt_auth::hash_password(world::ADMIN_PASSWORD);
-        println!("READY port={} generation={}", world.gateway_port, generation);
+        println!(
+            "READY port={} generation={}",
+            world.gateway_port, generation
+        );
         println!("AUTH={}:{}", world::ADMIN_USER, world::ADMIN_PASSWORD);
         println!("HASH={hash}");
-        println!("SOCKET={}", world.dirs.socket("catalog", generation).display());
+        println!(
+            "SOCKET={}",
+            world.dirs.socket("catalog", generation).display()
+        );
         println!("TOKEN={}", world.internal_token);
         use std::io::Write as _;
         let _ = std::io::stdout().flush();
