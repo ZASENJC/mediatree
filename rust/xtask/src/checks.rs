@@ -993,9 +993,18 @@ fn check_one_manifest(
         .collect();
 
     if expected.is_empty() {
+        // CCR-005: a `core-service` may legitimately own no public routes
+        // (storaged is the internal writer, plugin-runner speaks only UDS), so a
+        // manifest that declares no routes and whose id is absent from
+        // routes.yaml is consistent rather than a mistake. A manifest that
+        // declares routes while the contract assigns it none is still a
+        // finding, because that would be a route the gateway cannot honour.
+        if declared.is_empty() {
+            return findings;
+        }
         findings.push(Finding::in_file(
             manifest,
-            format!("`{module_id}` is not an owner in contracts/routes.yaml; check the module id against 02-architecture.md"),
+            format!("`{module_id}` is not an owner in contracts/routes.yaml but declares {} route(s); check the module id against 02-architecture.md", declared.len()),
         ));
         return findings;
     }
