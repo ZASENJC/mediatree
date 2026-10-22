@@ -110,6 +110,20 @@ impl Body {
     pub fn contains(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
+
+    /// Every member, in the order the client sent it.
+    ///
+    /// The order is observable: `save_category` returns the dict it was handed
+    /// (`database.py:1146`), so a response echoes the request's members in the client's
+    /// order. Python 3.7+ dicts preserve insertion order and CPython's JSON decoder
+    /// keeps the document order, which is why this is a `Vec` of pairs rather than a
+    /// map.
+    #[must_use]
+    pub fn pairs(&self) -> &[(String, Value)] {
+        match self {
+            Body::Object(pairs) => pairs,
+        }
+    }
 }
 
 /// Parses `raw` the way FastAPI does for a required `dict` parameter.

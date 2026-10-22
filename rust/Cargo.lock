@@ -224,6 +224,7 @@ dependencies = [
  "mt-store",
  "sdk",
  "serde_json",
+ "storage-api",
  "tempfile",
  "tokio",
  "tower",

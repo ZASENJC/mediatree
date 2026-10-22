@@ -40,11 +40,19 @@ fn corpus_dir() -> PathBuf {
         .join("http-corpus")
 }
 
+/// A writer-less module: this suite replays the **read** corpus, and a write route that
+/// slipped into it would answer `503 storage_unavailable` rather than touching a
+/// database. The write corpus lives in `tests/writes.rs`.
+fn no_writer() -> Arc<dyn catalog::write::WriteTransport> {
+    Arc::new(catalog::write::UnconfiguredTransport)
+}
+
 /// The module the corpus was recorded against.
 fn corpus_module(fixtures: &common::Fixtures) -> Arc<CatalogModule> {
     let db = CatalogDb::open(&fixtures.corpus()).expect("open the A6 corpus database");
     Arc::new(CatalogModule::new(
         Some(db),
+        no_writer(),
         LiveConfig {
             library_roots: vec![
                 "fixtures/db".to_owned(),
@@ -64,6 +72,7 @@ fn golden_module(fixtures: &common::Fixtures) -> Arc<CatalogModule> {
     let db = CatalogDb::open(&fixtures.golden()).expect("open the golden database");
     Arc::new(CatalogModule::new(
         Some(db),
+        no_writer(),
         LiveConfig {
             library_roots: vec!["/media/library".to_owned(), "/media/library2".to_owned()],
             media_root: "/media".to_owned(),
@@ -161,7 +170,9 @@ fn corpus_cases() -> Vec<(String, String, String, String)> {
     cases
 }
 
-/// The 13 route ids this card serves.
+/// The 13 read route ids: the corpus replay covers only the rows that do not need a
+/// writer. The write half has its own suite (`tests/writes.rs`), because a write case
+/// replayed against a write-less module would only prove that `503` is spelled right.
 fn is_read_route(route_id: &str) -> bool {
     catalog::routes::READ_ROUTES
         .iter()
@@ -714,7 +725,7 @@ fn readiness_reflects_the_database() {
     let fixtures = common::Fixtures::new();
 
     use sdk::module::Module;
-    let without = CatalogModule::new(None, LiveConfig::default());
+    let without = CatalogModule::new(None, no_writer(), LiveConfig::default());
     assert!(!matches!(
         without.readiness(),
         sdk::module::Readiness::Ready
@@ -741,5 +752,8 @@ fn corpus_contains_the_read_cases() {
     ] {
         assert!(ids.contains(&expected), "missing case {expected}");
     }
+    // The write cases exist in the corpus but are replayed in `tests/writes.rs`; keeping
+    // them out of this list is what makes the two suites' scopes checkable.
     assert!(!ids.iter().any(|id| id.contains("folder_edit")));
+    assert!(corpus_dir().join("normal.jsonl").is_file());
 }

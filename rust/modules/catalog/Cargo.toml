@@ -4,18 +4,24 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "MediaTree catalog module: the read half of the catalog contract (task card E1a)"
+description = "MediaTree catalog module: all 29 rows of the catalog contract (E1a read + E1b write)"
 
-# Task card E1a (`docs/rust-refactor/07-workstreams.md` row E1, read path first).
+# Task cards E1a (read path) and E1b (write path); `docs/rust-refactor/07-workstreams.md` row E1.
 #
 # Dependencies follow 06-collaboration.md red line 2: an E-lane module may use
 # `contracts`, `sdk` and the shared `mt-*` libraries — path dependencies also carry
 # `version = "0.0.0"` so a publish check cannot silently resolve to crates.io.
-# There is no `rusqlite` here on purpose (red line 3): every statement this module
-# needs already exists as a typed function in `mt-store`, and `check-sql` scans
-# `src/` for `SELECT `, `UPDATE ` and friends.
+# There is no `rusqlite` here on purpose (red line 3): every read this module needs
+# already exists as a typed function in `mt-store`, every write goes through
+# `storage-api`'s command envelope to storaged, and `check-sql` scans `src/` for
+# statement text.
 [dependencies]
 contracts = { version = "0.0.0", path = "../../crates/contracts" }
+# E1b: the write path names the storaged envelope (`CmdRequest`, `Scope`, `Fence`)
+# instead of re-declaring it. `crates/storage-api` is on 06 red line 2's module
+# dependency allowlist for exactly this reason — a module may *call* storaged, it may
+# not touch SQLite.
+storage-api = { version = "0.0.0", path = "../../crates/storage-api" }
 sdk = { version = "0.0.0", path = "../../crates/sdk" }
 mt-store = { version = "0.0.0", path = "../../crates/mt-store" }
 mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }

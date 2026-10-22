@@ -260,31 +260,35 @@ pub fn compact_error(envelope: &ErrorEnvelope) -> String {
             out
         }
     };
-    let mut out = detail;
-    // The optional `code` / `module` / `plugin` members exist only on the 503
-    // shapes; a read route never produces them, but rendering them keeps the
-    // writer total instead of silently dropping information.
+    // The optional `code` / `module` / `plugin` members exist only on the 503 shapes
+    // (`02 §4`). They go **after** `detail`, which is the order `03 §1.1` writes them
+    // in: `{"detail": "存储服务暂不可用", "code": "storage_unavailable"}`. Appending
+    // before the closing brace is the only insertion point that keeps `detail` first;
+    // splicing at a fixed offset would corrupt the object.
+    let mut suffix = String::new();
     if let Some(code) = envelope.code {
-        out.insert_str(1, &format!(",\"code\":\"{}\"", code.as_str()));
+        suffix.push_str(&format!(",\"code\":\"{}\"", code.as_str()));
     }
     if let Some(module) = &envelope.module {
-        out.insert_str(
-            1,
-            &format!(
-                ",\"module\":{}",
-                mt_store::pyjson::py_json_dumps(&Value::String(module.clone()))
-            ),
-        );
+        suffix.push_str(&format!(
+            ",\"module\":{}",
+            mt_store::pyjson::py_json_dumps(&Value::String(module.clone()))
+        ));
     }
     if let Some(plugin) = &envelope.plugin {
-        out.insert_str(
-            1,
-            &format!(
-                ",\"plugin\":{}",
-                mt_store::pyjson::py_json_dumps(&Value::String(plugin.clone()))
-            ),
-        );
+        suffix.push_str(&format!(
+            ",\"plugin\":{}",
+            mt_store::pyjson::py_json_dumps(&Value::String(plugin.clone()))
+        ));
     }
+    if suffix.is_empty() {
+        return detail;
+    }
+    let mut out = detail;
+    // `detail` always ends with the object's closing brace.
+    out.pop();
+    out.push_str(&suffix);
+    out.push('}');
     out
 }
 

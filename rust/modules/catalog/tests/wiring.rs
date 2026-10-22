@@ -5,8 +5,9 @@
 //! and the gateway rely on:
 //!
 //! * `sdk::Sdk::new` accepts the module, which means `verify_routes` found the
-//!   registration and the generated manifest in exact agreement (ids, methods,
-//!   paths) — the check E1b's on-disk `module.json` will run against the same table;
+//!   registration and the generated manifest in exact agreement (ids, methods, paths) —
+//!   the same table `module.json` is generated from and compared against by
+//!   `tests/manifest_file.rs`;
 //! * the SDK's own layers are in front of the handlers, so a request without the
 //!   internal token is a `401 {"detail":"Unauthorized"}` rather than a business
 //!   answer (03-contracts.md §3.2).
@@ -19,7 +20,7 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{HeaderValue, Method, Request, StatusCode};
 use catalog::module::{CatalogModule, LiveConfig};
-use catalog::routes::READ_ROUTES;
+use catalog::routes::ROUTES;
 use sdk::{headers, ModuleContext, Sdk};
 use tower::ServiceExt as _;
 
@@ -53,7 +54,7 @@ fn module_mounts_against_its_manifest() {
     let sdk = sdk(&fixtures);
     let mounted = sdk.mount();
     assert_eq!(mounted.manifest().id, "catalog");
-    assert_eq!(mounted.manifest().routes.len(), READ_ROUTES.len());
+    assert_eq!(mounted.manifest().routes.len(), ROUTES.len());
     // The SDK keeps manifest order; every declared row is the one this crate
     // registered.
     let declared: Vec<&str> = mounted
@@ -62,7 +63,7 @@ fn module_mounts_against_its_manifest() {
         .iter()
         .map(|route| route.id.as_str())
         .collect();
-    let expected: Vec<&str> = READ_ROUTES.iter().map(|route| route.id).collect();
+    let expected: Vec<&str> = ROUTES.iter().map(|route| route.id).collect();
     assert_eq!(declared, expected);
 }
 

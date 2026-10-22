@@ -1,7 +1,7 @@
 //! What a handler returns when the request cannot be served.
 //!
-//! Four shapes exist in the frozen backend and all four appear in the A6 corpus,
-//! so this type is the module's whole error vocabulary:
+//! Five shapes exist in the frozen backend; four of them appear in the A6 corpus,
+//! and this type is the module's whole error vocabulary:
 //!
 //! | shape | status | body | where |
 //! |---|---|---|---|
@@ -10,15 +10,21 @@
 //! | plain text | 400/404 | `{"detail":"<python text>"}` | `HTTPException(status_code=…, detail=…)` |
 //! | bare | 400 | `{"detail":"Bad Request"}` | `HTTPException(status_code=400)` with no detail |
 //! | server | 500 | `{"detail":"Internal Server Error"}` | an unhandled exception (03 §1.1 forbids the stack) |
+//! | unavailable | 503 | `{"detail":"存储服务暂不可用","code":"storage_unavailable"}` | storaged is down (02 §4) |
+//!
+//! The 503 row is the only one Python never emitted: `02 §4`'s degradation table
+//! adds it for the split-process architecture, and it is what a write route answers
+//! when storaged cannot be reached (`crate::write::write_failure`).
 //!
 //! Keeping them in one enum is what makes "a handler cannot answer a status the
 //! contract does not list" checkable by reading this file: there is no constructor
-//! for an arbitrary status plus an arbitrary body.
+//! for an arbitrary status plus an arbitrary body, and the 503 has a named
+//! constructor ([`Failure::storage_unavailable`]) rather than a free status.
 //!
 //! [`Failure::InvalidJson`] is separate from [`Failure::Validation`] only because
 //! `contracts`' `ValidationError` (C2) models the members the A6 corpus pinned —
 //! `type`, `loc`, `msg`, `input` — and a `json_invalid` entry additionally carries
-//! `ctx.error`. Rather than invent a fifth member on the shared type, the extra
+//! `ctx.error`. Rather than invent an extra member on the shared type, the extra
 //! field lives here and is rendered only for this variant.
 
 use axum::http::StatusCode;
@@ -33,6 +39,8 @@ use crate::http;
 pub enum Failure {
     /// `500 {"detail":"Internal Server Error"}`.
     Internal,
+    /// `503 {"detail":"存储服务暂不可用","code":"storage_unavailable"}` (02 §4).
+    Unavailable,
     /// A status with a `{"detail":"<text>"}` body.
     Text {
         /// HTTP status.
@@ -57,6 +65,16 @@ impl Failure {
     #[must_use]
     pub fn internal() -> Self {
         Failure::Internal
+    }
+
+    /// `503 {"detail":"存储服务暂不可用","code":"storage_unavailable"}` (02 §4).
+    ///
+    /// The degradation row for "storaged is down". It is the only non-500 a write
+    /// route may answer when the *server* is at fault, and the difference matters to
+    /// the frontend: a 503 means retry, a 500 means the request was wrong.
+    #[must_use]
+    pub fn storage_unavailable() -> Self {
+        Failure::Unavailable
     }
 
     /// `HTTPException(status_code, detail)` for a text detail.
@@ -111,6 +129,7 @@ impl Failure {
     pub fn status(&self) -> StatusCode {
         match self {
             Failure::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            Failure::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
             Failure::Text { status, .. } => *status,
             Failure::Validation(_) | Failure::InvalidJson { .. } => {
                 StatusCode::UNPROCESSABLE_ENTITY
@@ -123,6 +142,7 @@ impl Failure {
     pub fn envelope(&self) -> ErrorEnvelope {
         match self {
             Failure::Internal => ErrorEnvelope::internal_server_error(),
+            Failure::Unavailable => ErrorEnvelope::storage_unavailable(),
             Failure::Text { detail, .. } => ErrorEnvelope::text(detail.clone()),
             Failure::Validation(errors) => ErrorEnvelope::validation(errors.clone()),
             // `ctx.error` is not a member of `contracts::error::ValidationError`

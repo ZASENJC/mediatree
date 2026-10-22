@@ -464,7 +464,11 @@ pub fn review_queue(state: &Catalog, raw_query: Option<&str>) -> Result<Value, F
 ///
 /// Three rejections, in Python's order: empty → `400 media_root required`; unknown
 /// root → `404 media_root not found`; `enabled = 0` → `400 media_root disabled`.
-fn require_enabled_media_root(state: &Catalog, media_root: &str) -> Result<String, Failure> {
+///
+/// Shared with the write half ([`crate::writes`]) because five of the sixteen write
+/// routes validate a root the same way, and duplicating the three detail strings would
+/// be the easiest place for them to drift.
+pub fn require_enabled_media_root(state: &Catalog, media_root: &str) -> Result<String, Failure> {
     if media_root.is_empty() {
         return Err(Failure::text(400, "media_root required"));
     }
