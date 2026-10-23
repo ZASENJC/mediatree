@@ -101,12 +101,57 @@ impl Samples {
 ///
 /// `NaN` when the baseline is zero or the numbers are unusable, which the caller
 /// reports as "cannot be computed" instead of inventing an improvement.
+/// The relative increase from `baseline` to `measured`, as a fraction.
+///
+/// `NaN` when the baseline is zero or the numbers are unusable, which the caller
+/// reports as "cannot be computed" instead of inventing an improvement.
 #[must_use]
 pub fn increase(baseline: f64, measured: f64) -> f64 {
-    if !baseline.is_finite() || baseline <= 0.0 || !measured.is_finite() {
+    if baseline <= 0.0 || !baseline.is_finite() || !measured.is_finite() {
         return f64::NAN;
     }
     (measured - baseline) / baseline
+}
+
+/// The 1-minute load average, for 08 §5.1's requirement that every sample record
+/// it. Shells out to `uptime` so it works on macOS and Linux alike; NaN when the
+/// output cannot be parsed, which is a note in the report rather than a failure.
+#[must_use]
+pub fn load_average() -> f64 {
+    let output = std::process::Command::new("uptime").output();
+    let Ok(output) = output else {
+        return f64::NAN;
+    };
+    let text = String::from_utf8_lossy(&output.stdout);
+    // "load averages: 8.46 11.88 11.89" on macOS, "load average: 8.46, ..." on Linux.
+    let tail = match text.split("load average").nth(1) {
+        Some(tail) => tail,
+        None => return f64::NAN,
+    };
+    tail.trim_start_matches([':', 's', ' '])
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .find_map(|part| part.parse::<f64>().ok())
+        .unwrap_or(f64::NAN)
+}
+
+/// Median of a sample set (08 §5: report the median, not one draw).
+///
+/// Used for the baseline side of a p99 comparison: one 20 s window cannot support
+/// a percentage bound, and the same binary produced -46.7%, +69.0% and -1.0% on
+/// three consecutive runs before this was the median of five.
+#[must_use]
+pub fn median(values: &[f64]) -> f64 {
+    if values.is_empty() {
+        return f64::NAN;
+    }
+    let mut sorted = values.to_vec();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let mid = sorted.len() / 2;
+    if sorted.len().is_multiple_of(2) {
+        (sorted[mid - 1] + sorted[mid]) / 2.0
+    } else {
+        sorted[mid]
+    }
 }
 
 /// Formats a fraction as a signed percentage with one decimal.

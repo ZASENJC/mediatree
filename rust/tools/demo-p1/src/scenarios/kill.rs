@@ -149,7 +149,7 @@ async fn first_kill(
     // information the host's probe loop would produce, and publishes it — see this
     // module's header.
     let state_known =
-        util::wait_for(Duration::from_millis(250), || world::is_alive(pid) == false).await;
+        util::wait_for(Duration::from_millis(250), || !world::is_alive(pid)).await;
     if state_known {
         world
             .gateway

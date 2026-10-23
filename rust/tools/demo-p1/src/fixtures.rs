@@ -529,6 +529,10 @@ impl ReleaseKey {
 
 /// Which check of `04 §2` step 2 a deliberately broken package should trip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// The variants all begin with `Bad` on purpose: each names the *step* at which a
+// package is broken (signature, hash, schema...), which reads better at the call
+// site than generic names would.
+#[allow(clippy::enum_variant_names)]
 pub enum BrokenKind {
     /// Signed by a key the trust store does not hold.
     BadSignature,

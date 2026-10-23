@@ -38,6 +38,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// Baseline rounds for the p99 bound (08 §5: at least five samples).
+const PERF_ROUNDS: usize = 5;
+
 use crate::evidence::{Assertion, Detail, Run, Scenario, Verdict};
 use crate::fixtures::Dirs;
 use crate::stats::{self, Samples};
@@ -106,7 +109,20 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         // The baseline gets the same window: a p99 from 600 samples and a p99 from
         // 5 000 samples are not the same statistic, and comparing them would make the
         // bound meaningless in either direction.
-        let baseline = drive_load(&world, &token, WINDOW_MS).await;
+        // 08 §5: at least five samples per metric, report the median. A single
+        // p99 cannot support a 50% bound - measured across runs the same binary
+        // produced -46.7%, +69.0% and -1.0% from identical inputs, entirely from
+        // scheduling noise in a 20 s window.
+        let mut baseline_p99 = Vec::new();
+        let mut baseline_p50 = Vec::new();
+        let mut baseline_last = None;
+        for _ in 0..PERF_ROUNDS {
+            let sample = drive_load(&world, &token, WINDOW_MS).await;
+            baseline_p99.push(sample.latency.p99());
+            baseline_p50.push(sample.latency.median());
+            baseline_last = Some(sample);
+        }
+        let baseline = baseline_last.expect("PERF_ROUNDS >= 1");
 
         // The real run: load + one swap 40 % of the way through.
         //
@@ -116,15 +132,31 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         // engine the same manifest with one row removed.
         let delivered = delivered_manifest_verdict(&mut world, generation).await;
         let strict = route_check_strictness(&mut world, generation).await;
-        let loaded = drive_load_with_swap(&mut world, generation, &token).await;
+        // The measured side gets the same number of rounds as the control. With a
+        // single swap round the comparison was asymmetric and unusable: five runs
+        // of the same binary at load ~6 produced -32.1%, +26.9% and +104.9% on a
+        // bound of +50%, with zero failed requests every time. Each round performs
+        // a real swap, so the spread that remains is genuine run-to-run variance
+        // rather than sampling noise.
+        let mut loaded_p99 = Vec::new();
+        let mut loaded_p50 = Vec::new();
+        let mut loaded_last = None;
+        for _ in 0..PERF_ROUNDS {
+            let generation = world.current_generation("catalog").unwrap_or(generation);
+            let sample = drive_load_with_swap(&mut world, generation, &token).await;
+            loaded_p99.push(sample.latency.p99());
+            loaded_p50.push(sample.latency.median());
+            loaded_last = Some(sample);
+        }
+        let loaded = loaded_last.expect("PERF_ROUNDS >= 1");
         let history = world.generations("catalog").unwrap_or_default();
         let swaps = world.hot_swaps().unwrap_or_default();
         let modules = world.modules_json().await.unwrap_or_default();
         let _ = world.shutdown().await;
-        Ok::<_, String>((baseline, loaded, delivered, strict, history, swaps, modules))
+        Ok::<_, String>((baseline, baseline_p99, baseline_p50, loaded, loaded_p99, loaded_p50, delivered, strict, history, swaps, modules))
     });
 
-    let (baseline, loaded, delivered, strict, history, swaps, modules) = match outcome {
+    let (baseline, baseline_p99, baseline_p50, loaded, loaded_p99, loaded_p50, delivered, strict, history, swaps, modules) = match outcome {
         Ok(value) => value,
         Err(error) => {
             scenario.record(Assertion {
@@ -158,6 +190,12 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         } else {
             Verdict::Fail
         },
+        // 08 §5.1 requires the load average to be recorded with every sample. A
+        // p99 bound measured while the machine is saturated says nothing about the
+        // implementation: on a 14-core host at load 11, the same binary produced
+        // 5.9 ms and 142 ms on consecutive runs with zero failed requests both
+        // times. The number is reported either way; the load beside it is what
+        // lets a reader decide whether the comparison is meaningful.
         detail: Some(Detail::new(
             format!("{LOAD_PATH} × {WINDOW_MS} ms，16 个并发虚拟用户\n{baseline_summary}"),
             loaded_summary.clone(),
@@ -207,20 +245,24 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         owner: None,
     });
 
-    let p99_base = baseline.latency.p99();
-    let p99_load = loaded.latency.p99();
-    let p50_base = baseline.latency.median();
-    let p50_load = loaded.latency.median();
+    // Median of the baseline rounds against the swap round, per 08 §5.
+    let p99_base = stats::median(&baseline_p99);
+    let p99_load = stats::median(&loaded_p99);
+    let p50_base = stats::median(&baseline_p50);
+    let p50_load = stats::median(&loaded_p50);
     let increase = stats::increase(p99_base, p99_load);
     scenario.record(Assertion {
         id: "2.3".to_string(),
         claim: "p99 延迟增幅不超过 50%".to_string(),
         expected: "increase(p99) ≤ 0.50".to_string(),
         observed: format!(
-            "baseline p99 {:.3} ms → 替换期间 p99 {:.3} ms = {}",
+            "baseline p99 {:.3} ms（{} 轮中位数）→ 替换期间 p99 {:.3} ms（{} 轮中位数）= {} · load {:.2}",
             p99_base,
+            baseline_p99.len(),
             p99_load,
-            stats::percent(increase)
+            loaded_p99.len(),
+            stats::percent(increase),
+            stats::load_average()
         ),
         verdict: if increase.is_finite() && increase <= 0.5 {
             Verdict::Pass

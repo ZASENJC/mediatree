@@ -676,6 +676,17 @@ impl World {
     /// # Errors
     ///
     /// When `runtime.db` cannot be read.
+    /// The highest generation the host has recorded for `module`.
+    ///
+    /// Used between perf rounds so the second swap goes from the generation the
+    /// first one produced rather than retrying the original - swapping the same
+    /// pair repeatedly would be rejected as "no change" after the first round.
+    pub fn current_generation(&self, module: &str) -> Option<u64> {
+        let guard = self.runtime.lock().ok()?;
+        let rows = guard.generations(module).ok()?;
+        rows.iter().map(|row| row.generation).max()
+    }
+
     pub fn generations(&self, module: &str) -> Result<String, String> {
         let guard = self
             .runtime
@@ -715,6 +726,10 @@ impl World {
     /// # Errors
     ///
     /// When `runtime.db` cannot be written.
+    // Eight arguments mirror the columns of `hot_swaps` one-for-one, which keeps
+    // the call sites readable against the schema; a struct here would only move
+    // the naming somewhere harder to check.
+    #[allow(clippy::too_many_arguments)]
     pub fn record_swap(
         &self,
         module: &str,
@@ -941,9 +956,7 @@ impl ChildProcess for PidChild {
 
     fn wait(&mut self) -> WaitFuture<'_> {
         Box::pin(async move {
-            let Some(pid) = self.live_pid() else {
-                return None;
-            };
+            let pid = self.live_pid()?;
             let deadline = Instant::now() + Duration::from_secs(60);
             while is_alive(pid) && Instant::now() < deadline {
                 tokio::time::sleep(Duration::from_millis(10)).await;

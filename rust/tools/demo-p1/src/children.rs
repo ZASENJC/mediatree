@@ -230,7 +230,7 @@ impl ShellArgs {
             storaged_socket = std::env::var_os("MT_STORAGED_SOCKET").map(PathBuf::from);
         }
         if let Ok(value) = std::env::var("MT_MEDIA_ROOT") {
-            if media_root == PathBuf::from("/media") {
+            if media_root == *"/media" {
                 media_root = PathBuf::from(value);
             }
         }
