@@ -75,19 +75,20 @@
 | W2-0b | C12 本地闸门与 xtask 补检 | `c12-impl` | 待开始 | C10 | |
 | W2-0b | C13 监管测试时好时坏 | `c13-impl` | 待开始 | C10 | |
 | W2-0b | C6a 任务与事件（host） | `c6a-impl` | 待开始 | C10 | |
-| W2-0b | C7b mt-net 收口（含 H5） | `c7b-impl` | 待开始 | C10、用户批准 | 名额空出后 |
-| W2-0b | FX-1a → 1b → 1c 网关 | `fx1-gateway` | 待开始 | C10、用户批准 | 含 CRITICAL R1-01；1c 用真实二进制重跑 demo 场景 1–3 |
+| W2-0b | C7b mt-net 收口（含 H5） | `c7b-impl` | 待开始 | C10、用户批准；H5 等 D-9 | 名额空出后 |
+| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | 待开始 | C10、用户批准；1c 另需 C6a，1d 另需 C15 | 含 CRITICAL R1-01；1c 用真实二进制重跑 demo 场景 1–3 |
 | W2-0b | FX-2 mt-fs | `fx2-mtfs` | 待开始 | C10、用户批准 | H1–H4 |
 | W2-0b | FX-3 mt-proc | `fx3-mtproc` | 待开始 | C10、用户批准 | H6、H7 |
 | W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 待开始 | C10、用户批准 | H8 客户端部分、H9、H10 |
-| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | 待开始 | C10、用户批准 | 含 CRITICAL D01–D04 |
-| W2-0b | C14 内部通道可信身份 | `c14-impl` | 待开始 | FX-4、FX-5b、C13、CCR | D05、D13、H8 host 部分 |
+| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | 待开始 | C10、用户批准；5b 另需 FX-4；D08 等 D-10 | 含 CRITICAL D01–D04 |
+| W2-0b | C14 内部通道可信身份 | `c14-impl` | 待开始 | FX-4、FX-5b、C11、C13、C6a、CCR | D05、D06 host 部分、D13、H8 host 部分 |
+| W2-0b | C15 host 受信配置写入接口（新） | `c15-impl` | 待开始 | C14、CCR | 供 FX-1d（R1-02）与 FX-6（B01） |
 | W2-0b | RV-5 / RV-6 / RV-7 | `rv5-host` `rv6-catalog` `rv7-frontend` | 待开始 | C10 | |
 | W2-0c | C11b 服务改用骨架 | `c11b-impl` | 待开始 | C11、C6a、C13 | |
 | W2-0c | C6b sdk 任务 / 事件客户端 | `c6b-impl` | 待开始 | C6a、C11 | |
 | W2-0c | E1d catalog 样板整固 | `e1d-impl` | 待开始 | C11、C12 | |
 | W2-0c | E6b plugin-runner 改走 mt-net | `e6b-impl` | 待开始 | C7b、C11、C12 | |
-| W2-0c | FX-6 catalog 写入与 Python 对齐 | `e1d-impl`（续用） | 待开始 | E1d、FX-5b | B01–B04 |
+| W2-0c | FX-6 catalog 写入与 Python 对齐 | `e1d-impl`（续用） | 待开始 | E1d、C14、C15 | B01–B04 |
 | W2-1 | E1c · E2 · E3 · E12 · E7a/b/c · E9 · D3c → D3d · F4b…F4g | 见 11 §3.2 | 待开始 | W2-0 出口；D-1…D-3；D3c 另需 B3b、B3c | |
 | W2-2 | E4 · E5 · E10a–d · E11 · E13 · E14 · F5a · F6a–c | 见 11 §3.3 | 待开始 | P2；D-4、D-5；E10a 需 D3c，E11 需 D3d | |
 | W2-3 | E15 · E16a–c · F5b · F7 · F8 · G4a | 见 11 §3.4 | 待开始 | P3 / P4 | |

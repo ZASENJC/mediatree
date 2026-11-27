@@ -67,8 +67,8 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 | 卡 | 内容 | 依赖 | 可写路径 | 验收 | 评审 | 规模 |
 |---|---|---|---|---|---|---|
 | **C10** | 依赖安全升级与统一：① 把 `wasmtime`、`wasmtime-wasi`、`rusqlite`/`libsqlite3-sys`、`tokio` 及其余被 advisory 命中的 crate 升到已修复版本；② 落地 `[workspace.dependencies]`（tokio、axum、tower、tower-http、hyper、hyper-util、http-body-util、serde、serde_json、rusqlite、reqwest、tracing、tracing-subscriber、wasmtime、thiserror 等）与 `[workspace.lints]`，所有成员改为 `workspace = true`；③ **显式决定** `serde_json/preserve_order`（见 12 O-03 的特性合并说明）；④ `tools/contract-harness` 的 `rusqlite` 升到与主 workspace 相同版本；⑤ `rust-version` 写进 `[workspace.package]`，修正 `rust-toolchain.toml:7` 的注释；⑥ `[profile.dev]` 调整调试信息以缩小 `target/`（12 O-26），实测前后体积 | P1 | `rust/Cargo.toml`、`rust/Cargo.lock`、各成员与独立 workspace 的 `Cargo.toml`、`rust/rust-toolchain.toml`、`rust/deny.toml`（只允许加**有理由、有期限**的 ignore）；以及**为适配升级而必须改动的 `.rs`**（只限 API 迁移，不得改变行为；每处在卡级文件 §1 列出文件与原因）。单个 crate 的适配改动超过 300 行，或 `wasmtime` 跨大版本迁移需要重写宿主绑定时，停下来以 `[需决策]` 申请拆卡（例如拆出 C10b 专做 wasmtime） | `cargo deny check` 四项全过（advisories 若需联网，记录数据库日期）；本地闸门全绿；**全部金标测试与 contract-harness 冒烟结果与升级前逐字节一致**；`demo-p1 --scenario all --quick` 37/37；`du -sh target` 前后对比 | rust-reviewer + security-reviewer | M |
-| **C11** | sdk 运行骨架：`sdk::run_module()` 一次完成环境变量解析（`ModuleContext::from_env`）、UDS 绑定（0600、先删旧 socket）、`/internal/*` 端点、`SIGTERM`/`SIGINT` 处理（**不得 `expect`**）、按 `MT_LOG_FORMAT` 初始化 tracing（JSON / 文本）、按清单 `resources` 或默认值设置 tokio worker 数（12 O-25）；提供 `sdk::sync::lock()` 统一处理锁中毒；提供 `sdk::testkit`：在测试里以独立进程拉起模块、`kill -9`、等待 503、热替换到新代次并断言零失败（供每个模块的 kill / 热替换测试复用） | C10 | `rust/crates/sdk/**` | sdk 两种运行方式的既有测试全过；`examples/` 中示例模块改用 `run_module` 后行为不变；testkit 用示例模块完成一次 kill 测试和一次热替换测试；`MT_LOG_FORMAT=json` 时 stderr 每行是合法 JSON | rust-reviewer | M |
-| **C11b** | gateway、storaged 的 `main.rs` 改用 C11 的骨架函数（host 是 PID 1，只复用 `shutdown_signal` 和 socket 绑定） | C11 | `rust/services/gateway/src/main.rs`、`rust/services/storaged/src/main.rs`、`rust/services/host/src/main.rs` | 删除重复的 `shutdown_signal`；各服务既有测试与 `demo-p1` 37/37 | rust-reviewer | S |
+| **C11** | sdk 运行骨架：`sdk::run_module()` 一次完成环境变量解析（`ModuleContext::from_env`）、UDS 绑定（调用 FX-4 修好的 `mt-ipc::bind`，0600，不自行删除路径）、`/internal/*` 端点、`SIGTERM`/`SIGINT` 处理（**不得 `expect`**）、按 `MT_LOG_FORMAT` 初始化 tracing（JSON / 文本）、按清单 `resources` 或默认值设置 tokio worker 数（12 O-25）；提供 `sdk::sync::lock()` 统一处理锁中毒；提供 `sdk::testkit`：在测试里以独立进程拉起模块、`kill -9`、等待 503、热替换到新代次并断言零失败（供每个模块的 kill / 热替换测试复用） | C10、FX-4 | `rust/crates/sdk/**` | sdk 两种运行方式的既有测试全过；`examples/` 中示例模块改用 `run_module` 后行为不变；testkit 用示例模块完成一次 kill 测试和一次热替换测试；`MT_LOG_FORMAT=json` 时 stderr 每行是合法 JSON | rust-reviewer | M |
+| **C11b** | gateway、storaged 的 `main.rs` 改用 C11 的骨架函数（host 是 PID 1，只复用 `shutdown_signal` 和 socket 绑定） | C11、C6a、C13、FX-1d、FX-5b、C14、C15 | `rust/services/gateway/src/main.rs`、`rust/services/storaged/src/main.rs`、`rust/services/host/src/main.rs` | 删除重复的 `shutdown_signal`；各服务既有测试与 `demo-p1` 37/37 | rust-reviewer | S |
 | **C12** | 本地闸门与 xtask 补检：① `cargo xtask ci` 串起 ADR-016 的全部 Rust 命令（含独立 workspace），带 `--no-fail-fast`，输出一张汇总表；② 新增 `check-io`（红线 5：`modules/*`、`plugins/*`、`services/plugin-runner` 中出现 `reqwest::`、`std::process::Command`、`tokio::process::Command` 即失败；`tests/`、`build.rs` 与 `// allow-io: <理由>` 例外）；③ `check-frozen`（红线 7：`git diff --name-only rust-refactor...HEAD -- backend/` 非空即失败）；④ `.cargo/config.toml` 加 `[env] MT_NET_OFFLINE = "1"`，`check-offline` 确认它存在（红线 13）；⑤ forbid 检查接受插件 crate 的 `#![deny(unsafe_code)]` 并对 `bindings.rs` 例外；⑥ deps / sql / globals / forbid 扫描范围加入独立 workspace 与 `services/plugin-runner`；⑦ `check-size`：新文件 > 800 行、新函数 > 50 行判失败，已有超标文件写入基线清单，**只许变小不许变大**（棘轮） | C10 | `rust/xtask/**`、`rust/.cargo/config.toml` | 每项新检查都附一个“故意违规”的负向用例并被检出；在当前 `rust-refactor` 上 `cargo xtask ci` 的结果与手动逐条执行一致 | rust-reviewer | M |
 | **C13** | 修复 `a_killed_child_is_restarted_in_a_new_generation` 的时好时坏：先定位是测试竞态还是监管器把单次 kill 误判为 crashloop（后者是产品缺陷，影响 P1 的 kill 结论） | P1 | `rust/services/host/src/supervisor.rs`、`rust/services/host/src/lifecycle.rs`、`rust/services/host/tests/supervision.rs` | 该测试连跑 50 次 0 失败（`for i in $(seq 50)`，贴计数）；根因写进卡级文件；若是产品缺陷，补一条能稳定复现的单元测试 | rust-reviewer | S |
 | **C6a** | 任务与事件（host 侧，原 C6 拆分）：runtime.db 的任务 / 检查点 / 事件 / 消费偏移表；任务状态机；`/api/tasks*`、`/api/events`（NDJSON）；`/internal/` 下给模块用的任务与事件 API（03 §3.4、§5、§6） | C4、C10 | `rust/services/host/src/{tasks,events}/**`、`rust/services/host/src/runtime_db.rs`、`rust/services/host/src/http.rs`（仅新增路由）、`rust/services/host/src/lib.rs`（仅新增模块声明）、`rust/services/host/src/main.rs`（仅接线）、`rust/services/host/tests/tasks_*.rs`、`events_*.rs` | 07 C6 原验收：至少一次投递与幂等测试；重启后任务恢复；另加：事件积压 10 万条时内存有界 | rust-reviewer + database-reviewer | L |
@@ -102,38 +102,49 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 
 结果（评审文件已入库 `ab990ae`）：RV-1 网关 **阻断**（CRITICAL 1 · HIGH 10）；RV-2 共享库 **需修改**（HIGH 10）；RV-3 storaged **阻断**（CRITICAL 4 · HIGH 14）。
 
-分卡规则（取代“每条问题一张卡”）：**同一目录只有一个写者**，所以按目录合成卡；同目录多组问题拆成子卡，由同一个会话串行续做（10 §3.5 第 8 步）。卡内按问题编号逐条验收：每条先写能复现问题的失败测试，再修复，再贴测试转绿的输出；评审按问题编号逐条复核。同目录的 MEDIUM / LOW 在不改变已批准行为的前提下顺带处理，做不完的写在卡级文件 §5，由总协调登记进 12。修复后的行为以 spec 与已批准 DIFF 为准；评审指出“与 Python 不同”的地方一律改回 Python 行为，确实需要新差异的先登记“待批准”DIFF。
+分卡规则（取代“每条问题一张卡”）：**同一个 crate（`rust/services/*`、`rust/crates/*`、`rust/modules/*` 下的一个目录）同一时间只有一个写者**——只看文件不重叠不够，`lib.rs`、`main.rs`、`Cargo.toml` 和共用的内部模块总会被两边同时碰到。一张卡要写几个 crate，就同时占用这几个 crate；占用冲突的卡排成先后，表中“前置”与 §2.4 的“占用顺序”已经体现。同一 crate 的多组问题拆成子卡，由同一个会话串行续做（10 §3.5 第 8 步）。卡内按问题编号逐条验收：每条先写能复现问题的失败测试，再修复，再贴测试转绿的输出；评审按问题编号逐条复核。同目录的 MEDIUM / LOW 在不改变已批准行为的前提下顺带处理，做不完的写在卡级文件 §5，由总协调登记进 12。修复后的行为以 spec 与已批准 DIFF 为准；评审指出“与 Python 不同”的地方一律改回 Python 行为，确实需要新差异的先登记“待批准”DIFF。
 
-| 卡 | 问题编号（见评审文件） | 可写路径 | 前置 | 评审 | 规模 |
+评审文件中的行号以评审基准 `bedb64a` 为准。C10 合并后部分文件会偏移（例如 storaged 的 `admin.rs` 在 `:192` 附近多了 4 行），实现者按代码内容定位，不按行号。
+
+| 卡 | 问题编号（见评审文件） | 可写路径（= 占用的 crate） | 前置 | 评审 | 规模 |
 |---|---|---|---|---|---|
-| **FX-1a** 网关鉴权与本地接口 | R1-01（CRITICAL：config.json 缺失、解析失败或只用环境变量预配管理员时，网关都按“首次安装”开放管理员注册，`services/gateway/src/main.rs:294-322` 已核实）、R1-02、R1-04、R1-08 | `rust/services/gateway/**` | C10 | security + rust | M |
+| **FX-1a** 网关鉴权与本地接口 | R1-01（CRITICAL：config.json 缺失、解析失败或只用环境变量预配管理员时，网关都按“首次安装”开放管理员注册，`services/gateway/src/main.rs:294-322` 已核实）、R1-04、R1-08。R1-04 **只改网关**：按 Python 的查询参数语义解码 token（Python 能接受前端现在生成的链接，所以前端 SDK 不动） | `rust/services/gateway/**` | C10 | security + rust | M |
 | **FX-1b** 网关代理与流式 | R1-05、R1-06、R1-07、R1-17、R1-18 | 同上（FX-1a 的会话续做） | FX-1a | security + rust | M |
-| **FX-1c** 网关接收 host 的路由与模块管理 | R1-03（生产网关只注册 host，从不接收模块代次，`main.rs:111-127` 已核实）、R1-20 | 同上；需要 host 新增或修改接口时写进 §0.5 并提 CCR | FX-1b | security + rust；验收必须用真实的 `mt-host` 拉起 `mt-gateway` / `mt-storaged` / `mod-catalog` 重跑 demo-p1 场景 1–3 | M |
+| **FX-1c** 网关接收 host 的路由与模块管理 | R1-03（生产网关只注册 host，从不接收模块代次，`main.rs:111-127` 已核实）、R1-20 | `rust/services/gateway/**` + `rust/services/host/src/http.rs`（只限向网关发布模块代次与模块管理接口，`:519` 一带）；**先提 CCR**（host → gateway 的路由发布形态） | FX-1b、C6a（host 占用） | security + rust；验收必须用真实的 `mt-host` 拉起 `mt-gateway` / `mt-storaged` / `mod-catalog` 重跑 demo-p1 场景 1–3 | M |
+| **FX-1d** 网关账号写入落盘 | R1-02（首次设置与改密必须先持久化再报成功；并发首次设置只能有一个成功；Basic 校验得到的哈希升级要写回）。config.json 归 host 所有，网关经 C15 的接口写入 | `rust/services/gateway/**` | FX-1c、C15 | security + rust | S |
 | **FX-2** mt-fs | H1–H4 | `rust/crates/mt-fs/**` | C10 | security + rust | M |
 | **FX-3** mt-proc | H6、H7 | `rust/crates/mt-proc/**` | C10 | security + rust | S |
-| **FX-4** mt-ipc | H8 的客户端部分、H9、H10 | `rust/crates/mt-ipc/**` | C10 | security + rust | S |
-| **FX-5a** storaged 恢复、快照与维护停写 | D01、D02、D03（均 CRITICAL）、D08、D09、D10、D11 | `rust/services/storaged/**`、`rust/crates/storage-api/**` 的本车道部分（形态变化先 CCR） | C10 | database + security + rust | L |
-| **FX-5b** storaged 写入范围与租约 | D04（CRITICAL：两个媒体库并存时，清理可能删掉另一个库的电影并孤立观看记录；授权用信封里的库，SQL 却用参数，`service.rs:405-421` 已核实）、D06、D07、D12、D14 | 同上（FX-5a 的会话续做） | FX-5a | database + security + rust | M |
-| **FX-6** catalog 写入与 Python 对齐 | B01–B04 | `rust/modules/catalog/**`、`rust/services/storaged/src/catalog.rs`、`rust/crates/mt-store/src/queries/misc.rs`；B01 需要 catalog 经 host 写 config.json，先提 CCR | E1d、FX-5b | rust + database | M |
-| **C14** 内部通道的可信身份 | D05、D13、H8 的 host 部分（`host/src/bootstrap.rs` 在异步任务里同步调用迁移） | `rust/services/host/src/{bootstrap,supervisor}.rs`、storaged 的内部鉴权入口、`rust/crates/mt-ipc/**`（FX-4 合并后） | FX-4、FX-5b、C13；**先提 CCR**：把模块身份与代次绑定到内部凭据，影响所有模块 | security + rust | L |
-| **C7b**（扩大范围） | 原内容 + H5（mt-net 主机白名单只核对名称，不核对解析出的地址，未防 DNS 重绑定） | 不变 | 不变 | security | S → M |
+| **FX-4** mt-ipc | H8 的客户端部分、H9、H10。H10 修好后的 `bind` 是全仓唯一的 UDS 绑定实现：只回收确认已失效的 socket，绝不删除普通文件或仍在监听的端点 | `rust/crates/mt-ipc/**` | C10 | security + rust | S |
+| **FX-5a** storaged 恢复、快照与维护停写 | D01、D02、D03（均 CRITICAL）、D08（孤立记录的处理**等用户决定**，见 §4 D-10；决定前先做其余部分）、D09、D10、D11 | `rust/services/storaged/**`、`rust/crates/storage-api/**` 的本车道部分（形态变化先 CCR） | C10 | database + security + rust | L |
+| **FX-5b** storaged 写入范围与租约 | D04（CRITICAL：两个媒体库并存时，清理可能删掉另一个库的电影并孤立观看记录；授权用信封里的库，SQL 却用参数，`service.rs:405-421` 已核实）、D06 的 storaged 部分、D07、D12 的 storaged 部分、D14。**D06**：fence 高位放每次启动随机生成的 epoch（不落盘、不改线上类型），重启前的旧 fence 必然被拒；“由 host 确认代次”的部分归 C14。**D12**：storaged 启动时对数据目录里的写者锁文件加操作系统级排他锁（flock），第二个 storaged 必然启动失败；socket 用 FX-4 的 `bind`；不改 host。若实现者认为两者都不够，在 §0.5 提出 | 同上（FX-5a 的会话续做） | FX-5a、FX-4 | database + security + rust | M |
+| **C14** 内部通道的可信身份 | D05、D06 的 host 代次部分、D13、H8 的 host 部分（`host/src/bootstrap.rs` 在异步任务里同步调用迁移） | `rust/services/host/src/{bootstrap,supervisor}.rs` 与内部凭据签发；`rust/services/storaged/src/{http,service,writer}.rs`（内部鉴权入口与 `admin.migrate` 明确报告清理是否执行）；`rust/crates/mt-ipc/**`；`rust/crates/sdk/**` 中模块出示身份的部分。**先提 CCR**：把模块身份与代次绑定到内部凭据，影响所有模块 | FX-4、FX-5b、C11、C13、C6a；与 FX-1c 争用 host，先就绪的先做 | security + rust | L |
+| **C15**（新） host 的受信配置写入接口 | 为 R1-02 与 B01 提供：模块经内部通道请求 host 写 config.json 的指定字段（网关只能写 `auth_user` / `auth_password_hash`，并带版本条件防并发首次设置；catalog 只能写 `tmdb_access_token`）。沿用 DIFF-006 的原子写入；落盘后才返回成功；发布 `config.changed`；日志与事件不出现令牌或哈希原文。**先提 CCR** | `rust/services/host/src/config*.rs`、`rust/services/host/src/http.rs`（只新增内部路由）、host 的测试 | C14（按可信身份授权） | security + rust | M |
+| **FX-6** catalog 写入与 Python 对齐 | B01（经 C15 持久化 TMDB 令牌）、B02–B04 | `rust/modules/catalog/**`、`rust/services/storaged/src/{catalog,service}.rs`、`rust/crates/mt-store/src/queries/misc.rs` | E1d、C14、C15 | rust + database | M |
+| **C7b**（扩大范围） | 原内容 + H5（mt-net 主机白名单只核对名称，不核对解析出的地址，未防 DNS 重绑定）。H5 会改变用户能感知的行为，**等用户决定**（§4 D-9），按决定登记新 DIFF | 不变 | 不变；H5 部分等 D-9 | security | S → M |
 
-- FX-5b 中 D06 的“跨重启不复用的代次编号”若需要 host 参与，在探索阶段提 CCR，并入 C14 处理。
-- C11 的 UDS 绑定直接调用 `mt-ipc` 的实现，不另写一套；H10 的修复在 FX-4 里完成，两张卡路径不重叠，可以并行。
+- C11 的 UDS 绑定直接调用 FX-4 修好的 `mt-ipc::bind`，**不自行删除路径**，因此 C11 排在 FX-4 之后（取代原先“可以并行”的说法）。
 - **对 P1 结论的补充**：P1 的 37/37 成立于 demo 自己在进程内装配的网关与 storaged（`rust/tools/demo-p1/src/world.rs:16-30` 已写明这一点）；R1-03 证实真实网关二进制目前还不能把请求转给 catalog。因此 **P2 门槛增加一条**：由 `mt-host` 拉起真实二进制，重跑 demo-p1 场景 1–3，全部通过。
 
 ### 2.4 W2-0b 派发顺序（含 FX）
 
-C10 合并后，按以下优先级依次填满编译型名额（≤ 4，10 §2.2）：
+**各 crate 的占用顺序**（同一行的卡只能一张接一张做）：
 
-1. FX-5a（数据安全，3 个 CRITICAL）
-2. FX-1a（对外安全边界，1 个 CRITICAL）
-3. C11 sdk 运行骨架（其后十几张卡的地基）
-4. RV-5 host 补评审（C13、C6a、C14 都要改 host，先评审现状）
-5. 名额空出后依次：C12 → C13 → FX-2 → FX-3 → FX-4 → C7b（含 H5）→ C6a → RV-6 → RV-7
-6. 依赖满足后：FX-1b → FX-1c，FX-5b，C14，C6b，E1d → FX-6，E6b；C11b 排在 FX-1c、FX-5b、C14、C6a、C13 全部合并之后
+| crate | 顺序 |
+|---|---|
+| `services/gateway` | FX-1a → FX-1b → FX-1c → FX-1d → C11b |
+| `services/storaged` | FX-5a → FX-5b → C14 → FX-6 → C11b |
+| `services/host` | C13 → C6a → {FX-1c、C14 先就绪者} → 另一张 → C15 → C11b |
+| `crates/mt-ipc` | FX-4 → C14 |
+| `crates/sdk` | C11 → {C14、C6b 先就绪者} → 另一张 |
+| `modules/catalog` | E1d → FX-6 |
 
-进入 W2-1 的条件：本地闸门全绿且无豁免；全部 FX 卡与 C14 已合并；RV-5…RV-7 的 CRITICAL / HIGH 也已有对应 FX 卡并合并。
+C10 合并后，按以下优先级填满编译型名额（≤ 4，10 §2.2）：
+
+1. 第一批：FX-5a（数据安全，3 个 CRITICAL）、FX-1a（对外安全，1 个 CRITICAL）、FX-4（S，C11 与 C14 都等它）、RV-5 host 补评审（只读）
+2. 名额空出后依次：C13 → C11 → C12 → FX-2 → FX-3 → C6a → RV-6 → RV-7 → C7b（H5 部分等 D-9）
+3. 依赖与占用满足后：FX-1b → FX-1c → FX-1d；FX-5b；C14 → C15；C6b；E1d → FX-6；E6b；最后 C11b
+
+进入 W2-1 的条件：本地闸门全绿且无豁免；全部 FX 卡、C14、C15 已合并；RV-5…RV-7 的 CRITICAL / HIGH 也已有对应 FX 卡并合并。
 
 ---
 
@@ -151,13 +162,13 @@ C10 合并后，按以下优先级依次填满编译型名额（≤ 4，10 §2.2
 | RV-1…RV-3 | `rv1-gateway`、`rv2-shared`、`rv3-storaged` | — | 各自的 `.review.md` | 是 | 与 C10 同时最多 3 个 |
 | RV-4 | `rv4-plugin` | C10 | `lanes/E/E6.review.md` | 是 | — |
 | A9c | `a9c-diff` | — | 09 指定条目、`contracts/diff-rules.yaml`、`contracts/routes.yaml` 的 `diffs` | 否 | B3b/B3c 也会往 09 追加，A9c 只改 ADR-017 列出的行和 DIFF-090，合并时由总协调处理表末冲突；名额空出后派发 |
-| C11 | `c11-impl` | C10 | `rust/crates/sdk/**` | 是 | 与 C6b 互斥 |
+| C11 | `c11-impl` | C10、FX-4 | `rust/crates/sdk/**` | 是 | 占用 `crates/sdk`：之后 C14、C6b 才能写 sdk（§2.4） |
 | C12 | `c12-impl` | C10 | `rust/xtask/**`、`rust/.cargo/config.toml` | 是 | — |
-| C13 | `c13-impl` | C10 | host 的 supervisor / lifecycle / supervision 测试 | 是 | 与 C6a 共享 `services/host`，文件不重叠方可并行；需要改 `runtime_db.rs`、`main.rs` 或 `lib.rs` 时先报告 |
-| C6a | `c6a-impl` | C10 | host 的 tasks / events / runtime_db / http / lib.rs / main.rs（见 §2.1） | 是 | 见上 |
+| C13 | `c13-impl` | C10 | host 的 supervisor / lifecycle / supervision 测试 | 是 | 占用 `services/host`：C6a 等它合并后再派发（§2.4，同一 crate 只有一个写者） |
+| C6a | `c6a-impl` | C10、C13 | host 的 tasks / events / runtime_db / http / lib.rs / main.rs（见 §2.1） | 是 | 占用 `services/host`，排在 C13 之后 |
 | C7b | `c7b-impl` | C10 | `rust/crates/mt-net/**` | 是 | 名额空出后派发 |
 | RV-5…RV-7 | `rv5-host`、`rv6-catalog`、`rv7-frontend` | C10 | 各自的 `.review.md` | 是（RV-7 否） | — |
-| C11b | `c11b-impl` | C11、C6a、C13、FX-1c、FX-5b、C14 | 三个服务的 `main.rs` | 是 | 这几张卡都会改这三个 `main.rs` 或其启动路径，C11b 排在它们全部合并之后 |
+| C11b | `c11b-impl` | C11、C6a、C13、FX-1d、FX-5b、C14、C15 | 三个服务的 `main.rs` | 是 | 三个服务的 `main.rs` 都会被前面这些卡改动，C11b 排在它们全部合并之后（§2.4） |
 | C6b | `c6b-impl` | C6a、C11 | `rust/crates/sdk/src/{tasks,events}/**` | 是 | — |
 | E1d | `e1d-impl` | C11、C12 | `rust/modules/catalog/**` | 是 | — |
 | E6b | `e6b-impl` | C7b、C11、C12 | `rust/services/plugin-runner/**` | 是 | — |
@@ -233,6 +244,8 @@ E10 四张子卡共用 `modules/metadata` 一个目录，**只能串行**，由�
 | D-6 | 10 §9 的授权 A-1…A-4 | 全部 | 本计划批准时 |
 | D-7 | 是否安装开发工具：`cargo-llvm-cov`（DoD 要求覆盖率，本机没有）、Playwright 及其浏览器（07 F4 / F7 要求，本机没有）。不批准时的替代做法见 ADR-016 与 §3.2 F4 行 | 全部；F4、F7 | W2-0a |
 | D-8 | 磁盘：清理已合并卡的 44 个旧 worktree（`/Volumes/STU/Code/mediatree-wt/*`，约 1.2 GiB 源码）与 `/tmp` 下的旧构建产物 | 全部 | W2-0a |
+| D-9 | H5：刮削出网是否检查目标地址。严格做法是白名单域名解析到局域网或本机地址就拒绝（防 DNS 重绑定与第三方插件探测内网）；但 Python 没有这项检查，用 hosts 或局域网代理访问 TMDB 的用户会刮削失败 | C7b、E6b | C7b 的 H5 部分派发前 |
+| D-10 | D08：旧备份里有孤立记录（例如指向已不存在影片的标签）时，恢复是拒绝还是照常恢复。Python 照常恢复；DIFF-007 已批准的只有完整性与表结构校验 | FX-5a | FX-5a 处理 D08 之前 |
 
 待批准 DIFF 的默认处理不变：**定稿前一律按 Python 原行为实现**（ADR-002、06 §2）。
 
