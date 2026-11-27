@@ -145,6 +145,8 @@ host 启动每个进程时设置如下环境变量：
 ### 3.4 模块 → host（host 提供的内部 API）
 `/internal/capabilities/resolve`、`/internal/config`（读取并订阅配置）、`/internal/tasks*`、`/internal/events/publish`、`/internal/events/subscribe`（长连接，NDJSON 流）、`/internal/log`（可选）。调用时都要带 `X-MT-Internal-Token`。
 
+`GET /internal/config` 约定增加顶层可选布尔字段 `first_setup_pending`。host 负责确认本实例有未消费的可信首装记录。字段缺失或状态无法确认时，网关不得据此开放建号。首次建号成功还需 host 条件写入凭据并消费资格。实现归属和跨重启验收见 [CCR-006](ccr/CCR-006-first-setup-authority.md)。
+
 ## 4. 存储契约（storaged 命令）
 
 - 传输方式：UDS 上的 HTTP，`POST /cmd/<name>`，请求和响应都是 JSON；批量操作用 `POST /batch`，数组中的多条命令在**同一个事务**中执行。

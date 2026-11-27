@@ -38,3 +38,4 @@
 | 2026-11-28 | 复审流转 | B3b、B3c、A9c | B3b `48449bd` 与 B3c `f86047b` 已补齐拒绝放行的待批准规则，第一轮评审各有 4 HIGH，已退回原作者。A9c `da45c50` 已交独立评审。 |
 | 2026-11-28 | 集成复验 | C10 | 在 `rust-refactor@a61a8e8` 上用 rustup、`MT_NET_OFFLINE=1` 复跑 ADR-016，18/18 项退出 0。主 workspace 测试通过 1350、忽略 1；Bangumi 83、contract-harness 128、demo-p1 单测 8。hello 示例的 WASI 测试程序以 0 项退出成功。格式、Clippy、cargo-deny 四项、xtask 与 Python 冻结路径检查均通过。命令、退出码及各项原始输出保存在外置盘 `mediatree-targets/c10-integrated-c10anpfs`。本次集成复验未重跑性能演示，P1 的 37/37 取自独立评审。 |
 | 2026-11-28 | 开工 | W2-0b | 新会话逐个核实为 Astra、xhigh，基于 `a61a8e8`。FX-5a、FX-1a、FX-4 已收到开工指令；RV-5 host 与 RV-4 plugin-runner 已就绪，按总数 6、编译型 4 的上限补位。 |
+| 2026-11-28 | 裁定 | FX-1a / CCR-006 | 核实 `bb6c114` §0.3。host 加载配置后创建日志与 runtime.db，网关观察不到可靠的首次部署事实。已通知作者推进网关消费侧、R1-04 和 R1-08；首装权限由 host 依据可信初始化记录确认，C15 / FX-1d 持久消费，G2 验证部署入口。未知身份在监听前失败。此决定没有扩大 FX-1a 的代码路径。 |

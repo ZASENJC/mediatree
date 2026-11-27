@@ -77,7 +77,7 @@
 | W2-0b | C6a 任务与事件（host） | `c6a-impl` | 待开始 | C13 | |
 | W2-0b | C7b mt-net 收口（含 H5，DIFF-091） | `c7b-impl` | 待开始（已批准） | C10 | 名额空出后 |
 | W2-0b | C9c demo-p1 场景 2 测法稳健性（新） | `c9c-impl` | 待开始 | C10 | P2 门槛之前完成 |
-| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | FX-1a 已开工 | 1c 另需 C6a，1d 另需 C15 | 含 CRITICAL R1-01；1c 用真实二进制重跑 demo 场景 1–3 |
+| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | FX-1a 已开工 | 1c 另需 C6a，1d 另需 C15 | R1-01 按 [CCR-006](../ccr/CCR-006-first-setup-authority.md) 开发消费侧，端到端首装验收由 C15 / FX-1d / G2 接力；1c 用真实二进制跑场景 1–3 |
 | W2-0b | FX-2 mt-fs | `fx2-mtfs` | 待开始（已批准） | C10 | H1–H4 |
 | W2-0b | FX-3 mt-proc | `fx3-mtproc` | 待开始（已批准） | C10 | H6、H7 |
 | W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 已开工 | — | H8 客户端部分、H9、H10 |
