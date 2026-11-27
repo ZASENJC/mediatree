@@ -57,3 +57,4 @@
 | 2026-11-28 | 合入及复验 | FX-1a、FX-4 | `c7c7156` 含 `af1782f` 及 `27cdeca` 的网关消费侧签署；随后 `6040632` 含 `2ce52aa` 及 `287ab65` 的 IPC 签署。两次主工作区 fmt/clippy/test/deny/xtask 各自全过（1370/0/1、1393/0/1）。最终版本 gateway 234/234、mt-ipc 62/62，demo-p1 自身锁 fmt/clippy/test 通过，单测 8/8。本轮共 20 项均退出 0，外置盘证据 `mediatree-targets/integration-b3c-fx1a-fx4-7bmyj1cc/results.json`。真实新卷建号与旧卷升级仍待联验。 |
 | 2026-11-28 | 条件未满足 | A9c | 第三轮独立签署 `4d0a22d` 关闭内容问题 R2-01，卡级验收 5/5；`the_exit_watcher_reports_a_killed_child_and_the_backoff_restarts_it` 在 A9c 验收时失败且无豁免。其它分支本轮绿灯不改变 A9c 的合并阻断。 |
 | 2026-11-28 | 决策及接续 | ADR-019、FX-1b、A9d | 用户定稿 B3 的 15 项取舍（16 个编号），本地提交 `894b96f`。A9d 和 FX-1b 从该提交各建新分支，原签署版本保留。C11 依赖已满足；自动事件轮中创建新会话的调用被桌面端拒绝，已改为启动卡，C13 原提议仍在。FX-5a 工作区未动。 |
+| 2026-11-28 | 送审 | A9d、FX-1b | 已核对独立评审分支分别从 `1a97ec0`、`8c81d75` 切出，A9c 和 FX-1a 的原签署保留。A9d 协调侧自测 8/8、负测 18/18、87 条规则 0 error / 2 warning，路由 103/101。FX-1b 受测源码 `c3c6a1d` 至交付只改卡片；协调侧在原树复跑代理传输 25 项、响应头与 gzip HEAD 各 1 项，共 27/27。两项均待独立结论和后续集成，未解除 A9c 的 wiring 阻断。 |
