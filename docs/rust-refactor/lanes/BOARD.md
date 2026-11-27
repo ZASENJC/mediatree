@@ -100,7 +100,7 @@
 
 | 子会话 | 会话 id | 卡 | 角色 | 分支 | 模型 | 本轮状态 | 最近更新 |
 |---|---|---|---|---|---|---|---|
-| `c10-impl` | `local_efed9ae8-6e11-40b5-9899-aa6ed5b0174b` | C10 | 实现 | `claude/rr-c10-deps-492049` | Astra（用户手动切换后续跑） | 测量完成（`45b61a8`），正在补记裁定 | 2026-11-27 |
+| `c10-impl` | `local_efed9ae8-6e11-40b5-9899-aa6ed5b0174b` | C10 | 实现 | `claude/rr-c10-deps-492049` | Astra（用户手动切换后续跑） | 完成 `cc12d62`，待评审（验收 21/21，P1 一项经裁定） | 2026-11-28 |
 | `b3b-spec` | `local_ff5e0826-860f-4daf-8e3f-17c4cadda5a5` | B3b | 规格探索（DIFF-072…079） | `claude/rr-b3b-merge-8e7696` | Astra | 完成 `a886ee3`，待评审 | 2026-11-27 |
 | `b3c-spec` | `local_20a9d09c-93fa-4e19-8d69-8ccaf997f8f7` | B3c | 规格探索（DIFF-080…087） | `claude/rr-b3c-manual-bb5f7b` | Astra | 完成 `96b681b`，待评审 | 2026-11-27 |
 | `rv1-gateway` | `local_f324e3b5-2ae0-4970-8925-4b67043bdeca` | RV-1（C5） | 评审 | `claude/rv-c5-eaca6f` | Astra | 完成，评审文件已入库 | 2026-11-27 |
