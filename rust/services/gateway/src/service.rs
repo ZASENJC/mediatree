@@ -31,6 +31,11 @@
 //! produced. Step 3's `503` comes before any 404 so a degraded module is reported as such
 //! (02 section 4) instead of looking like a missing route.
 
+mod json;
+mod query;
+
+use json::{read_json, validation_error};
+use query::{binding_target, query_param};
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -58,6 +63,11 @@ use crate::timeouts;
 
 /// The state every layer shares: one gateway process.
 pub type GatewayState = Arc<Gateway>;
+
+/// Private request extension set by the shipped router for a CCR-008 identity.
+/// Only the host can revoke and replace that identity in a single revision.
+#[derive(Clone, Copy, Debug)]
+pub struct HostManagedIdentity;
 
 /// Build the router.
 ///
@@ -94,8 +104,7 @@ async fn handle(State(gateway): State<GatewayState>, request: Request) -> Respon
     // The **raw** target keeps its percent-escapes and its query, which is what the module
     // must receive (ADR-007: no protocol conversion). The normalised path is only for
     // decisions the gateway makes itself.
-    let raw_path = paths::percent_decode(uri.path());
-    let normalised = paths::normalize(&raw_path);
+    let normalised = paths::routing_path(&uri);
 
     // 1. Static mounts. A static 404 must not be rewritten into the SPA by the outer
     //    layer, which is why the SPA layer checks the prefix again.
@@ -238,40 +247,33 @@ async fn auth_route(gateway: &Gateway, is_setup: bool, request: Request) -> Resp
         .get("password")
         .and_then(|value| value.as_str())
         .unwrap_or("");
-    let now = mt_auth::now_unix();
-    let nonce = new_nonce();
     let snapshot = gateway.auth();
-    if !is_setup {
-        let (outcome, update) = local::login(&snapshot.state, username, password, now, &nonce);
-        if let Some(update) = update {
-            // The upgrade is persisted by the host; this crate has no file access. The
-            // login still succeeds if the write fails, exactly like `config.py`'s swallowed
-            // exception (spec section 5.3).
-            tracing::info!(
-                user = %update.user,
-                "legacy password hash upgraded; the host must persist it"
-            );
+    if is_setup {
+        if snapshot.state.configured() {
+            return local::AuthFailure::AlreadyInitialized.response();
         }
-        match outcome {
-            local::LoginOutcome::Ok { token } => json_ok(&serde_json::json!({
-                "token": token,
-                "ok": true,
-            })),
-            local::LoginOutcome::Failed(failure) => failure.response(),
+        if let Err(failure) = local::validate_new_credentials(username, password) {
+            return failure.response();
         }
-    } else {
-        match local::setup(&snapshot.state, username, password, now, &nonce) {
-            local::SetupOutcome::Ok { token, update } => {
-                // Apply the new credentials to this process immediately so the returned
-                // token verifies against the same gateway that issued it.
-                gateway.set_auth(&crate::gateway::AuthConfig::with_hash(
-                    update.user,
-                    update.password_hash,
-                ));
-                json_ok(&serde_json::json!({ "token": token, "ok": true }))
-            }
-            local::SetupOutcome::Failed(failure) => failure.response(),
+        // CCR-006: the host must commit the credentials and consume the pending record
+        // atomically. Until C15 / FX-1d supplies that writer, there is no successful setup.
+        return local::module_unavailable("host");
+    }
+    let (outcome, update) = local::login(
+        &snapshot.state,
+        username,
+        password,
+        mt_auth::now_unix(),
+        &new_nonce(),
+    );
+    if let Some(update) = update {
+        tracing::info!(user = %update.user, "legacy password hash upgraded; the host must persist it");
+    }
+    match outcome {
+        local::LoginOutcome::Ok { token } => {
+            json_ok(&serde_json::json!({"token": token, "ok": true}))
         }
+        local::LoginOutcome::Failed(failure) => failure.response(),
     }
 }
 
@@ -344,6 +346,7 @@ async fn download_token_route(gateway: &Gateway, request: Request) -> Response {
 
 /// `/api/auth/change-password`.
 async fn change_password_route(gateway: &Gateway, request: Request) -> Response {
+    let host_managed = request.extensions().get::<HostManagedIdentity>().is_some();
     let snapshot = gateway.auth();
     let presented = presented_from(&request);
     let now = mt_auth::now_unix();
@@ -367,6 +370,7 @@ async fn change_password_route(gateway: &Gateway, request: Request) -> Response 
         text("new_username"),
         text("new_password"),
     ) {
+        local::ChangeOutcome::Ok { .. } if host_managed => local::module_unavailable("host"),
         local::ChangeOutcome::Ok { update } => {
             gateway.set_auth(&crate::gateway::AuthConfig::with_hash(
                 update.user,
@@ -392,7 +396,18 @@ async fn proxy_route(
     let auth_snapshot = gateway.auth();
     let routes = gateway.routes();
     let now = mt_auth::now_unix();
-    let presented = presented_from_parts(&uri, request.headers());
+    let query = uri.query().unwrap_or_default();
+    let media = query_param(query, auth::MEDIA_TOKEN_PARAM);
+    let download = query_param(query, auth::DOWNLOAD_TOKEN_PARAM);
+    let presented = Presented {
+        media_token_query: media.as_deref(),
+        media_token_header: request
+            .headers()
+            .get(auth::MEDIA_TOKEN_HEADER)
+            .and_then(|v| v.to_str().ok()),
+        download_token: download.as_deref(),
+        ..presented_from(&request)
+    };
 
     let level = match decision {
         Verdict::Public { .. } => Level::Public,
@@ -563,36 +578,6 @@ fn target_with_query(uri: &Uri) -> String {
         .unwrap_or_else(|| uri.path().to_string())
 }
 
-/// The target a download token is **bound to**: the request without its own `dl` parameter.
-///
-/// The token has to be minted before the link exists, so `POST /api/download-token` is told
-/// `{"path": "/api/backup?backup_type=full"}` - i.e. the path the user will open, without
-/// the token. The client then requests `/api/backup?backup_type=full&dl=<token>`, which is a
-/// *different* string. Hashing the raw target at verification time would therefore never
-/// match, so the `dl` parameter is removed from both sides before the binding is computed.
-/// Every other parameter stays, in order: `?backup_type=core` still fails a token minted for
-/// `?backup_type=full`.
-#[must_use]
-fn binding_target(uri: &Uri) -> String {
-    let path = uri.path();
-    let Some(query) = uri.query() else {
-        return path.to_string();
-    };
-    let kept: Vec<&str> = query
-        .split('&')
-        .filter(|pair| {
-            let key = pair.split_once('=').map_or(*pair, |(key, _)| key);
-            key != auth::DOWNLOAD_TOKEN_PARAM
-        })
-        .filter(|pair| !pair.is_empty())
-        .collect();
-    if kept.is_empty() {
-        path.to_string()
-    } else {
-        format!("{path}?{}", kept.join("&"))
-    }
-}
-
 fn collect_headers(headers: &HeaderMap) -> Vec<(String, String)> {
     headers
         .iter()
@@ -605,97 +590,15 @@ fn collect_headers(headers: &HeaderMap) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Everything `auth` needs, borrowed from the request parts.
-fn presented_from_parts<'a>(uri: &'a Uri, headers: &'a HeaderMap) -> Presented<'a> {
-    let query = uri.query().unwrap_or("");
+/// Local app-authenticated endpoints use the Authorization header only.
+fn presented_from(request: &Request) -> Presented<'_> {
     Presented {
-        authorization: headers
+        authorization: request
+            .headers()
             .get(header::AUTHORIZATION)
             .and_then(|value| value.to_str().ok()),
-        media_token_query: query_param(query, auth::MEDIA_TOKEN_PARAM),
-        media_token_header: headers
-            .get(auth::MEDIA_TOKEN_HEADER)
-            .and_then(|value| value.to_str().ok()),
-        download_token: query_param(query, auth::DOWNLOAD_TOKEN_PARAM),
+        ..Presented::default()
     }
-}
-
-fn presented_from(request: &Request) -> Presented<'_> {
-    presented_from_parts(request.uri(), request.headers())
-}
-
-/// First value of `name` in a raw query string, **percent-decoded** like `QueryParams`.
-///
-/// The first occurrence wins, matching Starlette's `request.query_params.get()`.
-fn query_param<'a>(query: &'a str, name: &str) -> Option<&'a str> {
-    query.split('&').find_map(|pair| {
-        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if key == name {
-            Some(value)
-        } else {
-            None
-        }
-    })
-}
-
-/// Read the request body as JSON.
-///
-/// An **empty** body is an error, not an empty object: each auth route declares
-/// `data: dict` with no default (`routers/auth.py:18`, `:29`; `main.py:407`), so FastAPI
-/// answers `422` with `{"type": "missing", "loc": ["body"], "msg": "Field required"}` when the
-/// body is absent. Returning an empty object instead would turn that 422 into a `401` from the
-/// credential comparison - a different status for the same request, which the B8 matrix
-/// catches on all fourteen `/api/auth/login` rows.
-async fn read_json(request: Request) -> Result<serde_json::Value, JsonBodyError> {
-    use http_body_util::BodyExt;
-    let bytes = request
-        .into_body()
-        .collect()
-        .await
-        .map_err(|_| JsonBodyError::Missing)?
-        .to_bytes();
-    if bytes.is_empty() {
-        return Err(JsonBodyError::Missing);
-    }
-    serde_json::from_slice(&bytes).map_err(|_| JsonBodyError::Invalid)
-}
-
-/// Why a JSON body could not be used. Both variants are a 422; the distinction is only in the
-/// `type` string FastAPI would emit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum JsonBodyError {
-    /// No body at all: `type: "missing"`, `loc: ["body"]`.
-    Missing,
-    /// A body that is not JSON: `type: "json_invalid"`, `loc: ["body", <n>]`.
-    Invalid,
-}
-
-/// `422 {"detail": [{"type": ..., "loc": ..., "msg": ..., "input": ...}]}`.
-///
-/// The two shapes FastAPI produces for a missing versus an unparseable body, verbatim: a client
-/// that omits the body gets `missing` / `Field required`, and one that sends garbage gets
-/// `json_invalid` / `JSON decode error`. The frontend distinguishes them in its error toast, so
-/// the `type` is not cosmetic.
-fn validation_error(error: JsonBodyError) -> Response {
-    let body = match error {
-        JsonBodyError::Missing => serde_json::json!({
-            "detail": [{
-                "type": "missing",
-                "loc": ["body"],
-                "msg": "Field required",
-                "input": null,
-            }],
-        }),
-        JsonBodyError::Invalid => serde_json::json!({
-            "detail": [{
-                "type": "json_invalid",
-                "loc": ["body", 0],
-                "msg": "JSON decode error",
-                "input": {},
-            }],
-        }),
-    };
-    local::json_response(StatusCode::UNPROCESSABLE_ENTITY, &body)
 }
 
 fn json_ok(value: &serde_json::Value) -> Response {
@@ -850,13 +753,15 @@ mod tests {
     }
 
     #[test]
-    fn the_query_parameter_lookup_takes_the_first_value() {
-        assert_eq!(query_param("token=a&token=b", "token"), Some("a"));
-        assert_eq!(query_param("x=1&token=b", "token"), Some("b"));
-        assert_eq!(query_param("x=1", "token"), None);
-        // A valueless parameter is an empty string, not absent.
-        assert_eq!(query_param("token&x=1", "token"), Some(""));
-        assert_eq!(query_param("", "token"), None);
+    fn query_lookup_decodes_names_and_values_once_and_takes_the_last() {
+        assert_eq!(
+            query_param("tag=a&%74ag=b+%2B%253A", "tag").as_deref(),
+            Some("b +%3A")
+        );
+        assert_eq!(query_param("tag=a&tag", "tag").as_deref(), Some(""));
+        assert!(query_param("x=1", "tag").is_none());
+        let uri: Uri = "/api/backup?q=%2B&&%64l=x".parse().unwrap();
+        assert_eq!(binding_target(&uri), "/api/backup?q=%2B&");
     }
 
     #[test]

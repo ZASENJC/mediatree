@@ -100,6 +100,13 @@ pub fn normalize(path: &str) -> String {
     out
 }
 
+/// Normalized path for both request dispatch and revision-gated authentication. The URI
+/// parser has already split out the query; never parse its path as a complete target again.
+#[must_use]
+pub fn routing_path(uri: &axum::http::Uri) -> String {
+    normalize(&percent_decode(uri.path()))
+}
+
 /// `normalize(percent_decode(target))`, keeping `target`'s query string out of it.
 ///
 /// The input may be an origin-form request target (`/a/b?x=1`); everything from

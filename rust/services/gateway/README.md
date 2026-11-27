@@ -54,5 +54,5 @@ Starlette 是"最后注册的在最外层"，tower/axum 是"先加的在最外�
 ## 不做什么
 
 - 不解析 Range、不做转码、不读数据库（红线 3：`/api/health` 改读 storaged 的 `/internal/ready`）。
-- 不写 `config.json`（DIFF-006 归 host），`login` / `setup` / `change-password` 返回 `CredentialUpdate`。
+- `config.json` 归 host 写入（DIFF-006）。已有磁盘账号以持久哈希为准。只有确认 `config.json` 缺失、环境用户名和口令齐全且没有已知持久身份冲突时，才使用纯环境预配。旧版已保存同名用户名、哈希明确为空且完整环境预配无冲突时，网关支持通过经双向认证、绑定本实例与网关代次的专用 host 适配器核对实际账号和口令。肯定答复须匹配仍然有效的 `auth_revision`；原会话与媒体 token 沿用原签名材料。适配器尚未接入生产的 C14/C15，实际二进制遇到这类旧卷时会在监听前提示恢复。见 [CCR-008](../../../docs/rust-refactor/ccr/CCR-008-legacy-env-admin-migration.md)。首次建号需要明确未配置的磁盘字段和 host 经受保护的 `/internal/config` 返回的 `first_setup_pending: true`。当 host 的原子建号接口尚未接入时，合法建号请求返回 `503 module_unavailable`（`module: "host"`），待 C15 / FX-1d 完成持久化与资格消费。见 [CCR-006](../../../docs/rust-refactor/ccr/CCR-006-first-setup-authority.md)。
 - 不实现媒体库密码校验（DIFF-011 保持现状）。

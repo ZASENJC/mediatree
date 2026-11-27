@@ -205,22 +205,14 @@ async fn an_uninitialised_install_issues_no_tokens() {
             Some("{\"username\":\"admin\",\"password\":\"longenough\"}"),
         )
         .await;
-    assert_eq!(status, StatusCode::OK, "body: {body:?}");
-    assert!(String::from_utf8_lossy(&body).contains("\"ok\":true"));
-
-    // And after setup the same gateway can issue a media token.
-    let credentials = basic_header("admin", "longenough");
-    let (status, _, body) = harness
-        .request(
-            "POST",
-            "/api/media-token",
-            &[("authorization", &credentials)],
-            None,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "body: {body:?}");
-    let text = String::from_utf8_lossy(&body).to_string();
-    assert!(text.contains("\"token\":\"media:"), "body: {text}");
+    // CCR-006: even a confirmed fresh install needs the host's atomic credential write.
+    // This harness has no host writer. It must not receive a session or alter the snapshot.
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "body: {body:?}");
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["module"],
+        "host"
+    );
+    assert!(!harness.gateway.auth().state.configured());
 }
 
 #[tokio::test]

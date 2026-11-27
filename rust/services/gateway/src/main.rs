@@ -30,13 +30,9 @@
 //!    endpoint is `MT_HOST_SOCKET` at generation 1: the host is not hot-swappable
 //!    (`03 §2` makes it `restart-only`), so its generation never moves.
 //!
-//! 3. **Reading the two credential keys out of `config.json`.** `C4c` owns that file
-//!    and will push credentials through `Gateway::set_auth` when it lands. Until it
-//!    does, a gateway that started with `AuthConfig::uninitialized()` would answer
-//!    401 to every non-public route — i.e. a login screen that cannot log in. Two
-//!    `serde_json` reads are the smallest honest bridge; a missing or unreadable file
-//!    stays uninitialized rather than refusing to start, because refusing here would
-//!    take the port down over a file `host` is the owner of.
+//! 3. **Resolving administrator state before listening.** Startup combines persisted
+//!    credentials with the environment. A first installation needs positive confirmation
+//!    from the host. If the state cannot be established, startup fails with a diagnostic.
 //!
 //! # Environment
 //!
@@ -64,8 +60,9 @@
 
 #![forbid(unsafe_code)]
 
+mod startup_auth;
+
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use axum::routing::get;
 
@@ -81,7 +78,20 @@ fn main() -> std::process::ExitCode {
 
 fn run() -> Result<(), String> {
     let env = Environment::read()?;
-    let auth = credentials(&env.data_dir);
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("无法创建运行时：{error}"))?;
+    let auth = runtime.block_on(startup_auth::credentials(
+        &env.data_dir,
+        env.host_socket.as_deref(),
+        &env.internal_token,
+        env.generation,
+        // C14 must authenticate both endpoints and bind the gateway generation.
+        // The deployed shared-token client cannot carry a legacy credential.
+        None,
+        startup_auth::environment,
+    ))?;
     eprintln!(
         "mt-gateway: module={} gen={} socket={} host_socket={} storaged_socket={} data_dir={} \
          dist={} auth_configured={} tcp={}",
@@ -96,7 +106,7 @@ fn run() -> Result<(), String> {
         env.dist_dir
             .as_ref()
             .map_or_else(|| "-".to_string(), |path| path.display().to_string()),
-        !auth.user.is_empty(),
+        auth.configured(),
         env.listen.as_deref().unwrap_or("-")
     );
 
@@ -108,20 +118,13 @@ fn run() -> Result<(), String> {
         .as_deref()
         .and_then(|listen| listen.rsplit_once(':'))
         .map_or_else(|| "80".to_string(), |(_, port)| port.to_string());
-    let gateway = Arc::new(gateway::Gateway::new(
-        config,
-        auth,
-        // `04 §4`'s snapshot starts empty on purpose: every API route answers 503
-        // `module_unavailable` until the host reports a generation, which is the
-        // correct answer before the host exists (C5's `RoutingTable::empty`).
-        gateway::routing::RoutingTable::empty(),
-    ));
+    let mut routes = gateway::routing::RoutingTable::empty();
     // `02 §1`: the host owns `/api/config` and `/api/version`, and the gateway
     // forwards those three rows to `mt-host`'s own socket. Publishing the endpoint
     // here is the one registration nothing else does: the host is `restart-only`
     // (`03 §2`), so its generation is always 1 and it never appears in a swap.
     if let Some(host_socket) = env.host_socket.as_ref() {
-        gateway.swap_module(gateway::routing::ModuleEndpoint::new(
+        routes.set(gateway::routing::ModuleEndpoint::new(
             "host",
             1,
             host_socket.display().to_string(),
@@ -136,61 +139,125 @@ fn run() -> Result<(), String> {
         );
     }
 
-    let router = gateway::build_router(Arc::clone(&gateway))
+    let (router, lease) = auth.router(config, routes)?;
+    let router = router
         // `03 §3.3`: the two endpoints every process answers. They are added here
         // rather than in the library because `02 §2.1` gives the gateway exactly six
         // public rows, and a seventh inside the allowlist would be a contract change.
         .route("/internal/health", get(internal_health))
         .route("/internal/ready", get(internal_ready));
 
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .map_err(|error| format!("无法创建运行时：{error}"))?;
     runtime.block_on(async move {
-        if let Some(parent) = env.socket.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|error| format!("无法创建 {}：{error}", parent.display()))?;
-        }
-        // A stale socket from a previous generation makes `bind` fail with
-        // EADDRINUSE; the generation number is in the filename, so any file there
-        // belongs to a finished process.
-        let _ = std::fs::remove_file(&env.socket);
-        let listener = tokio::net::UnixListener::bind(&env.socket)
-            .map_err(|error| format!("无法监听 {}：{error}", env.socket.display()))?;
-        restrict(&env.socket);
-        eprintln!("mt-gateway: 监听 {}", env.socket.display());
-
-        let tcp = match env.listen.as_deref() {
-            Some(address) => {
-                let listener = tokio::net::TcpListener::bind(address)
-                    .await
-                    .map_err(|error| format!("无法监听 {address}：{error}"))?;
-                eprintln!("mt-gateway: HTTP 监听 {address}");
-                Some(listener)
-            }
-            None => None,
+        let bind = bind_listeners(&env);
+        let (listener, tcp, _socket_path) = match &lease {
+            Some(lease) => lease.during(bind).await??,
+            None => bind.await?,
         };
-
-        match tcp {
-            Some(tcp) => {
-                tokio::select! {
-                    result = axum::serve(listener, router.clone()).with_graceful_shutdown(
-                        shutdown_signal(),
-                    ) => result.map_err(|error| format!("UDS 服务异常退出：{error}"))?,
-                    result = axum::serve(tcp, router)
-                        .with_graceful_shutdown(shutdown_signal()) => {
-                        result.map_err(|error| format!("TCP 服务异常退出：{error}"))?
-                    }
-                }
-                Ok(())
-            }
-            None => axum::serve(listener, router)
-                .with_graceful_shutdown(shutdown_signal())
-                .await
-                .map_err(|error| format!("UDS 服务异常退出：{error}")),
+        let serve = serve_listeners(listener, tcp, router);
+        match lease {
+            Some(lease) => tokio::select! {
+                biased;
+                () = lease.invalidated() => Err("旧版管理员校验已失效，网关退出以重新确认身份。".into()),
+                result = serve => result,
+            },
+            None => serve.await,
         }
     })
+}
+
+async fn serve_listeners(
+    listener: tokio::net::UnixListener,
+    tcp: Option<tokio::net::TcpListener>,
+    router: axum::Router,
+) -> Result<(), String> {
+    match tcp {
+        Some(tcp) => {
+            tokio::select! {
+                result = axum::serve(listener, router.clone()).with_graceful_shutdown(
+                    shutdown_signal(),
+                ) => result.map_err(|error| format!("UDS 服务异常退出：{error}"))?,
+                result = axum::serve(tcp, router)
+                    .with_graceful_shutdown(shutdown_signal()) => {
+                    result.map_err(|error| format!("TCP 服务异常退出：{error}"))?
+                }
+            }
+            Ok(())
+        }
+        None => axum::serve(listener, router)
+            .with_graceful_shutdown(shutdown_signal())
+            .await
+            .map_err(|error| format!("UDS 服务异常退出：{error}")),
+    }
+}
+
+/// Bind the two configured listeners. Legacy activation fences each poll, including
+/// an asynchronous TCP address lookup, against the same revision verified at startup.
+async fn bind_listeners(
+    env: &Environment,
+) -> Result<
+    (
+        tokio::net::UnixListener,
+        Option<tokio::net::TcpListener>,
+        OwnedSocketPath,
+    ),
+    String,
+> {
+    let tcp = match env.listen.as_deref() {
+        Some(address) => {
+            let listener = tokio::net::TcpListener::bind(address)
+                .await
+                .map_err(|error| format!("无法监听 {address}：{error}"))?;
+            eprintln!("mt-gateway: HTTP 监听 {address}");
+            Some(listener)
+        }
+        None => None,
+    };
+
+    if let Some(parent) = env.socket.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("无法创建 {}：{error}", parent.display()))?;
+    }
+    // A stale socket from a previous generation makes `bind` fail with
+    // EADDRINUSE; the generation number is in the filename, so any file there
+    // belongs to a finished process.
+    let _ = std::fs::remove_file(&env.socket);
+    let listener = tokio::net::UnixListener::bind(&env.socket)
+        .map_err(|error| format!("无法监听 {}：{error}", env.socket.display()))?;
+    let owned =
+        OwnedSocketPath::record(&env.socket).map_err(|_| "无法确认已绑定的网关 socket。")?;
+    restrict(&env.socket);
+    eprintln!("mt-gateway: 监听 {}", env.socket.display());
+
+    Ok((listener, tcp, owned))
+}
+
+/// Removing a stale path on cancellation or shutdown must never unlink a replacement.
+struct OwnedSocketPath {
+    path: PathBuf,
+    device: u64,
+    inode: u64,
+}
+impl OwnedSocketPath {
+    fn record(path: &std::path::Path) -> std::io::Result<Self> {
+        use std::os::unix::fs::MetadataExt;
+        let meta = std::fs::symlink_metadata(path)?;
+        Ok(Self {
+            path: path.into(),
+            device: meta.dev(),
+            inode: meta.ino(),
+        })
+    }
+}
+impl Drop for OwnedSocketPath {
+    fn drop(&mut self) {
+        use std::os::unix::fs::{FileTypeExt, MetadataExt};
+        if let Ok(meta) = std::fs::symlink_metadata(&self.path) {
+            if meta.file_type().is_socket() && (meta.dev(), meta.ino()) == (self.device, self.inode)
+            {
+                let _ = std::fs::remove_file(&self.path);
+            }
+        }
+    }
 }
 
 /// `GET /internal/health` — `03 §3.3`: "进程能响应就返回 200".
@@ -227,9 +294,9 @@ struct Environment {
 
 impl Environment {
     fn read() -> Result<Self, String> {
-        let data_dir = std::env::var("MT_DATA_DIR")
+        let data_dir = std::env::var_os("MT_DATA_DIR")
             .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("data"));
+            .unwrap_or_else(|| PathBuf::from("data"));
         let generation = std::env::var("MT_GEN")
             .ok()
             .and_then(|value| value.parse::<u64>().ok())
@@ -276,7 +343,7 @@ impl Environment {
             module_id,
             generation,
             socket,
-            host_socket: std::env::var("MT_HOST_SOCKET").ok().map(PathBuf::from),
+            host_socket: std::env::var_os("MT_HOST_SOCKET").map(PathBuf::from),
             storaged_socket,
             internal_token,
             data_dir,
@@ -284,50 +351,6 @@ impl Environment {
             listen,
         })
     }
-}
-
-/// Reads `auth_user` / `auth_password_hash` out of `config.json`.
-///
-/// Lenient by design: a missing file is a fresh install (`config.py`'s defaults), and
-/// an unreadable one is `C4c`'s DIFF-006 refusal to make. The gateway's job is to
-/// present whatever credentials exist, not to decide whether the file should exist.
-fn credentials(data_dir: &std::path::Path) -> gateway::AuthConfig {
-    let path = data_dir.join("config.json");
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return gateway::AuthConfig::uninitialized();
-    };
-    let Ok(document) = serde_json::from_str::<serde_json::Value>(&text) else {
-        // DIFF-006 refuses a corrupt config in `host`; a gateway that cannot parse it
-        // must not invent an administrator, and must not crash either.
-        eprintln!(
-            "mt-gateway: {} 解析失败，按“尚未配置管理员”启动（DIFF-006 的拒绝属于 host）",
-            path.display()
-        );
-        return gateway::AuthConfig::uninitialized();
-    };
-    let user = document
-        .get("auth_user")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default();
-    let hash = document
-        .get("auth_password_hash")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default();
-    // `AUTH_USER` / `AUTH_PASS` deployments (the Python image's own variables) are the
-    // one case where a plaintext password is the credential.
-    if user.is_empty() {
-        return gateway::AuthConfig::uninitialized();
-    }
-    if hash.is_empty() {
-        let password = std::env::var("AUTH_PASS").unwrap_or_default();
-        return gateway::AuthConfig {
-            user: user.to_string(),
-            password_hash: String::new(),
-            password,
-            fallback_secret: std::env::var("MEDIATREE_MEDIA_TOKEN_SECRET").ok(),
-        };
-    }
-    gateway::AuthConfig::with_hash(user, hash)
 }
 
 /// `chmod 0600` on the socket, so only the runtime user can dial it (`03 §3.1`).

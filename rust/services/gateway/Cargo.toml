@@ -69,7 +69,7 @@ name = "mt-gateway"
 path = "src/main.rs"
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["full"] }
+tokio = { workspace = true, features = ["full", "test-util"] }
 serde_json.workspace = true
 # The integration tests boot the real router and a real UDS module, so they need the same
 # stack the service uses; `http-body-util` is how a test collects a streamed body, and
