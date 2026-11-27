@@ -107,7 +107,11 @@ impl Endpoint {
                 Component::Prefix(_) => return Err(bad("the path must not have a prefix")),
             }
         }
-        if rendered.len() > MAX_ENDPOINT_BYTES {
+        let bytes = path.as_os_str().as_encoded_bytes();
+        if bytes.ends_with(b"/") || bytes.ends_with(b"/.") || bytes.contains(&0) {
+            return Err(bad("the path must name a socket file"));
+        }
+        if bytes.len() > MAX_ENDPOINT_BYTES {
             return Err(bad("the path is longer than sockaddr_un allows"));
         }
         Ok(Self {
@@ -173,20 +177,51 @@ pub type IpcStream = std::os::unix::net::UnixStream;
 #[cfg(not(unix))]
 pub struct IpcStream;
 
-/// Connect to a module's socket.
-///
-/// The socket is set to a write/read timeout by the caller through [`IpcStream`]'s
-/// own setters; nothing here blocks forever on a peer that accepted and went quiet,
-/// because [`client::InternalClient`] applies its own deadlines.
+/// Open a blocking stream within the client's default connection budget.
 pub fn connect(endpoint: &Endpoint) -> Result<IpcStream, IpcError> {
     #[cfg(unix)]
     {
-        std::os::unix::net::UnixStream::connect(endpoint.as_path()).map_err(IpcError::Connect)
+        let deadline = crate::deadline::after(
+            std::time::Instant::now().into(),
+            crate::client::DEFAULT_TIMEOUT,
+        )?;
+        let stream =
+            crate::deadline::blocking(crate::deadline::until(deadline, connect_async(endpoint)))?
+                .into_std()?;
+        stream.set_nonblocking(false)?;
+        Ok(stream)
     }
     #[cfg(not(unix))]
     {
         let _ = endpoint;
         Err(IpcError::Unsupported)
+    }
+}
+
+#[cfg(unix)]
+pub(crate) async fn connect_async(endpoint: &Endpoint) -> Result<tokio::net::UnixStream, IpcError> {
+    retry_connect(|| tokio::net::UnixStream::connect(endpoint.as_path())).await
+}
+
+#[cfg(unix)]
+async fn retry_connect<S, F: std::future::Future<Output = io::Result<S>>>(
+    mut attempt: impl FnMut() -> F,
+) -> Result<S, IpcError> {
+    loop {
+        match attempt().await {
+            Ok(stream) => return Ok(stream),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) =>
+            {
+                // Linux can return EAGAIN for a full local accept queue. Retry only
+                // the connect, before any request bytes have been sent.
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+            Err(error) => return Err(IpcError::Connect(error)),
+        }
     }
 }
 
@@ -199,6 +234,32 @@ pub const fn supported() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn transient_connect_attempts_end_on_success_or_the_original_deadline() {
+        let mut sequence = [
+            Err(io::ErrorKind::Interrupted.into()),
+            Err(io::ErrorKind::WouldBlock.into()),
+            Ok(42),
+        ]
+        .into_iter();
+        assert_eq!(
+            retry_connect(|| std::future::ready(sequence.next().unwrap()))
+                .await
+                .unwrap(),
+            42
+        );
+        let end = tokio::time::Instant::now() + std::time::Duration::from_millis(12);
+        let mut attempts = 0;
+        let connect = retry_connect(|| {
+            attempts += 1;
+            std::future::ready(Err::<(), _>(io::ErrorKind::WouldBlock.into()))
+        });
+        let result = crate::deadline::until(end, connect).await;
+        assert!(matches!(result, Err(IpcError::Io(e)) if e.kind() == io::ErrorKind::TimedOut));
+        assert_eq!(attempts, 3);
+        assert_eq!(tokio::time::Instant::now(), end);
+    }
 
     #[test]
     fn the_documented_layout_is_built() {
@@ -231,7 +292,14 @@ mod tests {
             Endpoint::new("/run/./x.sock").unwrap().as_path(),
             Path::new("/run/./x.sock")
         );
-        for path in ["run/mediatree/x.sock", "/run/../etc/x.sock", "../x.sock"] {
+        for path in [
+            "run/mediatree/x.sock",
+            "/run/../etc/x.sock",
+            "../x.sock",
+            "/run/x.sock/",
+            "/run/x.sock/.",
+            "/run/\0.sock",
+        ] {
             let error = Endpoint::new(path).unwrap_err();
             assert!(
                 matches!(error, IpcError::BadEndpoint { .. }),
@@ -255,10 +323,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_real_socket_round_trips() {
-        let dir = std::env::temp_dir().join(format!("mt-ipc-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("probe.sock");
-        let _ = std::fs::remove_file(&path);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("probe.sock");
         let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
         let endpoint = Endpoint::new(&path).unwrap();
 
@@ -274,14 +340,13 @@ mod tests {
         stream.read_to_string(&mut buffer).unwrap();
         handle.join().unwrap();
         assert_eq!(buffer, "hello");
-        let _ = std::fs::remove_file(&path);
-        let _ = std::fs::remove_dir(&dir);
     }
 
     #[cfg(unix)]
     #[test]
     fn connecting_to_a_missing_socket_is_an_error_not_a_panic() {
-        let endpoint = Endpoint::new("/tmp/mediatree-definitely-absent.sock").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let endpoint = Endpoint::new(dir.path().join("missing.sock")).unwrap();
         assert!(matches!(connect(&endpoint), Err(IpcError::Connect(_))));
     }
 }

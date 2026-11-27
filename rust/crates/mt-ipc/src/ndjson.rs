@@ -11,11 +11,11 @@
 //!   check is on the serialized JSON, where a literal newline can only appear if the
 //!   caller handed in already-serialized text rather than a `Value`.
 
-use std::io::{BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 
 use crate::socket::IpcError;
 
-/// Largest single NDJSON line.
+/// Largest UTF-8 payload in bytes, excluding LF or CRLF framing.
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 
 /// Line-oriented reader over any buffered reader.
@@ -24,12 +24,16 @@ pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 /// (`None`) from "the peer sent garbage" (`Some(Err(..))`).
 pub struct NdjsonReader<R: BufRead> {
     inner: R,
+    failed: bool,
 }
 
 impl<R: BufRead> NdjsonReader<R> {
     /// Wrap a reader.
     pub fn new(inner: R) -> Self {
-        Self { inner }
+        Self {
+            inner,
+            failed: false,
+        }
     }
 
     /// Read the next non-empty line.
@@ -37,25 +41,66 @@ impl<R: BufRead> NdjsonReader<R> {
     /// Blank lines are skipped rather than returned: a keep-alive newline between
     /// events is harmless, and turning it into a parse error would make the stream
     /// brittle against a peer that flushes with an extra `\n`.
+    /// An oversized frame ends the stream so its unread suffix cannot become an event.
     pub fn next_line(&mut self) -> Option<Result<String, IpcError>> {
+        self.next_with_limit(MAX_LINE_BYTES)
+    }
+
+    fn next_with_limit(&mut self, limit: usize) -> Option<Result<String, IpcError>> {
+        if self.failed {
+            return None;
+        }
+        let mut bytes = Vec::new();
         loop {
-            let mut buffer = String::new();
-            match self.inner.read_line(&mut buffer) {
+            // Take wraps the buffered reader *before* read_until can append a chunk.
+            let mut frame = (&mut self.inner).take(limit as u64 + 1);
+            match frame.read_until(b'\n', &mut bytes) {
                 Ok(0) => return None,
                 Ok(_) => {}
-                Err(error) => return Some(Err(IpcError::Io(error))),
+                Err(error) => {
+                    self.failed = true;
+                    return Some(Err(error.into()));
+                }
             }
-            if buffer.len() > MAX_LINE_BYTES {
+            if bytes.len() == limit + 1 && bytes.last() == Some(&b'\r') {
+                // Only a pending CR can make a lookahead necessary. Every other
+                // excess payload byte is rejected even if the peer stays open.
+                // read_exact retries Interrupted and fetches at most one byte.
+                let mut next = [0];
+                match self.inner.read_exact(&mut next) {
+                    Ok(()) if next == *b"\n" => {
+                        bytes.pop();
+                    }
+                    Ok(()) => {}
+                    Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => {}
+                    Err(error) => {
+                        self.failed = true;
+                        return Some(Err(error.into()));
+                    }
+                }
+            } else if bytes.last() == Some(&b'\n') {
+                bytes.pop();
+                if bytes.last() == Some(&b'\r') {
+                    bytes.pop();
+                }
+            }
+            if bytes.len() > limit {
+                self.failed = true;
                 return Some(Err(IpcError::TooLarge {
                     what: "NDJSON line",
-                    limit: MAX_LINE_BYTES,
+                    limit,
                 }));
             }
-            let trimmed = buffer.trim_end_matches(['\r', '\n']);
-            if trimmed.is_empty() {
-                continue;
+            // Preserve the previous handling of trailing carriage returns inside budget.
+            while bytes.last() == Some(&b'\r') {
+                bytes.pop();
             }
-            return Some(Ok(trimmed.to_string()));
+            if !bytes.is_empty() {
+                return Some(
+                    String::from_utf8(bytes)
+                        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e).into()),
+                );
+            }
         }
     }
 }
@@ -73,16 +118,16 @@ impl<W: Write> NdjsonWriter<W> {
 
     /// Write one line. The payload must not contain a newline.
     pub fn write_line(&mut self, payload: &str) -> Result<(), IpcError> {
-        if payload.contains(['\n', '\r']) {
-            return Err(IpcError::Malformed(
-                "an NDJSON payload must not contain a newline".to_string(),
-            ));
-        }
         if payload.len() > MAX_LINE_BYTES {
             return Err(IpcError::TooLarge {
                 what: "NDJSON line",
                 limit: MAX_LINE_BYTES,
             });
+        }
+        if payload.contains(['\n', '\r']) {
+            return Err(IpcError::Malformed(
+                "an NDJSON payload must not contain a newline".to_string(),
+            ));
         }
         self.inner
             .write_all(payload.as_bytes())
@@ -114,6 +159,22 @@ mod tests {
     }
 
     #[test]
+    fn maximum_writer_payload_round_trips_with_lf_or_crlf() {
+        let text = "é".repeat(MAX_LINE_BYTES / 2);
+        let mut writer = NdjsonWriter::new(Vec::new());
+        writer.write_line(&text).unwrap();
+        let mut wire = writer.into_inner();
+        for crlf in [false, true] {
+            if crlf {
+                wire.insert(MAX_LINE_BYTES, b'\r');
+            }
+            let mut reader =
+                NdjsonReader::new(std::io::BufReader::with_capacity(31, wire.as_slice()));
+            assert_eq!(reader.next_line().unwrap().unwrap(), text);
+        }
+    }
+
+    #[test]
     fn an_overlong_line_is_an_error_not_a_growing_buffer() {
         let long = "x".repeat(MAX_LINE_BYTES + 10);
         let mut reader = NdjsonReader::new(Cursor::new(long.into_bytes()));
@@ -121,6 +182,42 @@ mod tests {
             IpcError::TooLarge { limit, .. } => assert_eq!(limit, MAX_LINE_BYTES),
             other => panic!("expected TooLarge, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn stops_at_the_first_excess_byte_and_discards_the_stream() {
+        let mut input = Cursor::new(b"abcdef\nnext\n");
+        let mut reader = NdjsonReader::new(&mut input);
+        assert!(matches!(
+            reader.next_with_limit(3),
+            Some(Err(IpcError::TooLarge { limit: 3, .. }))
+        ));
+        assert!(reader.next_with_limit(3).is_none());
+        assert_eq!(input.position(), 4);
+    }
+
+    #[test]
+    fn bounded_crlf_lookahead_and_unterminated_last_frame() {
+        for (bytes, value) in [
+            (b"abc\r\n".as_slice(), "abc"),
+            (b"abc", "abc"),
+            (b"abc\n", "abc"),
+        ] {
+            let mut reader = NdjsonReader::new(std::io::BufReader::with_capacity(1, bytes));
+            assert_eq!(reader.next_with_limit(3).unwrap().unwrap(), value);
+            assert!(reader.next_with_limit(3).is_none());
+        }
+        let mut reader = NdjsonReader::new(Cursor::new(b"abc\rX"));
+        assert!(matches!(
+            reader.next_with_limit(3),
+            Some(Err(IpcError::TooLarge { .. }))
+        ));
+        let mut writer = NdjsonWriter::new(Vec::new());
+        assert!(matches!(
+            writer.write_line(&"x".repeat(MAX_LINE_BYTES + 1)),
+            Err(IpcError::TooLarge { .. })
+        ));
+        assert!(writer.into_inner().is_empty());
     }
 
     #[test]

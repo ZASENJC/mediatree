@@ -10,12 +10,15 @@
 //! to detect a half-closed peer to avoid hanging on the next call. The cost is one
 //! `connect()` per internal call, which on a UDS is a memcpy.
 
-use std::io::{BufReader, Read, Write};
+use std::future::Future;
 use std::path::PathBuf;
 use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::time::Instant;
 
-use crate::server::{MAX_BODY, MAX_HEADERS, MAX_HEADER_LINE};
-use crate::socket::{connect, Endpoint, IpcError};
+use crate::deadline;
+use crate::server::{MAX_BODY, MAX_HEADERS, MAX_HEADER_LINE, MAX_REQUEST_LINE};
+use crate::socket::{connect_async, Endpoint, IpcError};
 
 /// Default deadline for one internal call.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -97,6 +100,62 @@ impl InternalClient {
         path: &str,
         body: Option<&[u8]>,
     ) -> Result<CallResponse, IpcError> {
+        let end = deadline::after(std::time::Instant::now().into(), self.timeout)?;
+        deadline::blocking(self.send_until(end, method, path, body, connect_async(&self.endpoint)))
+    }
+
+    /// Perform one call on the current Tokio runtime. Dropping the future closes
+    /// the connection and cancels pending I/O. A request already sent can still
+    /// be processed by its peer.
+    pub async fn send_async(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&[u8]>,
+    ) -> Result<CallResponse, IpcError> {
+        let end = deadline::after(Instant::now(), self.timeout)?;
+        self.send_until(end, method, path, body, connect_async(&self.endpoint))
+            .await
+    }
+
+    async fn send_until<S: AsyncRead + AsyncWrite + Unpin>(
+        &self,
+        end: Instant,
+        method: &str,
+        path: &str,
+        body: Option<&[u8]>,
+        connect: impl Future<Output = Result<S, IpcError>>,
+    ) -> Result<CallResponse, IpcError> {
+        deadline::until(end, async {
+            let body = body.unwrap_or_default();
+            let head = self.request_head(method, path, body.len())?;
+            let mut stream = connect.await?;
+            // The timer wheel may wake later than the precise Instant. Check it
+            // again before handing the first request byte to the transport.
+            deadline::check(end)?;
+            stream.write_all(head.as_bytes()).await?;
+            stream.write_all(body).await?;
+            stream.flush().await?;
+            read_response(stream, self.max_body).await
+        })
+        .await
+    }
+
+    fn request_head(&self, method: &str, path: &str, body_len: usize) -> Result<String, IpcError> {
+        if method.len().saturating_add(path.len()) > MAX_REQUEST_LINE - b"  HTTP/1.1\r\n".len() {
+            return Err(IpcError::TooLarge {
+                what: "request line",
+                limit: MAX_REQUEST_LINE,
+            });
+        }
+        if self.token.len() > MAX_HEADER_LINE - b"X-MT-Internal-Token: \r\n".len()
+            || self.request_id.len() > MAX_HEADER_LINE - b"X-MT-Request-Id: \r\n".len()
+        {
+            return Err(IpcError::TooLarge {
+                what: "request header",
+                limit: MAX_HEADER_LINE,
+            });
+        }
         // The target must be a path, not an absolute URL: an absolute URL here would
         // mean the caller is confused about which socket it is talking to, and a
         // value like `http://evil/` would be sent verbatim as the request line.
@@ -111,30 +170,18 @@ impl InternalClient {
             ));
         }
 
-        let mut stream = connect(&self.endpoint)?;
-        stream.set_read_timeout(Some(self.timeout)).ok();
-        stream.set_write_timeout(Some(self.timeout)).ok();
-
-        let body = body.unwrap_or(&[]);
         let mut head = format!("{method} {path} HTTP/1.1\r\n");
         head.push_str("Host: mediatree\r\n");
         head.push_str(&format!("X-MT-Internal-Token: {}\r\n", self.token));
         if !self.request_id.is_empty() {
             head.push_str(&format!("X-MT-Request-Id: {}\r\n", self.request_id));
         }
-        if !body.is_empty() {
+        if body_len > 0 {
             head.push_str("Content-Type: application/json\r\n");
         }
-        head.push_str(&format!("Content-Length: {}\r\n", body.len()));
+        head.push_str(&format!("Content-Length: {body_len}\r\n"));
         head.push_str("Connection: close\r\n\r\n");
-
-        stream.write_all(head.as_bytes()).map_err(IpcError::Io)?;
-        if !body.is_empty() {
-            stream.write_all(body).map_err(IpcError::Io)?;
-        }
-        stream.flush().map_err(IpcError::Io)?;
-
-        read_response(stream, self.max_body)
+        Ok(head)
     }
 }
 
@@ -172,13 +219,12 @@ impl CallResponse {
     }
 }
 
-fn read_response(
-    stream: std::os::unix::net::UnixStream,
+async fn read_response(
+    stream: impl AsyncRead + Unpin,
     max_body: usize,
 ) -> Result<CallResponse, IpcError> {
     let mut reader = BufReader::new(stream);
-    let mut status_line = String::new();
-    read_line(&mut reader, &mut status_line)?;
+    let status_line = read_line(&mut reader).await?;
     let status_line = status_line.trim_end_matches(['\r', '\n']);
     let mut parts = status_line.split(' ');
     let version = parts
@@ -197,10 +243,7 @@ fn read_response(
 
     let mut headers = Vec::new();
     loop {
-        let mut line = String::new();
-        if read_line(&mut reader, &mut line)? == 0 {
-            break;
-        }
+        let line = read_line(&mut reader).await?;
         let line = line.trim_end_matches(['\r', '\n']);
         if line.is_empty() {
             break;
@@ -233,11 +276,11 @@ fn read_response(
                 });
             }
             body.resize(length, 0);
-            reader.read_exact(&mut body).map_err(IpcError::Io)?;
+            reader.read_exact(&mut body).await?;
         }
         None => {
-            let mut limited = reader.take(max_body as u64 + 1);
-            limited.read_to_end(&mut body).map_err(IpcError::Io)?;
+            let mut limited = reader.take((max_body as u64).saturating_add(1));
+            limited.read_to_end(&mut body).await?;
             if body.len() > max_body {
                 return Err(IpcError::TooLarge {
                     what: "response body",
@@ -254,34 +297,20 @@ fn read_response(
     })
 }
 
-fn read_line(
-    reader: &mut BufReader<std::os::unix::net::UnixStream>,
-    buffer: &mut String,
-) -> Result<usize, IpcError> {
+async fn read_line(reader: &mut (impl AsyncBufReadExt + Unpin)) -> Result<String, IpcError> {
     let mut bytes = Vec::new();
-    loop {
-        let mut byte = [0u8; 1];
-        match reader.read(&mut byte) {
-            Ok(0) => break,
-            Ok(_) => {}
-            Err(error) => return Err(IpcError::Io(error)),
-        }
-        if bytes.len() >= MAX_HEADER_LINE {
-            return Err(IpcError::TooLarge {
-                what: "response line",
-                limit: MAX_HEADER_LINE,
-            });
-        }
-        bytes.push(byte[0]);
-        if byte[0] == b'\n' {
-            break;
-        }
+    reader
+        .take(MAX_HEADER_LINE as u64 + 1)
+        .read_until(b'\n', &mut bytes)
+        .await?;
+    if bytes.len() > MAX_HEADER_LINE {
+        return Err(IpcError::TooLarge {
+            what: "response line",
+            limit: MAX_HEADER_LINE,
+        });
     }
-    let line = String::from_utf8(bytes)
-        .map_err(|_| IpcError::Malformed("response line is not UTF-8".to_string()))?;
-    let length = line.len();
-    buffer.push_str(&line);
-    Ok(length)
+    String::from_utf8(bytes)
+        .map_err(|_| IpcError::Malformed("response line is not UTF-8".to_string()))
 }
 
 /// Filesystem path of a socket from the environment, for services that read
@@ -293,6 +322,9 @@ pub fn endpoint_from_env(variable: &str) -> Option<PathBuf> {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
 }
+
+#[cfg(test)]
+mod deadline_tests;
 
 #[cfg(test)]
 mod tests {

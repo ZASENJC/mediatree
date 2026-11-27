@@ -161,7 +161,8 @@ pub struct ServerConfig {
     /// `MT_INTERNAL_TOKEN`, decoded. Empty means "refuse everything" (see
     /// `incoming::authenticate`).
     pub internal_token: Vec<u8>,
-    /// Create the parent directory and `chmod 0700` it (03 section 3.1).
+    /// Create missing parent directories with mode `0700` (03 section 3.1).
+    /// An existing socket directory must already be private and owned by this user.
     pub create_parent: bool,
 }
 
@@ -190,18 +191,7 @@ impl Server {
     pub fn bind(config: ServerConfig) -> Result<Self, IpcError> {
         #[cfg(unix)]
         {
-            if config.create_parent {
-                if let Some(parent) = config.endpoint.as_path().parent() {
-                    create_private_dir(parent)?;
-                }
-            }
-            // A stale socket file from a previous generation makes `bind` fail with
-            // EADDRINUSE. Removing it is safe only because the host owns this
-            // directory and a new generation gets a new filename; the generation
-            // number is in the path, so an old file means a finished process.
-            let _ = std::fs::remove_file(config.endpoint.as_path());
-            let listener = std::os::unix::net::UnixListener::bind(config.endpoint.as_path())
-                .map_err(IpcError::Io)?;
+            let listener = crate::bind(&config.endpoint, config.create_parent)?;
             Ok(Self { listener, config })
         }
         #[cfg(not(unix))]
@@ -304,24 +294,6 @@ fn error_response(error: IpcError) -> Response {
         IpcError::Io(_) => Response::bad_request("incomplete request"),
         other => Response::detail(500, other.to_string()),
     }
-}
-
-/// Create `path` (and parents) with mode `0700`.
-///
-/// 03 section 3.1 requires the run directory to be `0700` and owned by the running
-/// user. Not doing so would let any process in the container connect to a module
-/// socket and skip the gateway entirely.
-#[cfg(unix)]
-fn create_private_dir(path: &Path) -> Result<(), IpcError> {
-    use std::os::unix::fs::DirBuilderExt;
-    if path.exists() {
-        return Ok(());
-    }
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(path)
-        .map_err(IpcError::Io)
 }
 
 /// Read and parse one HTTP/1.1 request from any buffered reader.

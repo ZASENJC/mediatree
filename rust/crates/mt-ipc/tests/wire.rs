@@ -26,33 +26,113 @@ use mt_ipc::{AuthLevel, Endpoint, InternalClient, Request, Response, Server, Ser
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
 /// A temporary directory that cleans itself up.
-struct TempDir {
-    path: PathBuf,
-}
+struct TempDir(tempfile::TempDir);
 
 impl TempDir {
     fn new(tag: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "mt-ipc-test-{tag}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .subsec_nanos()
-        ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self { path }
+        Self(
+            tempfile::Builder::new()
+                .prefix(tag)
+                .permissions(std::fs::Permissions::from_mode(0o700))
+                .tempdir()
+                .unwrap(),
+        )
     }
 
     fn socket(&self, name: &str) -> PathBuf {
-        self.path.join(name)
+        self.0.path().join(name)
     }
 }
 
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
+fn config(dir: &TempDir) -> ServerConfig {
+    ServerConfig::new(
+        Endpoint::new(dir.socket("x.sock")).unwrap(),
+        TOKEN.as_bytes(),
+    )
+}
+
+#[test]
+fn preserves_existing_files_and_symlinks() {
+    use std::os::unix::fs::symlink;
+    let dir = TempDir::new("file");
+    let path = dir.socket("x.sock");
+    std::fs::write(&path, b"original").unwrap();
+    assert!(Server::bind(config(&dir)).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), b"original");
+    let link = dir.socket("link.sock");
+    symlink(&path, &link).unwrap();
+    assert!(Server::bind(ServerConfig::new(Endpoint::new(&link).unwrap(), vec![])).is_err());
+    assert_eq!(std::fs::read_link(&link).unwrap(), path);
+}
+
+#[test]
+fn duplicate_bind_preserves_the_live_inode_and_acceptor() {
+    use std::os::unix::fs::MetadataExt;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    let dir = TempDir::new("active");
+    let path = dir.socket("x.sock");
+    let listener = UnixListener::bind(&path).unwrap();
+    let inode = std::fs::symlink_metadata(&path).unwrap().ino();
+    assert!(Server::bind(config(&dir)).is_err());
+    assert_eq!(std::fs::symlink_metadata(&path).unwrap().ino(), inode);
+    listener.set_nonblocking(true).unwrap();
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    let _peer = UnixStream::connect(&path).unwrap();
+    assert!(listener.accept().is_ok());
+}
+
+#[test]
+fn two_starters_reclaim_one_stale_socket_once() {
+    let dir = TempDir::new("stale");
+    drop(std::os::unix::net::UnixListener::bind(dir.socket("x.sock")).unwrap());
+    let start = std::sync::Barrier::new(2);
+    let results = std::thread::scope(|scope| {
+        let bind = || {
+            start.wait();
+            Server::bind(config(&dir))
+        };
+        let peer = scope.spawn(bind);
+        let local = bind();
+        [local, peer.join().unwrap()]
+    });
+    let server = match results {
+        [Ok(server), Err(mt_ipc::IpcError::Io(e))] | [Err(mt_ipc::IpcError::Io(e)), Ok(server)]
+            if e.kind() == std::io::ErrorKind::AddrInUse =>
+        {
+            server
+        }
+        _ => panic!("expected one listener and one AddrInUse"),
+    };
+    assert!(std::os::unix::net::UnixStream::connect(server.endpoint().as_path()).is_ok());
+}
+
+#[test]
+fn verifies_existing_directory_even_when_creation_is_disabled() {
+    let dir = TempDir::new("mode");
+    std::fs::set_permissions(dir.0.path(), std::fs::Permissions::from_mode(0o750)).unwrap();
+    for create_parent in [true, false] {
+        assert!(Server::bind(ServerConfig {
+            create_parent,
+            ..config(&dir)
+        })
+        .is_err());
+        assert!(!dir.socket("x.sock").exists());
     }
+}
+
+#[test]
+fn zero_call_budget_expires_before_connecting() {
+    let dir = TempDir::new("zero");
+    let client =
+        InternalClient::new(config(&dir).endpoint, TOKEN).with_timeout(std::time::Duration::ZERO);
+    let err = client.post("/internal/state", "{}").unwrap_err();
+    assert!(
+        matches!(err, mt_ipc::IpcError::Io(ref e) if e.kind() == std::io::ErrorKind::TimedOut),
+        "{err}"
+    );
 }
 
 /// Run one server connection on a thread, returning a handle.
@@ -201,6 +281,14 @@ fn the_run_directory_is_private() {
     let parent = socket_path.parent().unwrap();
     let mode = std::fs::metadata(parent).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o700, "socket directory mode was {mode:o}");
+    assert_eq!(
+        std::fs::symlink_metadata(socket_path)
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
 }
 
 #[test]

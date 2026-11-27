@@ -26,9 +26,20 @@
 //! C4/C5 remain free to serve their public HTTP surface with axum; this crate is only
 //! the internal wire.
 
-#![forbid(unsafe_code)]
+#![cfg_attr(not(target_vendor = "apple"), forbid(unsafe_code))]
+#![deny(unsafe_code)]
 
+// Darwin's native ACL reader is the only FFI in this crate. The std library
+// and rustix do not expose this descriptor-based API.
+#[cfg(target_vendor = "apple")]
+mod darwin_acl;
+
+#[cfg(unix)]
+mod bind;
+#[cfg(unix)]
+pub use bind::bind;
 pub mod client;
+mod deadline;
 pub mod incoming;
 pub mod ndjson;
 pub mod server;
