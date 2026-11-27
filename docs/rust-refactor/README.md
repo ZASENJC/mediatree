@@ -1,6 +1,6 @@
 # MediaTree Rust 模块化重构 —— 总入口
 
-> 状态：P0、P1 门槛已通过（P1 37/37，`00f6847`）；W2 计划已提出、待批准（[11-w2-plan.md](11-w2-plan.md)）。全局进度看 [lanes/BOARD.md](lanes/BOARD.md)
+> P0、P1 已通过（P1 37/37，`00f6847`）。W2-0a 和 W2-0b 已获批准，C10 依赖升级已本地合入 `rust-refactor`（`a61a8e8`）。各卡的验收与派发状态见 [全局看板](lanes/BOARD.md)，卡之间的依赖见 [W2 执行计划](11-w2-plan.md)。
 > 基线：MediaTree `1.1.01`，commit `7975fff`（`chore: freeze 1.1.01 baseline and add rust refactor plan`，含原工作区的 `scanner.py` / `updater.py` / `config.py` 安全改动，见 [00-decisions.md](00-decisions.md#adr-011-基线-commit-已确定a0-完成)）
 > 适用对象：参与本次重构的所有 agent 与工程师。**开工前必须按顺序读完本目录。**
 

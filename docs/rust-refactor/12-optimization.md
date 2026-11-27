@@ -23,8 +23,8 @@
 |---|---|---|---|---|---|---|
 | O-01 | 进程启动代码各写一份 | `shutdown_signal` 在 `host/src/main.rs:216`、`gateway/src/main.rs:348`、`storaged/src/main.rs:180`（三份逐字相同）与 `plugin-runner/src/module.rs:496`；`MT_*` 解析在 `gateway/src/main.rs:230-279`、`storaged/src/main.rs:122-171`；UDS 绑定 5 处；`/internal/*` 3 套 | W2 新增 11 个模块，每个再复制一套，行为逐渐分叉 | `sdk::run_module()` 一站式完成；服务逐步迁移 | C11、C11b | 待做 |
 | O-02 | 日志不可见 | catalog 与 gateway 没有初始化 tracing subscriber（catalog 的 22 处 tracing 宏输出被丢弃）；host、storaged 用 `eprintln`；`MT_LOG_FORMAT` 只读不用 | host 聚合的 `data/logs/mediatree.log` 里缺内容，`/api/scan/log` 和排障都受影响 | `run_module` 按 `MT_LOG_FORMAT` 初始化 JSON / 文本 subscriber；host 聚合时按 JSON 解析 | C11 | 待做 |
-| O-03 | 依赖版本与特性各写各的 | `workspace.dependencies` 只声明了两个、无人引用；tokio 11 处声明、特性各异；`rusqlite` 0.38 与 0.32（`tools/contract-harness/Cargo.toml:19`）；`serde_json/preserve_order` 有的开有的不开（`modules/catalog/Cargo.toml:32` 没开） | 新模块继续发散；**cargo 的特性合并**会让同一个 crate 在 `cargo test -p catalog` 与 `cargo test --workspace` 下拿到不同的 `serde_json` 行为（键顺序），金标结果可能随构建方式变化 | 统一到 `[workspace.dependencies]`；`preserve_order` 在 workspace 层显式开启或关闭，并用一条测试锁定 JSON 键顺序与 Python 一致（`py_json_dumps`） | C10 | 待做 |
-| O-04 | 依赖安全公告 | `cargo deny check`：19 vulnerability（wasmtime 系列、libsqlite3-sys 0.36 的 SQLite CVE、tokio 1.54 `Interval` 竞态等）、1 unsound（xattr）、1 yanked | Wasm 插件沙箱是第三方插件的安全边界；DoD 的 `cargo deny check` 对所有卡都失败 | 升到修复版本；确实无法升级的写进 `deny.toml` 的 ignore，附理由、影响评估与复查日期 | C10 | 待做 |
+| O-03 | 依赖版本与特性各写各的 | `workspace.dependencies` 只声明了两个、无人引用；tokio 11 处声明、特性各异；`rusqlite` 0.38 与 0.32（`tools/contract-harness/Cargo.toml:19`）；`serde_json/preserve_order` 有的开有的不开（`modules/catalog/Cargo.toml:32` 没开） | 新模块继续发散；**cargo 的特性合并**会让同一个 crate 在 `cargo test -p catalog` 与 `cargo test --workspace` 下拿到不同的 `serde_json` 行为（键顺序），金标结果可能随构建方式变化 | 统一到 `[workspace.dependencies]`；`preserve_order` 在 workspace 层显式开启或关闭，并用一条测试锁定 JSON 键顺序与 Python 一致（`py_json_dumps`） | C10 | 已合入 `a61a8e8`，有键序回归测试 |
+| O-04 | 依赖安全公告 | `cargo deny check`：19 vulnerability（wasmtime 系列、libsqlite3-sys 0.36 的 SQLite CVE、tokio 1.54 `Interval` 竞态等）、1 unsound（xattr）、1 yanked | Wasm 插件沙箱是第三方插件的安全边界；DoD 的 `cargo deny check` 对所有卡都失败 | 升到修复版本；确实无法升级的写进 `deny.toml` 的 ignore，附理由、影响评估与复查日期 | C10 | 已合入 `a61a8e8`，评审核对 21 项原告警清零 |
 | O-05 | plugin-runner 绕过 `mt-net` | `plugin-runner/Cargo.toml:35` 依赖 `reqwest`（blocking），`src/net.rs:57-75` 直接建客户端；`mt-net/src/lib.rs:461` 的 `new_online()` 公开且不在 feature 之后 | 红线 5、13 失效；同一套出网策略（白名单、重定向、大小上限）有两份实现 | `mt-net` 加同步适配与回放；plugin-runner 改用它并删除 `reqwest` | C7b、E6b | 待做 |
 | O-06 | catalog 样板缺陷 | `modules/catalog/src/module.rs:338` `handler_for` 164 行、6 个 `macro_rules`、`:499` 以 `unreachable!` 兜底；`write.rs:433` 在 async handler 里用阻塞 `UnixStream` 手写 HTTP/1.1；`write.rs:762-846` 测试替身 `pub`；15 个模块全部 `pub`；`main` 返回 `Result<(), String>` | 写路径在负载下阻塞 tokio worker；路由缺 handler 到运行时才 panic | 见 11 §2.1 E1d | E1d | 待做 |
 | O-07 | 锁中毒即 panic | `plugin-runner/src/cache.rs:98,110,121,129,137`、`singleflight.rs:67,78,97,113`、`runtime.rs:323,611`、`net.rs:213`；`sdk/src/module.rs:415,417` 的 `signal(..).expect` | 一次 panic 让之后所有缓存与请求合并调用全部失败；所有模块的启动路径继承 `expect` | `sdk::sync::lock()`：恢复中毒锁并记录 `warn`（缓存类数据可丢弃）；信号注册失败时降级为只处理 `SIGINT` 并记录错误 | C11、E6b | 待做 |
@@ -32,6 +32,7 @@
 | O-09 | 大文件与长函数 | 42 个文件 > 800 行（非测试源文件 32 个）；97 个非测试函数 > 50 行 | 不阻塞 W2，但会被当成“允许” | **不做专门的大拆分**。规则：① 新文件 ≤ 800 行、新函数 ≤ 50 行（`check-size` 强制）；② 已有超标文件进基线清单，只许变小；③ 哪张卡修改了超标文件里的某个函数，就顺带把那个函数拆到 ≤ 50 行（“谁动谁拆”） | C12 + 各卡 | 待做 |
 | O-10 | 时好时坏的监管测试 | `services/host/tests/supervision.rs:211`，3 次中 1 次停在 `crashloop` | kill 结论不可复现；可能是监管器的真实缺陷 | 先定位根因，再修 | C13 | 待做 |
 | O-11 | 模块层没有 kill / 热替换测试 | 只在 `host/tests/` 与 `tools/demo-p1` 中存在 | 06 §5 DoD 要求每个模块都有，但没有可复用的工具 | `sdk::testkit`（C11），每个模块卡的验收里写明使用它 | C11、各 E 卡 | 待做 |
+| O-12 | 独立编译目标的 `unsafe_code` 约束 | [C10 评审 R1-01](lanes/C/C10.review.md) 记录了一些 example 等目标继承 `deny`，可以被局部 `allow` 覆盖 | 后续添加代码时约束弱于原包级 `forbid` | C12 检查独立目标，核对原先禁止 unsafe 的目标并保留已论证的局部例外 | C12 | 待做，MEDIUM |
 
 ---
 
@@ -47,7 +48,7 @@
 | O-23 | 每个模块默认按核数开 tokio worker，十几个进程空闲时线程与内存浪费 | 14 核机器上，约 15 个进程 × 14 个 worker ≈ 200 个空闲线程；Python 基线单进程 RSS 80 MB（`_gates/baseline.md` 指标 2） | 08 §5 指标 2：空闲 5 分钟后所有进程 RSS 之和与线程数 | `run_module` 默认 worker 数取清单 `resources` 的建议值（多数模块 2，playback / gateway 更多）；实测后定默认值 | C11 落地机制；P2 后定数值 | C11 / `opt-runtime` | 待做 |
 | O-24 | 前端拆成功能包后首屏变慢 | 基线：主包 gzip 268,841 B，FCP 1,083 ms / LCP 1,130 ms（`_gates/baseline.md` 指标 7） | Lighthouse 桌面端，同机 ≥ 5 次 | 首屏只加载 shell + home；其余功能包按路由懒加载；预取下一个最可能的路由 | F4 全部合并 | F 车道 / `opt-frontend` | 待做 |
 | O-25 | 转码路径每路占用线程 | 08 §5 指标 6：Python 10 路转码主进程 13 线程、ffmpeg 770 线程 | 分进程归因（08 §5.1 第 3 条） | 这是 E13 的验收项，不单独作为优化 | E13 | E13 | 已并入 E13 |
-| O-26 | 构建产物占满磁盘，限制了并行度 | 一次 debug 全量测试 `target/` 为 7.2 GiB；系统盘仅剩约 13 GiB | `du -sh target` | `[profile.dev] debug = "line-tables-only"`、`[profile.dev.package."*"] debug = false`；比较前后体积与测试时间。共享编译缓存（如 sccache）需要安装新工具，**先问用户** | — | C10 | 待做 |
+| O-26 | 构建产物占满磁盘，限制了并行度 | 一次 debug 全量测试 `target/` 为 7.2 GiB；系统盘仅剩约 13 GiB | `du -sh target` | `[profile.dev] debug = "line-tables-only"`、`[profile.dev.package."*"] debug = false`；比较前后体积与测试时间。共享编译缓存（如 sccache）需要安装新工具，**先问用户** | — | C10 | 已合入 `a61a8e8`，独立评审核对 debug 目录体积减少 33.54% |
 
 ---
 
