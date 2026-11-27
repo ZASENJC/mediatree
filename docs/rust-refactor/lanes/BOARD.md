@@ -62,14 +62,14 @@
 | 批次 | 卡 | 子会话 | 状态 | 前置（未满足的） | 备注 |
 |---|---|---|---|---|---|
 | W2-0a | C10 依赖安全升级 | `c10-impl` | 已本地合入 `a61a8e8`，集成复验 18/18 通过 | — | [评审通过](C/C10.review.md)，0 CRITICAL、0 HIGH、1 MEDIUM。独立 P1 全场景 37/37；此前 5 对性能样本不足以确定负载来源或排除回退 |
-| W2-0a | B3b 字段合并 spec | `b3b-spec` | 第一轮退回修改 | 作者交付后复评 | `48449bd` 已补待批准规则；对该版本的评审 `45d5db4` 提出 4 HIGH |
-| W2-0a | B3c 手动刮削 spec | `b3c-spec` | 第一轮退回修改 | 作者交付后复评 | `f86047b` 已补待批准规则；对该版本的评审 `8bb256f` 提出 4 HIGH |
+| W2-0a | B3b 字段合并 spec | `b3b-spec` | 第二轮复评已派发 | 复评结论 | 受审提交 `ebd1598`；核对可重生成样本与按摘要复用的旧样本 |
+| W2-0a | B3c 手动刮削 spec | `b3c-spec` | 第二轮复评已派发 | 复评结论 | 受审提交 `98890f7`；核对手动换图优先级及 072/087 归属 |
 | W2-0a | RV-1 gateway | `rv1-gateway` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 1 · HIGH 10 → FX-1a/b/c |
 | W2-0a | RV-2 共享库 | `rv2-shared` | 已合并（评审文件 `ab990ae`） | — | 需修改：HIGH 10 → FX-2/3/4、C7b、C14 |
 | W2-0a | RV-3 storaged | `rv3-storaged` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 4 · HIGH 14 → FX-5a/b、FX-6、C14 |
-| W2-0a | RV-4 plugin-runner | `rv4-plugin` | 已就绪 | 编译名额 | 已建 worktree，候补 |
+| W2-0a | RV-4 plugin-runner | `rv4-plugin` | 已就绪，候补 | 下个总会话及编译名额 | 维持同一评审工作树 |
 | W2-0a | 用户决策 D-1…D-8 | — | 已完成（2026-11-27） | — | ADR-017；`_orchestrator/DECISIONS-W2-0a.md` |
-| W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 首轮退回，作者修订中 | 修改后复评 | `5db2243` 有 3 HIGH；按 CCR-007 细化 R-092，并用生成器同步路由清单 |
+| W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 第二轮复评已派发 | 复评结论 | 受审提交 `a5459fd`；核对生成路由、条件比较与 CCR-007 |
 | W2-0a | R1 文档同步 | 总协调 | 待开始 | 计划批准 | `Cargo.toml` 注释部分排在 C10 之后 |
 | W2-0b | C11 sdk 运行骨架 | `c11-impl` | 待开始 | FX-4 | |
 | W2-0b | C12 本地闸门与 xtask 补检 | `c12-impl` | 待开始 | C10 | |
@@ -77,14 +77,14 @@
 | W2-0b | C6a 任务与事件（host） | `c6a-impl` | 待开始 | C13 | |
 | W2-0b | C7b mt-net 收口（含 H5，DIFF-091） | `c7b-impl` | 待开始（已批准） | C10 | 名额空出后 |
 | W2-0b | C9c demo-p1 场景 2 测法稳健性（新） | `c9c-impl` | 待开始 | C10 | P2 门槛之前完成 |
-| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | FX-1a 已开工 | 1c 另需 C6a，1d 另需 C15 | R1-01 按 [CCR-006](../ccr/CCR-006-first-setup-authority.md) 开发消费侧，端到端首装验收由 C15 / FX-1d / G2 接力；1c 用真实二进制跑场景 1–3 |
+| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | FX-1a 已交独立评审 | FX-1b 等 FX-1a 合入 | `ad26e77`；[CCR-006](../ccr/CCR-006-first-setup-authority.md) 首装端到端仍待 C15 / FX-1d / G2 |
 | W2-0b | FX-2 mt-fs | `fx2-mtfs` | 待开始（已批准） | C10 | H1–H4 |
 | W2-0b | FX-3 mt-proc | `fx3-mtproc` | 待开始（已批准） | C10 | H6、H7 |
-| W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 已开工 | — | H8 客户端部分、H9、H10 |
-| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | `aa6f29e` 计划获批，已发 RED 指令 | 5b 另需 FX-4 | [CCR-007](../ccr/CCR-007-restore-orphans-snapshot-destination.md) 确定孤立行计数与快照写目录，等待实现和复验 |
+| W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 已交独立评审 | 通过后集成 | 实现 `ced0856`；总协调在作者分支补入三条锁依赖，实际受审 `9c388b5` |
+| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | 额度中断，保留原 worktree | 作者通道 429，最早 2026-12-03 14:45 UTC 可重试 | 维护守卫提交 `e5f9444`；恢复/快照还有 9 个 tracked 改动与 7 个未跟踪文件，未达交付 |
 | W2-0b | C14 内部通道可信身份 | `c14-impl` | 待开始 | FX-4、FX-5b、C11、C13、C6a、CCR | D05、D06 host 部分、D13、H8 host 部分 |
 | W2-0b | C15 host 受信配置写入接口（新） | `c15-impl` | 待开始 | C14、CCR | 供 FX-1d（R1-02）与 FX-6（B01） |
-| W2-0b | RV-5 / RV-6 / RV-7 | `rv5-host` `rv6-catalog` `rv7-frontend` | RV-5 已就绪，RV-6/7 待派发 | 并发名额 | RV-5 在首批修复中排队 |
+| W2-0b | RV-5 / RV-6 / RV-7 | `rv5-host` `rv6-catalog` `rv7-frontend` | RV-5 正式开工，RV-6/7 待派 | 后续名额 | RV-5 基准 `a61a8e8` |
 | W2-0c | C11b 服务改用骨架 | `c11b-impl` | 待开始 | 按 11 §2.4 各 crate 的占用顺序 | |
 | W2-0c | C6b sdk 任务 / 事件客户端 | `c6b-impl` | 待开始 | C6a、C11 | |
 | W2-0c | E1d catalog 样板整固 | `e1d-impl` | 待开始 | C11、C12 | |
@@ -101,29 +101,31 @@
 | 子会话 | 会话 id | 卡 | 角色 | 分支 | 模型 | 本轮状态 | 最近更新 |
 |---|---|---|---|---|---|---|---|
 | `c10-impl` | `local_efed9ae8-6e11-40b5-9899-aa6ed5b0174b` | C10 | 实现 | `claude/rr-c10-deps-492049` | Astra（用户手动切换后续跑） | 已本地合入 `a61a8e8` | 2026-11-28 |
-| `b3b-spec` | `local_ff5e0826-860f-4daf-8e3f-17c4cadda5a5` | B3b | 规格探索（DIFF-072…079） | `claude/rr-b3b-merge-8e7696` | Astra | 第一轮评审返工 | 2026-11-28 |
-| `b3c-spec` | `local_20a9d09c-93fa-4e19-8d69-8ccaf997f8f7` | B3c | 规格探索（DIFF-080…087） | `claude/rr-b3c-manual-bb5f7b` | Astra | 第一轮评审返工 | 2026-11-28 |
+| `b3b-spec` | `local_ff5e0826-860f-4daf-8e3f-17c4cadda5a5` | B3b | 规格探索（DIFF-072…079） | `claude/rr-b3b-merge-8e7696` | Astra | 已交付 `ebd1598` | 2026-11-28 |
+| `b3c-spec` | `local_20a9d09c-93fa-4e19-8d69-8ccaf997f8f7` | B3c | 规格探索（DIFF-080…087） | `claude/rr-b3c-manual-bb5f7b` | Astra | 已交付 `98890f7` | 2026-11-28 |
 | `rv1-gateway` | `local_f324e3b5-2ae0-4970-8925-4b67043bdeca` | RV-1（C5） | 评审 | `claude/rv-c5-eaca6f` | Astra | 完成，评审文件已入库 | 2026-11-27 |
 | `rv2-shared` | `local_a4f2ff7c-f6ed-4485-bbc7-7d8ebcd6f597` | RV-2（C7） | 评审 | `claude/rv-c7-e731f8` | Astra | 完成，评审文件已入库，构建缓存已删 | 2026-11-27 |
 | `rv3-storaged` | `local_f655d56b-3106-42ae-9983-fa61dd4f5f0c` | RV-3（D3/D3b） | 评审 | `claude/rv-d3-31c8c5` | Astra | 完成，评审文件已入库，构建缓存已删 | 2026-11-27 |
 | `c10-rev` | `local_3eca5259-d87c-4694-8144-12b3d8fe3756` | C10 | 评审 | `claude/rv-c10-b5ae75` | Astra | 评审通过 `818d3a1` | 2026-11-28 |
-| `b3b-rev` | `local_e3529cce-5ab3-4e9f-8d18-83181d179b41` | B3b | 评审 | `claude/rv-b3b-a8f960` | Astra | 第一轮需修改 `45d5db4` | 2026-11-28 |
-| `b3c-rev` | `local_09b7ca87-1039-4f42-805a-f27d5855fc50` | B3c | 评审 | `claude/rv-b3c-ec9126` | Astra | 第一轮需修改 `8bb256f` | 2026-11-28 |
-| `a9c-diff` | `local_b4d84943-1c21-40ba-b27c-42c909fc3fd8` | A9c | 实现 | `claude/rr-a9c-diff-b872f5` | Astra | 已提交 `da45c50` 供评审 | 2026-11-28 |
-| `a9c-rev` | `local_61220e77-807f-4434-a194-e5d9e4c1cdc6` | A9c | 评审 | `claude/rv-a9c-fd3cd2` | Astra · xhigh | 已开工 | 2026-11-28 |
-| `fx5-storaged` | `local_cce5bf59-5d46-43c2-a4d6-b36f40ad8c38` | FX-5a | 实现 | `claude/fx5a-storage-8dd421` | Astra · xhigh | 已开工 | 2026-11-28 |
-| `fx1-gateway` | `local_febe5337-eb07-422c-aa73-bcf9a9d14ef6` | FX-1a | 实现 | `claude/fx1a-gateway-8dc4c3` | Astra · xhigh | 已开工 | 2026-11-28 |
-| `fx4-mtipc` | `local_b4948132-64a0-4dad-9b09-52e417829fd7` | FX-4 | 实现 | `claude/fx4-ipc-fd9fb6` | Astra · xhigh | 已开工 | 2026-11-28 |
+| `b3b-rev` | `local_e3529cce-5ab3-4e9f-8d18-83181d179b41` | B3b | 评审 | `claude/rv-b3b-a8f960` | Astra | 第二轮，受审 `ebd1598` | 2026-11-28 |
+| `b3c-rev` | `local_09b7ca87-1039-4f42-805a-f27d5855fc50` | B3c | 评审 | `claude/rv-b3c-ec9126` | Astra | 第二轮，受审 `98890f7` | 2026-11-28 |
+| `a9c-diff` | `local_b4d84943-1c21-40ba-b27c-42c909fc3fd8` | A9c | 实现 | `claude/rr-a9c-diff-b872f5` | Astra | 已交付 `a5459fd` | 2026-11-28 |
+| `a9c-rev` | `local_61220e77-807f-4434-a194-e5d9e4c1cdc6` | A9c | 评审 | `claude/rv-a9c-fd3cd2` | Astra · xhigh | 第二轮，受审 `a5459fd` | 2026-11-28 |
+| `fx5-storaged` | `local_cce5bf59-5d46-43c2-a4d6-b36f40ad8c38` | FX-5a | 实现 | `claude/fx5a-storage-8dd421` | Astra · xhigh | 429 中断，保留未提交代码，见 LOG | 2026-11-28 |
+| `fx1-gateway` | `local_febe5337-eb07-422c-aa73-bcf9a9d14ef6` | FX-1a | 实现 | `claude/fx1a-gateway-8dc4c3` | Astra · xhigh | 已交付 `ad26e77` | 2026-11-28 |
+| `fx4-mtipc` | `local_b4948132-64a0-4dad-9b09-52e417829fd7` | FX-4 | 实现 | `claude/fx4-ipc-fd9fb6` | Astra · xhigh | 已交付 `ced0856`；同步锁后受审 `9c388b5` | 2026-11-28 |
 | `rv4-plugin` | `local_14989930-3d3a-44f7-8a20-2526d83316dd` | RV-4 | 评审 | `claude/rv-plugin-runtime-6f8eb3` | Astra · xhigh | 就绪 | 2026-11-28 |
-| `rv5-host` | `local_dbde932d-7cc5-463a-adf0-feaf3829e8b4` | RV-5 | 评审 | `claude/rv-host-lifecycle-9c7c5f` | Astra · xhigh | 就绪 | 2026-11-28 |
+| `rv5-host` | `local_dbde932d-7cc5-463a-adf0-feaf3829e8b4` | RV-5 | 评审 | `claude/rv-host-lifecycle-9c7c5f` | Astra · xhigh | 已发正式开工指令 | 2026-11-28 |
+| `fx1a-rev` | `local_6e9cdebd-b91f-47d2-ad6c-473383250270` | FX-1a | 评审 | `claude/rv-fx1a-gateway-1d72bf` | Astra · xhigh | 已发开工指令 | 2026-11-28 |
+| `fx4-rev` | `local_f5846a8a-783c-4079-8583-56ec53812d73` | FX-4 | 评审 | `claude/rv-fx4-ipc-3f55b6` | Astra · xhigh | 已发开工指令 | 2026-11-28 |
 
 ## 4. 并发与资源
 
 | 项 | 当前 | 上限 |
 |---|---|---|
-| 编译 Rust 的子会话 | 按 A9c、FX-1a、FX-4、FX-5a 预留，FX-5a 先写计划 | 4 |
-| 子会话总数 | 6 个已开工（B3b、B3c、A9c 评审、FX-5a、FX-1a、FX-4），RV-5 / RV-4 就绪待补位 | 6 |
-| `/Volumes/STU` 剩余 | 34 GiB（2026-11-27，删 RV-2/RV-3 构建缓存后；C10 的 worktree 占 13 GiB，合并后回收）。C10 后每个 debug 构建约 4.2 GiB | 低于 20 GiB 停止派发编译型会话 |
-| 系统盘剩余 | 约 4.7 GiB（2026-11-27，`/System/Volumes/Data` 99%） | `CARGO_TARGET_DIR`、Playwright 浏览器、npm 缓存一律放 `/Volumes/STU` |
+| 编译 Rust 的子会话 | 为 A9c 复评、FX-1a / FX-4 评审、RV-5 预留 4 个名额 | 4 |
+| 子会话总数 | 本轮派发 6 个：B3b / B3c / A9c 复评、FX-1a / FX-4 独立评审、RV-5；RV-4 候补 | 6 |
+| `/Volumes/STU` 剩余 | 170 GiB（2026-11-28 派发前） | 低于 20 GiB 停止派发编译型会话 |
+| 系统盘剩余 | 14 GiB（2026-11-28） | 构建产物和浏览器缓存放在外置盘 |
 | 旧 worktree `/Volumes/STU/Code/mediatree-wt/` | 剩 C3、F3、F4a 三个（有未提交内容，未删）；其余 41 个已删，分支保留 | — |
 | 开发工具 | `cargo-llvm-cov 0.9.2`；Playwright Chromium（`PLAYWRIGHT_BROWSERS_PATH=/Volumes/STU/Code/mediatree-targets/ms-playwright`） | — |
