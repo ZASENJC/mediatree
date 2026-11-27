@@ -1,6 +1,6 @@
 # 11 · W2 执行计划（编排版）
 
-> 状态：**执行中**（2026-11-27 用户批准 W2-0a；§4 的决策已全部答复，见 ADR-017）
+> 状态：**执行中**（2026-11-27 用户批准 W2-0a 与 W2-0b；§4 的决策已全部答复，见 ADR-017、ADR-018）
 > 日期：2026-11-27；`rust-refactor` @ `00f6847`
 > 本文是 W2 的执行依据。[07-workstreams.md](07-workstreams.md) 仍是卡的**定义**（内容、依赖、验收）；本文补充：W2 开工前必须先做的整固卡、批次划分、每张卡的可写路径、派发参数、门槛插入点。两者冲突时，以本文为准，并由总协调同步回 07。
 > 派发与评审流程见 [10-orchestration.md](10-orchestration.md)；优化条目见 [12-optimization.md](12-optimization.md)；全局状态见 [lanes/BOARD.md](lanes/BOARD.md)。
@@ -76,7 +76,7 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 | **C7b** | `mt-net` 收口：`new_online()` 移到 `online` feature 之后，默认构建不可见；提供 plugin-runner 需要的同步适配（若 wasmtime 宿主调用必须同步，用“持有 tokio Handle + `block_on`”而不是另起 reqwest 客户端）；回放模式（`MT_NET_OFFLINE=1` 时从 `fixtures/upstream/` 读取） | C10 | `rust/crates/mt-net/**` | 离线模式下任何真实连接都失败（负向测试）；回放命中与 A7 录制一致 | security-reviewer | S |
 | **E1d** | catalog 样板整固：`handler_for` 改为表驱动或穷举 `match`，删掉 `unreachable!`（缺 handler 在编译期或单元测试中暴露）；写路径改用 sdk 的异步客户端，删除阻塞 `UnixStream`；`write.rs` 改名 `storaged_client.rs`，与 `writes.rs` 职责分清；`RecordingTransport` 移到 `#[cfg(test)]` 或 `test-util` feature；收窄 `pub`；`main.rs` 改用 `run_module`；补模块级 kill 测试与热替换测试（用 testkit） | C11、C12 | `rust/modules/catalog/**` | 29 条路由的金标与 harness 结果与整固前逐字节一致；`demo-p1` 37/37；新文件 ≤ 800 行；函数 ≤ 50 行（`check-size` 通过） | rust-reviewer | M |
 | **E6b** | plugin-runner 改走 `mt-net`：删除 `reqwest` 依赖；离线回放生效；12 处 `lock().expect` 改用 `sdk::sync::lock()`；`main.rs` 改用骨架函数 | C7b、C11、C12 | `rust/services/plugin-runner/**` | `MT_NET_OFFLINE=1` 下 bangumi 插件的回放测试全过；`check-io` 对 plugin-runner 通过；E6 原验收 1–7 重跑通过 | rust-reviewer + security-reviewer | M |
-| **A9c** | 把 ADR-017 的决定落到契约：09 中 23 条的状态与 Rust 行为描述（DIFF-018/025/033/035/042 按 ADR-017 改写）；新增 DIFF-090（`/api/scan` 立即返回）；`contracts/diff-rules.yaml` 同步（照原样的 `do-not-waive`，修复的 `waive` + 范围 + 比较方式，暂缓两条按“保持现状”）；`contracts/routes.yaml` 中受影响路由的 `diffs` 字段 | — | `docs/rust-refactor/09-diff-registry.md`（只改 ADR-017 列出的条目，追加 DIFF-090）、`contracts/diff-rules.yaml`、`contracts/routes.yaml`（只改 `diffs` 字段）、本卡卡级文件 | `python3.11 -I tools/golden/validate_diff_rules.py`、`--self-test`、`--coverage` 全部 0 error；`python3.11 tools/golden/validate_routes.py` 输出 OK；contract-harness 对 Python 自比对仍为 PASS | 独立评审（契约负责人视角） | S |
+| **A9c** | 把 ADR-017 的决定落到契约：09 中 23 条的状态与 Rust 行为描述（DIFF-018/025/033/035/042 按 ADR-017 改写）；新增 DIFF-090（`/api/scan` 立即返回）、DIFF-091（第三方插件出网地址检查）、DIFF-092（恢复时报告孤立记录数）；`contracts/diff-rules.yaml` 同步（照原样的 `do-not-waive`，修复的 `waive` + 范围 + 比较方式，暂缓两条按“保持现状”）；`contracts/routes.yaml` 中受影响路由的 `diffs` 字段 | — | `docs/rust-refactor/09-diff-registry.md`（只改 ADR-017 列出的条目，追加 DIFF-090…092）、`contracts/diff-rules.yaml`、`contracts/routes.yaml`（只改 `diffs` 字段）、本卡卡级文件 | `python3.11 -I tools/golden/validate_diff_rules.py`、`--self-test`、`--coverage` 全部 0 error；`python3.11 tools/golden/validate_routes.py` 输出 OK；contract-harness 对 Python 自比对仍为 PASS | 独立评审（契约负责人视角） | S |
 | **D3c** | storaged 的 `metadata.*` 写命令（`apply_scraped`、`match_episodes`、`mark_pending_review`、`clear_scraped`、`apply_movie`）：按 B3a / B3b 的字段合并规则实现，`Scoped` 租约与 fencing 沿用 D3；把这 5 条的 `implemented` 改为 `true` | B3b、C10 | `rust/services/storaged/**`、`rust/crates/storage-api/src/command.rs`（仅本车道命令的 `implemented` 与载荷类型；形态变化先 CCR） | 每条命令对照 B3 金标的数据库导出零差异；过期 fence 被拒；事务内无网络与外部进程（DIFF-008） | rust-reviewer + database-reviewer | M |
 | **D3d** | storaged 的 `artwork.*` 写命令（`set_cover_local`、`set_folder_cover`、`set_folder_backdrop`） | D3c（同一目录，串行）、B3c | 同 D3c | 对照 B2 / B3 金标；缓存键字段逐字节一致（05 §4） | rust-reviewer + database-reviewer | S |
 | **R1** | 规划文档同步（总协调执行，独立评审）：`rust/Cargo.toml` 与 `rust/modules/*/README.md`、`rust/plugins/*/README.md` 中 12 处错位的卡号；`README.md` 状态行；`03-contracts.md` §2 回写 CCR-005；~~`00-decisions.md` OPEN-3/4 的截止卡号~~（已过时：两项已由 ADR-017 定稿）；`P1-disposition.md` 的 30/30→37/37 与“E1b 属于 W2”；`P1.md` §0/§6/§8.1 加“已被附录 D 取代”横幅；`C9.md`、`C9b.md` 头部；`E1b.md` §5 阻塞已由 D3b 解除；`blockers.md` #3 改为已解决并登记 P1 遗留项；`06-collaboration.md` §9 模板里的 `rr/spec-…`、`lanes/spec/STATUS.md` | — | 上列文档（共享文件由总协调按 ADR-015 代改） | 逐条对照审计清单（§6.3）；独立评审会话确认 | 一个独立评审会话 | S |
@@ -115,12 +115,12 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 | **FX-2** mt-fs | H1–H4 | `rust/crates/mt-fs/**` | C10 | security + rust | M |
 | **FX-3** mt-proc | H6、H7 | `rust/crates/mt-proc/**` | C10 | security + rust | S |
 | **FX-4** mt-ipc | H8 的客户端部分、H9、H10。H10 修好后的 `bind` 是全仓唯一的 UDS 绑定实现：只回收确认已失效的 socket，绝不删除普通文件或仍在监听的端点 | `rust/crates/mt-ipc/**` | C10 | security + rust | S |
-| **FX-5a** storaged 恢复、快照与维护停写 | D01、D02、D03（均 CRITICAL）、D08（孤立记录的处理**等用户决定**，见 §4 D-10；决定前先做其余部分）、D09、D10、D11 | `rust/services/storaged/**`、`rust/crates/storage-api/**` 的本车道部分（形态变化先 CCR） | C10 | database + security + rust | L |
+| **FX-5a** storaged 恢复、快照与维护停写 | D01、D02、D03（均 CRITICAL）、D08（孤立记录按 ADR-018 / DIFF-092：照常恢复、原样保留、结果中报告数量；其余 schema 校验照评审建议做）、D09、D10、D11 | `rust/services/storaged/**`、`rust/crates/storage-api/**` 的本车道部分（形态变化先 CCR） | C10 | database + security + rust | L |
 | **FX-5b** storaged 写入范围与租约 | D04（CRITICAL：两个媒体库并存时，清理可能删掉另一个库的电影并孤立观看记录；授权用信封里的库，SQL 却用参数，`service.rs:405-421` 已核实）、D06 的 storaged 部分、D07、D12 的 storaged 部分、D14。**D06**：fence 高位放每次启动随机生成的 epoch（不落盘、不改线上类型），重启前的旧 fence 必然被拒；“由 host 确认代次”的部分归 C14。**D12**：storaged 启动时对数据目录里的写者锁文件加操作系统级排他锁（flock），第二个 storaged 必然启动失败；socket 用 FX-4 的 `bind`；不改 host。若实现者认为两者都不够，在 §0.5 提出 | 同上（FX-5a 的会话续做） | FX-5a、FX-4 | database + security + rust | M |
 | **C14** 内部通道的可信身份 | D05、D06 的 host 代次部分、D13、H8 的 host 部分（`host/src/bootstrap.rs` 在异步任务里同步调用迁移） | `rust/services/host/src/{bootstrap,supervisor}.rs` 与内部凭据签发；`rust/services/storaged/src/{http,service,writer}.rs`（内部鉴权入口与 `admin.migrate` 明确报告清理是否执行）；`rust/crates/mt-ipc/**`；`rust/crates/sdk/**` 中模块出示身份的部分。**先提 CCR**：把模块身份与代次绑定到内部凭据，影响所有模块 | FX-4、FX-5b、C11、C13、C6a；与 FX-1c 争用 host，先就绪的先做 | security + rust | L |
 | **C15**（新） host 的受信配置写入接口 | 为 R1-02 与 B01 提供：模块经内部通道请求 host 写 config.json 的指定字段（网关只能写 `auth_user` / `auth_password_hash`，并带版本条件防并发首次设置；catalog 只能写 `tmdb_access_token`）。沿用 DIFF-006 的原子写入；落盘后才返回成功；发布 `config.changed`；日志与事件不出现令牌或哈希原文。**先提 CCR** | `rust/services/host/src/config*.rs`、`rust/services/host/src/http.rs`（只新增内部路由）、host 的测试 | C14（按可信身份授权） | security + rust | M |
 | **FX-6** catalog 写入与 Python 对齐 | B01（经 C15 持久化 TMDB 令牌）、B02–B04 | `rust/modules/catalog/**`、`rust/services/storaged/src/{catalog,service}.rs`、`rust/crates/mt-store/src/queries/misc.rs` | E1d、C14、C15 | rust + database | M |
-| **C7b**（扩大范围） | 原内容 + H5（mt-net 主机白名单只核对名称，不核对解析出的地址，未防 DNS 重绑定）。H5 会改变用户能感知的行为，**等用户决定**（§4 D-9），按决定登记新 DIFF | 不变 | 不变；H5 部分等 D-9 | security | S → M |
+| **C7b**（扩大范围） | 原内容 + H5（mt-net 主机白名单只核对名称，不核对解析出的地址，未防 DNS 重绑定）。H5 按 ADR-018 / DIFF-091 实现：地址检查只对第三方插件生效，内置数据源保持 Python 行为；`mt-net` 提供按来源区分的策略，plugin-runner 一侧在 E6b 接入 | 不变 | 不变 | security | S → M |
 
 - C11 的 UDS 绑定直接调用 FX-4 修好的 `mt-ipc::bind`，**不自行删除路径**，因此 C11 排在 FX-4 之后（取代原先“可以并行”的说法）。
 - **对 P1 结论的补充**：P1 的 37/37 成立于 demo 自己在进程内装配的网关与 storaged（`rust/tools/demo-p1/src/world.rs:16-30` 已写明这一点）；R1-03 证实真实网关二进制目前还不能把请求转给 catalog。因此 **P2 门槛增加一条**：由 `mt-host` 拉起真实二进制，重跑 demo-p1 场景 1–3，全部通过。
@@ -141,7 +141,7 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 C10 合并后，按以下优先级填满编译型名额（≤ 4，10 §2.2）：
 
 1. 第一批：FX-5a（数据安全，3 个 CRITICAL）、FX-1a（对外安全，1 个 CRITICAL）、FX-4（S，C11 与 C14 都等它）、RV-5 host 补评审（只读）
-2. 名额空出后依次：C13 → C11 → C12 → FX-2 → FX-3 → C6a → RV-6 → RV-7 → C7b（H5 部分等 D-9）
+2. 名额空出后依次：C13 → C11 → C12 → FX-2 → FX-3 → C6a → RV-6 → RV-7 → C7b
 3. 依赖与占用满足后：FX-1b → FX-1c → FX-1d；FX-5b；C14 → C15；C6b；E1d → FX-6；E6b；最后 C11b
 
 进入 W2-1 的条件：本地闸门全绿且无豁免；全部 FX 卡、C14、C15 已合并；RV-5…RV-7 的 CRITICAL / HIGH 也已有对应 FX 卡并合并。
@@ -244,8 +244,8 @@ E10 四张子卡共用 `modules/metadata` 一个目录，**只能串行**，由�
 | D-6 | 10 §9 的授权 A-1…A-4 | 全部 | 本计划批准时 |
 | D-7 | 是否安装开发工具：`cargo-llvm-cov`（DoD 要求覆盖率，本机没有）、Playwright 及其浏览器（07 F4 / F7 要求，本机没有）。不批准时的替代做法见 ADR-016 与 §3.2 F4 行 | 全部；F4、F7 | W2-0a |
 | D-8 | 磁盘：清理已合并卡的 44 个旧 worktree（`/Volumes/STU/Code/mediatree-wt/*`，约 1.2 GiB 源码）与 `/tmp` 下的旧构建产物 | 全部 | W2-0a |
-| D-9 | H5：刮削出网是否检查目标地址。严格做法是白名单域名解析到局域网或本机地址就拒绝（防 DNS 重绑定与第三方插件探测内网）；但 Python 没有这项检查，用 hosts 或局域网代理访问 TMDB 的用户会刮削失败 | C7b、E6b | C7b 的 H5 部分派发前 |
-| D-10 | D08：旧备份里有孤立记录（例如指向已不存在影片的标签）时，恢复是拒绝还是照常恢复。Python 照常恢复；DIFF-007 已批准的只有完整性与表结构校验 | FX-5a | FX-5a 处理 D08 之前 |
+| D-9 | **已定（ADR-018）：只检查第三方插件** → DIFF-091。原问题：刮削出网是否检查目标地址。严格做法是白名单域名解析到局域网或本机地址就拒绝（防 DNS 重绑定与第三方插件探测内网）；但 Python 没有这项检查，用 hosts 或局域网代理访问 TMDB 的用户会刮削失败 | C7b、E6b | C7b 的 H5 部分派发前 |
+| D-10 | **已定（ADR-018）：照常恢复并报告数量，不删除** → DIFF-092。原问题：旧备份里有孤立记录（例如指向已不存在影片的标签）时，恢复是拒绝还是照常恢复。Python 照常恢复；DIFF-007 已批准的只有完整性与表结构校验 | FX-5a | FX-5a 处理 D08 之前 |
 
 待批准 DIFF 的默认处理不变：**定稿前一律按 Python 原行为实现**（ADR-002、06 §2）。
 

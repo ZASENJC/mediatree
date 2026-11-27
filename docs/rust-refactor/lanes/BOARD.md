@@ -75,12 +75,12 @@
 | W2-0b | C12 本地闸门与 xtask 补检 | `c12-impl` | 待开始 | C10 | |
 | W2-0b | C13 监管测试时好时坏 | `c13-impl` | 待开始 | C10 | |
 | W2-0b | C6a 任务与事件（host） | `c6a-impl` | 待开始 | C10 | |
-| W2-0b | C7b mt-net 收口（含 H5） | `c7b-impl` | 待开始 | C10、用户批准；H5 等 D-9 | 名额空出后 |
-| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | 待开始 | C10、用户批准；1c 另需 C6a，1d 另需 C15 | 含 CRITICAL R1-01；1c 用真实二进制重跑 demo 场景 1–3 |
-| W2-0b | FX-2 mt-fs | `fx2-mtfs` | 待开始 | C10、用户批准 | H1–H4 |
-| W2-0b | FX-3 mt-proc | `fx3-mtproc` | 待开始 | C10、用户批准 | H6、H7 |
-| W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 待开始 | C10、用户批准 | H8 客户端部分、H9、H10 |
-| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | 待开始 | C10、用户批准；5b 另需 FX-4；D08 等 D-10 | 含 CRITICAL D01–D04 |
+| W2-0b | C7b mt-net 收口（含 H5，DIFF-091） | `c7b-impl` | 待开始（已批准） | C10 | 名额空出后 |
+| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | 待开始（已批准） | C10；1c 另需 C6a，1d 另需 C15 | 含 CRITICAL R1-01；1c 用真实二进制重跑 demo 场景 1–3 |
+| W2-0b | FX-2 mt-fs | `fx2-mtfs` | 待开始（已批准） | C10 | H1–H4 |
+| W2-0b | FX-3 mt-proc | `fx3-mtproc` | 待开始（已批准） | C10 | H6、H7 |
+| W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 待开始（已批准） | C10 | H8 客户端部分、H9、H10 |
+| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | 待开始（已批准） | C10；5b 另需 FX-4 | 含 CRITICAL D01–D04；D08 按 DIFF-092 |
 | W2-0b | C14 内部通道可信身份 | `c14-impl` | 待开始 | FX-4、FX-5b、C11、C13、C6a、CCR | D05、D06 host 部分、D13、H8 host 部分 |
 | W2-0b | C15 host 受信配置写入接口（新） | `c15-impl` | 待开始 | C14、CCR | 供 FX-1d（R1-02）与 FX-6（B01） |
 | W2-0b | RV-5 / RV-6 / RV-7 | `rv5-host` `rv6-catalog` `rv7-frontend` | 待开始 | C10 | |
