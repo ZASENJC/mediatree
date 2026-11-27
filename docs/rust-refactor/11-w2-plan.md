@@ -37,8 +37,8 @@ W2-0a  地基 ①   C10 依赖安全升级（独占写 Cargo.toml / Cargo.lock�
                  ∥ B3b、B3c 规格   ∥ RV-1…RV-4 补评审（只读）   ∥ A9c 把 ADR-017 的决定落到 09 与契约（名额空出后）
 W2-0b  地基 ②   C11 sdk 运行骨架 · C12 本地闸门与 xtask 补检 · C13 修复时好时坏的监管测试 · C6a 任务与事件（host 侧）
                  → C7b mt-net 收口（名额空出后）   ∥ RV-5…RV-7 补评审
-W2-0c  样板     E1d catalog 样板整固 · E6b plugin-runner 改走 mt-net · C6b sdk 任务/事件客户端 · C11b 服务改用骨架
-                 ∥ 补评审发现的修复卡（FX-*）
+                 + FX-1a/b/c 网关 · FX-2 mt-fs · FX-3 mt-proc · FX-4 mt-ipc · FX-5a/b storaged · C14 内部身份（§2.3，顺序见 §2.4）
+W2-0c  样板     E1d catalog 样板整固 → FX-6 · E6b plugin-runner 改走 mt-net · C6b sdk 任务/事件客户端 · C11b 服务改用骨架
         ── 进入 W2-1 的条件：本地闸门（ADR-016）在 rust-refactor 上全绿，且无豁免项 ──
 W2-1   铺开 ①   E1c · E2 · E3 · E12 · E7a/b/c · E9 · D3c → D3d   ∥ F4b…F4g
         ── P2 门槛（catalog + user-state）──
@@ -96,7 +96,44 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 | RV-7 | F2 / F3 / F4a 前端 sdk、应用壳、home/browse | 主评审 + react-reviewer + typescript-reviewer | 中 | W2-0b |
 | RV-8 | B5、B6、B7、B9、B3a 规格 | 由对应 E 卡实现者在探索阶段抽查（10 §3.1 第 2 条），不单独开会话 | — | 随 E 卡 |
 
-补评审的结论写在 `lanes/<车道>/<卡>.review.md`。CRITICAL / HIGH 问题各开一张 **FX-<序号>** 修复卡（归原车道，按普通实现卡流程），在进入 W2-1 前全部关闭；MEDIUM / LOW 进入 [12-optimization.md](12-optimization.md) 或对应模块卡的待办。
+补评审的结论写在 `lanes/<车道>/<卡>.review.md`。CRITICAL / HIGH 问题由 **FX** 修复卡处理（归原车道，按普通实现卡流程），在进入 W2-1 前全部关闭；MEDIUM / LOW 进入 [12-optimization.md](12-optimization.md) 或对应模块卡的待办。分卡方式见 §2.3。
+
+### 2.3 补评审修复卡（FX，依据 2026-11-27 的 RV-1 / RV-2 / RV-3）
+
+结果（评审文件已入库 `ab990ae`）：RV-1 网关 **阻断**（CRITICAL 1 · HIGH 10）；RV-2 共享库 **需修改**（HIGH 10）；RV-3 storaged **阻断**（CRITICAL 4 · HIGH 14）。
+
+分卡规则（取代“每条问题一张卡”）：**同一目录只有一个写者**，所以按目录合成卡；同目录多组问题拆成子卡，由同一个会话串行续做（10 §3.5 第 8 步）。卡内按问题编号逐条验收：每条先写能复现问题的失败测试，再修复，再贴测试转绿的输出；评审按问题编号逐条复核。同目录的 MEDIUM / LOW 在不改变已批准行为的前提下顺带处理，做不完的写在卡级文件 §5，由总协调登记进 12。修复后的行为以 spec 与已批准 DIFF 为准；评审指出“与 Python 不同”的地方一律改回 Python 行为，确实需要新差异的先登记“待批准”DIFF。
+
+| 卡 | 问题编号（见评审文件） | 可写路径 | 前置 | 评审 | 规模 |
+|---|---|---|---|---|---|
+| **FX-1a** 网关鉴权与本地接口 | R1-01（CRITICAL：config.json 缺失、解析失败或只用环境变量预配管理员时，网关都按“首次安装”开放管理员注册，`services/gateway/src/main.rs:294-322` 已核实）、R1-02、R1-04、R1-08 | `rust/services/gateway/**` | C10 | security + rust | M |
+| **FX-1b** 网关代理与流式 | R1-05、R1-06、R1-07、R1-17、R1-18 | 同上（FX-1a 的会话续做） | FX-1a | security + rust | M |
+| **FX-1c** 网关接收 host 的路由与模块管理 | R1-03（生产网关只注册 host，从不接收模块代次，`main.rs:111-127` 已核实）、R1-20 | 同上；需要 host 新增或修改接口时写进 §0.5 并提 CCR | FX-1b | security + rust；验收必须用真实的 `mt-host` 拉起 `mt-gateway` / `mt-storaged` / `mod-catalog` 重跑 demo-p1 场景 1–3 | M |
+| **FX-2** mt-fs | H1–H4 | `rust/crates/mt-fs/**` | C10 | security + rust | M |
+| **FX-3** mt-proc | H6、H7 | `rust/crates/mt-proc/**` | C10 | security + rust | S |
+| **FX-4** mt-ipc | H8 的客户端部分、H9、H10 | `rust/crates/mt-ipc/**` | C10 | security + rust | S |
+| **FX-5a** storaged 恢复、快照与维护停写 | D01、D02、D03（均 CRITICAL）、D08、D09、D10、D11 | `rust/services/storaged/**`、`rust/crates/storage-api/**` 的本车道部分（形态变化先 CCR） | C10 | database + security + rust | L |
+| **FX-5b** storaged 写入范围与租约 | D04（CRITICAL：两个媒体库并存时，清理可能删掉另一个库的电影并孤立观看记录；授权用信封里的库，SQL 却用参数，`service.rs:405-421` 已核实）、D06、D07、D12、D14 | 同上（FX-5a 的会话续做） | FX-5a | database + security + rust | M |
+| **FX-6** catalog 写入与 Python 对齐 | B01–B04 | `rust/modules/catalog/**`、`rust/services/storaged/src/catalog.rs`、`rust/crates/mt-store/src/queries/misc.rs`；B01 需要 catalog 经 host 写 config.json，先提 CCR | E1d、FX-5b | rust + database | M |
+| **C14** 内部通道的可信身份 | D05、D13、H8 的 host 部分（`host/src/bootstrap.rs` 在异步任务里同步调用迁移） | `rust/services/host/src/{bootstrap,supervisor}.rs`、storaged 的内部鉴权入口、`rust/crates/mt-ipc/**`（FX-4 合并后） | FX-4、FX-5b、C13；**先提 CCR**：把模块身份与代次绑定到内部凭据，影响所有模块 | security + rust | L |
+| **C7b**（扩大范围） | 原内容 + H5（mt-net 主机白名单只核对名称，不核对解析出的地址，未防 DNS 重绑定） | 不变 | 不变 | security | S → M |
+
+- FX-5b 中 D06 的“跨重启不复用的代次编号”若需要 host 参与，在探索阶段提 CCR，并入 C14 处理。
+- C11 的 UDS 绑定直接调用 `mt-ipc` 的实现，不另写一套；H10 的修复在 FX-4 里完成，两张卡路径不重叠，可以并行。
+- **对 P1 结论的补充**：P1 的 37/37 成立于 demo 自己在进程内装配的网关与 storaged（`rust/tools/demo-p1/src/world.rs:16-30` 已写明这一点）；R1-03 证实真实网关二进制目前还不能把请求转给 catalog。因此 **P2 门槛增加一条**：由 `mt-host` 拉起真实二进制，重跑 demo-p1 场景 1–3，全部通过。
+
+### 2.4 W2-0b 派发顺序（含 FX）
+
+C10 合并后，按以下优先级依次填满编译型名额（≤ 4，10 §2.2）：
+
+1. FX-5a（数据安全，3 个 CRITICAL）
+2. FX-1a（对外安全边界，1 个 CRITICAL）
+3. C11 sdk 运行骨架（其后十几张卡的地基）
+4. RV-5 host 补评审（C13、C6a、C14 都要改 host，先评审现状）
+5. 名额空出后依次：C12 → C13 → FX-2 → FX-3 → FX-4 → C7b（含 H5）→ C6a → RV-6 → RV-7
+6. 依赖满足后：FX-1b → FX-1c，FX-5b，C14，C6b，E1d → FX-6，E6b；C11b 排在 FX-1c、FX-5b、C14、C6a、C13 全部合并之后
+
+进入 W2-1 的条件：本地闸门全绿且无豁免；全部 FX 卡与 C14 已合并；RV-5…RV-7 的 CRITICAL / HIGH 也已有对应 FX 卡并合并。
 
 ---
 
@@ -120,7 +157,7 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 | C6a | `c6a-impl` | C10 | host 的 tasks / events / runtime_db / http / lib.rs / main.rs（见 §2.1） | 是 | 见上 |
 | C7b | `c7b-impl` | C10 | `rust/crates/mt-net/**` | 是 | 名额空出后派发 |
 | RV-5…RV-7 | `rv5-host`、`rv6-catalog`、`rv7-frontend` | C10 | 各自的 `.review.md` | 是（RV-7 否） | — |
-| C11b | `c11b-impl` | C11 | 三个服务的 `main.rs` | 是 | 与 C6a、C13 在 `host/src/main.rs` 上互斥，排在它们之后 |
+| C11b | `c11b-impl` | C11、C6a、C13、FX-1c、FX-5b、C14 | 三个服务的 `main.rs` | 是 | 这几张卡都会改这三个 `main.rs` 或其启动路径，C11b 排在它们全部合并之后 |
 | C6b | `c6b-impl` | C6a、C11 | `rust/crates/sdk/src/{tasks,events}/**` | 是 | — |
 | E1d | `e1d-impl` | C11、C12 | `rust/modules/catalog/**` | 是 | — |
 | E6b | `e6b-impl` | C7b、C11、C12 | `rust/services/plugin-runner/**` | 是 | — |

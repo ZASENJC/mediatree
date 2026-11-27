@@ -61,12 +61,12 @@
 
 | 批次 | 卡 | 子会话 | 状态 | 前置（未满足的） | 备注 |
 |---|---|---|---|---|---|
-| W2-0a | C10 依赖安全升级 | `c10-impl` | 待开始 | 计划批准 | 唯一的 Rust 写卡 |
-| W2-0a | B3b 字段合并 spec | `b3b-spec` | 待开始 | 计划批准 | |
-| W2-0a | B3c 手动刮削 spec | `b3c-spec` | 待开始 | 计划批准 | |
-| W2-0a | RV-1 gateway | `rv1-gateway` | 待开始 | 计划批准 | |
-| W2-0a | RV-2 共享库 | `rv2-shared` | 待开始 | 计划批准 | |
-| W2-0a | RV-3 storaged | `rv3-storaged` | 待开始 | 计划批准 | |
+| W2-0a | C10 依赖安全升级 | `c10-impl` | 阻塞（独占配对测量中） | P1 的 2.3（热替换 p99）两次超阈值 | 20/21；其余项已通过 |
+| W2-0a | B3b 字段合并 spec | `b3b-spec` | 待评审 | 测量窗口结束 | `a886ee3`；新登记 DIFF-072…079 待用户定稿 |
+| W2-0a | B3c 手动刮削 spec | `b3c-spec` | 待评审 | 测量窗口结束 | `96b681b`；新登记 DIFF-080…087 待用户定稿 |
+| W2-0a | RV-1 gateway | `rv1-gateway` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 1 · HIGH 10 → FX-1a/b/c |
+| W2-0a | RV-2 共享库 | `rv2-shared` | 已合并（评审文件 `ab990ae`） | — | 需修改：HIGH 10 → FX-2/3/4、C7b、C14 |
+| W2-0a | RV-3 storaged | `rv3-storaged` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 4 · HIGH 14 → FX-5a/b、FX-6、C14 |
 | W2-0a | RV-4 plugin-runner | `rv4-plugin` | 待开始 | C10 | |
 | W2-0a | 用户决策 D-1…D-8 | — | 已完成（2026-11-27） | — | ADR-017；`_orchestrator/DECISIONS-W2-0a.md` |
 | W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 待开始 | 并发名额 | E1c、E2、E3、E4、E7a、E9、E10a 等它合并 |
@@ -75,13 +75,19 @@
 | W2-0b | C12 本地闸门与 xtask 补检 | `c12-impl` | 待开始 | C10 | |
 | W2-0b | C13 监管测试时好时坏 | `c13-impl` | 待开始 | C10 | |
 | W2-0b | C6a 任务与事件（host） | `c6a-impl` | 待开始 | C10 | |
-| W2-0b | C7b mt-net 收口 | `c7b-impl` | 待开始 | C10 | 名额空出后 |
+| W2-0b | C7b mt-net 收口（含 H5） | `c7b-impl` | 待开始 | C10、用户批准 | 名额空出后 |
+| W2-0b | FX-1a → 1b → 1c 网关 | `fx1-gateway` | 待开始 | C10、用户批准 | 含 CRITICAL R1-01；1c 用真实二进制重跑 demo 场景 1–3 |
+| W2-0b | FX-2 mt-fs | `fx2-mtfs` | 待开始 | C10、用户批准 | H1–H4 |
+| W2-0b | FX-3 mt-proc | `fx3-mtproc` | 待开始 | C10、用户批准 | H6、H7 |
+| W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 待开始 | C10、用户批准 | H8 客户端部分、H9、H10 |
+| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | 待开始 | C10、用户批准 | 含 CRITICAL D01–D04 |
+| W2-0b | C14 内部通道可信身份 | `c14-impl` | 待开始 | FX-4、FX-5b、C13、CCR | D05、D13、H8 host 部分 |
 | W2-0b | RV-5 / RV-6 / RV-7 | `rv5-host` `rv6-catalog` `rv7-frontend` | 待开始 | C10 | |
 | W2-0c | C11b 服务改用骨架 | `c11b-impl` | 待开始 | C11、C6a、C13 | |
 | W2-0c | C6b sdk 任务 / 事件客户端 | `c6b-impl` | 待开始 | C6a、C11 | |
 | W2-0c | E1d catalog 样板整固 | `e1d-impl` | 待开始 | C11、C12 | |
 | W2-0c | E6b plugin-runner 改走 mt-net | `e6b-impl` | 待开始 | C7b、C11、C12 | |
-| W2-0c | FX-* 补评审修复 | — | 待开始 | RV-* | 按评审结果开卡 |
+| W2-0c | FX-6 catalog 写入与 Python 对齐 | `e1d-impl`（续用） | 待开始 | E1d、FX-5b | B01–B04 |
 | W2-1 | E1c · E2 · E3 · E12 · E7a/b/c · E9 · D3c → D3d · F4b…F4g | 见 11 §3.2 | 待开始 | W2-0 出口；D-1…D-3；D3c 另需 B3b、B3c | |
 | W2-2 | E4 · E5 · E10a–d · E11 · E13 · E14 · F5a · F6a–c | 见 11 §3.3 | 待开始 | P2；D-4、D-5；E10a 需 D3c，E11 需 D3d | |
 | W2-3 | E15 · E16a–c · F5b · F7 · F8 · G4a | 见 11 §3.4 | 待开始 | P3 / P4 | |
@@ -92,20 +98,20 @@
 
 | 子会话 | 会话 id | 卡 | 角色 | 分支 | 模型 | 本轮状态 | 最近更新 |
 |---|---|---|---|---|---|---|---|
-| `c10-impl` | `local_efed9ae8-6e11-40b5-9899-aa6ed5b0174b` | C10 | 实现 | `claude/rr-c10-deps-492049` | Astra（用户手动切换后续跑） | 实现中 | 2026-11-27 |
-| `b3b-spec` | `local_ff5e0826-860f-4daf-8e3f-17c4cadda5a5` | B3b | 规格探索（DIFF-072…079） | `claude/rr-b3b-merge-8e7696` | Astra | 实现中（切换后续跑） | 2026-11-27 |
-| `b3c-spec` | `local_20a9d09c-93fa-4e19-8d69-8ccaf997f8f7` | B3c | 规格探索（DIFF-080…087） | `claude/rr-b3c-manual-bb5f7b` | Astra | 实现中（切换后续跑） | 2026-11-27 |
-| `rv1-gateway` | `local_f324e3b5-2ae0-4970-8925-4b67043bdeca` | RV-1（C5） | 评审 | `claude/rv-c5-eaca6f` | Astra | 评审中（切换后续跑） | 2026-11-27 |
-| `rv2-shared` | `local_a4f2ff7c-f6ed-4485-bbc7-7d8ebcd6f597` | RV-2（C7） | 评审 | `claude/rv-c7-e731f8` | Astra | 评审中（切换后续跑） | 2026-11-27 |
-| `rv3-storaged` | `local_f655d56b-3106-42ae-9983-fa61dd4f5f0c` | RV-3（D3/D3b） | 评审 | `claude/rv-d3-31c8c5` | Astra | 评审中（切换后续跑） | 2026-11-27 |
+| `c10-impl` | `local_efed9ae8-6e11-40b5-9899-aa6ed5b0174b` | C10 | 实现 | `claude/rr-c10-deps-492049` | Astra（用户手动切换后续跑） | 独占窗口内配对测量 | 2026-11-27 |
+| `b3b-spec` | `local_ff5e0826-860f-4daf-8e3f-17c4cadda5a5` | B3b | 规格探索（DIFF-072…079） | `claude/rr-b3b-merge-8e7696` | Astra | 完成 `a886ee3`，待评审 | 2026-11-27 |
+| `b3c-spec` | `local_20a9d09c-93fa-4e19-8d69-8ccaf997f8f7` | B3c | 规格探索（DIFF-080…087） | `claude/rr-b3c-manual-bb5f7b` | Astra | 完成 `96b681b`，待评审 | 2026-11-27 |
+| `rv1-gateway` | `local_f324e3b5-2ae0-4970-8925-4b67043bdeca` | RV-1（C5） | 评审 | `claude/rv-c5-eaca6f` | Astra | 完成，评审文件已入库 | 2026-11-27 |
+| `rv2-shared` | `local_a4f2ff7c-f6ed-4485-bbc7-7d8ebcd6f597` | RV-2（C7） | 评审 | `claude/rv-c7-e731f8` | Astra | 完成，评审文件已入库，构建缓存已删 | 2026-11-27 |
+| `rv3-storaged` | `local_f655d56b-3106-42ae-9983-fa61dd4f5f0c` | RV-3（D3/D3b） | 评审 | `claude/rv-d3-31c8c5` | Astra | 完成，评审文件已入库，构建缓存已删 | 2026-11-27 |
 
 ## 4. 并发与资源
 
 | 项 | 当前 | 上限 |
 |---|---|---|
-| 编译 Rust 的子会话 | 4（C10、RV-1、RV-2、RV-3） | 4 |
-| 子会话总数 | 6 | 6 |
-| `/Volumes/STU` 剩余 | 约 59 GiB（2026-11-27，清理旧 worktree 回收 1.1 GiB 之前） | 低于 20 GiB 停止派发编译型会话 |
+| 编译 Rust 的子会话 | 1（C10，独占测量窗口：窗口结束前不派发任何会话） | 4 |
+| 子会话总数 | 在跑 1；空闲 5（B3b、B3c、RV-1/2/3） | 6 |
+| `/Volumes/STU` 剩余 | 34 GiB（2026-11-27，删 RV-2/RV-3 构建缓存后；C10 的 worktree 占 13 GiB，合并后回收）。C10 后每个 debug 构建约 4.2 GiB | 低于 20 GiB 停止派发编译型会话 |
 | 系统盘剩余 | 约 4.7 GiB（2026-11-27，`/System/Volumes/Data` 99%） | `CARGO_TARGET_DIR`、Playwright 浏览器、npm 缓存一律放 `/Volumes/STU` |
 | 旧 worktree `/Volumes/STU/Code/mediatree-wt/` | 剩 C3、F3、F4a 三个（有未提交内容，未删）；其余 41 个已删，分支保留 | — |
 | 开发工具 | `cargo-llvm-cov 0.9.2`；Playwright Chromium（`PLAYWRIGHT_BROWSERS_PATH=/Volumes/STU/Code/mediatree-targets/ms-playwright`） | — |
