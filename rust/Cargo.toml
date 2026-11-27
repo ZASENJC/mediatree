@@ -90,6 +90,7 @@ futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
 hmac = "0.12"
 http-body-util = "0.1"
+httpdate = "1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 libc = "0.2"

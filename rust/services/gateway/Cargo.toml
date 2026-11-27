@@ -37,6 +37,7 @@ axum = { workspace = true, features = ["http1", "json", "tokio"] }
 bytes.workspace = true
 futures-util.workspace = true
 http-body-util.workspace = true
+httpdate.workspace = true
 # `ServiceExt::oneshot` drives the router without binding a port, which is how the
 # B8 matrix replay stays fast. A normal dependency because the in-process CLI also
 # calls the router directly.
