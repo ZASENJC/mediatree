@@ -77,7 +77,7 @@
 | W2-0b | C6a 任务与事件（host） | `c6a-impl` | 待开始 | C13 | |
 | W2-0b | C7b mt-net 收口（含 H5，DIFF-091） | `c7b-impl` | 待开始（已批准） | C10 | 名额空出后 |
 | W2-0b | C9c demo-p1 场景 2 测法稳健性（新） | `c9c-impl` | 待开始 | C10 | P2 门槛之前完成 |
-| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | FX-1a 首评阻断，已退改 | 旧卷及历史预配身份 | `41ade95`：1 CRITICAL、1 HIGH；R1-04、R1-08 已通过；R1-01 完整首装仍待后续联验 |
+| W2-0b | FX-1a → 1b → 1c → 1d 网关 | `fx1-gateway` | `f4bed86` 待独立复核，历史预配兼容继续实现 | 旧卷身份与可信迁移联验 | [CCR-006](../ccr/CCR-006-first-setup-authority.md) 负责首装，[CCR-008](../ccr/CCR-008-legacy-env-admin-migration.md) 负责既有预配；首轮阻断项仍待复评 |
 | W2-0b | FX-2 mt-fs | `fx2-mtfs` | 待开始（已批准） | C10 | H1–H4 |
 | W2-0b | FX-3 mt-proc | `fx3-mtproc` | 待开始（已批准） | C10 | H6、H7 |
 | W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 首评需修改，已退改 | 修订后独立复评，C11 仍等待 | `81d5dee`：2 HIGH、1 MEDIUM；demo-p1 独立锁已在本卡 `6f4f3b7` 补齐两条运行边 |

@@ -147,6 +147,8 @@ host 启动每个进程时设置如下环境变量：
 
 `GET /internal/config` 约定增加顶层可选布尔字段 `first_setup_pending`。host 负责确认本实例有未消费的可信首装记录。字段缺失或状态无法确认时，网关不得据此开放建号。首次建号成功还需 host 条件写入凭据并消费资格。实现归属和跨重启验收见 [CCR-006](ccr/CCR-006-first-setup-authority.md)。
 
+旧版环境预配管理员的迁移另用 `POST /internal/auth/verify-legacy-env`。它只向可信本实例网关返回当前候选凭据的核验结果与成功时的认证修订；普通内部调用者和公共路由无权使用。来源与撤销规则、混用旧版 host 时的恢复行为见 [CCR-008](ccr/CCR-008-legacy-env-admin-migration.md)。
+
 ## 4. 存储契约（storaged 命令）
 
 - 传输方式：UDS 上的 HTTP，`POST /cmd/<name>`，请求和响应都是 JSON；批量操作用 `POST /batch`，数组中的多条命令在**同一个事务**中执行。
