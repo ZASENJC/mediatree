@@ -129,7 +129,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["media_root"],
         frontend_callers: &["clearLibrary"],
-        diffs: &[],
+        diffs: &["DIFF-076"],
     },
     Route {
         id: "catalog.setup_status",
@@ -199,7 +199,7 @@ pub const ROUTES: &[Route] = &[
             "enabled",
         ],
         frontend_callers: &["saveLibrarySetting"],
-        diffs: &["DIFF-014", "DIFF-062"],
+        diffs: &["DIFF-014", "DIFF-062", "DIFF-076"],
     },
     Route {
         id: "catalog.folders",
@@ -421,7 +421,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["detail"],
-        diffs: &["DIFF-061"],
+        diffs: &["DIFF-061", "DIFF-077"],
     },
     Route {
         id: "user_state.progress.get",
@@ -569,7 +569,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["rescrapeMovie"],
-        diffs: &[],
+        diffs: &["DIFF-072", "DIFF-074", "DIFF-078", "DIFF-079", "DIFF-087"],
     },
     Route {
         id: "metadata.movie_manual_scrape",
@@ -585,7 +585,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["query", "source_id", "media_type", "scraper"],
         frontend_callers: &["manualScrapeMovie"],
-        diffs: &[],
+        diffs: &["DIFF-072", "DIFF-074", "DIFF-079", "DIFF-087"],
     },
     Route {
         id: "metadata.rescrape_folder",
@@ -601,7 +601,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["folder", "media_root"],
         frontend_callers: &["rescrapeFolder"],
-        diffs: &[],
+        diffs: &["DIFF-074", "DIFF-075", "DIFF-085", "DIFF-086"],
     },
     Route {
         id: "metadata.search_scrape",
@@ -633,7 +633,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["folder", "media_root", "query", "scraper"],
         frontend_callers: &["rescrapeFolderManual"],
-        diffs: &[],
+        diffs: &["DIFF-074", "DIFF-083", "DIFF-085"],
     },
     Route {
         id: "metadata.apply_folder_scrape",
@@ -649,7 +649,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["folder", "media_root", "source_id", "source", "media_type"],
         frontend_callers: &["applyFolderScrape"],
-        diffs: &[],
+        diffs: &["DIFF-074", "DIFF-082", "DIFF-083", "DIFF-084"],
     },
     Route {
         id: "metadata.search_backdrops",
@@ -681,7 +681,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["folder", "media_root", "url"],
         frontend_callers: &["changeFolderBackdrop"],
-        diffs: &["DIFF-030"],
+        diffs: &["DIFF-030", "DIFF-084", "DIFF-085"],
     },
     Route {
         id: "artwork.folder_cover",
@@ -697,7 +697,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["folder", "media_root", "url"],
         frontend_callers: &["changeFolderCover"],
-        diffs: &["DIFF-030"],
+        diffs: &["DIFF-030", "DIFF-080", "DIFF-084", "DIFF-085"],
     },
     Route {
         id: "catalog.folder_edit",
@@ -815,7 +815,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["getAlternativeCovers"],
-        diffs: &[],
+        diffs: &["DIFF-077"],
     },
     Route {
         id: "artwork.movie_cover",
@@ -831,7 +831,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["data", "file"],
         frontend_callers: &["changeCover"],
-        diffs: &["DIFF-049"],
+        diffs: &["DIFF-049", "DIFF-080", "DIFF-081"],
     },
     Route {
         id: "catalog.movie_edit",
@@ -1085,7 +1085,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &[],
-        diffs: &["DIFF-019"],
+        diffs: &["DIFF-019", "DIFF-078"],
     },
     Route {
         id: "catalog.review_queue.approve",
@@ -1179,7 +1179,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["folderBackdrops"],
-        diffs: &["DIFF-020"],
+        diffs: &["DIFF-020", "DIFF-077"],
     },
     Route {
         id: "metadata.tmdb_images",
@@ -1639,7 +1639,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["cachedCoverUrl"],
-        diffs: &[],
+        diffs: &["DIFF-081"],
     },
     Route {
         id: "artwork.episode_still",

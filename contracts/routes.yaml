@@ -184,7 +184,7 @@ routes:
       200: "{ok: true, message: 'Cleared scraped data for <media_root>'}"
       400: "{detail: 'media_root required' | 'media_root disabled'}"
       404: "{detail: 'media_root not found'}"
-    diffs: []
+    diffs: [DIFF-076]
     notes: "Clears scraped fields, keeps movie rows and user_data."
   - id: catalog.setup_status
     method: GET
@@ -257,7 +257,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'media_root required'}"
-    diffs: [DIFF-014, DIFF-062]
+    diffs: [DIFF-014, DIFF-062, DIFF-076]
     notes: "scraper='none' also cancels the running scrape and clears scraped data (event library.settings_changed in Rust)."
   - id: catalog.folders
     method: GET
@@ -449,7 +449,7 @@ routes:
     responses:
       200: Movie
       404: "{detail: 'Movie not found'}"
-    diffs: [DIFF-061]
+    diffs: [DIFF-061, DIFF-077]
     notes: "Movie row as returned by get_movie_detail (SELECT *)."
   - id: user_state.progress.get
     method: GET
@@ -596,7 +596,7 @@ routes:
     responses:
       200: "{ok: true, source: str, title: str}"
       400: "{detail: <error from rescrape_movie>}"
-    diffs: []
+    diffs: [DIFF-072, DIFF-074, DIFF-078, DIFF-079, DIFF-087]
     notes: Network fan-out can exceed the 120s gateway budget; open question in lanes/A/A1.md (timeout table from 02-architecture.md section 7 applied as written).
   - id: metadata.movie_manual_scrape
     method: POST
@@ -616,7 +616,7 @@ routes:
     responses:
       200: "{ok: true, source: str, title: str}"
       400: "{detail: 'query or source_id required' | <error>}"
-    diffs: []
+    diffs: [DIFF-072, DIFF-074, DIFF-079, DIFF-087]
     notes: "media_type defaults to 'movie'. Same 120s concern as rescrape."
   - id: metadata.rescrape_folder
     method: POST
@@ -636,7 +636,7 @@ routes:
       200: "{ok: true, rescraped: int, total: int}"
       400: "{detail: 'folder required' | <error>}"
       404: "{detail: 'media_root not found'}"
-    diffs: []
+    diffs: [DIFF-074, DIFF-075, DIFF-085, DIFF-086]
     notes: Same 120s concern as rescrape.
   - id: metadata.search_scrape
     method: POST
@@ -674,7 +674,7 @@ routes:
     responses:
       200: "{ok: true, source: str, title: str}"
       400: "{detail: 'folder and query required' | <error>}"
-    diffs: []
+    diffs: [DIFF-074, DIFF-083, DIFF-085]
     notes: Empty scraper means library default.
   - id: metadata.apply_folder_scrape
     method: POST
@@ -693,7 +693,7 @@ routes:
     responses:
       200: "{ok: true, source: str, title: str, affected: int}"
       400: "{detail: 'folder and source_id required' | 'Apply failed'}"
-    diffs: []
+    diffs: [DIFF-074, DIFF-082, DIFF-083, DIFF-084]
     notes: "source defaults to 'tmdb', media_type to 'movie'."
   - id: metadata.search_backdrops
     method: POST
@@ -730,7 +730,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'folder required' | 'Failed' | <error>}"
-    diffs: [DIFF-030]
+    diffs: [DIFF-030, DIFF-084, DIFF-085]
     notes: Writes fanart_local for the folder and its sub-folders.
   - id: artwork.folder_cover
     method: POST
@@ -749,7 +749,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'folder and url required' | 'Cover change failed' | <error>}"
-    diffs: [DIFF-030]
+    diffs: [DIFF-030, DIFF-080, DIFF-084, DIFF-085]
     notes: "Cover cache key is md5(url)[:16] (05-data-compat.md section 4)."
   - id: catalog.folder_edit
     method: PUT
@@ -879,7 +879,7 @@ routes:
     responses:
       200: "{covers: [{url, source, width?, height?, language?, vote_count?}]}"
       404: "{detail: 'Not Found'}"
-    diffs: []
+    diffs: [DIFF-077]
     notes: "404 is raised without a detail string, so FastAPI emits the default 'Not Found'."
   - id: artwork.movie_cover
     method: POST
@@ -900,7 +900,7 @@ routes:
       200: multipart upload -> "{ok: true, cover_local: str}"; URL source -> "{ok: true, cover_local: str|null, cover_remote: str}"
       400: "{detail: 'No cover source provided'}"
       404: "{detail: 'Not Found'}"
-    diffs: [DIFF-049]
+    diffs: [DIFF-049, DIFF-080, DIFF-081]
     notes: "Signature is (data: dict = None, file: UploadFile = File(None)); FastAPI therefore parses the body as multipart, so the JSON {'url': ...} branch used by api.changeCover(id, urlString) can never be reached and always answers 400 'No cover source provided'. Recorded as a finding, not patched (Python is frozen)."
   - id: catalog.movie_edit
     method: PUT
@@ -1184,7 +1184,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: [DIFF-019]
+    diffs: [DIFF-019, DIFF-078]
     notes: "No frontend caller: the review UI has not been shipped yet (endpoints.ts has no reviewQueue method)."
   - id: catalog.review_queue.approve
     method: POST
@@ -1284,7 +1284,7 @@ routes:
     responses:
       200: "{backdrops: [ImageRef], logos: [ImageRef]}"
       503: "{detail: 'TMDB not configured'}"
-    diffs: [DIFF-020]
+    diffs: [DIFF-020, DIFF-077]
     notes: "Falls back to an inline [tmdbid=NNN] token parsed out of folder_levels."
   - id: metadata.tmdb_images
     method: GET
@@ -1813,7 +1813,7 @@ routes:
     responses:
       200: image bytes
       404: "{detail: 'Not Found'}"
-    diffs: []
+    diffs: [DIFF-081]
     notes: "Public by design: cover file names are md5-derived cache keys. Path traversal is neutralised by taking the last segment and rejecting '.'/'..'."
   - id: artwork.episode_still
     method: GET

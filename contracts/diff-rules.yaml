@@ -1020,21 +1020,12 @@ diff_rules:
   - id: R-049
     diff: DIFF-049
     registry_status: approved
-    harness: applicable
-    enforcement: waive
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: route, routes: [artwork.movie_cover]}
-    compare:
-      mode: right-authoritative
-      left_status_ignored: true
-      cases:
-        - when: {request_header: {Content-Type: application/json}}
-          require: {status: 200, fields: [ok, cover_local, cover_remote], cover_remote: request.url}
-        - when: {request_header: {Content-Type: multipart/form-data}}
-          require: {status: 200, fields: [ok, cover_local]}
-      unchanged_cases:
-        - when: {body: empty}
-          require: {status: 400, body: {detail: No cover source provided}}
-    reason: "带 File() 的签名让 FastAPI 恒按 multipart 解析，JSON 的 data 永远为 None，前端 api.changeCover(id, urlString) 一直失败。JSON 分支在 Rust 才有响应，语料需补一条 JSON 用例。"
+    compare: {mode: identical}
+    verify: "E11/D3d：记录 JSON 正文的 url、取图结果及所选影片前态。成功时逐键核对 200、ok=true、cover_remote=正文 url、cover_local=该 URL 的缓存裸键；行内两列须一致，缓存 GET 须读回对应图片。失败按 080 核对错误、原行和旧文件字节。multipart 按原上传字节派生键，200 只回 ok 与 cover_local，目标行 cover_remote 为 NULL；空输入仍为 400 No cover source provided。"
+    reason: "049 批准按 Content-Type 分派，081 规定 JSON 成功的裸键。A10 能报告左右 HTTP、DB 和显式 GET 的差异，却没有 049 候选，也未使用请求体图片 URL 和下载见证作条件裁决。接线前本编号不豁免差异（A9d-G1）。"
 
   - id: R-050
     diff: DIFF-050
@@ -1363,204 +1354,156 @@ diff_rules:
 
   - id: R-072
     diff: DIFF-072
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape], tables: [movies]}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables: [{table: movies, align: path}]
-      note: "movie_review：按代表片 ID 重刮后，逐列比较同目录另一片及子目录的普通片；Python 的主 UPDATE 命中 3 行，自动重刮响应的 affected 也为 3。"
-    reason: "DIFF-072 尚待决定单片操作是否只替换所选影片。"
+    verify: "E10b/D3c：movie_review、movie_manual 按 path 对齐字段、逐集、待审与延迟封面回写。自动成功的 affected 只数选中行，手动响应仍无该键；同层另一片、后代、兄弟季、特殊集及其他库逐列保留。"
+    reason: "按 ID 自动重刮、手动选 ID 或关键词命中时，仅更新所选普通影片；目录重刮仍按目录处理。"
 
   - id: R-073
     diff: DIFF-073
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: db, tables: [movies]}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables: [{table: movies, align: path}]
-      note: "scope：以含 _ 和 % 的目录为目标，比较字面目标及只被 LIKE 匹配的后代。Python 写入 节目A12/子，保留 节目A12 本层。"
-    reason: "目录前缀转义会改变后代 UPDATE 的写入集合。"
+    verify: "D3c/E10/E11：按 path 核对目录字段、逐集与延迟写键的目标。M5 偏移须从同库字面父目录枚举真实直接兄弟季，仅在合格较早兄弟自身及其字面后代中数已匹配普通行、读取目标 TMDB 季号。分别放入仅相似目录、仅真实兄弟、两者并存，核对候选目录、计数来源行、季号来源行、请求的季和选中片最终季/集/标题；其他行保旧。手动代表项与显式换图归 085。"
+    reason: "刮削、逐集与封面写入受同库字面子树及 072、074 约束。偏移允许读真正的较早兄弟季；相似目录既不能被写，也不能为目标片提供偏移或季号。"
 
   - id: R-074
     diff: DIFF-074
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: db, tables: [movies]}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables: [{table: movies, align: path, columns: [cover_remote, cover_local]}]
-      note: "artwork：季目录有海报时比较目标、兄弟季和父目录两列。Python 同步兄弟季远程图并保留其本地键；主 UPDATE 命中零行时仍可能传播。"
-    reason: "跨季海报传播的变更需要独立批准，DIFF-008 仅调整封面下载时机。"
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape, metadata.rescrape_folder, metadata.rescrape_folder_manual, metadata.apply_folder_scrape], tables: [movies]}
+    columns: [cover_remote, cover_local]
+    verify: "D3c/E10/E11：artwork 对照目标季、父层、兄弟季、特殊集及其他库的 cover_remote、cover_local 和原始 updated_at；核对下载后的最终键。单片重刮同时受 072 限制；空季的反馈及文件归 084。"
+    reason: "有海报的季只更新本库目标季的普通影片；无目标时保留所有封面。"
 
   - id: R-075
     diff: DIFF-075
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: mixed, routes: [metadata.rescrape_folder], tables: [movies]}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables: [{table: movies, align: path}]
-      note: "siblings：父目录只有子目录影片时，比对其他子目录的 cast、crew 原始 TEXT 和 replace 清空的各列。Python 再次编码演员表，并清掉未复制的扩展字段。"
-    reason: "兄弟目录的复制投影和演职员序列化均会改变最终库内容。"
+    copy_columns: [title, original_title, overview, release_date, cover_remote, fanart_local, tmdb_id, tmdb_type, scraper_source, source_id, bangumi_id, cast, crew]
+    verify: "E10b/D3c：siblings 按 path 和原始 TEXT 字节比较 cast、crew 及其顺序。复制列见规则；另验未提供的 genre、tagline、episode_overview 等逐列保旧，逐集及封面操作各自核验。"
+    reason: "首个子目录向其他子目录传播时，只复制投影中实际提供的字段；演职员数组编码一次，所有未提供的列保留目标旧值。"
 
   - id: R-076
     diff: DIFF-076
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: mixed, routes: [metadata.library_clear, catalog.library_settings.save], tables: [movies]}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables: [{table: movies, align: path, columns: [genre, keywords, studios, tagline, status, content_rating]}]
-      note: "clear：将库设为 none 或显式清理后逐列比较目标库普通影片的六个旧值，Python 全部保留。特殊集和其他库作为对照。"
-    reason: "DIFF-062 已覆盖取消及清待审，六个扩展字段另待 DIFF-076 决定。"
+    columns: [genre, keywords, studios, tagline, status, content_rating]
+    verify: "D3c/E10：两入口分别与 clear 的 Python 后态比较，六列旧值→SQL NULL。按 path 验普通片、特殊集、其他库全行及 tags、user_data、缓存等旁表；其余列按基线，切 none 的待审和取消另归 062。"
+    reason: "显式清除或将本库刮削器设为 none 时，目标库普通影片额外清空 genre、keywords、studios、tagline、status、content_rating 六列。"
 
   - id: R-077
     diff: DIFF-077
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: db, tables: [movies]}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables: [{table: movies, align: path, columns: [scraper_source, source_id, tmdb_id, bangumi_id, javdb_id]}]
-      note: "fields：增量模式从 TMDB 换到 Bangumi 后，逐项比较来源、通用 ID 和各源 ID；Python 写入新来源，同时保留本次未提供的旧源 ID。"
-    reason: "跨源身份保留策略尚待决定。"
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [catalog.detail, metadata.alternative_covers, metadata.folder_backdrops], tables: [movies]}
+    old_source_id_columns: [tmdb_id, bangumi_id, javdb_id]
+    verify: "D3c/E10a：按 path 核对确认换源时只清该行旧源专用 ID。旧源专用 URL 原非空时，可清其原值，也可保留作历史值并使其在读取和使用时失效。核对详情投影、UI 来源识别、可用链接和取图请求均不再使用旧目标；仅清 ID 而旧 URL 仍生效须失败。同源、任一来源缺失或不能确认切换时沿用原合并；第三源 ID、通用 source_id、本次无关的字段及旁表按原规则。保留目录名显式 ID 回退和其他影片的有效 ID。"
+    reason: "增量合并只有在确认旧来源和新来源不同后，才清除该行旧来源的专用 ID，并使旧来源的专用链接失效。通用来源字段和新源 ID 仍按输入合并。"
 
   - id: R-078
     diff: DIFF-078
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: mixed, routes: [metadata.movie_rescrape, catalog.review_queue.list], tables: [movies]}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables: [{table: movies, align: path, columns: [pending_review, review_candidates]}]
-      note: "movie_review：放宽接受后再精确命中，在显式审批前比较普通片的整数标志与候选 JSON TEXT。Python 保留原待审记录。"
-    reason: "DIFF-019 的特殊集过滤与普通片精确重刮后的待审状态是两项独立规则。"
+    columns: [pending_review, review_candidates]
+    verify: "D3c/E10：movie_review 在审批前核对同一 path 的两列为 0、SQL NULL，以及队列成员和计数。放宽接受、失败、其他待审片和特殊集作对照；特殊集过滤另归 019。"
+    reason: "已待审的普通影片重新精确匹配成功，只清该影片的 pending_review 与 review_candidates。"
 
   - id: R-079
     diff: DIFF-079
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape], tables: [movies]}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables: [{table: movies, align: path, columns: [media_root, title, cover_remote, cover_local, pending_review, review_candidates]}]
-      note: "单片入口从旧行取根；NULL 可跨启动保留，空串通常在启动时删除。缺少所属库的写分支待决，不放行任何差异。"
-    verify: "参见 B3b 规格 §4.3。修正后应在归一化前拒绝无所属库的行，所有影片、事件、后继逐集及待审命令均零变化。scope.json 第 2 步仅记录空串 helper，手动单片 NULL 根的历史观察见评审 45d5db4 §2.3。"
-    reason: "目录入口校验请求根，单片入口的 NoLease 字段命令仍须核验代表行归属；两者的库隔离条件均有效。"
+    verify: "D3c/E10：B3b §4.3；分别核对请求根和行内归属。拒绝时所有库原行、文件、租约、事件和后继写入零变化；有效库内的空 folder_levels 另按原入口校验。"
+    reason: "归属库未确定时先终止批量写并提示。单片命令在事务内复核所选行的库；确认后仍只写 072 规定的行。"
 
   - id: R-080
     diff: DIFF-080
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: mixed, routes: [artwork.folder_cover], tables: [movies]}
-    would_compare:
-      mode: identical
-      when: {cover_download: failed}
-      fields: [status, ok, detail]
-      columns: [cover_remote, cover_local, updated_at]
-    reason: "folder_cover_download_failed 中 Python 返回 200，匹配行写入 URL 和裸键，但磁盘没有对应文件。行按 path 对齐，图片是否存在由 B3c 文件快照核实。"
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [artwork.folder_cover, artwork.movie_cover], tables: [movies]}
+    columns: [cover_remote, cover_local, updated_at]
+    verify: "D3d/E11：对照 folder_cover_download_failed 与 handler_url_download_failed。失败时逐行核对旧 cover_remote、cover_local、updated_at、旧文件内容及失败反馈。049 仅决定 HTTP 分派，JSON 分支的成功断言不能用于下载失败；成功裸键归 081，multipart 与背景图按原契约。"
+    reason: "目标存在，显式为文件夹或单片 URL 换封面且下载失败时，向用户报错并保留旧封面。"
 
   - id: R-081
     diff: DIFF-081
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: mixed, routes: [artwork.movie_cover], tables: [movies], column: cover_local}
-    would_compare:
-      mode: identical
-      when: {request_header: {Content-Type: application/json}, cover_download: succeeded}
-      fields: [cover_local]
-      note: "DIFF-049 已放行 JSON 入口；比较成功响应和所选电影列值时，以直接调用冻结处理函数的 handler_url_downloaded 为基线，只归一化数据目录前缀。"
-    reason: "Python 处理函数成功时写入并返回缓存文件路径。改成裸键仍待批准，multipart 上传继续按原有裸键比较。"
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [artwork.movie_cover, artwork.cached_cover], tables: [movies]}
+    columns: [cover_local]
+    verify: "D3d/E11：对照 direct_movie_cover 的成功函数分支与 049 的 HTTP 入口。核对所选行及响应的同一 URL 派生键、缓存 GET 的实际图片；下载失败按 080；multipart 按原契约。"
+    reason: "单片 JSON URL 选图成功时，数据库与响应的 cover_local 同为可读取的裸缓存键，cover_remote 仍是所选 URL。"
 
   - id: R-082
     diff: DIFF-082
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: route, routes: [metadata.apply_folder_scrape]}
-    would_compare:
-      mode: identical
-      when: {request: {source_id: null}}
-      fields: [status, detail]
-    reason: "apply_null_source_id 与 apply_missing_source_id 都返回 400，detail 不同。显式 null 被转为字符串后进入取详情分支，缺键在路由校验时被拒绝。"
+    verify: "E10b：search_apply 对照缺键与显式 null，整份响应为 400 {detail: folder and source_id required}，不取上游详情或写库。数字 0、非零合法 ID、正常上游失败按原分支。"
+    reason: "文件夹应用候选时，显式 null、缺少或空字符串 source_id 统一返回 400 和既有缺参提示，数字 ID 仍兼容。"
 
   - id: R-083
     diff: DIFF-083
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
-    scope: {kind: route, routes: [metadata.rescrape_folder_manual, metadata.apply_folder_scrape, metadata.movie_manual_scrape], tables: [movies]}
-    verify: "对照 B3c season_zero.json 的三条上游请求轨迹：单片入口请求第 0 季，两个文件夹入口均跳过。若夹具有可匹配集号，再按 path 比较 tmdb_episode 和 episode_title。"
-    reason: "现有夹具的 Bonus.mkv 没有集号。成功响应与数据库导出无法判定是否执行过第 0 季查询。"
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.rescrape_folder_manual, metadata.apply_folder_scrape], tables: [movies]}
+    verify: "E10b：season_zero 同看上游调用和匹配后的逐集列；Bonus 无集号只能证明调用。另用有集号普通片、无集号、特殊集、其他季对照；原单片入口为严格对照。"
+    reason: "手动目录刮削和应用候选对合法的 TMDB TV 第 0 季按已有逐集流程处理，只匹配可识别集号的普通剧集。"
 
   - id: R-084
     diff: DIFF-084
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: mixed, routes: [metadata.apply_folder_scrape, artwork.folder_cover, artwork.folder_backdrop], tables: [movies]}
-    would_compare:
-      mode: identical
-      when: {target_movie_count: 0}
-      fields: [status, ok, affected, detail]
-      columns: [cover_remote, cover_local, fanart_local, updated_at]
-    reason: "empty_folder.json 中三条路由均成功；仅应用候选返回 affected=0。按 path 比较写入范围，空季目录应用时还须核对兄弟季海报。"
+    verify: "E10b/E11/D3d：empty_folder 对照三入口的反馈、所有影片原始列及文件清单；核对兄弟季按 074 保留。目标存在仍用正常入口；具体错误信封待契约定稿。"
+    reason: "文件夹应用资料、换海报或换背景前核实目标；没有可更新影片先提示没有目标，保留库内图片且不留下无引用文件。"
 
   - id: R-085
     diff: DIFF-085
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: db, tables: [movies]}
-    would_compare:
-      mode: identical
-      when: {folder_name_contains_like_wildcard: true}
-      align: [path]
-    reason: "比较同库目标目录和其他目录各影片的写入前后值。目录后代查询使用 SQLite LIKE，改按字面目录名匹配会改变实际更新行集。"
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.rescrape_folder, metadata.rescrape_folder_manual, artwork.folder_cover, artwork.folder_backdrop], tables: [movies]}
+    verify: "E10b/E11/D3c/D3d：literal_folder 对照目标集合、代表项及更新的 path；相似目录、特殊集和其他库保留。底层字段合并、逐集和自动写键归 073。"
+    reason: "手动目录计数、代表项及兄弟传播目标选择，以及显式换海报/背景，均只匹配本库字面目录及其后代。"
 
   - id: R-086
     diff: DIFF-086
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
     scope: {kind: mixed, routes: [metadata.rescrape_folder], tables: [movies]}
-    would_compare:
-      mode: identical
-      fields: [rescraped, total]
-      align: [path]
-    reason: "folder_rescrape_exact 返回 rescraped=3、total=1；递归分支返回预先统计的数量。单独核对行变更，不以 HTTP 计数代替数据库导出。"
+    response_fields: [rescraped, total]
+    verify: "E10b：folder_rescrape 与 recursive_failure 分别覆盖直接和递归路径。按不同目标 path 和实际提交的成功集合独立计数，排除失败片及重复传播；不能用影片字段是否变值来判断是否成功写入。"
+    reason: "目录重刮 total 数实际目标影片，rescraped 数实际成功写入的目标影片；每片各计一次，部分失败按已成功范围报告。"
 
   - id: R-087
     diff: DIFF-087
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape], tables: [movies]}
-    would_compare:
-      mode: identical
-      align: [path]
-      note: "逐行比较被选影片、同目录普通行、后代、特殊集、兄弟季海报及其他媒体库；只有自动重刮响应携带 affected。"
-    reason: "按 id 发起的两种操作都按目录应用。普通主更新在根非空时限同库，旧行的根为空时省略库条件；待裁决前按实际变更的影片路径比较。"
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape]}
+    primary_diff: DIFF-072
+    verify: "E10b/D3c：同一组单片样本交由 072 验收；旧行缺库归 079，跨季海报归 074。单独引用 087 对任何响应或列差异均拒绝。"
+    reason: "仅交叉引用 DIFF-072。B3c 两条按 ID 发起的路由和响应沿用该主决议，本编号不授予额外差异。"
 
 db_export:
   source: "两侧数据库副本的 SQLite 导出"
@@ -1674,6 +1617,11 @@ report:
 # Known gaps (contract owner findings, need a decision)
 # --------------------------------------------------------------------------- #
 known_gaps:
+  - id: A9d-G1
+    about: [DIFF-049, DIFF-072, DIFF-073, DIFF-074, DIFF-075, DIFF-076, DIFF-077, DIFF-078, DIFF-079, DIFF-080, DIFF-081, DIFF-082, DIFF-083, DIFF-084, DIFF-085, DIFF-086]
+    owner: A10 / D3c / D3d / E10a / E10b / E11
+    issue: "A10 能报告 HTTP、数据库和显式缓存 GET 的左右差异。049 未进入候选；现有 request.url 指 API 请求地址，不能证明 JSON 正文的图片 url、真实下载结果、正确裸键或文件可读。073 的间接读取和 077 的详情/UI 旧链接也缺操作级见证。087 仅索引 072。"
+    action: "业务卡按 verify 串联输入、原始前后态、提交、上游与文件。E11/D3d 独立核对正文图片 URL、下载结果、目标原行、缓存键和可读图片；A10 完成请求级条件裁决及反例前继续严格比较。D3c/D3d、E10/E11 通过 CCR 约定清理原因、持久操作标识、逐行目标、字段写序与事件恢复；未定的错误信封另走 CCR。"
   - id: A9-G1
     about: DIFF-027
     issue: "09 的对比规则写“缺省字段视为 null”，与 08-verification.md section 2 的“区分 null 和缺省字段”直接冲突。"
