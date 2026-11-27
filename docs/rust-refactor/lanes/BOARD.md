@@ -69,7 +69,7 @@
 | W2-0a | RV-3 storaged | `rv3-storaged` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 4 · HIGH 14 → FX-5a/b、FX-6、C14 |
 | W2-0a | RV-4 plugin-runner | `rv4-plugin` | 已就绪 | 编译名额 | 已建 worktree，候补 |
 | W2-0a | 用户决策 D-1…D-8 | — | 已完成（2026-11-27） | — | ADR-017；`_orchestrator/DECISIONS-W2-0a.md` |
-| W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 独立评审中 `a9c-rev` | — | E1c、E2、E3、E4、E7a、E9、E10a 等它合并 |
+| W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 首轮退回，作者修订中 | 修改后复评 | `5db2243` 有 3 HIGH；按 CCR-007 细化 R-092，并用生成器同步路由清单 |
 | W2-0a | R1 文档同步 | 总协调 | 待开始 | 计划批准 | `Cargo.toml` 注释部分排在 C10 之后 |
 | W2-0b | C11 sdk 运行骨架 | `c11-impl` | 待开始 | FX-4 | |
 | W2-0b | C12 本地闸门与 xtask 补检 | `c12-impl` | 待开始 | C10 | |
