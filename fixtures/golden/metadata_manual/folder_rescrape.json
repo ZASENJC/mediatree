@@ -1,0 +1,646 @@
+[
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_rescrape_missing_folder",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "media_root": "fixtures/media"
+      },
+      "method": "POST",
+      "path": "/api/rescrape-folder"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "folder required"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_rescrape_missing_root",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]"
+      },
+      "method": "POST",
+      "path": "/api/rescrape-folder"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "media_root required"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_rescrape_unknown_library",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/unknown"
+      },
+      "method": "POST",
+      "path": "/api/rescrape-folder"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "media_root not found"
+      },
+      "status": 404
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_rescrape_disabled_library",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/disabled"
+      },
+      "method": "POST",
+      "path": "/api/rescrape-folder"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "media_root disabled"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_rescrape_empty",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "folder": "Empty",
+        "media_root": "fixtures/media"
+      },
+      "method": "POST",
+      "path": "/api/rescrape-folder"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "No movies found in folder"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "4bcf61ea241051a2",
+        "cover_remote": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "4bcf61ea241051a2",
+        "cover_remote": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "4bcf61ea241051a2",
+        "cover_remote": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_rescrape_exact",
+    "entry": "asgi",
+    "files_after": {
+      "covers/4bcf61ea241051a2.jpg": {
+        "format": "JPEG",
+        "height": 750,
+        "key": "4bcf61ea241051a2",
+        "width": 500
+      }
+    },
+    "files_before": {},
+    "movie_delta_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "cast": {
+          "after": {
+            "text_sha256": "68b14aacd6024129676740a0d1d8e95b8a6ba1e59e2b0177ced4268380dc8807"
+          },
+          "before": {
+            "text_sha256": "ddc7f57c4a80227ca8de7d4825be498367639b501e6b9bf0c2cb6c0ab1e82421"
+          }
+        },
+        "content_rating": {
+          "after": "R",
+          "before": null
+        },
+        "cover_local": {
+          "after": "4bcf61ea241051a2",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "123a41cb49bbbc414c5b551ec6a1de7efd834bde7e18576a8d35782e2cf0a77c"
+          },
+          "before": {
+            "text_sha256": "58ddff6dcc2cbde35d74e691516539cb66ceacdf3e1e573a555d034f59e8955f"
+          }
+        },
+        "episode_still_local": {
+          "after": null,
+          "before": "old-still-key"
+        },
+        "genre": {
+          "after": "动作, 科幻",
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg\"]",
+          "before": null
+        },
+        "status": {
+          "after": "Released",
+          "before": null
+        },
+        "studios": {
+          "after": "Village Roadshow Pictures, Groucho II Film Partnership, Silver Pictures, Warner Bros. Pictures",
+          "before": null
+        },
+        "tagline": {
+          "after": "欢迎来到现实世界",
+          "before": null
+        },
+        "title": {
+          "after": "黑客帝国",
+          "before": "Before replacement"
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2026-10-20 20:57:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "cast": {
+          "after": {
+            "text_sha256": "68b14aacd6024129676740a0d1d8e95b8a6ba1e59e2b0177ced4268380dc8807"
+          },
+          "before": "[]"
+        },
+        "content_rating": {
+          "after": "R",
+          "before": null
+        },
+        "cover_local": {
+          "after": "4bcf61ea241051a2",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+          "before": ""
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "123a41cb49bbbc414c5b551ec6a1de7efd834bde7e18576a8d35782e2cf0a77c"
+          },
+          "before": "[]"
+        },
+        "duration": {
+          "after": 136,
+          "before": null
+        },
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": "old-fanart"
+        },
+        "genre": {
+          "after": "动作, 科幻",
+          "before": null
+        },
+        "javdb_likes": {
+          "after": 29003,
+          "before": null
+        },
+        "javdb_score": {
+          "after": 8.26,
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg\"]",
+          "before": null
+        },
+        "original_title": {
+          "after": "The Matrix",
+          "before": null
+        },
+        "overview": {
+          "after": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。",
+          "before": null
+        },
+        "release_date": {
+          "after": "1999-03-31",
+          "before": null
+        },
+        "scraper_raw": {
+          "after": {
+            "text_sha256": "b8ab422732db675aa8eec0a17ecd05d722d41da968120e6cd64a906856cf77c8"
+          },
+          "before": null
+        },
+        "scraper_source": {
+          "after": "tmdb",
+          "before": null
+        },
+        "source_id": {
+          "after": "603",
+          "before": null
+        },
+        "status": {
+          "after": "Released",
+          "before": null
+        },
+        "studios": {
+          "after": "Village Roadshow Pictures, Groucho II Film Partnership, Silver Pictures, Warner Bros. Pictures",
+          "before": null
+        },
+        "tagline": {
+          "after": "欢迎来到现实世界",
+          "before": null
+        },
+        "title": {
+          "after": "黑客帝国",
+          "before": "Initial main"
+        },
+        "tmdb_id": {
+          "after": 603,
+          "before": null
+        },
+        "tmdb_type": {
+          "after": "movie",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "cast": {
+          "after": {
+            "text_sha256": "68b14aacd6024129676740a0d1d8e95b8a6ba1e59e2b0177ced4268380dc8807"
+          },
+          "before": "[]"
+        },
+        "content_rating": {
+          "after": "R",
+          "before": null
+        },
+        "cover_local": {
+          "after": "4bcf61ea241051a2",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+          "before": ""
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "123a41cb49bbbc414c5b551ec6a1de7efd834bde7e18576a8d35782e2cf0a77c"
+          },
+          "before": "[]"
+        },
+        "duration": {
+          "after": 136,
+          "before": null
+        },
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": "old-fanart"
+        },
+        "genre": {
+          "after": "动作, 科幻",
+          "before": null
+        },
+        "javdb_likes": {
+          "after": 29003,
+          "before": null
+        },
+        "javdb_score": {
+          "after": 8.26,
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg\"]",
+          "before": null
+        },
+        "original_title": {
+          "after": "The Matrix",
+          "before": null
+        },
+        "overview": {
+          "after": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。",
+          "before": null
+        },
+        "release_date": {
+          "after": "1999-03-31",
+          "before": null
+        },
+        "scraper_raw": {
+          "after": {
+            "text_sha256": "b8ab422732db675aa8eec0a17ecd05d722d41da968120e6cd64a906856cf77c8"
+          },
+          "before": null
+        },
+        "scraper_source": {
+          "after": "tmdb",
+          "before": null
+        },
+        "source_id": {
+          "after": "603",
+          "before": null
+        },
+        "status": {
+          "after": "Released",
+          "before": null
+        },
+        "studios": {
+          "after": "Village Roadshow Pictures, Groucho II Film Partnership, Silver Pictures, Warner Bros. Pictures",
+          "before": null
+        },
+        "tagline": {
+          "after": "欢迎来到现实世界",
+          "before": null
+        },
+        "title": {
+          "after": "黑客帝国",
+          "before": "Initial main"
+        },
+        "tmdb_id": {
+          "after": 603,
+          "before": null
+        },
+        "tmdb_type": {
+          "after": "movie",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media"
+      },
+      "method": "POST",
+      "path": "/api/rescrape-folder"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true,
+        "rescraped": 3,
+        "source": "tmdb_movie",
+        "title": "黑客帝国",
+        "total": 1
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {
+      "tmdb/tmdb_id:v3:movie:603": {
+        "data": {
+          "after": {
+            "text_sha256": "b8ab422732db675aa8eec0a17ecd05d722d41da968120e6cd64a906856cf77c8"
+          },
+          "before": {
+            "text_sha256": "c0ae86934919f66294e7a8bb7baab33a8c1c4d504354fab9eebe34714a9a95d3"
+          }
+        },
+        "fetched_at": {
+          "after": "<now>",
+          "before": "2099-01-01 00:00:00"
+        },
+        "id": {
+          "after": 7,
+          "before": 2
+        }
+      }
+    },
+    "upstream_hits": [
+      "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+      "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"
+    ],
+    "upstream_misses": []
+  }
+]

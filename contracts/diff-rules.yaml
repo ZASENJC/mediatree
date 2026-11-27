@@ -1466,6 +1466,102 @@ diff_rules:
     verify: "参见 B3b 规格 §4.3。修正后应在归一化前拒绝无所属库的行，所有影片、事件、后继逐集及待审命令均零变化。scope.json 第 2 步仅记录空串 helper，手动单片 NULL 根的历史观察见评审 45d5db4 §2.3。"
     reason: "目录入口校验请求根，单片入口的 NoLease 字段命令仍须核验代表行归属；两者的库隔离条件均有效。"
 
+  - id: R-080
+    diff: DIFF-080
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [artwork.folder_cover], tables: [movies]}
+    would_compare:
+      mode: identical
+      when: {cover_download: failed}
+      fields: [status, ok, detail]
+      columns: [cover_remote, cover_local, updated_at]
+    reason: "folder_cover_download_failed 中 Python 返回 200，匹配行写入 URL 和裸键，但磁盘没有对应文件。行按 path 对齐，图片是否存在由 B3c 文件快照核实。"
+
+  - id: R-081
+    diff: DIFF-081
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [artwork.movie_cover], tables: [movies], column: cover_local}
+    would_compare:
+      mode: identical
+      when: {request_header: {Content-Type: application/json}, cover_download: succeeded}
+      fields: [cover_local]
+      note: "DIFF-049 已放行 JSON 入口；比较成功响应和所选电影列值时，以直接调用冻结处理函数的 handler_url_downloaded 为基线，只归一化数据目录前缀。"
+    reason: "Python 处理函数成功时写入并返回缓存文件路径。改成裸键仍待批准，multipart 上传继续按原有裸键比较。"
+
+  - id: R-082
+    diff: DIFF-082
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: route, routes: [metadata.apply_folder_scrape]}
+    would_compare:
+      mode: identical
+      when: {request: {source_id: null}}
+      fields: [status, detail]
+    reason: "apply_null_source_id 与 apply_missing_source_id 都返回 400，detail 不同。显式 null 被转为字符串后进入取详情分支，缺键在路由校验时被拒绝。"
+
+  - id: R-083
+    diff: DIFF-083
+    registry_status: pending
+    harness: not_applicable
+    enforcement: refuse-pass
+    scope: {kind: route, routes: [metadata.rescrape_folder_manual, metadata.apply_folder_scrape, metadata.movie_manual_scrape], tables: [movies]}
+    verify: "对照 B3c season_zero.json 的三条上游请求轨迹：单片入口请求第 0 季，两个文件夹入口均跳过。若夹具有可匹配集号，再按 path 比较 tmdb_episode 和 episode_title。"
+    reason: "现有夹具的 Bonus.mkv 没有集号。成功响应与数据库导出无法判定是否执行过第 0 季查询。"
+
+  - id: R-084
+    diff: DIFF-084
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [metadata.apply_folder_scrape, artwork.folder_cover, artwork.folder_backdrop], tables: [movies]}
+    would_compare:
+      mode: identical
+      when: {target_movie_count: 0}
+      fields: [status, ok, affected, detail]
+      columns: [cover_remote, cover_local, fanart_local, updated_at]
+    reason: "empty_folder.json 中三条路由均成功；仅应用候选返回 affected=0。按 path 比较写入范围，空季目录应用时还须核对兄弟季海报。"
+
+  - id: R-085
+    diff: DIFF-085
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: db, tables: [movies]}
+    would_compare:
+      mode: identical
+      when: {folder_name_contains_like_wildcard: true}
+      align: [path]
+    reason: "比较同库目标目录和其他目录各影片的写入前后值。目录后代查询使用 SQLite LIKE，改按字面目录名匹配会改变实际更新行集。"
+
+  - id: R-086
+    diff: DIFF-086
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [metadata.rescrape_folder], tables: [movies]}
+    would_compare:
+      mode: identical
+      fields: [rescraped, total]
+      align: [path]
+    reason: "folder_rescrape_exact 返回 rescraped=3、total=1；递归分支返回预先统计的数量。单独核对行变更，不以 HTTP 计数代替数据库导出。"
+
+  - id: R-087
+    diff: DIFF-087
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape], tables: [movies]}
+    would_compare:
+      mode: identical
+      align: [path]
+      note: "逐行比较被选影片、同目录普通行、后代、特殊集、兄弟季海报及其他媒体库；只有自动重刮响应携带 affected。"
+    reason: "按 id 发起的两种操作都按目录应用。普通主更新在根非空时限同库，旧行的根为空时省略库条件；待裁决前按实际变更的影片路径比较。"
+
 db_export:
   source: "两侧数据库副本的 SQLite 导出"
   order: "按对齐键排序后逐行比较，行内逐列比较"

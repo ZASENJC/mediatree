@@ -1,0 +1,294 @@
+[
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_cover_missing_url",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media"
+      },
+      "method": "POST",
+      "path": "/api/folder/cover"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "folder and url required"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "f751bee70c0110bf",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "f751bee70c0110bf",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "f751bee70c0110bf",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "f751bee70c0110bf",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_cover_downloaded",
+    "entry": "asgi",
+    "files_after": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "files_before": {},
+    "movie_delta_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "cover_local": {
+          "after": "f751bee70c0110bf",
+          "before": "old-cover-key"
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2026-10-20 20:57:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "cover_local": {
+          "after": "f751bee70c0110bf",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": ""
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "cover_local": {
+          "after": "f751bee70c0110bf",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": ""
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "cover_local": {
+          "after": "f751bee70c0110bf",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": ""
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media",
+        "url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "method": "POST",
+      "path": "/api/folder/cover"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [
+      "GET https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+    ],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "2ef62ba16f97d169",
+        "cover_remote": "https://www.javdatabase.com/movies/zzzz-999/",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "2ef62ba16f97d169",
+        "cover_remote": "https://www.javdatabase.com/movies/zzzz-999/",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "2ef62ba16f97d169",
+        "cover_remote": "https://www.javdatabase.com/movies/zzzz-999/",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "2ef62ba16f97d169",
+        "cover_remote": "https://www.javdatabase.com/movies/zzzz-999/",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "folder_cover_download_failed",
+    "entry": "asgi",
+    "files_after": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "files_before": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "movie_delta_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "cover_local": {
+          "after": "2ef62ba16f97d169",
+          "before": "f751bee70c0110bf"
+        },
+        "cover_remote": {
+          "after": "https://www.javdatabase.com/movies/zzzz-999/",
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "cover_local": {
+          "after": "2ef62ba16f97d169",
+          "before": "f751bee70c0110bf"
+        },
+        "cover_remote": {
+          "after": "https://www.javdatabase.com/movies/zzzz-999/",
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "cover_local": {
+          "after": "2ef62ba16f97d169",
+          "before": "f751bee70c0110bf"
+        },
+        "cover_remote": {
+          "after": "https://www.javdatabase.com/movies/zzzz-999/",
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "cover_local": {
+          "after": "2ef62ba16f97d169",
+          "before": "f751bee70c0110bf"
+        },
+        "cover_remote": {
+          "after": "https://www.javdatabase.com/movies/zzzz-999/",
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media",
+        "url": "https://www.javdatabase.com/movies/zzzz-999/"
+      },
+      "method": "POST",
+      "path": "/api/folder/cover"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [
+      "GET https://www.javdatabase.com/movies/zzzz-999/"
+    ],
+    "upstream_misses": []
+  }
+]

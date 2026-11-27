@@ -1,0 +1,560 @@
+[
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "season_zero_movie",
+    "entry": "asgi",
+    "files_after": {
+      "covers/2d2bb6491d3ec997.jpg": {
+        "format": "JPEG",
+        "height": 750,
+        "key": "2d2bb6491d3ec997",
+        "width": 500
+      }
+    },
+    "files_before": {},
+    "movie_delta_by_path": {
+      "fixtures/media/TV [tmdbid=tv:1399]/movie/Season 0/Bonus.mkv": {
+        "cast": {
+          "after": "[{\"name\": \"彼特·丁拉基\", \"role\": \"Tyrion 'The Halfman' Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"22970\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/9CAd7wr8QZyIN0E7nm8v1B6WkGn.jpg\", \"source\": \"tmdb\"}, {\"name\": \"基特·哈灵顿\", \"role\": \"Jon Snow\", \"job\": \"\", \"department\": \"\", \"person_id\": \"239019\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/iGXlJbExWwZmo9sUDsYuzf4Sv4y.jpg\", \"source\": \"tmdb\"}, {\"name\": \"尼古拉·科斯特-瓦尔道\", \"role\": \"Sir Jaime 'Kingslayer' Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"12795\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/rpFOERbHkj7GWxkinUNiQ76sSGk.jpg\", \"source\": \"tmdb\"}, {\"name\": \"琳娜·海蒂\", \"role\": \"Cersei Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"17286\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/cDyZLf8ddz0EgoUjpv4jjzy7qxA.jpg\", \"source\": \"tmdb\"}, {\"name\": \"艾米莉亚·克拉克\", \"role\": \"Daenerys Targaryen\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1223786\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/iFY6t7Ux9r70WB7Sp0TTVz6eGtm.jpg\", \"source\": \"tmdb\"}, {\"name\": \"利亚姆·坎宁安\", \"role\": \"Davos Seaworth\", \"job\": \"\", \"department\": \"\", \"person_id\": \"15498\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/y27shwpEYGq4vhdEajcmqucuq9x.jpg\", \"source\": \"tmdb\"}, {\"name\": \"麦茜·威廉姆斯\", \"role\": \"Arya Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1181313\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/zk1rlBVci2fmnFhMezaPpa4kwZF.jpg\", \"source\": \"tmdb\"}, {\"name\": \"艾萨克·亨普斯特德·赖特\", \"role\": \"Brandon 'Bran' Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"239020\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/g6ZreLmGrrOzaUCGVFRNPAWfcso.jpg\", \"source\": \"tmdb\"}, {\"name\": \"苏菲·特纳\", \"role\": \"Sansa Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1001657\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/8ur4aHFakVCinWk0cvrGO8qAUhv.jpg\", \"source\": \"tmdb\"}, {\"name\": \"约翰·布莱德利\", \"role\": \"Samwell 'Sam' Tarly\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1010135\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/lQuxVtH8GkSLSZQhpmSdIi88DSF.jpg\", \"source\": \"tmdb\"}, {\"name\": \"罗伊·麦克凯恩\", \"role\": \"Sandor 'The Hound' Clegane\", \"job\": \"\", \"department\": \"\", \"person_id\": \"3075\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/meEHyiCRXTTCiYQMzP4VEdvEuD0.jpg\", \"source\": \"tmdb\"}, {\"name\": \"乔·邓普西\", \"role\": \"Gendry\", \"job\": \"\", \"department\": \"\", \"person_id\": \"570296\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/47XNLVxbLsEBFgGYgbHAIYE5ja9.jpg\", \"source\": \"tmdb\"}, {\"name\": \"格温多兰·克里斯蒂\", \"role\": \"Brienne of Tarth\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1011904\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/kmlv5i02n3zKryBr2W3kSeWVKTD.jpg\", \"source\": \"tmdb\"}, {\"name\": \"雅各布·安德森\", \"role\": \"Grey Worm\", \"job\": \"\", \"department\": \"\", \"person_id\": \"964792\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/pyF5Zzt1PeumURQwBFcRtJPIwOF.jpg\", \"source\": \"tmdb\"}]",
+          "before": "[]"
+        },
+        "content_rating": {
+          "after": "TV-MA",
+          "before": null
+        },
+        "cover_local": {
+          "after": "2d2bb6491d3ec997",
+          "before": null
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+          "before": null
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "2ea87ca8032d3e978b25ab1518fd73ec9b446834b547ca5f634000a0b79ebd76"
+          },
+          "before": "[]"
+        },
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg",
+          "before": null
+        },
+        "genre": {
+          "after": "Sci-Fi & Fantasy, 剧情, 动作冒险",
+          "before": null
+        },
+        "javdb_likes": {
+          "after": 27981,
+          "before": null
+        },
+        "javdb_score": {
+          "after": 8.475,
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg\"]",
+          "before": null
+        },
+        "original_title": {
+          "after": "Game of Thrones",
+          "before": null
+        },
+        "overview": {
+          "after": "改编自乔治·R·R·马丁的奇幻小说系列《冰与火之歌》。维斯特洛大陆上，七大贵族家族为争夺铁王座展开斗争。权谋、战争与背叛不断交织，各方势力为统治七大王国展开生死较量。",
+          "before": null
+        },
+        "release_date": {
+          "after": "2011-04-17",
+          "before": null
+        },
+        "scraper_raw": {
+          "after": {
+            "text_sha256": "b092ef59a1de512e214f9c2a28f0da68e4f2ef6c77bf6110445861cd6ef638ab"
+          },
+          "before": null
+        },
+        "scraper_source": {
+          "after": "tmdb",
+          "before": null
+        },
+        "source_id": {
+          "after": "1399",
+          "before": null
+        },
+        "status": {
+          "after": "Ended",
+          "before": null
+        },
+        "studios": {
+          "after": "Revolution Sun Studios, Television 360, Generator Entertainment, Bighead Littlehead, Grok! Television, HBO",
+          "before": null
+        },
+        "tagline": {
+          "after": "凛冬将至。",
+          "before": null
+        },
+        "title": {
+          "after": "权力的游戏",
+          "before": "Bonus"
+        },
+        "tmdb_id": {
+          "after": 1399,
+          "before": null
+        },
+        "tmdb_type": {
+          "after": "tv",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "scraper": "tmdb_tv",
+        "source_id": "1399"
+      },
+      "method": "POST",
+      "path": "/api/movies/29/manual-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true,
+        "source": "tmdb_tv",
+        "title": "权力的游戏"
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {
+      "tmdb/season:1399:0": {
+        "inserted": {
+          "data": {
+            "text_sha256": "7a9537e9f12e5b9f7d4fa83d0bb39fb7025c162da401d96974b94a3d411df677"
+          },
+          "fetched_at": "<now>",
+          "id": 8,
+          "query": "season:1399:0",
+          "source": "tmdb"
+        }
+      },
+      "tmdb/tmdb_id:v3:tv:1399": {
+        "fetched_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        },
+        "id": {
+          "after": 7,
+          "before": 4
+        }
+      }
+    },
+    "upstream_hits": [
+      "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+      "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+      "GET https://api.themoviedb.org/3/tv/1399/season/0?language=zh-CN"
+    ],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "season_zero_manual",
+    "entry": "asgi",
+    "files_after": {
+      "covers/2d2bb6491d3ec997.jpg": {
+        "format": "JPEG",
+        "height": 750,
+        "key": "2d2bb6491d3ec997",
+        "width": 500
+      }
+    },
+    "files_before": {
+      "covers/2d2bb6491d3ec997.jpg": {
+        "format": "JPEG",
+        "height": 750,
+        "key": "2d2bb6491d3ec997",
+        "width": 500
+      }
+    },
+    "movie_delta_by_path": {
+      "fixtures/media/TV [tmdbid=tv:1399]/manual/Season 0/Bonus.mkv": {
+        "cast": {
+          "after": "[{\"name\": \"彼特·丁拉基\", \"role\": \"Tyrion 'The Halfman' Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"22970\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/9CAd7wr8QZyIN0E7nm8v1B6WkGn.jpg\", \"source\": \"tmdb\"}, {\"name\": \"基特·哈灵顿\", \"role\": \"Jon Snow\", \"job\": \"\", \"department\": \"\", \"person_id\": \"239019\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/iGXlJbExWwZmo9sUDsYuzf4Sv4y.jpg\", \"source\": \"tmdb\"}, {\"name\": \"尼古拉·科斯特-瓦尔道\", \"role\": \"Sir Jaime 'Kingslayer' Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"12795\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/rpFOERbHkj7GWxkinUNiQ76sSGk.jpg\", \"source\": \"tmdb\"}, {\"name\": \"琳娜·海蒂\", \"role\": \"Cersei Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"17286\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/cDyZLf8ddz0EgoUjpv4jjzy7qxA.jpg\", \"source\": \"tmdb\"}, {\"name\": \"艾米莉亚·克拉克\", \"role\": \"Daenerys Targaryen\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1223786\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/iFY6t7Ux9r70WB7Sp0TTVz6eGtm.jpg\", \"source\": \"tmdb\"}, {\"name\": \"利亚姆·坎宁安\", \"role\": \"Davos Seaworth\", \"job\": \"\", \"department\": \"\", \"person_id\": \"15498\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/y27shwpEYGq4vhdEajcmqucuq9x.jpg\", \"source\": \"tmdb\"}, {\"name\": \"麦茜·威廉姆斯\", \"role\": \"Arya Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1181313\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/zk1rlBVci2fmnFhMezaPpa4kwZF.jpg\", \"source\": \"tmdb\"}, {\"name\": \"艾萨克·亨普斯特德·赖特\", \"role\": \"Brandon 'Bran' Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"239020\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/g6ZreLmGrrOzaUCGVFRNPAWfcso.jpg\", \"source\": \"tmdb\"}, {\"name\": \"苏菲·特纳\", \"role\": \"Sansa Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1001657\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/8ur4aHFakVCinWk0cvrGO8qAUhv.jpg\", \"source\": \"tmdb\"}, {\"name\": \"约翰·布莱德利\", \"role\": \"Samwell 'Sam' Tarly\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1010135\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/lQuxVtH8GkSLSZQhpmSdIi88DSF.jpg\", \"source\": \"tmdb\"}, {\"name\": \"罗伊·麦克凯恩\", \"role\": \"Sandor 'The Hound' Clegane\", \"job\": \"\", \"department\": \"\", \"person_id\": \"3075\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/meEHyiCRXTTCiYQMzP4VEdvEuD0.jpg\", \"source\": \"tmdb\"}, {\"name\": \"乔·邓普西\", \"role\": \"Gendry\", \"job\": \"\", \"department\": \"\", \"person_id\": \"570296\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/47XNLVxbLsEBFgGYgbHAIYE5ja9.jpg\", \"source\": \"tmdb\"}, {\"name\": \"格温多兰·克里斯蒂\", \"role\": \"Brienne of Tarth\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1011904\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/kmlv5i02n3zKryBr2W3kSeWVKTD.jpg\", \"source\": \"tmdb\"}, {\"name\": \"雅各布·安德森\", \"role\": \"Grey Worm\", \"job\": \"\", \"department\": \"\", \"person_id\": \"964792\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/pyF5Zzt1PeumURQwBFcRtJPIwOF.jpg\", \"source\": \"tmdb\"}]",
+          "before": "[]"
+        },
+        "content_rating": {
+          "after": "TV-MA",
+          "before": null
+        },
+        "cover_local": {
+          "after": "2d2bb6491d3ec997",
+          "before": null
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+          "before": null
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "2ea87ca8032d3e978b25ab1518fd73ec9b446834b547ca5f634000a0b79ebd76"
+          },
+          "before": "[]"
+        },
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg",
+          "before": null
+        },
+        "genre": {
+          "after": "Sci-Fi & Fantasy, 剧情, 动作冒险",
+          "before": null
+        },
+        "javdb_likes": {
+          "after": 27981,
+          "before": null
+        },
+        "javdb_score": {
+          "after": 8.475,
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg\"]",
+          "before": null
+        },
+        "original_title": {
+          "after": "Game of Thrones",
+          "before": null
+        },
+        "overview": {
+          "after": "改编自乔治·R·R·马丁的奇幻小说系列《冰与火之歌》。维斯特洛大陆上，七大贵族家族为争夺铁王座展开斗争。权谋、战争与背叛不断交织，各方势力为统治七大王国展开生死较量。",
+          "before": null
+        },
+        "release_date": {
+          "after": "2011-04-17",
+          "before": null
+        },
+        "scraper_raw": {
+          "after": {
+            "text_sha256": "b092ef59a1de512e214f9c2a28f0da68e4f2ef6c77bf6110445861cd6ef638ab"
+          },
+          "before": null
+        },
+        "scraper_source": {
+          "after": "tmdb",
+          "before": null
+        },
+        "source_id": {
+          "after": "1399",
+          "before": null
+        },
+        "status": {
+          "after": "Ended",
+          "before": null
+        },
+        "studios": {
+          "after": "Revolution Sun Studios, Television 360, Generator Entertainment, Bighead Littlehead, Grok! Television, HBO",
+          "before": null
+        },
+        "tagline": {
+          "after": "凛冬将至。",
+          "before": null
+        },
+        "title": {
+          "after": "权力的游戏",
+          "before": "Bonus"
+        },
+        "tmdb_id": {
+          "after": 1399,
+          "before": null
+        },
+        "tmdb_type": {
+          "after": "tv",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "folder": "TV [tmdbid=tv:1399]/manual/Season 0",
+        "media_root": "fixtures/media",
+        "query": "TV [tmdbid=tv:1399]",
+        "scraper": "tmdb_tv"
+      },
+      "method": "POST",
+      "path": "/api/rescrape-folder-manual"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true,
+        "source": "tmdb_tv",
+        "title": "权力的游戏"
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {
+      "tmdb/tmdb_id:v3:tv:1399": {
+        "id": {
+          "after": 9,
+          "before": 7
+        }
+      }
+    },
+    "upstream_hits": [
+      "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN"
+    ],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "season_zero_apply",
+    "entry": "asgi",
+    "files_after": {
+      "covers/2d2bb6491d3ec997.jpg": {
+        "format": "JPEG",
+        "height": 750,
+        "key": "2d2bb6491d3ec997",
+        "width": 500
+      }
+    },
+    "files_before": {
+      "covers/2d2bb6491d3ec997.jpg": {
+        "format": "JPEG",
+        "height": 750,
+        "key": "2d2bb6491d3ec997",
+        "width": 500
+      }
+    },
+    "movie_delta_by_path": {
+      "fixtures/media/TV [tmdbid=tv:1399]/apply/Season 0/Bonus.mkv": {
+        "cast": {
+          "after": "[{\"name\": \"彼特·丁拉基\", \"role\": \"Tyrion 'The Halfman' Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"22970\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/9CAd7wr8QZyIN0E7nm8v1B6WkGn.jpg\", \"source\": \"tmdb\"}, {\"name\": \"基特·哈灵顿\", \"role\": \"Jon Snow\", \"job\": \"\", \"department\": \"\", \"person_id\": \"239019\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/iGXlJbExWwZmo9sUDsYuzf4Sv4y.jpg\", \"source\": \"tmdb\"}, {\"name\": \"尼古拉·科斯特-瓦尔道\", \"role\": \"Sir Jaime 'Kingslayer' Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"12795\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/rpFOERbHkj7GWxkinUNiQ76sSGk.jpg\", \"source\": \"tmdb\"}, {\"name\": \"琳娜·海蒂\", \"role\": \"Cersei Lannister\", \"job\": \"\", \"department\": \"\", \"person_id\": \"17286\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/cDyZLf8ddz0EgoUjpv4jjzy7qxA.jpg\", \"source\": \"tmdb\"}, {\"name\": \"艾米莉亚·克拉克\", \"role\": \"Daenerys Targaryen\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1223786\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/iFY6t7Ux9r70WB7Sp0TTVz6eGtm.jpg\", \"source\": \"tmdb\"}, {\"name\": \"利亚姆·坎宁安\", \"role\": \"Davos Seaworth\", \"job\": \"\", \"department\": \"\", \"person_id\": \"15498\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/y27shwpEYGq4vhdEajcmqucuq9x.jpg\", \"source\": \"tmdb\"}, {\"name\": \"麦茜·威廉姆斯\", \"role\": \"Arya Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1181313\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/zk1rlBVci2fmnFhMezaPpa4kwZF.jpg\", \"source\": \"tmdb\"}, {\"name\": \"艾萨克·亨普斯特德·赖特\", \"role\": \"Brandon 'Bran' Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"239020\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/g6ZreLmGrrOzaUCGVFRNPAWfcso.jpg\", \"source\": \"tmdb\"}, {\"name\": \"苏菲·特纳\", \"role\": \"Sansa Stark\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1001657\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/8ur4aHFakVCinWk0cvrGO8qAUhv.jpg\", \"source\": \"tmdb\"}, {\"name\": \"约翰·布莱德利\", \"role\": \"Samwell 'Sam' Tarly\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1010135\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/lQuxVtH8GkSLSZQhpmSdIi88DSF.jpg\", \"source\": \"tmdb\"}, {\"name\": \"罗伊·麦克凯恩\", \"role\": \"Sandor 'The Hound' Clegane\", \"job\": \"\", \"department\": \"\", \"person_id\": \"3075\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/meEHyiCRXTTCiYQMzP4VEdvEuD0.jpg\", \"source\": \"tmdb\"}, {\"name\": \"乔·邓普西\", \"role\": \"Gendry\", \"job\": \"\", \"department\": \"\", \"person_id\": \"570296\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/47XNLVxbLsEBFgGYgbHAIYE5ja9.jpg\", \"source\": \"tmdb\"}, {\"name\": \"格温多兰·克里斯蒂\", \"role\": \"Brienne of Tarth\", \"job\": \"\", \"department\": \"\", \"person_id\": \"1011904\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/kmlv5i02n3zKryBr2W3kSeWVKTD.jpg\", \"source\": \"tmdb\"}, {\"name\": \"雅各布·安德森\", \"role\": \"Grey Worm\", \"job\": \"\", \"department\": \"\", \"person_id\": \"964792\", \"profile_path\": \"https://image.tmdb.org/t/p/w185/pyF5Zzt1PeumURQwBFcRtJPIwOF.jpg\", \"source\": \"tmdb\"}]",
+          "before": "[]"
+        },
+        "content_rating": {
+          "after": "TV-MA",
+          "before": null
+        },
+        "cover_local": {
+          "after": "2d2bb6491d3ec997",
+          "before": null
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+          "before": null
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "2ea87ca8032d3e978b25ab1518fd73ec9b446834b547ca5f634000a0b79ebd76"
+          },
+          "before": "[]"
+        },
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg",
+          "before": null
+        },
+        "genre": {
+          "after": "Sci-Fi & Fantasy, 剧情, 动作冒险",
+          "before": null
+        },
+        "javdb_likes": {
+          "after": 27981,
+          "before": null
+        },
+        "javdb_score": {
+          "after": 8.475,
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg\"]",
+          "before": null
+        },
+        "original_title": {
+          "after": "Game of Thrones",
+          "before": null
+        },
+        "overview": {
+          "after": "改编自乔治·R·R·马丁的奇幻小说系列《冰与火之歌》。维斯特洛大陆上，七大贵族家族为争夺铁王座展开斗争。权谋、战争与背叛不断交织，各方势力为统治七大王国展开生死较量。",
+          "before": null
+        },
+        "release_date": {
+          "after": "2011-04-17",
+          "before": null
+        },
+        "scraper_raw": {
+          "after": {
+            "text_sha256": "b092ef59a1de512e214f9c2a28f0da68e4f2ef6c77bf6110445861cd6ef638ab"
+          },
+          "before": null
+        },
+        "scraper_source": {
+          "after": "tmdb",
+          "before": null
+        },
+        "source_id": {
+          "after": "1399",
+          "before": null
+        },
+        "status": {
+          "after": "Ended",
+          "before": null
+        },
+        "studios": {
+          "after": "Revolution Sun Studios, Television 360, Generator Entertainment, Bighead Littlehead, Grok! Television, HBO",
+          "before": null
+        },
+        "tagline": {
+          "after": "凛冬将至。",
+          "before": null
+        },
+        "title": {
+          "after": "权力的游戏",
+          "before": "Bonus"
+        },
+        "tmdb_id": {
+          "after": 1399,
+          "before": null
+        },
+        "tmdb_type": {
+          "after": "tv",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "folder": "TV [tmdbid=tv:1399]/apply/Season 0",
+        "media_root": "fixtures/media",
+        "media_type": "tv",
+        "source_id": "1399"
+      },
+      "method": "POST",
+      "path": "/api/apply-folder-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "affected": 1,
+        "ok": true,
+        "source": "tmdb",
+        "title": "权力的游戏"
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {
+      "tmdb/tmdb_id:v3:tv:1399": {
+        "id": {
+          "after": 10,
+          "before": 9
+        }
+      }
+    },
+    "upstream_hits": [
+      "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN"
+    ],
+    "upstream_misses": []
+  }
+]
