@@ -1361,6 +1361,111 @@ diff_rules:
     verify: "模糊链卡片正则只认相对 /movies/，93 个真实卡片块中 0 相对 / 64 绝对 → 恒不可用"
     reason: "待批准：修复会改变用户可见数据（评分/模糊搜索命中）。批准前按 Python 现状实现（恒 None / 恒定失败）。"
 
+  - id: R-072
+    diff: DIFF-072
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape], tables: [movies]}
+    would_compare:
+      mode: conditional-db
+      surface: db-export
+      tables: [{table: movies, align: path}]
+      note: "movie_review：按代表片 ID 重刮后，逐列比较同目录另一片及子目录的普通片；Python 的主 UPDATE 命中 3 行，自动重刮响应的 affected 也为 3。"
+    reason: "DIFF-072 尚待决定单片操作是否只替换所选影片。"
+
+  - id: R-073
+    diff: DIFF-073
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: db, tables: [movies]}
+    would_compare:
+      mode: conditional-db
+      surface: db-export
+      tables: [{table: movies, align: path}]
+      note: "scope：以含 _ 和 % 的目录为目标，比较字面目标及只被 LIKE 匹配的后代。Python 写入 节目A12/子，保留 节目A12 本层。"
+    reason: "目录前缀转义会改变后代 UPDATE 的写入集合。"
+
+  - id: R-074
+    diff: DIFF-074
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: db, tables: [movies]}
+    would_compare:
+      mode: conditional-db
+      surface: db-export
+      tables: [{table: movies, align: path, columns: [cover_remote, cover_local]}]
+      note: "artwork：季目录有海报时比较目标、兄弟季和父目录两列。Python 同步兄弟季远程图并保留其本地键；主 UPDATE 命中零行时仍可能传播。"
+    reason: "跨季海报传播的变更需要独立批准，DIFF-008 仅调整封面下载时机。"
+
+  - id: R-075
+    diff: DIFF-075
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [metadata.rescrape_folder], tables: [movies]}
+    would_compare:
+      mode: conditional-db
+      surface: db-export
+      tables: [{table: movies, align: path}]
+      note: "siblings：父目录只有子目录影片时，比对其他子目录的 cast、crew 原始 TEXT 和 replace 清空的各列。Python 再次编码演员表，并清掉未复制的扩展字段。"
+    reason: "兄弟目录的复制投影和演职员序列化均会改变最终库内容。"
+
+  - id: R-076
+    diff: DIFF-076
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [metadata.library_clear, catalog.library_settings.save], tables: [movies]}
+    would_compare:
+      mode: conditional-db
+      surface: db-export
+      tables: [{table: movies, align: path, columns: [genre, keywords, studios, tagline, status, content_rating]}]
+      note: "clear：将库设为 none 或显式清理后逐列比较目标库普通影片的六个旧值，Python 全部保留。特殊集和其他库作为对照。"
+    reason: "DIFF-062 已覆盖取消及清待审，六个扩展字段另待 DIFF-076 决定。"
+
+  - id: R-077
+    diff: DIFF-077
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: db, tables: [movies]}
+    would_compare:
+      mode: conditional-db
+      surface: db-export
+      tables: [{table: movies, align: path, columns: [scraper_source, source_id, tmdb_id, bangumi_id, javdb_id]}]
+      note: "fields：增量模式从 TMDB 换到 Bangumi 后，逐项比较来源、通用 ID 和各源 ID；Python 写入新来源，同时保留本次未提供的旧源 ID。"
+    reason: "跨源身份保留策略尚待决定。"
+
+  - id: R-078
+    diff: DIFF-078
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, catalog.review_queue.list], tables: [movies]}
+    would_compare:
+      mode: conditional-db
+      surface: db-export
+      tables: [{table: movies, align: path, columns: [pending_review, review_candidates]}]
+      note: "movie_review：放宽接受后再精确命中，在显式审批前比较普通片的整数标志与候选 JSON TEXT。Python 保留原待审记录。"
+    reason: "DIFF-019 的特殊集过滤与普通片精确重刮后的待审状态是两项独立规则。"
+
+  - id: R-079
+    diff: DIFF-079
+    registry_status: pending
+    harness: pending
+    enforcement: refuse-pass
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape], tables: [movies]}
+    would_compare:
+      mode: conditional-db
+      surface: db-export
+      tables: [{table: movies, align: path, columns: [media_root, title, cover_remote, cover_local, pending_review, review_candidates]}]
+      note: "单片入口从旧行取根；NULL 可跨启动保留，空串通常在启动时删除。缺少所属库的写分支待决，不放行任何差异。"
+    verify: "参见 B3b 规格 §4.3。修正后应在归一化前拒绝无所属库的行，所有影片、事件、后继逐集及待审命令均零变化。scope.json 第 2 步仅记录空串 helper，手动单片 NULL 根的历史观察见评审 45d5db4 §2.3。"
+    reason: "目录入口校验请求根，单片入口的 NoLease 字段命令仍须核验代表行归属；两者的库隔离条件均有效。"
+
 db_export:
   source: "两侧数据库副本的 SQLite 导出"
   order: "按对齐键排序后逐行比较，行内逐列比较"
