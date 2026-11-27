@@ -20,3 +20,4 @@
 | 2026-11-27 | 工具 | — | `cargo-llvm-cov 0.9.2` 装入 `~/.cargo/bin`（附 `llvm-tools-preview`，构建目录在 `/Volumes/STU/Code/mediatree-targets/_tools`）；Playwright 1.65.1 的 Chromium 装在 `/Volumes/STU/Code/mediatree-targets/ms-playwright`（589 MB），因系统盘只剩约 4.7 GiB 而未用默认位置 |
 | 2026-11-27 | 清理 | D-8 | `/Volumes/STU/Code/mediatree-wt/` 共 44 个旧 worktree：41 个干净的已用 `git worktree remove` 删除（回收 1131 MiB），分支全部保留；C3（`rust/Cargo.lock` 有改动）、F3、F4a（各有一个未跟踪的证据目录）有未提交内容，按授权范围未删 |
 | 2026-11-27 | 核对 | 决策记录 | 独立核对（只读子代理）：分类与答复一致；补充 4 处——ADR-017 加回退约束与 `main` 证据（推翻了提问时“旧前端需要适配”的错误说明）；ADR-014 的模型改为 Astra；E7a、E9、E10a 前置补 A9c；旧 worktree 实为 44 个，`/tmp` 旧产物未问、未处理。R1 中 OPEN-3/4 截止卡号一项划为过时 |
+| 2026-11-27 | 扩权 | C10 / `c10-impl` | C10 请求对独立 workspace 中原本就没格式化的 10 个 .rs 运行 rustfmt（hello-scraper 1 个、demo-p1 9 个；其余 19/21 项已通过）。总协调在 `d366a64` 上复跑 `cargo fmt --check -l` 确认正是这 10 个，批准：只限 `cargo fmt`、单独 style 提交、贴 diff 与前后 fmt 输出、重跑两个 workspace 的测试，超出这 10 个就停下再问 |
