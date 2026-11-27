@@ -68,7 +68,7 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 |---|---|---|---|---|---|---|
 | **C10** | 依赖安全升级与统一：① 把 `wasmtime`、`wasmtime-wasi`、`rusqlite`/`libsqlite3-sys`、`tokio` 及其余被 advisory 命中的 crate 升到已修复版本；② 落地 `[workspace.dependencies]`（tokio、axum、tower、tower-http、hyper、hyper-util、http-body-util、serde、serde_json、rusqlite、reqwest、tracing、tracing-subscriber、wasmtime、thiserror 等）与 `[workspace.lints]`，所有成员改为 `workspace = true`；③ **显式决定** `serde_json/preserve_order`（见 12 O-03 的特性合并说明）；④ `tools/contract-harness` 的 `rusqlite` 升到与主 workspace 相同版本；⑤ `rust-version` 写进 `[workspace.package]`，修正 `rust-toolchain.toml:7` 的注释；⑥ `[profile.dev]` 调整调试信息以缩小 `target/`（12 O-26），实测前后体积 | P1 | `rust/Cargo.toml`、`rust/Cargo.lock`、各成员与独立 workspace 的 `Cargo.toml`、`rust/rust-toolchain.toml`、`rust/deny.toml`（只允许加**有理由、有期限**的 ignore）；以及**为适配升级而必须改动的 `.rs`**（只限 API 迁移，不得改变行为；每处在卡级文件 §1 列出文件与原因）。单个 crate 的适配改动超过 300 行，或 `wasmtime` 跨大版本迁移需要重写宿主绑定时，停下来以 `[需决策]` 申请拆卡（例如拆出 C10b 专做 wasmtime） | `cargo deny check` 四项全过（advisories 若需联网，记录数据库日期）；本地闸门全绿；**全部金标测试与 contract-harness 冒烟结果与升级前逐字节一致**；`demo-p1 --scenario all --quick` 37/37；`du -sh target` 前后对比 | rust-reviewer + security-reviewer | M |
 | **C11** | sdk 运行骨架：`sdk::run_module()` 一次完成环境变量解析（`ModuleContext::from_env`）、UDS 绑定（调用 FX-4 修好的 `mt-ipc::bind`，0600，不自行删除路径）、`/internal/*` 端点、`SIGTERM`/`SIGINT` 处理（**不得 `expect`**）、按 `MT_LOG_FORMAT` 初始化 tracing（JSON / 文本）、按清单 `resources` 或默认值设置 tokio worker 数（12 O-25）；提供 `sdk::sync::lock()` 统一处理锁中毒；提供 `sdk::testkit`：在测试里以独立进程拉起模块、`kill -9`、等待 503、热替换到新代次并断言零失败（供每个模块的 kill / 热替换测试复用） | C10、FX-4 | `rust/crates/sdk/**` | sdk 两种运行方式的既有测试全过；`examples/` 中示例模块改用 `run_module` 后行为不变；testkit 用示例模块完成一次 kill 测试和一次热替换测试；`MT_LOG_FORMAT=json` 时 stderr 每行是合法 JSON | rust-reviewer | M |
-| **C11b** | gateway、storaged 的 `main.rs` 改用 C11 的骨架函数（host 是 PID 1，只复用 `shutdown_signal` 和 socket 绑定） | C11、C6a、C13、FX-1d、FX-5b、C14、C15 | `rust/services/gateway/src/main.rs`、`rust/services/storaged/src/main.rs`、`rust/services/host/src/main.rs` | 删除重复的 `shutdown_signal`；各服务既有测试与 `demo-p1` 37/37 | rust-reviewer | S |
+| **C11b** | gateway、storaged 的 `main.rs` 改用 C11 的骨架函数（host 是 PID 1，只复用 `shutdown_signal` 和 socket 绑定） | C11、C6a、C13、FX-1d、FX-5b、C14、C15、FX-6、FX-7b | `rust/services/gateway/src/main.rs`、`rust/services/storaged/src/main.rs`、`rust/services/host/src/main.rs` | 删除重复的 `shutdown_signal`；各服务既有测试与 `demo-p1` 37/37 | rust-reviewer | S |
 | **C12** | 本地闸门与 xtask 补检：① `cargo xtask ci` 串起 ADR-016 的全部 Rust 命令（含独立 workspace），带 `--no-fail-fast`，输出一张汇总表；② 新增 `check-io`（红线 5：`modules/*`、`plugins/*`、`services/plugin-runner` 中出现 `reqwest::`、`std::process::Command`、`tokio::process::Command` 即失败；`tests/`、`build.rs` 与 `// allow-io: <理由>` 例外）；③ `check-frozen`（红线 7：`git diff --name-only rust-refactor...HEAD -- backend/` 非空即失败）；④ `.cargo/config.toml` 加 `[env] MT_NET_OFFLINE = "1"`，`check-offline` 确认它存在（红线 13）；⑤ forbid 检查接受插件 crate 的 `#![deny(unsafe_code)]` 并对 `bindings.rs` 例外；⑥ deps / sql / globals / forbid 扫描范围加入独立 workspace 与 `services/plugin-runner`；⑦ `check-size`：新文件 > 800 行、新函数 > 50 行判失败，已有超标文件写入基线清单，**只许变小不许变大**（棘轮） | C10 | `rust/xtask/**`、`rust/.cargo/config.toml` | 每项新检查都附一个“故意违规”的负向用例并被检出；在当前 `rust-refactor` 上 `cargo xtask ci` 的结果与手动逐条执行一致 | rust-reviewer | M |
 | **C13** | 修复 `a_killed_child_is_restarted_in_a_new_generation` 的时好时坏：先定位是测试竞态还是监管器把单次 kill 误判为 crashloop（后者是产品缺陷，影响 P1 的 kill 结论） | P1 | `rust/services/host/src/supervisor.rs`、`rust/services/host/src/lifecycle.rs`、`rust/services/host/tests/supervision.rs` | 该测试连跑 50 次 0 失败（`for i in $(seq 50)`，贴计数）；根因写进卡级文件；若是产品缺陷，补一条能稳定复现的单元测试 | rust-reviewer | S |
 | **C9c** | demo-p1 场景 2（热替换期间 p99）测法稳健性。C10 的十轮对照记录了开始、结束时的系统负载，三次 2.3 失败均出现在结束负载较高的轮次（[C10 §2.8](lanes/C/C10.md)）。测量期间按固定间隔记录负载，保留全部原始轮次和断言结果。预先定义开始条件、配对次序和最大重测次数，另外报告受干扰轮次；系统总负载含被测进程自身的开销，不能仅凭该指标排除失败。报告每对的 p99 和差值、各组分布及样本数。沿用 2.3 原阈值（增幅 ≤ 50%） | C10 | `rust/tools/demo-p1/**`、本卡卡级文件 | 用固定输入验证负载标记、重测上限及配对计算；对同一组固定时延样本自比应得零差。报告保留各轮记录，再用 release 构建运行全场景，逐项核对原 37 条断言 | rust-reviewer | S |
@@ -127,6 +127,21 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 - **首次建号联验**按 [CCR-006](ccr/CCR-006-first-setup-authority.md) 执行。FX-1a 负责网关消费侧，其余网关工作可按原顺序推进。C15 提供 host 侧首装状态及条件写入，FX-1d 接入持久建号，G2 对接新卷初始化。真实部署与重启联验前，R1-01 端到端验收保持开放。
 - **对 P1 结论的补充**：P1 的 37/37 成立于 demo 自己在进程内装配的网关与 storaged（`rust/tools/demo-p1/src/world.rs:16-30` 已写明这一点）；R1-03 证实真实网关二进制目前还不能把请求转给 catalog。因此 **P2 门槛增加一条**：由 `mt-host` 拉起真实二进制，重跑 demo-p1 场景 1–3，全部通过。
 
+#### RV-5 宿主问题分工（2026-11-28）
+
+[宿主独立评审](lanes/C/C4.review.md) 在 `a61a8e8` 登记 R5-01 至 R5-30，其中前 27 项为 HIGH，后三项为 MEDIUM。收录报告不等于通过宿主验收。下表指定主责；只有对应修复、正式入口的验证证据和独立复评齐全时才关闭问题。涉及共享协议的部分先走 CCR。
+
+| 主责 | 问题编号 | 交付时核对什么 |
+|---|---|---|
+| C13，必要时由同一 host 写者分子卡 | R5-03、04、05、06、08、09、28 | 失败按代次结算；迟到回调不影响新进程；重复启用幂等；停用意图与代次跨重启保留；只启动合规依赖并公布已就绪能力。分别记录 `supervision` 与 `wiring` 的重启测试，后者没有现行豁免。 |
+| FX-7a，宿主冷启动与发布检查 | R5-01、02、19、20、23、29 | 正常签名包的校验结果与实际启动对象一致；失败候选、旧版和活动版本能在重启后区分；暂存与回收范围明确。 |
+| FX-7b，宿主换代、进程回收和对接 | R5-07、10、11、12、18、21、22、24、26、27 | 生产入口可监督跨代次重启；双路日志持续排空；有活动订阅时可关闭；长流、回退与取消有明确终态。连接地址与 C14、关闭和回收与 FX-3、真实网关与 FX-1c 对接；E16 消费已验证的平台入口。 |
+| C14 | R5-13 | 内部调用按可信身份授权，敏感配置在 host 序列化之前按权限裁剪。 |
+| C6a / C6b | R5-14、15、25 | 状态事件持久化、断线重连后按确认游标恢复；旧代次的任务和写租约确实交接后才准回收，与 C14 联验。 |
+| C15 | R5-16、17、30 | 配置写入失败保全内存与磁盘版本，环境预配按既有语义工作。公开状态码如需变化先按 DIFF 流程处理。 |
+
+FX-7a/b 只占用 `rust/services/host/**` 及本卡文件，按 §2.4 的单写者规则串行；跨 crate 对接由各自所有者在其卡内完成。各组做受控源码走查、正常启动/回退与故障处理测试。评审中由控制流推导的影响须用相应的本地验收补证。
+
 ### 2.4 W2-0b 派发顺序（含 FX）
 
 **各 crate 的占用顺序**（同一行的卡只能一张接一张做）：
@@ -135,7 +150,7 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 |---|---|
 | `services/gateway` | FX-1a → FX-1b → FX-1c → FX-1d → C11b |
 | `services/storaged` | FX-5a → FX-5b → C14 → FX-6 → C11b |
-| `services/host` | C13 → C6a → {FX-1c、C14 先就绪者} → 另一张 → C15 → C11b |
+| `services/host` | C13 → C6a → {FX-1c、C14 先就绪者} → 另一张 → C15 → FX-7a → FX-7b → C11b |
 | `crates/mt-ipc` | FX-4 → C14 |
 | `crates/sdk` | C11 → {C14、C6b 先就绪者} → 另一张 |
 | `modules/catalog` | E1d → FX-6 |
@@ -170,7 +185,7 @@ C10 合并后，按以下优先级填满编译型名额（≤ 4，10 §2.2）：
 | C6a | `c6a-impl` | C10、C13 | host 的 tasks / events / runtime_db / http / lib.rs / main.rs（见 §2.1） | 是 | 占用 `services/host`，排在 C13 之后 |
 | C7b | `c7b-impl` | C10 | `rust/crates/mt-net/**` | 是 | 名额空出后派发 |
 | RV-5…RV-7 | `rv5-host`、`rv6-catalog`、`rv7-frontend` | C10 | 各自的 `.review.md` | 是（RV-7 否） | — |
-| C11b | `c11b-impl` | C11、C6a、C13、FX-1d、FX-5b、C14、C15 | 三个服务的 `main.rs` | 是 | 三个服务的 `main.rs` 都会被前面这些卡改动，C11b 排在它们全部合并之后（§2.4） |
+| C11b | `c11b-impl` | C11、C6a、C13、FX-1d、FX-5b、C14、C15、FX-6、FX-7b | 三个服务的 `main.rs` | 是 | 三个服务的 `main.rs` 都会被前面这些卡改动，C11b 排在它们全部合并之后（§2.4） |
 | C6b | `c6b-impl` | C6a、C11 | `rust/crates/sdk/src/{tasks,events}/**` | 是 | — |
 | E1d | `e1d-impl` | C11、C12 | `rust/modules/catalog/**` | 是 | — |
 | E6b | `e6b-impl` | C7b、C11、C12 | `rust/services/plugin-runner/**` | 是 | — |
