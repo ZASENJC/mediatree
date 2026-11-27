@@ -89,6 +89,42 @@
   4. **5 个刮削类接口的 `timeout_ms` 保持 120000**，不改数字。理由：`/api/scan` 之外的接口都不该被网关统一超时杀掉；若实测被回退链拖超时，由 E10 提交 CCR 申请改为 `0`（不限），并同时更新 `02-architecture.md` §7 与 `contracts/routes.yaml`，三处必须一致。
 - **axum 三处实现约束**（A1 实测，写入 `routes.yaml` 的 `notes`，实现者必须照做）：`.m3u` 后缀不能挂在参数段上（axum 0.8 panic），改用 `{filename}` 且非整数 id 回 **422**；matchit 不允许 `{name}` 与 `{*name}` 同段，subtitle-fonts 全走 catch-all 且 DELETE 自行拒绝含 `/` 的名字；`{*file_path}` 不接受空尾。
 
+### ADR-014 总协调自动编排（提议，2026-11-27，待用户批准）
+- **决定**：W2 起，总协调运行在能派发子会话的工具里（Claude 桌面版 Code 标签页），按 [10-orchestration.md](10-orchestration.md) 自己派发子会话、复核证据、派评审、本地合并。子会话一律 `context: "fresh"`、`effort: "xhigh"`、独立 worktree，模型继承总协调（用户所说的 “Astra · extra high”）。
+- **约束**：
+  - 用户以**批次**为单位批准（[11-w2-plan.md](11-w2-plan.md) 的 W2-0a、W2-0b …）；批次内的派发、评审、修改、复评、合并由总协调自行完成。
+  - 06 的角色、红线、DoD、评审清单全部继续有效；10 只规定执行方式。
+  - 换到不能派发子会话的工具时，退回 [RUNBOOK.md](RUNBOOK.md) 的手动转交流程，产出文件完全相同。
+- **取代的条目**（其余 06 条目不变）：
+  1. 06 §2 末尾“开 PR、总协调合并（squash）”与 06 §4“`rust-refactor` 只通过 PR 合并”：改为**不开 PR**，评审通过后由总协调在本机 squash 合并（10 §3.5）。PR 描述原本要写的内容（卡号、改动目录、DIFF / CCR、验收输出）写在卡级文件头部与 §2、§3；评审结论写在 `<卡>.review.md`。这与 W0 / W1 的实际做法一致（各卡均“未 push、未开 PR”，本地合并）。
+  2. 06 §8 与 ADR-012 中“车道 `STATUS.md` 由总协调汇总”：W2 起全局状态只写 [lanes/BOARD.md](lanes/BOARD.md)；车道 `STATUS.md` 冻结为历史记录。ADR-012 的卡级文件规则不变。
+  3. 06 §9 的提示词模板：改用 10 §4 的简报模板（06 §9 保留作 RUNBOOK 手动流程的参考）。
+- **原因**：W0 / W1 由用户手工转交了数十轮消息；进入 W2 后并行卡数翻倍，手工转交成为瓶颈，也容易丢证据。
+
+### ADR-015 共享文件由总协调代改（提议，2026-11-27，待用户批准）
+- **决定**：并行卡**不修改**共享文件（`rust/Cargo.toml` 的 workspace 段与 `[workspace.dependencies]`、`contracts/*`、`rust/crates/contracts`、`rust/crates/storage-api`、`rust/plugins/wit`、`frontend/sdk/*`、`frontend/package.json` 根、`.github/*`）。例外：该文件的所有者车道的卡（例如 D 车道的卡改 `storage-api` 中本车道命令的 `implemented` 标记与载荷类型）可以改，但契约形态的变化仍须先有 CCR。需要改动时写进卡级文件 §0.5，由总协调在派发前（“接纳”提交）或合并时代为修改，并派评审会话审查。
+- **新 crate 接纳**：派发新模块卡之前，总协调先提交 `chore(<车道>/<卡>): admit <crate> into the workspace`（成员条目 + 最小 `Cargo.toml` + 入口桩 + `module.json` 桩），实现者从这个提交之后开工。这把 W1 已经在用的做法（`7f6b387`、`2840a0e`、`720ed53`）成文。
+- **`Cargo.lock`**：构建时产生的变动可以随卡提交；合并时以 `rust-refactor` 的版本为准，再由一次 `cargo build` 增量补齐；**禁止** `cargo update`。本条**取代** 06 §3 红线 1 中“`rust/Cargo.lock` 只能由所有者修改”的部分：锁文件的最终内容仍由总协调（代表所有者）在合并时决定。
+- **契约所有权不变**：契约内容的变更仍须先有已批准的 CCR（06 §3 红线 8），代改只解决“谁来动这个文件”，不绕过审批。
+
+### ADR-016 本地闸门是合并的唯一依据（提议，2026-11-27，待用户批准）
+- **决定**：`rust-refactor` 不推送，GitHub CI 不会运行（`ci.yml` 只在 PR 与 push 到 `main` 时触发，且不含 Rust）。因此每次合并前，实现者、评审者、总协调（合并后）都必须在本机跑完下列闸门，并贴出原文：
+  ```bash
+  cd rust && export PATH="$HOME/.cargo/bin:$PATH"
+  cargo fmt --all --check
+  cargo clippy --workspace --all-targets -- -D warnings
+  cargo test --workspace --no-fail-fast
+  cargo deny check                    # 离线时：cargo deny check bans licenses sources，并注明
+  cargo xtask check-all
+  # 本卡触及的独立 workspace（plugins/bangumi、plugins/examples/hello-scraper、tools/*）各自 fmt / clippy / test
+  cd ../frontend && npm run typecheck && npm test && npm run theme:test && npm run build   # 本卡触及前端时
+  git diff --quiet rust-refactor...HEAD -- backend/          # 红线 7
+  ```
+  C12 合并后，Rust 部分统一为 `cargo xtask ci`。
+- **覆盖率**（06 §5 的 `cargo llvm-cov` 一项）：取决于用户对 [11-w2-plan.md](11-w2-plan.md) §4 D-7 的决定。批准安装：照常执行，达不到阈值即不通过。不批准：该项在每张卡里写“未执行（工具未安装，用户 D-7 决定）”，以卡级文件 §0.1 的“规则 → 测试映射表”作为替代证据，评审者按映射表抽查；这一项**不算豁免**，也不阻止进入 W2-1。
+- **已知红项豁免（到期即失效）**：`cargo deny` 的 advisories 失败豁免到 C10 合并为止；host `a_killed_child_is_restarted_in_a_new_generation` 单独失败豁免到 C13 合并为止（其余任何失败都不豁免）。豁免期间每次都要贴出失败原文并注明“豁免项”。进入 W2-1 时豁免表必须为空。
+- **G4a** 只把同样的命令写进 CI 文件，作为将来推送时的准备；推送与否由用户决定。
+
 ## 对原规划的优化
 
 | # | 原规划 | 优化后 | 原因 |
@@ -107,6 +143,8 @@
 | 12 | — | 网关按路由设置超时；`/api/version` 改由 host 提供 | `/api/scan` 是长阻塞请求（F-10）；版本接口必须常在线（F-12） |
 | 13 | — | 先做规格提取和金标，再实现；探索者与实现者由不同 agent 担任 | 避免“读一点写一点”导致的行为漂移 |
 | 14 | — | Python 冻结 + drift 登记 | 防止金标在实现过程中失效 |
+| 15 | 产品负责人手工转交消息 | 总协调自动派发子会话，用户按批次批准（ADR-014） | W2 并行度翻倍后手工转交成为瓶颈 |
+| 16 | 先铺开业务模块 | W2 先做整固（依赖安全、sdk 骨架、闸门补检、样板修正），再铺开（[11-w2-plan.md](11-w2-plan.md) §0） | 样板里的问题会被十几个新模块复制 |
 
 ## 待决事项（由总协调在标注阶段前定稿）
 

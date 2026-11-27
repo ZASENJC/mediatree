@@ -1,6 +1,6 @@
 # MediaTree Rust 模块化重构 —— 总入口
 
-> 状态：A0 已完成，W0 开工中
+> 状态：P0、P1 门槛已通过（P1 37/37，`00f6847`）；W2 计划已提出、待批准（[11-w2-plan.md](11-w2-plan.md)）。全局进度看 [lanes/BOARD.md](lanes/BOARD.md)
 > 基线：MediaTree `1.1.01`，commit `7975fff`（`chore: freeze 1.1.01 baseline and add rust refactor plan`，含原工作区的 `scanner.py` / `updater.py` / `config.py` 安全改动，见 [00-decisions.md](00-decisions.md#adr-011-基线-commit-已确定a0-完成)）
 > 适用对象：参与本次重构的所有 agent 与工程师。**开工前必须按顺序读完本目录。**
 
@@ -24,7 +24,7 @@
 
 ## 产品负责人从这里开始
 
-不写代码、只负责派发 agent 和拍板的人，直接看 [RUNBOOK.md](RUNBOOK.md)：怎么启动总协调、怎么派发任务卡、怎么转交消息、怎么判断进度是否可信。
+不写代码、只负责派发 agent 和拍板的人，直接看 [RUNBOOK.md](RUNBOOK.md)：怎么启动总协调、怎么派发任务卡、怎么转交消息、怎么判断进度是否可信。总协调能自己派发子会话时（ADR-014），你只需按批次批准、回答选择题，流程见 [10-orchestration.md](10-orchestration.md) §8–§9。
 
 ## 阅读顺序
 
@@ -40,9 +40,15 @@
 | 8 | [07-workstreams.md](07-workstreams.md) | 所有人（找自己的任务卡） | 车道、波次、任务卡 |
 | 9 | [08-verification.md](08-verification.md) | 验证者、评审者、实现者 | 测试体系、对比工具、验收场景 |
 | 10 | [09-diff-registry.md](09-diff-registry.md) | 所有人 | 允许的行为差异清单 |
+| 11 | [10-orchestration.md](10-orchestration.md) | 总协调；所有子会话读 §2.3、§3、§7 | 自动编排：子会话参数、流水线（探索 → 重构 → 优化 → 评审 → 合并）、简报模板、事件循环、评审十步法 |
+| 12 | [11-w2-plan.md](11-w2-plan.md) | 所有人（W2 期间找自己的卡） | W2 整固卡、批次、可写路径、需用户拍板的事、审计证据 |
+| 13 | [12-optimization.md](12-optimization.md) | 实现者、优化者、评审者 | 优化登记表：结构类（复制前先修）、性能类（测量后再做）、流程类 |
 
 模板与登记文件：
 
+- [lanes/BOARD.md](lanes/BOARD.md)：全局看板（W2 起唯一的状态表，只由总协调维护）
+- [lanes/_CARD_TEMPLATE.md](lanes/_CARD_TEMPLATE.md) / [lanes/_REVIEW_TEMPLATE.md](lanes/_REVIEW_TEMPLATE.md)：卡级文件与评审文件模板
+- [lanes/_orchestrator/LOG.md](lanes/_orchestrator/LOG.md)：编排日志
 - [specs/_TEMPLATE.md](specs/_TEMPLATE.md)：规格提取文档模板（规格探索者使用）
 - [lanes/_STATUS_TEMPLATE.md](lanes/_STATUS_TEMPLATE.md)：车道状态模板（每个车道一份）
 - [ccr/_TEMPLATE.md](ccr/_TEMPLATE.md)：契约变更请求模板

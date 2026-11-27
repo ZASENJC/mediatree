@@ -1,0 +1,244 @@
+# 11 · W2 执行计划（编排版）
+
+> 状态：**提议，用户批准后生效**
+> 日期：2026-11-27；`rust-refactor` @ `00f6847`
+> 本文是 W2 的执行依据。[07-workstreams.md](07-workstreams.md) 仍是卡的**定义**（内容、依赖、验收）；本文补充：W2 开工前必须先做的整固卡、批次划分、每张卡的可写路径、派发参数、门槛插入点。两者冲突时，以本文为准，并由总协调同步回 07。
+> 派发与评审流程见 [10-orchestration.md](10-orchestration.md)；优化条目见 [12-optimization.md](12-optimization.md)；全局状态见 [lanes/BOARD.md](lanes/BOARD.md)。
+
+---
+
+## 0. 为什么不能直接开 W2
+
+2026-11-27 对仓库做了一次只读审计和一次全量本地检查（命令与输出摘要见 §6）。结论：**P1 的架构验证是可信的，但有六件事如果不先处理，W2 会把问题复制十几份**。
+
+| # | 发现 | 证据 | 不先处理的后果 |
+|---|---|---|---|
+| 1 | `cargo deny check` 的 advisories 失败：19 条 vulnerability、1 条 unsound、1 条 yanked，涉及 `wasmtime 50`（多条与组件模型、GC、WASI 沙箱相关）、`libsqlite3-sys 0.36`（SQLite CVE）、`tokio 1.54`（`Interval` 竞态） | 本地 `cargo deny check` → `advisories FAILED, bans ok, licenses ok, sources ok` | DoD 要求的 `cargo deny check` 对**每一张**卡都无法通过；Wasm 插件沙箱是第三方插件的安全边界 |
+| 2 | `host` 的 `a_killed_child_is_restarted_in_a_new_generation` 时好时坏 | 单独连跑 3 次：2 过 1 挂（`services/host/tests/supervision.rs:211`，代次停在 `crashloop`） | 每个模块的 kill 测试都依赖这条监管路径；门槛结论不可复现 |
+| 3 | 进程启动代码没有收敛到 sdk：`shutdown_signal` 4 份、`MT_*` 环境变量解析 3 份、UDS 绑定 5 处、`/internal/*` 3 套；catalog 和 gateway 没有初始化日志 subscriber，`MT_LOG_FORMAT` 被读取但不生效 | `host/src/main.rs:216`、`gateway/src/main.rs:348`、`storaged/src/main.rs:180`、`plugin-runner/src/module.rs:496` | 11 个新模块各复制一套；日志丢失会让 P3/P4 的排障无从下手 |
+| 4 | catalog 是 W2 的样板，但写路径在 async handler 里用**阻塞**的 `std::os::unix::net::UnixStream`；`handler_for` 164 行、以 `unreachable!` 兜底；测试替身以 `pub` 编进生产代码 | `modules/catalog/src/write.rs:433`、`module.rs:338`、`module.rs:499`、`write.rs:762-846` | 照抄后，每个写模块都会在负载下阻塞 tokio worker |
+| 5 | `plugin-runner` 直接用 `reqwest::blocking`，不经 `mt-net`，不认 `MT_NET_OFFLINE`；`mt-net` 的 `new_online()` 是公开 API | `services/plugin-runner/src/net.rs:57`、`crates/mt-net/src/lib.rs:461` | 红线 5、13 失效；E7/E9 两个插件的离线回放测试没有保障 |
+| 6 | 红线 5、7、13 没有任何自动检查；CI 只跑 Python 测试、前端构建与 Docker 构建，不含任何 Rust 检查；独立 workspace（`plugins/bangumi`、`plugins/examples/hello-scraper`、`tools/*`）不在任何检查范围内；`workspace.dependencies` 没有任何 crate 使用，`rusqlite` 有 0.38 / 0.32 两个版本 | `xtask/src/checks.rs`、`.github/workflows/ci.yml:28-49`、`tools/contract-harness/Cargo.toml:19` | 06 §3 的 [CI] 标记名不副实；违规只能靠评审肉眼发现 |
+
+另有四项流程缺口：
+
+- **storaged 还没有 metadata 与 artwork 的写命令**。`crates/storage-api/src/command.rs:240-248` 中 `metadata.*` 5 条、`artwork.*` 3 条都是 `implemented: false`（storaged 回 `501 not_implemented`），而 07 没有为它们安排 D 车道卡（catalog 当时有 D3b）。新增 D3c、D3d，作为 E10a、E11 的前置。
+
+- **已合并的卡大多没有评审记录**。卡级文件里 C4、C4b、C5、C7、C8 写“待评审 / 待复评”，B5、B6、B7、B9、B3a 写“待评审”；仓库里找不到任何评审结论文件。06 §5 的 DoD 要求独立评审，这些卡事实上没有满足 DoD。
+- **C6（任务与事件）没有做**，而它是 E4、E5、E10、E15 的前置；**B3b / B3c 没有做**，它们是 E10、E11 的前置。
+- **23 条 DIFF 仍为“待批准”**，会卡住 E1c、E2、E3、E7、E9、E10 的开工（明细见 §4）。
+
+---
+
+## 1. 批次总览
+
+```
+W2-0a  地基 ①   C10 依赖安全升级（独占写 Cargo.toml / Cargo.lock）
+                 ∥ B3b、B3c 规格   ∥ RV-1…RV-4 补评审（只读）   ∥ 用户决策：23 条 DIFF、OPEN-3、OPEN-4
+W2-0b  地基 ②   C11 sdk 运行骨架 · C12 本地闸门与 xtask 补检 · C13 修复时好时坏的监管测试 · C6a 任务与事件（host 侧）
+                 → C7b mt-net 收口（名额空出后）   ∥ RV-5…RV-7 补评审
+W2-0c  样板     E1d catalog 样板整固 · E6b plugin-runner 改走 mt-net · C6b sdk 任务/事件客户端 · C11b 服务改用骨架
+                 ∥ 补评审发现的修复卡（FX-*）
+        ── 进入 W2-1 的条件：本地闸门（ADR-016）在 rust-refactor 上全绿，且无豁免项 ──
+W2-1   铺开 ①   E1c · E2 · E3 · E12 · E7a/b/c · E9 · D3c → D3d   ∥ F4b…F4g
+        ── P2 门槛（catalog + user-state）──
+W2-2   铺开 ②   E4 · E5 · E10a/b/c/d · E11 · E13 · E14   ∥ F5a · F6a/b/c
+        ── P3 门槛（scan/watcher/metadata/插件/artwork）· P4 门槛（playback/probe/subtitles）──
+W2-3   收尾     E15 · E16a/b/c · F5b · F7 · F8 · G4a（Rust 本地闸门写进 CI 文件，仍不推送）
+        ── P5 门槛 ──
+W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3 补 xtask bundle/sign）
+```
+
+每个批次由用户批准一次（10 §8.1）。批准后总协调在批次内自行派发、评审、合并。
+
+### 1.1 并发安排原则
+
+1. **共享文件只有一个写者**：C10 会改所有 crate 的 `Cargo.toml` 和 `Cargo.lock`，因此 W2-0a 里它是唯一的 Rust 写卡。
+2. **同时编译 Rust 的会话 ≤ 4**（10 §2.2 R-1）。补评审会话也要编译，计入名额。
+3. **可写路径两两不相交**才能并行（§3 每张卡都列出）。路径有交集的卡排在前后两批。
+4. **样板先修，再复制**：E1d / E6b / C11 合并之前，不派任何新的业务模块卡。
+
+---
+
+## 2. 新增卡（07 中没有的）
+
+### 2.1 整固卡
+
+| 卡 | 内容 | 依赖 | 可写路径 | 验收 | 评审 | 规模 |
+|---|---|---|---|---|---|---|
+| **C10** | 依赖安全升级与统一：① 把 `wasmtime`、`wasmtime-wasi`、`rusqlite`/`libsqlite3-sys`、`tokio` 及其余被 advisory 命中的 crate 升到已修复版本；② 落地 `[workspace.dependencies]`（tokio、axum、tower、tower-http、hyper、hyper-util、http-body-util、serde、serde_json、rusqlite、reqwest、tracing、tracing-subscriber、wasmtime、thiserror 等）与 `[workspace.lints]`，所有成员改为 `workspace = true`；③ **显式决定** `serde_json/preserve_order`（见 12 O-03 的特性合并说明）；④ `tools/contract-harness` 的 `rusqlite` 升到与主 workspace 相同版本；⑤ `rust-version` 写进 `[workspace.package]`，修正 `rust-toolchain.toml:7` 的注释；⑥ `[profile.dev]` 调整调试信息以缩小 `target/`（12 O-26），实测前后体积 | P1 | `rust/Cargo.toml`、`rust/Cargo.lock`、各成员与独立 workspace 的 `Cargo.toml`、`rust/rust-toolchain.toml`、`rust/deny.toml`（只允许加**有理由、有期限**的 ignore）；以及**为适配升级而必须改动的 `.rs`**（只限 API 迁移，不得改变行为；每处在卡级文件 §1 列出文件与原因）。单个 crate 的适配改动超过 300 行，或 `wasmtime` 跨大版本迁移需要重写宿主绑定时，停下来以 `[需决策]` 申请拆卡（例如拆出 C10b 专做 wasmtime） | `cargo deny check` 四项全过（advisories 若需联网，记录数据库日期）；本地闸门全绿；**全部金标测试与 contract-harness 冒烟结果与升级前逐字节一致**；`demo-p1 --scenario all --quick` 37/37；`du -sh target` 前后对比 | rust-reviewer + security-reviewer | M |
+| **C11** | sdk 运行骨架：`sdk::run_module()` 一次完成环境变量解析（`ModuleContext::from_env`）、UDS 绑定（0600、先删旧 socket）、`/internal/*` 端点、`SIGTERM`/`SIGINT` 处理（**不得 `expect`**）、按 `MT_LOG_FORMAT` 初始化 tracing（JSON / 文本）、按清单 `resources` 或默认值设置 tokio worker 数（12 O-25）；提供 `sdk::sync::lock()` 统一处理锁中毒；提供 `sdk::testkit`：在测试里以独立进程拉起模块、`kill -9`、等待 503、热替换到新代次并断言零失败（供每个模块的 kill / 热替换测试复用） | C10 | `rust/crates/sdk/**` | sdk 两种运行方式的既有测试全过；`examples/` 中示例模块改用 `run_module` 后行为不变；testkit 用示例模块完成一次 kill 测试和一次热替换测试；`MT_LOG_FORMAT=json` 时 stderr 每行是合法 JSON | rust-reviewer | M |
+| **C11b** | gateway、storaged 的 `main.rs` 改用 C11 的骨架函数（host 是 PID 1，只复用 `shutdown_signal` 和 socket 绑定） | C11 | `rust/services/gateway/src/main.rs`、`rust/services/storaged/src/main.rs`、`rust/services/host/src/main.rs` | 删除重复的 `shutdown_signal`；各服务既有测试与 `demo-p1` 37/37 | rust-reviewer | S |
+| **C12** | 本地闸门与 xtask 补检：① `cargo xtask ci` 串起 ADR-016 的全部 Rust 命令（含独立 workspace），带 `--no-fail-fast`，输出一张汇总表；② 新增 `check-io`（红线 5：`modules/*`、`plugins/*`、`services/plugin-runner` 中出现 `reqwest::`、`std::process::Command`、`tokio::process::Command` 即失败；`tests/`、`build.rs` 与 `// allow-io: <理由>` 例外）；③ `check-frozen`（红线 7：`git diff --name-only rust-refactor...HEAD -- backend/` 非空即失败）；④ `.cargo/config.toml` 加 `[env] MT_NET_OFFLINE = "1"`，`check-offline` 确认它存在（红线 13）；⑤ forbid 检查接受插件 crate 的 `#![deny(unsafe_code)]` 并对 `bindings.rs` 例外；⑥ deps / sql / globals / forbid 扫描范围加入独立 workspace 与 `services/plugin-runner`；⑦ `check-size`：新文件 > 800 行、新函数 > 50 行判失败，已有超标文件写入基线清单，**只许变小不许变大**（棘轮） | C10 | `rust/xtask/**`、`rust/.cargo/config.toml` | 每项新检查都附一个“故意违规”的负向用例并被检出；在当前 `rust-refactor` 上 `cargo xtask ci` 的结果与手动逐条执行一致 | rust-reviewer | M |
+| **C13** | 修复 `a_killed_child_is_restarted_in_a_new_generation` 的时好时坏：先定位是测试竞态还是监管器把单次 kill 误判为 crashloop（后者是产品缺陷，影响 P1 的 kill 结论） | P1 | `rust/services/host/src/supervisor.rs`、`rust/services/host/src/lifecycle.rs`、`rust/services/host/tests/supervision.rs` | 该测试连跑 50 次 0 失败（`for i in $(seq 50)`，贴计数）；根因写进卡级文件；若是产品缺陷，补一条能稳定复现的单元测试 | rust-reviewer | S |
+| **C6a** | 任务与事件（host 侧，原 C6 拆分）：runtime.db 的任务 / 检查点 / 事件 / 消费偏移表；任务状态机；`/api/tasks*`、`/api/events`（NDJSON）；`/internal/` 下给模块用的任务与事件 API（03 §3.4、§5、§6） | C4、C10 | `rust/services/host/src/{tasks,events}/**`、`rust/services/host/src/runtime_db.rs`、`rust/services/host/src/http.rs`（仅新增路由）、`rust/services/host/src/lib.rs`（仅新增模块声明）、`rust/services/host/src/main.rs`（仅接线）、`rust/services/host/tests/tasks_*.rs`、`events_*.rs` | 07 C6 原验收：至少一次投递与幂等测试；重启后任务恢复；另加：事件积压 10 万条时内存有界 | rust-reviewer + database-reviewer | L |
+| **C6b** | sdk 侧任务 / 事件客户端：`sdk::tasks`（创建、检查点、完成、取消）、`sdk::events`（发布、订阅、提交偏移）；testkit 中加“模块重启后从偏移继续消费”的工具 | C6a、C11 | `rust/crates/sdk/src/{tasks,events}/**`、`rust/crates/sdk/src/lib.rs`（仅新增模块声明与导出）、`rust/crates/sdk/tests/` | 以示例模块完成“发布 → 订阅 → kill → 重启 → 不丢不重（按幂等键）” | rust-reviewer | M |
+| **C7b** | `mt-net` 收口：`new_online()` 移到 `online` feature 之后，默认构建不可见；提供 plugin-runner 需要的同步适配（若 wasmtime 宿主调用必须同步，用“持有 tokio Handle + `block_on`”而不是另起 reqwest 客户端）；回放模式（`MT_NET_OFFLINE=1` 时从 `fixtures/upstream/` 读取） | C10 | `rust/crates/mt-net/**` | 离线模式下任何真实连接都失败（负向测试）；回放命中与 A7 录制一致 | security-reviewer | S |
+| **E1d** | catalog 样板整固：`handler_for` 改为表驱动或穷举 `match`，删掉 `unreachable!`（缺 handler 在编译期或单元测试中暴露）；写路径改用 sdk 的异步客户端，删除阻塞 `UnixStream`；`write.rs` 改名 `storaged_client.rs`，与 `writes.rs` 职责分清；`RecordingTransport` 移到 `#[cfg(test)]` 或 `test-util` feature；收窄 `pub`；`main.rs` 改用 `run_module`；补模块级 kill 测试与热替换测试（用 testkit） | C11、C12 | `rust/modules/catalog/**` | 29 条路由的金标与 harness 结果与整固前逐字节一致；`demo-p1` 37/37；新文件 ≤ 800 行；函数 ≤ 50 行（`check-size` 通过） | rust-reviewer | M |
+| **E6b** | plugin-runner 改走 `mt-net`：删除 `reqwest` 依赖；离线回放生效；12 处 `lock().expect` 改用 `sdk::sync::lock()`；`main.rs` 改用骨架函数 | C7b、C11、C12 | `rust/services/plugin-runner/**` | `MT_NET_OFFLINE=1` 下 bangumi 插件的回放测试全过；`check-io` 对 plugin-runner 通过；E6 原验收 1–7 重跑通过 | rust-reviewer + security-reviewer | M |
+| **D3c** | storaged 的 `metadata.*` 写命令（`apply_scraped`、`match_episodes`、`mark_pending_review`、`clear_scraped`、`apply_movie`）：按 B3a / B3b 的字段合并规则实现，`Scoped` 租约与 fencing 沿用 D3；把这 5 条的 `implemented` 改为 `true` | B3b、C10 | `rust/services/storaged/**`、`rust/crates/storage-api/src/command.rs`（仅本车道命令的 `implemented` 与载荷类型；形态变化先 CCR） | 每条命令对照 B3 金标的数据库导出零差异；过期 fence 被拒；事务内无网络与外部进程（DIFF-008） | rust-reviewer + database-reviewer | M |
+| **D3d** | storaged 的 `artwork.*` 写命令（`set_cover_local`、`set_folder_cover`、`set_folder_backdrop`） | D3c（同一目录，串行）、B3c | 同 D3c | 对照 B2 / B3 金标；缓存键字段逐字节一致（05 §4） | rust-reviewer + database-reviewer | S |
+| **R1** | 规划文档同步（总协调执行，独立评审）：`rust/Cargo.toml` 与 `rust/modules/*/README.md`、`rust/plugins/*/README.md` 中 12 处错位的卡号；`README.md` 状态行；`03-contracts.md` §2 回写 CCR-005；`00-decisions.md` OPEN-3/4 的截止卡号（E3→E4、E9→E11）；`P1-disposition.md` 的 30/30→37/37 与“E1b 属于 W2”；`P1.md` §0/§6/§8.1 加“已被附录 D 取代”横幅；`C9.md`、`C9b.md` 头部；`E1b.md` §5 阻塞已由 D3b 解除；`blockers.md` #3 改为已解决并登记 P1 遗留项；`06-collaboration.md` §9 模板里的 `rr/spec-…`、`lanes/spec/STATUS.md` | — | 上列文档（共享文件由总协调按 ADR-015 代改） | 逐条对照审计清单（§6.3）；独立评审会话确认 | 一个独立评审会话 | S |
+
+### 2.2 补评审卡（只读，产出评审文件；发现问题另开 FX 卡修复）
+
+按 10 §6 的十步法评审**已合并**的代码。评审对象是 `rust-refactor` 当前的对应目录，不是历史分支。
+
+| 卡 | 评审对象 | 评审矩阵 | 优先级 | 批次 |
+|---|---|---|---|---|
+| RV-1 | C5 gateway（鉴权、白名单、`X-MT-*` 清理、UDS 代理、SPA 改写、gzip） | 主评审 + security-reviewer + rust-reviewer | 最高（对外边界） | W2-0a |
+| RV-2 | C7 共享库（`mt-auth`、`mt-fs`、`mt-net`、`mt-proc`、`mt-ipc`） | 主评审 + security-reviewer | 最高 | W2-0a |
+| RV-3 | D3 / D3b storaged（命令、租约 fencing、snapshot / restore） | 主评审 + database-reviewer + security-reviewer | 高（数据安全） | W2-0a |
+| RV-4 | E6 plugin-runner（沙箱资源上限、网络白名单、缓存语义） | 主评审 + security-reviewer | 高（第三方插件边界）；**在 C10 合并后进行**，避免评审旧版 wasmtime | W2-0a 末 |
+| RV-5 | C4 / C4b / C8 host（监管、代次、热替换引擎、暂存与签名校验） | 主评审 + rust-reviewer + security-reviewer（签名、解包） | 高 | W2-0b |
+| RV-6 | E1a / E1b catalog 行为等价（对照 B6 与 Python） | 主评审 + rust-reviewer | 中（E1d 会动结构，行为等价结论可沿用） | W2-0b |
+| RV-7 | F2 / F3 / F4a 前端 sdk、应用壳、home/browse | 主评审 + react-reviewer + typescript-reviewer | 中 | W2-0b |
+| RV-8 | B5、B6、B7、B9、B3a 规格 | 由对应 E 卡实现者在探索阶段抽查（10 §3.1 第 2 条），不单独开会话 | — | 随 E 卡 |
+
+补评审的结论写在 `lanes/<车道>/<卡>.review.md`。CRITICAL / HIGH 问题各开一张 **FX-<序号>** 修复卡（归原车道，按普通实现卡流程），在进入 W2-1 前全部关闭；MEDIUM / LOW 进入 [12-optimization.md](12-optimization.md) 或对应模块卡的待办。
+
+---
+
+## 3. W2 全部卡：可写路径与派发参数
+
+`name` 列是子会话的 `name` 参数（10 §2.1）。“前置”只列**必须已合并**的卡。
+
+### 3.1 W2-0（地基与样板）
+
+| 卡 | 子会话 | 前置 | 可写路径（摘要，完整列表见 §2.1） | 编译 Rust | 并行限制 |
+|---|---|---|---|---|---|
+| C10 | `c10-impl` | — | 所有 `Cargo.toml`、`Cargo.lock`、`deny.toml`、`rust-toolchain.toml` | 是 | W2-0a 唯一的 Rust 写卡 |
+| B3b | `b3b-spec` | — | `specs/metadata-merge.md`、`tools/golden/metadata_merge*.py`、`fixtures/golden/metadata_merge/` | 否 | — |
+| B3c | `b3c-spec` | — | `specs/metadata-manual.md`、`tools/golden/metadata_manual*.py`、`fixtures/golden/metadata_manual/` | 否 | 与 B3b 共用 `09-diff-registry.md` 时只追加、不改别人的行；DIFF 编号段由总协调预先分配（B3b：DIFF-072…079；B3c：DIFF-080…087） |
+| RV-1…RV-3 | `rv1-gateway`、`rv2-shared`、`rv3-storaged` | — | 各自的 `.review.md` | 是 | 与 C10 同时最多 3 个 |
+| RV-4 | `rv4-plugin` | C10 | `lanes/E/E6.review.md` | 是 | — |
+| C11 | `c11-impl` | C10 | `rust/crates/sdk/**` | 是 | 与 C6b 互斥 |
+| C12 | `c12-impl` | C10 | `rust/xtask/**`、`rust/.cargo/config.toml` | 是 | — |
+| C13 | `c13-impl` | C10 | host 的 supervisor / lifecycle / supervision 测试 | 是 | 与 C6a 共享 `services/host`，文件不重叠方可并行；需要改 `runtime_db.rs`、`main.rs` 或 `lib.rs` 时先报告 |
+| C6a | `c6a-impl` | C10 | host 的 tasks / events / runtime_db / http / lib.rs / main.rs（见 §2.1） | 是 | 见上 |
+| C7b | `c7b-impl` | C10 | `rust/crates/mt-net/**` | 是 | 名额空出后派发 |
+| RV-5…RV-7 | `rv5-host`、`rv6-catalog`、`rv7-frontend` | C10 | 各自的 `.review.md` | 是（RV-7 否） | — |
+| C11b | `c11b-impl` | C11 | 三个服务的 `main.rs` | 是 | 与 C6a、C13 在 `host/src/main.rs` 上互斥，排在它们之后 |
+| C6b | `c6b-impl` | C6a、C11 | `rust/crates/sdk/src/{tasks,events}/**` | 是 | — |
+| E1d | `e1d-impl` | C11、C12 | `rust/modules/catalog/**` | 是 | — |
+| E6b | `e6b-impl` | C7b、C11、C12 | `rust/services/plugin-runner/**` | 是 | — |
+| R1 | 总协调 | — | 见 §2.1 | 否 | 改 `rust/Cargo.toml` 注释的部分排在 C10 合并之后 |
+
+### 3.2 W2-1（铺开 ①）
+
+| 卡 | 子会话 | 前置 | 可写路径 | 必须先定稿的 DIFF / OPEN | 备注 |
+|---|---|---|---|---|---|
+| E1c | `e1c-impl` | E1d | `rust/modules/catalog/**` | 017、018、024–027、029 | 库设置与密码；OPEN-2 已定（保持现状，DIFF-011） |
+| E2 | `e2-impl` | E1d、C6b | `rust/modules/user-state/**` | 017、018、022、023、024、028 | 发布 `playback.progress_saved` 需要 C6b |
+| E3 | `e3-impl` | C12 | `rust/crates/mt-naming/**`、`rust/crates/mt-localmeta/**` | 033、035、039–044 | 纯函数库，覆盖率 ≥ 90%；禁止 `fancy-regex` |
+| E12 | `e12-impl` | E1d | `rust/modules/media-probe/**` | — | ffprobe 经 `mt-proc`，并发上限 4 |
+| E7a | `e7a-impl` | E6b | `rust/plugins/tmdb/**` | 058、059、060 | 电影 + 合集；E7 拆为 a/b/c，**三张串行**，共用一个目录 |
+| E7b | `e7a-impl`（续用） | E7a | 同上 | 同上 | 剧集、季、集、Logo 优先级 |
+| E7c | `e7a-impl`（续用） | E7b | 同上 | 同上 | 10 种 extras 与 TMDB 透传所需的接口 |
+| E9 | `e9-impl` | E6b | `rust/plugins/javdatabase/**` | 059、070、071 | 请求间隔 ≥ 3 秒 |
+| D3c → D3d | `d3c-impl`（D3d 续用） | B3b、B3c、C10 | `rust/services/storaged/**`、`storage-api` 的本车道命令 | B3b / B3c 新登记的 DIFF | 同一目录，串行；E10a、E11 的前置 |
+| F4b…F4g | `f4b-impl` … | F3（已合并）、RV-7 无 CRITICAL | `frontend/features/<folder\|detail\|favorites\|login\|setup>/**` | — | 每个功能包一张子卡；`frontend/package.json` 根由总协调代改。07 F4 的“Playwright 用户流程测试”取决于 D-7：批准安装则照做；不批准则沿用 F4a 的做法（`frontend/test/e2e/*.mjs` 脚本 + Vitest），在卡级文件写明，F7 引入 Playwright 后统一补齐 |
+
+新模块 crate 进入 workspace 的方式：**派发前**由总协调提交一个 `chore(<车道>/<卡>): admit <crate> into the workspace` 提交（成员条目 + 最小 `Cargo.toml` + `lib.rs`/`main.rs` 桩 + `module.json` 桩），实现者从这个提交之后开工（ADR-015）。这沿用了 W1 的 `7f6b387`、`2840a0e`、`720ed53` 做法。
+
+**P2 门槛**：E1c、E2 合并后申请。条件不变（07 §2）。
+
+### 3.3 W2-2（铺开 ②）
+
+| 卡 | 子会话 | 前置 | 可写路径 | 必须先定稿 |
+|---|---|---|---|---|
+| E4 | `e4-impl` | E3、C6b | `rust/modules/scan/**` | OPEN-3 |
+| E5 | `e5-impl` | E4 | `rust/modules/watcher/**` | — |
+| E10a 编排 | `e10a-impl` | C6b、B3b、D3c、E7c、E8（已合并）、E9 | `rust/modules/metadata/**` | 058、060 |
+| E10b 手动与应用 | 同一会话续用 | E10a、B3c | `rust/modules/metadata/**` | — |
+| E10c 插件管理 | 同一会话续用 | E10b | 同上 | DIFF-014 已批准 |
+| E10d TMDB 透传 | 同一会话续用 | E10c | 同上 | — |
+| E11 | `e11-impl` | B3b、B3c、C6b、D3d | `rust/modules/artwork/**` | OPEN-4 |
+| E13 | `e13-impl` | E12 | `rust/modules/playback/**` | — |
+| E14 | `e14-impl` | E12 | `rust/modules/subtitles/**` | — |
+| F5a | `f5-impl` | F4 全部合并 | `frontend/features/settings/**` | 设置面板中**除备份外**的子面板（常规、媒体库、刮削与插件、更新、主题、模块管理） |
+| F6a/b/c | `f6a-impl` 续用 | F3 | `frontend/features/player/**`、`frontend/extensions/{ass,vr}/**` | — |
+
+E10 四张子卡共用 `modules/metadata` 一个目录，**只能串行**，由同一个实现会话续做（它有上下文）。评审也由同一个评审会话贯穿四张子卡。
+
+**P3 门槛**：E4、E5、E10a–d、E7a–c、E9、E11 合并后。**P4 门槛**：E12、E13、E14 合并后（可以早于 P3）。
+
+### 3.4 W2-3（收尾）
+
+| 卡 | 前置 | 说明 |
+|---|---|---|
+| E15 | C6b、D3 | 备份恢复 |
+| E16a/b/c | C8（RV-5 通过）、B9 | 更新器：版本与基线 / 应用包 / Docker 回放；串行，同一会话续做 |
+| F5b | E15、F5a | 设置面板的备份子面板：改用下载 token 下载（DIFF-003）；07 F5 的“Bearer 会话下下载备份成功”在这里验收（`f5-impl` 续用，按 10 §3.5 第 8 步换新分支） |
+| F7 | F4、F6 | 引入 Playwright（**安装浏览器需用户批准**，10 §8.2）；把 `theme.test.ts` 的源码文本断言逐步改为行为测试 |
+| F8 | F3、C5 | Android：需要模拟器或真机，**由用户确认环境**后再派 |
+| G4a | C12 | 把 `cargo xtask ci` 与前端闸门写进 `.github/workflows/ci.yml`（触发条件加 `rust-refactor`），加 `.github/CODEOWNERS`。只改文件，**不推送**；推送与否由用户决定 |
+
+**P5 门槛**：E15、E16、F7 合并后。
+
+---
+
+## 4. 需要用户先拍板的事
+
+总协调在 W2-0a 开始时把下列问题一次性整理成选择题给用户（产品语言 + 推荐 + 对用户的影响）。**W2-1 中依赖它们的卡在定稿前不派发**；不依赖的照常进行。
+
+| 编号 | 问题 | 影响的卡 | 截止 |
+|---|---|---|---|
+| D-1 | DIFF-017、018、022–029（目录与用户状态的 10 条） | E1c、E2 | W2-1 派发前 |
+| D-2 | DIFF-033、035、039–044（命名解析的 8 条） | E3 | W2-1 派发前 |
+| D-3 | DIFF-058–060、070、071（TMDB / Javdatabase 的 5 条） | E7、E9、E10 | W2-1 派发前 |
+| D-4 | OPEN-3：`/api/scan` 保持阻塞，还是立即返回任务 ID | E4 | W2-2 派发前 |
+| D-5 | OPEN-4：封面重新编码的视觉误差阈值（默认 SSIM ≥ 0.98，缓存键完全一致） | E11 | W2-2 派发前 |
+| D-6 | 10 §9 的授权 A-1…A-4 | 全部 | 本计划批准时 |
+| D-7 | 是否安装开发工具：`cargo-llvm-cov`（DoD 要求覆盖率，本机没有）、Playwright 及其浏览器（07 F4 / F7 要求，本机没有）。不批准时的替代做法见 ADR-016 与 §3.2 F4 行 | 全部；F4、F7 | W2-0a |
+| D-8 | 磁盘：清理已合并卡的 46 个旧 worktree（`/Volumes/STU/Code/mediatree-wt/*`，约 1.2 GiB 源码）与 `/tmp` 下的旧构建产物 | 全部 | W2-0a |
+
+待批准 DIFF 的默认处理不变：**定稿前一律按 Python 原行为实现**（ADR-002、06 §2）。
+
+---
+
+## 5. 门槛插入点与报告
+
+| 门槛 | 申请时机 | 验证者子会话 | 额外要求（相对 07 §2） |
+|---|---|---|---|
+| W2-0 出口（非正式门槛） | W2-0c 全部合并 | 总协调跑本地闸门 | 本地闸门全绿、**无豁免**；FX 卡全部关闭 |
+| P2 | E1c、E2 合并 | `p2-verify` | 用金标用户库副本直接启动 Rust，ID 与观看数据一致；harness 对 catalog + user-state 全部语料零未登记差异 |
+| P3 | 见 §3.3 | `p3-verify` | 08 §5 指标 3、4 首次可测（频率配对，Bearer 鉴权，release 构建） |
+| P4 | 见 §3.3 | `p4-verify` | 08 §4.4 Range 矩阵、断连回收 ≤ 2 秒、10 路转码 10 分钟无残留 |
+| P5 | 见 §3.4 | `p5-verify` | 升级、失败回退、恢复演练 |
+
+门槛报告写在 `lanes/_gates/<门槛>.md`，格式见 08 §6。验证者只给“通过 / 有条件通过 / 不通过”，经营判断由总协调另写 `<门槛>-disposition.md`（沿用 P1 的分工）。
+
+---
+
+## 6. 审计证据（2026-11-27）
+
+### 6.1 本地全量检查
+
+在 `rust-refactor` @ `00f6847`，`PATH="$HOME/.cargo/bin:$PATH"`，`CARGO_TARGET_DIR` 指向临时目录（检查后已删除）：
+
+```
+### fmt     fmt exit=0
+### xtask   xtask exit=0    all 6 checks passed. Red lines 1-4 are clean; ...
+### deny    deny exit=1     advisories FAILED, bans ok, licenses ok, sources ok
+                            19 error[vulnerability] · 1 error[unsound] · 1 error[yanked] · 9 warning[duplicate]
+### clippy  clippy exit=0
+### test    test exit=101   host --test supervision: a_killed_child_is_restarted_in_a_new_generation
+                            panicked at services/host/tests/supervision.rs:211:5
+                            generations: [GenerationRecord { module: "catalog", generation: 1, state: "crashloop", ... }]
+```
+
+单独重跑该测试 3 次：`ok 8 passed` / `ok 8 passed` / `FAILED 7 passed; 1 failed`。随后 `cargo test --workspace --no-fail-fast` 全量一次，没有失败。结论：**时好时坏**，不是稳定失败。
+
+一次 debug 全量构建 + 测试的 `target/` 为 **7.2 GiB**。磁盘：`/Volumes/STU` 剩余 60 GiB，系统盘剩余约 13 GiB。
+
+### 6.2 代码审计要点
+
+- 非测试代码中没有 `unwrap()`、`todo!`、`unimplemented!`；`expect` 集中在 plugin-runner（12 处，多为 `lock().expect`）、bangumi（9）、catalog（8，另有 1 个 `unreachable!`）。
+- 超过 800 行的文件 42 个（非测试源文件 32 个）；超过 50 行的非测试函数 97 个，最长的是 `contracts/src/schema.rs:59`（286 行）、`storaged/src/service.rs:470 catalog_command`（251 行）。
+- 红线 1–4、6 由 xtask 检查且当前通过；全局可变状态合规；所有成员 crate 都是 `#![forbid(unsafe_code)]`，两个 Wasm 插件 crate 是 `deny`（wit-bindgen 需要）。
+- 测试分布：kill / 热替换测试只存在于 host 与 demo-p1，模块层（catalog）没有。
+
+### 6.3 文档与实际不一致的清单
+
+由 R1 处理，逐条见审计记录（总协调保存在 [lanes/_orchestrator/LOG.md](lanes/_orchestrator/LOG.md) 2026-11-27 条目）。要点：车道 STATUS 表停在 W0 初期（改由 [lanes/BOARD.md](lanes/BOARD.md) 取代）；`Cargo.toml` 与占位 README 的卡号有 12 处错位；README 状态行过时；CCR-005 未回写 03；OPEN-3/4 的截止卡号用的是旧编号；P1 相关报告里的旧结论没有标注被取代；07 的 W2 行漏了 E16。
