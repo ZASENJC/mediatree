@@ -89,8 +89,8 @@
   4. **5 个刮削类接口的 `timeout_ms` 保持 120000**，不改数字。理由：`/api/scan` 之外的接口都不该被网关统一超时杀掉；若实测被回退链拖超时，由 E10 提交 CCR 申请改为 `0`（不限），并同时更新 `02-architecture.md` §7 与 `contracts/routes.yaml`，三处必须一致。
 - **axum 三处实现约束**（A1 实测，写入 `routes.yaml` 的 `notes`，实现者必须照做）：`.m3u` 后缀不能挂在参数段上（axum 0.8 panic），改用 `{filename}` 且非整数 id 回 **422**；matchit 不允许 `{name}` 与 `{*name}` 同段，subtitle-fonts 全走 catch-all 且 DELETE 自行拒绝含 `/` 的名字；`{*file_path}` 不接受空尾。
 
-### ADR-014 总协调自动编排（提议，2026-11-27，待用户批准）
-- **决定**：W2 起，总协调运行在能派发子会话的工具里（Claude 桌面版 Code 标签页），按 [10-orchestration.md](10-orchestration.md) 自己派发子会话、复核证据、派评审、本地合并。子会话一律 `context: "fresh"`、`effort: "xhigh"`、独立 worktree，模型继承总协调（用户所说的 “Astra · extra high”）。
+### ADR-014 总协调自动编排（2026-11-27 用户批准）
+- **决定**：W2 起，总协调运行在能派发子会话的工具里（Claude 桌面版 Code 标签页），按 [10-orchestration.md](10-orchestration.md) 自己派发子会话、复核证据、派评审、本地合并。子会话一律 `context: "fresh"`、`effort: "xhigh"`、独立 worktree，模型一律为 Astra（用户所说的 “Astra · extra high”；app 内部 id `mythos-magpie-0385862194[1m]`），**不得沿用总协调的 Opus 模型**，切换方式见 10 §2 的“启动握手”。
 - **约束**：
   - 用户以**批次**为单位批准（[11-w2-plan.md](11-w2-plan.md) 的 W2-0a、W2-0b …）；批次内的派发、评审、修改、复评、合并由总协调自行完成。
   - 06 的角色、红线、DoD、评审清单全部继续有效；10 只规定执行方式。
@@ -101,13 +101,13 @@
   3. 06 §9 的提示词模板：改用 10 §4 的简报模板（06 §9 保留作 RUNBOOK 手动流程的参考）。
 - **原因**：W0 / W1 由用户手工转交了数十轮消息；进入 W2 后并行卡数翻倍，手工转交成为瓶颈，也容易丢证据。
 
-### ADR-015 共享文件由总协调代改（提议，2026-11-27，待用户批准）
+### ADR-015 共享文件由总协调代改（2026-11-27 用户批准，授权 A-4）
 - **决定**：并行卡**不修改**共享文件（`rust/Cargo.toml` 的 workspace 段与 `[workspace.dependencies]`、`contracts/*`、`rust/crates/contracts`、`rust/crates/storage-api`、`rust/plugins/wit`、`frontend/sdk/*`、`frontend/package.json` 根、`.github/*`）。例外：该文件的所有者车道的卡（例如 D 车道的卡改 `storage-api` 中本车道命令的 `implemented` 标记与载荷类型）可以改，但契约形态的变化仍须先有 CCR。需要改动时写进卡级文件 §0.5，由总协调在派发前（“接纳”提交）或合并时代为修改，并派评审会话审查。
 - **新 crate 接纳**：派发新模块卡之前，总协调先提交 `chore(<车道>/<卡>): admit <crate> into the workspace`（成员条目 + 最小 `Cargo.toml` + 入口桩 + `module.json` 桩），实现者从这个提交之后开工。这把 W1 已经在用的做法（`7f6b387`、`2840a0e`、`720ed53`）成文。
 - **`Cargo.lock`**：构建时产生的变动可以随卡提交；合并时以 `rust-refactor` 的版本为准，再由一次 `cargo build` 增量补齐；**禁止** `cargo update`。本条**取代** 06 §3 红线 1 中“`rust/Cargo.lock` 只能由所有者修改”的部分：锁文件的最终内容仍由总协调（代表所有者）在合并时决定。
 - **契约所有权不变**：契约内容的变更仍须先有已批准的 CCR（06 §3 红线 8），代改只解决“谁来动这个文件”，不绕过审批。
 
-### ADR-016 本地闸门是合并的唯一依据（提议，2026-11-27，待用户批准）
+### ADR-016 本地闸门是合并的唯一依据（2026-11-27 用户批准）
 - **决定**：`rust-refactor` 不推送，GitHub CI 不会运行（`ci.yml` 只在 PR 与 push 到 `main` 时触发，且不含 Rust）。因此每次合并前，实现者、评审者、总协调（合并后）都必须在本机跑完下列闸门，并贴出原文：
   ```bash
   cd rust && export PATH="$HOME/.cargo/bin:$PATH"
@@ -121,9 +121,28 @@
   git diff --quiet rust-refactor...HEAD -- backend/          # 红线 7
   ```
   C12 合并后，Rust 部分统一为 `cargo xtask ci`。
-- **覆盖率**（06 §5 的 `cargo llvm-cov` 一项）：取决于用户对 [11-w2-plan.md](11-w2-plan.md) §4 D-7 的决定。批准安装：照常执行，达不到阈值即不通过。不批准：该项在每张卡里写“未执行（工具未安装，用户 D-7 决定）”，以卡级文件 §0.1 的“规则 → 测试映射表”作为替代证据，评审者按映射表抽查；这一项**不算豁免**，也不阻止进入 W2-1。
+- **覆盖率**（06 §5 的 `cargo llvm-cov` 一项）：用户已批准 D-7，`cargo-llvm-cov 0.9.2` 已装在 `~/.cargo/bin`（附带 `llvm-tools-preview`）。照常执行：纯函数库行覆盖率 ≥ 90%、模块 ≥ 80%，达不到即不通过。
+- **前端 E2E**：Playwright 的 Chromium 已装在 `/Volumes/STU/Code/mediatree-targets/ms-playwright`（约 589 MB，放在大盘上以免占系统盘），使用时必须设 `PLAYWRIGHT_BROWSERS_PATH=/Volumes/STU/Code/mediatree-targets/ms-playwright`，并使用与之匹配的 `@playwright/test@1.65.1`（由总协调在第一张需要它的前端卡派发前加入 `frontend/package.json` 的 devDependencies，ADR-015）。
 - **已知红项豁免（到期即失效）**：`cargo deny` 的 advisories 失败豁免到 C10 合并为止；host `a_killed_child_is_restarted_in_a_new_generation` 单独失败豁免到 C13 合并为止（其余任何失败都不豁免）。豁免期间每次都要贴出失败原文并注明“豁免项”。进入 W2-1 时豁免表必须为空。
 - **G4a** 只把同样的命令写进 CI 文件，作为将来推送时的准备；推送与否由用户决定。
+
+### ADR-017 23 条待批准差异与 OPEN-3 / OPEN-4 的定稿（2026-11-27，用户）
+- **依据**：[lanes/_orchestrator/DECISIONS-W2-0a.md](lanes/_orchestrator/DECISIONS-W2-0a.md)（产品语言版的说明与推荐），用户选择“全部按推荐”，并把 OPEN-3 改为“立即返回”。
+- **照 Python 原样实现（批准，13 条）**：DIFF-017、022、023、024、026、027、028、029、039、040、043、044、058。Rust 行为即登记表中写的“复现 Python”。
+- **在 Rust 中修复（批准，8 条）**：
+  - DIFF-018：“取消已看”真正生效。移除 `watched` 标签或 `POST /api/folder/watched {watched:false}` 时，同时把 `user_data.played` 置 0；若 `position/duration ≥ 0.9`，把续播位置清零，使已看判定（`played OR watched_tag OR 进度≥90%`）不再成立。catalog 写 `user_data` 属于跨列组写入，由 E1c 参照 CCR-003 提交 CCR 后实现。数据形态不变，回退到 Python 仍可读。
+  - DIFF-025：`category_id` 指向不存在的分类或空分类时，返回空列表（不再返回全部）。
+  - DIFF-033：番号前一字符是空白而放弃时，继续尝试紧凑模式。
+  - DIFF-035：数字片名不再被删数字。具体规则由 E3 设计（登记表原建议“只删 1888–2099”解决不了 1917 / 2001 / 2049，**不能直接采用**）；验收必须包含这三例，且其余命名金标除已登记项外不变。
+  - DIFF-042：`has_local_data` 的封面判断改为文件存在性检查，去掉“≤64 字符即视为存在”的启发式。
+  - DIFF-059：刮削缓存 TTL 统一按 UTC 比较。
+  - DIFF-060：auto 的 ID 路径与标题路径产出同一套字段，补齐 6 个会被清空的列。
+  - DIFF-071：Javdatabase 卡片正则同时接受绝对 URL。E9 若需要重新联网录制真实页面，先问用户（同 A7）。
+- **暂缓，保持 Python 行为（批准为“保持现状”，2 条）**：DIFF-041（续集互认）在 E3 合并后，用用户真实媒体库对比“修 / 不修”的匹配结果再议；DIFF-070（Javdatabase 评分恒空）在 E9 合并后作为单独改进评估。
+- **OPEN-3 → DIFF-090（新增，批准）**：`GET /api/scan` 改为受理后立即返回（仍为 GET、仍为 200；参数校验失败照旧同步返回错误），响应给出每个媒体库的任务 id；扫描与刮削结果通过 `/api/scan/status` 与 `/api/tasks/{id}` 查询。影响核对（2026-11-27）：前端唯一调用点 `frontend/features/settings/Settings.tsx:451` 本来就不等待返回值（`api.scan(...).catch(() => {})` 后轮询 `/api/scan/status`），所以 Web 与 APK 都不受影响；已发布的旧前端与已安装的 APK 来自 `main`，`main:frontend/src/pages/settings/Settings.tsx:451` 是同样的写法，同样不受影响。这推翻了提问时选项说明里“旧前端、已装的 APK 需要额外适配”的前提（那句说明写错了，已如实告知用户）。只有依赖“请求返回即扫描完成”的外部脚本需要改为轮询状态。确切的响应字段由 E4 通过 CCR 定义。
+  - **回退约束**：回退到 Python 镜像后 `/api/scan` 会恢复阻塞并返回旧的响应形状。因此新前端**不得依赖** DIFF-090 的新响应字段；需要用到任务 id 时，字段缺失（Python 后端）就退回到轮询 `/api/scan/status`。F 车道评审按此检查。
+- **OPEN-4**：采用默认值（SSIM ≥ 0.98，缓存键完全一致）。
+- **落地方式**：09 的状态列、`contracts/diff-rules.yaml`（`registry_status`；照原样的用 `do-not-waive`，修复的用 `waive` + 范围 + 比较方式）、`contracts/routes.yaml` 中受影响路由的 `diffs` 字段、DIFF-090 的新条目，**由 A9c 一次性同步**，以保证 `validate_diff_rules.py` 始终通过。A9c 合并之前，09 中这些条目仍显示“待批准”，但**以本 ADR 为准**；依赖它们的 E 卡在 A9c 合并后才派发。
 
 ## 对原规划的优化
 
@@ -152,7 +171,7 @@
 |---|---|---|---|
 | OPEN-1 | 切换版本号 | `1.2.00` | G3 前 |
 | OPEN-2 | 媒体库密码服务端不生效（F-09）：是修复为真正的服务端访问控制，还是保持现状 | **已定稿（2026-10-21，用户）：保持现状**（DIFF-011），只在前端提示。理由：真正做服务端访问控制属新增功能，不在重构范围，且会给每个读接口加鉴权开销 | 已定稿 |
-| OPEN-3 | `/api/scan` 目前阻塞到扫描和刮削结束才返回（F-10）：是否改为立即返回任务 ID | 保持阻塞语义，另提供 `/api/tasks` | E3 开工前 |
-| OPEN-4 | 封面图片重新编码与 Pillow 的输出不会逐字节一致：可接受的视觉误差阈值 | SSIM ≥ 0.98，缓存键必须完全一致 | E9 开工前 |
+| OPEN-3 | `/api/scan` 目前阻塞到扫描和刮削结束才返回（F-10）：是否改为立即返回任务 ID | **已定稿（2026-11-27，用户）：改为立即返回**（新 DIFF-090，由 A9c 登记），见 ADR-017 | 已定稿 |
+| OPEN-4 | 封面图片重新编码与 Pillow 的输出不会逐字节一致：可接受的视觉误差阈值 | **已定稿（2026-11-27，用户）：SSIM ≥ 0.98，缓存键必须完全一致** | 已定稿 |
 | OPEN-5 | 是否保留 Basic 认证 | **已定稿（2026-10-21，用户）：保留**（IINA / VLC / mpv 等外部播放器与用户脚本依赖它） | 已定稿 |
 | OPEN-6 | JSON 响应是否开启 gzip（DIFF-013） | **已定稿（2026-10-21，用户）：开启**，但 `/api/stream`、`/api/media` 等字节流除外 | 已定稿 |

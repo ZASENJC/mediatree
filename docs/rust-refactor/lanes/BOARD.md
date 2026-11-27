@@ -68,7 +68,8 @@
 | W2-0a | RV-2 共享库 | `rv2-shared` | 待开始 | 计划批准 | |
 | W2-0a | RV-3 storaged | `rv3-storaged` | 待开始 | 计划批准 | |
 | W2-0a | RV-4 plugin-runner | `rv4-plugin` | 待开始 | C10 | |
-| W2-0a | 用户决策 D-1…D-8 | — | 待开始 | 计划批准 | 11 §4 |
+| W2-0a | 用户决策 D-1…D-8 | — | 已完成（2026-11-27） | — | ADR-017；`_orchestrator/DECISIONS-W2-0a.md` |
+| W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 待开始 | 并发名额 | E1c、E2、E3、E4、E7a、E9、E10a 等它合并 |
 | W2-0a | R1 文档同步 | 总协调 | 待开始 | 计划批准 | `Cargo.toml` 注释部分排在 C10 之后 |
 | W2-0b | C11 sdk 运行骨架 | `c11-impl` | 待开始 | C10 | |
 | W2-0b | C12 本地闸门与 xtask 补检 | `c12-impl` | 待开始 | C10 | |
@@ -87,15 +88,24 @@
 
 ## 3. 在跑的子会话
 
-| 子会话 | 卡 | 角色 | 分支 | 本轮状态 | 最近更新 |
-|---|---|---|---|---|---|
-| （无） | | | | | |
+模型一律为 Astra（`mythos-magpie-0385862194[1m]`），推理强度 xhigh（10 §2）。worktree 在 `/Volumes/STU/Code/mediatree/.claude/worktrees/<分支名去掉 claude/ 前缀>`。
+
+| 子会话 | 会话 id | 卡 | 角色 | 分支 | 模型 | 本轮状态 | 最近更新 |
+|---|---|---|---|---|---|---|---|
+| `c10-impl` | `local_efed9ae8-6e11-40b5-9899-aa6ed5b0174b` | C10 | 实现 | `claude/rr-c10-deps-492049` | Astra（用户手动切换后续跑） | 实现中 | 2026-11-27 |
+| `b3b-spec` | `local_ff5e0826-860f-4daf-8e3f-17c4cadda5a5` | B3b | 规格探索（DIFF-072…079） | `claude/rr-b3b-merge-8e7696` | Astra | 实现中（切换后续跑） | 2026-11-27 |
+| `b3c-spec` | `local_20a9d09c-93fa-4e19-8d69-8ccaf997f8f7` | B3c | 规格探索（DIFF-080…087） | `claude/rr-b3c-manual-bb5f7b` | Astra | 实现中（切换后续跑） | 2026-11-27 |
+| `rv1-gateway` | `local_f324e3b5-2ae0-4970-8925-4b67043bdeca` | RV-1（C5） | 评审 | `claude/rv-c5-eaca6f` | Astra | 评审中（切换后续跑） | 2026-11-27 |
+| `rv2-shared` | `local_a4f2ff7c-f6ed-4485-bbc7-7d8ebcd6f597` | RV-2（C7） | 评审 | `claude/rv-c7-e731f8` | Astra | 评审中（切换后续跑） | 2026-11-27 |
+| `rv3-storaged` | `local_f655d56b-3106-42ae-9983-fa61dd4f5f0c` | RV-3（D3/D3b） | 评审 | `claude/rv-d3-31c8c5` | Astra | 评审中（切换后续跑） | 2026-11-27 |
 
 ## 4. 并发与资源
 
 | 项 | 当前 | 上限 |
 |---|---|---|
-| 编译 Rust 的子会话 | 0 | 4 |
-| 子会话总数 | 0 | 6 |
-| `/Volumes/STU` 剩余 | 60 GiB（2026-11-27） | 低于 20 GiB 停止派发编译型会话 |
-| 系统盘剩余 | 约 13 GiB（2026-11-27） | `CARGO_TARGET_DIR` 禁止放 `/tmp` |
+| 编译 Rust 的子会话 | 4（C10、RV-1、RV-2、RV-3） | 4 |
+| 子会话总数 | 6 | 6 |
+| `/Volumes/STU` 剩余 | 约 59 GiB（2026-11-27，清理旧 worktree 回收 1.1 GiB 之前） | 低于 20 GiB 停止派发编译型会话 |
+| 系统盘剩余 | 约 4.7 GiB（2026-11-27，`/System/Volumes/Data` 99%） | `CARGO_TARGET_DIR`、Playwright 浏览器、npm 缓存一律放 `/Volumes/STU` |
+| 旧 worktree `/Volumes/STU/Code/mediatree-wt/` | 剩 C3、F3、F4a 三个（有未提交内容，未删）；其余 41 个已删，分支保留 | — |
+| 开发工具 | `cargo-llvm-cov 0.9.2`；Playwright Chromium（`PLAYWRIGHT_BROWSERS_PATH=/Volumes/STU/Code/mediatree-targets/ms-playwright`） | — |

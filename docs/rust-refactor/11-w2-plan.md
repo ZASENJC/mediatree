@@ -1,6 +1,6 @@
 # 11 · W2 执行计划（编排版）
 
-> 状态：**提议，用户批准后生效**
+> 状态：**执行中**（2026-11-27 用户批准 W2-0a；§4 的决策已全部答复，见 ADR-017）
 > 日期：2026-11-27；`rust-refactor` @ `00f6847`
 > 本文是 W2 的执行依据。[07-workstreams.md](07-workstreams.md) 仍是卡的**定义**（内容、依赖、验收）；本文补充：W2 开工前必须先做的整固卡、批次划分、每张卡的可写路径、派发参数、门槛插入点。两者冲突时，以本文为准，并由总协调同步回 07。
 > 派发与评审流程见 [10-orchestration.md](10-orchestration.md)；优化条目见 [12-optimization.md](12-optimization.md)；全局状态见 [lanes/BOARD.md](lanes/BOARD.md)。
@@ -34,7 +34,7 @@
 
 ```
 W2-0a  地基 ①   C10 依赖安全升级（独占写 Cargo.toml / Cargo.lock）
-                 ∥ B3b、B3c 规格   ∥ RV-1…RV-4 补评审（只读）   ∥ 用户决策：23 条 DIFF、OPEN-3、OPEN-4
+                 ∥ B3b、B3c 规格   ∥ RV-1…RV-4 补评审（只读）   ∥ A9c 把 ADR-017 的决定落到 09 与契约（名额空出后）
 W2-0b  地基 ②   C11 sdk 运行骨架 · C12 本地闸门与 xtask 补检 · C13 修复时好时坏的监管测试 · C6a 任务与事件（host 侧）
                  → C7b mt-net 收口（名额空出后）   ∥ RV-5…RV-7 补评审
 W2-0c  样板     E1d catalog 样板整固 · E6b plugin-runner 改走 mt-net · C6b sdk 任务/事件客户端 · C11b 服务改用骨架
@@ -76,9 +76,10 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 | **C7b** | `mt-net` 收口：`new_online()` 移到 `online` feature 之后，默认构建不可见；提供 plugin-runner 需要的同步适配（若 wasmtime 宿主调用必须同步，用“持有 tokio Handle + `block_on`”而不是另起 reqwest 客户端）；回放模式（`MT_NET_OFFLINE=1` 时从 `fixtures/upstream/` 读取） | C10 | `rust/crates/mt-net/**` | 离线模式下任何真实连接都失败（负向测试）；回放命中与 A7 录制一致 | security-reviewer | S |
 | **E1d** | catalog 样板整固：`handler_for` 改为表驱动或穷举 `match`，删掉 `unreachable!`（缺 handler 在编译期或单元测试中暴露）；写路径改用 sdk 的异步客户端，删除阻塞 `UnixStream`；`write.rs` 改名 `storaged_client.rs`，与 `writes.rs` 职责分清；`RecordingTransport` 移到 `#[cfg(test)]` 或 `test-util` feature；收窄 `pub`；`main.rs` 改用 `run_module`；补模块级 kill 测试与热替换测试（用 testkit） | C11、C12 | `rust/modules/catalog/**` | 29 条路由的金标与 harness 结果与整固前逐字节一致；`demo-p1` 37/37；新文件 ≤ 800 行；函数 ≤ 50 行（`check-size` 通过） | rust-reviewer | M |
 | **E6b** | plugin-runner 改走 `mt-net`：删除 `reqwest` 依赖；离线回放生效；12 处 `lock().expect` 改用 `sdk::sync::lock()`；`main.rs` 改用骨架函数 | C7b、C11、C12 | `rust/services/plugin-runner/**` | `MT_NET_OFFLINE=1` 下 bangumi 插件的回放测试全过；`check-io` 对 plugin-runner 通过；E6 原验收 1–7 重跑通过 | rust-reviewer + security-reviewer | M |
+| **A9c** | 把 ADR-017 的决定落到契约：09 中 23 条的状态与 Rust 行为描述（DIFF-018/025/033/035/042 按 ADR-017 改写）；新增 DIFF-090（`/api/scan` 立即返回）；`contracts/diff-rules.yaml` 同步（照原样的 `do-not-waive`，修复的 `waive` + 范围 + 比较方式，暂缓两条按“保持现状”）；`contracts/routes.yaml` 中受影响路由的 `diffs` 字段 | — | `docs/rust-refactor/09-diff-registry.md`（只改 ADR-017 列出的条目，追加 DIFF-090）、`contracts/diff-rules.yaml`、`contracts/routes.yaml`（只改 `diffs` 字段）、本卡卡级文件 | `python3.11 -I tools/golden/validate_diff_rules.py`、`--self-test`、`--coverage` 全部 0 error；`python3.11 tools/golden/validate_routes.py` 输出 OK；contract-harness 对 Python 自比对仍为 PASS | 独立评审（契约负责人视角） | S |
 | **D3c** | storaged 的 `metadata.*` 写命令（`apply_scraped`、`match_episodes`、`mark_pending_review`、`clear_scraped`、`apply_movie`）：按 B3a / B3b 的字段合并规则实现，`Scoped` 租约与 fencing 沿用 D3；把这 5 条的 `implemented` 改为 `true` | B3b、C10 | `rust/services/storaged/**`、`rust/crates/storage-api/src/command.rs`（仅本车道命令的 `implemented` 与载荷类型；形态变化先 CCR） | 每条命令对照 B3 金标的数据库导出零差异；过期 fence 被拒；事务内无网络与外部进程（DIFF-008） | rust-reviewer + database-reviewer | M |
 | **D3d** | storaged 的 `artwork.*` 写命令（`set_cover_local`、`set_folder_cover`、`set_folder_backdrop`） | D3c（同一目录，串行）、B3c | 同 D3c | 对照 B2 / B3 金标；缓存键字段逐字节一致（05 §4） | rust-reviewer + database-reviewer | S |
-| **R1** | 规划文档同步（总协调执行，独立评审）：`rust/Cargo.toml` 与 `rust/modules/*/README.md`、`rust/plugins/*/README.md` 中 12 处错位的卡号；`README.md` 状态行；`03-contracts.md` §2 回写 CCR-005；`00-decisions.md` OPEN-3/4 的截止卡号（E3→E4、E9→E11）；`P1-disposition.md` 的 30/30→37/37 与“E1b 属于 W2”；`P1.md` §0/§6/§8.1 加“已被附录 D 取代”横幅；`C9.md`、`C9b.md` 头部；`E1b.md` §5 阻塞已由 D3b 解除；`blockers.md` #3 改为已解决并登记 P1 遗留项；`06-collaboration.md` §9 模板里的 `rr/spec-…`、`lanes/spec/STATUS.md` | — | 上列文档（共享文件由总协调按 ADR-015 代改） | 逐条对照审计清单（§6.3）；独立评审会话确认 | 一个独立评审会话 | S |
+| **R1** | 规划文档同步（总协调执行，独立评审）：`rust/Cargo.toml` 与 `rust/modules/*/README.md`、`rust/plugins/*/README.md` 中 12 处错位的卡号；`README.md` 状态行；`03-contracts.md` §2 回写 CCR-005；~~`00-decisions.md` OPEN-3/4 的截止卡号~~（已过时：两项已由 ADR-017 定稿）；`P1-disposition.md` 的 30/30→37/37 与“E1b 属于 W2”；`P1.md` §0/§6/§8.1 加“已被附录 D 取代”横幅；`C9.md`、`C9b.md` 头部；`E1b.md` §5 阻塞已由 D3b 解除；`blockers.md` #3 改为已解决并登记 P1 遗留项；`06-collaboration.md` §9 模板里的 `rr/spec-…`、`lanes/spec/STATUS.md` | — | 上列文档（共享文件由总协调按 ADR-015 代改） | 逐条对照审计清单（§6.3）；独立评审会话确认 | 一个独立评审会话 | S |
 
 ### 2.2 补评审卡（只读，产出评审文件；发现问题另开 FX 卡修复）
 
@@ -112,6 +113,7 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 | B3c | `b3c-spec` | — | `specs/metadata-manual.md`、`tools/golden/metadata_manual*.py`、`fixtures/golden/metadata_manual/` | 否 | 与 B3b 共用 `09-diff-registry.md` 时只追加、不改别人的行；DIFF 编号段由总协调预先分配（B3b：DIFF-072…079；B3c：DIFF-080…087） |
 | RV-1…RV-3 | `rv1-gateway`、`rv2-shared`、`rv3-storaged` | — | 各自的 `.review.md` | 是 | 与 C10 同时最多 3 个 |
 | RV-4 | `rv4-plugin` | C10 | `lanes/E/E6.review.md` | 是 | — |
+| A9c | `a9c-diff` | — | 09 指定条目、`contracts/diff-rules.yaml`、`contracts/routes.yaml` 的 `diffs` | 否 | B3b/B3c 也会往 09 追加，A9c 只改 ADR-017 列出的行和 DIFF-090，合并时由总协调处理表末冲突；名额空出后派发 |
 | C11 | `c11-impl` | C10 | `rust/crates/sdk/**` | 是 | 与 C6b 互斥 |
 | C12 | `c12-impl` | C10 | `rust/xtask/**`、`rust/.cargo/config.toml` | 是 | — |
 | C13 | `c13-impl` | C10 | host 的 supervisor / lifecycle / supervision 测试 | 是 | 与 C6a 共享 `services/host`，文件不重叠方可并行；需要改 `runtime_db.rs`、`main.rs` 或 `lib.rs` 时先报告 |
@@ -128,16 +130,16 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 
 | 卡 | 子会话 | 前置 | 可写路径 | 必须先定稿的 DIFF / OPEN | 备注 |
 |---|---|---|---|---|---|
-| E1c | `e1c-impl` | E1d | `rust/modules/catalog/**` | 017、018、024–027、029 | 库设置与密码；OPEN-2 已定（保持现状，DIFF-011） |
-| E2 | `e2-impl` | E1d、C6b | `rust/modules/user-state/**` | 017、018、022、023、024、028 | 发布 `playback.progress_saved` 需要 C6b |
-| E3 | `e3-impl` | C12 | `rust/crates/mt-naming/**`、`rust/crates/mt-localmeta/**` | 033、035、039–044 | 纯函数库，覆盖率 ≥ 90%；禁止 `fancy-regex` |
+| E1c | `e1c-impl` | E1d、A9c | `rust/modules/catalog/**` | 017、018、024–027、029 | 库设置与密码；OPEN-2 已定（保持现状，DIFF-011）；DIFF-018 的跨列组写入先提 CCR（参照 CCR-003） |
+| E2 | `e2-impl` | E1d、C6b、A9c | `rust/modules/user-state/**` | 017、018、022、023、024、028 | 发布 `playback.progress_saved` 需要 C6b |
+| E3 | `e3-impl` | C12、A9c | `rust/crates/mt-naming/**`、`rust/crates/mt-localmeta/**` | 033、035、039–044 | 纯函数库，覆盖率 ≥ 90%；禁止 `fancy-regex`；DIFF-035 的新规则须覆盖 1917 / 2001 / 2049 |
 | E12 | `e12-impl` | E1d | `rust/modules/media-probe/**` | — | ffprobe 经 `mt-proc`，并发上限 4 |
-| E7a | `e7a-impl` | E6b | `rust/plugins/tmdb/**` | 058、059、060 | 电影 + 合集；E7 拆为 a/b/c，**三张串行**，共用一个目录 |
+| E7a | `e7a-impl` | E6b、A9c | `rust/plugins/tmdb/**` | 058、059、060 | 电影 + 合集；E7 拆为 a/b/c，**三张串行**，共用一个目录 |
 | E7b | `e7a-impl`（续用） | E7a | 同上 | 同上 | 剧集、季、集、Logo 优先级 |
 | E7c | `e7a-impl`（续用） | E7b | 同上 | 同上 | 10 种 extras 与 TMDB 透传所需的接口 |
-| E9 | `e9-impl` | E6b | `rust/plugins/javdatabase/**` | 059、070、071 | 请求间隔 ≥ 3 秒 |
+| E9 | `e9-impl` | E6b、A9c | `rust/plugins/javdatabase/**` | 059、070、071 | 请求间隔 ≥ 3 秒 |
 | D3c → D3d | `d3c-impl`（D3d 续用） | B3b、B3c、C10 | `rust/services/storaged/**`、`storage-api` 的本车道命令 | B3b / B3c 新登记的 DIFF | 同一目录，串行；E10a、E11 的前置 |
-| F4b…F4g | `f4b-impl` … | F3（已合并）、RV-7 无 CRITICAL | `frontend/features/<folder\|detail\|favorites\|login\|setup>/**` | — | 每个功能包一张子卡；`frontend/package.json` 根由总协调代改。07 F4 的“Playwright 用户流程测试”取决于 D-7：批准安装则照做；不批准则沿用 F4a 的做法（`frontend/test/e2e/*.mjs` 脚本 + Vitest），在卡级文件写明，F7 引入 Playwright 后统一补齐 |
+| F4b…F4g | `f4b-impl` … | F3（已合并）、RV-7 无 CRITICAL | `frontend/features/<folder\|detail\|favorites\|login\|setup>/**` | — | 每个功能包一张子卡；`frontend/package.json` 根由总协调代改。07 F4 的“Playwright 用户流程测试”照做：Chromium 已装在 `/Volumes/STU/Code/mediatree-targets/ms-playwright`，运行时设 `PLAYWRIGHT_BROWSERS_PATH` 为该目录；`@playwright/test@1.65.1` 由总协调在 F4b 派发前加入 `frontend/package.json`（ADR-015、ADR-016） |
 
 新模块 crate 进入 workspace 的方式：**派发前**由总协调提交一个 `chore(<车道>/<卡>): admit <crate> into the workspace` 提交（成员条目 + 最小 `Cargo.toml` + `lib.rs`/`main.rs` 桩 + `module.json` 桩），实现者从这个提交之后开工（ADR-015）。这沿用了 W1 的 `7f6b387`、`2840a0e`、`720ed53` 做法。
 
@@ -147,13 +149,13 @@ W3     G1…G7（不变，见 07；G2 补 `/api/version` 的 VERSION 位置，G3
 
 | 卡 | 子会话 | 前置 | 可写路径 | 必须先定稿 |
 |---|---|---|---|---|
-| E4 | `e4-impl` | E3、C6b | `rust/modules/scan/**` | OPEN-3 |
+| E4 | `e4-impl` | E3、C6b、A9c | `rust/modules/scan/**` | OPEN-3 已定稿：立即返回（DIFF-090）；响应字段由 E4 提 CCR 定义 |
 | E5 | `e5-impl` | E4 | `rust/modules/watcher/**` | — |
-| E10a 编排 | `e10a-impl` | C6b、B3b、D3c、E7c、E8（已合并）、E9 | `rust/modules/metadata/**` | 058、060 |
+| E10a 编排 | `e10a-impl` | C6b、B3b、D3c、E7c、E8（已合并）、E9、A9c | `rust/modules/metadata/**` | 058、060 |
 | E10b 手动与应用 | 同一会话续用 | E10a、B3c | `rust/modules/metadata/**` | — |
 | E10c 插件管理 | 同一会话续用 | E10b | 同上 | DIFF-014 已批准 |
 | E10d TMDB 透传 | 同一会话续用 | E10c | 同上 | — |
-| E11 | `e11-impl` | B3b、B3c、C6b、D3d | `rust/modules/artwork/**` | OPEN-4 |
+| E11 | `e11-impl` | B3b、B3c、C6b、D3d | `rust/modules/artwork/**` | OPEN-4 已定稿：SSIM ≥ 0.98，缓存键完全一致 |
 | E13 | `e13-impl` | E12 | `rust/modules/playback/**` | — |
 | E14 | `e14-impl` | E12 | `rust/modules/subtitles/**` | — |
 | F5a | `f5-impl` | F4 全部合并 | `frontend/features/settings/**` | 设置面板中**除备份外**的子面板（常规、媒体库、刮削与插件、更新、主题、模块管理） |
@@ -182,6 +184,8 @@ E10 四张子卡共用 `modules/metadata` 一个目录，**只能串行**，由�
 
 总协调在 W2-0a 开始时把下列问题一次性整理成选择题给用户（产品语言 + 推荐 + 对用户的影响）。**W2-1 中依赖它们的卡在定稿前不派发**；不依赖的照常进行。
 
+> **2026-11-27 已全部答复**（ADR-017；说明材料见 [lanes/_orchestrator/DECISIONS-W2-0a.md](lanes/_orchestrator/DECISIONS-W2-0a.md)）：D-1…D-3 全部按推荐（13 条照原样、8 条修复、041 / 070 暂缓）；D-4 改为立即返回（DIFF-090）；D-5 默认值；D-6 授予 A-1…A-4；D-7 两项都已安装；D-8：`/Volumes/STU/Code/mediatree-wt/` 下实际是 44 个旧 worktree（提问时的“46”误把仓库外另两个 worktree `mediatree-codex-win`、`mediatree-mac` 算了进去，它们不属于本重构，未动），已删 41 个干净的，C3、F3、F4a 有未提交内容未删；`/tmp` 下的旧构建产物提问时没有列出，**未处理**。依赖 D-1…D-4 的卡还要等 A9c 合并（09 与契约同步）后才派发。
+
 | 编号 | 问题 | 影响的卡 | 截止 |
 |---|---|---|---|
 | D-1 | DIFF-017、018、022–029（目录与用户状态的 10 条） | E1c、E2 | W2-1 派发前 |
@@ -191,7 +195,7 @@ E10 四张子卡共用 `modules/metadata` 一个目录，**只能串行**，由�
 | D-5 | OPEN-4：封面重新编码的视觉误差阈值（默认 SSIM ≥ 0.98，缓存键完全一致） | E11 | W2-2 派发前 |
 | D-6 | 10 §9 的授权 A-1…A-4 | 全部 | 本计划批准时 |
 | D-7 | 是否安装开发工具：`cargo-llvm-cov`（DoD 要求覆盖率，本机没有）、Playwright 及其浏览器（07 F4 / F7 要求，本机没有）。不批准时的替代做法见 ADR-016 与 §3.2 F4 行 | 全部；F4、F7 | W2-0a |
-| D-8 | 磁盘：清理已合并卡的 46 个旧 worktree（`/Volumes/STU/Code/mediatree-wt/*`，约 1.2 GiB 源码）与 `/tmp` 下的旧构建产物 | 全部 | W2-0a |
+| D-8 | 磁盘：清理已合并卡的 44 个旧 worktree（`/Volumes/STU/Code/mediatree-wt/*`，约 1.2 GiB 源码）与 `/tmp` 下的旧构建产物 | 全部 | W2-0a |
 
 待批准 DIFF 的默认处理不变：**定稿前一律按 Python 原行为实现**（ADR-002、06 §2）。
 
