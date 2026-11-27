@@ -175,8 +175,8 @@ host 启动每个进程时设置如下环境变量：
 | `catalog.library_settings.save` / `library_passwords.set` / `categories.*` / `tags.add` / `tags.remove` / `folder_specials.set` / `folder.set_watched` / `folder.edit` / `folder.delete` / `movie.edit` / `movie.delete` / `review.approve` / `review.clear` / `setup.save` | catalog | `database.py` 和 `scanner.py` 中对应的函数 | `folder.delete` 需要 |
 | `user_state.save_progress` | user-state | `database.save_progress`（含已看阈值 0.9 和续播最短 60 秒等规则） | 否 |
 | `user_state.save_progress_with_watched {movie_id, position, duration, stopped}` | user-state | `database.save_progress:1316-1370`；**单事务内双写 `user_data` + `tags('watched')`**，见 CCR-003 | 否 |
-| `admin.snapshot {dest}` | backup | 新增：使用 SQLite 在线备份 API，返回一致性快照文件 | 全局维护租约 |
-| `admin.restore {src}` | backup | 新增：暂停写入 → `integrity_check` 和表结构校验 → 原子替换 → 清理 `-wal` / `-shm` → 恢复写入（DIFF-007） | 全局维护租约 |
+| `admin.snapshot {dest}` | backup | 用 SQLite 在线备份生成一致性快照，写入 `data/backups/` 内的指定文件。目标约束见 [CCR-007](ccr/CCR-007-restore-orphans-snapshot-destination.md)。 | 全局维护租约 |
+| `admin.restore {src}` | backup | 暂停写入，校验候选副本，通过后原子切换、处理 WAL/SHM 并恢复写入。成功结果增加 `orphan_count`，保留孤立行。旧备份仍按原读取规则定位（DIFF-007/092、CCR-007）。 | 全局维护租约 |
 | `admin.migrate` | host | `db/migrations.py:init_schema`（相同的幂等 ALTER 语句与容错规则） | 启动时执行 |
 
 收藏和已看状态的存放位置已由 B6 查清（[specs/catalog-queries.md](specs/catalog-queries.md) §0-Q1）：

@@ -81,7 +81,7 @@
 | W2-0b | FX-2 mt-fs | `fx2-mtfs` | 待开始（已批准） | C10 | H1–H4 |
 | W2-0b | FX-3 mt-proc | `fx3-mtproc` | 待开始（已批准） | C10 | H6、H7 |
 | W2-0b | FX-4 mt-ipc | `fx4-mtipc` | 已开工 | — | H8 客户端部分、H9、H10 |
-| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | FX-5a 正在准备 L 卡计划 | 5b 另需 FX-4 | 含 CRITICAL D01–D04；D08 按 DIFF-092 |
+| W2-0b | FX-5a → 5b storaged | `fx5-storaged` | `aa6f29e` 计划获批，已发 RED 指令 | 5b 另需 FX-4 | [CCR-007](../ccr/CCR-007-restore-orphans-snapshot-destination.md) 确定孤立行计数与快照写目录，等待实现和复验 |
 | W2-0b | C14 内部通道可信身份 | `c14-impl` | 待开始 | FX-4、FX-5b、C11、C13、C6a、CCR | D05、D06 host 部分、D13、H8 host 部分 |
 | W2-0b | C15 host 受信配置写入接口（新） | `c15-impl` | 待开始 | C14、CCR | 供 FX-1d（R1-02）与 FX-6（B01） |
 | W2-0b | RV-5 / RV-6 / RV-7 | `rv5-host` `rv6-catalog` `rv7-frontend` | RV-5 已就绪，RV-6/7 待派发 | 并发名额 | RV-5 在首批修复中排队 |
