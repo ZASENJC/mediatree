@@ -61,15 +61,15 @@
 
 | 批次 | 卡 | 子会话 | 状态 | 前置（未满足的） | 备注 |
 |---|---|---|---|---|---|
-| W2-0a | C10 依赖安全升级 | `c10-impl` | 待评审 | 总协调派发评审（需用户发一条消息后才能派发） | P1 2.3 经总协调裁定不归因于升级（LOG 2026-11-27）；最后全场景 37/37 |
-| W2-0a | B3b 字段合并 spec | `b3b-spec` | 待评审 | 测量窗口结束 | `a886ee3`；新登记 DIFF-072…079 待用户定稿 |
-| W2-0a | B3c 手动刮削 spec | `b3c-spec` | 待评审 | 测量窗口结束 | `96b681b`；新登记 DIFF-080…087 待用户定稿 |
+| W2-0a | C10 依赖安全升级 | `c10-impl` | 评审中（`c10-rev`） | — | P1 2.3 经总协调裁定不归因于升级（LOG 2026-11-27）；最后全场景 37/37 |
+| W2-0a | B3b 字段合并 spec | `b3b-spec` | 评审中（`b3b-rev`）；作者同时补登记 R-072…079 | — | `a886ee3`；新登记 DIFF-072…079 待用户定稿 |
+| W2-0a | B3c 手动刮削 spec | `b3c-spec` | 评审中（`b3c-rev`）；作者同时补登记 R-080…087 | — | `96b681b`；新登记 DIFF-080…087 待用户定稿 |
 | W2-0a | RV-1 gateway | `rv1-gateway` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 1 · HIGH 10 → FX-1a/b/c |
 | W2-0a | RV-2 共享库 | `rv2-shared` | 已合并（评审文件 `ab990ae`） | — | 需修改：HIGH 10 → FX-2/3/4、C7b、C14 |
 | W2-0a | RV-3 storaged | `rv3-storaged` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 4 · HIGH 14 → FX-5a/b、FX-6、C14 |
 | W2-0a | RV-4 plugin-runner | `rv4-plugin` | 待开始 | C10 | |
 | W2-0a | 用户决策 D-1…D-8 | — | 已完成（2026-11-27） | — | ADR-017；`_orchestrator/DECISIONS-W2-0a.md` |
-| W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 待开始 | 并发名额 | E1c、E2、E3、E4、E7a、E9、E10a 等它合并 |
+| W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 实现中 | — | E1c、E2、E3、E4、E7a、E9、E10a 等它合并 |
 | W2-0a | R1 文档同步 | 总协调 | 待开始 | 计划批准 | `Cargo.toml` 注释部分排在 C10 之后 |
 | W2-0b | C11 sdk 运行骨架 | `c11-impl` | 待开始 | C10 | |
 | W2-0b | C12 本地闸门与 xtask 补检 | `c12-impl` | 待开始 | C10 | |
@@ -101,18 +101,22 @@
 | 子会话 | 会话 id | 卡 | 角色 | 分支 | 模型 | 本轮状态 | 最近更新 |
 |---|---|---|---|---|---|---|---|
 | `c10-impl` | `local_efed9ae8-6e11-40b5-9899-aa6ed5b0174b` | C10 | 实现 | `claude/rr-c10-deps-492049` | Astra（用户手动切换后续跑） | 完成 `cc12d62`，待评审（验收 21/21，P1 一项经裁定） | 2026-11-28 |
-| `b3b-spec` | `local_ff5e0826-860f-4daf-8e3f-17c4cadda5a5` | B3b | 规格探索（DIFF-072…079） | `claude/rr-b3b-merge-8e7696` | Astra | 完成 `a886ee3`，待评审 | 2026-11-27 |
-| `b3c-spec` | `local_20a9d09c-93fa-4e19-8d69-8ccaf997f8f7` | B3c | 规格探索（DIFF-080…087） | `claude/rr-b3c-manual-bb5f7b` | Astra | 完成 `96b681b`，待评审 | 2026-11-27 |
+| `b3b-spec` | `local_ff5e0826-860f-4daf-8e3f-17c4cadda5a5` | B3b | 规格探索（DIFF-072…079） | `claude/rr-b3b-merge-8e7696` | Astra | 补登记待批准规则 R-072…079 | 2026-11-28 |
+| `b3c-spec` | `local_20a9d09c-93fa-4e19-8d69-8ccaf997f8f7` | B3c | 规格探索（DIFF-080…087） | `claude/rr-b3c-manual-bb5f7b` | Astra | 补登记待批准规则 R-080…087 | 2026-11-28 |
 | `rv1-gateway` | `local_f324e3b5-2ae0-4970-8925-4b67043bdeca` | RV-1（C5） | 评审 | `claude/rv-c5-eaca6f` | Astra | 完成，评审文件已入库 | 2026-11-27 |
 | `rv2-shared` | `local_a4f2ff7c-f6ed-4485-bbc7-7d8ebcd6f597` | RV-2（C7） | 评审 | `claude/rv-c7-e731f8` | Astra | 完成，评审文件已入库，构建缓存已删 | 2026-11-27 |
 | `rv3-storaged` | `local_f655d56b-3106-42ae-9983-fa61dd4f5f0c` | RV-3（D3/D3b） | 评审 | `claude/rv-d3-31c8c5` | Astra | 完成，评审文件已入库，构建缓存已删 | 2026-11-27 |
+| `c10-rev` | `local_3eca5259-d87c-4694-8144-12b3d8fe3756` | C10 | 评审 | `claude/rv-c10-b5ae75` | Astra | 评审中 | 2026-11-28 |
+| `b3b-rev` | `local_e3529cce-5ab3-4e9f-8d18-83181d179b41` | B3b | 评审 | 从 `claude/rr-b3b-merge-8e7696` 切出 | Astra | 评审中 | 2026-11-28 |
+| `b3c-rev` | `local_09b7ca87-1039-4f42-805a-f27d5855fc50` | B3c | 评审 | 从 `claude/rr-b3c-manual-bb5f7b` 切出 | Astra | 评审中 | 2026-11-28 |
+| `a9c-diff` | `local_b4d84943-1c21-40ba-b27c-42c909fc3fd8` | A9c | 实现 | `claude/rr-a9c-diff-b872f5` | Astra | 实现中 | 2026-11-28 |
 
 ## 4. 并发与资源
 
 | 项 | 当前 | 上限 |
 |---|---|---|
-| 编译 Rust 的子会话 | 0（独占测量窗口已于 2026-11-27 结束） | 4 |
-| 子会话总数 | 在跑 1；空闲 5（B3b、B3c、RV-1/2/3） | 6 |
+| 编译 Rust 的子会话 | 2（`c10-rev`、`a9c-diff`） | 4 |
+| 子会话总数 | 在跑 6（`c10-rev`、`b3b-rev`、`b3c-rev`、`a9c-diff`、`b3b-spec`、`b3c-spec`）；空闲 4（`c10-impl`、RV-1/2/3） | 6 |
 | `/Volumes/STU` 剩余 | 34 GiB（2026-11-27，删 RV-2/RV-3 构建缓存后；C10 的 worktree 占 13 GiB，合并后回收）。C10 后每个 debug 构建约 4.2 GiB | 低于 20 GiB 停止派发编译型会话 |
 | 系统盘剩余 | 约 4.7 GiB（2026-11-27，`/System/Volumes/Data` 99%） | `CARGO_TARGET_DIR`、Playwright 浏览器、npm 缓存一律放 `/Volumes/STU` |
 | 旧 worktree `/Volumes/STU/Code/mediatree-wt/` | 剩 C3、F3、F4a 三个（有未提交内容，未删）；其余 41 个已删，分支保留 | — |
