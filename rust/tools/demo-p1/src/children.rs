@@ -56,7 +56,7 @@ impl Role {
             "storaged" => Ok(Self::Storaged),
             "catalog" => Ok(Self::Catalog),
             "playback" => Ok(Self::Playback),
-                    other => Err(format!(
+            other => Err(format!(
                 "unknown role {other:?}; expected gateway | storaged | catalog | playback"
             )),
         }
@@ -315,11 +315,9 @@ async fn serve_storaged(args: ShellArgs) -> Result<(), String> {
         .ok_or_else(|| "--socket is required for storaged".to_string())?;
     std::fs::create_dir_all(&args.data_dir)
         .map_err(|error| format!("cannot create {}: {error}", args.data_dir.display()))?;
-    let writer = storaged::Writer::open(
-        args.data_dir.join(storaged::DATABASE_FILE),
-        &args.data_dir,
-    )
-    .map_err(|error| format!("cannot open the writer: {error}"))?;
+    let writer =
+        storaged::Writer::open(args.data_dir.join(storaged::DATABASE_FILE), &args.data_dir)
+            .map_err(|error| format!("cannot open the writer: {error}"))?;
     let service = Arc::new(storaged::Service::new(
         writer,
         storaged::service::ServiceConfig::default(),
@@ -568,7 +566,9 @@ pub mod playback {
         body_response(
             StatusCode::INTERNAL_SERVER_ERROR,
             "application/json",
-            serde_json::json!({ "detail": detail }).to_string().into_bytes(),
+            serde_json::json!({ "detail": detail })
+                .to_string()
+                .into_bytes(),
         )
     }
 
@@ -667,7 +667,11 @@ pub mod playback {
         }
         let slice = bytes[first as usize..=last as usize].to_vec();
         let length = slice.len();
-        let mut response = body_response(StatusCode::PARTIAL_CONTENT, "application/octet-stream", slice);
+        let mut response = body_response(
+            StatusCode::PARTIAL_CONTENT,
+            "application/octet-stream",
+            slice,
+        );
         if let Ok(value) =
             axum::http::HeaderValue::from_str(&format!("bytes {first}-{last}/{total}"))
         {

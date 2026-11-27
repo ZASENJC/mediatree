@@ -350,7 +350,8 @@ pub fn install_bangumi(data_dir: &Path, repo: &Path) -> Result<(PathBuf, PathBuf
     let wasm = crate::artifacts::bangumi_wasm(repo).ok_or_else(|| {
         "找不到 plugin_bangumi.wasm（先跑 `cd rust/plugins/bangumi && \
                  cargo build --target wasm32-wasip2 --release`；demo-p1 也会看 \
-                 CARGO_TARGET_DIR）".to_string()
+                 CARGO_TARGET_DIR）"
+            .to_string()
     })?;
     let target = data_dir.join("plugins/bangumi");
     util::ensure_dir(&target)

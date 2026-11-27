@@ -148,8 +148,7 @@ async fn first_kill(
     // product that is the host; here the demo asks the supervisor, which is the same
     // information the host's probe loop would produce, and publishes it — see this
     // module's header.
-    let state_known =
-        util::wait_for(Duration::from_millis(250), || !world::is_alive(pid)).await;
+    let state_known = util::wait_for(Duration::from_millis(250), || !world::is_alive(pid)).await;
     if state_known {
         world
             .gateway

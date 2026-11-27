@@ -51,7 +51,6 @@ impl Target {
     pub fn unix(path: impl Into<std::path::PathBuf>) -> Self {
         Self::Unix(path.into())
     }
-
 }
 
 /// One request.
@@ -89,10 +88,7 @@ impl Request {
         Self {
             method: "POST".to_string(),
             target: target.into(),
-            headers: vec![(
-                "Content-Type".to_string(),
-                "application/json".to_string(),
-            )],
+            headers: vec![("Content-Type".to_string(), "application/json".to_string())],
             body: body.into_bytes(),
             timeout: Duration::from_secs(30),
         }
@@ -253,9 +249,9 @@ pub async fn send(target: &Target, request: &Request) -> Result<Response, HttpEr
                 exchange(stream, request).await
             }
             Target::Unix(path) => {
-                let stream = UnixStream::connect(path).await.map_err(|error| {
-                    HttpError::Connect(format!("{}: {error}", path.display()))
-                })?;
+                let stream = UnixStream::connect(path)
+                    .await
+                    .map_err(|error| HttpError::Connect(format!("{}: {error}", path.display())))?;
                 exchange(stream, request).await
             }
         }
@@ -371,10 +367,7 @@ pub fn parse(buffer: &[u8]) -> Result<Response, HttpError> {
         let Some((name, value)) = line.split_once(':') else {
             return Err(HttpError::Protocol(format!("bad header {line:?}")));
         };
-        headers.push((
-            name.trim().to_ascii_lowercase(),
-            value.trim().to_string(),
-        ));
+        headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
     }
     let body_start = header_end + 4;
     let rest = &buffer[body_start..];

@@ -73,17 +73,61 @@ members = [
 # stamped by the release build (G3), not carried in the workspace.
 version = "0.0.0"
 edition = "2021"
+rust-version = "1.97"
 license = "MIT"
 publish = false
 
 [workspace.dependencies]
-# Added per card, with the exact feature set from ADR-004 (tokio, axum, tower,
-# tower-http, hyper, rusqlite bundled+hooks+backup, reqwest+rustls, wasmtime,
-# tracing, serde/serde_json, schemars, utoipa; `regex`, never fancy-regex).
-# No dependency is declared here yet: the crate that consumes one declares it,
-# and a shared crate only re-exports what its owner lane agreed to.
-serde_json = "1"
+# Versions and shared features live here. Members add the features their own APIs need.
+arc-swap = "1"
+axum = "0.8"
+base64 = "0.22"
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+contracts = { version = "0.0.0", path = "crates/contracts" }
+flate2 = "1"
+futures-util = { version = "0.3", default-features = false }
+getrandom = "0.3"
+hmac = "0.12"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+libc = "0.2"
+mt-auth = { version = "0.0.0", path = "crates/mt-auth" }
+mt-fs = { version = "0.0.0", path = "crates/mt-fs" }
+mt-ipc = { version = "0.0.0", path = "crates/mt-ipc" }
+mt-proc = { version = "0.0.0", path = "crates/mt-proc" }
+mt-store = { version = "0.0.0", path = "crates/mt-store" }
 regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "charset", "rustls-tls"] }
+ring = "0.17"
+rusqlite = { version = "0.41.1", features = ["backup", "bundled", "hooks"] }
+rustix = { version = "1.1.6", features = ["process"] }
+sdk = { version = "0.0.0", path = "crates/sdk" }
+serde = { version = "1", features = ["derive"] }
+# Python dicts preserve insertion order, including nested objects written to SQLite.
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+storage-api = { version = "0.0.0", path = "crates/storage-api" }
+subtle = "2"
+tar = "0.4"
+tempfile = "3"
+tokio = "1.54.1"
+tower = { version = "0.5", features = ["util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+wasmtime = "50.0.3"
+wasmtime-wasi = "50.0.3"
+
+[workspace.lints.rust]
+# mt-proc permits two documented process-group calls. Other libraries forbid unsafe at the crate root.
+unsafe_code = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
 
 # Machine-readable project metadata. `cargo xtask` reads this through
 # `cargo metadata`, so keep the shape stable (scripts and CI parse it).

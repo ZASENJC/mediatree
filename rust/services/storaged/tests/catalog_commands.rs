@@ -86,11 +86,7 @@ fn dump_rows(service: &Service, sql: &str, params: &[&dyn rusqlite::ToSql]) -> V
         .writer()
         .inspect(|conn: &Connection| {
             let mut statement = conn.prepare(sql).map_err(storaged::StoragedError::sqlite)?;
-            let columns: Vec<String> = statement
-                .column_names()
-                .into_iter()
-                .map(str::to_owned)
-                .collect();
+            let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
             let rows = statement
                 .query_map(params, |row| {
                     let mut cells = Vec::with_capacity(columns.len());

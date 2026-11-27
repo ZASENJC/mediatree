@@ -23,7 +23,6 @@
 //! idle number is shown next to it precisely so a reader can see how misleading it
 //! would have been.
 
-
 /// One latency sample set.
 #[derive(Debug, Clone, Default)]
 pub struct Samples {

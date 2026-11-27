@@ -32,7 +32,7 @@
 mod bindings;
 
 use bindings::exports::mediatree::scraper::scraper::{
-    ApplyFields, Candidate, Episode, Guest, Resolved, ResolveInput, ScrapeError, ScrapeContext,
+    ApplyFields, Candidate, Episode, Guest, ResolveInput, Resolved, ScrapeContext, ScrapeError,
 };
 use bindings::mediatree::scraper::host;
 use bindings::mediatree::scraper::types::ResolveMode;
@@ -47,7 +47,10 @@ impl Guest for Component {
         media_type: Option<String>,
         limit: u32,
     ) -> Result<Vec<Candidate>, ScrapeError> {
-        host::log(2, &format!("hello-scraper: search({query:?}) limit={limit}"));
+        host::log(
+            2,
+            &format!("hello-scraper: search({query:?}) limit={limit}"),
+        );
 
         if let Some(rest) = query.strip_prefix("err:") {
             return Err(generate_error(rest));
@@ -172,11 +175,11 @@ impl Guest for Component {
         }))
     }
 
-    fn resolve(
-        _ctx: ScrapeContext,
-        input: ResolveInput,
-    ) -> Result<Option<Resolved>, ScrapeError> {
-        host::log(1, &format!("hello-scraper: resolve({:?})", input.search_name));
+    fn resolve(_ctx: ScrapeContext, input: ResolveInput) -> Result<Option<Resolved>, ScrapeError> {
+        host::log(
+            1,
+            &format!("hello-scraper: resolve({:?})", input.search_name),
+        );
         if input.search_name == "none" {
             return Ok(None);
         }
@@ -202,7 +205,10 @@ impl Guest for Component {
         source_id: String,
         season: i32,
     ) -> Result<Vec<Episode>, ScrapeError> {
-        host::log(2, &format!("hello-scraper: episodes({source_id:?}, {season})"));
+        host::log(
+            2,
+            &format!("hello-scraper: episodes({source_id:?}, {season})"),
+        );
         if let Some(rest) = source_id.strip_prefix("err:") {
             return Err(generate_error(rest));
         }
@@ -222,18 +228,12 @@ impl Guest for Component {
             .collect())
     }
 
-    fn extras(
-        _ctx: ScrapeContext,
-        kind: String,
-        args_json: String,
-    ) -> Result<String, ScrapeError> {
+    fn extras(_ctx: ScrapeContext, kind: String, args_json: String) -> Result<String, ScrapeError> {
         host::log(2, &format!("hello-scraper: extras({kind:?}, {args_json})"));
         if let Some(rest) = kind.strip_prefix("err:") {
             return Err(generate_error(rest));
         }
-        Ok(format!(
-            "{{\"kind\": \"{kind}\", \"args\": {args_json}}}"
-        ))
+        Ok(format!("{{\"kind\": \"{kind}\", \"args\": {args_json}}}"))
     }
 }
 
@@ -397,7 +397,10 @@ fn config_get_once(key: &str) -> ScrapeError {
 /// stored TTL is clamped by the manifest ceiling.
 fn cache_put_ttl(key: &str, ttl: &str) -> ScrapeError {
     host::cache_put(key, "\"payload\"", ttl.parse().unwrap_or(0));
-    ScrapeError::Upstream(format!("ttl: key={key} ttl={ttl} readback={:?}", host::cache_get(key)))
+    ScrapeError::Upstream(format!(
+        "ttl: key={key} ttl={ttl} readback={:?}",
+        host::cache_get(key)
+    ))
 }
 
 /// Allocate `block_mib` blocks until the store refuses to grow linear memory, and

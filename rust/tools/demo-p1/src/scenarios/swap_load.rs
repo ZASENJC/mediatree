@@ -153,10 +153,34 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         let swaps = world.hot_swaps().unwrap_or_default();
         let modules = world.modules_json().await.unwrap_or_default();
         let _ = world.shutdown().await;
-        Ok::<_, String>((baseline, baseline_p99, baseline_p50, loaded, loaded_p99, loaded_p50, delivered, strict, history, swaps, modules))
+        Ok::<_, String>((
+            baseline,
+            baseline_p99,
+            baseline_p50,
+            loaded,
+            loaded_p99,
+            loaded_p50,
+            delivered,
+            strict,
+            history,
+            swaps,
+            modules,
+        ))
     });
 
-    let (baseline, baseline_p99, baseline_p50, loaded, loaded_p99, loaded_p50, delivered, strict, history, swaps, modules) = match outcome {
+    let (
+        baseline,
+        baseline_p99,
+        baseline_p50,
+        loaded,
+        loaded_p99,
+        loaded_p50,
+        delivered,
+        strict,
+        history,
+        swaps,
+        modules,
+    ) = match outcome {
         Ok(value) => value,
         Err(error) => {
             scenario.record(Assertion {

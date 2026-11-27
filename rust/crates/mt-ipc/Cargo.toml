@@ -1,10 +1,10 @@
 [package]
 name = "mt-ipc"
-version = "0.0.0"
-edition = "2021"
-rust-version = "1.82"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
 description = "MediaTree internal IPC: UDS client/server, X-MT-* headers, internal token, NDJSON streams"
 
 # C7's shared library for 03-contracts.md section 3. The server is hand-written
@@ -16,7 +16,7 @@ description = "MediaTree internal IPC: UDS client/server, X-MT-* headers, intern
 # Constant-time comparison for `X-MT-Internal-Token`. A normal `==` on a 64-char hex
 # string leaks the length of the matching prefix through timing; it is a cheap fix and
 # the token is the only thing standing between a compromised process and the module.
-subtle = "2"
+subtle.workspace = true
 
-[lints.rust]
-unsafe_code = "forbid"
+[lints]
+workspace = true

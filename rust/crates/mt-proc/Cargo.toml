@@ -1,10 +1,10 @@
 [package]
 name = "mt-proc"
-version = "0.0.0"
-edition = "2021"
-rust-version = "1.82"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
 description = "MediaTree external process supervision: process groups, timeouts, kill_on_drop, concurrency caps"
 
 # C7's shared library for 06-collaboration.md red line 5 ("外部进程必须通过 mt-proc 启动").
@@ -17,10 +17,10 @@ description = "MediaTree external process supervision: process groups, timeouts,
 # 06 section 3 red line 6 allows `unsafe` inside `mt-*` shared libraries with a
 # written argument; the two call sites carry theirs in `src/lib.rs`.
 [dependencies]
-libc = "0.2"
+libc.workspace = true
 
 [dev-dependencies]
-tempfile = "3"
+tempfile.workspace = true
 
-[lints.rust]
-unsafe_code = "deny"
+[lints]
+workspace = true

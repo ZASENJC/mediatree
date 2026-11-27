@@ -192,7 +192,11 @@ impl Admin {
         self.writer.inspect(|source| {
             let pages_before = page_count(source)?;
             source
-                .backup(rusqlite::MAIN_DB, scratch, None)
+                .backup(
+                    rusqlite::MAIN_DB,
+                    scratch,
+                    None::<fn(rusqlite::backup::Progress)>,
+                )
                 .map_err(sqlite_error)?;
             let _ = pages_before;
             // Verify on a fresh connection: the destination opened by `backup` is

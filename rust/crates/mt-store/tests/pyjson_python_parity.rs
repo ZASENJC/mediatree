@@ -47,6 +47,15 @@ fn string_of(value: &Value) -> String {
 }
 
 #[test]
+fn serde_round_trip_preserves_python_object_order() {
+    let python = r#"{"z": 2, "a": {"y": 0, "b": 1}}"#;
+    let parsed: serde_json::Value = serde_json::from_str(python).expect("valid Python JSON");
+    let wire = serde_json::to_string(&parsed).expect("serializable value");
+    let value = parse_json(&wire).expect("valid wire JSON");
+    assert_eq!(py_json_dumps(&value), python);
+}
+
+#[test]
 fn every_vector_matches_cpython_byte_for_byte() {
     let path = vectors_path();
     let text = std::fs::read_to_string(&path)

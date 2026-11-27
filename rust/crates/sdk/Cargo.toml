@@ -2,6 +2,7 @@
 name = "sdk"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 description = "MediaTree module SDK: Module trait, in-process and UDS runners, internal token, /internal/* endpoints"
@@ -25,26 +26,23 @@ description = "MediaTree module SDK: Module trait, in-process and UDS runners, i
 #   * `tracing-subscriber` pulls `json` for MT_LOG_FORMAT=json (03 section 3.1)
 #     and `env-filter` so `RUST_LOG` keeps working next to it.
 [dependencies]
-contracts = { version = "0.0.0", path = "../contracts" }
+contracts.workspace = true
 # `preserve_order` must match the contract crate: /internal/state and the config
 # snapshot round-trip JSON a module received, and reordering keys there would
 # silently break the byte-level promises of 03 section 1.2.
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
-axum = "0.8"
-hyper = { version = "1", features = ["http1", "client"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
-http-body-util = "0.1"
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "time", "sync", "signal", "io-util", "macros"] }
-tower = { version = "0.5", features = ["util", "make", "timeout"] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["json", "env-filter", "fmt"] }
+serde.workspace = true
+serde_json.workspace = true
+axum.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tower = { workspace = true, features = ["make", "timeout"] }
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["fmt", "json"] }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["full"] }
+tokio = { workspace = true, features = ["full"] }
 
-[lints.rust]
-# Red line 6 (06-collaboration.md): the crate root forbids unsafe code. The
-# attribute is also written literally in `src/lib.rs` because `check-owners` reads
-# the crate root text.
-unsafe_code = "forbid"
+[lints]
+workspace = true

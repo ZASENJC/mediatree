@@ -1,9 +1,10 @@
 [package]
 name = "storaged"
-version = "0.0.0"
-edition = "2021"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
 description = "MediaTree storaged: the only writer of data/browser.db"
 
 # D3 owns this crate. See docs/rust-refactor/lanes/D/D3.md for the design notes.
@@ -19,33 +20,36 @@ name = "mt-storaged"
 path = "src/main.rs"
 
 [dependencies]
-tokio = { version = "1", features = ["full"] }
-axum = "0.8"
-rusqlite = { version = "0.38", features = ["bundled", "backup", "hooks"] }
-tar = "0.4"
-flate2 = "1"
-serde = { version = "1", features = ["derive"] }
+tokio = { workspace = true, features = ["full"] }
+axum.workspace = true
+rusqlite.workspace = true
+tar.workspace = true
+flate2.workspace = true
+serde.workspace = true
 # `preserve_order` is mandatory, not cosmetic: 03-contracts.md §1.2 makes JSON key
 # order part of the contract ("字段顺序（前端测试可能依赖）"), and `CmdResponse.result`
 # carries `save_progress`'s dict verbatim. serde_json's default `Map` is a BTreeMap,
 # which would sort `ok, played, position, duration, progress_percent` into
 # `duration, ok, played, position, progress_percent` — a difference the contract
 # harness would flag on every progress save.
-serde_json = { version = "1", features = ["preserve_order"] }
-mt-store = { version = "0.0.0", path = "../../crates/mt-store" }
+serde_json.workspace = true
+mt-store.workspace = true
 # `catalog.library_passwords.set` and `catalog.setup.save` store a password, and
 # `05-data-compat.md` §2 fixes the format as `pbkdf2:<salt16B hex>:<key32B hex>`
 # (sha256, 100 000 iterations). `mt-auth` is C7's transcription of it, so storaged
 # reuses it rather than re-deriving the format — a second implementation is exactly
 # how the salt length or the iteration count drifts.
-mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }
-storage-api = { version = "0.0.0", path = "../../crates/storage-api" }
+mt-auth.workspace = true
+storage-api.workspace = true
 
 # The acceptance tests build real migrated databases as restore sources and drive
 # the real router over a real socket, so they need the same stack the service uses.
 # No test-only mocking crate: the whole point of these tests is that they run
 # against real files and real sockets.
 [dev-dependencies]
-mt-store = { version = "0.0.0", path = "../../crates/mt-store" }
-rusqlite = { version = "0.38", features = ["bundled", "backup", "hooks"] }
-tokio = { version = "1", features = ["full"] }
+mt-store.workspace = true
+rusqlite.workspace = true
+tokio = { workspace = true, features = ["full"] }
+
+[lints]
+workspace = true

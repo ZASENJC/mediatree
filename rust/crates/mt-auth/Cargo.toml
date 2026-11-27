@@ -1,10 +1,10 @@
 [package]
 name = "mt-auth"
-version = "0.0.0"
-edition = "2021"
-rust-version = "1.82"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
 description = "MediaTree auth primitives: token signing, PBKDF2 storage, download tokens"
 
 # C7's shared library for 05-data-compat.md section 2. Everything here is a pure
@@ -20,17 +20,17 @@ description = "MediaTree auth primitives: token signing, PBKDF2 storage, downloa
 # hmac + sha2 + subtle are the standard RustCrypto combination for HMAC-SHA256 and
 # constant-time comparison. `subtle` is separate because `hmac` does not expose its
 # comparison primitive for arbitrary byte slices.
-hmac = "0.12"
-sha2 = "0.10"
-subtle = "2"
+hmac.workspace = true
+sha2.workspace = true
+subtle.workspace = true
 # OS entropy for salts: the same source `os.urandom` / `secrets` use.
-getrandom = "0.3"
+getrandom.workspace = true
 
 [dev-dependencies]
 # `serde_json` replays fixtures/golden/auth_gateway/*.json directly instead of
 # copying the vectors into Rust source, so a regenerated golden makes the test fail
 # loudly rather than silently keep testing stale values.
-serde_json = "1"
+serde_json.workspace = true
 
-[lints.rust]
-unsafe_code = "forbid"
+[lints]
+workspace = true

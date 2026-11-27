@@ -1,10 +1,10 @@
 [package]
 name = "mt-net"
-version = "0.0.0"
-edition = "2021"
-rust-version = "1.82"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
 description = "MediaTree outbound HTTP: host allowlist, manual redirects, response size cap, offline mode"
 
 # C7's shared library for 06-collaboration.md red line 5 ("出网请求必须通过 mt-net")
@@ -22,18 +22,13 @@ description = "MediaTree outbound HTTP: host allowlist, manual redirects, respon
 #   ffmpeg synchronously there), and mixing a second runtime is worse than one
 #   extra thread per client.
 [dependencies]
-reqwest = { version = "0.12", default-features = false, features = [
-  "blocking",
-  "rustls-tls",
-  "http2",
-  "charset",
-] }
+reqwest = { workspace = true, features = ["http2"] }
 
 [dev-dependencies]
 # The offline acceptance test binds a real `TcpListener` on loopback and asserts it
 # receives zero connections, which is the only way to prove red line 13's promise
 # rather than restate it.
-serde_json = "1"
+serde_json.workspace = true
 
-[lints.rust]
-unsafe_code = "forbid"
+[lints]
+workspace = true

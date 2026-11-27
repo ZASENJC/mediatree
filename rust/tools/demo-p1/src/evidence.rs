@@ -110,7 +110,6 @@ impl Verdict {
             Self::NotImplemented => "not_implemented",
         }
     }
-
 }
 
 /// One assertion inside a scenario.
@@ -156,7 +155,11 @@ impl Scenario {
     /// if any was unimplemented, otherwise `Pass`.
     #[must_use]
     pub fn verdict(&self) -> Verdict {
-        if self.assertions.iter().any(|item| item.verdict == Verdict::Fail) {
+        if self
+            .assertions
+            .iter()
+            .any(|item| item.verdict == Verdict::Fail)
+        {
             return Verdict::Fail;
         }
         if self
@@ -333,7 +336,8 @@ impl Run {
         requested: Vec<u32>,
     ) -> Result<Self, String> {
         let work = out.join("work");
-        util::ensure_dir(&out).map_err(|error| format!("cannot create {}: {error}", out.display()))?;
+        util::ensure_dir(&out)
+            .map_err(|error| format!("cannot create {}: {error}", out.display()))?;
         util::ensure_dir(&work)
             .map_err(|error| format!("cannot create {}: {error}", work.display()))?;
         let mut run = Self {
@@ -401,7 +405,11 @@ impl Run {
     ///
     /// Propagates an I/O failure: an evidence file that could not be written must
     /// not be quoted.
-    pub fn write_evidence(&self, name: &str, contents: impl AsRef<[u8]>) -> Result<PathBuf, String> {
+    pub fn write_evidence(
+        &self,
+        name: &str,
+        contents: impl AsRef<[u8]>,
+    ) -> Result<PathBuf, String> {
         let path = self.out_path(name);
         util::write_file(&path, contents)
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
@@ -474,7 +482,10 @@ impl Run {
         let _ = writeln!(summary, "- started: {}", self.started);
         let _ = writeln!(summary, "- verdict: {}", self.verdict().label());
         let _ = writeln!(summary);
-        let _ = writeln!(summary, "| scenario | verdict | pass | fail | not implemented |");
+        let _ = writeln!(
+            summary,
+            "| scenario | verdict | pass | fail | not implemented |"
+        );
         let _ = writeln!(summary, "|---|---|---|---|---|");
         for scenario in &self.scenarios {
             let _ = writeln!(
@@ -530,5 +541,4 @@ impl Run {
             .map(|line| line.trim().to_string())
             .collect()
     }
-
 }

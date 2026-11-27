@@ -1,9 +1,9 @@
 [package]
 name = "mt-store"
-version = "0.0.0"
-edition = "2021"
-rust-version = "1.82"
-publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
 description = "MediaTree storage layer: schema migration (D1) and typed read access (D2)"
 
 # ADR-004 fixes the SQLite stack: `rusqlite` with `bundled`, `hooks` and
@@ -12,7 +12,10 @@ description = "MediaTree storage layer: schema migration (D1) and typed read acc
 # features here keeps the dependency declaration identical to the ADR instead of
 # quietly drifting when D2/D3 add them.
 [dependencies]
-rusqlite = { version = "0.38", features = ["bundled", "hooks", "backup"] }
+rusqlite.workspace = true
 
-[lints.rust]
-unsafe_code = "forbid"
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

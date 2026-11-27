@@ -30,14 +30,11 @@ pub fn bytes_fromhex(value: &str) -> Option<Vec<u8>> {
             _ => return None,
         }
     }
-    if digits.len() % 2 != 0 {
+    let (pairs, remainder) = digits.as_chunks::<2>();
+    if !remainder.is_empty() {
         return None;
     }
-    let mut out = Vec::with_capacity(digits.len() / 2);
-    for pair in digits.chunks_exact(2) {
-        out.push((pair[0] << 4) | pair[1]);
-    }
-    Some(out)
+    Some(pairs.iter().map(|[high, low]| (high << 4) | low).collect())
 }
 
 /// Lowercase hex, as `bytes.hex()` renders it.

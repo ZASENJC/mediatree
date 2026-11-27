@@ -2,6 +2,7 @@
 name = "plugin-runner"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 description = "MediaTree Wasm plugin host: one process per scraper component (ADR-005 / ADR-008)"
@@ -25,22 +26,22 @@ description = "MediaTree Wasm plugin host: one process per scraper component (AD
 # host import cannot await a future without re-entering a runtime.
 
 [dependencies]
-wasmtime = "50"
+wasmtime.workspace = true
 # WASI preview 2. A component built for `wasm32-wasip2` imports `wasi:io/poll`,
 # `wasi:clocks/*` and friends even when its own WIT world never mentions WASI, so
 # the linker must satisfy them or instantiation fails. The WASI surface is what
 # gives a plugin `std` (allocation, panic messages, time) and nothing else: no
 # filesystem, no network, no environment (see `runtime.rs`).
-wasmtime-wasi = "50"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "charset"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal"] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-clap = { version = "4", features = ["derive"] }
+wasmtime-wasi.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap.workspace = true
 # Serves the supervised shape in `src/module.rs` (`/internal/*` + `/call`).
-axum = "0.8"
+axum.workspace = true
 
 # The **supervised** shape (task card C4b): `mt-host` starts this binary and drives it
 # over `/call` on `MT_SOCKET`. `src/main.rs` keeps the stdin/stdout NDJSON contract
@@ -57,7 +58,7 @@ name = "mt-plugin-runner"
 path = "src/module.rs"
 
 [dev-dependencies]
-tempfile = "3"
+tempfile.workspace = true
 
-[lints.rust]
-unsafe_code = "forbid"
+[lints]
+workspace = true

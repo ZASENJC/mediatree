@@ -4,7 +4,7 @@
 # no card in this project needs a nightly feature (ADR-004 picks tokio + axum +
 # rusqlite + wasmtime, all stable), and a floating channel keeps CI images and
 # developer machines on the same line without a bump commit every six weeks.
-# `rust-version` in rust/Cargo.toml is the *floor* we compile against (1.82);
+# `workspace.package.rust-version` declares the compiler floor required by Wasmtime;
 # the channel below is what CI and local builds actually run.
 #
 # If a future card needs a pinned version (reproducible Docker builds do), add

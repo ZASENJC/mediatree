@@ -40,15 +40,17 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
     let mut scenario = Scenario {
         id: 4,
         name: "回退".to_string(),
-        requirement: "07 §2 P1 + 04 §2：损坏的模块包校验失败 → 拒绝激活 → 旧代次继续服务，状态显示中文原因"
-            .to_string(),
+        requirement:
+            "07 §2 P1 + 04 §2：损坏的模块包校验失败 → 拒绝激活 → 旧代次继续服务，状态显示中文原因"
+                .to_string(),
         assertions: Vec::new(),
         notes: Vec::new(),
         started: util::utc_stamp_iso(),
         elapsed_ms: 0,
     };
     let root = run.work_path("scenario4");
-    util::ensure_dir(&root).map_err(|error| format!("cannot create {}: {error}", root.display()))?;
+    util::ensure_dir(&root)
+        .map_err(|error| format!("cannot create {}: {error}", root.display()))?;
     let dirs = Dirs::create(&root, repo.to_path_buf())?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -57,8 +59,13 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         .map_err(|error| format!("cannot build the scenario runtime: {error}"))?;
 
     let outcome = runtime.block_on(async {
-        let mut world = World::start(dirs, 0).await.map_err(|error| error.to_string())?;
-        let generation = world.start_catalog().await.map_err(|error| error.to_string())?;
+        let mut world = World::start(dirs, 0)
+            .await
+            .map_err(|error| error.to_string())?;
+        let generation = world
+            .start_catalog()
+            .await
+            .map_err(|error| error.to_string())?;
         let pid = world.supervisor.process_pid("catalog").await;
         let baseline = world.gateway_get("/api/movies?limit=1").await;
         let baseline_status = baseline.as_ref().map_or(0, |response| response.status);
@@ -283,7 +290,10 @@ async fn try_broken(
         };
     };
     let policy = host::hotswap::Policy::trusting(
-        world.key.trusted().unwrap_or_else(|_| host::hotswap::TrustedKeys::empty()),
+        world
+            .key
+            .trusted()
+            .unwrap_or_else(|_| host::hotswap::TrustedKeys::empty()),
     );
     let switcher = super::GatewaySwitcher {
         gateway: std::sync::Arc::clone(&world.gateway),
@@ -327,11 +337,17 @@ async fn try_broken(
             previous.socket.display()
         ));
         world.live_catalog = Some(previous);
-        world.gateway.swap_module(gateway::routing::ModuleEndpoint::new(
-            "catalog",
-            generation,
-            world.dirs.socket("catalog", generation).display().to_string(),
-        ));
+        world
+            .gateway
+            .swap_module(gateway::routing::ModuleEndpoint::new(
+                "catalog",
+                generation,
+                world
+                    .dirs
+                    .socket("catalog", generation)
+                    .display()
+                    .to_string(),
+            ));
     } else {
         // A refusal the engine could not hand back means the generation was dropped,
         // which is the worst possible outcome; record it as such.
@@ -354,7 +370,8 @@ async fn try_broken(
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     if !old_generation_serving {
-        transcript.push_str("GET /api/movies?limit=1 after refusal = 没有 200（旧代次没有继续服务）\n");
+        transcript
+            .push_str("GET /api/movies?limit=1 after refusal = 没有 200（旧代次没有继续服务）\n");
     }
     let status = world.supervisor.status("catalog").await;
     transcript.push_str(&format!(

@@ -319,11 +319,7 @@ pub fn export_table(
         .prepare(&select)
         .map_err(|error| format!("cannot select from {}: {error}\n{select}", spec.table))?;
     let column_count = statement.column_count();
-    let names: Vec<String> = statement
-        .column_names()
-        .iter()
-        .map(|name| name.to_string())
-        .collect();
+    let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
     let mut rows = statement
         .query([])
         .map_err(|error| format!("cannot query {}: {error}", spec.table))?;

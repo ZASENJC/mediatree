@@ -1,9 +1,10 @@
 [package]
 name = "gateway"
-version = "0.0.0"
-edition = "2021"
-publish = false
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
 description = "MediaTree gateway: frozen allowlist, four auth levels, X-MT-* injection, UDS reverse proxy, SPA, CORS"
 
 # C5 owns this crate (docs/rust-refactor/07-workstreams.md section 1).
@@ -26,48 +27,39 @@ description = "MediaTree gateway: frozen allowlist, four auth levels, X-MT-* inj
 #     stay uncompressed whatever their content type says). 60 lines of explicit
 #     policy are easier to verify against the spec than a layer's defaults.
 [dependencies]
-contracts = { version = "0.0.0", path = "../../crates/contracts" }
-mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }
-mt-fs = { version = "0.0.0", path = "../../crates/mt-fs" }
-mt-ipc = { version = "0.0.0", path = "../../crates/mt-ipc" }
-axum = { version = "0.8", features = ["json", "http1", "tokio"] }
+contracts.workspace = true
+mt-auth.workspace = true
+mt-fs.workspace = true
+mt-ipc.workspace = true
+axum = { workspace = true, features = ["http1", "json", "tokio"] }
 # `Body`/`Bytes`/`BodyExt` are what makes the response a stream rather than a
 # buffer, and `futures_util::Stream` is how the hand-written body implements it.
-bytes = "1"
-futures-util = { version = "0.3", default-features = false }
-http-body-util = "0.1"
+bytes.workspace = true
+futures-util.workspace = true
+http-body-util.workspace = true
 # `ServiceExt::oneshot` drives the router without binding a port, which is how the
 # B8 matrix replay stays fast. A normal dependency because the in-process CLI also
 # calls the router directly.
-tower = { version = "0.5", features = ["util"] }
-tokio = { version = "1", features = [
-  "rt",
-  "rt-multi-thread",
-  "net",
-  "time",
-  "sync",
-  "io-util",
-  "macros",
-  "signal",
-] }
-serde = { version = "1", features = ["derive"] }
+tower.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+serde.workspace = true
 # `preserve_order` is not cosmetic: 03-contracts.md section 1.2 makes key order
 # observable, and the 503 envelope must serialise as `detail, code, module` in
 # that order (02-architecture.md section 4).
-serde_json = { version = "1", features = ["preserve_order"] }
-tracing = "0.1"
+serde_json.workspace = true
+tracing.workspace = true
 # 04-hot-swap.md section 4: the route table is an immutable snapshot replaced
 # atomically, so a request already forwarded keeps its snapshot.
-arc-swap = "1"
+arc-swap.workspace = true
 # DIFF-013 (approved): gzip for JSON and text responses, byte streams excluded.
-flate2 = "1"
+flate2.workspace = true
 # `sha256(method+path)[:16]` binds a download token to one route (03 section 7).
-sha2 = "0.10"
+sha2.workspace = true
 # The download token's HMAC and its constant-time comparisons. `mt-auth` owns the
 # four-part families; the five-part download format is gateway-side (03 section 7)
 # because single-use bookkeeping is request state, not a token primitive.
-hmac = "0.12"
-subtle = "2"
+hmac.workspace = true
+subtle.workspace = true
 
 # The shipped binary (task card C4b). A supervisor can only `exec` a file, and until
 # this target existed `mt-host` had nothing to start for the public HTTP edge
@@ -77,20 +69,18 @@ name = "mt-gateway"
 path = "src/main.rs"
 
 [dev-dependencies]
-tokio = { version = "1", features = ["full"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { workspace = true, features = ["full"] }
+serde_json.workspace = true
 # The integration tests boot the real router and a real UDS module, so they need the same
 # stack the service uses; `http-body-util` is how a test collects a streamed body, and
 # `sha2` is how the byte-stream tests prove nothing was altered.
-axum = { version = "0.8", features = ["json", "http1", "tokio"] }
-http-body-util = "0.1"
-sha2 = "0.10"
+axum = { workspace = true, features = ["http1", "json", "tokio"] }
+http-body-util.workspace = true
+sha2.workspace = true
 # The gzip round-trip in `tests/spa_cors.rs` decodes the response it asserted was gzipped.
-flate2 = "1"
-mt-auth = { version = "0.0.0", path = "../../crates/mt-auth" }
-contracts = { version = "0.0.0", path = "../../crates/contracts" }
+flate2.workspace = true
+mt-auth.workspace = true
+contracts.workspace = true
 
-[lints.rust]
-# 06-collaboration.md red line 6. Also written literally in `src/lib.rs`
-# because `check-owners` reads the crate root text.
-unsafe_code = "forbid"
+[lints]
+workspace = true

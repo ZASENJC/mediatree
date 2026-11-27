@@ -49,7 +49,8 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         elapsed_ms: 0,
     };
     let root = run.work_path("scenario5");
-    util::ensure_dir(&root).map_err(|error| format!("cannot create {}: {error}", root.display()))?;
+    util::ensure_dir(&root)
+        .map_err(|error| format!("cannot create {}: {error}", root.display()))?;
     let dirs = Dirs::create(&root, repo.to_path_buf())?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
@@ -58,8 +59,13 @@ pub fn run(run: &Run, repo: &std::path::Path) -> Result<Scenario, String> {
         .map_err(|error| format!("cannot build the scenario runtime: {error}"))?;
 
     let outcome = runtime.block_on(async {
-        let mut world = World::start(dirs, 0).await.map_err(|error| error.to_string())?;
-        let catalog_generation = world.start_catalog().await.map_err(|error| error.to_string())?;
+        let mut world = World::start(dirs, 0)
+            .await
+            .map_err(|error| error.to_string())?;
+        let catalog_generation = world
+            .start_catalog()
+            .await
+            .map_err(|error| error.to_string())?;
 
         // The probe file lives under MEDIA_ROOT so `/api/media/{*file_path}` resolves it
         // through the same containment rule a real file goes through.
@@ -269,7 +275,6 @@ async fn stream_through_swap(
     movie_id: i64,
     range: &str,
 ) -> (Vec<u8>, Vec<u16>, String, u64, Option<u32>) {
-
     let mut collected: Vec<u8> = Vec::new();
     let mut statuses: Vec<u16> = Vec::new();
     let target = world.gateway_target();
@@ -365,11 +370,20 @@ async fn stream_through_swap(
     // prototype always emits for one range: no chunked decoding needed. If the
     // prototype ever starts chunking, this assertion will start failing loudly
     // instead of silently comparing a chunk header to file bytes.
-    if head.to_ascii_lowercase().contains("transfer-encoding: chunked") {
+    if head
+        .to_ascii_lowercase()
+        .contains("transfer-encoding: chunked")
+    {
         statuses.push(999);
     }
     collected = body;
-    (collected, statuses, swap_report, after_generation, after_pid)
+    (
+        collected,
+        statuses,
+        swap_report,
+        after_generation,
+        after_pid,
+    )
 }
 
 /// Either transport the gateway can be reached on.
@@ -406,10 +420,12 @@ impl Stream {
 
 async fn connect(target: &crate::httpc::Target) -> Result<Stream, String> {
     match target {
-        crate::httpc::Target::Tcp { host, port } => tokio::net::TcpStream::connect((host.as_str(), *port))
-            .await
-            .map(Stream::Tcp)
-            .map_err(|error| format!("connect failed: {error}")),
+        crate::httpc::Target::Tcp { host, port } => {
+            tokio::net::TcpStream::connect((host.as_str(), *port))
+                .await
+                .map(Stream::Tcp)
+                .map_err(|error| format!("connect failed: {error}"))
+        }
         crate::httpc::Target::Unix(path) => tokio::net::UnixStream::connect(path)
             .await
             .map(Stream::Unix)

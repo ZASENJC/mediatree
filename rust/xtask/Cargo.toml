@@ -3,6 +3,7 @@ name = "xtask"
 description = "MediaTree Rust workspace tasks: contract and red-line checks, packaging placeholders."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
@@ -11,4 +12,7 @@ publish.workspace = true
 # that `bundle` will eventually emit. The YAML subset parser is written by hand
 # because contracts/routes.yaml is a deliberately tiny subset (see yaml.rs) and
 # no YAML crate is part of ADR-004's stack.
-serde_json = "1"
+serde_json.workspace = true
+
+[lints]
+workspace = true
