@@ -170,8 +170,13 @@ async fn serve_listeners(
     tcp: Option<tokio::net::TcpListener>,
     router: axum::Router,
 ) -> Result<(), String> {
+    use gateway::connection::TrackedListener;
+
+    let router = router.into_make_service_with_connect_info::<gateway::ConnectionClosed>();
+    let listener = TrackedListener(listener);
     match tcp {
         Some(tcp) => {
+            let tcp = TrackedListener(tcp);
             tokio::select! {
                 result = axum::serve(listener, router.clone()).with_graceful_shutdown(
                     shutdown_signal(),
@@ -207,7 +212,10 @@ async fn bind_listeners(
             let listener = tokio::net::TcpListener::bind(address)
                 .await
                 .map_err(|error| format!("无法监听 {address}：{error}"))?;
-            eprintln!("mt-gateway: HTTP 监听 {address}");
+            let bound = listener
+                .local_addr()
+                .map_err(|error| format!("无法读取 HTTP 监听地址：{error}"))?;
+            eprintln!("mt-gateway: HTTP 监听 {bound}");
             Some(listener)
         }
         None => None,

@@ -18,6 +18,16 @@
 //! is content-type only, and getting the route-level exceptions right through its
 //! configuration would be less legible than the table below.
 
+mod metadata;
+mod negotiation;
+mod streaming;
+
+pub(crate) use metadata::{
+    metadata_only, not_acceptable, prepare_conditions, vary_accept_encoding,
+};
+use negotiation::Offers;
+pub(crate) use streaming::{stream_response, GzipFooter};
+
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
 use flate2::write::GzEncoder;
@@ -47,6 +57,8 @@ pub enum Policy {
     Compress,
     /// Send it as-is.
     PassThrough(Reason),
+    /// Neither the source representation nor an allowed transformation is acceptable.
+    NotAcceptable,
 }
 
 /// Why a response is not compressed. Recorded so a harness diff can explain itself.
@@ -54,14 +66,22 @@ pub enum Policy {
 pub enum Reason {
     /// The client did not offer gzip.
     ClientDidNotAsk,
+    /// A request or response Cache-Control directive forbids transformation.
+    NoTransform,
     /// The route is a byte stream (see [`NEVER_COMPRESS_PREFIXES`]).
     ByteStreamRoute,
+    /// A precondition or range request selects the original representation.
+    OriginCondition,
+    /// Sparse 304 metadata cannot identify the coding of a potentially transformed GET.
+    UnknownVariant,
     /// A `206`: compressing would invalidate `Content-Range`.
     PartialContent,
     /// `204`/`304` and other bodiless statuses.
     NoBody,
     /// Already compressed (`image/*`, `video/*`, `font/*`, `application/gzip`, ...).
     AlreadyCompressed,
+    /// An early response must reach the client before it sends more of the upload.
+    Duplex,
     /// Under [`MIN_COMPRESS_BYTES`].
     TooSmall,
     /// The route already chose an encoding (`Content-Encoding` is set).
@@ -70,42 +90,13 @@ pub enum Reason {
     NotCompressible,
 }
 
-/// Does the client accept gzip?
-///
-/// Deliberately a simple token search: `Accept-Encoding` is a comma-separated list of
-/// codings with optional `;q=` weights, and honouring `q=0` for gzip is the only
-/// subtlety. A `q=0` means "explicitly not acceptable", and ignoring it would send a
-/// gzip body to a client that asked not to receive one.
+/// Whether the client offered a nonzero quality for gzip, directly or via `*`.
 #[must_use]
 pub fn accepts_gzip(headers: &HeaderMap) -> bool {
-    let Some(value) = headers.get(header::ACCEPT_ENCODING) else {
-        return false;
-    };
-    let Ok(text) = value.to_str() else {
-        return false;
-    };
-    for token in text.split(',') {
-        let mut parts = token.split(';');
-        let coding = parts.next().unwrap_or("").trim();
-        if !coding.eq_ignore_ascii_case("gzip") {
-            continue;
-        }
-        // Any `q=<number>` weight; absent means 1.
-        for parameter in parts {
-            let parameter = parameter.trim();
-            if let Some(weight) = parameter.strip_prefix("q=") {
-                let weight = weight.trim().parse::<f32>().unwrap_or(1.0);
-                if weight <= 0.0 {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-    false
+    Offers::from_headers(headers).offers_gzip()
 }
 
-/// Decide for one response.
+/// Decide for one ordinary (non-duplex) response.
 #[must_use]
 pub fn policy(
     request_headers: &HeaderMap,
@@ -114,41 +105,195 @@ pub fn policy(
     route_path: &str,
     body_length: Option<usize>,
 ) -> Policy {
-    if !accepts_gzip(request_headers) {
-        return Policy::PassThrough(Reason::ClientDidNotAsk);
-    }
-    if response_headers.contains_key(header::CONTENT_ENCODING) {
-        return Policy::PassThrough(Reason::AlreadyEncoded);
-    }
-    if response_status == StatusCode::PARTIAL_CONTENT {
-        return Policy::PassThrough(Reason::PartialContent);
-    }
-    if response_status == StatusCode::NO_CONTENT || response_status == StatusCode::NOT_MODIFIED {
-        return Policy::PassThrough(Reason::NoBody);
-    }
-    if NEVER_COMPRESS_PREFIXES
-        .iter()
-        .any(|prefix| route_path.starts_with(prefix))
-        || NEVER_COMPRESS_EXACT.contains(&route_path)
+    select(
+        request_headers,
+        response_status,
+        response_headers,
+        route_path,
+        body_length,
+        false,
+        true,
+    )
+    .policy
+}
+
+pub(crate) struct Selection {
+    pub(crate) policy: Policy,
+    pub(crate) probe_threshold: bool,
+    pub(crate) identity_allowed: bool,
+}
+
+pub(crate) fn select(
+    request: &HeaderMap,
+    status: StatusCode,
+    response: &HeaderMap,
+    path: &str,
+    length: Option<usize>,
+    duplex: bool,
+    retrieval: bool,
+) -> Selection {
+    let offers = Offers::from_headers(request);
+    let identity = offers.allows_identity();
+    let probe_threshold = length.is_none() && identity && !duplex;
+    let policy = if status.is_informational()
+        || matches!(status, StatusCode::NO_CONTENT | StatusCode::RESET_CONTENT)
     {
-        return Policy::PassThrough(Reason::ByteStreamRoute);
+        Policy::PassThrough(Reason::NoBody)
+    } else if response.contains_key(header::CONTENT_ENCODING) {
+        if offers.allows_encoded(response) {
+            Policy::PassThrough(Reason::AlreadyEncoded)
+        } else {
+            Policy::NotAcceptable
+        }
+    } else if retrieval
+        && status == StatusCode::NOT_MODIFIED
+        && request.contains_key(header::RANGE)
+        && (request.contains_key(header::IF_NONE_MATCH)
+            || request.contains_key(header::IF_MODIFIED_SINCE))
+    {
+        // The origin saw the client's coding preferences and validated the range's
+        // source representation. An omitted Content-Encoding on its sparse 304 does
+        // not select identity. Keep the metadata that the origin actually supplied.
+        Policy::PassThrough(Reason::OriginCondition)
+    } else {
+        let preserved = if !offers.prefers_gzip() {
+            Some(Reason::ClientDidNotAsk)
+        } else if let Some(reason) = transform_exclusion(request, status, response, path, retrieval)
+        {
+            Some(reason)
+        } else if identity && duplex {
+            Some(Reason::Duplex)
+        } else if identity && length.is_some_and(|n| n < MIN_COMPRESS_BYTES) {
+            Some(Reason::TooSmall)
+        } else if status == StatusCode::NOT_MODIFIED {
+            // Even with a media type and length, a module's 304 may omit its own
+            // content coding. Its cached representation could already be encoded.
+            Some(Reason::UnknownVariant)
+        } else {
+            None
+        };
+        match preserved {
+            Some(reason) if identity => Policy::PassThrough(reason),
+            Some(_) => Policy::NotAcceptable,
+            None => Policy::Compress,
+        }
+    };
+    Selection {
+        policy,
+        probe_threshold,
+        identity_allowed: identity,
     }
-    let content_type = response_headers
+}
+
+fn transform_exclusion(
+    request: &HeaderMap,
+    status: StatusCode,
+    response: &HeaderMap,
+    path: &str,
+    retrieval: bool,
+) -> Option<Reason> {
+    if no_transform(request) || no_transform(response) {
+        return Some(Reason::NoTransform);
+    }
+    if status == StatusCode::PARTIAL_CONTENT || response.contains_key(header::CONTENT_RANGE) {
+        return Some(Reason::PartialContent);
+    }
+    let resource = status.is_success() || status == StatusCode::NOT_MODIFIED;
+    if resource && retrieval && metadata::origin_condition(request) {
+        return Some(Reason::OriginCondition);
+    }
+    // The media bytes are excluded. An error document on the same URL has its own type.
+    if resource
+        && (NEVER_COMPRESS_PREFIXES
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
+            || NEVER_COMPRESS_EXACT.contains(&path))
+    {
+        return Some(Reason::ByteStreamRoute);
+    }
+    let content_type = response
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("");
-    if is_compressed_type(content_type) {
-        return Policy::PassThrough(Reason::AlreadyCompressed);
+    if status == StatusCode::NOT_MODIFIED && content_type.is_empty() {
+        // A sparse 304 cannot prove which coding GET would use. Omit byte-specific
+        // metadata, since a cache may hold either representation.
+        Some(Reason::UnknownVariant)
+    } else if is_compressed_type(content_type) {
+        Some(Reason::AlreadyCompressed)
+    } else if !is_compressible_type(content_type) {
+        Some(Reason::NotCompressible)
+    } else {
+        None
     }
-    if !is_compressible_type(content_type) {
-        return Policy::PassThrough(Reason::NotCompressible);
+}
+
+/// Cache-Control lists may span fields. A comma in a quoted directive parameter
+/// (e.g. `private="A, B"`) does not start a separate directive.
+fn no_transform(headers: &HeaderMap) -> bool {
+    headers.get_all(header::CACHE_CONTROL).iter().any(|value| {
+        let mut quoted = false;
+        let mut escaped = false;
+        value
+            .as_bytes()
+            .split(|&byte| {
+                if escaped {
+                    escaped = false;
+                } else if quoted && byte == b'\\' {
+                    escaped = true;
+                } else if byte == b'"' {
+                    quoted = !quoted;
+                }
+                byte == b',' && !quoted
+            })
+            .any(|directive| directive.trim_ascii().eq_ignore_ascii_case(b"no-transform"))
+    })
+}
+
+/// For HEAD, RFC 9110 §9.3.2 permits omitting fields determined only by reading
+/// content. Both possible codings share the same weak validator. For a matching
+/// GET we can resolve even an unknown length with the ordinary bounded probe.
+pub(crate) async fn validator_response(
+    mut response: Response,
+    selection: &Selection,
+    head: bool,
+    matched: bool,
+) -> Response {
+    if selection.policy == Policy::PassThrough(Reason::UnknownVariant) {
+        metadata::changed_bytes(response.headers_mut());
     }
-    if let Some(length) = body_length {
-        if length < MIN_COMPRESS_BYTES {
-            return Policy::PassThrough(Reason::TooSmall);
+    if selection.policy == Policy::Compress {
+        if !selection.probe_threshold {
+            set_gzip_headers(response.headers_mut());
+        } else if head {
+            // GET may keep the strong identity tag or weaken it for gzip. Only
+            // reading the content would tell which validator this HEAD describes.
+            response.headers_mut().remove(header::ETAG);
+            metadata::changed_bytes(response.headers_mut());
+        } else {
+            let (parts, body) = response.into_parts();
+            response = Response::from_parts(parts, axum::body::Body::empty());
+            match streaming::reaches_threshold(body).await {
+                Ok(true) => set_gzip_headers(response.headers_mut()),
+                Ok(false) => {}
+                Err(error) => {
+                    tracing::warn!(%error, "could not read the gzip negotiation prefix");
+                    return crate::local::json_response(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        &serde_json::json!({"detail": "Internal Server Error"}),
+                    );
+                }
+            }
         }
     }
-    Policy::Compress
+    if matched {
+        // RFC 9530 Content-Digest authenticates message content. This 304 has no
+        // content, even when its selected representation is the unchanged identity.
+        response.headers_mut().remove("content-digest");
+        response.headers_mut().remove("content-md5");
+        *response.status_mut() = StatusCode::NOT_MODIFIED;
+    }
+    metadata_only(response)
 }
 
 /// Text-ish types this policy is willing to compress.
@@ -185,13 +330,10 @@ fn is_compressed_type(content_type: &str) -> bool {
 pub fn compress_response(response: Response, body: Vec<u8>) -> Response {
     let compressed = gzip(&body);
     let (mut parts, _) = response.into_parts();
-    parts
-        .headers
-        .insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    set_gzip_headers(&mut parts.headers);
     if let Ok(value) = HeaderValue::from_str(&compressed.len().to_string()) {
         parts.headers.insert(header::CONTENT_LENGTH, value);
     }
-    add_vary(&mut parts.headers, "accept-encoding");
     Response::from_parts(parts, axum::body::Body::from(compressed))
 }
 
@@ -210,28 +352,16 @@ pub fn gzip(bytes: &[u8]) -> Vec<u8> {
     encoder.finish().expect("in-memory gzip finish")
 }
 
-/// Append `token` to `Vary` without duplicating an entry.
-fn add_vary(headers: &mut HeaderMap, token: &str) {
-    let existing = headers
-        .get(header::VARY)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("")
-        .to_string();
-    if existing
-        .split(',')
-        .any(|entry| entry.trim().eq_ignore_ascii_case(token))
-    {
-        return;
-    }
-    let combined = if existing.is_empty() {
-        token.to_string()
-    } else {
-        format!("{existing}, {token}")
-    };
-    if let Ok(value) = HeaderValue::from_str(&combined) {
-        headers.insert(header::VARY, value);
-    }
+/// Negotiate gzip without losing other `Vary` fields. A streaming representation's
+/// final length is unknown until the gzip trailer is written.
+fn set_gzip_headers(headers: &mut HeaderMap) {
+    metadata::changed_bytes(headers);
+    headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    vary_accept_encoding(headers);
 }
+
+#[cfg(test)]
+mod streaming_tests;
 
 #[cfg(test)]
 mod tests {

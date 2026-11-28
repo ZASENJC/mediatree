@@ -73,7 +73,7 @@ pub fn is_forwarded(name: &str) -> bool {
 /// Both `X-MT-*` and `X-Forwarded-*` go: the second, because a module reads them to
 /// build externally visible URLs and a client-supplied value is an open redirect.
 #[must_use]
-pub fn strip(headers: &[(String, String)]) -> Vec<(String, String)> {
+pub fn strip<V: Clone>(headers: &[(String, V)]) -> Vec<(String, V)> {
     headers
         .iter()
         .filter(|(name, _)| !is_internal(name) && !is_forwarded(name))
@@ -197,22 +197,50 @@ impl Forwarded {
 /// header list; a direct `strip(..).extend(injection.headers())` at a call site would be
 /// the same thing, but then a future call site could forget one of the two steps.
 #[must_use]
-pub fn inject(cleaned: Vec<(String, String)>, injection: &Injection<'_>) -> Vec<(String, String)> {
+pub fn inject<V: AsRef<[u8]> + From<String>>(
+    cleaned: Vec<(String, V)>,
+    injection: &Injection<'_>,
+) -> Vec<(String, V)> {
     let mut headers = cleaned;
     // `Connection: close` belongs to the gateway-to-module hop: the proxy reads to EOF
     // and never reuses a socket across generations (see `proxy.rs`).
-    headers.retain(|(name, _)| {
-        !name.eq_ignore_ascii_case("connection")
-            && !name.eq_ignore_ascii_case("keep-alive")
-            && !name.eq_ignore_ascii_case("proxy-connection")
-            // `Transfer-Encoding` and `Content-Length` describe the client's body,
-            // which the gateway already de-framed into a `Body`; forwarding the header
-            // would tell the module to expect a length it will not receive.
-            && !name.eq_ignore_ascii_case("transfer-encoding")
-    });
-    headers.extend(injection.headers());
-    headers.push(("connection".to_string(), "close".to_string()));
+    remove_hop_headers(&mut headers);
+    headers.extend(
+        injection
+            .headers()
+            .into_iter()
+            .map(|(name, value)| (name, V::from(value))),
+    );
+    headers.push(("connection".to_string(), "close".to_string().into()));
     headers
+}
+
+/// Each HTTP connection negotiates its own framing. Remove both fixed hop fields
+/// and fields nominated by Connection before adding this hop's headers.
+pub(crate) fn remove_hop_headers<V: AsRef<[u8]>>(headers: &mut Vec<(String, V)>) {
+    let nominated: std::collections::HashSet<String> = headers
+        .iter()
+        .filter(|(k, _)| k.eq_ignore_ascii_case("connection"))
+        .filter_map(|(_, v)| std::str::from_utf8(v.as_ref()).ok())
+        .flat_map(|v| v.split(','))
+        .map(|s| s.trim().to_ascii_lowercase())
+        .collect();
+    headers.retain(|(k, _)| {
+        ![
+            "connection",
+            "keep-alive",
+            "proxy-connection",
+            "transfer-encoding",
+            "te",
+            "trailer",
+            "upgrade",
+            "proxy-authenticate",
+            "proxy-authorization",
+        ]
+        .iter()
+        .any(|n| k.eq_ignore_ascii_case(n))
+            && !nominated.contains(&k.to_ascii_lowercase())
+    });
 }
 
 /// Generate a ULID.

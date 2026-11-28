@@ -374,9 +374,8 @@ async fn dropping_the_response_before_reading_any_body_still_closes() {
 async fn a_slow_stream_route_is_not_cut_off() {
     // `/api/stream/*` has `timeout_ms: 0` (02 section 7). The module takes 300 ms to
     // answer, which would be fine under the 120 s JSON limit anyway - the point of this
-    // test is that no *shorter* limit exists on a stream route. The header timeout is
-    // five minutes and the body has none, so the only way this fails is if a limit was
-    // applied where the spec says none.
+    // test is that no short timer cuts off this ordinary delayed stream. The virtual-clock
+    // cases in proxy_transport.rs exercise longer waits for both headers and body.
     let harness = Harness::start(HarnessConfig::configured().with_module(
         "playback",
         Reply {
@@ -419,7 +418,7 @@ async fn the_timeout_policy_matches_the_contract_for_every_row() {
 async fn a_json_route_that_exceeds_its_limit_is_not_forwarded_forever() {
     // A sanity check on the seam rather than a five-minute test: `for_route` is `None` for
     // the stream routes and `Some(120s)` for a JSON route, which is what `proxy::forward`
-    // receives as its connect deadline.
+    // receives as its total transport deadline.
     assert_eq!(
         gateway::timeouts::for_route(120_000, "/api/folders"),
         Some(std::time::Duration::from_secs(120))

@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
 use crate::auth::{AuthState, DownloadStore};
 use crate::download::DownloadSigner;
@@ -138,7 +138,75 @@ impl GatewayConfig {
     }
 }
 
-/// The three pieces of state one gateway process owns.
+/// Each busy encoder can have at most one response waiting to use its class.
+#[derive(Debug)]
+pub(crate) struct GzipPool {
+    encoders: Arc<Semaphore>,
+    waiters: Semaphore,
+}
+
+impl GzipPool {
+    pub(crate) fn new(capacity: usize) -> Self {
+        Self {
+            encoders: Arc::new(Semaphore::new(capacity)),
+            waiters: Semaphore::new(capacity),
+        }
+    }
+
+    pub(crate) fn try_acquire(&self) -> Option<OwnedSemaphorePermit> {
+        self.encoders.clone().try_acquire_owned().ok()
+    }
+
+    pub(crate) async fn acquire(&self) -> Option<OwnedSemaphorePermit> {
+        if let Some(encoder) = self.try_acquire() {
+            return Some(encoder);
+        }
+        let _waiter = self.waiters.try_acquire().ok()?;
+        // A waiter retains its source body. Give local admission the same 10 s budget as
+        // other gateway-local work, even for a route with no upstream transfer deadline.
+        let wait = std::time::Duration::from_millis(crate::timeouts::LOCAL_MS);
+        tokio::select! {
+            biased;
+            () = tokio::time::sleep(wait) => None,
+            encoder = self.encoders.clone().acquire_owned() => encoder.ok(),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn available_permits(&self) -> usize {
+        self.encoders.available_permits()
+    }
+}
+
+/// Encoder budgets are disjoint so a paused static transfer leaves the API its own codecs.
+#[derive(Debug)]
+pub(crate) struct GzipSlots {
+    api: GzipPool,
+    assets: GzipPool,
+}
+
+impl GzipSlots {
+    /// Split the CPU budget, reserving at least one slot per class even on one CPU.
+    pub(crate) fn new(parallelism: usize) -> Self {
+        let budget = parallelism.max(2);
+        let assets = budget / 2;
+        Self {
+            api: GzipPool::new(budget - assets),
+            assets: GzipPool::new(assets),
+        }
+    }
+
+    /// Call with the same normalized path used for dispatch.
+    pub(crate) fn for_path(&self, path: &str) -> &GzipPool {
+        if path == "/api" || path.starts_with("/api/") {
+            &self.api
+        } else {
+            &self.assets
+        }
+    }
+}
+
+/// The state one gateway process owns.
 #[derive(Debug)]
 pub struct Gateway {
     /// Immutable routing snapshots (04 section 4).
@@ -147,6 +215,8 @@ pub struct Gateway {
     pub auth: Arc<ArcSwap<AuthSnapshot>>,
     /// Minted download tokens (DIFF-003).
     pub downloads: Arc<Mutex<DownloadStore>>,
+    /// Admissions include codecs awaiting blocking-pool cleanup.
+    pub(crate) gzip_slots: GzipSlots,
     /// Static mounts, resolved once.
     pub files: StaticFiles,
     /// `index.html`, loaded once. `None` means the SPA fallback is off (spec section 2.5).
@@ -172,6 +242,7 @@ impl Gateway {
             routes: crate::routing::shared(routes),
             auth: Arc::new(ArcSwap::from_pointee(AuthSnapshot::new(&auth))),
             downloads: Arc::new(Mutex::new(DownloadStore::default())),
+            gzip_slots: GzipSlots::new(std::thread::available_parallelism().map_or(1, usize::from)),
             files,
             index_html,
             config,

@@ -2,18 +2,10 @@
 //!
 //! # Layer assembly
 //!
-//! `axum` wraps with `.layer()` in the order the layers are added - the **first** hit is
-//! the **outermost** - which is the reverse of Starlette. So the three layers are added in
-//! the reverse of the request order the spec needs:
-//!
-//! | added | runs |
-//! |---|---|
-//! | `gzip` (innermost) | 4th |
-//! | `auth+proxy` (the handler) | 3rd |
-//! | `cors` | 2nd |
-//! | `spa` (added first, outermost) | 1st |
-//!
-//! `tests/ordering.rs` proves the result through behaviour rather than this table.
+//! A CORS preflight is answered before Auth. After dispatch, SPA can replace an inner
+//! 401 or 404 with the index. Content negotiation then uses the response the client will
+//! actually see. Only responses from inside the SPA fallback receive simple CORS headers
+//! (DIFF-069). `tests/spa_cors.rs` and `tests/final_representation.rs` exercise this order.
 //!
 //! # Why the handler is a fallback, not a `Router` of public paths
 //!
@@ -33,6 +25,7 @@
 
 mod json;
 mod query;
+mod representation;
 
 use json::{read_json, validation_error};
 use query::{binding_target, query_param};
@@ -40,7 +33,7 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri};
+use axum::http::{header, HeaderMap, Method, StatusCode, Uri};
 use axum::response::Response;
 use axum::routing::any;
 use axum::Router;
@@ -48,8 +41,6 @@ use axum::Router;
 use crate::allowlist::{self, Verdict};
 use crate::auth::IssuedDownload;
 use crate::auth::{self, Level, Presented};
-use crate::compression;
-use crate::cors;
 use crate::download;
 use crate::gateway::Gateway;
 use crate::headers::{self as mt_headers, Injection};
@@ -60,6 +51,7 @@ use crate::routing::Resolution;
 use crate::spa;
 use crate::static_files;
 use crate::timeouts;
+use crate::{compression, cors};
 
 /// The state every layer shares: one gateway process.
 pub type GatewayState = Arc<Gateway>;
@@ -76,23 +68,9 @@ pub struct HostManagedIdentity;
 pub fn build_router(gateway: GatewayState) -> Router {
     Router::new()
         .fallback(any(handle))
-        // Innermost: compress the final body. Added first so it wraps closest to the
-        // handler, i.e. it compresses before CORS sees the response and before the SPA
-        // fallback can replace it.
         .layer(axum::middleware::from_fn_with_state(
             gateway.clone(),
             compress_layer,
-        ))
-        // CORS, outside compression: a preflight is answered before the handler and never
-        // reaches Auth (spec section 7.2).
-        .layer(axum::middleware::from_fn_with_state(
-            gateway.clone(),
-            cors_layer,
-        ))
-        // Outermost (spec section 2): rewrites 401/404 into index.html.
-        .layer(axum::middleware::from_fn_with_state(
-            gateway.clone(),
-            spa_layer,
         ))
         .with_state(gateway)
 }
@@ -457,7 +435,9 @@ async fn proxy_route(
     let (route, endpoint) = match routes.resolve(method.as_str(), normalised) {
         Resolution::Owned { route, endpoint } => (route, endpoint.clone()),
         Resolution::Unavailable { module, .. } => {
-            return local::module_unavailable(module);
+            let mut response = local::module_unavailable(module);
+            response.extensions_mut().insert(OfflineModule);
+            return response;
         }
         Resolution::Unknown => {
             // Authenticated or not, there is no such route. The SPA layer decides whether
@@ -511,23 +491,37 @@ async fn proxy_route(
     };
 
     let timeout = timeouts::for_route(u64::from(route.timeout_ms), normalised);
-    let (parts, body) = request.into_parts();
-    let _ = parts;
-    match proxy::forward(&endpoint.socket, &upstream, body, timeout).await {
+    let downstream = request
+        .extensions()
+        .get::<axum::extract::ConnectInfo<crate::connection::ConnectionClosed>>()
+        .map(|info| info.0.clone());
+    let body = request.into_body();
+    match proxy::forward_wire(&endpoint.socket, &upstream, body, timeout, downstream).await {
         Ok((head, stream)) => {
+            let duplex = stream.has_pending_upload();
+            let deadline = stream.deadline();
             let mut response = Response::new(stream.into_body());
+            if duplex {
+                response.extensions_mut().insert(DuplexUpload);
+            }
+            if let Some(end) = deadline {
+                response
+                    .extensions_mut()
+                    .insert(timeouts::RouteDeadline::new(end, route.owner));
+            }
             *response.status_mut() =
                 StatusCode::from_u16(head.status).unwrap_or(StatusCode::BAD_GATEWAY);
-            for (name, value) in &head.headers {
-                if let (Ok(name), Ok(value)) = (
-                    header::HeaderName::from_bytes(name.as_bytes()),
-                    HeaderValue::from_str(value),
-                ) {
-                    // `content-length` is forwarded verbatim. `BodyStream`'s framing
-                    // guarantees it emits exactly that many bytes (a fixed-length body
-                    // stops there, a chunked body ends at the zero chunk), so the header
-                    // stays truthful - and it must stay, because it is what a `206`
-                    // response's client uses to size the slice.
+            for (name, value) in head.headers {
+                // A non-range duplex result can arrive incrementally. Keep the existing
+                // client-hop streaming framing, independent of the upload's lifetime.
+                if duplex
+                    && name == "content-length"
+                    && !matches!(head.status, 204 | 206 | 304)
+                    && method != Method::HEAD
+                {
+                    continue;
+                }
+                if let Ok(name) = header::HeaderName::from_bytes(name.as_bytes()) {
                     response.headers_mut().append(name, value);
                 }
             }
@@ -578,15 +572,10 @@ fn target_with_query(uri: &Uri) -> String {
         .unwrap_or_else(|| uri.path().to_string())
 }
 
-fn collect_headers(headers: &HeaderMap) -> Vec<(String, String)> {
+fn collect_headers(headers: &HeaderMap) -> Vec<(String, Vec<u8>)> {
     headers
         .iter()
-        .map(|(name, value)| {
-            (
-                name.as_str().to_string(),
-                value.to_str().unwrap_or("").to_string(),
-            )
-        })
+        .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes().to_vec()))
         .collect()
 }
 
@@ -635,88 +624,56 @@ pub fn new_nonce() -> String {
 // layers
 // --------------------------------------------------------------------------- //
 
-/// The SPA fallback, outermost.
-async fn spa_layer(
+/// Negotiate once, after dispatch and any SPA substitution. A preflight short-circuits
+/// both dispatch and negotiation. DIFF-069 limits simple CORS to the inner response.
+pub(crate) async fn compress_layer(
     State(gateway): State<GatewayState>,
-    request: Request,
+    mut request: Request,
     next: axum::middleware::Next,
 ) -> Response {
     let method = request.method().clone();
-    let uri = request.uri().clone();
-    let response = next.run(request).await;
-    let status = response.status().as_u16();
-    // `request.url.path` in Python is the decoded but **un-normalised** path; condition 3
-    // (`not startswith("/api")`) is applied to that, which is why
-    // `/api/../settings` is not rewritten.
-    let raw_path = paths::percent_decode(uri.path());
-    match spa::decide(&method, &raw_path, status, gateway.index()) {
-        spa::Reason::Rewrite { .. } => {
-            let index = gateway.index().unwrap_or_default();
-            spa::index_response(index, &method)
-        }
-        _ => response,
+    let cors = cors::classify(&method, request.headers());
+    if cors == cors::CorsMode::Preflight {
+        return cors::preflight_response(request.headers());
     }
-}
 
-/// CORS, outside Auth.
-async fn cors_layer(
-    State(_gateway): State<GatewayState>,
-    request: Request,
-    next: axum::middleware::Next,
-) -> Response {
-    let method = request.method().clone();
+    // SPA uses the decoded path as received; routing and compression use its canonical form.
+    let raw_path = paths::percent_decode(request.uri().path());
+    let path = paths::normalize(&raw_path);
     let headers = request.headers().clone();
-    match cors::classify(&method, &headers) {
-        cors::CorsMode::NotCors => next.run(request).await,
-        cors::CorsMode::Preflight => cors::preflight_response(&headers),
-        cors::CorsMode::Simple => {
-            let mut response = next.run(request).await;
-            cors::apply_simple_headers(&mut response);
-            response
-        }
-    }
-}
-
-/// gzip, innermost (DIFF-013).
-///
-/// Only a body that is already completely buffered can be compressed here, and every
-/// compressible response in this contract is small JSON; a streamed body passes through
-/// because `BodyStream` is not `Incoming`. `content-length` tells us whether the body is
-/// worth touching, and the route path decides whether it is eligible at all.
-async fn compress_layer(
-    State(_gateway): State<GatewayState>,
-    request: Request,
-    next: axum::middleware::Next,
-) -> Response {
-    let request_headers = request.headers().clone();
-    let path = paths::normalize(&paths::percent_decode(request.uri().path()));
+    let condition = compression::prepare_conditions(&method, request.headers_mut());
     let response = next.run(request).await;
-
-    let status = response.status();
-    let response_headers = response.headers().clone();
-    let declared: Option<usize> = response_headers
-        .get(header::CONTENT_LENGTH)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse().ok());
-    // A streamed response has no `content-length` and is not buffered; it is never
-    // compressed, which is exactly what DIFF-013 asks for.
-    let policy = compression::policy(&request_headers, status, &response_headers, &path, declared);
-    if policy != compression::Policy::Compress {
-        return response;
-    }
-    use http_body_util::BodyExt;
-    let (parts, body) = response.into_parts();
-    let Ok(collected) = body.collect().await else {
-        // The body could not be buffered: return a bodiless 500 rather than a truncated
-        // compressed response, which no client could recover from.
-        return local::json_response(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            &serde_json::json!({ "detail": "Internal Server Error" }),
-        );
+    let index = gateway.index().filter(|html| {
+        spa::decide(&method, &raw_path, response.status().as_u16(), Some(html)).rewrites()
+    });
+    let (response, representation_path) = match index {
+        Some(html) => (spa::index_response(html, &method), "/index.html"),
+        None => (response, path.as_str()),
     };
-    let bytes = collected.to_bytes().to_vec();
-    compression::compress_response(Response::from_parts(parts, Body::empty()), bytes)
+    let matched =
+        response.status() == StatusCode::OK && condition.matches(&headers, response.headers());
+    let mut response = representation::negotiate(
+        response,
+        &gateway,
+        &headers,
+        &method,
+        representation_path,
+        matched,
+    )
+    .await;
+    if index.is_none() && cors == cors::CorsMode::Simple {
+        cors::apply_simple_headers(&mut response);
+    }
+    response
 }
+
+/// Routing has already determined that the owner cannot receive traffic (04 §7).
+#[derive(Clone, Copy)]
+pub(crate) struct OfflineModule;
+
+/// The module acknowledged a request whose body is still being transmitted.
+#[derive(Clone, Copy)]
+struct DuplexUpload;
 
 #[cfg(test)]
 mod tests {

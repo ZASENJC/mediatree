@@ -3,29 +3,13 @@
 //!
 //! # The shape of a request
 //!
-//! ```text
-//! client ──▶ layering (`service`) ──▶ module over UDS
-//!             │
-//!             ├─ 1. SPA fallback      outermost  (spec section 2)
-//!             ├─ 2. CORS                         (answers preflights itself)
-//!             ├─ 3. auth + static + proxy        (the frozen allowlist)
-//!             └─ 4. gzip                        (inside CORS, so the encoded body is
-//!                                                what gets the CORS headers)
-//! ```
+//! [`service::build_router`] short-circuits CORS preflight before auth. It dispatches all
+//! other requests once, evaluates the SPA fallback on the resulting status, then negotiates
+//! the representation of the final resource. The emitted HTML, regular responses and errors
+//! get their own representation metadata. Simple CORS applies to ordinary responses;
+//! rewritten SPA pages omit CORS headers as required by DIFF-069.
 //!
-//! The order is not a style choice. It is `SPA → CORS → Auth` because Starlette's
-//! `add_middleware` prepends and `build_middleware_stack` wraps with `reversed()`, so
-//! the *last* registration is the *outermost* layer (spec section 2.2). Two measured
-//! consequences are reproduced deliberately:
-//!
-//! * a preflight never reaches Auth, so an unauthenticated cross-origin `OPTIONS` is
-//!   `200 OK` rather than `401`;
-//! * a response the SPA rewrites has **no** CORS headers (DIFF-069), because CORS had
-//!   already finished with the inner response.
-//!
-//! In `tower`/`axum` the layer added *first* is the outermost, the opposite of
-//! Starlette, so [`service::build_router`] assembles them in reverse. `tests/ordering.rs`
-//! asserts the behaviour rather than trusting this comment.
+//! Tests in `spa_cors.rs` and `final_representation.rs` cover these observable combinations.
 //!
 //! # What this crate does not do
 //!
@@ -33,8 +17,9 @@
 //!   headers and body over a Unix socket.
 //! * No database (red line 3): `/api/health` reports the storage module's readiness,
 //!   read over `GET /internal/ready`.
-//! * No background state beyond the handles on [`Gateway`]: the routing snapshot, the
-//!   auth snapshot and the download-token map.
+//! * Per-request I/O can finish either direction first. After response completion an
+//!   outstanding upload retains its body, UDS and original deadline; it is also cancelled
+//!   on disposal of the real client connection. No upstream socket is pooled across requests.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
@@ -45,6 +30,7 @@ pub mod allowlist;
 pub mod auth;
 pub mod basic;
 pub mod compression;
+pub mod connection;
 pub mod cors;
 pub mod download;
 pub mod gateway;
@@ -59,6 +45,7 @@ pub mod static_files;
 pub mod timeouts;
 
 pub use allowlist::{classify, matching_predicate, Predicate, Verdict};
+pub use connection::ConnectionClosed;
 pub use gateway::{AuthConfig, Gateway, GatewayConfig};
 pub use service::{build_router, GatewayState};
 

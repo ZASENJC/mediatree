@@ -169,7 +169,9 @@ impl Reply {
     }
 
     /// A chunked reply: no `content-length`, `transfer-encoding: chunked`.
-    pub fn chunked(chunks: Vec<Vec<u8>>) -> Self {
+    pub fn chunked(mut chunks: Vec<Vec<u8>>) -> Self {
+        // This constructor promises a complete HTTP message, including the last-chunk.
+        chunks.push(b"0\r\n\r\n".to_vec());
         Self {
             status: 200,
             headers: vec![
@@ -298,7 +300,12 @@ async fn serve_connection(
             headers.push((name, value));
         }
     }
-    let mut body = buffer[head_end + 4..].to_vec();
+    // An unframed request has no body. Unknown-length upload tests use a standard Axum decoder.
+    let mut body = buffer[head_end + 4..]
+        .iter()
+        .copied()
+        .take(content_length)
+        .collect::<Vec<_>>();
     while body.len() < content_length {
         let mut chunk = [0u8; 4096];
         match stream.read(&mut chunk).await {

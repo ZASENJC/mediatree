@@ -7,18 +7,9 @@
 //! `contracts/routes.yaml`, so the authoritative number arrives with the contract row
 //! and this module only decides what "0" means and where the limit is applied.
 //!
-//! # Where the limit is applied, and where it is not
-//!
-//! It bounds **the header phase**: connecting plus waiting for the module's status line
-//! and headers. It deliberately does **not** bound the body, because a `120 s` limit on
-//! a 3 GiB video would cut the stream at the worst possible moment, and 02 section 7
-//! makes exactly that distinction between JSON endpoints and byte streams.
-//!
-//! A JSON endpoint that takes longer than its limit therefore fails while its body is
-//! still being generated, which is the observable outcome operators want: the client
-//! gets a `504`-shaped failure instead of a socket that never answers. A streaming
-//! route gets the (long) header timeout from `proxy::HEADER_TIMEOUT` instead, so a
-//! deadlocked handler is still detectable without ever truncating a healthy stream.
+//! A nonzero duration is one total deadline, from UDS connect through the last response
+//! byte. Before headers it produces the normal module-unavailable envelope; after headers
+//! a body timeout is a stream error. Zero bypasses both header and body timers.
 //!
 //! # The prefixes
 //!
@@ -78,9 +69,161 @@ pub fn is_unlimited(path: &str) -> bool {
 /// storage module's readiness, which is the one place a local handler can block.
 pub const LOCAL_MS: u64 = 10_000;
 
+/// A representation change can buffer a small prefix or produce additional frames after
+/// the upstream socket completes. Keep the originating route's deadline through delivery.
+#[derive(Clone, Copy)]
+pub(crate) struct RouteDeadline {
+    end: tokio::time::Instant,
+    module: &'static str,
+}
+impl RouteDeadline {
+    pub(crate) fn new(end: tokio::time::Instant, module: &'static str) -> Self {
+        Self { end, module }
+    }
+
+    pub(crate) async fn transform(
+        self,
+        work: impl std::future::Future<Output = axum::response::Response>,
+    ) -> axum::response::Response {
+        use axum::body::{Body, HttpBody};
+        use http_body_util::StreamBody;
+        let result = tokio::time::timeout_at(self.end, work).await;
+        let Ok(response) = result else {
+            return crate::local::module_unavailable(self.module);
+        };
+        if tokio::time::Instant::now() >= self.end {
+            return crate::local::module_unavailable(self.module);
+        }
+        if response.body().is_end_stream() {
+            return response;
+        }
+        let footer = response
+            .extensions()
+            .get::<crate::compression::GzipFooter>()
+            .cloned();
+        response.map(|body| Body::new(StreamBody::new(TimedFrames::new(self.end, body, footer))))
+    }
+}
+
+/// Own the transformed body until EOF, cancellation or deadline. The timer is weakly
+/// linked to the consumer and drops the codec and its upstream even while nobody polls.
+struct TimedFrames {
+    source: std::sync::Arc<std::sync::Mutex<Option<axum::body::Body>>>,
+    timer: tokio::task::JoinHandle<()>,
+    end: tokio::time::Instant,
+    done: bool,
+    footer: Option<crate::compression::GzipFooter>,
+}
+impl TimedFrames {
+    fn new(
+        end: tokio::time::Instant,
+        body: axum::body::Body,
+        footer: Option<crate::compression::GzipFooter>,
+    ) -> Self {
+        let source = std::sync::Arc::new(std::sync::Mutex::new(Some(body)));
+        let weak = std::sync::Arc::downgrade(&source);
+        let timer = tokio::spawn(async move {
+            tokio::time::sleep_until(end).await;
+            if let Some(source) = weak.upgrade() {
+                source.lock().unwrap_or_else(|p| p.into_inner()).take();
+            }
+        });
+        Self {
+            source,
+            timer,
+            end,
+            done: false,
+            footer,
+        }
+    }
+}
+impl Drop for TimedFrames {
+    fn drop(&mut self) {
+        self.timer.abort();
+    }
+}
+impl futures_util::Stream for TimedFrames {
+    // Use the existing Frame type via http-body-util's Stream implementation.
+    type Item = <http_body_util::BodyStream<axum::body::Body> as futures_util::Stream>::Item;
+    fn poll_next(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Self::Item>> {
+        use axum::body::HttpBody;
+        use std::{future::Future, pin::Pin, task::Poll};
+        if self.done {
+            return Poll::Ready(None);
+        }
+        let expired = || {
+            axum::Error::new(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "route deadline elapsed",
+            ))
+        };
+        let mut last = false;
+        let poll = {
+            let mut source = self.source.lock().unwrap_or_else(|p| p.into_inner());
+            match source.as_mut() {
+                None => Poll::Ready(Some(Err(expired()))),
+                Some(body) => match Pin::new(&mut *body).poll_frame(cx) {
+                    Poll::Ready(None) => Poll::Ready(None),
+                    _ if tokio::time::Instant::now() >= self.end => {
+                        Poll::Ready(Some(Err(expired())))
+                    }
+                    other => {
+                        last = body.is_end_stream()
+                            || self
+                                .footer
+                                .as_ref()
+                                .is_some_and(|footer| footer.delivered());
+                        other
+                    }
+                },
+            }
+        };
+        if poll.is_pending() {
+            if Pin::new(&mut self.timer).poll(cx).is_pending() {
+                return Poll::Pending;
+            }
+            self.done = true;
+            return Poll::Ready(Some(Err(expired())));
+        }
+        if last || !matches!(poll, Poll::Ready(Some(Ok(_)))) {
+            self.done = true;
+            self.timer.abort();
+            self.source.lock().unwrap_or_else(|p| p.into_inner()).take();
+        }
+        poll
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_transformed_last_frame_delivered_on_time_has_stable_eof() {
+        use axum::{body::Body, response::Response};
+        use http_body_util::BodyExt;
+        let deadline = RouteDeadline::new(
+            tokio::time::Instant::now() + Duration::from_secs(1),
+            "catalog",
+        );
+        let mut response = deadline
+            .transform(std::future::ready(Response::new(Body::from("ok"))))
+            .await;
+        let bytes = response
+            .body_mut()
+            .frame()
+            .await
+            .unwrap()
+            .unwrap()
+            .into_data()
+            .unwrap();
+        assert_eq!(bytes, "ok");
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert!(response.body_mut().frame().await.is_none());
+    }
 
     #[test]
     fn the_json_default_is_two_minutes() {

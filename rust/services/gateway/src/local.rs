@@ -378,7 +378,7 @@ pub fn media_token(state: &AuthState, app_ok: bool, now: i64, nonce: &str) -> Re
     )
 }
 
-/// `409 {"detail": "模块暂不可用", "code": "module_unavailable", "module": "<id>"}`
+/// `503 {"detail": "模块暂不可用", "code": "module_unavailable", "module": "<id>"}`
 /// (02-architecture.md section 4).
 ///
 /// Built here rather than through `contracts::ErrorEnvelope` so the key order is fixed by

@@ -4,45 +4,22 @@
 //! request to the owning module's current generation over UDS and does no protocol
 //! conversion, so streaming responses, Range and back-pressure all survive."
 //!
-//! That sentence rules out most proxy crates: anything that buffers a body to learn
-//! its length breaks a 4 GiB video, and anything that owns the connection lifecycle
-//! hides the one event this card is graded on - **the client went away**. So the
-//! upstream client is written here, against `tokio::net::UnixStream`, and it makes
-//! three guarantees explicit:
-//!
-//! 1. **The request is forwarded unchanged** except for the `X-MT-*` headers
-//!    (03-contracts.md section 3.2) and the hop-by-hop ones. The request target
-//!    keeps its **raw** query string, because the module is the layer that decodes
-//!    it.
-//! 2. **The response is streamed.** [`forward`] returns as soon as the status line
-//!    and headers arrive; the body is a lazily polled stream over the same socket,
-//!    so a `206` with `Content-Range` reaches the client byte for byte with no
-//!    length recomputation and no buffering of the whole file.
-//! 3. **Disconnect propagates.** The returned stream *owns* the `UnixStream`, so
-//!    when the client hangs up and the response future is dropped, the socket is
-//!    dropped with it and the module sees EOF immediately (04 section 3 requires
-//!    "≤ 2 seconds"; a drop is microseconds). No background task holds the socket
-//!    open, which is why this design was chosen over a `spawn` + channel: a spawned
-//!    reader that is blocked on `read()` cannot notice a dropped receiver until the
-//!    next chunk arrives, and an idle stream never arrives.
-//!
-//! # Why a fresh connection per request
-//!
-//! 04 section 4 says "one pool per generation". A pool is an optimisation, and this
-//! card's contract is behaviour, not throughput; what a pool must *not* do is
-//! outlive its generation. The gateway therefore sends `Connection: close`, keeps
-//! one socket per request, and lets generation correctness be structural rather
-//! than a pool-eviction rule. On a UDS the extra cost is one `connect()` - a memcpy
-//! of the path.
+//! The gateway owns each hop's framing and preserves the raw target, payload and Range
+//! semantics. A capped reader yields partial chunks and reports early EOF. The response
+//! owns a cancellable, one-slot socket reader; downstream cancellation drops the UDS.
+//! The contract timeout is a single absolute deadline shared by connection, upload,
+//! final response headers and body delivery. Zero means no deadline on any phase.
 
-use std::time::Duration;
+mod body;
+mod upload;
 
-use axum::body::Body;
-use bytes::Bytes;
-use futures_util::stream::Stream;
-use http_body_util::BodyExt;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::UnixStream;
+use axum::{body::Body, http::HeaderValue};
+pub use body::BodyStream;
+use body::{Decoder, Framing};
+use std::{future::Future, time::Duration};
+use tokio::io::{AsyncRead, AsyncWriteExt, BufReader};
+use tokio::net::{unix::OwnedReadHalf, UnixStream};
+use tokio::time::Instant;
 
 /// Largest response head the gateway will read from a module.
 ///
@@ -50,18 +27,6 @@ use tokio::net::UnixStream;
 /// emits a 1 MiB header block is broken and the request should fail loudly instead
 /// of growing the gateway's heap.
 pub const MAX_HEADER_BYTES: usize = 64 * 1024;
-
-/// How long to wait for the module's status line and headers.
-///
-/// Deliberately separate from the per-route timeout (02 section 7). A stream route
-/// has **no** total timeout, but a module that accepts the connection and then never
-/// answers must not pin a request forever: five minutes is far beyond any handler
-/// that is working and short enough that a deadlocked one becomes visible.
-pub const HEADER_TIMEOUT: Duration = Duration::from_secs(300);
-
-/// Read buffer for the response body. 32 KiB keeps a `write` syscall per chunk while
-/// staying small enough that a paused client applies back-pressure quickly.
-const BODY_CHUNK: usize = 32 * 1024;
 
 /// Why a proxied request failed.
 #[derive(Debug)]
@@ -82,7 +47,7 @@ pub enum ProxyError {
     HeadersTooLarge,
     /// The framing is something this proxy will not interpret.
     Unsupported(String),
-    /// The header phase took longer than [`HEADER_TIMEOUT`].
+    /// No response head before the absolute route deadline.
     HeaderTimeout,
     /// The client went away while the request was being forwarded. Not a user-facing
     /// error: the connection is already gone.
@@ -99,9 +64,9 @@ impl std::fmt::Display for ProxyError {
             Self::Connect(error) => write!(formatter, "cannot connect to the module: {error}"),
             Self::Request(error) => write!(formatter, "cannot forward the request: {error}"),
             Self::Response(error) => write!(formatter, "cannot read the response: {error}"),
-            Self::BadStatusLine(line) => write!(formatter, "bad status line {line:?}"),
-            Self::BadStatusCode(code) => write!(formatter, "bad status code {code:?}"),
-            Self::BadHeader(line) => write!(formatter, "bad header line {line:?}"),
+            Self::BadStatusLine(_) => formatter.write_str("invalid upstream status line"),
+            Self::BadStatusCode(_) => formatter.write_str("invalid upstream status code"),
+            Self::BadHeader(_) => formatter.write_str("invalid upstream header"),
             Self::HeadersTooLarge => {
                 write!(formatter, "response headers exceed {MAX_HEADER_BYTES}")
             }
@@ -119,55 +84,61 @@ impl std::error::Error for ProxyError {}
 
 /// A request as the gateway will forward it.
 #[derive(Debug, Clone)]
-pub struct UpstreamRequest {
+pub struct UpstreamRequest<V = String> {
     /// HTTP method, upper-case.
     pub method: String,
     /// Origin-form request target: path **and** raw query, exactly as received.
     pub target: String,
     /// Headers to send: the client's, minus every `X-MT-*`, plus the gateway's own.
-    pub headers: Vec<(String, String)>,
+    pub headers: Vec<(String, V)>,
 }
 
 impl UpstreamRequest {
-    /// Serialise the request head.
-    ///
-    /// Every header is checked for `\r`/`\n`/NUL first. Values reach here from two
-    /// places: the client (hyper already refused control characters there) and the
-    /// gateway's own injection, where a configuration value could contain one. The
-    /// second is the one that matters: a request-smuggling bug in the gateway would
-    /// be far worse than one in a module.
+    /// Serialize a request built from text header values.
     pub fn head(&self) -> Result<String, ProxyError> {
+        String::from_utf8(self.wire_head()?)
+            .map_err(|_| ProxyError::UnsafeHeaderValue("header value"))
+    }
+}
+
+impl<V: AsRef<[u8]>> UpstreamRequest<V> {
+    /// Header values on the HTTP wire are octets; entity tags, in particular, can
+    /// legitimately contain non-UTF-8 bytes. Never reinterpret an opaque validator.
+    fn wire_head(&self) -> Result<Vec<u8>, ProxyError> {
+        if !is_safe_token(&self.method) {
+            return Err(ProxyError::UnsafeHeaderValue("method"));
+        }
         if !is_safe_target(&self.target) {
             return Err(ProxyError::UnsafeHeaderValue("request target"));
         }
-        let mut head = String::with_capacity(256);
-        head.push_str(&self.method);
-        head.push(' ');
-        head.push_str(&self.target);
-        head.push_str(" HTTP/1.1\r\n");
+        let mut head = format!("{} {} HTTP/1.1\r\n", self.method, self.target).into_bytes();
         for (name, value) in &self.headers {
             if !is_safe_token(name) {
                 return Err(ProxyError::UnsafeHeaderValue("header name"));
             }
-            if !is_safe_value(value) {
+            let value = value.as_ref();
+            if !value
+                .iter()
+                .all(|&b| b == b'\t' || (b >= b' ' && b != 0x7f))
+            {
                 return Err(ProxyError::UnsafeHeaderValue("header value"));
             }
-            head.push_str(name);
-            head.push_str(": ");
-            head.push_str(value);
-            head.push_str("\r\n");
+            head.extend_from_slice(name.as_bytes());
+            head.extend_from_slice(b": ");
+            head.extend_from_slice(value);
+            head.extend_from_slice(b"\r\n");
         }
-        head.push_str("\r\n");
+        head.extend_from_slice(b"\r\n");
         Ok(head)
     }
 
-    /// One header, case-insensitively.
+    /// One text-valued header, case-insensitively.
     #[must_use]
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value.as_str())
+            .and_then(|(_, value)| std::str::from_utf8(value.as_ref()).ok())
     }
 }
 
@@ -177,7 +148,7 @@ pub struct ResponseHead {
     /// Status code.
     pub status: u16,
     /// Headers in the module's order, names lower-cased.
-    pub headers: Vec<(String, String)>,
+    pub headers: Vec<(String, HeaderValue)>,
 }
 
 impl ResponseHead {
@@ -187,346 +158,224 @@ impl ResponseHead {
         self.headers
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value.as_str())
+            .and_then(|(_, value)| value.to_str().ok())
     }
 }
 
-/// How the response body ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Framing {
-    /// A fixed number of bytes remains.
-    Length(u64),
-    /// `Transfer-Encoding: chunked`.
-    Chunked,
-    /// Read until the module closes.
-    UntilClose,
-    /// Nothing left to read.
-    Done,
-}
-
-/// A streamed response body that owns the upstream socket.
-///
-/// Implements [`Stream`] by hand rather than through `async_stream` or a spawned
-/// task, because the type's `Drop` is the disconnect mechanism: dropping it drops
-/// the socket, and the module's `read()` returns 0 straight away.
-pub struct BodyStream {
-    stream: UnixStream,
-    framing: Framing,
-    /// Bytes read past the current frame, not yet yielded.
-    buffer: Vec<u8>,
-    /// Set once the terminal frame has been yielded.
-    finished: bool,
-}
-
-impl std::fmt::Debug for BodyStream {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("BodyStream")
-            .field("framing", &self.framing)
-            .field("buffered", &self.buffer.len())
-            .field("finished", &self.finished)
-            .finish()
+async fn until<F: Future>(deadline: Option<Instant>, work: F) -> Result<F::Output, ProxyError> {
+    if deadline.is_some_and(|end| Instant::now() >= end) {
+        return Err(ProxyError::HeaderTimeout);
+    }
+    match deadline {
+        Some(end) => tokio::select! { biased;
+            () = tokio::time::sleep_until(end) => Err(ProxyError::HeaderTimeout),
+            value = work => if Instant::now() < end { Ok(value) } else { Err(ProxyError::HeaderTimeout) },
+        },
+        None => Ok(work.await),
     }
 }
 
-impl Stream for BodyStream {
-    type Item = Result<Bytes, std::io::Error>;
-
-    fn poll_next(
-        mut self: std::pin::Pin<&mut Self>,
-        context: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<Option<Self::Item>> {
-        use std::task::Poll;
-
-        if matches!(self.framing, Framing::Done) {
-            return Poll::Ready(None);
-        }
-
-        // 1. Serve whatever the framing already says is available.
-        match self.framing {
-            Framing::Chunked => {
-                if let Some(result) = take_chunk(&mut self.buffer) {
-                    match result {
-                        Ok((payload, finished)) => {
-                            if finished {
-                                self.framing = Framing::Done;
-                            }
-                            if payload.is_empty() {
-                                // A zero chunk carries no payload; poll again for the
-                                // terminal state instead of yielding an empty frame.
-                                return self.poll_next(context);
-                            }
-                            return Poll::Ready(Some(Ok(Bytes::from(payload))));
-                        }
-                        Err(error) => {
-                            self.framing = Framing::Done;
-                            return Poll::Ready(Some(Err(error)));
-                        }
-                    }
-                }
-            }
-            Framing::Length(0) => {
-                self.framing = Framing::Done;
-                return Poll::Ready(None);
-            }
-            Framing::Length(remaining) if !self.buffer.is_empty() => {
-                let available = u64::try_from(self.buffer.len()).unwrap_or(u64::MAX);
-                let take = usize::try_from(remaining.min(available)).unwrap_or(self.buffer.len());
-                let rest = self.buffer.split_off(take);
-                let payload = std::mem::replace(&mut self.buffer, rest);
-                let left = remaining - u64::try_from(take).unwrap_or(0);
-                self.framing = if left == 0 {
-                    Framing::Done
-                } else {
-                    Framing::Length(left)
-                };
-                return Poll::Ready(Some(Ok(Bytes::from(payload))));
-            }
-            _ => {}
-        }
-
-        // 2. Read more from the socket.
-        let mut chunk = vec![0u8; BODY_CHUNK];
-        let mut read = tokio::io::ReadBuf::new(&mut chunk);
-        match tokio::io::AsyncRead::poll_read(
-            std::pin::Pin::new(&mut self.stream),
-            context,
-            &mut read,
-        ) {
-            Poll::Pending => Poll::Pending,
-            Poll::Ready(Err(error)) => {
-                self.framing = Framing::Done;
-                Poll::Ready(Some(Err(error)))
-            }
-            Poll::Ready(Ok(())) => {
-                let filled = read.filled().len();
-                if filled == 0 {
-                    self.framing = Framing::Done;
-                    Poll::Ready(None)
-                } else {
-                    self.buffer.extend_from_slice(&chunk[..filled]);
-                    // Loop back to serve the bytes just read, without another syscall.
-                    self.poll_next(context)
-                }
-            }
-        }
-    }
-}
-
-impl BodyStream {
-    /// Wrap the body in an axum [`Body`], for the response.
-    pub fn into_body(self) -> Body {
-        Body::from_stream(self)
-    }
-}
-
-/// Forward one request and hand back the head plus a streaming body.
-///
-/// The request body is copied first, so the module sees a complete request before it
-/// answers; that matches how the Python stack behaves (uvicorn reads the body before
-/// the handler runs for every route in this contract) and keeps the ordering simple.
-/// Byte-stream *responses* - the expensive direction - are never buffered.
+/// Forward one raw target. Upload and final-head reads may proceed concurrently, so a
+/// module can answer early. An incomplete response owns its transfer. Once a successful
+/// response is complete, only the actual request upload can continue under the same deadline.
 pub async fn forward(
     socket: &str,
     request: &UpstreamRequest,
     body: Body,
-    deadline: Option<Duration>,
+    limit: Option<Duration>,
 ) -> Result<(ResponseHead, BodyStream), ProxyError> {
-    let head = request.head()?;
-    let connect = UnixStream::connect(socket);
-    let mut stream = match deadline {
-        Some(limit) => match tokio::time::timeout(limit, connect).await {
-            Ok(result) => result.map_err(ProxyError::Connect)?,
-            Err(_) => return Err(ProxyError::HeaderTimeout),
-        },
-        None => connect.await.map_err(ProxyError::Connect)?,
-    };
-
-    stream
-        .write_all(head.as_bytes())
-        .await
-        .map_err(ProxyError::Request)?;
-
-    let mut body = body;
-    while let Some(frame) = body.frame().await {
-        let frame =
-            frame.map_err(|error| ProxyError::Request(std::io::Error::other(error.to_string())))?;
-        if let Ok(data) = frame.into_data() {
-            if data.is_empty() {
-                continue;
-            }
-            stream.write_all(&data).await.map_err(ProxyError::Request)?;
-        }
-    }
-    stream.flush().await.map_err(ProxyError::Request)?;
-
-    let mut buffered = Vec::new();
-    let (head, body_buffer) =
-        match tokio::time::timeout(HEADER_TIMEOUT, read_head(&mut stream, &mut buffered)).await {
-            Ok(result) => result?,
-            Err(_) => return Err(ProxyError::HeaderTimeout),
-        };
-
-    // Framing decides how the body ends. `Transfer-Encoding` and `Content-Length`
-    // together was already refused by `parse_head`.
-    let framing = if head.header("transfer-encoding").is_some() {
-        Framing::Chunked
-    } else if let Some(length) = head
-        .header("content-length")
-        .and_then(|value| value.parse::<u64>().ok())
-    {
-        if length == 0 {
-            Framing::Done
-        } else {
-            Framing::Length(length)
-        }
-    } else {
-        // 204/304 and a `HEAD` response must not expect a body.
-        if head.status == 204 || head.status == 304 || request.method.eq_ignore_ascii_case("HEAD") {
-            Framing::Done
-        } else {
-            Framing::UntilClose
-        }
-    };
-
-    Ok((
-        head,
-        BodyStream {
-            stream,
-            framing,
-            buffer: body_buffer,
-            finished: false,
-        },
-    ))
+    forward_wire(socket, request, body, limit, None).await
 }
 
-async fn read_head(
-    stream: &mut UnixStream,
-    buffered: &mut Vec<u8>,
-) -> Result<(ResponseHead, Vec<u8>), ProxyError> {
-    loop {
-        if let Some(position) = find_head_end(buffered) {
-            let head_bytes = buffered[..position].to_vec();
-            let body = buffered[position + 4..].to_vec();
-            let head = parse_head(&head_bytes)?;
-            return Ok((head, body));
-        }
-        if buffered.len() > MAX_HEADER_BYTES {
-            return Err(ProxyError::HeadersTooLarge);
-        }
-        let mut chunk = [0u8; 8192];
-        let read = stream
-            .read(&mut chunk)
+pub(crate) async fn forward_wire<V: AsRef<[u8]> + Clone + From<String>>(
+    socket: &str,
+    request: &UpstreamRequest<V>,
+    body: Body,
+    limit: Option<Duration>,
+    downstream: Option<crate::connection::ConnectionClosed>,
+) -> Result<(ResponseHead, BodyStream), ProxyError> {
+    let deadline = limit
+        .filter(|d| !d.is_zero())
+        .map(|d| {
+            Instant::now()
+                .checked_add(d)
+                .ok_or(ProxyError::HeaderTimeout)
+        })
+        .transpose()?;
+    until(deadline, async {
+        let (head, length) = upload::prepare(request, &body)?;
+        let stream = UnixStream::connect(socket)
             .await
-            .map_err(ProxyError::Response)?;
-        if read == 0 {
-            return Err(ProxyError::Response(std::io::Error::new(
-                std::io::ErrorKind::UnexpectedEof,
-                "the module closed before sending a complete response head",
-            )));
+            .map_err(ProxyError::Connect)?;
+        let (read, mut write) = stream.into_split();
+        let mut reader = BufReader::with_capacity(body::READ_BYTES, read);
+        write.write_all(&head).await.map_err(ProxyError::Request)?;
+        let upload = upload::send(write, body, length, downstream);
+        let (mut head, pending) = response_or_upload(&mut reader, upload, length).await?;
+        let framing =
+            if request.method.eq_ignore_ascii_case("HEAD") || matches!(head.status, 204 | 304) {
+                Framing::Done
+            } else if head.header("transfer-encoding").is_some() {
+                Framing::ChunkSize
+            } else {
+                content_length(&head.headers)?.map_or(Framing::UntilClose, Framing::Length)
+            };
+        crate::headers::remove_hop_headers(&mut head.headers);
+        Ok((
+            head,
+            BodyStream::start(Decoder::new(reader, framing), pending, deadline),
+        ))
+    })
+    .await?
+}
+
+/// A final response can arrive while the application still consumes the request.
+/// Keep a pending successful upload independent of the response framing.
+async fn response_or_upload(
+    reader: &mut BufReader<OwnedReadHalf>,
+    mut upload: upload::Pending,
+    length: Option<u64>,
+) -> Result<(ResponseHead, Option<upload::Pending>), ProxyError> {
+    let head = {
+        let response = read_head(reader);
+        tokio::pin!(response);
+        tokio::select! { biased;
+            result = &mut response => result?,
+            sent = &mut upload => { sent.map_err(ProxyError::Request)?; return Ok((response.await?,None)); }
         }
-        buffered.extend_from_slice(&chunk[..read]);
+    };
+    if head.status >= 300 || length == Some(0) {
+        return Ok((head, None));
+    }
+    Ok((head, Some(upload)))
+}
+
+async fn read_head<R: AsyncRead + Unpin>(
+    reader: &mut BufReader<R>,
+) -> Result<ResponseHead, ProxyError> {
+    let mut budget = MAX_HEADER_BYTES;
+    loop {
+        let mut bytes = Vec::new();
+        loop {
+            let line = body::line(reader, budget)
+                .await
+                .map_err(ProxyError::Response)?;
+            budget -= line.len() + 2;
+            if line.is_empty() {
+                break;
+            }
+            bytes.extend_from_slice(&line);
+            bytes.extend_from_slice(b"\r\n");
+        }
+        let head = parse_head(&bytes)?;
+        if head.status == 101 {
+            return Err(ProxyError::Unsupported("protocol switch".into()));
+        }
+        if head.status >= 200 {
+            return Ok(head);
+        }
+        // A 100/103 has no body and is followed by a final response. The same
+        // absolute deadline and aggregate metadata budget span all interim heads.
     }
 }
 
-fn find_head_end(bytes: &[u8]) -> Option<usize> {
-    bytes.windows(4).position(|window| window == b"\r\n\r\n")
+fn content_length<V: AsRef<[u8]>>(headers: &[(String, V)]) -> Result<Option<u64>, ProxyError> {
+    let invalid = || ProxyError::Unsupported("invalid Content-Length".into());
+    let mut length = None;
+    for (_, field) in headers
+        .iter()
+        .filter(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+    {
+        for text in std::str::from_utf8(field.as_ref())
+            .map_err(|_| invalid())?
+            .split(',')
+            .map(|v| v.trim_matches([' ', '\t']))
+        {
+            if !text.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(invalid());
+            }
+            let n = text.parse::<u64>().map_err(|_| invalid())?;
+            if length.is_some_and(|previous| previous != n) {
+                return Err(invalid());
+            }
+            length = Some(n);
+        }
+    }
+    Ok(length)
+}
+
+fn status(line: &[u8]) -> Result<u16, ProxyError> {
+    let mut parts = line.splitn(3, |&b| b == b' ');
+    if !matches!(parts.next(), Some(b"HTTP/1.0" | b"HTTP/1.1")) {
+        return Err(ProxyError::BadStatusLine(String::new()));
+    }
+    let code = parts
+        .next()
+        .ok_or_else(|| ProxyError::BadStatusLine(String::new()))?;
+    axum::http::StatusCode::from_bytes(code)
+        .ok()
+        .map(|code| code.as_u16())
+        .filter(|&n| n < 600)
+        .ok_or_else(|| ProxyError::BadStatusCode(String::new()))
 }
 
 fn parse_head(bytes: &[u8]) -> Result<ResponseHead, ProxyError> {
-    let text = String::from_utf8_lossy(bytes);
-    let mut lines = text.split("\r\n");
-    let status_line = lines.next().unwrap_or_default();
-    let mut parts = status_line.splitn(3, ' ');
-    let version = parts.next().unwrap_or_default();
-    if !version.starts_with("HTTP/1.") {
-        return Err(ProxyError::BadStatusLine(status_line.to_string()));
-    }
-    let status_text = parts
-        .next()
-        .ok_or_else(|| ProxyError::BadStatusLine(status_line.to_string()))?;
-    let status: u16 = status_text
-        .parse()
-        .map_err(|_| ProxyError::BadStatusCode(status_text.to_string()))?;
-
+    let mut lines = bytes
+        .split(|&b| b == b'\n')
+        .map(|line| line.strip_suffix(b"\r").unwrap_or(line));
+    let status = status(lines.next().unwrap_or_default())?;
     let mut headers = Vec::new();
     let mut chunked = false;
-    let mut content_length = false;
-    for line in lines {
-        if line.is_empty() {
-            continue;
-        }
-        let Some((name, value)) = line.split_once(':') else {
-            return Err(ProxyError::BadHeader(line.to_string()));
-        };
-        let name = name.trim().to_ascii_lowercase();
-        let value = value.trim().to_string();
+    for line in lines.filter(|line| !line.is_empty()) {
+        let invalid = || ProxyError::BadHeader(String::new());
+        let colon = line.iter().position(|&b| b == b':').ok_or_else(invalid)?;
+        let name = std::str::from_utf8(&line[..colon])
+            .ok()
+            .filter(|s| is_safe_token(s))
+            .ok_or_else(invalid)?
+            .to_ascii_lowercase();
+        let raw = &line[colon + 1..];
+        let start = raw
+            .iter()
+            .position(|b| !matches!(b, b' ' | b'\t'))
+            .unwrap_or(raw.len());
+        let end = raw
+            .iter()
+            .rposition(|b| !matches!(b, b' ' | b'\t'))
+            .map_or(start, |p| p + 1);
+        let value = HeaderValue::from_bytes(&raw[start..end]).map_err(|_| invalid())?;
         if name == "transfer-encoding" {
-            if !value.eq_ignore_ascii_case("chunked") {
-                return Err(ProxyError::Unsupported(format!(
-                    "Transfer-Encoding: {value}"
-                )));
+            if chunked || !value.as_bytes().eq_ignore_ascii_case(b"chunked") {
+                return Err(ProxyError::Unsupported(
+                    "unsupported Transfer-Encoding".into(),
+                ));
             }
             chunked = true;
         }
-        if name == "content-length" {
-            content_length = true;
+        if name == "connection"
+            && !value
+                .as_bytes()
+                .split(|b| *b == b',')
+                .map(|s| s.trim_ascii())
+                .filter(|s| !s.is_empty())
+                .all(|s| std::str::from_utf8(s).is_ok_and(is_safe_token))
+        {
+            return Err(invalid());
         }
         headers.push((name, value));
     }
-    if chunked && content_length {
-        // Both together is the classic smuggling shape; refuse rather than pick one.
-        return Err(ProxyError::Unsupported(
-            "both Transfer-Encoding and Content-Length".to_string(),
-        ));
+    if let Some(len) = content_length(&headers)? {
+        if chunked {
+            return Err(ProxyError::Unsupported(
+                "both Transfer-Encoding and Content-Length".into(),
+            ));
+        }
+        headers.retain(|(k, _)| k != "content-length");
+        if status != 204 && status >= 200 {
+            headers.push(("content-length".into(), HeaderValue::from(len)));
+        }
     }
     Ok(ResponseHead { status, headers })
-}
-
-/// Decode the next chunk of a `Transfer-Encoding: chunked` body.
-///
-/// `Ok((payload, finished))`, or `None` when more bytes are needed. A malformed size
-/// line is an error rather than a silent end, because a truncated video that looks
-/// complete is worse than a failed request.
-fn take_chunk(buffer: &mut Vec<u8>) -> Option<Result<(Vec<u8>, bool), std::io::Error>> {
-    let line_end = buffer.windows(2).position(|window| window == b"\r\n")?;
-    let size_text = String::from_utf8_lossy(&buffer[..line_end]).to_string();
-    // Chunk extensions (`;foo=bar`) are legal and meaningless here.
-    let size_text = size_text.split(';').next().unwrap_or("").trim().to_string();
-    let Ok(size) = usize::from_str_radix(&size_text, 16) else {
-        buffer.drain(..line_end + 2);
-        return Some(Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            format!("bad chunk size {size_text:?}"),
-        )));
-    };
-    if size == 0 {
-        // Zero chunk, then an optional trailer block ending in CRLF.
-        let rest = &buffer[line_end + 2..];
-        if rest.len() >= 2 && &rest[..2] == b"\r\n" {
-            buffer.drain(..line_end + 4);
-            return Some(Ok((Vec::new(), true)));
-        }
-        // A trailer section: find its terminating blank line.
-        if let Some(trailer_end) = find_head_end(rest) {
-            buffer.drain(..line_end + 2 + trailer_end + 4);
-            return Some(Ok((Vec::new(), true)));
-        }
-        return None;
-    }
-    let total = line_end + 2 + size + 2;
-    if buffer.len() < total {
-        return None;
-    }
-    let payload = buffer[line_end + 2..line_end + 2 + size].to_vec();
-    buffer.drain(..total);
-    Some(Ok((payload, false)))
-}
-
-fn is_safe_value(value: &str) -> bool {
-    !value
-        .bytes()
-        .any(|byte| byte == b'\r' || byte == b'\n' || byte == 0)
 }
 
 fn is_safe_token(name: &str) -> bool {
@@ -570,6 +419,19 @@ fn is_safe_target(target: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io;
+
+    #[tokio::test]
+    async fn metadata_line_budget_counts_bytes_including_crlf() {
+        let wire: &[u8] = b"sample\r\nrest";
+        let mut reader = BufReader::new(wire);
+        assert_eq!(body::line(&mut reader, 8).await.unwrap(), b"sample");
+        let mut reader = BufReader::new(wire);
+        assert_eq!(
+            body::line(&mut reader, 7).await.unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+    }
 
     fn request(target: &str) -> UpstreamRequest {
         UpstreamRequest {
@@ -646,47 +508,43 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn decodes_chunked_frames() {
-        let mut buffer = b"5\r\nhello\r\n".to_vec();
-        let (payload, finished) = take_chunk(&mut buffer).unwrap().unwrap();
-        assert_eq!(payload, b"hello");
-        assert!(!finished);
-        assert!(buffer.is_empty());
-
-        let mut buffer = b"0\r\n\r\n".to_vec();
-        let (payload, finished) = take_chunk(&mut buffer).unwrap().unwrap();
-        assert!(payload.is_empty());
-        assert!(finished);
+    fn chunked(wire: &[u8]) -> Decoder<&[u8]> {
+        Decoder::new(BufReader::new(wire), Framing::ChunkSize)
     }
 
-    #[test]
-    fn waits_for_a_partial_chunk() {
-        let mut buffer = b"5\r\nhel".to_vec();
-        assert!(take_chunk(&mut buffer).is_none());
-        buffer.extend_from_slice(b"lo\r\n");
-        let (payload, finished) = take_chunk(&mut buffer).unwrap().unwrap();
-        assert_eq!(payload, b"hello");
-        assert!(!finished);
+    #[tokio::test]
+    async fn decodes_chunked_frames() {
+        let mut body = chunked(b"5\r\nhello\r\n0\r\n\r\n");
+        assert_eq!(body.next_piece().await.unwrap().unwrap(), "hello");
+        assert!(body.next_piece().await.unwrap().is_none());
     }
 
-    #[test]
-    fn accepts_chunk_extensions_and_trailers() {
-        let mut buffer = b"3;foo=bar\r\nabc\r\n".to_vec();
-        let (payload, _) = take_chunk(&mut buffer).unwrap().unwrap();
-        assert_eq!(payload, b"abc");
-
-        // A trailer block after the zero chunk.
-        let mut buffer = b"0\r\nX-Checksum: abc\r\n\r\n".to_vec();
-        let (payload, finished) = take_chunk(&mut buffer).unwrap().unwrap();
-        assert!(payload.is_empty());
-        assert!(finished);
+    #[tokio::test]
+    async fn a_partial_chunk_delivers_available_bytes_before_its_end() {
+        let mut body = chunked(b"5\r\nhel");
+        assert_eq!(body.next_piece().await.unwrap().unwrap(), "hel");
+        assert_eq!(
+            body.next_piece().await.unwrap_err().kind(),
+            io::ErrorKind::UnexpectedEof
+        );
     }
 
-    #[test]
-    fn a_bad_chunk_size_is_an_error_not_a_silent_end() {
-        let mut buffer = b"zz\r\nabc\r\n".to_vec();
-        let result = take_chunk(&mut buffer).unwrap();
-        assert!(result.is_err());
+    #[tokio::test]
+    async fn accepts_chunk_extensions_and_trailers() {
+        let mut body = chunked(b"3;foo=bar\r\nabc\r\n0\r\nX-Checksum: abc\r\n\r\n");
+        assert_eq!(body.next_piece().await.unwrap().unwrap(), "abc");
+        assert!(body.next_piece().await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_bad_chunk_size_is_an_error_not_a_silent_end() {
+        assert_eq!(
+            chunked(b"zz\r\nabc\r\n")
+                .next_piece()
+                .await
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidData
+        );
     }
 }
