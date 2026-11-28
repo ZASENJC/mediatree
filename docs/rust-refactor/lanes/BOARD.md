@@ -1,7 +1,7 @@
 # 全局看板
 
 > **唯一**的全局状态表，只由总协调修改（10 §7）。车道 `STATUS.md` 的“当前任务卡”表自 W2 起停止维护，保留为历史记录；它们在 2026-11-27 审计时已严重过时（例如 `E/STATUS.md` 仍把 E1a / E1b / E6 / E8 写成“待指派”）。
-> 更新：2026-11-27；`rust-refactor` @ `00f6847`
+> 盘点日期：2026-11-28。盘点起点 `rust-refactor@4cae0ef`，最近完整集成验收 `9ea4414`。本阶段成果、关闭条件与 P2–P6 路径见[阶段交接](../HANDOFF-2026-11-28.md)。
 > 卡状态机：待开始 → 已派发 → 计划待批 → 实现中 → 待评审 → 修改中 → 评审通过 → 已合并 → 已清理（另有：阻塞）
 > “评审”一列：`通过（文件）` = 有 `<卡>.review.md` 且结论为通过；`未记录` = 卡级文件写“待评审”或没有评审结论文件；`门槛复跑` = 只有门槛报告里的总协调复跑，不等于独立评审。
 
@@ -36,19 +36,19 @@
 | C1 | workspace / xtask | `b5dc815` `72a3cee` `97f5e5a` `81f8551` | 未记录 | C12 补检 |
 | C2 | contracts crate | `35b43de` `6e4fba2` | 未记录 | — |
 | C3 | sdk | `316f35d` | 未记录 | C11 扩展 |
-| C4 | host | `7e4232d` `11a5e62` `419b353` | 未记录 | **RV-5** |
-| C4b | 接线修复 | `f7ca6d0` | 未记录（待复评） | **RV-5** |
-| C5 | gateway | `213526a` | 未记录 | **RV-1** |
-| C7 | 共享库 | `720ed53`（接纳桩）；`mt-auth` 等实现代码随 `72a3cee` 入库（该提交信息标为 C1） | 未记录 | **RV-2** |
-| C8 | 热替换 | `e1e10c5` | 未记录 | **RV-5** |
+| C4 | host | `7e4232d` `11a5e62` `419b353` | RV-5 需修改 | 见 [RV-5 报告](C/C4.review.md) 与 W2 宿主修复分工 |
+| C4b | 接线修复 | `f7ca6d0` | RV-5 需修改 | 与 C4 / C8 共用 [RV-5 报告](C/C4.review.md) |
+| C5 | gateway | `213526a` | RV-1 阻断 | 网关分项修复状态见 §2；[原始评审](C/C5.review.md) |
+| C7 | 共享库 | `720ed53`（接纳桩）；`mt-auth` 等实现代码随 `72a3cee` 入库（该提交信息标为 C1） | RV-2 需修改 | FX-4 已合入；其余见 [RV-2](C/C7.review.md) 与 §2 |
+| C8 | 热替换 | `e1e10c5` | RV-5 需修改 | [RV-5](C/C4.review.md) 跟踪真实宿主接线、发布与回退 |
 | C9 / C9b | P1 演示与门槛 | `dd46c5c` `00f6847` / `22770e2` | 验证卡 | 卡级文件头部仍写“不通过”（R1） |
 | D1 | 迁移 | `b3fcf14` | 未记录 | — |
 | D2 | 只读库 | `163a4c3` `af8781f` `6b7fd7b` | 未记录 | — |
-| D3 | storaged | `70a7fab` | 未记录 | **RV-3** |
-| D3b | catalog 写命令 | `e23f84b` | 未记录 | **RV-3** |
+| D3 | storaged | `70a7fab` | RV-3 阻断 | [RV-3](D/D3.review.md)，恢复与维护停写见 FX-5a |
+| D3b | catalog 写命令 | `e23f84b` | RV-3 阻断 | [RV-3](D/D3.review.md)，目录写入意见由对应修复卡承接 |
 | E1a | catalog 读 | `9420bfd` | 未记录 | RV-6 |
 | E1b | catalog 写 | `97c62e7` | 未记录 | RV-6；`E1b.md` §5 阻塞已由 D3b 解除（R1） |
-| E6 | plugin-runner | `dacb5a7` | 未记录 | **RV-4**；E6b |
+| E6 | plugin-runner | `dacb5a7` | RV-4 需修改 | 见 [RV-4](E/E6.review.md)，C7b / E6b 分项收口 |
 | E8 | plugin-bangumi | `c550837` | 未记录 | 独立 workspace，xtask 扫不到（C12） |
 | F1 | npm workspaces | `2ca1c50` `f5cdc24` | 未记录 | — |
 | F2 | 前端 sdk | `fb6a4fc` | 未记录 | RV-7 |
@@ -62,8 +62,8 @@
 | 批次 | 卡 | 子会话 | 状态 | 前置（未满足的） | 备注 |
 |---|---|---|---|---|---|
 | W2-0a | C10 依赖安全升级 | `c10-impl` | 已本地合入 `a61a8e8`，集成复验 18/18 通过 | — | [评审通过](C/C10.review.md)，0 CRITICAL、0 HIGH、1 MEDIUM。独立 P1 全场景 37/37；此前 5 对性能样本不足以确定负载来源或排除回退 |
-| W2-0a | B3b 字段合并 spec | `b3b-spec` | 已合入 `db7131d` | — | [复评通过](B/B3b.review.md)；072…079 按 ADR-019 定稿，登记与契约正由 A9d 同步 |
-| W2-0a | B3c 手动刮削 spec | `b3c-spec` | 已合入 `60f85ee` | — | [三评通过](B/B3c.review.md)，集成分支 66 例离线双跑一致。080…087 按 ADR-019 定稿，待 A9d 同步 |
+| W2-0a | B3b 字段合并 spec | `b3b-spec` | 已合入 `db7131d` | — | [复评通过](B/B3b.review.md)；072…079 已按 ADR-019 由 A9d 同步至集成分支 |
+| W2-0a | B3c 手动刮削 spec | `b3c-spec` | 已合入 `60f85ee` | — | [三评通过](B/B3c.review.md)，集成分支 66 例离线双跑一致。080…087 已按 ADR-019 由 A9d 同步至集成分支 |
 | W2-0a | RV-1 gateway | `rv1-gateway` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 1 · HIGH 10 → FX-1a/b/c |
 | W2-0a | RV-2 共享库 | `rv2-shared` | 已合并（评审文件 `ab990ae`） | — | 需修改：HIGH 10 → FX-2/3/4、C7b、C14 |
 | W2-0a | RV-3 storaged | `rv3-storaged` | 已合并（评审文件 `ab990ae`） | — | 阻断：CRITICAL 4 · HIGH 14 → FX-5a/b、FX-6、C14 |
@@ -71,7 +71,7 @@
 | W2-0a | 用户决策 D-1…D-8 | — | 已完成（2026-11-27） | — | ADR-017；`_orchestrator/DECISIONS-W2-0a.md` |
 | W2-0a | A9c 决定落到 09 与契约 | `a9c-diff` | 卡级通过，合并阻断 | 非豁免的 host wiring 失败 | 三评 `4d0a22d` 签署 `1ca36c4`；R2-01 已关闭。候选 A9c 需独立解除集成失败再合入 |
 | W2-0a | A9d 单片重刮、封面和清理决定 | `a9c-diff`（续用） | 已本地合入 `9ea4414` | — | [二评签署](A/A9d.review.md) `5c7998b`，三项关闭；集成复验 10/10，通过 1393、忽略 1。A9c 的合并阻断单列。 |
-| W2-0a | R1 文档同步 | 总协调 | 待开始 | 计划批准 | `Cargo.toml` 注释部分排在 C10 之后 |
+| W2-0a | R1 文档同步 | 总协调 | 部分完成 | 后续仍按 11 §2.1 逐项核对 | 已更新入口、看板、门槛索引和阶段交接；历史占位说明与卡级欠账尚待核销 |
 | W2-0b | C11 sdk 运行骨架 | `c11-impl` | 独立会话已提议，尚未启动 | 启动时核实实际分支与模型 | FX-4 依赖已满足；以包含 `6040632` 的集成版本为基线 |
 | W2-0b | C12 本地闸门与 xtask 补检 | `c12-impl` | 待开始 | C10 | |
 | W2-0b | C13 监管测试时好时坏 | `c13-impl` | 独立会话已提议，尚未启动 | 启动后核验集成基线与模型 | 优先核对 RV-5 的 46/50 与非豁免 wiring，用各自的回归证据验收 |
@@ -92,11 +92,11 @@
 | W2-0c | E1d catalog 样板整固 | `e1d-impl` | 待开始 | C11、C12 | |
 | W2-0c | E6b plugin-runner 改走 mt-net | `e6b-impl` | 待开始 | C7b、C11、C12 | |
 | W2-0c | FX-6 catalog 写入与 Python 对齐 | `e1d-impl`（续用） | 待开始 | E1d、C14、C15 | B01–B04 |
-| W2-1 | E1c · E2 · E3 · E12 · E7a/b/c · E9 · D3c → D3d · F4b…F4g | 见 11 §3.2 | 待开始 | W2-0 出口；D-1…D-3；D3c 另需 B3b、B3c | |
-| W2-2 | E4 · E5 · E10a–d · E11 · E13 · E14 · F5a · F6a–c | 见 11 §3.3 | 待开始 | P2；D-4、D-5；E10a 需 D3c，E11 需 D3d | |
+| W2-1 | E1c · E2 · E3 · E12 · E7a/b/c · E9 · D3c → D3d · F4b…F4g | 见 11 §3.2 | 待开始 | W2-0 出口；相关卡需 A9c 合入（B3b/B3c 已合入） | |
+| W2-2 | E4 · E5 · E10a–d · E11 · E13 · E14 · F5a · F6a–c | 见 11 §3.3 | 待开始 | P2；E10a 需 D3c，E11 需 D3d（D-4、D-5 已定稿） | |
 | W2-3 | E15 · E16a–c · F5b · F7 · F8 · G4a | 见 11 §3.4 | 待开始 | P3 / P4 | |
 
-## 3. 在跑的子会话
+## 3. 子会话交接索引
 
 模型一律为 Astra（`mythos-magpie-0385862194[1m]`），推理强度 xhigh（10 §2）。worktree 在 `/Volumes/STU/Code/mediatree/.claude/worktrees/<分支名去掉 claude/ 前缀>`。
 

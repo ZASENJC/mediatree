@@ -161,6 +161,7 @@ docker compose up -d
 | 文档 | 说明 |
 |---|---|
 | [文档站](https://zasenjc.github.io/mediatree/) | 推荐入口，包含部署、配置、刮削、升级、API 和开发文档 |
+| [Rust 重构进度](docs/rust-refactor/README.md) | 本地开发分支的阶段验收与交接。当前部署仍使用 Python 后端。 |
 | [README_en.md](README_en.md) | English README |
 | [CHANGELOG_zh-CN.md](CHANGELOG_zh-CN.md) | 中文版本历史 |
 | [CHANGELOG.md](CHANGELOG.md) | 英文版本历史 |
