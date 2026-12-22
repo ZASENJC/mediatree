@@ -129,10 +129,18 @@ async fn a_name_that_is_not_utf8_is_not_a_library() {
         std::fs::create_dir(media.path().join(name)).unwrap();
     }
     let world = world(media.path()).await;
-    let found = Libraries::discover(&world.platform()).await;
+    let platform = world.platform();
+    let log = tempfile::NamedTempFile::new().unwrap();
+    let subscriber = tracing_subscriber::fmt().with_writer(log.reopen().unwrap());
+    let logging = tracing::subscriber::set_default(subscriber.finish());
     let expected = ["anime", "tv"].map(|name| media.path().join(name));
-    assert_eq!(
-        found.roots(),
-        expected.map(|path| path.to_str().unwrap().to_owned())
-    );
+    let expected = expected.map(|path| path.to_str().unwrap().to_owned());
+    for _ in 0..3 {
+        let found = Libraries::discover(&platform).await;
+        assert_eq!(found.roots(), expected);
+    }
+    drop(logging);
+    // 每次请求都会列目录，同一个目录只记一次。
+    let log = std::fs::read_to_string(log.path()).unwrap();
+    assert_eq!(log.matches("目录名不是 UTF-8").count(), 1, "{log}");
 }

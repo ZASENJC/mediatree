@@ -84,23 +84,16 @@ async fn every_golden_dataset_matches() {
     assert_eq!(compared, 63);
 }
 
-/// DIFF-106：录制时显示目录名，现在显示扫描得到的片名。
-const SCANNED_TITLES: [(&str, &str); 9] = [
+/// DIFF-106：录制时显示目录名，现在显示去掉集号的片名。
+const SCANNED_TITLES: [(&str, &str); 2] = [
     (
         "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
-        "Sousou no Frieren - 01",
+        "Sousou no Frieren",
     ),
     (
         "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
-        "Sousou no Frieren - 02",
+        "Sousou no Frieren",
     ),
-    ("Edge Cases/.hidden", "隐藏目录里的视频"),
-    ("Edge Cases/__MACOSX", "资源分支视频"),
-    ("Edge Cases/单视频目录", "单视频"),
-    ("Edge Cases/损坏NFO", "损坏NFO视频"),
-    ("Edge Cases/跳过目录/正常子目录", "正常子目录视频"),
-    ("Movies/2021", "沙丘 Dune"),
-    ("Movies/2021/沙丘 Dune (2021)", "沙丘 Dune"),
 ];
 
 fn with_scanned_titles(mut nodes: Value) -> Value {

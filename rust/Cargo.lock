@@ -1611,6 +1611,7 @@ dependencies = [
 name = "mt-store"
 version = "0.0.0"
 dependencies = [
+ "mt-localmeta",
  "mt-naming",
  "rusqlite",
  "serde_json",
@@ -2903,6 +2904,7 @@ name = "user-state"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "mt-auth",
  "mt-store",
  "sdk",
  "serde_json",

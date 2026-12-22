@@ -19,6 +19,7 @@ serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+mt-auth.workspace = true
 sdk = { workspace = true, features = ["testkit"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
