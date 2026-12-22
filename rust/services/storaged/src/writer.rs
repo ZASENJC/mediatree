@@ -15,7 +15,7 @@ use crate::log;
 pub struct Writer {
     path: PathBuf,
     data_dir: PathBuf,
-    /// `None` only while a restore replaces the file, or after reopening it failed.
+    /// `None` after a restore that only the next start can settle.
     conn: Mutex<Option<Connection>>,
     /// Held for the life of the writer; the kernel drops it with the process.
     _lock: Option<File>,
@@ -49,6 +49,7 @@ impl Writer {
             std::fs::create_dir_all(parent).map_err(io_error)?;
         }
         let lock = lock_database(&path)?;
+        crate::admin::finish_interrupted(&path)?;
         let conn = open_and_migrate(&path)?;
         Ok(Self {
             path,
@@ -120,61 +121,13 @@ impl Writer {
         body(self.lock().as_ref().ok_or_else(closed)?)
     }
 
-    /// Runs `body` while the database file has no connection, then reopens it.
-    ///
-    /// # Errors
-    ///
-    /// Whatever `body` returns, or the failure to reopen.
-    pub fn with_closed_connection<T>(
+    /// Hands the connection itself to a restore. Leaving the slot empty closes the
+    /// writer until the process restarts.
+    pub(crate) fn exclusively<T>(
         &self,
-        body: impl FnOnce() -> Result<T, StoragedError>,
+        body: impl FnOnce(&mut Option<Connection>) -> Result<T, StoragedError>,
     ) -> Result<T, StoragedError> {
-        let mut guard = self.lock();
-        // Checkpoint *before* closing. SQLite normally checkpoints on the last
-        // close, but "normally" is not enough here: DIFF-007's whole lesson is that
-        // assuming the WAL was drained is what corrupted databases. An explicit
-        // `TRUNCATE` checkpoint guarantees (a) every committed page is in the main
-        // file, so the preserved `.pre-restore` copy is complete, and (b) the
-        // `-wal` is empty, so the delete below has nothing to lose.
-        if let Some(conn) = guard.as_ref() {
-            if let Err(error) = checkpoint(conn) {
-                // A checkpoint can be blocked by a reader. That is *not* fatal for
-                // the restore — the `-wal` is deleted afterwards either way — but it
-                // must be visible, because it means the preserved copy is missing
-                // whatever the WAL still holds.
-                log::warn(
-                    "WAL checkpoint before restore did not complete; the pre-restore copy may lack \
-                     the pages still in the write-ahead log",
-                    &[("error", serde_json::json!(error.to_string()))],
-                );
-            }
-        }
-        // `take()` drops the connection when the local goes out of scope, which
-        // releases the file handle.
-        drop(guard.take());
-        let result = body();
-        // Reopen regardless of the outcome: a rejected restore must not leave the
-        // service without a connection.
-        let reopened = open_and_migrate(&self.path);
-        match (result, reopened) {
-            (Ok(value), Ok(conn)) => {
-                *guard = Some(conn);
-                Ok(value)
-            }
-            (Err(error), Ok(conn)) => {
-                *guard = Some(conn);
-                Err(error)
-            }
-            (Ok(_), Err(error)) => Err(error),
-            // The body's error explains *what* the caller did wrong; report it and
-            // keep the reopen failure as the hint, because the reopen failure alone
-            // would hide a rejected-restore message.
-            (Err(error), Err(reopen)) => Err(error.with_hint(format!(
-                "additionally, reopening {} failed: {}",
-                self.path.display(),
-                reopen.message
-            ))),
-        }
+        body(&mut self.lock())
     }
 
     /// Applies the schema migration.
@@ -190,10 +143,10 @@ impl Writer {
     }
 }
 
-fn closed() -> StoragedError {
+pub(crate) fn closed() -> StoragedError {
     StoragedError::new(
         ErrorCode::MaintenanceInProgress,
-        "the database is closed for a restore",
+        "an unfinished restore closed the database until the service restarts",
     )
 }
 
@@ -222,19 +175,6 @@ fn lock_database(path: &Path) -> Result<Option<File>, StoragedError> {
             Ok(None)
         }
     }
-}
-
-/// Runs a truncating checkpoint.
-///
-/// # Errors
-///
-/// [`ErrorCode::Sqlite`].
-pub fn checkpoint(conn: &Connection) -> Result<(), StoragedError> {
-    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
-        row.get::<_, i64>(0)
-    })
-    .map(|_| ())
-    .map_err(sqlite_error)
 }
 
 /// The database page size.
@@ -266,11 +206,8 @@ pub fn open_and_migrate(path: &Path) -> Result<Connection, StoragedError> {
 
 /// Whether `candidate` resolves inside `root`.
 ///
-/// Both sides are canonicalized when they exist, so a symlink inside the data
-/// directory cannot point a snapshot outside it. A non-existent candidate is
-/// resolved through its closest existing ancestor, which is what makes
-/// "snapshot to a file that does not exist yet" work while still rejecting
-/// `../`.
+/// Links are resolved. A path that does not exist yet is resolved through its closest
+/// existing ancestor.
 #[must_use]
 pub fn contains(root: &Path, candidate: &Path) -> bool {
     let Ok(root) = canonical_or_self(root) else {
@@ -289,8 +226,6 @@ fn canonical_or_self(path: &Path) -> Result<PathBuf, std::io::Error> {
     match path.canonicalize() {
         Ok(canonical) => Ok(canonical),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            // Walk up to the closest existing ancestor and re-attach the rest, so
-            // a not-yet-created destination is still checked for containment.
             let mut missing = Vec::new();
             let mut current = path;
             loop {
@@ -322,102 +257,68 @@ fn canonical_or_self(path: &Path) -> Result<PathBuf, std::io::Error> {
 mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("storaged-writer-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("temp dir");
-        dir
-    }
-
-    #[test]
-    fn open_creates_the_database_and_the_schema() {
-        let dir = temp_dir("open");
-        let path = dir.join("browser.db");
-        let writer = Writer::open(&path, &dir).expect("open");
-        let tables = writer
-            .inspect(|conn| mt_store::schema::table_names(conn).map_err(sqlite_error))
-            .expect("tables");
-        assert!(tables.iter().any(|table| table == "movies"));
-        assert!(tables.iter().any(|table| table == "user_data"));
-        assert!(tables.iter().any(|table| table == "tags"));
-    }
-
-    #[test]
-    fn immediate_transaction_commits_and_rolls_back() {
-        let dir = temp_dir("immediate");
-        let writer = Writer::open(dir.join("browser.db"), &dir).expect("open");
+    fn text(writer: &Writer, sql: &str) -> String {
         writer
-            .immediate(|transaction| {
-                transaction
-                    .execute("INSERT INTO categories (name) VALUES (?)", ["committed"])
+            .inspect(|conn| {
+                conn.query_row(sql, [], |row| row.get(0))
+                    .map_err(sqlite_error)
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn a_failed_transaction_leaves_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let writer = Writer::open(dir.path().join("browser.db"), dir.path()).unwrap();
+        let add = |name: &str, fail: bool| {
+            writer.immediate(|tx| {
+                tx.execute("INSERT INTO categories (name) VALUES (?)", [name])
                     .map_err(sqlite_error)?;
+                if fail {
+                    return Err(StoragedError::new(ErrorCode::InvalidArguments, "abort"));
+                }
                 Ok(())
             })
-            .expect("commit");
-
-        let rolled_back = writer.immediate(|transaction| {
-            transaction
-                .execute("INSERT INTO categories (name) VALUES (?)", ["rolled"])
-                .map_err(sqlite_error)?;
-            Err::<(), _>(StoragedError::new(ErrorCode::InvalidArguments, "abort"))
-        });
-        assert!(rolled_back.is_err());
-
-        let names: Vec<String> = writer
-            .inspect(|conn| {
-                let mut statement = conn
-                    .prepare("SELECT name FROM categories ORDER BY name")
-                    .map_err(sqlite_error)?;
-                let rows = statement
-                    .query_map([], |row| row.get::<_, String>(0))
-                    .map_err(sqlite_error)?;
-                rows.collect::<Result<Vec<_>, _>>().map_err(sqlite_error)
-            })
-            .expect("read");
-        assert_eq!(names, vec!["committed".to_owned()]);
+        };
+        add("kept", false).unwrap();
+        add("lost", true).unwrap_err();
+        assert_eq!(
+            text(&writer, "SELECT group_concat(name) FROM categories"),
+            "kept"
+        );
     }
 
     #[test]
-    fn connection_parameters_match_data_compat() {
-        let dir = temp_dir("pragmas");
-        let writer = Writer::open(dir.join("browser.db"), &dir).expect("open");
-        let (journal, foreign, busy) = writer
-            .inspect(|conn| {
-                let journal: String = conn
-                    .pragma_query_value(None, "journal_mode", |row| row.get(0))
-                    .map_err(sqlite_error)?;
-                let foreign: i64 = conn
-                    .pragma_query_value(None, "foreign_keys", |row| row.get(0))
-                    .map_err(sqlite_error)?;
-                let busy: i64 = conn
-                    .pragma_query_value(None, "busy_timeout", |row| row.get(0))
-                    .map_err(sqlite_error)?;
-                Ok((journal, foreign, busy))
-            })
-            .expect("pragmas");
-        assert_eq!(journal.to_lowercase(), "wal");
-        assert_eq!(foreign, 1);
-        assert_eq!(busy, 5000);
+    fn the_connection_matches_python() {
+        let dir = tempfile::tempdir().unwrap();
+        let writer = Writer::open(dir.path().join("browser.db"), dir.path()).unwrap();
+        let settings = "SELECT json_array(journal_mode, foreign_keys, timeout)
+                        FROM pragma_journal_mode, pragma_foreign_keys, pragma_busy_timeout";
+        assert_eq!(text(&writer, settings), r#"["wal",1,5000]"#);
+    }
+
+    /// D12: two writers would each hand out leases for the same library.
+    #[test]
+    fn a_second_writer_does_not_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("browser.db");
+        let first = Writer::open(&path, dir.path()).unwrap();
+        let second = Writer::open(&path, dir.path()).unwrap_err();
+        assert_eq!(second.code, ErrorCode::Busy);
+        drop(first);
+        Writer::open(&path, dir.path()).unwrap();
     }
 
     #[test]
-    fn a_database_outside_the_data_dir_is_refused() {
-        let dir = temp_dir("containment");
-        let outside = dir.join("elsewhere");
-        std::fs::create_dir_all(&outside).expect("dir");
-        let error =
-            Writer::open(outside.join("browser.db"), dir.join("data")).expect_err("refused");
-        assert_eq!(error.code, ErrorCode::PathNotAllowed);
-    }
-
-    #[test]
-    fn containment_rejects_parent_traversal() {
-        let dir = temp_dir("traversal");
-        let nested = dir.join("data");
-        std::fs::create_dir_all(&nested).expect("dir");
-        assert!(contains(&nested, &nested.join("browser.db")));
-        assert!(!contains(&nested, &nested.join("../escape.db")));
-        assert!(!contains(&nested, &dir.join("escape.db")));
+    fn only_the_data_directory_is_used() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        std::fs::create_dir(&data).unwrap();
+        let outside = Writer::open(dir.path().join("browser.db"), &data).unwrap_err();
+        assert_eq!(outside.code, ErrorCode::PathNotAllowed);
+        assert!(contains(&data, &data.join("new/browser.db")));
+        assert!(!contains(&data, &data.join("../browser.db")));
+        std::os::unix::fs::symlink(dir.path(), data.join("out")).unwrap();
+        assert!(!contains(&data, &data.join("out/browser.db")));
     }
 }

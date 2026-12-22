@@ -1,6 +1,6 @@
 //! Command dispatch: who may run what, under which lease, in which transaction.
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 
 use serde_json::{json, Value as Json};
 use storage_api::{
@@ -9,7 +9,7 @@ use storage_api::{
     StoragedError, DEFAULT_BATCH_CHUNK,
 };
 
-use crate::admin::Admin;
+use crate::admin;
 use crate::auth::Caller;
 use crate::commands::{self, library, Audit, Context};
 use crate::lease::{LeaseRegistry, DEFAULT_TTL_MS};
@@ -47,7 +47,9 @@ struct Gate {
 pub struct Service {
     config: ServiceConfig,
     gate: Mutex<Gate>,
-    admin: Admin,
+    writer: Writer,
+    /// Held by a running snapshot or restore.
+    copying: Mutex<()>,
     counters: log::Counters,
 }
 
@@ -71,7 +73,8 @@ impl Service {
                 leases: LeaseRegistry::new()?,
                 maintenance: None,
             }),
-            admin: Admin::new(writer),
+            writer,
+            copying: Mutex::new(()),
             counters: log::Counters::default(),
         })
     }
@@ -79,7 +82,7 @@ impl Service {
     /// The writer, for tests and diagnostics.
     #[must_use]
     pub fn writer(&self) -> &Writer {
-        self.admin.writer()
+        &self.writer
     }
 
     /// Request counters for the metrics endpoint.
@@ -316,13 +319,14 @@ impl Service {
     ///
     /// # Errors
     ///
-    /// See [`Admin::snapshot`].
+    /// [`ErrorCode::MaintenanceInProgress`] next to another snapshot or restore, or the
+    /// reason nothing was written; an existing backup stays as it was.
     pub fn snapshot_report(
         &self,
         request: &SnapshotRequest,
     ) -> Result<SnapshotReport, StoragedError> {
-        let _maintenance = self.begin_maintenance("admin.snapshot")?;
-        let report = self.admin.snapshot(request)?;
+        let _copying = self.begin_copy()?;
+        let report = admin::snapshot(&self.writer, request)?;
         log::info(
             "snapshot completed",
             &[
@@ -344,10 +348,22 @@ impl Service {
     ///
     /// # Errors
     ///
-    /// See [`Admin::restore`].
+    /// [`ErrorCode::RestoreRejected`] for an unusable source, or the reason the old
+    /// database is still in place.
     pub fn restore_report(&self, request: &RestoreRequest) -> Result<RestoreReport, StoragedError> {
+        self.restore_step_by_step(request, &|_| Ok(()))
+    }
+
+    /// Writes stay paused from the first look at the source to the commit, so none can be
+    /// confirmed and then replaced.
+    pub(crate) fn restore_step_by_step(
+        &self,
+        request: &RestoreRequest,
+        reached: admin::Reached<'_>,
+    ) -> Result<RestoreReport, StoragedError> {
+        let _copying = self.begin_copy()?;
         let _maintenance = self.begin_maintenance("admin.restore")?;
-        let report = self.admin.restore(request)?;
+        let report = admin::restore(&self.writer, request, reached)?;
         self.gate().leases.revoke_all();
         log::info(
             "restore completed",
@@ -373,6 +389,17 @@ impl Service {
                 "media_root_cleanup": { "ran": ran, "removed": removed },
             }),
         ))
+    }
+
+    fn begin_copy(&self) -> Result<MutexGuard<'_, ()>, StoragedError> {
+        match self.copying.try_lock() {
+            Ok(guard) => Ok(guard),
+            Err(TryLockError::Poisoned(poisoned)) => Ok(poisoned.into_inner()),
+            Err(TryLockError::WouldBlock) => Err(StoragedError::new(
+                ErrorCode::MaintenanceInProgress,
+                "another snapshot or restore is running",
+            )),
+        }
     }
 
     /// Closes the gate until the guard drops. Waiting for it lets running transactions
