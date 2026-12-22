@@ -1643,10 +1643,10 @@ diff_rules:
     scope: {kind: pure-function, crate: mt-store, function: build_title_map}
     compare:
       mode: conditional
-      when: {title_equals_code: true, code_is_catalog_number: false, folder_titles_identical: true}
+      when: {folder_has_release_tags: true, code_is_catalog_number: false, folder_titles_identical: true}
       then: {mode: right-authoritative, require: {result: "显示整理后的片名"}}
       else: {mode: identical}
-    verify: "catalog 测试覆盖发布组命名、整季、混放、番号与部分已刮削。"
+    verify: "catalog 测试覆盖发布组命名、单集、整季、混放、番号、部分已刮削与分类目录中的散片。"
     reason: "修好 DIFF-031 后，未刮削的文件夹会退回显示原始名称。"
 
   - id: R-107
