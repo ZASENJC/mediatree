@@ -57,7 +57,7 @@ rusqlite.workspace = true
 # `kill_process_group` as *safe* Rust, so the crate root keeps
 # `#![forbid(unsafe_code)]` (red line 6). License MIT/Apache-2.0: allowed by
 # rust/deny.toml, and already in the lock graph through `tempfile`/`mio`.
-rustix.workspace = true
+rustix = { workspace = true, features = ["termios"] }
 # Hot swap (C8) verifies an ed25519 signature over the JCS-canonical `module.json`
 # (03 §2). `ring` is ADR-004's crypto stack: it is already in the dependency graph
 # through `reqwest`'s rustls backend, its licence is `Apache-2.0 AND ISC` (both on

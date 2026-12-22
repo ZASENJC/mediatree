@@ -71,6 +71,7 @@ pub mod lifecycle;
 pub mod logs;
 pub mod migration;
 pub mod modules;
+pub mod reset_admin;
 pub mod runtime_db;
 pub mod supervisor;
 pub mod version;

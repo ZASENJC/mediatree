@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -15,21 +14,6 @@ use crate::supervisor::ModuleStatus;
 
 pub(super) async fn health() -> Json<Value> {
     Json(json!({ "ok": true }))
-}
-
-pub(super) async fn config(
-    State(state): State<Arc<AppState>>,
-    caller: Caller,
-) -> Result<Response, ApiError> {
-    let Some(manifest) = state.supervisor.manifest(&caller.module).await else {
-        return Err(ApiError::unauthorized());
-    };
-    let version = state
-        .config_version
-        .load(std::sync::atomic::Ordering::SeqCst);
-    let mut settings = lock(&state.config).config().to_json();
-    settings.retain(|key, _| manifest.may_read_config(key));
-    Ok(Json(json!({ "version": version, "config": settings })).into_response())
 }
 
 pub(super) async fn modules(State(state): State<Arc<AppState>>, _caller: Caller) -> Json<Value> {

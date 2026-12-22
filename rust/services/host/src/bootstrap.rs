@@ -1,55 +1,24 @@
-//! The host's start-up sequence, including the DIFF-006 refusal (`04-hot-swap.md` §1,
-//! `specs/auth-gateway.md` §6, `02-architecture.md` §1).
-//!
-//! # Order matters, and this is the order
-//!
-//! 1. **`config.json`** — read it *first*, before anything else is created. A corrupt
-//!    file must stop the process before it opens a socket, because the Python
-//!    behaviour it replaces (F-05) was "carry on with defaults, which resets
-//!    `auth_configured` and re-opens `POST /api/auth/setup`".
-//! 2. **`data/logs/mediatree.log`** — so every later failure has somewhere to go.
-//! 3. **`data/runtime.db`** — the module/generation/event store.
-//! 4. **The DIFF-009 one-shot migration** — `DELETE FROM movies WHERE media_root = ''`,
-//!    guarded by the `runtime.db` marker D1 wrote, and *scheduled* here rather than
-//!    run unconditionally as Python did on every start.
-//! 5. **The internal token, the version state, the registry, the supervisor**.
-//! 6. **The sockets** — `/run/mediatree/host/internal.sock` for the modules and the
-//!    gateway.
-//!
-//! # The DIFF-009 call, and why it is a *request* rather than SQL
-//!
-//! Red line 3 puts `browser.db`'s writes in `storaged` alone. So the host does not
-//! run the `DELETE` itself: it acquires the maintenance window through
-//! `POST /cmd/admin.migrate` on storaged's socket (the command D3 marked
-//! owner `host`), and storaged applies the schema migration. The `media_root = ''`
-//! cleanup uses D1's `media_root_cleanup::run_once_if_libraries_configured`, which
-//! needs a `browser.db` connection — i.e. it is storaged's job. What the host owns is
-//! the *schedule*: once, before the first scan, with the marker in `runtime.db`.
-//!
-//! Because D3's `admin.migrate` currently applies the schema only (it does not run
-//! the data cleanup), [`bootstrap::run_startup_migration`] reports which half ran, and
-//! `docs/rust-refactor/lanes/C/C4.md` §7 records the hand-off precisely.
+//! Builds the host's state from its environment and data directory.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::capabilities::Registry;
-use crate::config::{ConfigError, ConfigFile};
+use crate::config::{browser_db_has_library, AuthState, ConfigError, ConfigFile, Environment};
 use crate::http::AppState;
 use crate::identity::RootKey;
 use crate::logs::LogFile;
-use crate::runtime_db::RuntimeDb;
+use crate::runtime_db::{RuntimeDb, ADMIN_CONFIGURED};
 use crate::supervisor::{HostPaths, Supervisor};
 use crate::version::{CurrentSource, DockerProbe, VersionPaths, VersionState};
 
-/// Where the host's environment points it (`03 §3.1`'s variables plus the Python
-/// ones the version lookup needs).
+/// What the host learns from its environment.
 #[derive(Debug, Clone)]
 pub struct BootstrapConfig {
     /// `MT_DATA_DIR` / `DATA_DIR`, default `./data`.
     pub data_dir: PathBuf,
-    /// `MT_MEDIA_ROOT`, default `/media`.
-    pub media_root: PathBuf,
+    /// Settings given as environment variables.
+    pub environment: Environment,
     /// `/run/mediatree`.
     pub run_root: PathBuf,
     /// Files whose first line is the version (see [`VersionPaths`]).
@@ -61,11 +30,17 @@ pub struct BootstrapConfig {
 impl BootstrapConfig {
     /// Reads the environment, applying the container's defaults.
     ///
-    /// The variable names are the Python image's (`updater.py:33-39`), so an operator
-    /// who already set `DATA_DIR` / `MEDIATREE_BASE_DIR` does not have to learn a
-    /// second set.
-    #[must_use]
-    pub fn from_env() -> Self {
+    /// The names are those of the Python image, so existing compose files keep working.
+    ///
+    /// # Errors
+    ///
+    /// [`StartupError::Environment`] when a variable's value cannot be used.
+    pub fn from_env() -> Result<Self, StartupError> {
+        let variables = std::env::vars_os().filter_map(|(name, value)| {
+            Some((name.into_string().ok()?, value.into_string().ok()?))
+        });
+        let environment =
+            Environment::from_variables(variables).map_err(StartupError::Environment)?;
         let data_dir = std::env::var("MT_DATA_DIR")
             .or_else(|_| std::env::var("DATA_DIR"))
             .map(PathBuf::from)
@@ -86,10 +61,7 @@ impl BootstrapConfig {
                         .unwrap_or_else(|| PathBuf::from("/opt/mediatree/bin")),
                 )
             });
-        let media_root = std::env::var("MT_MEDIA_ROOT")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("/media"));
-        Self {
+        Ok(Self {
             version_paths: VersionPaths::new(
                 version_file,
                 base_dir,
@@ -103,8 +75,8 @@ impl BootstrapConfig {
                 .ok()
                 .and_then(|value| CurrentSource::parse(&value)),
             data_dir,
-            media_root,
-        }
+            environment,
+        })
     }
 
     /// The `config.json` path (`<data_dir>/config.json`, `05 §6`).
@@ -120,7 +92,7 @@ impl BootstrapConfig {
         paths.run_root = self.run_root.clone();
         paths.host_socket = self.run_root.join("host/internal.sock");
         paths.storaged_socket = self.run_root.join("storaged/1.sock");
-        paths.media_root = self.media_root.clone();
+        paths.media_root = PathBuf::from(&self.environment.media_root);
         paths
     }
 }
@@ -134,8 +106,6 @@ pub struct Bootstrapped {
     pub supervisor: Supervisor,
     /// The log file, kept so `main` can flush a final line.
     pub log: Arc<std::sync::Mutex<LogFile>>,
-    /// The config version the host started with.
-    pub config: ConfigFile,
 }
 
 /// Why the host refused to start.
@@ -144,6 +114,8 @@ pub enum StartupError {
     /// **DIFF-006**: `config.json` exists but cannot be read or parsed. The process
     /// must exit; it must not fall back to "no administrator configured".
     CorruptConfig(ConfigError),
+    /// An environment variable holds an unusable value.
+    Environment(String),
     /// The runtime database could not be opened.
     RuntimeDb(String),
     /// The aggregated log could not be opened.
@@ -159,7 +131,9 @@ impl std::fmt::Display for StartupError {
             StartupError::CorruptConfig(error) => formatter.write_str(&error.message()),
             StartupError::RuntimeDb(detail) => write!(formatter, "无法打开 runtime.db：{detail}"),
             StartupError::Log(detail) => write!(formatter, "无法打开日志文件：{detail}"),
-            StartupError::RootKey(detail) => write!(formatter, "{detail}"),
+            StartupError::Environment(detail) | StartupError::RootKey(detail) => {
+                formatter.write_str(detail)
+            }
         }
     }
 }
@@ -182,11 +156,12 @@ pub fn bootstrap(
     config: &BootstrapConfig,
     probe: &dyn DockerProbe,
 ) -> Result<Bootstrapped, StartupError> {
-    let config_file = ConfigFile::load(config.config_path())?;
+    let config_file = ConfigFile::load_with(config.config_path(), config.environment.clone())?;
     let log =
         LogFile::open(&config.data_dir).map_err(|error| StartupError::Log(error.to_string()))?;
     let runtime = RuntimeDb::open(&config.data_dir)
         .map_err(|error| StartupError::RuntimeDb(error.to_string()))?;
+    let had_admin = had_admin(config, &config_file, &runtime)?;
     let root = RootKey::generate().map_err(StartupError::RootKey)?;
 
     let image_tag = probe.running_image_tag();
@@ -201,19 +176,37 @@ pub fn bootstrap(
     registry.register_host(&paths.host_socket);
     let supervisor = Supervisor::new(paths, root);
     let state = Arc::new(AppState::new(
-        config_file.clone(),
+        config_file,
         version,
         registry,
         runtime,
         supervisor.clone(),
-        config.media_root.display().to_string(),
+        had_admin,
     ));
     Ok(Bootstrapped {
         state,
         supervisor,
         log: Arc::new(std::sync::Mutex::new(log)),
-        config: config_file,
     })
+}
+
+/// Whether an administrator or a library ever existed here, remembering an administrator
+/// who exists now.
+fn had_admin(
+    config: &BootstrapConfig,
+    config_file: &ConfigFile,
+    runtime: &RuntimeDb,
+) -> Result<bool, StartupError> {
+    let failed =
+        |error: crate::runtime_db::RuntimeDbError| StartupError::RuntimeDb(error.to_string());
+    if runtime.fact(ADMIN_CONFIGURED).map_err(failed)?.is_some() {
+        return Ok(true);
+    }
+    if AuthState::of(config_file, true) != AuthState::Lost {
+        runtime.set_fact(ADMIN_CONFIGURED, "1").map_err(failed)?;
+        return Ok(true);
+    }
+    Ok(browser_db_has_library(&config.data_dir.join("browser.db")))
 }
 
 #[cfg(test)]
@@ -234,7 +227,7 @@ mod tests {
             run_root: dir.path().join("run"),
             app_source: Some(CurrentSource::Base),
             data_dir: data_dir.clone(),
-            media_root: PathBuf::from("/media"),
+            environment: Environment::default(),
         }
     }
 
@@ -267,7 +260,7 @@ mod tests {
         let dir = TempDir::new().expect("tempdir");
         let config = config(&dir);
         let started = bootstrap(&config, &NoDockerProbe).expect("fresh install starts");
-        assert!(!started.config.config().auth_configured());
+        assert!(!started.state.had_admin);
         assert!(config.data_dir.join("runtime.db").exists());
         assert!(config.data_dir.join("logs/mediatree.log").exists());
     }
@@ -283,11 +276,28 @@ mod tests {
         .expect("write");
 
         let started = bootstrap(&config, &NoDockerProbe).expect("starts");
-        assert!(started.config.config().auth_configured());
+        assert!(started.state.had_admin);
         let again = bootstrap(&config, &NoDockerProbe).expect("starts");
         assert_ne!(
             started.supervisor.root_key().to_hex(),
             again.supervisor.root_key().to_hex()
+        );
+    }
+
+    /// Losing `config.json` must not reopen first-run setup.
+    #[test]
+    fn an_administrator_is_remembered_after_the_file_is_gone() {
+        let dir = TempDir::new().expect("tempdir");
+        let config = config(&dir);
+        let account = br#"{"auth_user": "admin", "auth_password_hash": "h"}"#;
+        std::fs::write(config.config_path(), account).expect("write");
+        drop(bootstrap(&config, &NoDockerProbe).expect("starts"));
+        std::fs::remove_file(config.config_path()).expect("remove");
+        let started = bootstrap(&config, &NoDockerProbe).expect("starts");
+        let file = started.state.config.lock().expect("config");
+        assert_eq!(
+            AuthState::of(&file, started.state.had_admin),
+            AuthState::Lost
         );
     }
 }

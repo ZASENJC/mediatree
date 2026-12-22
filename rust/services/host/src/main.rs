@@ -1,73 +1,64 @@
-//! `mt-host`: the process `ADR-005` makes PID 1.
+//! `mt-host`: the container's PID 1.
 //!
-//! # What it does, in order
-//!
-//! 1. **Start up** through [`host::bootstrap`]. A damaged `config.json` exits here,
-//!    with the Chinese DIFF-006 message on stderr and a non-zero status — the host
-//!    must not come up with `auth_configured == false`, because that re-opens
-//!    `POST /api/auth/setup` to anyone (F-05).
-//! 2. **Bind** `/run/mediatree/host/internal.sock`, the address modules call
-//!    (`03 §3.1`), and serve the router on it.
-//! 3. **Wait** for `SIGTERM` / `SIGINT`.
-//! 4. **Forward `SIGTERM`**: `Supervisor::shutdown` sends `SIGTERM` to every module's
-//!    process group, waits the 2 second grace of `04 §1`, then `SIGKILL`s whatever is
-//!    left. `ADR-005`'s "负责监管，并转发 SIGTERM" is this step.
-//!
-//! # Why the socket, and not a TCP port
-//!
-//! `02 §3` rule 1: modules talk to host over a UDS, and the gateway never proxies
-//! `/internal/*`. The *public* routes host owns (`/api/config`, `/api/version`,
-//! `/api/modules`, `/api/capabilities`) are reached through the gateway, which
-//! forwards them to this same socket (`03 §3.2`). One listener, two audiences, and
-//! the `X-MT-Auth` header is what separates them.
-//!
-//! # Exit codes
-//!
-//! | code | meaning |
-//! |---|---|
-//! | 0 | `SIGTERM`/`SIGINT` handled, every child stopped |
-//! | 1 | start-up refused (corrupt config, unusable `runtime.db`, no token) |
-//! | 2 | the listener could not be bound |
+//! `mt-host` alone supervises the installation until SIGTERM or SIGINT;
+//! `mt-host reset-admin [用户名]` replaces the administrator account.
+//! Exit codes: 0 stopped as asked, 1 start-up refused, 2 the socket is unusable.
 
 #![forbid(unsafe_code)]
 
 use std::path::Path;
+use std::process::ExitCode;
 use std::sync::Arc;
 
-use host::bootstrap::{bootstrap, BootstrapConfig, StartupError};
+use host::bootstrap::{bootstrap, BootstrapConfig};
 use host::http::router;
 use host::supervisor::Recorder;
 use host::version::ProcDockerProbe;
 
-#[tokio::main]
-async fn main() -> std::process::ExitCode {
-    match run().await {
-        Ok(()) => std::process::ExitCode::SUCCESS,
-        Err(code) => std::process::ExitCode::from(code),
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let config = match BootstrapConfig::from_env() {
+        Ok(config) => config,
+        Err(error) => return refuse(&error.to_string()),
+    };
+    match arguments[..] {
+        [] => {}
+        ["reset-admin"] => return reset_admin(None, &config),
+        ["reset-admin", name] => return reset_admin(Some(name), &config),
+        _ => return refuse("用法：mt-host [reset-admin [用户名]]（密码从标准输入读取）"),
+    }
+    let runtime = match tokio::runtime::Runtime::new() {
+        Ok(runtime) => runtime,
+        Err(error) => return refuse(&format!("无法启动异步运行时：{error}")),
+    };
+    match runtime.block_on(run(config)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(code) => ExitCode::from(code),
     }
 }
 
-async fn run() -> Result<(), u8> {
-    let config = BootstrapConfig::from_env();
-    let probe = ProcDockerProbe::default();
+fn refuse(reason: &str) -> ExitCode {
+    eprintln!("host: {reason}");
+    ExitCode::from(1)
+}
 
-    // 1. Start-up, with DIFF-006's refusal as the first check.
-    let bootstrapped = match bootstrap(&config, &probe) {
-        Ok(bootstrapped) => bootstrapped,
-        Err(error @ StartupError::CorruptConfig(_)) => {
-            // The message is already the Chinese operator text (DIFF-006). It goes to
-            // stderr rather than the aggregated log: the log file is deliberately not
-            // created until the config is known good, so a corrupt config cannot be
-            // "fixed" by a restart loop that keeps appending to it.
-            eprintln!("host: {error}");
-            eprintln!("host: 启动中止（退出码 1）");
-            return Err(1);
+fn reset_admin(name: Option<&str>, config: &BootstrapConfig) -> ExitCode {
+    match host::reset_admin::run(name, config) {
+        Ok(text) => {
+            println!("{text}");
+            ExitCode::SUCCESS
         }
-        Err(error) => {
-            eprintln!("host: {error}");
-            return Err(1);
-        }
-    };
+        Err(reason) => refuse(&reason),
+    }
+}
+
+async fn run(config: BootstrapConfig) -> Result<(), u8> {
+    let bootstrapped = bootstrap(&config, &ProcDockerProbe::default()).map_err(|error| {
+        // The log file does not exist yet, so this goes to stderr only.
+        eprintln!("host: {error}");
+        1u8
+    })?;
 
     // 2. The recorder: transitions go to runtime.db, the log and the registry.
     let runtime = Arc::clone(&bootstrapped.state.runtime);

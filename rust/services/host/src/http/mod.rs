@@ -22,6 +22,7 @@ use crate::version::VersionState;
 mod events;
 mod internal;
 mod public;
+mod settings;
 
 /// The caller's token.
 pub const INTERNAL_TOKEN_HEADER: &str = "x-mt-internal-token";
@@ -43,10 +44,8 @@ pub struct AppState {
     pub runtime: Arc<std::sync::Mutex<RuntimeDb>>,
     /// The running modules.
     pub supervisor: Supervisor,
-    /// `media_root` as `/api/config` reports it.
-    pub media_root: String,
-    /// Bumped by every persisted configuration change.
-    pub config_version: std::sync::atomic::AtomicU64,
+    /// Whether this installation had an administrator or a library when the host started.
+    pub had_admin: bool,
 }
 
 impl AppState {
@@ -58,7 +57,7 @@ impl AppState {
         registry: Registry,
         runtime: RuntimeDb,
         supervisor: Supervisor,
-        media_root: impl Into<String>,
+        had_admin: bool,
     ) -> Self {
         Self {
             config: std::sync::Mutex::new(config),
@@ -66,8 +65,7 @@ impl AppState {
             capabilities: Arc::new(std::sync::Mutex::new(registry)),
             runtime: Arc::new(std::sync::Mutex::new(runtime)),
             supervisor,
-            media_root: media_root.into(),
-            config_version: std::sync::atomic::AtomicU64::new(1),
+            had_admin,
         }
     }
 }
@@ -77,7 +75,7 @@ pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route(
             "/api/config",
-            get(public::get_config).post(public::post_config),
+            get(settings::get_public).post(settings::post_public),
         )
         .route("/api/version", get(public::get_version))
         .route("/api/modules", get(public::list_modules))
@@ -86,7 +84,15 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/modules/{id}/restart", post(public::restart_module))
         .route("/api/capabilities", get(public::list_capabilities))
         .route("/internal/health", get(internal::health))
-        .route("/internal/config", get(internal::config))
+        .route("/internal/config", get(settings::get_internal))
+        .route(
+            "/internal/config/credentials",
+            post(settings::post_credentials),
+        )
+        .route(
+            "/internal/config/tmdb-token",
+            post(settings::post_tmdb_token),
+        )
         .route("/internal/capabilities/resolve", get(internal::resolve))
         .route("/internal/modules", get(internal::modules))
         .route("/internal/routes", get(internal::routes))

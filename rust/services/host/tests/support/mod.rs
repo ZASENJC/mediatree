@@ -9,7 +9,7 @@ use axum::http::{Method, Request, StatusCode};
 use contracts::manifest::ModuleKind;
 use contracts::ModuleManifest;
 use host::capabilities::Registry;
-use host::config::ConfigFile;
+use host::config::{Config, ConfigFile};
 use host::http::{router, AppState};
 use host::identity::RootKey;
 use host::lifecycle::Policy;
@@ -66,7 +66,6 @@ impl Harness {
     /// A configured instance with no modules.
     pub async fn new() -> Self {
         Self::with(|config| {
-            let config = config.config_mut();
             config.auth_user = "admin".to_string();
             config.auth_password_hash = "stored-hash".to_string();
             config.tmdb_access_token = TMDB_TOKEN.to_string();
@@ -74,12 +73,17 @@ impl Harness {
         .await
     }
 
-    pub async fn with(edit: impl FnOnce(&mut ConfigFile)) -> Self {
+    /// Starts from a `config.json` holding `edit`'s result; an untouched one is not written.
+    pub async fn with(edit: impl FnOnce(&mut Config)) -> Self {
         let dir = tempfile::tempdir().expect("tempdir");
         let data_dir = dir.path().to_path_buf();
-        let mut config = ConfigFile::load(data_dir.join("config.json")).expect("config");
-        edit(&mut config);
-        config.save().expect("save");
+        let path = data_dir.join("config.json");
+        let mut settings = Config::default();
+        edit(&mut settings);
+        if settings != Config::default() {
+            std::fs::write(&path, settings.to_file_bytes()).expect("write");
+        }
+        let config = ConfigFile::load(&path).expect("config");
 
         let mut paths = HostPaths::for_data_dir(&data_dir);
         paths.run_root = data_dir.join("run");
@@ -93,7 +97,7 @@ impl Harness {
             registry,
             RuntimeDb::open(&data_dir).expect("runtime.db"),
             supervisor.clone(),
-            "/media",
+            false,
         ));
         supervisor
             .install_recorder(Recorder {

@@ -6,64 +6,17 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use contracts::events::{EventEnvelope, EventType};
 use contracts::routes::Auth;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
 use super::{lock, ApiError, AppState, Forwarded};
-use crate::config::apply_config_patch;
-use crate::ids::{now_iso, ulid};
 use crate::lifecycle::ModuleState;
 use crate::supervisor::Command;
 
 type Answer = Result<Response, ApiError>;
 
-pub(super) async fn get_config(State(state): State<Arc<AppState>>, from: Forwarded) -> Answer {
-    from.require(Auth::App)?;
-    let config = lock(&state.config);
-    let body = crate::config::get_config_response(config.config(), &state.media_root);
-    Ok(Json(Value::Object(body)).into_response())
-}
-
 pub(super) async fn get_version(State(state): State<Arc<AppState>>, _from: Forwarded) -> Response {
     Json(Value::Object(state.version.response())).into_response()
-}
-
-pub(super) async fn post_config(
-    State(state): State<Arc<AppState>>,
-    from: Forwarded,
-    Json(body): Json<Value>,
-) -> Answer {
-    from.require(Auth::App)?;
-    let patch = {
-        let mut config = lock(&state.config);
-        let patch = apply_config_patch(config.config_mut(), &body)
-            .map_err(|error| ApiError::bad_request(error.to_string()))?;
-        config.save().map_err(ApiError::internal)?;
-        patch
-    };
-    if !patch.is_empty() {
-        let version = state
-            .config_version
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-            + 1;
-        publish_config_changed(&state, version);
-    }
-    Ok(Json(json!({ "ok": true })).into_response())
-}
-
-fn publish_config_changed(state: &AppState, version: u64) {
-    let mut data = Map::new();
-    data.insert("version".to_string(), Value::from(version));
-    let event = EventEnvelope::new(
-        ulid(),
-        EventType::ConfigChanged,
-        "host@1",
-        now_iso(),
-        String::new(),
-        data,
-    );
-    let _ = lock(&state.runtime).publish_event(&event);
 }
 
 pub(super) async fn list_modules(State(state): State<Arc<AppState>>, from: Forwarded) -> Answer {
