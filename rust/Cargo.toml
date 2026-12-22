@@ -106,6 +106,7 @@ mt-fs = { version = "0.0.0", path = "crates/mt-fs" }
 mt-ipc = { version = "0.0.0", path = "crates/mt-ipc" }
 mt-proc = { version = "0.0.0", path = "crates/mt-proc" }
 mt-store = { version = "0.0.0", path = "crates/mt-store" }
+pinyin = { version = "0.11", default-features = false, features = ["heteronym", "plain"] }
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "charset", "rustls-tls"] }
 ring = "0.17"
