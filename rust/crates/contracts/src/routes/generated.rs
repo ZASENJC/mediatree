@@ -1640,7 +1640,7 @@ pub const ROUTES: &[Route] = &[
         path_params: &[("cache_key", "str")],
         query_params: &[],
         body_fields: &[],
-        frontend_callers: &["cachedCoverUrl"],
+        frontend_callers: &[],
         diffs: &["DIFF-081"],
     },
     Route {
