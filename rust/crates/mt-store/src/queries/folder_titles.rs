@@ -16,18 +16,13 @@ pub(super) struct FolderTitles(HashMap<String, Folder>);
 
 #[derive(Debug)]
 struct Folder {
-    given: Option<Given>,
+    /// Whether any movie has a title that differs from its code.
+    is_named: bool,
+    /// That title, or `None` when they are different movies.
+    given: Option<String>,
     /// The title the scan took from the file names, or `None` when the movies differ or it is
     /// a real code like `ABP-123`.
     scanned: Option<String>,
-}
-
-/// The movies have titles that differ from their codes.
-#[derive(Debug)]
-struct Given {
-    /// `None` when they are different movies.
-    title: Option<String>,
-    is_series: bool,
 }
 
 struct TitleRow {
@@ -37,7 +32,6 @@ struct TitleRow {
     episode: Option<i64>,
     is_given: bool,
     is_scanned: bool,
-    is_series: bool,
 }
 
 impl TitleRow {
@@ -53,6 +47,7 @@ pub(super) fn load(conn: &Connection, media_root: &str) -> Result<FolderTitles, 
         .chunk_by(|row, next| row.folder == next.folder)
         .map(|rows| {
             let folder = Folder {
+                is_named: rows.iter().any(|row| row.is_given),
                 given: given(rows),
                 scanned: scanned(rows),
             };
@@ -61,7 +56,7 @@ pub(super) fn load(conn: &Connection, media_root: &str) -> Result<FolderTitles, 
     Ok(FolderTitles(folders.collect()))
 }
 
-fn given(rows: &[TitleRow]) -> Option<Given> {
+fn given(rows: &[TitleRow]) -> Option<String> {
     let given = || rows.iter().filter(|row| row.is_given);
     let first = given().next()?;
     // An episode without a match does not count against the matched ones of the same series.
@@ -72,10 +67,7 @@ fn given(rows: &[TitleRow]) -> Option<Given> {
             !row.is_given || row.title == first.title
         }
     };
-    Some(Given {
-        title: rows.iter().all(is_same).then(|| first.title.clone()),
-        is_series: first.is_series,
-    })
+    rows.iter().all(is_same).then(|| first.title.clone())
 }
 
 fn scanned(rows: &[TitleRow]) -> Option<String> {
@@ -101,8 +93,7 @@ fn title_rows(conn: &Connection, media_root: &str) -> rusqlite::Result<Vec<Title
         "SELECT folder_levels, COALESCE(title, ''), COALESCE(code, ''), episode_number, \
                 COALESCE(title != '' AND title != code \
                   AND (tmdb_episode IS NULL OR episode_title IS NULL OR title != episode_title), 0), \
-                COALESCE(title != '' AND title = code, 0), \
-                COALESCE(NULLIF(tmdb_type, '') = 'tv', episode_number IS NOT NULL) \
+                COALESCE(title != '' AND title = code, 0) \
          FROM movies \
          WHERE {library}folder_levels != '' AND COALESCE(content_role, 'main') != 'special' \
          ORDER BY folder_levels"
@@ -115,7 +106,6 @@ fn title_rows(conn: &Connection, media_root: &str) -> rusqlite::Result<Vec<Title
             episode: row.get(3)?,
             is_given: row.get(4)?,
             is_scanned: row.get(5)?,
-            is_series: row.get(6)?,
         })
     })
 }
@@ -182,22 +172,23 @@ fn given_title<'a>(
         .children
         .iter()
         .any(|child| !belongs_to_parent(&child.name));
-    if let Some(given) = own.and_then(|own| own.given.as_ref()) {
-        return given.title.as_deref().filter(|_| !is_category);
+    if let Some(own) = own.filter(|own| own.is_named) {
+        return own.given.as_deref().filter(|_| !is_category);
     }
-    // The parent of a top-level folder is empty, which is never a key. `.` holds the movies
-    // directly under the media root and is not a parent either, as in Python.
     let parent = || {
+        // The parent of a top-level folder is empty, which is never a key. `.` holds the movies
+        // directly under the media root and is not a parent either, as in Python.
         let parent = Path::new(&node.path).parent()?.to_string_lossy();
-        let given = titles.0.get(parent.as_ref())?.given.as_ref()?;
-        let applies = given.is_series || belongs_to_parent(&node.name);
-        given.title.as_deref().filter(|_| applies)
+        titles.0.get(parent.as_ref())?.given.as_deref()
     };
-    parent().or_else(|| {
+    let inherited = belongs_to_parent(&node.name).then(parent).flatten();
+    // A category may hold a single movie; a release does not become one by having a subfolder.
+    let is_shared = || below.len() > 1 || is_release_name(&node.name);
+    inherited.or_else(|| {
         let below = below.iter().map(|child| child.given);
         if !is_category {
             below.flatten().next()
-        } else if own.is_none() {
+        } else if own.is_none() && is_shared() {
             common(below)
         } else {
             None
