@@ -28,6 +28,7 @@ pub struct Stat {
     pub kind: EntryKind,
     /// Device and inode, equal for two names of one file.
     pub id: (u64, u64),
+    pub size: u64,
     pub modified: SystemTime,
 }
 
@@ -41,6 +42,13 @@ pub trait MediaFs: Send + Sync {
 
     /// Reads a whole file; one larger than `limit` bytes is an error.
     fn read_file(&self, path: &str, limit: u64) -> io::Result<Vec<u8>>;
+
+    /// Whether `path` itself is a symbolic link, with or without a target.
+    fn is_link(&self, path: &str) -> bool;
+
+    /// Identifies the file system `path` is on, where it says so. Unlike a device number
+    /// this usually stays the same after a restart.
+    fn file_system(&self, path: &str) -> Option<u64>;
 }
 
 /// [`MediaFs`] on the real disk.
@@ -86,6 +94,7 @@ impl MediaFs for DiskFs {
         Ok(Stat {
             kind: kind_of(metadata.file_type()),
             id: (metadata.dev(), metadata.ino()),
+            size: metadata.size(),
             modified: metadata.modified()?,
         })
     }
@@ -102,6 +111,15 @@ impl MediaFs for DiskFs {
             ));
         }
         Ok(bytes)
+    }
+
+    fn is_link(&self, path: &str) -> bool {
+        std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink())
+    }
+
+    fn file_system(&self, path: &str) -> Option<u64> {
+        let id = rustix::fs::statvfs(path).ok()?.f_fsid;
+        (id != 0).then_some(id)
     }
 }
 

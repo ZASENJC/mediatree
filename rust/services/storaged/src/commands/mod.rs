@@ -9,10 +9,12 @@ pub mod episodes;
 pub mod json;
 pub mod library;
 pub mod metadata;
+pub mod moves;
 pub mod plugins;
 pub mod scan;
 pub mod user_state;
 
+use mt_store::sql::{below, IN_FOLDER};
 use rusqlite::Transaction;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value as Json};
@@ -23,11 +25,21 @@ use crate::log::Field;
 /// The main-content predicate; a NULL role is a main row.
 pub(crate) const MAIN_ONLY: &str = "COALESCE(content_role, 'main') != 'special'";
 
-/// The main movies of one literal folder and its descendants, in one library.
-/// Binds the folder, its descendant pattern and the media root, in that order.
-pub(crate) const SUBTREE: &str =
-    "(folder_levels=? OR folder_levels LIKE ? ESCAPE '\\') AND media_root=? \
-     AND COALESCE(content_role, 'main') != 'special'";
+/// The main movies of one folder and its descendants, in one library. Binds [`subtree`].
+pub(crate) fn main_subtree() -> String {
+    format!("{IN_FOLDER} AND media_root=? AND {MAIN_ONLY}")
+}
+
+/// The values for [`IN_FOLDER`] and `media_root`.
+pub(crate) fn subtree(folder_levels: &str, media_root: &str) -> [String; 4] {
+    let [lower, upper] = below(folder_levels);
+    [
+        folder_levels.to_owned(),
+        lower,
+        upper,
+        media_root.to_owned(),
+    ]
+}
 
 /// What one command did.
 #[derive(Debug, Clone, PartialEq)]
@@ -113,6 +125,7 @@ pub fn execute(
     match command {
         C::ScanUpsertMovies => scan::upsert_movies(tx, &parse(command, args)?, ctx),
         C::ScanCleanupMissing => scan::cleanup_missing(tx, &parse(command, args)?, ctx),
+        C::ScanMoveMovies => moves::move_movies(tx, &parse(command, args)?, ctx),
         C::ScanRegisterLibraries => library::register(tx, &parse(command, args)?, ctx),
         C::UserStateSaveProgressWithWatched => {
             user_state::save_progress(tx, &parse(command, args)?)

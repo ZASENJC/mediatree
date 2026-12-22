@@ -301,6 +301,22 @@ mod tests {
     }
 
     #[test]
+    fn a_renewal_moves_the_deadline_and_keeps_the_fence() {
+        let mut table = LeaseRegistry::with_epoch(0);
+        let (scope, scan) = (library("/a"), Caller::new("scan", 1));
+        let short = table.acquire(&scope, &scan, MIN_TTL_MS).unwrap();
+        let before = table.leases[&scope].clone();
+        let until = table
+            .renew(&scope, short.fence, Some(&scan), MAX_TTL_MS)
+            .unwrap();
+        let after = &table.leases[&scope];
+        assert_eq!(after.fence, before.fence);
+        assert!(until > short.expires_at_ms);
+        let moved = after.expires_at - before.expires_at;
+        assert!(moved >= Duration::from_millis(MAX_TTL_MS - MIN_TTL_MS));
+    }
+
+    #[test]
     fn lifetimes_are_bounded() {
         let mut table = LeaseRegistry::with_epoch(0);
         for ttl in [0, MIN_TTL_MS - 1, MAX_TTL_MS + 1] {

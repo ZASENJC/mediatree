@@ -38,8 +38,8 @@ struct Shared {
     audio: FolderAudio,
 }
 
-struct FolderCode {
-    code: String,
+pub(crate) struct FolderCode {
+    pub code: String,
     /// `false` when no release code was found and `code` is just the folder's name.
     is_release_code: bool,
     is_explicit: bool,
@@ -55,7 +55,7 @@ impl Folder<'_> {
     ) -> ControlFlow<()> {
         let modified = dirs.fs().stat(self.path).ok().map(|stat| stat.modified);
         let shared = Shared {
-            code: self.release_code(listing),
+            code: self.folder_code(listing),
             cover: find_cover_recursive(dirs, self.path, self.root),
             created_at: modified.and_then(|modified| folder_time(modified, self.zone)),
             local: build_local_metadata(dirs, self.path, self.name, videos.len() == 1),
@@ -136,7 +136,7 @@ impl Folder<'_> {
     }
 
     /// The code in the folder's name, else the first one among its files.
-    fn release_code(&self, listing: &Listing) -> FolderCode {
+    fn folder_code(&self, listing: &Listing) -> FolderCode {
         let files = listing
             .entries()
             .iter()
@@ -144,24 +144,11 @@ impl Folder<'_> {
             .map(|entry| path_stem(&entry.name));
         std::iter::once(self.name)
             .chain(files)
-            .find_map(|name| self.code_in(name))
+            .find_map(|name| release_code(self.library, name))
             .unwrap_or_else(|| FolderCode {
                 code: generate_folder_identifier(self.name),
                 is_release_code: false,
                 is_explicit: false,
-            })
-    }
-
-    fn code_in(&self, name: &str) -> Option<FolderCode> {
-        let strict = self.library.uses_javdatabase;
-        let explicit = strict.then(|| extract_jav_code(name)).flatten();
-        let is_explicit = explicit.is_some();
-        explicit
-            .or_else(|| extract_code(name, strict))
-            .map(|code| FolderCode {
-                code,
-                is_release_code: true,
-                is_explicit,
             })
     }
 
@@ -188,6 +175,19 @@ impl Folder<'_> {
         }
         Value::object(fields)
     }
+}
+
+pub(crate) fn release_code(library: &Library, name: &str) -> Option<FolderCode> {
+    let strict = library.uses_javdatabase;
+    let explicit = strict.then(|| extract_jav_code(name)).flatten();
+    let is_explicit = explicit.is_some();
+    explicit
+        .or_else(|| extract_code(name, strict))
+        .map(|code| FolderCode {
+            code,
+            is_release_code: true,
+            is_explicit,
+        })
 }
 
 fn text(value: &str) -> Value {

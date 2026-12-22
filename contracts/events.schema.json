@@ -244,6 +244,53 @@
       "if": {
         "properties": {
           "type": {
+            "const": "metadata.applied"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^library:.+$"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "media_root",
+              "movie_ids",
+              "cover_remote",
+              "replace"
+            ],
+            "properties": {
+              "media_root": {
+                "type": "string",
+                "minLength": 1
+              },
+              "movie_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "cover_remote": {
+                "type": "string"
+              },
+              "replace": {
+                "type": "boolean"
+              }
+            },
+            "description": "Payload of metadata.applied. An empty cover_remote means there is no poster to download."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
             "const": "playback.progress_saved"
           }
         }

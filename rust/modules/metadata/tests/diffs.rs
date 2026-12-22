@@ -476,3 +476,159 @@ async fn a_rejected_token_stops_the_task() {
         }
     }
 }
+
+/// Bangumi 总能搜到一部。
+fn by_bangumi(call: &Value) -> axum::response::Response {
+    let title = &call["input"]["search_name"];
+    let fields = json!({ "title": title, "source-id": "9", "scraper-source": "bangumi" });
+    resolved(fields, true, false)
+}
+
+// DIFF-108：指定了编号的影片，来源出错时不改用别的来源搜到的结果，恢复后的下一次刮削补上。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_id_lookup_never_tries_another_source() {
+    let (none, down) = (json!({}), "upstream");
+    let by_id = json!({ "tmdb_id": 7, "tmdb_type": "movie" });
+    let by_bangumi_id = json!({ "bangumi_id": "8" });
+    // 媒体库的刮削器、目录、影片行、哪个来源怎么回答、最后用了谁的结果。
+    let cases = [
+        ("auto", "Show [tmdbid=603]", &none, "tmdb", down, None),
+        (
+            "auto",
+            "Show tt0133093",
+            &none,
+            "tmdb",
+            "rate-limited",
+            None,
+        ),
+        ("auto", "Show", &by_id, "tmdb", down, None),
+        ("tmdb_tv", "Show", &by_id, "tmdb", down, None),
+        ("bangumi", "Show", &by_bangumi_id, "bangumi", down, None),
+        // 404 和没有配置令牌都是没有结果，不是出错。
+        (
+            "auto",
+            "Show [tmdbid=603]",
+            &none,
+            "tmdb",
+            "",
+            Some("bangumi"),
+        ),
+        ("auto", "Show", &none, "tmdb", down, Some("bangumi")),
+        // 出错的来源没有指定编号。
+        (
+            "bangumi",
+            "Show [tmdbid=603]",
+            &none,
+            "bangumi",
+            down,
+            Some("tmdb"),
+        ),
+    ];
+    let checks = cases.map(|(scraper, folder, extra, broken, code, used)| async move {
+        let label = format!("{scraper} {folder} {extra} {code}");
+        let seed = Seed::default()
+            .library(ROOT, scraper)
+            .movie(ROOT, folder, "movie.mkv", extra);
+        let rig = Rig::new(seed).await;
+        let recovered = Arc::new(AtomicUsize::new(0));
+        for plugin in ["tmdb", "bangumi"] {
+            let recovered = Arc::clone(&recovered);
+            rig.plugins.script(rig.world.host(), plugin, move |call| {
+                let is_broken = plugin == broken && recovered.load(Ordering::SeqCst) == 0;
+                Some(match code {
+                    "" if is_broken => nothing(),
+                    code if is_broken => fail(code, "HTTP 错误"),
+                    _ if plugin == "bangumi" => by_bangumi(call),
+                    _ => resolved(
+                        json!({ "title": "Show", "tmdb-id": 603, "scraper-source": "tmdb" }),
+                        true,
+                        false,
+                    ),
+                })
+            });
+        }
+        let _app = rig.app().await;
+        rig.scanned(ROOT, "startup");
+        let task = rig.finished(1).await;
+        let source = || row(&rig.movies(), folder)["scraper_source"].clone();
+        assert_eq!(task.state, TaskState::Done, "{label}");
+        assert_eq!(source(), json!(used), "{label}");
+        if used.is_some() {
+            return;
+        }
+        let other = if broken == "tmdb" { "bangumi" } else { "tmdb" };
+        assert!(rig.plugins.calls_of(other, "resolve").is_empty(), "{label}");
+        assert_eq!(task.result["failed"], 1, "{label}");
+
+        recovered.store(1, Ordering::SeqCst);
+        rig.scanned(ROOT, "watcher");
+        rig.finished(2).await;
+        assert_eq!(source(), broken, "{label}");
+    });
+    futures_util::future::join_all(checks).await;
+}
+
+// DIFF-108：来源暂停期间，指定了编号的影片也留给下一次。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paused_source_holds_movies_with_an_id() {
+    let folders = ["A", "B", "C", "D", "E [tmdbid=603]"];
+    let seed = folders
+        .into_iter()
+        .fold(Seed::default().library(ROOT, "auto"), |seed, folder| {
+            seed.movie(ROOT, folder, "movie.mkv", &json!({}))
+        });
+    let rig = Rig::new(seed).await;
+    let host = rig.world.host();
+    host.set_config("scrape_concurrency_per_library", json!(1));
+    rig.plugins
+        .script(host, "tmdb", |_| Some(fail("resource-exhausted", "")));
+    rig.plugins
+        .script(host, "bangumi", |call| Some(by_bangumi(call)));
+    let task = scrape(&rig).await;
+    let movies = rig.movies();
+    let sources = folders.map(|folder| row(&movies, folder)["scraper_source"].clone());
+    let used = json!("bangumi");
+    assert_eq!(
+        sources,
+        [used.clone(), used.clone(), used.clone(), used, Value::Null]
+    );
+    let told = |message: &str| json!({ "message": message, "count": 1 });
+    let summary = task.result["errors"].as_array().unwrap();
+    assert!(
+        summary.contains(&told("TMDB 无法连接，已改用 Bangumi")),
+        "{summary:?}"
+    );
+    let held = told("TMDB 无法连接，指定了编号的影片留给下一次");
+    assert!(summary.contains(&held), "{summary:?}");
+}
+
+// DIFF-108：插件说明的原因给用户看。上传的插件写什么都有可能，只当一行纯文本，注明是谁说的。
+#[tokio::test(flavor = "multi_thread")]
+async fn the_plugin_explains_what_went_wrong() {
+    let blocked = "Bangumi 拒绝了访问，可能要求人机验证或限制了当前网络";
+    let long = format!("第一行\n<b>第二行</b>\u{202e}\u{7}{}", "长".repeat(300));
+    let shown = format!(
+        "my_site 网站返回错误或无法连接。插件说明：第一行 <b>第二行</b> {}…",
+        "长".repeat(200 - 15)
+    );
+    let cases = [
+        ("bangumi", blocked.to_owned(), blocked.to_owned()),
+        ("my_site", long, shown),
+    ];
+    let checks = cases.map(|(name, message, shown)| async move {
+        let seed = Seed::default()
+            .library(ROOT, name)
+            .plugin("my_site", "plugin.wasm")
+            .movie(ROOT, "Show", "movie.mkv", &json!({}));
+        let rig = Rig::new(seed).await;
+        rig.plugins
+            .script(rig.world.host(), "tmdb", |_| Some(nothing()));
+        rig.plugins.script(rig.world.host(), name, move |_| {
+            Some(fail("upstream", &message))
+        });
+        let task = scrape(&rig).await;
+        let expected = json!([{ "message": shown, "count": 1 }]);
+        assert_eq!(task.result["errors"], expected);
+    });
+    futures_util::future::join_all(checks).await;
+}

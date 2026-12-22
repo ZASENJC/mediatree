@@ -8,7 +8,7 @@
 //! | [`MAIN_CONTENT_WHERE`] | `database.py:15` |
 //! | [`MOVIE_RESPONSE_COLUMNS`] | `database.py:18-24` |
 //! | [`display_media_count_expr`] | `database.py:43-64` |
-//! | [`escape_like`] / [`folder_descendant_like`] | `database.py:35-40` |
+//! | [`escape_like`] | `database.py:35-36` |
 //! | [`episode_label`] | `database.py:398-405` |
 //! | [`file_title_from_path`] | `database.py:67-69` |
 //! | [`decode_json_list`] | `database.py:408-417` |
@@ -75,10 +75,16 @@ pub fn escape_like(value: &str) -> String {
         .replace('_', "\\_")
 }
 
-/// `database.py:39-40` — `"<folder>/%"`, escaped, for the descendant `LIKE`.
+/// A folder and everything below it. Binds the folder, then [`below`].
+pub const IN_FOLDER: &str = "(folder_levels=? OR (folder_levels>=? AND folder_levels<?))";
+
+/// The bounds of everything below `folder`, for `column>=? AND column<?`.
+///
+/// `0` is the character after `/`. Python's `LIKE 'folder/%'` also matches `FOLDER/…`,
+/// because SQLite ignores the case of ASCII letters there (DIFF-101).
 #[must_use]
-pub fn folder_descendant_like(folder_levels: &str) -> String {
-    format!("{}/%", escape_like(folder_levels))
+pub fn below(folder: &str) -> [String; 2] {
+    [format!("{folder}/"), format!("{folder}0")]
 }
 
 /// `database.py:43-64` — the `COUNT(DISTINCT …)` that collapses episodes of the
@@ -271,14 +277,22 @@ mod tests {
     }
 
     #[test]
-    fn folder_descendant_like_matches_python() {
-        assert_eq!(folder_descendant_like("Show/S01"), "Show/S01/%");
-        assert_eq!(folder_descendant_like("100%"), "100\\%/%");
-        assert_eq!(
-            folder_descendant_like("Likeness_Extra"),
-            "Likeness\\_Extra/%"
-        );
-        assert_eq!(folder_descendant_like("a\\b"), "a\\\\b/%");
+    fn only_real_descendants_are_below_a_folder() {
+        let [lower, upper] = below("Show_1");
+        let within = |name: &str| *name >= *lower && *name < *upper;
+        assert!(["Show_1/S01", "Show_1/剧/S01", "Show_1/\u{10ffff}"]
+            .into_iter()
+            .all(within));
+        // DIFF-101
+        assert!(![
+            "Show_1",
+            "show_1/S01",
+            "Show_10/S01",
+            "Show_1.5/S01",
+            "ShowX1/S01"
+        ]
+        .into_iter()
+        .any(within));
     }
 
     #[test]

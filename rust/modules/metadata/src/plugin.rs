@@ -22,6 +22,8 @@ const MAX_ANSWER_BYTES: usize = 16 * 1024 * 1024;
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(4)];
 /// 等了这么久才失败的，多半是连不上，再试也只是再等一遍。
 const SLOW_FAILURE: Duration = Duration::from_secs(10);
+/// 插件的说明最多给用户看这么多字。
+const MAX_MESSAGE_CHARS: usize = 200;
 
 /// 提供全部 TMDB 刮削器的插件。
 pub const TMDB: &str = "tmdb";
@@ -41,11 +43,13 @@ pub struct Context<'a> {
     pub bypass_cache: bool,
 }
 
-/// 插件没能给出结果。`Display` 是给用户看的中文原因，插件的原话只进日志。
+/// 插件没能给出结果。`Display` 是给用户看的中文原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginError {
     pub plugin: String,
     pub reason: Reason,
+    /// 插件自己的说明，已清理成一行纯文本。上传的插件写什么都有可能。
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +58,8 @@ pub enum Reason {
     /// 正在换代，稍等就能找到新的代次。
     Draining,
     Timeout,
+    /// 前几部都连不上，这次没有请求。
+    Paused,
     RateLimited,
     Unauthorized,
     Upstream,
@@ -96,13 +102,34 @@ pub fn display_name(plugin: &str) -> &str {
     }
 }
 
-impl std::fmt::Display for PluginError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+/// 插件的说明清理成一行纯文本。改变文字方向的字符也去掉，它们能让界面显示出别的意思。
+fn plain_text(message: &str) -> String {
+    let visible = message.chars().map(|c| match c {
+        '\u{200b}'..='\u{200f}'
+        | '\u{2028}'..='\u{202e}'
+        | '\u{2060}'..='\u{206f}'
+        | '\u{feff}' => ' ',
+        c if c.is_control() => ' ',
+        c => c,
+    });
+    let visible: String = visible.collect();
+    let line = visible.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.char_indices().nth(MAX_MESSAGE_CHARS) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line,
+    }
+}
+
+impl PluginError {
+    /// 不带插件说明的原因，种类有限。
+    #[must_use]
+    pub fn summary(&self) -> String {
         let plugin = display_name(&self.plugin);
         let reason = match self.reason {
             Reason::Unavailable => "插件没有运行",
             Reason::Draining => "插件正在重启，请稍后再试",
             Reason::Timeout => "响应超时",
+            Reason::Paused => "无法连接，已暂停使用",
             Reason::RateLimited => "请求过于频繁，已被限流，请稍后再试",
             Reason::Unauthorized if self.plugin == TMDB => {
                 "拒绝了访问凭据，请检查设置里的令牌是否正确，或清空令牌，只用 Bangumi"
@@ -114,7 +141,29 @@ impl std::fmt::Display for PluginError {
             Reason::Malformed => "返回的数据无法识别",
             Reason::Rejected => "插件不支持这次请求",
         };
-        write!(formatter, "{plugin} {reason}")
+        format!("{plugin} {reason}")
+    }
+}
+
+impl std::fmt::Display for PluginError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use Reason::{Rejected, Unauthorized, Upstream};
+        let Self {
+            plugin,
+            reason,
+            message,
+        } = self;
+        let name = display_name(plugin);
+        let is_builtin = [TMDB, "bangumi", JAVDATABASE].contains(&plugin.as_str());
+        match reason {
+            _ if message.is_empty() => formatter.write_str(&self.summary()),
+            Upstream if is_builtin && message.contains(name) => formatter.write_str(message),
+            Upstream if is_builtin => write!(formatter, "{name}：{message}"),
+            Upstream | Unauthorized | Rejected if !is_builtin => {
+                write!(formatter, "{}。插件说明：{message}", self.summary())
+            }
+            _ => formatter.write_str(&self.summary()),
+        }
     }
 }
 
@@ -154,7 +203,6 @@ impl Plugins {
         }
     }
 
-    #[allow(dead_code)] // 手动应用用
     pub async fn detail(
         &self,
         context: Context<'_>,
@@ -252,6 +300,7 @@ impl Plugins {
         Err(PluginError {
             plugin: plugin.to_owned(),
             reason,
+            message: plain_text(&detail),
         })
     }
 
@@ -308,6 +357,7 @@ impl Plugins {
         PluginError {
             plugin: plugin_of(context.scraper).to_owned(),
             reason: Reason::Malformed,
+            message: String::new(),
         }
     }
 }

@@ -15,11 +15,14 @@ path = "src/main.rs"
 axum.workspace = true
 contracts.workspace = true
 jiff.workspace = true
+mt-fs.workspace = true
 mt-localmeta.workspace = true
 mt-naming.workspace = true
 mt-store.workspace = true
 sdk.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 storage-api.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
@@ -27,7 +30,6 @@ tracing.workspace = true
 [dev-dependencies]
 hmac.workspace = true
 sdk = { workspace = true, features = ["testkit"] }
-sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 

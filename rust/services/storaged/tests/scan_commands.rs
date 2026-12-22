@@ -85,6 +85,11 @@ fn a_scan_cannot_write_outside_its_library() {
         ("/b/1.mkv", "/b"),
         ("/ab/1.mkv", "/a"),
         ("/a", "/a"),
+        ("/a/../b/1.mkv", "/a"),
+        ("/a/x/../../b/1.mkv", "/a"),
+        ("/a/./1.mkv", "/a"),
+        ("/a//1.mkv", "/a"),
+        ("/a/x/", "/a"),
     ] {
         let code = rejected(&service, &lease, "scan.upsert_movies", item(path, root));
         assert_eq!(code, ErrorCode::ScopeMismatch, "{path} in {root}");
@@ -93,8 +98,11 @@ fn a_scan_cannot_write_outside_its_library() {
         rows(&service, "SELECT code, media_root FROM movies WHERE id=3"),
         [json!(["1", "/b"])]
     );
-    lease.run(&service, "scan.upsert_movies", item("/a/sub/3.mkv", "/a"));
-    assert_eq!(ids(&service).len(), 4);
+    // On Linux a backslash is part of the name.
+    for path in ["/a/sub/3.mkv", "/a/..x/.y/4...mkv", "/a/x\\..\\5.mkv"] {
+        lease.run(&service, "scan.upsert_movies", item(path, "/a"));
+    }
+    assert_eq!(ids(&service).len(), 6);
 }
 
 #[test]

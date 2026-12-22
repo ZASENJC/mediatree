@@ -3,7 +3,6 @@
 //! Every statement names one library and matches the folder literally, so a `%` or `_`
 //! in a directory name cannot widen the write (DIFF-073, DIFF-079).
 
-use mt_store::sql::folder_descendant_like;
 use rusqlite::types::Value as SqlValue;
 use rusqlite::Transaction;
 use serde_json::{json, Map, Value as Json};
@@ -13,7 +12,7 @@ use storage_api::args::{
 use storage_api::{ErrorCode, StoragedError};
 
 use super::json::{dumps, falsy, sql_value};
-use super::{episodes, invalid, optional, run, Context, Outcome, MAIN_ONLY, SUBTREE};
+use super::{episodes, invalid, main_subtree, optional, run, subtree, Context, Outcome, MAIN_ONLY};
 use crate::error::sqlite_error;
 
 /// Columns whose Python default is `''`.
@@ -102,31 +101,26 @@ pub fn apply_scraped(
     ctx: Context<'_>,
 ) -> Result<Outcome, StoragedError> {
     ctx.check_root(&args.media_root)?;
-    let descendants = folder_descendant_like(&args.folder_levels);
+    let main_subtree = main_subtree();
+    let folder = subtree(&args.folder_levels, &args.media_root);
     let movie_ids: Vec<i64> = {
         let mut statement = tx
             .prepare_cached(&format!(
-                "SELECT id FROM movies WHERE {SUBTREE} ORDER BY id"
+                "SELECT id FROM movies WHERE {main_subtree} ORDER BY id"
             ))
             .map_err(sqlite_error)?;
         let rows = statement
-            .query_map(
-                [&args.folder_levels, &descendants, &args.media_root],
-                |row| row.get(0),
-            )
+            .query_map(folder.each_ref(), |row| row.get(0))
             .map_err(sqlite_error)?;
         rows.collect::<Result<_, _>>().map_err(sqlite_error)?
     };
     let columns = scraped_columns(&args.fields, args.provided_only)?;
     let (assignments, mut values) =
         assignments(&args.fields, columns, args.replace, args.provided_only);
-    values.extend(
-        [&args.folder_levels, &descendants, &args.media_root]
-            .map(|text| SqlValue::Text(text.clone())),
-    );
+    values.extend(folder.map(SqlValue::Text));
     let updated = run(
         tx,
-        &format!("UPDATE movies SET {assignments} WHERE {SUBTREE}"),
+        &format!("UPDATE movies SET {assignments} WHERE {main_subtree}"),
         rusqlite::params_from_iter(values),
     )?;
     store_javdb_cache(tx, args.javdb_cache.as_ref())?;
@@ -357,6 +351,16 @@ pub fn mark_pending_review(
     Ok(Outcome::updated(updated))
 }
 
+/// Everything a source supplied, except the pictures: some of those the user has chosen.
+pub(super) const FORGET_SCRAPED: &str = "title=NULL, actress=NULL, release_date=NULL, \
+     duration=NULL, javdb_url=NULL, javdb_score=NULL, javdb_likes=NULL, javdb_thumbnails=NULL, \
+     tmdb_id=NULL, tmdb_type=NULL, tmdb_season=NULL, tmdb_episode=NULL, \
+     scraper_source=NULL, source_id=NULL, bangumi_id=NULL, javdb_id=NULL, \
+     original_title=NULL, overview=NULL, scraper_raw=NULL, \
+     episode_title=NULL, episode_overview=NULL, episode_still=NULL, episode_still_local=NULL, \
+     genre=NULL, keywords=NULL, studios=NULL, tagline=NULL, status=NULL, content_rating=NULL, \
+     \"cast\"='[]', crew='[]'";
+
 /// `metadata.clear_scraped`: watch progress and tags live in other tables and stay.
 pub fn clear_scraped(
     tx: &Transaction<'_>,
@@ -371,15 +375,8 @@ pub fn clear_scraped(
     let updated = run(
         tx,
         &format!(
-            "UPDATE movies SET title=NULL, actress=NULL, release_date=NULL, \
-             duration=NULL, cover_local=NULL, cover_remote=NULL, fanart_local=NULL, \
-             javdb_url=NULL, javdb_score=NULL, javdb_likes=NULL, javdb_thumbnails=NULL, \
-             tmdb_id=NULL, tmdb_type=NULL, tmdb_season=NULL, tmdb_episode=NULL, \
-             scraper_source=NULL, source_id=NULL, bangumi_id=NULL, javdb_id=NULL, \
-             original_title=NULL, overview=NULL, scraper_raw=NULL, \
-             episode_title=NULL, episode_overview=NULL, episode_still=NULL, episode_still_local=NULL, \
-             genre=NULL, keywords=NULL, studios=NULL, tagline=NULL, status=NULL, content_rating=NULL, \
-             \"cast\"='[]', crew='[]', {review}updated_at=datetime('now') \
+            "UPDATE movies SET cover_local=NULL, cover_remote=NULL, fanart_local=NULL, \
+             {FORGET_SCRAPED}, {review}updated_at=datetime('now') \
              WHERE media_root=? AND {MAIN_ONLY}"
         ),
         [&args.media_root],

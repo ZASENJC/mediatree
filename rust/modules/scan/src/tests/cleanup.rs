@@ -1,4 +1,6 @@
 use std::io;
+use std::sync::atomic::AtomicI64;
+use std::sync::atomic::Ordering::Relaxed;
 
 use mt_localmeta::{DiskFs, Entry, EntryKind, MediaFs, Stat};
 use serde_json::{json, Value};
@@ -6,13 +8,29 @@ use serde_json::{json, Value};
 use super::{golden_file, text, touch};
 use mt_store::queries::scan::KnownFile;
 
-use crate::cleanup::{plan_cleanup, CleanupPlan, MAX_REMOVAL_PERCENT, RATIO_GUARD_MIN_ROWS};
+use crate::cleanup::{self, CleanupPlan, MAX_REMOVAL_PERCENT, RATIO_GUARD_MIN_ROWS};
+use crate::renames::Known;
+use crate::walk::Library;
 
 fn rows(paths: impl IntoIterator<Item = String>) -> Vec<KnownFile> {
     (1..)
         .zip(paths)
         .map(|(id, path)| KnownFile { id, path })
         .collect()
+}
+
+/// A library that is scanned for the first time since the upgrade.
+fn known(fs: &dyn MediaFs, root: &str, rows: &[KnownFile]) -> Known {
+    let library = Library {
+        media_root: root.to_owned(),
+        uses_javdatabase: false,
+    };
+    let data_dir = tempfile::tempdir().unwrap();
+    Known::new(fs, &library, rows.to_vec(), data_dir.path())
+}
+
+fn plan_cleanup(fs: &dyn MediaFs, root: &str, rows: &[KnownFile], scanned: usize) -> CleanupPlan {
+    cleanup::plan_cleanup(fs, &known(fs, root, rows), scanned)
 }
 
 #[test]
@@ -52,7 +70,7 @@ fn the_guard_matrix() {
         let (removed, reason) = match plan {
             CleanupPlan::Nothing => (0, None),
             CleanupPlan::Skip { reason } => (0, Some(reason)),
-            CleanupPlan::Remove { ids, report } => {
+            CleanupPlan::Remove { ids, report, .. } => {
                 assert_eq!(ids, (1..=report.missing as i64).collect::<Vec<_>>());
                 (ids.len(), None)
             }
@@ -114,12 +132,21 @@ impl MediaFs for Locked {
         Ok(Stat {
             kind: EntryKind::Dir,
             id: (0, 0),
+            size: 0,
             modified: std::time::SystemTime::UNIX_EPOCH,
         })
     }
 
     fn read_file(&self, _: &str, _: u64) -> io::Result<Vec<u8>> {
         Err(io::ErrorKind::NotFound.into())
+    }
+
+    fn is_link(&self, _: &str) -> bool {
+        false
+    }
+
+    fn file_system(&self, _: &str) -> Option<u64> {
+        None
     }
 }
 
@@ -141,4 +168,53 @@ fn unreadable_is_not_missing() {
         plan_cleanup(&DiskFs, "", &rows, 1),
         CleanupPlan::Skip { reason: missing }
     );
+}
+
+/// Every file is gone after so many looks at one.
+struct Drops(AtomicI64);
+
+impl MediaFs for Drops {
+    fn read_dir(&self, dir: &str) -> io::Result<Vec<Entry>> {
+        DiskFs.read_dir(dir)
+    }
+
+    fn stat(&self, path: &str) -> io::Result<Stat> {
+        if self.0.fetch_sub(1, Relaxed) <= 0 {
+            return Err(io::Error::from_raw_os_error(2));
+        }
+        DiskFs.stat(path)
+    }
+
+    fn read_file(&self, path: &str, limit: u64) -> io::Result<Vec<u8>> {
+        DiskFs.read_file(path, limit)
+    }
+
+    fn is_link(&self, path: &str) -> bool {
+        DiskFs.is_link(path)
+    }
+
+    fn file_system(&self, path: &str) -> Option<u64> {
+        DiskFs.file_system(path)
+    }
+}
+
+#[test]
+fn diff_110_a_disk_lost_while_rows_are_checked_removes_nothing() {
+    let temp = tempfile::tempdir().unwrap();
+    let rows = rows((1..=100).map(|index| {
+        touch(temp.path(), &format!("{index:03}.mkv"));
+        format!("{}/{index:03}.mkv", text(temp.path()))
+    }));
+    let fs = Drops(AtomicI64::new(0));
+    // However far the first check gets, and then the second one.
+    for first in 0..110 {
+        fs.0.store(first, Relaxed);
+        let known = known(&fs, text(temp.path()), &rows);
+        for second in 0..110 {
+            fs.0.store(second, Relaxed);
+            let plan = cleanup::plan_cleanup(&fs, &known, 100);
+            let is_removed = matches!(plan, CleanupPlan::Remove { .. });
+            assert!(!is_removed, "{first} and {second}: {plan:?}");
+        }
+    }
 }

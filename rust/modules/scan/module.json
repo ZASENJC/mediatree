@@ -29,7 +29,8 @@
   "permissions": {
     "fs": [
       { "path": "$MEDIA_ROOT", "mode": "ro" },
-      { "path": "$DATA_DIR/logs", "mode": "ro" }
+      { "path": "$DATA_DIR/logs", "mode": "ro" },
+      { "path": "$DATA_DIR/scan", "mode": "rw" }
     ],
     "net": [],
     "exec": []

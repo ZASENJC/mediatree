@@ -1,6 +1,6 @@
 //! The per-module read queries over a small two-library database.
 
-use mt_store::queries::artwork::artwork_source;
+use mt_store::queries::artwork::{artwork_references, artwork_source, is_registered_image};
 use mt_store::queries::metadata::{
     episode_files, folder_movie_count, folder_representative, folders_below, matched_season,
     scrape_targets, scraper_plugin, scraper_plugins, stored_movie, FolderReach, MatchedSeason,
@@ -9,6 +9,9 @@ use mt_store::queries::playback::playback_source;
 use mt_store::queries::scan::known_files;
 use mt_store::queries::subtitles::subtitle_source;
 use mt_store::queries::watcher::registered_libraries;
+use mt_store::queries::{
+    find_folder_backdrop, get_folder_specials, get_movies, get_recent_watched, MovieQuery,
+};
 use mt_store::{open_readonly, ReadGrant};
 use rusqlite::Connection;
 
@@ -23,6 +26,9 @@ INSERT INTO movies (id, path, code, title, folder_levels, media_root, content_ro
   (6, '/a/root.mkv', 'r', '', '', '/a', 'main', NULL, NULL, '[{"path":"/a/root.mka"}]',
    '["https://x/1.jpg","https://x/2.jpg"]'),
   (7, '/b/Show/S1/a1.mkv', 'a1', 'A', 'Show/S1', '/b', 'main', 1, 1, NULL, NULL);
+UPDATE movies SET cover_local='0123456789abcdef', cover_remote='https://x/c.jpg' WHERE id=1;
+UPDATE movies SET cover_local='/a/Show/S1/sp/poster.jpg', fanart_local='/a/Show/S1/sp/fanart.jpg',
+                  episode_still='', episode_still_local='/a/Show/S1/sp/e.jpg' WHERE id=4;
 INSERT INTO library_settings (media_root, scraper, enabled) VALUES ('/a','auto',1), ('/b','none',0);
 INSERT INTO scraper_plugins (name, version, label, entrypoint, class_name, installed_path,
                              enabled, builtin, deleted) VALUES
@@ -78,13 +84,21 @@ fn a_wildcard_in_a_folder_name_is_literal() {
     });
 }
 
+// DIFF-114
 #[test]
-fn a_scrape_visits_each_folder_once_in_id_order() {
+fn a_scrape_sees_every_movie_of_a_library_page_by_page() {
     with_store(|conn| {
-        let targets = scrape_targets(conn, "/a").unwrap();
-        let ids: Vec<_> = targets.iter().filter_map(|row| row.id()).collect();
-        assert_eq!(ids, [1, 2, 5]);
-        assert_eq!(targets[0].fields().len(), 19);
+        let page = |after, limit| scrape_targets(conn, "/a", after, limit).unwrap();
+        let ids =
+            |rows: &[mt_store::Row]| rows.iter().filter_map(|row| row.id()).collect::<Vec<_>>();
+        // 4 is an extra, 6 lies directly under the root and 7 is in another library.
+        assert_eq!(ids(&page(0, 100)), [1, 2, 3, 5]);
+        assert_eq!(ids(&page(0, 2)), [1, 2]);
+        assert_eq!(ids(&page(2, 2)), [3, 5]);
+        assert!(page(5, 2).is_empty());
+        let row = &page(0, 1)[0];
+        assert_eq!(row.fields().len(), 20);
+        assert!(row.get("scraper_source").is_some());
     });
 }
 
@@ -148,5 +162,103 @@ fn scan_and_watcher_read_their_libraries() {
             .map(|library| (library.media_root.as_str(), library.enabled))
             .collect();
         assert_eq!(found, [("/a", true), ("/b", false)]);
+    });
+}
+
+// DIFF-101
+/// `LIKE` ignores the case of ASCII letters, so `anime/…` showed up in `Anime`.
+#[test]
+fn a_folder_that_differs_only_in_case_is_another_folder() {
+    let conn = Connection::open_in_memory().unwrap();
+    mt_store::migrate(&conn).unwrap();
+    conn.execute_batch(
+        "INSERT INTO movies (id, path, code, media_root, folder_levels, tmdb_id, tmdb_type,
+                             episode_number, content_role, special_parent_levels, created_at) VALUES
+           (1, '/m/anime/S1/1.mkv', '1', '/m', 'anime/S1', 11, 'tv', 1, 'main', NULL, '2024'),
+           (2, '/m/Anime/S2/1.mkv', '1', '/m', 'Anime/S2', 12, 'tv', 1, 'main', NULL, '2024'),
+           (3, '/m/Anime/S1/1.mkv', '1', '/m', 'Anime/S1', 13, 'tv', 1, 'main', NULL, '2024'),
+           (4, '/m/anime/S1/sp/x.mkv', 'x', '/m', 'anime/S1/sp', NULL, NULL, NULL, 'special', 'anime/S1', '2024'),
+           (5, '/m/Anime/S1/sp/x.mkv', 'x', '/m', 'Anime/S1/sp', NULL, NULL, NULL, 'special', 'Anime/S1', '2024'),
+           (6, '/n/Loose/1.mkv', '1', '/n', '', NULL, 'tv', 1, 'main', NULL, '2024'),
+           (7, '/n/Loose/2.mkv', '2', '/n', '', NULL, 'tv', 2, 'main', NULL, '2024'),
+           (8, '/n/Loose/3.mkv', '3', '/n', '', NULL, 'tv', 3, 'main', NULL, '2024');
+         INSERT INTO user_data (user_id, item_id, played, last_played_date)
+           VALUES ('web', '6', 1, datetime('now')), ('web', '7', 1, datetime('now'));",
+    )
+    .unwrap();
+    assert_eq!(
+        folders_below(&conn, "/m", "Anime").unwrap(),
+        ["Anime/S1", "Anime/S2"]
+    );
+    assert_eq!(
+        folder_movie_count(&conn, "/m", "Anime", FolderReach::Subtree).unwrap(),
+        2
+    );
+    let ids = |rows: &[mt_store::Row]| {
+        rows.iter()
+            .filter_map(mt_store::Row::id)
+            .collect::<Vec<_>>()
+    };
+    let query = MovieQuery {
+        folder: "Anime".to_owned(),
+        ..MovieQuery::default()
+    };
+    let page = get_movies(&conn, &query).unwrap();
+    assert_eq!(
+        (page.total, ids(&page.movies)),
+        (2, vec![2, 3]),
+        "ties keep id order"
+    );
+    let specials = get_folder_specials(&conn, "Anime", "/m", true).unwrap();
+    assert_eq!(ids(&specials.movies), [5]);
+    // The lowest id wins, as in Python, not the first name.
+    for root in ["/m", ""] {
+        let backdrop = find_folder_backdrop(&conn, "Anime", root).unwrap().unwrap();
+        assert_eq!(backdrop.tmdb_id, Some(12));
+    }
+    // Files without a folder are one season when they share a directory.
+    let recent = get_recent_watched(&conn, "/n", 10, 0).unwrap();
+    assert_eq!(ids(&recent.movies), [8]);
+}
+
+#[test]
+fn artwork_references_cover_every_movie_and_drop_empty_text() {
+    with_store(|conn| {
+        let mut seen = Vec::new();
+        artwork_references(conn, |movie| {
+            let texts = [
+                Some(movie.path),
+                movie.cover_local,
+                movie.cover_remote,
+                movie.fanart_local,
+                movie.episode_still,
+                movie.episode_still_local,
+            ];
+            seen.push(texts.map(|text| text.unwrap_or("-").to_owned()).join(" "));
+        })
+        .unwrap();
+        assert_eq!(seen.len(), 7);
+        for expected in [
+            "/a/Show/S2/x1.mkv 0123456789abcdef https://x/c.jpg - - -",
+            "/a/Show/S1/sp/e.mkv /a/Show/S1/sp/poster.jpg - /a/Show/S1/sp/fanart.jpg - \
+             /a/Show/S1/sp/e.jpg",
+        ] {
+            assert!(seen.iter().any(|movie| movie == expected), "{seen:#?}");
+        }
+    });
+}
+
+#[test]
+fn only_an_absolute_path_recorded_in_the_same_library_is_registered() {
+    with_store(|conn| {
+        let registered = |root: &str, path: &str| is_registered_image(conn, root, path).unwrap();
+        for name in ["poster.jpg", "fanart.jpg", "e.jpg"] {
+            assert!(registered("/a", &format!("/a/Show/S1/sp/{name}")), "{name}");
+        }
+        assert!(!registered("/b", "/a/Show/S1/sp/poster.jpg"));
+        assert!(!registered("/a", "/a/Show/S1/sp/other.jpg"));
+        assert!(!registered("/a", "/a/Show/S1/sp/../sp/poster.jpg"));
+        assert!(!registered("/a", "0123456789abcdef"));
+        assert!(!registered("/a", ""));
     });
 }

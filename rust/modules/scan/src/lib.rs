@@ -3,9 +3,13 @@
 #![forbid(unsafe_code)]
 
 mod cleanup;
+mod identity;
 mod item;
 mod jobs;
 mod log;
+mod offline;
+mod record;
+mod renames;
 mod run;
 mod service;
 mod startup;

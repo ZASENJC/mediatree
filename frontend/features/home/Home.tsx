@@ -45,8 +45,11 @@ import { errorText } from '../../sdk/api/errors'
 
 // ─── helpers (unchanged from the pre-F4 page) ───────────────────────────────
 
-function encodeMediaPath(path: string): string {
-  return path.split('/').map(encodeURIComponent).join('/')
+/** `/api/media/` 从媒体根目录算起，而媒体库都是它的直接子目录，所以保留库名和之后的部分。 */
+function mediaFileUrl(file: string, mediaRoot: string): string {
+  const inside = mediaRoot && file.startsWith(`${mediaRoot}/`)
+  const relative = inside ? file.slice(mediaRoot.lastIndexOf('/') + 1) : file
+  return `/api/media/${relative.split('/').map(encodeURIComponent).join('/')}`
 }
 
 type SortMode =
@@ -705,12 +708,13 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
     [ctx, runtime],
   )
 
-  const getCoverSrc = (cover: string | null | undefined, version?: number): string | null => {
+  const getCoverSrc = (node: FolderNode, version?: number): string | null => {
+    const cover = node.random_cover || node.cover
     if (!cover) return null
     let url: string
     if (cover.startsWith('http://') || cover.startsWith('https://')) url = cover
     else if (cover.startsWith('/api/')) url = api.mediaUrl(cover)
-    else url = api.mediaUrl(`/api/media/${encodeMediaPath(cover)}`)
+    else url = api.mediaUrl(mediaFileUrl(cover, node.media_root || ''))
     if (version !== undefined) url += `${url.includes('?') ? '&' : '?'}v=${version}`
     return url
   }
@@ -813,7 +817,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
         ) : (
           <div className="home-poster-grid media-grid" data-media-grid-motion="feature">
             {tree.map((node, index) => {
-              const coverSrc = getCoverSrc(node.random_cover || node.cover, folderCoverVersion)
+              const coverSrc = getCoverSrc(node, folderCoverVersion)
               const localKey = getFolderLocalKey(node)
               const watchState = getHomeFolderWatchState(node, folderWatched[localKey])
               const yearText = getHomeFolderYear(node)

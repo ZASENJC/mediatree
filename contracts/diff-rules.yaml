@@ -1775,6 +1775,76 @@ diff_rules:
     verify: "javdatabase 具名测试。"
     reason: "Python 抛异常，整个文件夹刮削失败。"
 
+  - id: R-116
+    diff: DIFF-116
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: parse_anime_filename}
+    compare:
+      mode: conditional
+      when: {has_release_tags: true, has_dash_episode_number: true}
+      then: {mode: right-authoritative, require: {result: "识别集号，片名不含集号、校验码和标签"}}
+      else: {mode: identical}
+    verify: "mt-naming 逐条测试与 5 万对文件名对照。"
+    reason: "Python 认不出最常见的动画发布组写法。"
+
+  - id: R-117
+    diff: DIFF-117
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [artwork], surface: cache-cleanup}
+    compare:
+      mode: conditional
+      when: {cached_image_unreferenced: true, age_days: ">7"}
+      then: {mode: right-authoritative, require: {result: "删除这张缓存图"}}
+      else: {mode: identical}
+    verify: "artwork 具名测试。"
+    reason: "Python 从不清理，数据目录只增不减。"
+
+  - id: R-118
+    diff: DIFF-118
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [artwork], surface: image-limits-and-formats}
+    compare:
+      mode: conditional
+      when: {image_hits_documented_limit: true}
+      then: {mode: right-authoritative, require: {result: "按登记表的边界处理"}}
+      else: {mode: identical}
+    verify: "artwork 与 Pillow 的对照和具名测试。"
+    reason: "Python 对这些图会断开连接、显示错误或返回 500。"
+
+  - id: R-119
+    diff: DIFF-119
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata], surface: episode-backfill}
+    compare:
+      mode: conditional
+      when: {episode_title_missing: true, added_within_days: "30"}
+      then: {mode: right-authoritative, require: {result: "每天最多重查一次，只补空缺"}}
+      else: {mode: identical}
+    verify: "metadata 具名测试。"
+    reason: "Python 不会再查，新集一直缺标题和剧照。"
+
+  - id: R-120
+    diff: DIFF-120
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata], surface: plugin-install}
+    compare:
+      mode: conditional
+      when: {package_exceeds_python_limit_or_lacks_wit: true}
+      then: {mode: right-authoritative, require: {result: "按新上限和 wit 版本判断"}}
+      else: {mode: identical}
+    verify: "mt-fs 与 metadata 具名测试，hello-scraper 全流程。"
+    reason: "Wasm 插件单个约 1.8 MiB，超过 Python 的上限。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
