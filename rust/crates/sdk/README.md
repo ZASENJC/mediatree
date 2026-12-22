@@ -203,7 +203,7 @@ async fn a_scan_event_starts_one_task_that_can_be_cancelled() {
 | 句柄 | 要点 |
 |---|---|
 | `storage()` | `command`、`batch`；写同一媒体库的成批数据用 `with_lease(&Scope::library(root)?, wait, \|lease\| …)`，里面用 `lease.command` / `lease.batch`，租约丢失时闭包被丢弃，备份期间写入会自动等待 |
-| `tasks()` | 同一 `(kind, scope)` 只有一个未结束的任务；`TaskHandle::run` 处理完成、失败、取消和排空；`progress` 每秒最多上报一次 |
+| `tasks()` | 同一 `(kind, scope)` 只有一个未结束的任务；`TaskHandle::run` 处理完成、失败、取消和排空；`progress` 每秒最多上报一次；`list` 默认只查本模块，设置 `TaskQuery.owner` 可查其他模块的任务 |
 | `events()` | `publish`；`subscribe` 至少送达一次，同一事件连续失败 10 次后跳过；同一类型只订阅一次 |
 | `capabilities()` | `call("metadata.apply@1", request)`；先在清单 `requires` 里声明，`CapabilityError::Unavailable` 时降级 |
 | `config()` | `snapshot()` 只含清单 `config_keys` 授权的键 |

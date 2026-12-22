@@ -187,6 +187,15 @@ impl FakeHost {
         self.state(|state| state.tasks.clone())
     }
 
+    /// 放入另一个模块的任务，`task` 至少要有 `owner`、`kind`、`scope` 和 `state`。
+    pub fn add_task(&self, mut task: Value) -> Task {
+        task["id"] = json!(crate::ids::ulid());
+        task["created_at"] = json!(crate::ids::timestamp());
+        let task: Task = serde_json::from_value(task).expect("a complete task");
+        self.state(|state| state.tasks.push(task.clone()));
+        task
+    }
+
     /// 任务 `id` 收到的 PATCH 请求体，按顺序。
     #[must_use]
     pub fn task_updates(&self, id: &str) -> Vec<Value> {
