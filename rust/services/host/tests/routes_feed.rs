@@ -60,19 +60,17 @@ async fn a_poll_waits_for_the_next_change_or_the_deadline() {
     assert!(started.elapsed() >= Duration::from_millis(150));
     assert_eq!(same["revision"], current);
 
-    let supervisor = harness.state.supervisor.clone();
-    let change = tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        supervisor.record_exit("catalog", Some(1)).await;
-    });
     let started = Instant::now();
-    let next = poll(&harness, &format!("after={current}&wait_ms=20000")).await;
+    let after = format!("after={current}&wait_ms=20000");
+    let (next, ()) = tokio::join!(poll(&harness, &after), async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        harness.crash("catalog").await;
+    });
     assert!(
         started.elapsed() < Duration::from_secs(5),
         "woken by the change"
     );
     assert!(next["revision"].as_u64().expect("rev") > current);
     assert_eq!(module(&next, "catalog")["state"], "crashloop");
-    change.await.expect("change");
     harness.state.supervisor.shutdown().await;
 }

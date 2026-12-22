@@ -1,17 +1,9 @@
-//! Which modules may run, and the loops that keep an eye on running ones.
+//! Which modules may run, and in which order they start.
 
 use std::collections::BTreeSet;
-use std::path::Path;
-use std::time::Duration;
 
 use crate::capabilities::Registry;
-use crate::lifecycle::ModuleState;
-use crate::supervisor::{ModuleSpec, Supervisor, READY_PROBE_INTERVAL, READY_PROBE_TIMEOUT};
-
-/// How often a process is checked for having exited.
-const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(250);
-/// How soon a module that is starting is asked again.
-const STARTING_PROBE_INTERVAL: Duration = Duration::from_millis(200);
+use crate::supervisor::ModuleSpec;
 
 /// The outcome of [`admit`].
 #[derive(Debug, Default)]
@@ -105,63 +97,6 @@ fn refuse(
         }
     });
     waiting.len() < before
-}
-
-/// Asks every running module whether it is ready.
-async fn probe_loop(supervisor: Supervisor) {
-    loop {
-        let mut starting = false;
-        for status in supervisor.statuses().await {
-            if !status.state.is_running() {
-                continue;
-            }
-            starting |= status.state == ModuleState::Starting;
-            let socket = supervisor.socket_of(&status.id, status.generation);
-            let token = supervisor.root_key().token(&status.id, status.generation);
-            let healthy = probe_once(&socket, &token).await;
-            supervisor.record_ready_probe(&status.id, healthy).await;
-        }
-        let pause = if starting {
-            STARTING_PROBE_INTERVAL
-        } else {
-            READY_PROBE_INTERVAL
-        };
-        // A module that was just started is probed soon, not after the long pause.
-        let mut revisions = supervisor.watch_revision();
-        tokio::select! {
-            () = tokio::time::sleep(pause) => {}
-            _ = revisions.changed() => tokio::time::sleep(STARTING_PROBE_INTERVAL).await,
-        }
-    }
-}
-
-async fn probe_once(socket: &Path, token: &str) -> bool {
-    let probe = crate::hotswap::process::probe_ready(socket, token);
-    match tokio::time::timeout(READY_PROBE_TIMEOUT, probe).await {
-        Ok(Ok(response)) => response.status == 200,
-        Ok(Err(_)) | Err(_) => false,
-    }
-}
-
-/// Reports every process that has exited.
-pub async fn exit_watch(supervisor: Supervisor, interval: Duration) {
-    loop {
-        tokio::time::sleep(interval).await;
-        for status in supervisor.statuses().await {
-            if let Some(code) = supervisor.poll_exit(&status.id).await {
-                supervisor.record_exit(&status.id, code).await;
-            }
-        }
-    }
-}
-
-/// Runs both loops until the returned set is dropped.
-#[must_use]
-pub fn watch(supervisor: &Supervisor) -> tokio::task::JoinSet<()> {
-    let mut loops = tokio::task::JoinSet::new();
-    loops.spawn(probe_loop(supervisor.clone()));
-    loops.spawn(exit_watch(supervisor.clone(), EXIT_POLL_INTERVAL));
-    loops
 }
 
 #[cfg(test)]

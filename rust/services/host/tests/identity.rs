@@ -142,7 +142,12 @@ async fn public_routes_accept_only_the_gateway() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{level}");
         assert_eq!(body["detail"], "Unauthorized");
     }
-    assert!(harness.state.supervisor.has_process("catalog").await);
+    assert!(harness
+        .state
+        .supervisor
+        .process_pid("catalog")
+        .await
+        .is_some());
 
     // Both spellings of "this is the gateway" work.
     let own_identity = harness

@@ -33,7 +33,7 @@ fn describe(state: &AppState, status: &ModuleStatus) -> Value {
         "kind": status.kind,
         "state": status.state.as_str(),
         "generation": status.generation,
-        "socket": state.supervisor.socket_of(&status.id, status.generation),
+        "socket": state.supervisor.paths().socket_of(&status.id, status.generation),
     })
 }
 

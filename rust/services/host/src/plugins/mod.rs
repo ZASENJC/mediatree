@@ -148,7 +148,7 @@ impl Plugins {
             if !choice.enabled {
                 continue;
             }
-            match self.run(&package, choice.version.as_deref()).await {
+            match self.resume(&package, choice.version.as_deref()).await {
                 Ok(()) => started.push(module_id(&package.name)),
                 Err(error) => problems.push(format!("插件 {}：{}", package.name, error.text())),
             }
@@ -248,7 +248,13 @@ impl Plugins {
             .map_err(|error| PluginError::Failed(format!("无法保存插件状态：{error}")))
     }
 
-    async fn run(&self, package: &Package, version: Option<&str>) -> Result<(), PluginError> {
+    /// Tells the supervisor about the plugin's runner. Returns the module id and whether a
+    /// running one is out of date.
+    async fn declare(
+        &self,
+        package: &Package,
+        version: Option<&str>,
+    ) -> Result<(String, bool), PluginError> {
         let spec = self.spec(package, version)?;
         let module = spec.id().to_string();
         {
@@ -259,14 +265,17 @@ impl Plugins {
                     .map_err(|error| PluginError::Invalid(error.to_string()))?;
             }
         }
-        let running = match self.supervisor.status(&module).await {
-            Some(status) => status.state.is_running(),
-            None => false,
-        };
+        let status = self.supervisor.status(&module).await;
+        let running = status.is_some_and(|status| status.state.is_running());
         let current = self.supervisor.spec(&module).await;
-        let changed = current.is_some_and(|current| current.env != spec.env);
+        let outdated = running && current.is_some_and(|current| current.env != spec.env);
         self.supervisor.declare(spec).await;
-        let command = if running && changed {
+        Ok((module, outdated))
+    }
+
+    async fn run(&self, package: &Package, version: Option<&str>) -> Result<(), PluginError> {
+        let (module, outdated) = self.declare(package, version).await?;
+        let command = if outdated {
             Command::Restart { module }
         } else {
             Command::Enable { module }
@@ -274,6 +283,12 @@ impl Plugins {
         let started = self.supervisor.apply_command(command).await;
         started.map_err(|error| PluginError::Failed(error.to_string()))?;
         Ok(())
+    }
+
+    async fn resume(&self, package: &Package, version: Option<&str>) -> Result<(), PluginError> {
+        let (module, _) = self.declare(package, version).await?;
+        let resumed = self.supervisor.resume(&module).await;
+        resumed.map_err(|error| PluginError::Failed(error.to_string()))
     }
 
     async fn end(&self, name: &str) {

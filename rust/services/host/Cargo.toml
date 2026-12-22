@@ -92,12 +92,6 @@ path = "src/lib.rs"
 name = "mt-host"
 path = "src/main.rs"
 
-# The C4a acceptance reader: prints the observed backoff ladder and the breaker trip
-# from real child processes (`cargo run -p host --example observe_backoff`).
-[[example]]
-name = "observe_backoff"
-path = "examples/observe_backoff.rs"
-
 # The C4b acceptance reader for the `hot_swaps` wiring: runs the production
 # `swap_and_record` against a real `runtime.db` and prints the row it wrote, so the
 # report can show the table an operator would query.

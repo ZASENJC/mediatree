@@ -100,7 +100,7 @@ async fn browsers_see_ui_events_and_tasks_without_internals() {
     assert_eq!(line["data"]["state"], "queued");
     assert!(line["data"].get("payload").is_none());
 
-    harness.state.supervisor.record_exit("scan", Some(1)).await;
+    harness.crash("scan").await;
     let mut missing = vec!["module.state_changed", "task.updated"];
     while !missing.is_empty() {
         let frame = next_frame(&mut body, SOON).await.expect("frame");

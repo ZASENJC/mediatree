@@ -219,7 +219,7 @@ impl Subscription {
             let batch = match read {
                 Ok(batch) => batch,
                 Err(error) => {
-                    eprintln!("host: 事件读取失败，订阅已断开：{error}");
+                    crate::logs::say(&format!("host: 事件读取失败，订阅已断开：{error}"));
                     return None;
                 }
             };

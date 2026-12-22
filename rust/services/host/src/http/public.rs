@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use super::{lock, ApiError, AppState, Forwarded};
 use crate::lifecycle::ModuleState;
-use crate::supervisor::Command;
+use crate::supervisor::{Command, SupervisorError};
 
 type Answer = Result<Response, ApiError>;
 
@@ -66,27 +66,32 @@ pub(super) async fn restart_module(
     module_command(&state, from, &id, Command::Restart { module: id.clone() }).await
 }
 
+impl From<SupervisorError> for ApiError {
+    fn from(error: SupervisorError) -> Self {
+        let (status, code) = match &error {
+            SupervisorError::Unknown(_) => (StatusCode::NOT_FOUND, "module_not_found"),
+            SupervisorError::Disabled(_) => (StatusCode::CONFLICT, "module_disabled"),
+            SupervisorError::Core(_) => (StatusCode::CONFLICT, "core_service"),
+            SupervisorError::Start { .. } => {
+                (StatusCode::INTERNAL_SERVER_ERROR, "module_start_failed")
+            }
+            SupervisorError::Stopping => (StatusCode::SERVICE_UNAVAILABLE, "stopping"),
+        };
+        Self::new(status, code, error.to_string())
+    }
+}
+
 async fn module_command(state: &AppState, from: Forwarded, id: &str, command: Command) -> Answer {
     from.require(Auth::App)?;
-    let Some(status) = state.supervisor.status(id).await else {
-        return Err(ApiError::new(
-            StatusCode::NOT_FOUND,
-            "module_not_found",
-            format!("没有名为 {id} 的模块"),
-        ));
+    let supervisor = state.supervisor.clone();
+    let generation = match (&command, supervisor.generation_of(id).await) {
+        // The answer travels through the very process that is about to stop.
+        (Command::Restart { .. }, Some(generation)) if id == "gateway" => {
+            tokio::spawn(async move { supervisor.apply_command(command).await });
+            generation + 1
+        }
+        _ => supervisor.apply_command(command).await?,
     };
-    if matches!(command, Command::Disable { .. }) && status.kind == "core-service" {
-        return Err(ApiError::new(
-            StatusCode::CONFLICT,
-            "core_service",
-            format!("{id} 是内置核心服务，不能停用"),
-        ));
-    }
-    let generation = state
-        .supervisor
-        .apply_command(command)
-        .await
-        .map_err(ApiError::internal)?;
     Ok(Json(json!({ "ok": true, "id": id, "generation": generation })).into_response())
 }
 

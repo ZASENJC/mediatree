@@ -13,12 +13,12 @@ use crate::application::Application;
 use crate::bootstrap::{bootstrap, BootstrapConfig, Bootstrapped};
 use crate::http::{lock, router, AppState};
 use crate::logs::{note, LogFile, LogLevel};
-use crate::modules::{admit, watch, Admission};
+use crate::modules::{admit, Admission};
 use crate::supervisor::{ModuleSpec, Recorder, Supervisor};
 use crate::version::ProcDockerProbe;
 
-/// How long the public port may stay closed while modules are still starting.
-const MODULES_READY: Duration = Duration::from_secs(10);
+/// How long to wait for `storaged`, and for modules before the public port opens.
+const READY: Duration = Duration::from_secs(10);
 /// How long open connections may take once every child is gone.
 const CONNECTIONS_CLOSE: Duration = Duration::from_millis(200);
 const PRUNE_EVENTS: Duration = Duration::from_secs(3600);
@@ -54,7 +54,7 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), String> {
             .await
     });
 
-    let mut background = watch(&supervisor);
+    let mut background = JoinSet::new();
     #[cfg(target_os = "linux")]
     background.spawn(crate::reaper::run());
     background.spawn(prune_events(Arc::clone(&host.state)));
@@ -98,6 +98,9 @@ async fn start(host: Bootstrapped, application: Application, port: u16) {
             register(&state, &storaged, &log);
             begin(&supervisor, &log, storaged).await;
             migrate(&state, &supervisor, &log).await;
+            // Modules read the library as they start, and find it complete from here on.
+            let storaged = ["storaged".to_string()];
+            supervisor.settle(&storaged, READY).await;
         }
         Err(reason) => note(
             &log,
@@ -142,7 +145,7 @@ async fn start(host: Bootstrapped, application: Application, port: u16) {
     }
 
     // Not the plugins: compiling one can take seconds, and nothing on screen needs it.
-    supervisor.settle(&modules, MODULES_READY).await;
+    supervisor.settle(&modules, READY).await;
     match application.gateway(port) {
         Ok(gateway) => {
             register(&state, &gateway, &log);
@@ -166,12 +169,8 @@ fn register(state: &AppState, service: &ModuleSpec, log: &Log) {
 async fn begin(supervisor: &Supervisor, log: &Log, module: ModuleSpec) {
     let id = module.id().to_string();
     supervisor.declare(module).await;
-    if let Err(error) = supervisor.start(&id).await {
-        note(
-            log,
-            LogLevel::Error,
-            &format!("模块 {id} 启动失败：{error}"),
-        );
+    if let Err(error) = supervisor.resume(&id).await {
+        note(log, LogLevel::Error, &format!("模块没有启动：{error}"));
     }
 }
 

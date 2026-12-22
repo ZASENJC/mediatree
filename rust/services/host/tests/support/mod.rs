@@ -92,7 +92,7 @@ impl Harness {
         let paths = HostPaths::for_data_dir(&data_dir).with_run_root(data_dir.join("run"));
         let mut registry = Registry::new(&paths.run_root);
         registry.register_host(&paths.host_socket);
-        let supervisor = Supervisor::new(paths, RootKey::from_bytes([9; 32]));
+        let supervisor = Supervisor::without_probes(paths, RootKey::from_bytes([9; 32]));
         let runtime = RuntimeDb::open(&data_dir).expect("runtime.db");
         let runtime = Arc::new(std::sync::Mutex::new(runtime));
         let capabilities = Arc::new(std::sync::Mutex::new(registry));
@@ -142,7 +142,22 @@ impl Harness {
         let supervisor = &self.state.supervisor;
         supervisor.declare(sleeper(manifest)).await;
         supervisor.start(&id).await.expect("start");
-        supervisor.record_ready_probe(&id, true).await;
+        supervisor.record_ready_probe(&id, 1, true).await;
+    }
+
+    /// Kills the module's process and waits until the host has noticed.
+    pub async fn crash(&self, module: &str) {
+        let supervisor = &self.state.supervisor;
+        let pid = supervisor.process_pid(module).await.expect("process");
+        let killed = std::process::Command::new("kill")
+            .args(["-9", &pid.to_string()])
+            .status();
+        assert!(killed.expect("kill").success());
+        let limit = std::time::Duration::from_secs(5);
+        wait_for("the crash to be noticed", limit, async || {
+            supervisor.process_pid(module).await != Some(pid)
+        })
+        .await;
     }
 
     pub async fn run_gateway(&self) {

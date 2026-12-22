@@ -78,10 +78,9 @@ async fn a_module_that_dies_leaves_its_task_interrupted() {
     let (_, task) = harness
         .internal("scan", POST, "/internal/tasks", Some(body))
         .await;
-    let supervisor = &harness.state.supervisor;
-    supervisor.record_exit("scan", Some(1)).await;
+    harness.crash("scan").await;
     let id = task["id"].as_str().expect("id");
     let task = harness.state.tasks.get(id).expect("task");
     assert_eq!(task.state, host::tasks::TaskState::Interrupted);
-    supervisor.shutdown().await;
+    harness.state.supervisor.shutdown().await;
 }
