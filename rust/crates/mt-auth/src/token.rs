@@ -22,10 +22,11 @@
 //! repeated across review notes ("re-sign with the original literal") is
 //! backwards; the measurement is authoritative.
 
-use hmac::{Hmac, Mac};
-use sha2::Sha256;
+use base64::Engine as _;
+use hmac::Mac;
 use subtle::ConstantTimeEq;
 
+use crate::internal::keyed_mac;
 use crate::pyint::parse_int;
 
 /// One token family. `kind` is the first field of the token and part of the
@@ -138,8 +139,7 @@ impl TokenSigner {
 
     /// Lowercase hex HMAC-SHA256 of `payload`.
     fn signature(&self, payload: &str) -> String {
-        let mut mac =
-            Hmac::<Sha256>::new_from_slice(&self.secret).expect("HMAC accepts any key length");
+        let mut mac = keyed_mac(&self.secret);
         mac.update(payload.as_bytes());
         crate::pyhex::bytes_to_hex(&mac.finalize().into_bytes())
     }
@@ -205,6 +205,18 @@ impl std::fmt::Debug for TokenSigner {
             .field("secret", &"<redacted>")
             .finish()
     }
+}
+
+/// `secrets.token_urlsafe(18)`: 24 base64url characters, never a `:`.
+///
+/// # Errors
+///
+/// When the operating system cannot supply entropy. Callers must refuse to sign: a
+/// predictable nonce would make two tokens of the same second identical.
+pub fn token_nonce() -> Result<String, getrandom::Error> {
+    let mut bytes = [0; 18];
+    getrandom::fill(&mut bytes)?;
+    Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes))
 }
 
 /// Current unix time in seconds, truncated like `int(time.time())`.
@@ -414,5 +426,15 @@ mod tests {
         let rendered = format!("{:?}", golden_signer());
         assert!(!rendered.contains("b8admin"), "{rendered}");
         assert!(rendered.contains("redacted"));
+    }
+
+    #[test]
+    fn a_nonce_is_18_random_bytes_as_base64url() {
+        let nonce = token_nonce().unwrap();
+        assert_eq!(nonce.len(), 24);
+        assert!(nonce
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'));
+        assert_ne!(nonce, token_nonce().unwrap());
     }
 }
