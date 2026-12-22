@@ -1,87 +1,98 @@
-//! The gateway's own state: three swappable snapshots plus the download store.
+//! The state one gateway process owns: swappable snapshots of routes and credentials,
+//! download links, login throttling, and the frontend files.
 //!
-//! 04-hot-swap.md section 4 asks for the routing table to be an immutable snapshot
-//! behind `ArcSwap`, so an in-flight request keeps the snapshot it started with. The
-//! same argument applies to the auth snapshot: rotating `config.json` (a password
-//! change, an upgrade) must not make two halves of one request disagree about which
-//! secret signed the token it is holding, and a request that started under the old
-//! credentials should finish under them.
-//!
-//! So [`Gateway`] holds:
-//!
-//! * [`routing::SharedRoutes`] - which module generation serves which route;
-//! * [`AuthSnapshot`] - the credentials and the token signers;
-//! * [`DownloadStore`] - minted download tokens, behind a `tokio::sync::Mutex` because
-//!   single use is a read-modify-write.
-//!
-//! There is no process-global state (red line 4): everything is reachable from the
-//! `Gateway` value the router captures.
+//! A request loads each snapshot once, so a password change or a module swap never makes
+//! two halves of one request disagree.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
-use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{watch, Mutex, OwnedSemaphorePermit, Semaphore};
 
-use crate::auth::{AuthState, DownloadStore};
-use crate::download::DownloadSigner;
-use crate::routing::{RoutingTable, SharedRoutes};
+use crate::auth::AuthState;
+use crate::client::TrustedProxies;
+use crate::download::{DownloadSigner, DownloadStore};
+use crate::platform::HostClient;
+use crate::routing::{ModuleEndpoint, ModuleState, RoutingTable, SharedRoutes};
 use crate::static_files::StaticFiles;
+use crate::throttle::{Policy, Throttle};
 
-/// The credentials plus the two token signers derived from them.
-///
-/// Built together so a rotation cannot leave the session signer on the new secret and the
-/// download signer on the old one.
+/// What the host said about the administrator account (`auth_state`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthPhase {
+    /// The host has not answered yet.
+    Unknown,
+    /// A new instance: the first administrator may be created.
+    Setup,
+    /// There is an administrator, stored or preconfigured through the environment.
+    Configured,
+    /// There was an administrator but the credentials are gone.
+    Lost,
+    /// `config.json` exists and cannot be read.
+    Locked,
+}
+
+/// The credentials with the token signers derived from them.
 #[derive(Debug)]
 pub struct AuthSnapshot {
-    /// Credentials + session/media signing (DIFF-004 lives here).
+    /// Which auth operations make sense.
+    pub phase: AuthPhase,
+    /// The host's configuration revision this was read from.
+    pub revision: u64,
+    /// Credentials, session and media tokens.
     pub state: AuthState,
-    /// Download tokens: same secret, different format (DIFF-003).
+    /// Download tokens, signed with the same secret.
     pub downloads: DownloadSigner,
 }
 
 impl AuthSnapshot {
-    /// Build from `config.json`'s five values.
+    /// An administrator with these credentials, or a new instance when they are empty.
     #[must_use]
-    pub fn new(config: &AuthConfig) -> Self {
+    pub fn new(config: &AuthConfig, revision: u64) -> Self {
         let state = AuthState::new(
             config.user.clone(),
             config.password_hash.clone(),
             config.password.clone(),
-            config.fallback_secret.as_deref(),
         );
-        // The download signer needs the same secret and the same gate. `AuthState` keeps
-        // both private, so they are recomputed from the same inputs rather than read
-        // back: the two must agree, and deriving both from the config is the way to
-        // guarantee it.
-        let secret = mt_auth::TokenSigner::secret_from(
-            &config.user,
-            if config.password_hash.is_empty() {
-                &config.password
-            } else {
-                &config.password_hash
-            },
-            config.fallback_secret.as_deref(),
-        );
-        let configured = state.configured();
+        let phase = if state.configured() {
+            AuthPhase::Configured
+        } else {
+            AuthPhase::Setup
+        };
         Self {
+            phase,
+            revision,
+            downloads: DownloadSigner::new(state.secret(), state.configured()),
             state,
-            downloads: DownloadSigner::new(secret, configured),
         }
+    }
+
+    /// No usable administrator, for the reason `phase` gives.
+    #[must_use]
+    pub fn without_administrator(phase: AuthPhase, revision: u64) -> Self {
+        Self {
+            phase,
+            ..Self::new(&AuthConfig::uninitialized(), revision)
+        }
+    }
+
+    /// Would the same login succeed under both?
+    pub(crate) fn same_account(&self, other: &Self) -> bool {
+        self.phase == other.phase && self.state.same_as(&other.state)
     }
 }
 
-/// The five values the host hands over from `config.json` (spec section 6.1).
-#[derive(Debug, Clone, Default)]
+/// The administrator's credentials.
+#[derive(Clone, Default)]
 pub struct AuthConfig {
     /// `auth_user`.
     pub user: String,
-    /// `auth_password_hash` (`pbkdf2:…`).
+    /// `auth_password_hash`.
     pub password_hash: String,
-    /// `auth_pass` (`AUTH_PASS` deployments only).
+    /// `AUTH_PASS`, used only without a hash.
     pub password: String,
-    /// `MEDIATREE_MEDIA_TOKEN_SECRET`, when the deployment set it.
-    pub fallback_secret: Option<String>,
 }
 
 impl AuthConfig {
@@ -91,7 +102,7 @@ impl AuthConfig {
         Self::default()
     }
 
-    /// A `pbkdf2` deployment.
+    /// A stored administrator.
     #[must_use]
     pub fn with_hash(user: impl Into<String>, password_hash: impl Into<String>) -> Self {
         Self {
@@ -102,24 +113,37 @@ impl AuthConfig {
     }
 }
 
-/// Where the frontend lives and how the gateway presents itself.
-#[derive(Debug, Clone)]
+impl std::fmt::Debug for AuthConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("AuthConfig(<redacted>)")
+    }
+}
+
+/// Everything fixed at startup.
+#[derive(Clone)]
 pub struct GatewayConfig {
-    /// `frontend/dist`, if it exists. `None` disables the SPA fallback and `/assets`.
+    /// `frontend/dist`. `None` disables the pages and serves only the API.
     pub dist_dir: Option<PathBuf>,
     /// The directory `/api/health` probes for writability.
     pub data_dir: PathBuf,
-    /// The `MT_INTERNAL_TOKEN` every module was started with (03 section 3.1).
+    /// This process as `P@g`, sent as `X-MT-Module` to the host and storaged.
+    pub process: String,
+    /// This process's own token.
     pub internal_token: String,
-    /// The externally visible scheme (`http` unless TLS terminates here).
+    /// The externally visible scheme without a trusted proxy.
     pub scheme: String,
     /// The listener's port, used when `Host` carries none.
     pub default_port: String,
-    /// Path of the storage module's socket, for `/api/health`'s database check.
+    /// The host's socket. Without it accounts cannot be created or changed.
+    pub host_socket: Option<String>,
+    /// The storage service's socket, for `/api/health`.
     pub storaged_socket: Option<String>,
-    /// Whether to trust `X-Forwarded-*` from the client. Off unless the deployment is
-    /// behind another reverse proxy (see `headers::Forwarded`).
-    pub trust_forwarded: bool,
+    /// Proxies whose `X-Forwarded-*` headers are believed.
+    pub trusted_proxies: TrustedProxies,
+    /// `AUTH_USER` and `AUTH_PASS`, used when the host reports `auth_state: env`.
+    pub environment_admin: AuthConfig,
+    /// Login throttling.
+    pub throttle: Policy,
 }
 
 impl GatewayConfig {
@@ -129,12 +153,27 @@ impl GatewayConfig {
         Self {
             dist_dir: None,
             data_dir: data_dir.into(),
+            process: "gateway@1".to_owned(),
             internal_token: internal_token.into(),
-            scheme: "http".to_string(),
-            default_port: "80".to_string(),
+            scheme: "http".to_owned(),
+            default_port: "80".to_owned(),
+            host_socket: None,
             storaged_socket: None,
-            trust_forwarded: false,
+            trusted_proxies: TrustedProxies::default(),
+            environment_admin: AuthConfig::default(),
+            throttle: Policy::default(),
         }
+    }
+}
+
+impl std::fmt::Debug for GatewayConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("GatewayConfig")
+            .field("dist_dir", &self.dist_dir)
+            .field("data_dir", &self.data_dir)
+            .field("process", &self.process)
+            .finish_non_exhaustive()
     }
 }
 
@@ -209,70 +248,84 @@ impl GzipSlots {
 /// The state one gateway process owns.
 #[derive(Debug)]
 pub struct Gateway {
-    /// Immutable routing snapshots (04 section 4).
+    /// Which generation of which module is running.
     pub routes: SharedRoutes,
-    /// Credentials; rotated by `/api/auth/*` and by the host on `config.changed`.
+    routes_known: AtomicBool,
+    /// The credentials in force.
     pub auth: Arc<ArcSwap<AuthSnapshot>>,
-    /// Minted download tokens (DIFF-003).
-    pub downloads: Arc<Mutex<DownloadStore>>,
+    /// Held while the stored credentials are read or written, so an older answer from the
+    /// host can never replace a newer one.
+    pub(crate) auth_turn: Mutex<()>,
+    pub(crate) throttle: Throttle,
+    /// PBKDF2 is deliberately slow; this keeps guesses from occupying every core.
+    pub(crate) password_checks: Semaphore,
+    pub(crate) downloads: Mutex<DownloadStore>,
     /// Admissions include codecs awaiting blocking-pool cleanup.
     pub(crate) gzip_slots: GzipSlots,
-    /// Static mounts, resolved once.
-    pub files: StaticFiles,
-    /// `index.html`, loaded once. `None` means the SPA fallback is off (spec section 2.5).
-    pub index_html: Option<Arc<str>>,
-    /// Configuration that is not credentials.
+    pub(crate) files: StaticFiles,
+    index_html: Option<String>,
+    pub(crate) host: Option<HostClient>,
+    stopping: watch::Sender<bool>,
+    /// Configuration fixed at startup.
     pub config: GatewayConfig,
 }
 
 impl Gateway {
-    /// Build a gateway.
+    /// Build a gateway that knows its credentials and modules already.
     #[must_use]
     pub fn new(config: GatewayConfig, auth: AuthConfig, routes: RoutingTable) -> Self {
-        let files = match &config.dist_dir {
-            Some(dist) => StaticFiles::from_dist(dist),
-            None => StaticFiles::none(),
-        };
-        let index_html = config
-            .dist_dir
-            .as_ref()
-            .and_then(crate::static_files::load_index)
-            .map(Arc::from);
-        Self {
-            routes: crate::routing::shared(routes),
-            auth: Arc::new(ArcSwap::from_pointee(AuthSnapshot::new(&auth))),
-            downloads: Arc::new(Mutex::new(DownloadStore::default())),
-            gzip_slots: GzipSlots::new(std::thread::available_parallelism().map_or(1, usize::from)),
-            files,
-            index_html,
-            config,
-        }
+        let gateway = Self::starting(config);
+        gateway.set_auth(&auth);
+        gateway.set_routes(routes);
+        gateway
     }
 
-    /// Replace the routing snapshot (04 section 2 step 5).
-    ///
-    /// Requests already forwarded keep the old snapshot, because they took a guard from
-    /// `ArcSwap::load` before this call.
+    /// Build a gateway that has yet to hear from the host. Pages load, the API answers 503.
+    #[must_use]
+    pub fn starting(config: GatewayConfig) -> Self {
+        let files = config
+            .dist_dir
+            .as_deref()
+            .map_or_else(StaticFiles::none, StaticFiles::from_dist);
+        let parallelism = std::thread::available_parallelism().map_or(1, usize::from);
+        let gateway = Self {
+            routes: Arc::default(),
+            routes_known: AtomicBool::new(false),
+            auth: Arc::new(ArcSwap::from_pointee(AuthSnapshot::without_administrator(
+                AuthPhase::Unknown,
+                0,
+            ))),
+            auth_turn: Mutex::default(),
+            throttle: Throttle::new(config.throttle),
+            password_checks: Semaphore::new((parallelism / 2).clamp(1, 4)),
+            downloads: Mutex::default(),
+            gzip_slots: GzipSlots::new(parallelism),
+            index_html: files.index(),
+            files,
+            host: HostClient::new(&config),
+            stopping: watch::Sender::new(false),
+            config,
+        };
+        gateway.publish(RoutingTable::empty());
+        gateway
+    }
+
+    /// Replace the whole routing table. Requests already forwarded keep the old one.
     pub fn set_routes(&self, table: RoutingTable) {
+        self.publish(table);
+        self.routes_known.store(true, Ordering::Release);
+    }
+
+    /// The host is not hot-swapped, so its endpoint is fixed for the gateway's lifetime.
+    fn publish(&self, mut table: RoutingTable) {
+        if let Some(socket) = &self.config.host_socket {
+            table.set(ModuleEndpoint::new("host", 1, socket));
+        }
         self.routes.store(Arc::new(table));
     }
 
-    /// **04 §2 step 5's atomic switch for one module.**
-    ///
-    /// Publishes `endpoint` as the generation new requests go to, leaving every other module
-    /// exactly as it is. The publication is a single `ArcSwap::store`, so:
-    ///
-    /// * a request that already took a guard keeps the snapshot it started with, which is
-    ///   what lets the old generation finish its in-flight work (`04 §4`: "正在转发的请求持有
-    ///   旧快照，替换不会打断它们");
-    /// * a request that takes a guard after this call sees the new generation, and only ever
-    ///   one of the two — there is no window in which a module is either absent or listed
-    ///   twice.
-    ///
-    /// Building the new table with `rcu` (rather than a `load`/`store` pair) is what makes
-    /// the second guarantee hold under concurrency: two simultaneous swaps of *different*
-    /// modules each retry instead of one silently overwriting the other's change.
-    pub fn swap_module(&self, endpoint: crate::routing::ModuleEndpoint) {
+    /// Publish one module's new generation and leave the others as they are.
+    pub fn swap_module(&self, endpoint: ModuleEndpoint) {
         self.routes.rcu(|current| {
             let mut next = RoutingTable::clone(current);
             next.set(endpoint.clone());
@@ -280,34 +333,26 @@ impl Gateway {
         });
     }
 
-    /// **04 §2's `degraded` rule, one module at a time.** `02 §4` requires the gateway to
-    /// answer 503 rather than forward to a module the host has declared unavailable, and
-    /// `04 §1` says the same for `draining`. Publishing the state without changing the
-    /// generation keeps the socket path in the log line, so a 503 still names where the
-    /// request *would* have gone.
-    pub fn set_module_state(&self, module: &str, state: crate::routing::ModuleState) {
+    /// Change one known module's state without changing its generation.
+    pub fn set_module_state(&self, module: &str, state: ModuleState) {
         self.routes.rcu(|current| {
-            let Some(endpoint) = current.module(module) else {
-                // Unknown module: nothing to publish, and inventing an endpoint would create
-                // a route to a socket the host never reported.
-                return RoutingTable::clone(current);
-            };
             let mut next = RoutingTable::clone(current);
-            next.set(crate::routing::ModuleEndpoint {
-                state,
-                ..endpoint.clone()
-            });
+            if let Some(endpoint) = current.module(module) {
+                next.set(ModuleEndpoint {
+                    state,
+                    ..endpoint.clone()
+                });
+            }
             next
         });
     }
 
-    /// Replace the credentials (a password change, or `config.changed`).
+    /// Replace the credentials. Tokens signed with the old ones stop working.
     pub fn set_auth(&self, config: &AuthConfig) {
-        self.auth.store(Arc::new(AuthSnapshot::new(config)));
+        self.auth.store(Arc::new(AuthSnapshot::new(config, 0)));
     }
 
-    /// The current auth snapshot. The guard keeps it alive for the request, which is what
-    /// makes a mid-request rotation invisible.
+    /// The current auth snapshot.
     #[must_use]
     pub fn auth(&self) -> arc_swap::Guard<Arc<AuthSnapshot>> {
         self.auth.load()
@@ -319,10 +364,29 @@ impl Gateway {
         self.routes.load()
     }
 
-    /// The `index.html` bytes, if a frontend is loaded.
+    /// The `index.html` text, if a frontend is loaded.
     #[must_use]
     pub fn index(&self) -> Option<&str> {
         self.index_html.as_deref()
+    }
+
+    /// Has the host reported both the account state and the modules?
+    #[must_use]
+    pub fn ready(&self) -> bool {
+        self.auth().phase != AuthPhase::Unknown && self.routes_known.load(Ordering::Acquire)
+    }
+
+    /// End the streams that would otherwise never finish.
+    pub fn begin_shutdown(&self) {
+        self.stopping.send_replace(true);
+    }
+
+    /// Resolves once [`Gateway::begin_shutdown`] was called.
+    pub fn stopping(&self) -> impl std::future::Future<Output = ()> + Send + 'static {
+        let mut stopping = self.stopping.subscribe();
+        async move {
+            let _ = stopping.wait_for(|stopping| *stopping).await;
+        }
     }
 }
 
@@ -339,116 +403,86 @@ mod tests {
     }
 
     #[test]
-    fn the_download_signer_follows_the_rotation() {
-        let gateway = gateway(AuthConfig::uninitialized());
-        assert!(!gateway.auth().state.configured());
-        // An unconfigured install cannot mint a download token.
-        assert_eq!(
-            gateway
-                .auth()
-                .downloads
-                .mint("GET", "/api/backup", 100, "nonce"),
-            None
-        );
+    fn a_gateway_is_ready_once_it_knows_the_account_and_the_modules() {
+        let gateway = Gateway::starting(GatewayConfig::api_only("/tmp/mt-gateway-test", "token"));
+        assert!(!gateway.ready());
+        gateway.set_routes(RoutingTable::empty());
+        assert!(!gateway.ready());
+        gateway.set_auth(&AuthConfig::uninitialized());
+        assert!(gateway.ready());
+    }
 
-        gateway.set_auth(&AuthConfig::with_hash(
-            "admin",
-            mt_auth::hash_password("password1"),
-        ));
-        assert!(gateway.auth().state.configured());
-        assert!(gateway
+    #[test]
+    fn every_token_family_follows_a_credential_change() {
+        let gateway = gateway(AuthConfig::uninitialized());
+        assert_eq!(gateway.auth().phase, AuthPhase::Setup);
+        assert_eq!(gateway.auth().downloads.mint("GET", "/a", 100, "n"), None);
+        gateway.set_auth(&AuthConfig::with_hash("admin", "pbkdf2:aa:bb"));
+        let first = gateway.auth.load_full();
+        let session = first.state.sign_session(100, "n").unwrap();
+        let download = first.downloads.mint("GET", "/a", 100, "n").unwrap();
+        assert!(first.downloads.verify(&download, "GET", "/a", 50).is_ok());
+        gateway.set_auth(&AuthConfig::with_hash("admin", "pbkdf2:cc:dd"));
+        assert!(!gateway.auth().state.verify_session(&session, 50));
+        assert!(!gateway
             .auth()
             .downloads
-            .mint("GET", "/api/backup", 100, "nonce")
-            .is_some());
+            .verify(&download, "GET", "/a", 50)
+            .is_ok());
     }
 
-    /// 04 §2 step 5: the switch is one atomic publication, and a guard taken before it keeps
-    /// the old generation.
     #[test]
-    fn swapping_one_module_publishes_atomically_and_leaves_the_others_alone() {
+    fn swapping_one_module_leaves_the_others_and_running_requests_alone() {
         let gateway = gateway(AuthConfig::uninitialized());
         gateway.set_routes(RoutingTable::with_modules([
-            crate::routing::ModuleEndpoint::new("catalog", 1, "/run/mediatree/catalog/1.sock"),
-            crate::routing::ModuleEndpoint::new("scan", 4, "/run/mediatree/scan/4.sock"),
+            ModuleEndpoint::new("catalog", 1, "/run/catalog/1.sock"),
+            ModuleEndpoint::new("scan", 4, "/run/scan/4.sock"),
         ]));
-
         let held = gateway.routes();
-        gateway.swap_module(crate::routing::ModuleEndpoint::new(
+        gateway.swap_module(ModuleEndpoint::new("catalog", 2, "/run/catalog/2.sock"));
+        assert_eq!(held.module("catalog").unwrap().gen, 1);
+        assert_eq!(gateway.routes().module("catalog").unwrap().gen, 2);
+        assert_eq!(gateway.routes().module("scan").unwrap().gen, 4);
+    }
+
+    #[test]
+    fn a_state_change_keeps_the_generation_and_never_invents_a_module() {
+        let gateway = gateway(AuthConfig::uninitialized());
+        gateway.set_routes(RoutingTable::with_modules([ModuleEndpoint::new(
             "catalog",
-            2,
-            "/run/mediatree/catalog/2.sock",
-        ));
-
-        // The guard still names generation 1...
-        let before = held.module("catalog").expect("catalog");
-        assert_eq!(before.gen, 1);
-        assert_eq!(before.socket, "/run/mediatree/catalog/1.sock");
-        // ...and a fresh load names generation 2, with `scan` untouched.
-        let after = gateway.routes();
-        let catalog = after.module("catalog").expect("catalog");
-        assert_eq!(catalog.gen, 2);
-        assert_eq!(catalog.socket, "/run/mediatree/catalog/2.sock");
-        assert_eq!(after.module("scan").expect("scan").gen, 4);
-        assert_eq!(after.len(), 2, "no module was added or dropped");
-
-        // A request resolved through the new snapshot goes to generation 2.
-        match after.resolve("GET", "/api/folders") {
-            crate::routing::Resolution::Owned { endpoint, .. } => assert_eq!(endpoint.gen, 2),
-            other => panic!("expected Owned, got {other:?}"),
-        }
-    }
-
-    /// `04 §1`'s `degraded` / `draining` rule: publishing the state keeps the socket, so a
-    /// 503 can still name where the request would have gone.
-    #[test]
-    fn publishing_a_module_state_keeps_its_generation_and_socket() {
-        let gateway = gateway(AuthConfig::uninitialized());
-        gateway.set_routes(RoutingTable::with_modules([
-            crate::routing::ModuleEndpoint::new("catalog", 3, "/run/mediatree/catalog/3.sock"),
-        ]));
-        gateway.set_module_state("catalog", crate::routing::ModuleState::Unavailable);
+            3,
+            "/run/catalog/3.sock",
+        )]));
+        gateway.set_module_state("catalog", ModuleState::Unavailable);
+        gateway.set_module_state("ghost", ModuleState::Ready);
         let routes = gateway.routes();
-        let catalog = routes.module("catalog").expect("catalog");
-        assert_eq!(catalog.gen, 3);
-        assert_eq!(catalog.state, crate::routing::ModuleState::Unavailable);
-        assert!(!catalog.state.accepts_traffic());
-        match routes.resolve("GET", "/api/folders") {
-            crate::routing::Resolution::Unavailable { module, .. } => assert_eq!(module, "catalog"),
-            other => panic!("a degraded module must not be forwarded to: {other:?}"),
-        }
-
-        // An unknown module publishes nothing rather than inventing an endpoint.
-        gateway.set_module_state("ghost", crate::routing::ModuleState::Ready);
-        assert!(gateway.routes().module("ghost").is_none());
-        assert_eq!(gateway.routes().len(), 1);
+        let catalog = routes.module("catalog").unwrap();
+        assert_eq!((catalog.gen, catalog.state), (3, ModuleState::Unavailable));
+        assert!(routes.module("ghost").is_none());
     }
 
     #[test]
-    fn a_route_snapshot_swap_does_not_disturb_a_loaded_guard() {
-        let gateway = gateway(AuthConfig::uninitialized());
-        gateway.set_routes(RoutingTable::with_modules([
-            crate::routing::ModuleEndpoint::new("catalog", 1, "/run/mediatree/catalog/1.sock"),
-        ]));
-        let held = gateway.routes();
+    fn the_host_endpoint_survives_every_table_replacement() {
+        let mut config = GatewayConfig::api_only("/tmp/mt-gateway-test", "token");
+        config.host_socket = Some("/run/host.sock".to_owned());
+        let gateway = Gateway::starting(config);
+        assert!(gateway.routes().module("host").is_some());
         gateway.set_routes(RoutingTable::empty());
-        // The guard still sees generation 1: this is the property 04 section 4 asks for.
-        assert_eq!(held.len(), 1);
-        assert!(gateway.routes().is_empty());
+        assert!(gateway.routes().module("host").is_some());
     }
 
     #[test]
-    fn the_plaintext_and_hash_modes_pick_the_same_secret() {
-        let hashed = AuthSnapshot::new(&AuthConfig::with_hash("admin", "pbkdf2:aa:bb"));
-        let plain = AuthSnapshot::new(&AuthConfig {
-            user: "admin".to_string(),
-            password: "pw".to_string(),
-            ..AuthConfig::default()
-        });
-        // Different secrets, both configured, and both able to sign.
-        assert!(hashed.state.configured());
-        assert!(plain.state.configured());
-        assert!(hashed.state.sign_media(100, "n").is_some());
-        assert!(plain.state.sign_media(100, "n").is_some());
+    fn debug_output_names_no_credential() {
+        let mut config = GatewayConfig::api_only("/tmp/mt-gateway-test", "own-token");
+        config.environment_admin.password = "plaintext".to_owned();
+        let gateway = Gateway::new(
+            config,
+            AuthConfig::with_hash("admin", "stored-hash"),
+            RoutingTable::empty(),
+        );
+        let shown = format!("{gateway:?} {:?}", gateway.config.environment_admin);
+        for secret in ["own-token", "plaintext", "stored-hash"] {
+            assert!(!shown.contains(secret), "{shown}");
+        }
     }
 }

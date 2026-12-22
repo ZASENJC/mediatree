@@ -126,7 +126,7 @@ async fn compare(kind: &str) {
         .swap_module(ModuleEndpoint::new("host", 1, path.to_string_lossy()));
     let calls = Arc::new(AtomicUsize::new(0));
     let count = calls.clone();
-    let encoded = gateway::compression::gzip(b"hello world");
+    let encoded = support::gzip(b"hello world");
     let app = Router::new().route(
         PATH,
         get(move |request| std::future::ready(resource(request, &encoded, &count))),

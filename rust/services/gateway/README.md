@@ -1,62 +1,41 @@
-# gateway
+# mt-gateway
 
-由任务卡 **C5** 实现。冻结白名单、四种鉴权、`X-MT-*` 头清理与注入、UDS 反向代理
-（流式 / Range / 断连传递）、按路由超时、SPA 回退、CORS、静态资源、`/modules/*`、
-`/api/download-token`（DIFF-003）。
+唯一对外的进程：校验身份、提供页面、自己回答账号类接口，其余请求原样转给拥有该路由的模块。
 
-行为来源：[specs/auth-gateway.md](../../../docs/rust-refactor/specs/auth-gateway.md)（B8，
-1098 行），金标在 `fixtures/golden/auth_gateway/`（6 个 dataset + MANIFEST）。
-ADR-007 是这张卡的总纲：**网关只做反向代理**，不做协议转换。
+## 约束
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
+- **归属看契约，不看模块**：路由由 `contracts::routes::all()` 决定；host 只告诉网关哪一代在运行、状态如何。公开名单固定在 `src/allowlist.rs`，模块不能把自己的路由变成公开。
+- **先鉴权，再判断路由是否存在**：未登录时 404、405、307 一律表现为 401。
+- **网关不存任何东西**：建号、改密、旧哈希升级先由 host 落盘，成功后才换内存里的凭据并报成功。结果不明时向 host 核对实际存储的内容。
+- **`X-MT-*` 与 `X-Forwarded-*` 只有网关能写**：客户端带来的全部丢弃，`Authorization` 和媒体令牌不转给模块，模块响应里的 `X-MT-*` 不转给客户端。`X-MT-Auth` 是该路由要求的级别，表示已经满足。
+- **流式转发**：正文不缓冲，两个方向互不等待；断开会传到模块。时限取契约的 `timeout_ms`，`0` 为不限。
+- **静态文件**从启动时打开的 `dist` 目录逐级打开，不跟随任何符号链接。
 
-## 模块
+## 与 host 的关系（CCR-009）
 
-| 模块 | 内容 | Python 来源 |
-|---|---|---|
-| `allowlist` | 7 条公开谓词（常量表，模块清单不能声明公开路由）+ 11 条 `PUBLIC_ROUTE_ROWS` + 12 个媒体前缀 | `security.py:13-31,37-44` |
-| `paths` | 百分号解码（uvicorn 规则）与 `normpath` 等价规范化（DIFF-068 的前提） | — |
-| `basic` | `Authorization` 解析；`Basic` 的 base64 按 CPython `binascii.a2b_base64` 移植（380 条实测向量） | `security.py:105-118` |
-| `auth` | 四个级别、`AuthState`（DIFF-004 闸门）、`?token=` 与头的优先级、`DownloadStore`（单次使用） | `security.py:101-133`、`auth.py` |
-| `download` | `download:expiry:nonce:sha256(method+path)[:16]:sig`，5 段，60 秒 | 03 §7、DIFF-003 |
-| `headers` | 先删客户端全部 `X-MT-*` 与 `X-Forwarded-*`，再注入 8 个；ULID 生成 | 03 §3.2 |
-| `proxy` | UDS 上的 HTTP/1.1 客户端；定长/未知长度上传按本跳重新定界，响应分段交付，截断或到期向下游报告错误；取消正文会释放上游 socket | ADR-007 |
-| `routing` | `ArcSwap` 快照；`contracts::ROUTES` 的路径模板匹配；按代次选 socket | 04 §4 |
-| `cors` | `*` + `allow_credentials=false` + 镜像 `Access-Control-Request-Headers` | `main.py:116-122` |
-| `spa` | 401 **和** 404 → `index.html`，6 个子条件，改写后丢 CORS 头（DIFF-069） | `main.py:1125-1150` |
-| `static_files` | `/assets`、`/fonts`、`/modules`、两个品牌文件；`mt-fs::Root` 做包含性检查 | `main.py:1097-1122` |
-| `compression` | DIFF-013：按路由与表示元数据协商，gzip 分段编码并支持下游背压；字节流、206 和已编码响应透传 | DIFF-013 |
-| `timeouts` | 普通路由的同一个绝对期限（默认 120 s）涵盖连接、上传、响应头、响应体和压缩交付；零期限路由不设总时限 | 02 §7 |
-| `local` | 六个网关自答路由 + `download-token`；凭据变更是返回值，由 host 落盘（DIFF-006） | `routers/auth.py`、`main.py:124-151,407-423` |
-| `service` | 四层装配与请求分派：静态 → 本地 → 反代 → 404 | — |
-| `gateway` | `Gateway`：路由快照、鉴权快照、下载 token 表、静态挂载、`index.html` | 04 §4 |
+- 长轮询 `/internal/routes`；host 不在时保留最后一张表，每 500 ms 重试。
+- 订阅 `config.changed`，每次都重新读取 `/internal/config`。换了凭据，旧会话、媒体令牌和下载令牌立即失效。
+- 第一次得到账号状态之前，页面能打开，API 返回 `503 module=host`。
+- `/internal/health` 与 `/internal/ready` 只在自己的 Unix socket 上，并校验令牌。拿到账号状态和路由表后才算就绪。
 
-## 请求和响应顺序
+## 登录限速
 
-CORS 预检在鉴权前返回。其它请求只分派一次；先根据真实鉴权或路由状态决定是否用 `index.html` 回退，再协商浏览器实际接收的表示。普通响应保留相应 CORS 头，SPA 替换的 HTML 按 DIFF-069 省略这些头。`tests/final_representation.rs` 覆盖深链 GET/HEAD、模块离线和预检组合。
+按来源地址计失败次数（IPv6 按 /64），5 次后开始等待，从 1 秒起翻倍，最长 15 分钟，返回 `429` 与 `Retry-After`。反向代理后必须设置 `TRUSTED_PROXIES`，否则所有访客共用代理的地址，一个人连续输错会让其他人暂时无法登录。登录、建号、改密的旧密码与 Basic 共用一个计数。校验过的 Basic 凭据按地址记住 5 分钟，键是带随机密钥的摘要，因此播放器的 Range 请求不会反复计算 PBKDF2，也不受同地址其他人失败的影响。
 
-## 上传早应答与编码协商
+## 环境变量
 
-模块可以在上传结束前返回进度。网关使用 `Content-Length` 或 HTTP 结束块标记请求完成，保留 UDS 读方向接收模块的最终处理结果。模块发完最终应答后，网关立即交付完整响应，包括 204、206 和正常 EOF。仍未结束的上传由请求体和实际连接继续持有，可以在客户端读完响应后发送尾字节。上传只因 HTTP 消息完成、真实取消/断连、写入失败或原路由总期限而结束。单方向半关闭仍允许另一方向继续传输。
+| 变量 | 说明 |
+|---|---|
+| `MT_INTERNAL_ROOT`、`MT_INTERNAL_TOKEN`、`MT_HOST_SOCKET`、`MT_SOCKET` | 必需，由 host 传入 |
+| `MT_MODULE_ID`、`MT_GEN`、`MT_STORAGED_SOCKET`、`MT_DATA_DIR`、`MT_LOG_FORMAT` | 由 host 传入 |
+| `MT_DIST_DIR` | 前端目录；缺省时只提供 API |
+| `PORT` | 监听 `0.0.0.0:<PORT>`，默认 80 |
+| `MT_LISTEN` | 完整监听地址，优先于 `PORT`；空串表示不监听 TCP |
+| `AUTH_USER`、`AUTH_PASS` | 只在 host 报告 `auth_state=env` 时使用 |
+| `TRUSTED_PROXIES` | 逗号分隔的 IP 或网段；只有来自这些地址的 `X-Forwarded-*` 才被采信 |
 
-静态资源与 API 各有 gzip 编码及等待配额。编码器总数为可用并行度，最少 2 个，保证单核时两类业务各 1 个。等待名额与各池编码席位数相同，满员或等待 10 秒到期时返回无正文 503。网关在承诺 gzip 头前取得许可，实际清理结束才归还。每个编码片段最多 32 KiB，普通短正文探测上限为 256 B。GET、HEAD、304 的表示协商读取全部 `Accept-Encoding` 字段；正常资源没有可接受编码时返回 406。已判定失败的请求保留原状态及重试、鉴权、CORS 等控制头；错误正文可接受时按报价发送，否则省略。带 Range 的条件请求由源模块先重验证，再选择范围；本地静态完整响应也会检查 `If-None-Match: *`。转换为 gzip 时维持 `Vary`，强 ETag 弱化，移除不再匹配字节的摘要与长度。
+收到 SIGTERM 后停止接受新连接，最多用 10 秒送完进行中的响应；`/api/events` 立即结束。
 
 ## 测试
 
-| 文件 | 覆盖 |
-|---|---|
-| `tests/matrix.rs` | B8 的 103 路由 × 15 变体，**1311 格零差异**（含 12 格 DIFF-004） |
-| `tests/auth_flow.rs` | 伪造 `X-MT-*`、DIFF-004 端到端、白名单边界、四级鉴权矩阵 |
-| `tests/golden_tokens.rs` | `auth_gateway.tokens.json` 的 21 条向量与 5 个 F-04 场景逐字节回放 |
-| `tests/proxy_transport.rs`、`tests/proxy_headers.rs` | 标准 Axum 接收定长/分块上传、双向提前应答、逐段交付、截断、临时响应及可控时钟下的总期限 |
-| `tests/streaming.rs` | 1 MiB / 8 MiB 流的 sha256、chunked 解帧、Range 头、首帧时延、断连、超时 |
-| `tests/tcp.rs` | 真实 TCP：chunked 分帧、Range 206、TCP 挂断 → 上游 socket 关闭（≤ 2 s） |
-| `tests/spa_cors.rs` | SPA 改写、DIFF-068、DIFF-069、预检、gzip、download token |
-| `src/basic.rs` 的 `vectors` 子模块 | `tests/fixtures/b64decode_vectors.json`（CPython 实测 380 例） |
-
-## 不做什么
-
-- 不解析 Range、不做转码、不读数据库（红线 3：`/api/health` 改读 storaged 的 `/internal/ready`）。
-- `config.json` 归 host 写入（DIFF-006）。已有磁盘账号以持久哈希为准。只有确认 `config.json` 缺失、环境用户名和口令齐全且没有已知持久身份冲突时，才使用纯环境预配。旧版已保存同名用户名、哈希明确为空且完整环境预配无冲突时，网关支持通过经双向认证、绑定本实例与网关代次的专用 host 适配器核对实际账号和口令。肯定答复须匹配仍然有效的 `auth_revision`；原会话与媒体 token 沿用原签名材料。适配器尚未接入生产的 C14/C15，实际二进制遇到这类旧卷时会在监听前提示恢复。见 [CCR-008](../../../docs/rust-refactor/ccr/CCR-008-legacy-env-admin-migration.md)。首次建号需要明确未配置的磁盘字段和 host 经受保护的 `/internal/config` 返回的 `first_setup_pending: true`。当 host 的原子建号接口尚未接入时，合法建号请求返回 `503 module_unavailable`（`module: "host"`），待 C15 / FX-1d 完成持久化与资格消费。见 [CCR-006](../../../docs/rust-refactor/ccr/CCR-006-first-setup-authority.md)。
-- 不实现媒体库密码校验（DIFF-011 保持现状）。
+`cargo test -p gateway`。`tests/support/host.rs` 是按 CCR-009 应答的桩 host；`tests/binary.rs` 用真实 TCP 驱动发布的二进制；`tests/matrix.rs` 重放 Python 鉴权金标。

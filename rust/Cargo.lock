@@ -826,8 +826,7 @@ dependencies = [
  "http-body-util",
  "httpdate",
  "mt-auth",
- "mt-fs",
- "mt-ipc",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
@@ -835,6 +834,7 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
