@@ -140,14 +140,14 @@ impl Catalog {
     ///
     /// # Errors
     ///
-    /// [`crate::failure::Failure::Internal`].
-    pub fn require_db(&self) -> Result<&Arc<CatalogDb>, crate::failure::Failure> {
+    /// [`sdk::web::Failure::Internal`].
+    pub fn require_db(&self) -> Result<&Arc<CatalogDb>, sdk::web::Failure> {
         self.db.as_ref().ok_or_else(|| {
             tracing::error!(
                 "the catalog read path has no database handle; MT_DB_PATH was unset or the file \
                  could not be opened read-only"
             );
-            crate::failure::Failure::internal()
+            sdk::web::Failure::internal()
         })
     }
 }

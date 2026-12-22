@@ -30,6 +30,8 @@ pub const AUTH_HEADER: &str = "x-mt-auth";
 pub const REQUEST_ID_HEADER: &str = "x-mt-request-id";
 /// `X-MT-Gen` (03 §3.2). The generation the gateway intends to reach.
 pub const GENERATION_HEADER: &str = "x-mt-gen";
+/// 调用者身份 `<module>@<generation>`（CCR-009 §1）。
+pub const MODULE_HEADER: &str = "x-mt-module";
 
 /// One route's requirement, as the manifest declares it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +60,7 @@ impl RouteTable {
     ///
     /// No validation happens here; [`crate::verify_routes`] is what rejects a
     /// module whose registration and manifest disagree, and
-    /// [`crate::ModuleManifest::validate`] (C2) is what rejects a malformed
+    /// [`crate::ModuleManifest::validate`] is what rejects a malformed
     /// manifest. Building first and validating second keeps the two independent.
     #[must_use]
     pub fn from_manifest(manifest: &crate::ModuleManifest) -> Self {
@@ -66,7 +68,7 @@ impl RouteTable {
         for route in &manifest.routes {
             // An unparseable auth level cannot be trusted, so it is treated as the
             // *strictest* level rather than dropped: `ModuleManifest::validate`
-            // does not check this field (C2 leaves the enum to the gateway), and
+            // does not check this field (the gateway does), and
             // silently skipping the row would make the route unauthenticated.
             let auth = Auth::parse(&route.auth).unwrap_or(Auth::App);
             routes.insert(
@@ -331,7 +333,7 @@ mod tests {
 
     #[test]
     fn unknown_auth_spelling_fails_closed() {
-        let manifest = crate::demo::example_manifest();
+        let manifest = crate::example_manifest();
         let mut manifest = manifest;
         manifest.routes[0].auth = "superuser".to_string();
         let table = RouteTable::from_manifest(&manifest);

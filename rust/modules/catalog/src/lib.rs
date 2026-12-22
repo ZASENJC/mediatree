@@ -68,10 +68,10 @@
 //!
 //! ```text
 //! axum handler (handlers.rs, writes.rs)
-//!   → parameter/body validation (params.rs, query.rs, body.rs)
+//!   → parameter/body validation (`sdk::web`)
 //!   → reads:  mt_store::queries::* (typed, read-only, authorizer-guarded)
 //!   → writes: storaged `POST /cmd/<name>` through write.rs (one column group)
-//!   → pyjson + http.rs (byte-exact Python bodies)
+//!   → `sdk::web::value` (byte-exact Python bodies)
 //! ```
 //!
 //! No SQL, no `unsafe`, no process global, no outbound network: red lines 2–6 of
@@ -81,16 +81,11 @@
 #![deny(missing_docs)]
 #![deny(missing_debug_implementations)]
 
-pub mod body;
 pub mod config;
 pub mod db;
-pub mod failure;
 pub mod handlers;
-pub mod http;
 pub mod manifest;
 pub mod module;
-pub mod params;
-pub mod query;
 pub mod routes;
 pub mod state;
 pub mod tree;

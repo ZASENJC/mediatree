@@ -35,13 +35,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use catalog::db::CatalogDb;
-use catalog::failure::Failure;
 use catalog::module::{CatalogModule, LiveConfig};
 use catalog::state::Catalog;
 use catalog::write::{RecordedCall, RecordingTransport, WriteTransport};
 use catalog::writes;
 use mt_store::pyjson::Value;
 use mt_store::pyjson_parse::parse_json;
+use sdk::web::Failure;
 
 /// The golden database's two libraries, which the fixture rows are keyed by.
 const ROOTS: [&str; 2] = ["/media/library", "/media/library2"];
@@ -83,7 +83,7 @@ fn run_with<T>(
 
 /// The `{"detail": …}` body of a failure, rendered the way the HTTP layer does.
 fn detail(failure: &Failure) -> String {
-    catalog::http::compact_error(&failure.envelope())
+    failure.body()
 }
 
 fn status(failure: &Failure) -> u16 {
@@ -92,7 +92,7 @@ fn status(failure: &Failure) -> u16 {
 
 /// The compact body of a successful value.
 fn body(value: &Value) -> String {
-    catalog::http::compact_json(value)
+    sdk::web::value_string(value)
 }
 
 fn args(call: &RecordedCall) -> &serde_json::Value {

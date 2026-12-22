@@ -46,7 +46,7 @@ struct Running {
     _dir: TempDir,
     socket: PathBuf,
     client: InternalClient,
-    sdk: Arc<Sdk<sdk::demo::DemoModule>>,
+    sdk: Arc<Sdk<support::demo::DemoModule>>,
     task: tokio::task::JoinHandle<Result<sdk::ServeExit, sdk::ServeError>>,
 }
 
@@ -381,8 +381,7 @@ async fn draining_an_idle_generation_keeps_it_alive() {
 
 /// One `POST /internal/drain` returning the decoded snapshot.
 async fn read_raw_drain(socket: &std::path::Path, token: &InternalToken) -> serde_json::Value {
-    let client = InternalClient::new(socket.to_path_buf(), token.clone())
-        .with_timeout(Duration::from_secs(5));
+    let client = InternalClient::new(socket, token.clone()).with_timeout(Duration::from_secs(5));
     let bytes = client
         .post_json("/internal/drain", None)
         .await
@@ -416,7 +415,8 @@ async fn a_stale_socket_file_is_replaced() {
     let dir = TempDir::new("stale");
     let socket = dir.join("module.sock");
     // Simulate the leftover of a killed process.
-    std::fs::write(&socket, b"not a socket").expect("create the stale file");
+    drop(std::os::unix::net::UnixListener::bind(&socket).expect("create the stale socket"));
+    assert!(socket.exists());
     let sdk = sdk(Some(&socket));
     let path = socket.clone();
     let task = tokio::spawn(async move { sdk.serve_uds(serve_options(&path)).await });
@@ -429,11 +429,9 @@ async fn a_stale_socket_file_is_replaced() {
     task.abort();
 }
 
-/// Serving twice on the same path from two SDKs is *not* allowed unless the second
-/// one removes the first one's file — this asserts the documented `remove_stale`
-/// escape hatch, so an operator debugging a collision has a switch.
+/// Two live processes never share a path, and the loser leaves the winner's file alone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn binding_without_remove_stale_reports_a_socket_error() {
+async fn a_live_socket_is_not_replaced() {
     let dir = TempDir::new("collision");
     let socket = dir.join("module.sock");
     let first = sdk(Some(&socket));
@@ -442,15 +440,12 @@ async fn binding_without_remove_stale_reports_a_socket_error() {
     wait_for_socket(&socket, Duration::from_secs(5)).await;
 
     let second = sdk(Some(&socket));
-    let options = sdk::ServeOptions {
-        remove_stale: false,
-        ..serve_options(&socket)
-    };
     let error = second
-        .serve_uds(options)
+        .serve_uds(serve_options(&socket))
         .await
         .expect_err("a live socket must not be replaced silently");
     assert_eq!(error.code(), "socket");
+    assert!(tokio::net::UnixStream::connect(&socket).await.is_ok());
     task.abort();
 }
 
@@ -478,7 +473,7 @@ async fn the_config_client_reads_both_documented_shapes() {
     let (version, values) = ConfigDocument::parse(wrapped)
         .expect("the wrapper shape")
         .into_parts();
-    let filter = ConfigFilter::from_manifest(&sdk::demo::example_manifest());
+    let filter = ConfigFilter::from_manifest(&support::demo::example_manifest());
     let snapshot = filter.apply(version, values);
     assert_eq!(snapshot.version, Some(3));
     assert_eq!(snapshot.string("demo_greeting"), Some("你好"));
