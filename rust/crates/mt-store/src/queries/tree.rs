@@ -16,8 +16,7 @@
 //! 5. `flatten` materialises the response, bubbling `created_max`,
 //!    `release_date_max` and `backdrop` up and computing `folder_watched` /
 //!    `progress_percent`;
-//! 6. `title_map` resolves `display_title`, exact path first, then parent, then
-//!    any descendant prefix; DIFF-106 adds the title shared by the whole subtree.
+//! 6. `folder_titles` resolves `display_title`.
 //!
 //! Two behaviours are reproduced although they look like bugs, because DIFF-021
 //! is **not** approved for this card's scope (the folder tree is E1's route):
@@ -37,13 +36,10 @@
 //! [`FolderTreeOptions::random_cover_choice`], and the default keeps Python's
 //! nondeterminism contract ("the value is not part of the stable output", DIFF-012).
 
-use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
-
 use rusqlite::Connection;
 
 use crate::pyjson::Value;
-use crate::queries::{query_map, Param, QueryError};
+use crate::queries::{folder_titles, query_map, Param, QueryError};
 use crate::row::{Column, Row};
 use crate::sql::{display_media_count_expr, MAIN_CONTENT_WHERE};
 
@@ -400,9 +396,9 @@ fn get_folder_tree_from_db_with_labels(
     let tree = flatten(root, &mut rng);
 
     // Pass 6: display titles.
-    let titles = build_title_map(conn, media_root)?;
+    let titles = folder_titles::load(conn, media_root)?;
     let mut tree = tree;
-    assign_display_titles(&mut tree, &titles);
+    folder_titles::assign(&mut tree, &titles);
 
     Ok(tree)
 }
@@ -517,104 +513,6 @@ fn round_percent(watched: i64, total: i64) -> i64 {
     crate::sql::python_round_to_i64(ratio * 100.0)
 }
 
-/// Where a node's `display_title` comes from.
-#[derive(Debug, Default)]
-struct FolderTitles {
-    /// `database.py:940-957`: the first title in each folder that differs from the code.
-    given: BTreeMap<String, String>,
-    /// DIFF-106, for every folder that holds main movies: the title the scan took from the
-    /// file names, or `None` when the movies differ or it is a real code like `ABP-123`.
-    scanned: HashMap<String, Option<String>>,
-}
-
-fn build_title_map(conn: &Connection, media_root: &str) -> Result<FolderTitles, QueryError> {
-    let (library, params) = if media_root.is_empty() {
-        ("", Vec::new())
-    } else {
-        ("media_root=? AND ", vec![Param::text(media_root)])
-    };
-    // Without a code the scan stores the title in `code` as well.
-    let sql = format!(
-        "SELECT folder_levels, COALESCE(title, ''), \
-                COALESCE(title != '' AND title != code \
-                  AND (tmdb_episode IS NULL OR episode_title IS NULL OR title != episode_title), 0), \
-                COALESCE(title != '' AND title = code, 0) \
-         FROM movies \
-         WHERE {library}folder_levels != '' AND COALESCE(content_role, 'main') != 'special' \
-         ORDER BY folder_levels"
-    );
-    let rows = query_map(conn, &sql, &params, |row| {
-        let (folder, title): (String, String) = (row.get(0)?, row.get(1)?);
-        let (is_given, is_scanned): (bool, bool) = (row.get(2)?, row.get(3)?);
-        Ok((folder, title, is_given, is_scanned))
-    })?;
-    let mut titles = FolderTitles::default();
-    for (folder, title, is_given, is_scanned) in rows {
-        if is_given && !titles.given.contains_key(&folder) {
-            titles.given.insert(folder.clone(), title.clone());
-        }
-        let title = is_scanned.then_some(title);
-        let shared = titles
-            .scanned
-            .entry(folder)
-            .or_insert_with(|| title.clone());
-        if *shared != title {
-            *shared = None;
-        }
-    }
-    for shared in titles.scanned.values_mut() {
-        let is_code = |title: &str| mt_naming::extract_code(title, false).as_deref() == Some(title);
-        if shared.as_deref().is_some_and(is_code) {
-            *shared = None;
-        }
-    }
-    Ok(titles)
-}
-
-/// `database.py:959-983` — `assign_display_titles`, then DIFF-106.
-///
-/// Python's order: exact `path` → parent directory → the first folder below, in
-/// `ORDER BY folder_levels` order. A folder that is still without a title takes the scanned
-/// one when all movies in and below it share it, and its own `name` otherwise.
-///
-/// Returns the scanned title shared by the whole subtree of each node.
-fn assign_display_titles<'a>(
-    nodes: &mut [FolderNode],
-    titles: &'a FolderTitles,
-) -> Vec<Option<&'a str>> {
-    let assign = |node: &mut FolderNode| {
-        let below = assign_display_titles(&mut node.children, titles);
-        let own = titles.scanned.get(&node.path).map(Option::as_deref);
-        let mut parts = own.into_iter().chain(below);
-        let shared = parts
-            .next()
-            .flatten()
-            .filter(|title| parts.all(|part| part == Some(*title)));
-        node.display_title = given_title(&node.path, &titles.given)
-            .or(shared)
-            .unwrap_or(&node.name)
-            .to_owned();
-        shared
-    };
-    nodes.iter_mut().map(assign).collect()
-}
-
-fn given_title<'a>(path: &str, given: &'a BTreeMap<String, String>) -> Option<&'a str> {
-    // The parent of a top-level folder is empty, which is never a key. `.` holds the movies
-    // directly under the media root and is not a parent either, as in Python.
-    let parent = || {
-        let parent = Path::new(path).parent()?.to_string_lossy();
-        given.get(parent.as_ref())
-    };
-    let below = || {
-        let prefix = format!("{path}/");
-        let (folder, title) = given.range(prefix.clone()..).next()?;
-        folder.starts_with(&prefix).then_some(title)
-    };
-    let title = given.get(path).or_else(parent).or_else(below)?;
-    Some(title)
-}
-
 /// A tiny deterministic generator, only used for `random_cover` with a seed.
 #[derive(Debug, Clone, Copy)]
 struct XorShift(u64);
@@ -694,75 +592,5 @@ mod tests {
             assert!(left < 7);
         }
         assert_eq!(XorShift::new(1).below(1), 0);
-    }
-
-    #[test]
-    fn display_titles_prefer_exact_then_parent_then_descendant() {
-        let mut titles = FolderTitles::default();
-        let title_map = &mut titles.given;
-        title_map.insert("Alpha".to_owned(), "Alpha Title".to_owned());
-        title_map.insert("Show/S01".to_owned(), "Show".to_owned());
-        title_map.insert("Show/S02".to_owned(), "Show".to_owned());
-        let mut nodes = vec![
-            FolderNode {
-                name: "Alpha".to_owned(),
-                path: "Alpha".to_owned(),
-                ..empty_node()
-            },
-            FolderNode {
-                name: "Show".to_owned(),
-                path: "Show".to_owned(),
-                children: vec![
-                    FolderNode {
-                        name: "S01".to_owned(),
-                        path: "Show/S01".to_owned(),
-                        ..empty_node()
-                    },
-                    FolderNode {
-                        name: "S02".to_owned(),
-                        path: "Show/S02".to_owned(),
-                        ..empty_node()
-                    },
-                ],
-                ..empty_node()
-            },
-            FolderNode {
-                name: "Gamma".to_owned(),
-                path: "Gamma".to_owned(),
-                ..empty_node()
-            },
-        ];
-        assign_display_titles(&mut nodes, &titles);
-        assert_eq!(nodes[0].display_title, "Alpha Title");
-        // `Show` itself has no title, so the descendant prefix scan picks it up.
-        assert_eq!(nodes[1].display_title, "Show");
-        assert_eq!(nodes[1].children[0].display_title, "Show");
-        // No title anywhere: fall back to the folder name.
-        assert_eq!(nodes[2].display_title, "Gamma");
-    }
-
-    fn empty_node() -> FolderNode {
-        FolderNode {
-            name: String::new(),
-            path: String::new(),
-            children: Vec::new(),
-            movie_count: 0,
-            video_count: 0,
-            cover: None,
-            random_cover: None,
-            backdrop: None,
-            is_leaf: true,
-            media_root: String::new(),
-            created_max: String::new(),
-            release_date_max: String::new(),
-            watched_count: 0,
-            folder_watched: false,
-            progress_percent: 0,
-            tmdb_id: None,
-            tmdb_type: None,
-            special_count: 0,
-            show_specials: false,
-            display_title: String::new(),
-        }
     }
 }

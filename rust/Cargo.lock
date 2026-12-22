@@ -1611,6 +1611,7 @@ dependencies = [
 name = "mt-store"
 version = "0.0.0"
 dependencies = [
+ "mt-localmeta",
  "mt-naming",
  "rusqlite",
  "serde_json",
