@@ -187,14 +187,20 @@ pub fn get_movie_detail(conn: &Connection, movie_id: i64) -> Result<Option<Row>,
         }
     }
 
-    // Step 7b: javdb_cache backfill.
+    // Step 7b.
+    fill_from_javdb_cache(conn, &mut movie)?;
+    Ok(Some(movie))
+}
+
+/// Completes a movie from the `javdb_cache` row of its code.
+pub(super) fn fill_from_javdb_cache(conn: &Connection, movie: &mut Row) -> Result<(), QueryError> {
     let code = movie.text("code").unwrap_or("").to_owned();
     if !code.is_empty() {
         if let Some(cached) = load_javdb_cache(conn, &code)? {
-            backfill_from_cache(&mut movie, &cached);
+            backfill_from_cache(movie, &cached);
         }
     }
-    Ok(Some(movie))
+    Ok(())
 }
 
 fn legacy_cast_list(raw: &str) -> Value {

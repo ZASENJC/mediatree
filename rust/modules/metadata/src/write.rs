@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use sdk::{Lease, StorageError};
+use mt_store::queries::metadata::stored_movie;
+use mt_store::Row;
+use sdk::{DatabaseError, Lease, StorageError};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use storage_api::args::{
@@ -30,6 +32,28 @@ pub struct FolderWrite {
     pub javdb_cache: Option<JavdbCache>,
     pub episodes: Vec<EpisodeEntry>,
     pub review: Option<String>,
+    /// 决定写入时，影片各匹配到哪里。写之前变了的，是用户自己刚匹配过，以用户的为准。
+    pub seen: Vec<(i64, Identity)>,
+}
+
+/// 影片匹配到的来源、编号和 TMDB ID。
+pub type Identity = (Option<String>, Option<String>, Option<i64>);
+
+#[must_use]
+pub fn identity(row: &Row) -> Identity {
+    let text = |name: &str| row.text(name).map(str::to_owned);
+    (
+        text("scraper_source"),
+        text("source_id"),
+        row.integer("tmdb_id"),
+    )
+}
+
+/// 决定写入时要记下的 [`FolderWrite::seen`]。
+pub fn seen<'a>(rows: impl IntoIterator<Item = &'a Row>) -> Vec<(i64, Identity)> {
+    let rows = rows.into_iter();
+    rows.filter_map(|row| Some((row.id()?, identity(row))))
+        .collect()
 }
 
 /// 实际写入的影片。
@@ -152,11 +176,35 @@ fn written(response: Option<&CmdResponse>) -> Written {
 }
 
 /// 只是这一条写不进去，换别的内容可以。5xx 是 storaged 自己的问题，例如磁盘已满。
-fn is_refused(error: &StorageError) -> bool {
+pub fn is_refused(error: &StorageError) -> bool {
     matches!(error, StorageError::Rejected { status, .. } if *status < 500) && !error.is_transient()
 }
 
 impl Metadata {
+    /// 去掉决定写入之后，用户自己匹配过其中影片的目录。
+    pub async fn untouched(
+        &self,
+        writes: Vec<FolderWrite>,
+    ) -> Result<Vec<FolderWrite>, DatabaseError> {
+        let read = self.database.read(move |store| {
+            let mut untouched = Vec::with_capacity(writes.len());
+            for write in writes {
+                let mut is_same = true;
+                for (id, seen) in &write.seen {
+                    let row = stored_movie(store.connection(), *id)?;
+                    is_same &= row.is_none_or(|row| identity(&row) == *seen);
+                }
+                if is_same {
+                    untouched.push(write);
+                } else {
+                    tracing::info!(folder = write.folder, "用户刚刚匹配过，不再写入");
+                }
+            }
+            Ok(untouched)
+        });
+        read.await
+    }
+
     /// 在一个事务里写完所有目录。有目录被拒绝时改为逐个写，不连累其他目录。
     ///
     /// 写入后通知 artwork 下载封面。结果与 `writes` 一一对应。
