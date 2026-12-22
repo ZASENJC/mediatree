@@ -11,7 +11,7 @@ use std::time::Duration;
 use sdk::testkit::eventually;
 use sdk::TaskState;
 use serde_json::{json, Value};
-use support::{fail, found, nothing, resolved, Rig, Seed};
+use support::{delta, fail, found, golden, nothing, resolved, Rig, Seed};
 
 const ROOT: &str = "/media/tv";
 const PROGRAM: &str = env!("CARGO_BIN_EXE_mod-metadata");
@@ -190,7 +190,7 @@ async fn an_upstream_error_never_merges_a_season() {
             let failed = failed.filter(|row| **row == blank).count();
             assert_eq!(task.result["failed"], failed, "{}", task.result);
             let reason = task.result["errors"][0]["message"].as_str().unwrap();
-            assert!(reason.starts_with("TMDB "), "{reason}");
+            assert!(reason.starts_with("TMDB"), "{reason}");
             assert!(rig
                 .applied()
                 .iter()
@@ -296,4 +296,116 @@ async fn a_season_tmdb_knows_is_never_merged() {
         checked += 1;
     }
     assert_eq!(checked, 2);
+}
+
+/// 按 ID 命中录制过的剧集 1399，分集资料用录制的应答。`missing` 是 TMDB 没有的季。
+async fn recorded(seed: Seed, title: &'static str, missing: i64) -> Rig {
+    let rig = Rig::new(seed).await;
+    rig.artwork();
+    rig.plugins.script(rig.world.host(), "tmdb", move |call| {
+        if call["op"] == "resolve" {
+            let fields = json!({ "title": title, "tmdb-id": 1399, "tmdb-type": "tv",
+                "source-id": "1399", "scraper-source": "tmdb" });
+            return Some(resolved(fields, true, false));
+        }
+        let args: Value = serde_json::from_str(call["args_json"].as_str().unwrap()).unwrap();
+        (args["season_num"] == missing).then(nothing)
+    });
+    rig
+}
+
+/// 一部的全部列都来自金标，另加 `extra`。
+fn stored(seed: Seed, row: &Value, extra: &Value) -> Seed {
+    let mut row = row.clone();
+    for (name, value) in extra.as_object().unwrap() {
+        row[name] = value.clone();
+    }
+    row["code"] = json!("X-01");
+    seed.insert("movies", &row)
+}
+
+/// 金标的说明写着第 2 季没有录制、会并进第 1 季，但录制里后来补了第 2 季，所以记录的结果是
+/// 直接匹配第 2 季。这里以记录的结果为准，合并由上面的场景覆盖。
+#[tokio::test(flavor = "multi_thread")]
+async fn recorded_seasons_match_the_golden() {
+    let golden = golden("tmdb/tmdb.season_merge.json");
+    let rows = golden["seed_rows"].as_array().unwrap().iter();
+    let library = Seed::default().library("/media/golden", "tmdb_tv");
+    let seed = rows.fold(library, |seed, row| stored(seed, row, &json!({})));
+    // 第 0 季没有录制，Python 当时按没有处理。
+    let rig = recorded(seed, "权力的游戏", 0).await;
+    let _app = rig.app().await;
+    rig.scanned("/media/golden", "startup");
+    rig.finished(1).await;
+    let movies = rig.movies();
+    for expected in golden["auto_season_merge_season_2"]["rows"]
+        .as_array()
+        .unwrap()
+    {
+        let path = expected["path"].as_str().unwrap();
+        let actual = &movies[path];
+        // 特殊集目录在这里也写了整部剧的资料，金标只记录了匹配分集这一步。
+        let is_special = expected["folder_levels"] == "Show/sp";
+        let columns = ["tmdb_id", "tmdb_type"].into_iter().filter(|_| !is_special);
+        let episode = [
+            "tmdb_season",
+            "tmdb_episode",
+            "episode_title",
+            "episode_still",
+        ];
+        for column in columns.chain(episode) {
+            assert_eq!(actual[column], expected[column], "{path} {column}");
+        }
+        for (column, count) in [("cast", "cast_count"), ("crew", "crew_count")] {
+            if !is_special {
+                let people = actors(&actual[column]).len();
+                assert_eq!(expected[count], people, "{path} {column}");
+            }
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_merged_season_keeps_everything_else() {
+    const LIBRARY: &str = "/media/b3b";
+    let golden = golden("metadata_merge/episode_offset.json");
+    let [first, target] = golden["insert_into_movies"].as_array().unwrap().as_slice() else {
+        panic!("{golden}");
+    };
+    let title = "旧-title";
+    let complete = json!({ "title": title, "cover_remote": "u", "tmdb_id": 1399 });
+    let seed = Seed::default().library(LIBRARY, "tmdb_tv");
+    let seed = stored(seed, first, &complete);
+    // 没有封面才会再次刮削。来源先写成一样的，剩下的变化就都来自匹配分集。
+    let unsettled = json!({ "cover_local": null, "cover_remote": null,
+        "scraper_source": "tmdb", "source_id": "1399" });
+    let seed = stored(seed, target, &unsettled);
+    // 第二步的目录没有上级，也就没有前面的季可以合并。金标里它没有影片。
+    let alone = json!({ "tmdb_season": 9 });
+    let seed = seed.movie(LIBRARY, "孤立季", "E01.mkv", &alone);
+    // 金标里“没有第 9 季”其实是这个请求没有录制，Python 当时按没有处理，所以这里按 404 回答。
+    let rig = recorded(seed, title, 9).await;
+    let before = rig.movies();
+    let _app = rig.app().await;
+    rig.scanned(LIBRARY, "startup");
+    rig.finished(1).await;
+
+    let changed = delta(&before, &rig.movies());
+    let steps = golden["steps"].as_array().unwrap();
+    for (path, expected) in steps[0]["movies_delta_by_path"].as_object().unwrap() {
+        let mut actual = changed[path].clone();
+        let mut expected = expected.as_object().unwrap().clone();
+        for changed in [&mut actual, &mut expected] {
+            changed.remove("updated_at");
+            // 缓存键由 artwork 计算，替身只返回文件名。
+            changed.remove("episode_still_local");
+        }
+        assert_eq!(actual, expected, "{path}");
+        let still = &rig.movies()[path]["episode_still_local"];
+        assert_eq!(still, "/stills/l0GJx3IR8YasbztTJi5uK0XqkEo.jpg");
+    }
+    assert_eq!(steps[1]["movies_delta_by_path"], json!({}));
+    let alone = &changed[&format!("{LIBRARY}/孤立季/E01.mkv")];
+    assert!(!alone.contains_key("tmdb_episode"), "{alone:?}");
+    assert!(!alone.contains_key("tmdb_season"), "{alone:?}");
 }

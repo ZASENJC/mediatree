@@ -48,27 +48,35 @@ fn folder_where(media_root: &str, folder: &str, reach: FolderReach) -> (String, 
     (sql, params)
 }
 
-/// One row per folder of a library, the lowest id each, in id order: what an automatic
-/// scrape works through (`scanner.py:519-544`).
+/// The next `limit` movies of a library after the id `after`, in id order, without files
+/// directly under its root: what an automatic scrape looks at (`scanner.py:519-544`).
+///
+/// Python keeps one movie per folder, so episodes added to a scraped folder were never
+/// completed (DIFF-114). A whole library can take hundreds of megabytes, hence the pages.
 ///
 /// # Errors
 ///
 /// Propagates SQLite failures.
-pub fn scrape_targets(conn: &Connection, media_root: &str) -> Result<Vec<Row>, QueryError> {
+pub fn scrape_targets(
+    conn: &Connection,
+    media_root: &str,
+    after: i64,
+    limit: i64,
+) -> Result<Vec<Row>, QueryError> {
     let sql = format!(
         "SELECT id, code, folder_levels, path, title, cover_local, cover_remote, \
          javdb_url, local_metadata, tmdb_id, tmdb_type, tmdb_season, tmdb_episode, \
-         clean_title, episode_number, display_title, source_id, bangumi_id, javdb_id \
-         FROM movies WHERE id IN (SELECT MIN(id) FROM movies WHERE media_root=? \
+         clean_title, episode_number, display_title, source_id, bangumi_id, javdb_id, \
+         scraper_source FROM movies WHERE media_root=? AND id>? \
          AND {MAIN_CONTENT_WHERE} AND COALESCE(folder_levels, '') != '' \
-         GROUP BY folder_levels) ORDER BY id"
+         ORDER BY id LIMIT ?"
     );
-    Ok(query_map(
-        conn,
-        &sql,
-        &[Param::text(media_root)],
-        Row::read_all,
-    )?)
+    let params = [
+        Param::text(media_root),
+        Param::Int(after),
+        Param::Int(limit),
+    ];
+    Ok(query_map(conn, &sql, &params, Row::read_all)?)
 }
 
 /// One movie with every stored column, undecorated (`scanner.py:1024`, `:1203`).

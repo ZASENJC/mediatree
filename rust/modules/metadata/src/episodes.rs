@@ -292,7 +292,9 @@ fn merge_after(before: &[(i64, i64)]) -> Option<(i64, i64)> {
     (offset > 0).then_some((target, offset))
 }
 
-fn episode_number(path: &str) -> Option<i64> {
+/// 文件名里的集号。
+#[must_use]
+pub fn episode_number(path: &str) -> Option<i64> {
     let stem = path_stem(path);
     extract_episode_number(stem)
         .or_else(|| extract_episode_number_loose(stem))
@@ -308,4 +310,19 @@ fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
 
 fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
     member(value, key).and_then(Value::as_str)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::episode_number;
+
+    #[test]
+    fn episode_numbers_match_python() {
+        let golden = include_str!("../../../../fixtures/golden/tmdb/tmdb.season_merge.json");
+        let golden: serde_json::Value = serde_json::from_str(golden).unwrap();
+        for case in golden["episode_number_regex_cases"].as_array().unwrap() {
+            let found = episode_number(case["input"].as_str().unwrap());
+            assert_eq!(serde_json::json!(found), case["effective"], "{case}");
+        }
+    }
 }
