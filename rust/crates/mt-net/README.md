@@ -26,6 +26,7 @@ let cover = fetch_image(transport.as_ref(), url, &headers, IMAGE_TIMEOUT).await?
 ## 规则
 
 - 每一跳都先核对主机名单，再等请求间隔，再发送。名单条目包含子域名；写了端口就只认该端口。
+  单段域名和 `co.uk` 这类公共后缀会被拒绝；判断用的是简单规则，不认识 `github.io` 之类的托管域名。
 - `deadline` 覆盖等待间隔和全部跳转，过期后不再发起新的一跳。`Policy::timeout` 是等待上游
   响应的最长静默时间，与 httpx 的超时含义一致。
 - 响应体上限 8 MiB，策略只能调低。
