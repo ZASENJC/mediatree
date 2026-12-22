@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -200,7 +200,15 @@ fn a_library_keeps_its_history() {
 
     for episode in 1..=30 {
         home.write(&format!("anime/Show/{episode:02}.mkv"), episode);
-        home.write(&format!("anime/nas/Old/{episode:02}.mkv"), 100 + episode);
+    }
+    // Films that are links to another disk.
+    let disk = home.dir.join("disk");
+    fs::create_dir(&disk).unwrap();
+    fs::create_dir_all(home.media("anime/Films")).unwrap();
+    for film in 1..=30 {
+        let name = format!("{film:02}.mkv");
+        fs::write(disk.join(&name), vec![0; 100 + film]).unwrap();
+        symlink(disk.join(&name), home.media("anime/Films").join(&name)).unwrap();
     }
     let library = json!({ "media_root": home.media("anime"), "scraper": "none", "enabled": true });
     home.post("/api/setup/save", &json!({ "libraries": [library] }));
@@ -242,17 +250,20 @@ fn a_library_keeps_its_history() {
     });
     check(&home, &expected);
 
-    // DIFF-110: a disk inside the library goes away and comes back.
+    // DIFF-110: the other disk goes away and comes back.
     let parked = home.dir.join("parked");
-    fs::rename(home.media("anime/nas"), &parked).unwrap();
-    fs::create_dir(home.media("anime/nas")).unwrap();
+    fs::rename(&disk, &parked).unwrap();
     std::thread::sleep(A_WHILE);
-    let status = home.scan("anime");
-    let reason = status["cleanup_skipped"].as_str().unwrap_or_default();
-    assert!(reason.contains("30 条影片记录没有删除"), "{status}");
-    check(&home, &expected);
-    fs::remove_dir(home.media("anime/nas")).unwrap();
-    fs::rename(&parked, home.media("anime/nas")).unwrap();
+    for _ in 0..2 {
+        let status = home.scan("anime");
+        let reason = status["cleanup_skipped"].as_str().unwrap_or_default();
+        assert!(
+            reason.contains("里的链接打不开，原有的 30 部影片"),
+            "{status}"
+        );
+        check(&home, &expected);
+    }
+    fs::rename(&parked, &disk).unwrap();
     assert_eq!(home.scan("anime")["cleanup_skipped"], Value::Null);
     check(&home, &expected);
 

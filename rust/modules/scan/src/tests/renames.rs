@@ -1,80 +1,11 @@
 //! DIFF-111 against the disk, with rows kept in memory.
 
 use std::collections::BTreeMap;
-use std::fs::{self, File};
-use std::io;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::fs;
 
-use mt_localmeta::{DiskFs, Entry, MediaFs, Stat};
-
-use super::run::{data_dir, library, scan, Memory};
-use super::text;
+use super::home::Home;
 use crate::identity::Identity;
-use crate::run::{scan_library, ScanSummary};
 use crate::walk::Library;
-
-struct Home {
-    store: Memory,
-    media: PathBuf,
-    _temporary: tempfile::TempDir,
-}
-
-impl Home {
-    /// Every file has its own size.
-    fn with(names: &[&str]) -> Self {
-        let temporary = tempfile::tempdir().unwrap();
-        let home = Self {
-            store: Memory::default(),
-            media: temporary.path().join("media"),
-            _temporary: temporary,
-        };
-        for (index, name) in names.iter().enumerate() {
-            home.write(name, index + 1, 0);
-        }
-        home
-    }
-
-    /// `age` in seconds decides the modification time.
-    fn write(&self, name: &str, size: usize, age: u64) {
-        let path = self.media.join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, vec![b'x'; size]).unwrap();
-        let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000 - age);
-        let file = File::options().write(true).open(path).unwrap();
-        file.set_modified(modified).unwrap();
-    }
-
-    fn rename(&self, from: &str, to: &str) {
-        let to = self.media.join(to);
-        fs::create_dir_all(to.parent().unwrap()).unwrap();
-        fs::rename(self.media.join(from), to).unwrap();
-    }
-
-    async fn scan(&self) -> ScanSummary {
-        scan(&self.store, &self.media).await.unwrap()
-    }
-
-    fn rows(&self) -> BTreeMap<String, i64> {
-        let rows = self.store.rows.lock().unwrap();
-        let media = format!("{}/", text(&self.media));
-        let rows = rows.iter();
-        rows.map(|(path, id)| (path.strip_prefix(&media).unwrap().to_owned(), *id))
-            .collect()
-    }
-
-    fn moves(&self) -> usize {
-        self.store.moves.lock().unwrap().len()
-    }
-
-    fn record(&self) -> PathBuf {
-        let files = fs::read_dir(data_dir(&self.media).join("scan")).unwrap();
-        let files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
-        assert_eq!(files.len(), 1);
-        files[0].clone()
-    }
-}
 
 fn rows(expected: &[(&str, i64)]) -> BTreeMap<String, i64> {
     let rows = expected.iter();
@@ -225,26 +156,6 @@ async fn diff_111_a_library_that_is_offline_is_left_alone() {
     assert_eq!(home.rows(), rows(&expected));
 }
 
-/// Changes the library as soon as the walk reads the folder `m`.
-struct Meddles<F>(PathBuf, F);
-
-impl<F: Fn() + Send + Sync> MediaFs for Meddles<F> {
-    fn read_dir(&self, dir: &str) -> io::Result<Vec<Entry>> {
-        if Path::new(dir) == self.0.join("m") {
-            (self.1)();
-        }
-        DiskFs.read_dir(dir)
-    }
-
-    fn stat(&self, path: &str) -> io::Result<Stat> {
-        DiskFs.stat(path)
-    }
-
-    fn read_file(&self, path: &str, limit: u64) -> io::Result<Vec<u8>> {
-        DiskFs.read_file(path, limit)
-    }
-}
-
 #[tokio::test]
 async fn diff_111_a_rename_during_a_scan_is_left_to_the_next_one() {
     // Into a folder the walk has yet to reach, and into one it has passed.
@@ -257,12 +168,8 @@ async fn diff_111_a_rename_during_a_scan_is_left_to_the_next_one() {
         home.scan().await;
         let mut expected = home.rows();
         let (old, new) = (home.media.join(from), home.media.join(to));
-        let meddles = Meddles(home.media.clone(), move || {
-            let _ = fs::rename(&old, &new);
-        });
-        let (library, data_dir) = (library(&home.media), data_dir(&home.media));
-        let summary = scan_library(&home.store, Arc::new(meddles), library, data_dir).await;
-        let summary = summary.unwrap();
+        home.when_read("m", move || fs::rename(old, new).unwrap());
+        let summary = home.scan().await;
         assert_eq!((summary.removed, summary.is_outdated), (0, true));
         assert_eq!(home.rows(), expected);
 
@@ -280,12 +187,8 @@ async fn diff_111_a_disk_lost_during_a_scan_asks_for_only_one_more() {
     home.scan().await;
     let before = home.rows();
     let (media, parked) = (home.media.clone(), home.media.with_file_name("parked"));
-    let meddles = Meddles(home.media.clone(), move || {
-        let _ = fs::rename(&media, &parked);
-    });
-    let (library, data_dir) = (library(&home.media), data_dir(&home.media));
-    let summary = scan_library(&home.store, Arc::new(meddles), library, data_dir).await;
-    let summary = summary.unwrap();
+    home.when_read("m", move || fs::rename(media, parked).unwrap());
+    let summary = home.scan().await;
     assert!(summary.is_outdated && summary.cleanup_skipped.is_some());
     let summary = home.scan().await;
     assert!(!summary.is_outdated && summary.cleanup_skipped.is_some());

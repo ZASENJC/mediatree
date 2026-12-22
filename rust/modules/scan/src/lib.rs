@@ -7,6 +7,7 @@ mod identity;
 mod item;
 mod jobs;
 mod log;
+mod offline;
 mod record;
 mod renames;
 mod run;

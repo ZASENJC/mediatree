@@ -1,4 +1,4 @@
-//! Renamed files (DIFF-111) and mounts inside a library (DIFF-110), as storaged stores them.
+//! Renamed files (DIFF-111), as storaged stores them.
 
 mod support;
 
@@ -7,15 +7,7 @@ use std::time::Duration;
 
 use sdk::testkit::{eventually, ModuleProcess};
 use sdk::TaskState;
-use serde_json::Value;
 use support::{Movie, Rig};
-
-async fn scan(rig: &Rig, module: &ModuleProcess, root: &str) -> Value {
-    module.get(&format!("/api/scan?media_root={root}")).await;
-    let task = rig.settled().await;
-    assert_eq!(task.state, TaskState::Done, "{}", module.logs());
-    task.result
-}
 
 /// The rows as they should be after `from` became `to`.
 fn renamed(movies: &[Movie], from: &str, to: &str) -> Vec<Movie> {
@@ -50,7 +42,7 @@ async fn diff_111_scraped_data_stays_unless_the_name_means_something_else() {
         rig.write(&format!("anime/Wrong/S01E0{episode}.mkv"), episode);
     }
     let module = rig.spawn(1).await;
-    scan(&rig, &module, &root).await;
+    rig.scan(&module, &root).await;
     for movie in rig.movies() {
         rig.watch(&movie, 60.0).await;
     }
@@ -62,7 +54,7 @@ async fn diff_111_scraped_data_stays_unless_the_name_means_something_else() {
     let folder = |name: &str| rig.media.join("anime").join(name);
     fs::create_dir(folder("Done")).unwrap();
     fs::rename(folder("Wrong"), folder("Done/Wrong (2020)")).unwrap();
-    let result = scan(&rig, &module, &root).await;
+    let result = rig.scan(&module, &root).await;
     assert_eq!(
         (&result["total"], &result["removed"]),
         (&3.into(), &0.into())
@@ -82,7 +74,7 @@ async fn diff_111_scraped_data_stays_unless_the_name_means_something_else() {
     // Another show: nothing of the old match may stay on any of its episodes. A cover the
     // user has uploaded is not part of the match.
     fs::rename(folder("Done/Wrong (2020)"), folder("Right")).unwrap();
-    scan(&rig, &module, &root).await;
+    rig.scan(&module, &root).await;
     assert_eq!(rig.movies(), renamed(&movies, "/Wrong/", "/Right/"));
     let details = rig.column(DETAILS);
     let expected = ["0|Right|1|1", "0|Right|1|2", "fedcba9876543210|0|Right|1|3"];
@@ -101,7 +93,7 @@ async fn diff_111_local_pictures_are_looked_up_at_the_new_place() {
     rig.touch("anime/Show/poster.jpg");
     rig.touch("anime/Show/S01E01.jpg");
     let module = rig.spawn(1).await;
-    scan(&rig, &module, &root).await;
+    rig.scan(&module, &root).await;
     let pictures = "SELECT concat_ws('|', cover_local, episode_still_local) \
                     FROM movies ORDER BY path";
     let path = |name: &str| rig.path(&format!("anime/{name}"));
@@ -118,7 +110,7 @@ async fn diff_111_local_pictures_are_looked_up_at_the_new_place() {
     .unwrap();
     fs::create_dir(folder("Other")).unwrap();
     fs::rename(folder("Show (2020)/S01E02.mkv"), folder("Other/S01E02.mkv")).unwrap();
-    scan(&rig, &module, &root).await;
+    rig.scan(&module, &root).await;
     let poster = path("Show (2020)/poster.jpg");
     assert_eq!(rig.column(pictures), [String::new(), poster]);
 }
@@ -132,7 +124,7 @@ async fn renamed_show(rig: &Rig) -> (String, ModuleProcess, Vec<Movie>) {
         rig.write(&format!("anime/Old/{index:04}.mkv"), index);
     }
     let module = rig.spawn(1).await;
-    scan(rig, &module, &root).await;
+    rig.scan(&module, &root).await;
     rig.edit(
         "INSERT INTO user_data (user_id, item_id, playback_position_ticks) \
          SELECT 'web', CAST(id AS TEXT), id * 10 FROM movies;
@@ -187,58 +179,4 @@ async fn diff_111_renames_outlive_a_storaged_restart() {
     assert_eq!(task.result["removed"], 0);
     assert_eq!(rig.movies(), expected);
     assert!(rig.column(WITH_OLD_DATA).is_empty());
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn diff_110_movies_on_a_mount_inside_the_library_survive_its_absence() {
-    let rig = Rig::new().await;
-    let root = rig.library("anime").await;
-    for index in 0..60 {
-        rig.write(&format!("anime/Local/{index}.mkv"), index);
-    }
-    for index in 0..20 {
-        rig.write(
-            &format!("anime/nas/Show {}/{index}.mkv", index % 3),
-            100 + index,
-        );
-    }
-    let module = rig.spawn(1).await;
-    scan(&rig, &module, &root).await;
-    for movie in rig.movies() {
-        rig.watch(&movie, 60.0).await;
-    }
-    let mut before = rig.movies();
-
-    let (nas, parked) = (rig.media.join("anime/nas"), rig.media.join("parked"));
-    fs::rename(&nas, &parked).unwrap();
-    fs::create_dir(&nas).unwrap();
-    fs::remove_file(rig.media.join("anime/Local/0.mkv")).unwrap();
-    let result = scan(&rig, &module, &root).await;
-    assert_eq!(
-        (&result["total"], &result["removed"]),
-        (&59.into(), &1.into())
-    );
-    let reason = result["cleanup_skipped"].as_str().unwrap();
-    let expected = format!(
-        "“{}”是空的，里面原有的 20 条影片记录没有删除",
-        nas.display()
-    );
-    assert!(reason.starts_with(&expected), "{reason}");
-    assert!(module.logs().contains(&expected));
-    let status = module.get("/api/scan/status").await.json();
-    assert_eq!(status["roots"][&root]["cleanup_skipped"], reason);
-    before.retain(|movie| !movie.path.ends_with("/Local/0.mkv"));
-    assert_eq!(rig.movies(), before);
-
-    // The disk comes back with a folder renamed on another machine.
-    fs::remove_dir(&nas).unwrap();
-    fs::rename(parked.join("Show 1"), parked.join("Film 1")).unwrap();
-    fs::rename(&parked, &nas).unwrap();
-    let result = scan(&rig, &module, &root).await;
-    assert_eq!(
-        (&result["total"], &result["removed"]),
-        (&79.into(), &0.into())
-    );
-    assert_eq!(result["cleanup_skipped"], Value::Null);
-    assert_eq!(rig.movies(), renamed(&before, "/Show 1/", "/Film 1/"));
 }

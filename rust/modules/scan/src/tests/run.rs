@@ -22,7 +22,13 @@ pub(super) struct Memory {
     pub moves: Mutex<Vec<MovieMove>>,
     batches: Mutex<Vec<usize>>,
     next: AtomicI64,
-    fail_after: Option<usize>,
+    pub fail_after: Mutex<Option<usize>>,
+}
+
+impl Memory {
+    pub fn batches(&self) -> usize {
+        self.batches.lock().unwrap().len()
+    }
 }
 
 #[derive(Debug)]
@@ -58,7 +64,7 @@ impl LibraryStore for Memory {
 
     async fn upsert_movies(&self, items: Vec<UpsertItem>) -> Result<(), Failed> {
         let mut batches = self.batches.lock().unwrap();
-        if self.fail_after == Some(batches.len()) {
+        if *self.fail_after.lock().unwrap() == Some(batches.len()) {
             return Err(Failed);
         }
         batches.push(items.len());
@@ -136,17 +142,15 @@ async fn a_failed_write_ends_the_scan_and_the_next_one_completes_it() {
     for index in 0..2000 {
         touch(&root, &format!("{index}.mkv"));
     }
-    let mut store = Memory {
-        fail_after: Some(1),
-        ..Memory::default()
-    };
+    let store = Memory::default();
+    *store.fail_after.lock().unwrap() = Some(1);
     // The walk still has batches to send, and must not wait for a receiver forever.
     let ended = tokio::time::timeout(Duration::from_secs(20), scan(&store, &root)).await;
     assert!(ended.unwrap().is_err());
     let before = store.rows.lock().unwrap().clone();
     assert_eq!(before.len(), BATCH_SIZE);
 
-    store.fail_after = None;
+    *store.fail_after.lock().unwrap() = None;
     assert_eq!(scan(&store, &root).await.unwrap().total, 2000);
     let after = store.rows.lock().unwrap();
     assert_eq!(after.len(), 2000);
@@ -168,6 +172,14 @@ impl MediaFs for Panics {
 
     fn read_file(&self, path: &str, limit: u64) -> io::Result<Vec<u8>> {
         DiskFs.read_file(path, limit)
+    }
+
+    fn is_link(&self, path: &str) -> bool {
+        DiskFs.is_link(path)
+    }
+
+    fn file_system(&self, path: &str) -> Option<u64> {
+        DiskFs.file_system(path)
     }
 }
 

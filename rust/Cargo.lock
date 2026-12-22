@@ -1566,6 +1566,7 @@ dependencies = [
  "encoding_rs",
  "mt-naming",
  "roxmltree",
+ "rustix",
  "serde_json",
  "tempfile",
  "tracing",

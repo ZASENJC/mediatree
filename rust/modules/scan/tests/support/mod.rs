@@ -111,6 +111,33 @@ impl Rig {
         answer.unwrap_or_else(|error| panic!("{name}: {error}"));
     }
 
+    /// Scans a library and returns the result of the task.
+    pub async fn scan(&self, module: &ModuleProcess, root: &str) -> Value {
+        module.get(&format!("/api/scan?media_root={root}")).await;
+        let task = self.settled().await;
+        assert_eq!(task.state, TaskState::Done, "{}", module.logs());
+        task.result
+    }
+
+    /// What the last scan has recorded about the only library.
+    fn record(&self) -> PathBuf {
+        let files = fs::read_dir(self.data.join("scan")).unwrap();
+        let files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
+        assert_eq!(files.len(), 1);
+        files[0].clone()
+    }
+
+    pub fn edit_record(&self, edit: impl FnOnce(&mut Value)) {
+        let path = self.record();
+        let mut record = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        edit(&mut record);
+        fs::write(path, record.to_string()).unwrap();
+    }
+
+    pub fn remove_record(&self) {
+        fs::remove_file(self.record()).unwrap();
+    }
+
     pub async fn watch(&self, movie: &Movie, position: f64) {
         let args = json!({ "movie_id": movie.id, "position": position, "duration": 1000.0 });
         self.command("user-state", "user_state.save_progress_with_watched", args)

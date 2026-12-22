@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 use tokio::task::{spawn_blocking, JoinError};
 
 use crate::cleanup::{plan_cleanup, CleanupPlan, CleanupReport};
-use crate::record::{Files, Fingerprint};
+use crate::record::{Fingerprint, Snapshot};
 use crate::renames::Known;
 use crate::walk::{walk_library, Library};
 
@@ -70,7 +70,7 @@ pub(crate) struct ScanSummary {
 /// What the walk found besides the rows it sent.
 #[derive(Default)]
 struct Walked {
-    files: Files,
+    snapshot: Snapshot,
     has_renamed_files: bool,
 }
 
@@ -104,15 +104,19 @@ pub(crate) async fn scan_library<S: LibraryStore>(
     let walked = walk.await?;
 
     let judged = spawn_blocking({
-        let (media_root, known) = (media_root.clone(), Arc::clone(&known));
+        let known = Arc::clone(&known);
         move || {
             let fs = fs.as_ref();
-            let is_outdated = walked.has_renamed_files || known.has_lost_files(fs, &walked.files);
-            let plan = plan_cleanup(fs, &media_root, known.len(), &known.missing, total);
-            (plan, is_outdated, walked.files)
+            let has_lost_files = known.has_lost_files(fs, &walked.snapshot);
+            let is_outdated = walked.has_renamed_files || has_lost_files;
+            (
+                plan_cleanup(fs, &known, total),
+                is_outdated,
+                walked.snapshot,
+            )
         }
     });
-    let (plan, is_outdated, files) = judged.await?;
+    let (plan, is_outdated, walked) = judged.await?;
     let mut summary = ScanSummary {
         total,
         is_outdated,
@@ -132,7 +136,7 @@ pub(crate) async fn scan_library<S: LibraryStore>(
             );
         }
     }
-    spawn_blocking(move || known.save(files, &removed)).await?;
+    spawn_blocking(move || known.save(walked, &removed)).await?;
     Ok(summary)
 }
 
@@ -168,14 +172,14 @@ fn send_batches(
 ) -> Walked {
     let mut walked = Walked::default();
     let mut batch = Vec::new();
-    walk_library(fs, library, &mut |item| {
+    let mounts = walk_library(fs, library, &mut |item| {
         if let Ok(stat) = fs.stat(&item.path) {
             let file = Fingerprint::of(&stat);
             if known.was_just_renamed(fs, &item.path, file) {
                 walked.has_renamed_files = true;
                 return ControlFlow::Continue(());
             }
-            walked.files.insert(item.path.clone(), file);
+            walked.snapshot.files.insert(item.path.clone(), file);
         }
         batch.push(item);
         if batch.len() < BATCH_SIZE {
@@ -190,5 +194,6 @@ fn send_batches(
     if !batch.is_empty() {
         let _ = sender.blocking_send(batch);
     }
+    walked.snapshot.note_mounts(fs, &known.root, mounts);
     walked
 }
