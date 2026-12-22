@@ -3,7 +3,7 @@
 use rusqlite::Connection;
 
 use crate::pyjson::Value;
-use crate::queries::{get_movie_detail, QueryError};
+use crate::queries::{get_movie_detail, query_scalar, Param, QueryError};
 
 /// Everything the image routes choose from for one movie.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,4 +75,67 @@ pub fn artwork_source(
         tmdb_episode: movie.integer("tmdb_episode"),
         episode_number: movie.integer("episode_number"),
     }))
+}
+
+/// The columns of one movie that keep an image file alive. Empty strings read as `None`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub struct ArtworkReference<'row> {
+    /// Absolute path of the video; the names of its generated stills derive from it.
+    pub path: &'row str,
+    pub cover_local: Option<&'row str>,
+    pub cover_remote: Option<&'row str>,
+    pub fanart_local: Option<&'row str>,
+    pub episode_still_local: Option<&'row str>,
+}
+
+/// Hands every movie, specials included, to `visit` without collecting them.
+///
+/// # Errors
+///
+/// Propagates SQLite failures; `visit` has then seen only part of the library.
+pub fn artwork_references(
+    conn: &Connection,
+    mut visit: impl FnMut(ArtworkReference<'_>),
+) -> Result<(), QueryError> {
+    let mut statement = conn.prepare(
+        "SELECT path, cover_local, cover_remote, fanart_local, episode_still_local FROM movies",
+    )?;
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        let text = |index: usize| -> Result<Option<&str>, rusqlite::Error> {
+            let value = row.get_ref(index)?.as_str_or_null()?;
+            Ok(value.filter(|value| !value.is_empty()))
+        };
+        visit(ArtworkReference {
+            path: text(0)?.unwrap_or_default(),
+            cover_local: text(1)?,
+            cover_remote: text(2)?,
+            fanart_local: text(3)?,
+            episode_still_local: text(4)?,
+        });
+    }
+    Ok(())
+}
+
+/// Whether a movie of `media_root` has `path` recorded as one of its images.
+///
+/// Only absolute paths count, compared as text. The caller still has to open the file
+/// through `mt-fs`: a recorded path proves nothing about where it leads.
+///
+/// # Errors
+///
+/// Propagates SQLite failures.
+pub fn is_registered_image(
+    conn: &Connection,
+    media_root: &str,
+    path: &str,
+) -> Result<bool, QueryError> {
+    if !path.starts_with('/') {
+        return Ok(false);
+    }
+    let sql = "SELECT EXISTS (SELECT 1 FROM movies WHERE media_root=? \
+               AND ? IN (cover_local, fanart_local, episode_still, episode_still_local))";
+    let found: i64 = query_scalar(conn, sql, &[Param::text(media_root), Param::text(path)])?;
+    Ok(found != 0)
 }
