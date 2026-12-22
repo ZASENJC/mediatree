@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use contracts::manifest::is_sensitive;
 use mt_net::{Client, Hosts, Source, Transport};
-use sdk::config::is_sensitive;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::Semaphore;
@@ -246,7 +246,7 @@ impl PluginRunner {
             .into_iter()
             .filter(|(key, _)| self.manifest.config_keys.contains(key))
             // The user's own credentials belong to the plugins that ship with the application.
-            .filter(|(key, _)| self.source == Source::Builtin || !is_credential(key))
+            .filter(|(key, _)| self.source == Source::Builtin || !is_sensitive(key))
             .collect();
         let mut settings = self.settings.lock().unwrap_or_else(PoisonError::into_inner);
         if settings.config == config {
@@ -308,10 +308,6 @@ impl PluginRunner {
             config_keys: self.manifest.config_keys.clone(),
         }
     }
-}
-
-fn is_credential(key: &str) -> bool {
-    is_sensitive(key) || key == "tmdb_api_key"
 }
 
 /// A fresh store's data; the call's time budget starts now.
