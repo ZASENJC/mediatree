@@ -203,7 +203,7 @@ async fn a_scan_event_starts_one_task_that_can_be_cancelled() {
 | 句柄 | 要点 |
 |---|---|
 | `storage()` | `command`、`batch`；写同一媒体库的成批数据用 `with_lease(&Scope::library(root)?, wait, \|lease\| …)`，里面用 `lease.command` / `lease.batch`，租约丢失时闭包被丢弃，备份期间写入会自动等待 |
-| `tasks()` | 同一 `(kind, scope)` 只有一个未结束的任务；`TaskHandle::run` 处理完成、失败、取消和排空；`progress` 每秒最多上报一次 |
+| `tasks()` | 同一 `(kind, scope)` 只有一个未结束的任务；`TaskHandle::run` 处理完成、失败、取消和排空；`progress` 每秒最多上报一次；`list` 默认只查本模块，设置 `TaskQuery.owner` 可查其他模块的任务 |
 | `events()` | `publish`；`subscribe` 至少送达一次，同一事件连续失败 10 次后跳过；同一类型只订阅一次 |
 | `capabilities()` | `call("metadata.apply@1", request)`；先在清单 `requires` 里声明，`CapabilityError::Unavailable` 时降级 |
 | `config()` | `snapshot()` 只含清单 `config_keys` 授权的键 |
@@ -219,6 +219,20 @@ async fn a_scan_event_starts_one_task_that_can_be_cancelled() {
 
 错误返回 `Result<Response, Failure>`：`Failure::text(400, "…")` 对应 `HTTPException`；`Params`、`path_int`、`JsonObject`
 给出与 FastAPI 相同的 422；平台客户端的错误可以直接 `?`，不可用是 503，其余记日志后是 500。
+
+## 返回磁盘上的文件
+
+`OpenFile::new(file)` 只接受已打开的文件：先用 `mt_fs::Root` 打开（请求里的路径用 `resolve_existing(…)?.open()`，
+数据库里的媒体路径用 `open_library_file`），在 `web::blocking` 里进行。大小、`ETag` 与内容都取自这个句柄。
+
+- `file.respond_cacheable(&headers, content_type, extra)` 对应 Starlette 的 `FileResponse`：`ETag` 算法相同，识别 `Range`
+  （DIFF-001）与 `If-Range`，不处理 `If-None-Match`。`Cache-Control`、`Content-Disposition`、CORS 等放进 `extra`，
+  没有就传 `HeaderMap::new()`；416 不带它们。
+- `file.respond(file.requested_range(&headers), content_type)` 不带校验头，用于 `/api/stream`。
+- `guess_type(path)` 按扩展名给出类型；HTML、SVG、脚本和不认识的都是 `application/octet-stream`。
+
+每个下载只占一块内存（256 KiB），客户端收走后才读下一块，断开即停。文件中途变短时连接会中断。
+`HEAD` 路由可以用同一个处理函数，axum 会去掉响应体，不读文件。
 
 ## 约束
 

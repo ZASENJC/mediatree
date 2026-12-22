@@ -12,7 +12,7 @@ use axum::Router;
 use sdk::testkit::{eventually, TestWorld};
 use sdk::{
     CapabilityError, EventType, NewTask, Platform, Scope, Started, StorageClient, StorageError,
-    TaskHandle, TaskState,
+    TaskHandle, TaskQuery, TaskState,
 };
 use serde_json::{json, Value};
 
@@ -280,6 +280,36 @@ async fn run_records_every_outcome() {
     platform.handle().mark_draining();
     task.run(forever).await;
     assert_eq!(state(&id).0, TaskState::Interrupted);
+}
+
+#[tokio::test]
+async fn the_task_list_covers_this_module_unless_another_is_named() {
+    let world = TestWorld::new("scan").await;
+    let platform = world.platform();
+    let own = started(&platform, library().as_str()).await;
+    let scrape = |scope: &str, result: Value| {
+        world.host().add_task(json!({
+            "owner": "metadata", "kind": "scrape", "scope": scope, "state": "done",
+            "result": result,
+        }))
+    };
+    scrape(library().as_str(), json!({ "updated": 1 }));
+    let latest = scrape(library().as_str(), json!({ "updated": 2 }));
+    scrape("library:/media/other", json!({ "updated": 3 }));
+
+    let mine = platform.tasks().list(&TaskQuery::default()).await.unwrap();
+    let ids: Vec<_> = mine.iter().map(|task| task.id.as_str()).collect();
+    assert_eq!(ids, [own.id()]);
+
+    let query = TaskQuery {
+        owner: Some("metadata".to_owned()),
+        kind: Some("scrape".to_owned()),
+        scope: Some(library().as_str().to_owned()),
+        state: Some(TaskState::Done),
+        limit: Some(1),
+        ..TaskQuery::default()
+    };
+    assert_eq!(platform.tasks().list(&query).await.unwrap(), [latest]);
 }
 
 #[tokio::test]
