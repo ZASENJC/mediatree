@@ -18,7 +18,10 @@ use crate::context::ModuleContext;
 /// 命令的默认期限，要覆盖大批量提交和维护窗口前的排队。
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 const LEASE_TTL: Duration = Duration::from_secs(30);
-const RETRY: Duration = Duration::from_millis(250);
+/// storaged 暂停写入（例如恢复备份）或排队已满时，一条命令最多等这么久。
+const PATIENCE: Duration = Duration::from_secs(20);
+const FIRST_RETRY: Duration = Duration::from_millis(100);
+const LONGEST_RETRY: Duration = Duration::from_secs(2);
 
 /// storaged 调用失败的原因。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,13 +133,22 @@ impl StorageClient {
         self
     }
 
-    /// 执行一条不需要租约的命令。
+    /// 执行一条不需要租约的命令。storaged 暂停写入或忙时退避重试，最多等 20 秒。
     ///
     /// `name` 优先用 `CommandName::X.as_str()`，拼错会在编译期发现。
     pub async fn command(
         &self,
         name: &str,
         args: impl Serialize,
+    ) -> Result<CmdResponse, StorageError> {
+        let args = to_args(args)?;
+        retry(|| self.command_once(name, &args)).await
+    }
+
+    async fn command_once(
+        &self,
+        name: &str,
+        args: &impl Serialize,
     ) -> Result<CmdResponse, StorageError> {
         let request = CmdRequest::unfenced(to_args(args)?);
         self.post(&format!("{CMD_PREFIX}{name}"), &request).await
@@ -148,7 +160,7 @@ impl StorageClient {
         struct Answer {
             responses: Vec<CmdResponse>,
         }
-        let answer: Answer = self.post(BATCH_PATH, &entries).await?;
+        let answer: Answer = retry(|| self.post(BATCH_PATH, &entries)).await?;
         Ok(answer.responses)
     }
 
@@ -228,20 +240,20 @@ impl StorageClient {
             holder: self.holder.to_string(),
             ttl_ms: self.lease_ttl.as_millis() as u64,
         };
+        let mut backoff = Backoff::until(deadline);
         loop {
-            match self.command("lease.acquire", &request).await {
+            match self.command_once("lease.acquire", &request).await {
                 Ok(response) => {
                     let grant: LeaseGrant = serde_json::from_value(response.result)
                         .map_err(StorageError::unavailable)?;
                     return Ok(grant.fence);
                 }
                 Err(error) if error.is_transient() || error.code() == "lease_held" => {
-                    if Instant::now() + RETRY > deadline {
+                    if !backoff.wait().await {
                         return Err(StorageError::LeaseBusy {
                             scope: request.scope,
                         });
                     }
-                    tokio::time::sleep(RETRY).await;
                 }
                 Err(error) => return Err(error),
             }
@@ -301,7 +313,7 @@ impl Lease {
         self.fence
     }
 
-    /// 执行一条需要租约的命令。storaged 暂停写入（例如正在备份）时等它恢复。
+    /// 执行一条需要租约的命令，重试规则同 [`StorageClient::command`]。
     pub async fn command(
         &self,
         name: &str,
@@ -309,7 +321,8 @@ impl Lease {
     ) -> Result<CmdResponse, StorageError> {
         let request = CmdRequest::fenced(self.scope.clone(), self.fence, to_args(args)?);
         let path = format!("{CMD_PREFIX}{name}");
-        self.settle(|| self.storage.post(&path, &request)).await
+        self.settle(retry(|| self.storage.post(&path, &request)))
+            .await
     }
 
     /// 需要租约的批量条目。
@@ -323,7 +336,7 @@ impl Lease {
 
     /// 同 [`StorageClient::batch`]，条目用 [`Lease::entry`] 构造。
     pub async fn batch(&self, entries: Vec<BatchEntry>) -> Result<Vec<CmdResponse>, StorageError> {
-        self.settle(|| self.storage.batch(entries.clone())).await
+        self.settle(self.storage.batch(entries)).await
     }
 
     fn lost_error(&self) -> StorageError {
@@ -332,21 +345,56 @@ impl Lease {
         }
     }
 
-    /// 续租在后台继续；租约真的丢了，`with_lease` 会丢弃整个闭包，不会一直等下去。
-    async fn settle<T, Fut>(&self, send: impl Fn() -> Fut) -> Result<T, StorageError>
-    where
-        Fut: Future<Output = Result<T, StorageError>>,
-    {
-        loop {
-            match send().await {
-                Err(error) if error.is_transient() => tokio::time::sleep(RETRY).await,
-                Err(error) if is_lost(error.code()) => {
-                    self.lost.send_replace(true);
-                    return Err(self.lost_error());
-                }
-                other => return other,
+    /// 租约失效时让 `with_lease` 立即丢弃整个闭包。
+    async fn settle<T>(
+        &self,
+        sent: impl Future<Output = Result<T, StorageError>>,
+    ) -> Result<T, StorageError> {
+        match sent.await {
+            Err(error) if is_lost(error.code()) => {
+                self.lost.send_replace(true);
+                Err(self.lost_error())
             }
+            other => other,
         }
+    }
+}
+
+/// 重试 storaged 没有执行的命令，直到成功、出现其他错误，或等满 [`PATIENCE`]。
+async fn retry<T, Fut>(send: impl Fn() -> Fut) -> Result<T, StorageError>
+where
+    Fut: Future<Output = Result<T, StorageError>>,
+{
+    let mut backoff = Backoff::until(Instant::now() + PATIENCE);
+    loop {
+        match send().await {
+            Err(error) if error.is_transient() && backoff.wait().await => {}
+            other => return other,
+        }
+    }
+}
+
+struct Backoff {
+    deadline: Instant,
+    delay: Duration,
+}
+
+impl Backoff {
+    fn until(deadline: Instant) -> Self {
+        Self {
+            deadline,
+            delay: FIRST_RETRY,
+        }
+    }
+
+    /// 等到下一次重试；会超过期限时不等，返回 `false`。
+    async fn wait(&mut self) -> bool {
+        if Instant::now() + self.delay > self.deadline {
+            return false;
+        }
+        tokio::time::sleep(self.delay).await;
+        self.delay = (self.delay * 2).min(LONGEST_RETRY);
+        true
     }
 }
 
@@ -367,7 +415,7 @@ async fn renew(lease: Lease) {
     loop {
         tokio::time::sleep(delay).await;
         let sent = Instant::now();
-        let call = lease.storage.command("lease.renew", &request);
+        let call = lease.storage.command_once("lease.renew", &request);
         match tokio::time::timeout_at(expires, call).await {
             Ok(Ok(_)) => {
                 expires = sent + ttl;
@@ -421,8 +469,51 @@ async fn release(lease: &Lease) {
         scope: lease.scope.as_str().to_owned(),
         fence: lease.fence,
     };
-    if let Err(error) = lease.storage.command("lease.release", &request).await {
+    if let Err(error) = lease.storage.command_once("lease.release", &request).await {
         // 不影响结果：到期后自动失效。
         tracing::warn!(scope = %lease.scope, %error, "could not release a storage lease");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_paused_storage_is_retried_with_growing_delays_up_to_the_limit() {
+        let started = Instant::now();
+        let attempts = Mutex::new(Vec::new());
+        let result: Result<(), _> = retry(|| {
+            crate::lock(&attempts).push(started.elapsed().as_millis());
+            std::future::ready(Err(StorageError::Rejected {
+                status: 409,
+                code: "maintenance_in_progress".to_owned(),
+                message: String::new(),
+            }))
+        })
+        .await;
+        assert!(result.unwrap_err().is_transient());
+        assert!(started.elapsed() <= PATIENCE);
+        let attempts = attempts.into_inner().unwrap();
+        assert_eq!(attempts[..6], [0, 100, 300, 700, 1500, 3100]);
+        assert_eq!(attempts.last(), Some(&19_100));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn other_failures_are_not_retried() {
+        for code in ["conflict", "sqlite_error", "lease_held"] {
+            let attempts = Mutex::new(0);
+            let result: Result<(), _> = retry(|| {
+                *crate::lock(&attempts) += 1;
+                std::future::ready(Err(StorageError::Rejected {
+                    status: 409,
+                    code: code.to_owned(),
+                    message: String::new(),
+                }))
+            })
+            .await;
+            assert_eq!(result.unwrap_err().code(), code);
+            assert_eq!(attempts.into_inner().unwrap(), 1);
+        }
     }
 }

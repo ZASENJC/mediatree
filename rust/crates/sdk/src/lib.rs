@@ -56,7 +56,7 @@ pub use token::{InternalToken, TokenError};
 pub use contracts::events::{EventEnvelope, EventType};
 pub use contracts::manifest::ModuleManifest;
 pub use contracts::routes::Auth;
-pub use storage_api::{BatchEntry, CmdResponse, CommandName, Scope};
+pub use storage_api::{BatchEntry, CmdResponse, CommandName, ErrorCode, Scope};
 
 /// 取锁；持锁线程 panic 过也照常取，锁里只放可以整体替换的数据。
 pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
