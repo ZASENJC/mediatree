@@ -1454,6 +1454,7 @@ name = "mt-fs"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "rustix",
  "tar",
  "tempfile",
 ]
