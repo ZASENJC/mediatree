@@ -53,10 +53,12 @@ fn input(code: &str, movie: Option<Value>) -> ResolveInput {
     }
 }
 
+/// 只有字母的变体不再直连系列页（DIFF-100），其余请求与金标相同。
 fn requests(case: &Value) -> Vec<String> {
-    let rows = case["requests"].as_array().expect("requests");
-    rows.iter()
-        .map(|row| support::replay_key(row["url"].as_str().expect("url")))
+    let rows = case["requests"].as_array().expect("requests").iter();
+    let urls = rows.map(|row| row["url"].as_str().expect("url"));
+    urls.filter(|url| code(case) == "ZZZZ" || !url.ends_with("/movies/zzzz/"))
+        .map(support::replay_key)
         .collect()
 }
 
@@ -153,7 +155,10 @@ fn metadata_ladder() {
         assert_eq!(get(|fields| &fields.javdb_id), observed["javdb_id"]);
         assert_eq!(get(|fields| &fields.source_id), observed["source_id"]);
         let hits = rung["replay"]["hits"].as_array().expect("hits").iter();
-        let hits = hits.filter(|hit| !hit.as_str().unwrap().contains("/covers/"));
+        let hits = hits.filter(|hit| {
+            let hit = hit.as_str().unwrap();
+            !hit.contains("/covers/") && !hit.ends_with("/movies/zzzz/")
+        });
         assert_eq!(json!(host.keys()), hits.cloned().collect::<Value>());
         seen += 1;
     }

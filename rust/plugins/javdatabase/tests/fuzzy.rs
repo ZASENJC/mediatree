@@ -68,135 +68,162 @@ fn search_path(query: &str) -> String {
     format!("/?post_type=movies%2Cuncensored&s={query}")
 }
 
-fn golden_case(label: &str) -> Value {
-    let golden = golden("bangumi_javdb/javdb.fuzzy.json");
-    let cases = golden["cases"].as_array().expect("cases").clone();
-    cases
-        .into_iter()
-        .find(|case| case["label"] == label)
-        .unwrap_or_else(|| panic!("缺少 {label}"))
+fn urls(host: &FakeHost) -> Vec<String> {
+    let short = |key: &String| key.replace("GET https://www.javdatabase.com", "");
+    host.keys().iter().map(short).collect()
 }
 
-fn check(mut host: FakeHost, expected: &Value) {
-    let label = &expected["label"];
-    let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None);
-    let urls = expected["requests"].as_array().unwrap().iter();
-    let urls: Vec<String> = urls
-        .map(|row| support::replay_key(row["url"].as_str().unwrap()))
-        .collect();
-    assert_eq!(host.keys(), urls, "{label}");
-    let title = fields.as_ref().and_then(|fields| fields.title.clone());
-    assert_eq!(json!(title), expected["result_title"], "{label}");
-    let url = fields.and_then(|fields| fields.javdb_url);
-    assert_eq!(json!(url), expected["result_javdb_url"], "{label}");
-    for row in expected["cache_rows"].as_array().unwrap() {
-        let key = format!("javdb_cache:{}", row["code"].as_str().unwrap());
-        let stored = &host.cache[&key];
-        assert_eq!(
-            json!(sha256(stored.as_bytes())),
-            row["data_sha256"],
-            "{key}"
-        );
-    }
+fn javdb_url(host: &mut FakeHost, code: &str) -> Option<String> {
+    Javdatabase::detail(host, &context(), code, None)?.javdb_url
 }
 
+/// 番号不变的两种情况与金标相同。
 #[test]
 fn golden_decisions() {
-    let closest = [
-        ("/movies/abp-121/", "ABP-121"),
-        ("/movies/abp-125/", "ABP-125"),
-        ("/movies/abp-124/", "ABP-124"),
-    ];
-    check(
-        site(&[
-            ("ABP123", 200, search_page(&closest)),
-            ("/movies/abp-124/", 200, movie_page("ABP-124")),
-        ]),
-        &golden_case("closest-number"),
-    );
-    check(
-        site(&[
-            ("ABP123", 200, search_page(&closest[..2])),
-            ("/movies/abp-121/", 200, movie_page("ABP-121")),
-        ]),
-        &golden_case("tie-keeps-first"),
-    );
-    let unnumbered = search_page(&[("/movies/nodigits/", "NO DIGITS HERE")]);
-    check(
-        site(&[("ABP123", 200, unnumbered)]),
-        &golden_case("no-numeric-card-text"),
-    );
-    check(
-        site(&[("ABP123", 500, String::new())]),
-        &golden_case("fuzzy-search-5xx-aborts"),
-    );
     let direct = format!(
         "{}<a href='/movies/abp123/'>self</a><!-- {}-->",
         movie_page("ABP123"),
         "pad ".repeat(1400)
     );
-    check(
-        site(&[("/movies/abp123/", 200, direct)]),
-        &golden_case("fuzzy-direct-200-wins"),
-    );
-    let mut host = site(&[]);
-    let row = r#"{"title": "VARIANT-CACHED", "javdb_url": "https://x/"}"#;
-    host.cache.insert("javdb_cache:ABP123".into(), row.into());
-    check(host, &golden_case("variant-cache-hit-copies-row"));
-}
-
-/// DIFF-071：绝对地址与相对地址等价；Python 在此永远查不到。
-#[test]
-fn absolute_links_match_like_relative_ones() {
-    assert_eq!(
-        golden_case("absolute-anchors-never-match")["returned_none"],
-        true
-    );
-    let expected = golden_case("closest-number");
-    for base in ["", "https://www.javdatabase.com", "http://javdatabase.com"] {
-        let href = |slug: &str| format!("{base}/movies/{slug}/");
-        let (near, far) = (href("abp-124"), href("abp-121"));
-        let cards = [(near.as_str(), "ABP-124"), (far.as_str(), "ABP-121")];
-        let host = site(&[
-            ("ABP123", 200, search_page(&cards)),
-            ("/movies/abp-124/", 200, movie_page("ABP-124")),
-        ]);
-        check(host, &expected);
+    let golden = golden("bangumi_javdb/javdb.fuzzy.json");
+    let mut checked = 0;
+    for case in golden["cases"].as_array().expect("cases") {
+        let mut host = match case["label"].as_str().expect("label") {
+            "fuzzy-search-5xx-aborts" => site(&[("ABP123", 500, String::new())]),
+            "fuzzy-direct-200-wins" => site(&[("/movies/abp123/", 200, direct.clone())]),
+            _ => continue,
+        };
+        let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None);
+        let requests = case["requests"].as_array().unwrap().iter();
+        let requests: Vec<String> = requests
+            .map(|row| support::replay_key(row["url"].as_str().unwrap()))
+            .collect();
+        assert_eq!(host.keys(), requests);
+        let title = fields.and_then(|fields| fields.title);
+        assert_eq!(json!(title), case["result_title"]);
+        for row in case["cache_rows"].as_array().unwrap() {
+            let key = format!("javdb_cache:{}", row["code"].as_str().unwrap());
+            let stored = &host.cache[&key];
+            assert_eq!(json!(sha256(stored.as_bytes())), row["data_sha256"]);
+        }
+        checked += 1;
     }
+    assert_eq!(checked, 2);
 }
 
+/// Python 会取编号最接近的卡片，这里视为没找到（DIFF-100）。
 #[test]
-fn unrelated_cards_and_links_are_ignored() {
+fn neighbouring_numbers_are_not_the_movie() {
     let cards = [
-        ("https://www.javdatabase.com/movies/cb-124-2/", "CB-124"),
-        ("https://www.javdatabase.com/idols/abp-122/", "ABP-122"),
-        ("https://www.javdatabase.com/x/movies/abp-122/", "ABP-122"),
+        ("/movies/abp-121/", "ABP-121"),
+        ("/movies/abp-124/", "ABP-124"),
+        ("/movies/abp-12/", "ABP-12"),
+        ("/movies/abp-1230/", "ABP-1230"),
+        ("/movies/cb-123/", "CB-123"),
+        ("/movies/nodigits/", "NO DIGITS HERE"),
+        ("/idols/abp-123/", "ABP-123"),
     ];
     let page = search_page(&cards);
-    let host = site(&[
+    let mut host = site(&[
         ("ABP-123", 200, page.clone()),
         ("ABP123", 200, page.clone()),
         ("ABP", 200, page),
     ]);
-    check(host, &golden_case("absolute-anchors-never-match"));
+    assert_eq!(javdb_url(&mut host, "ABP-123"), None);
+    let expected = [
+        &search_path("ABP-123"),
+        "/movies/abp-123/",
+        "/movies/abp123/",
+        &search_path("ABP123"),
+        &search_path("ABP"),
+    ];
+    assert_eq!(urls(&host), expected, "系列页不直连");
+    assert!(host.cache.is_empty());
+}
+
+/// 站点的写法可以不同：前导零、没有连字符、大小写；链接可以是绝对地址（DIFF-071）。
+#[test]
+fn other_spellings_are_the_same_movie() {
+    for text in ["ABP-123", "abp123", "ABP-00123", "ABP00123"] {
+        for base in ["", "https://www.javdatabase.com", "http://javdatabase.com"] {
+            for query in ["ABP-123", "ABP123", "ABP"] {
+                let link = format!("{base}/movies/some-slug/");
+                let cards = [("/movies/abp-124/", "ABP-124"), (link.as_str(), text)];
+                let mut host = site(&[
+                    (query, 200, search_page(&cards)),
+                    ("/movies/some-slug/", 200, movie_page(text)),
+                ]);
+                let url = javdb_url(&mut host, "ABP-123").expect("命中");
+                assert_eq!(url, "https://www.javdatabase.com/movies/some-slug/");
+            }
+        }
+    }
 }
 
 #[test]
-fn first_search_prefers_the_exact_code() {
+fn series_names_may_contain_digits() {
     let cards = [
-        ("/movies/abp-122/", "ABP-122"),
-        ("/movies/abp-123-2/", "abp-123 Uncensored"),
+        ("/movies/t28-12/", "T28-12"),
+        ("/movies/t-28123/", "T281-23"),
+        ("/movies/t28-123/", "T28-123"),
     ];
-    for (cards, picked) in [(&cards[..], "abp-123-2"), (&cards[..1], "abp-122")] {
-        let path = format!("/movies/{picked}/");
-        let mut host = site(&[
-            ("ABP-123", 200, search_page(cards)),
-            (&path, 200, movie_page("ABP-123")),
-        ]);
-        let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None).expect("命中");
-        let url = format!("https://www.javdatabase.com{path}");
-        assert_eq!(fields.javdb_url, Some(url));
-        assert_eq!(host.requests.len(), 2);
+    let mut host = FakeHost::new();
+    host.answer(&search_path("T28-123"), 200, &search_page(&cards));
+    host.answer("/movies/t28-123/", 200, &movie_page("T28-123"));
+    assert!(javdb_url(&mut host, "T28-123").is_some());
+
+    let mut host = FakeHost::new();
+    host.answer(&search_path("T28-123"), 200, &search_page(&cards[..2]));
+    host.answer(&search_path("T28123"), 200, &search_page(&cards[..2]));
+    host.answer("/movies/t28-123/", 404, "");
+    host.answer("/movies/t28123/", 404, "");
+    assert_eq!(javdb_url(&mut host, "T28-123"), None);
+}
+
+/// 直连与卡片指向的页面都以页面自己的番号为准。
+#[test]
+fn pages_are_checked_against_the_code() {
+    let padding = "<p>pad</p>".repeat(600);
+    let other = format!("{}{padding}", movie_page("ABP-124"));
+    let titled = format!("<h1>ABP-123 片名</h1>{padding}");
+    let untitled = format!("<h1>Movies</h1>{padding}");
+    for (page, accepted) in [(&other, false), (&titled, true), (&untitled, false)] {
+        let mut host = site(&[("/movies/abp-123/", 200, page.clone())]);
+        assert_eq!(javdb_url(&mut host, "ABP-123").is_some(), accepted);
+        let card = search_page(&[("/movies/x/", "ABP-123")]);
+        let mut host = site(&[("ABP-123", 200, card), ("/movies/x/", 200, page.clone())]);
+        assert_eq!(javdb_url(&mut host, "ABP-123").is_some(), accepted);
+    }
+}
+
+/// 录制的 `/movies/abp/` 返回 200，但它是系列页。
+#[test]
+fn a_recorded_series_page_is_not_a_movie() {
+    let tape = support::Tape::load();
+    for series in ["snis", "abp"] {
+        let key = format!("GET https://www.javdatabase.com/movies/{series}/");
+        let page = String::from_utf8(tape.get(&key).expect("录制").body).expect("UTF-8");
+        assert!(page.chars().count() > 5000);
+        let mut host = site(&[("/movies/abp-123/", 200, page)]);
+        assert_eq!(javdb_url(&mut host, "ABP-123"), None);
+    }
+}
+
+#[test]
+fn cached_rows_are_checked_too() {
+    let row = |dvd_id: &str| json!({"title": "缓存", "javdb_url": "https://x/", "dvd_id": dvd_id});
+    for (dvd_id, hit) in [("ABP-00123", true), ("ABP-124", false)] {
+        for key in [
+            "javdb_cache:ABP123",
+            "javdb_cache:ABP-123",
+            "javdb_search:code:ABP-123",
+        ] {
+            let mut host = site(&[]);
+            host.cache.insert(key.into(), row(dvd_id).to_string());
+            let found = javdb_url(&mut host, "ABP-123");
+            assert_eq!(found.is_some(), hit, "{key} {dvd_id}");
+            assert_eq!(host.cache.contains_key(key), hit, "{key} {dvd_id}");
+        }
     }
 }
 

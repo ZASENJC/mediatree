@@ -1,5 +1,6 @@
 //! 解析影片页与搜索页，正则与 `backend/app/javdb.py` 相同。
 
+use crate::code::same_code;
 use plugin_support::html::unescape;
 use plugin_support::json::Json;
 use regex::Regex;
@@ -40,8 +41,6 @@ patterns! {
     CARD = r#"(?is)<div[^>]+class="[^"]*\bcard\b[^"]*\bborderlesscard\b[^"]*"[^>]*>(.*?)</div>"#;
     // 站点现在输出绝对地址，只取其中的影片路径（DIFF-071）。
     CARD_LINK = r#"(?is)<a[^>]+href="(?:https?://[^"/]*)?(/movies/[^"]+)"[^>]*>(.*?)</a>"#;
-    CARD_NUMBER = r"[0-9]{2,6}";
-    SERIES = r"[A-Za-z]+";
 }
 
 fn collapse(text: &str) -> String {
@@ -178,34 +177,9 @@ pub fn cards(html: &str) -> Vec<Card> {
         .collect()
 }
 
-/// 番号的系列字母，`SSIS-001` → `SSIS`。
-fn series(code: &str) -> Option<String> {
-    let found = SERIES.find(code)?;
-    Some(found.as_str().to_uppercase())
-}
-
-/// 搜索不到时站点会返回别的系列，只在同系列里找相近的卡片，避免写入无关影片。
-fn series_cards(html: &str, code: &str) -> impl Iterator<Item = Card> {
-    let wanted = series(code);
-    let cards = cards(html).into_iter();
-    cards.filter(move |card| series(&card.text) == wanted)
-}
-
-/// 文字含番号的卡片，没有时取同系列的第一张。
+/// 第一张番号相同的卡片。
 pub fn card_for_code(html: &str, code: &str) -> Option<Card> {
-    let wanted = code.to_uppercase();
     cards(html)
         .into_iter()
-        .find(|card| card.text.to_uppercase().contains(&wanted))
-        .or_else(|| series_cards(html, code).next())
-}
-
-/// 首个 2–6 位数字与番号最接近的同系列卡片，同样接近时取靠前的；没有数字的不参与。
-pub fn closest_card(html: &str, code: &str) -> Option<Card> {
-    let number = |text: &str| -> Option<i64> { CARD_NUMBER.find(text)?.as_str().parse().ok() };
-    let wanted = number(code).unwrap_or(0);
-    series_cards(html, code)
-        .filter_map(|card| Some(((number(&card.text)? - wanted).abs(), card)))
-        .min_by_key(|(distance, _)| *distance)
-        .map(|(_, card)| card)
+        .find(|card| same_code(&card.text, code))
 }

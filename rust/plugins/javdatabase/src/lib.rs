@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod code;
 pub mod fields;
 pub mod page;
 pub mod plugin;

@@ -1,6 +1,7 @@
 //! 按番号查找影片：搜索页 → 直连地址 → 番号变体，以及 24 小时的两层缓存。
 
-use crate::page::{card_for_code, closest_card, parse_movie, Card};
+use crate::code::is_movie_of;
+use crate::page::{card_for_code, parse_movie};
 use plugin_support::json::Json;
 use plugin_support::types::{cache_read, Host, HttpRequest, Level};
 
@@ -36,6 +37,16 @@ impl<'h, H: Host> Site<'h, H> {
         }
     }
 
+    /// 旧版本可能把别的番号存在这个键下，命中后也要核对，不符就删掉。
+    fn cached(&mut self, key: &str, code: &str) -> Option<Json> {
+        let row = cache_read(self.host, self.bypass, key)?;
+        if is_movie_of(&row, code) {
+            return Some(row);
+        }
+        self.store(key, &Json::Null);
+        None
+    }
+
     fn store(&mut self, key: &str, value: &Json) {
         self.host.cache_put(key, &value.dumps(), CACHE_TTL_SECS);
     }
@@ -47,7 +58,7 @@ impl<'h, H: Host> Site<'h, H> {
             return None;
         }
         let key = format!("javdb_search:code:{code}");
-        if let Some(row) = cache_read(self.host, self.bypass, &key) {
+        if let Some(row) = self.cached(&key, code) {
             return Some(row);
         }
         let mut row = self.row(code);
@@ -65,7 +76,7 @@ impl<'h, H: Host> Site<'h, H> {
     /// 解析结果按番号单独缓存一份，对应数据库表 `javdb_cache`，影片详情接口也读它。
     fn row(&mut self, code: &str) -> Option<Json> {
         let key = format!("javdb_cache:{code}");
-        if let Some(row) = cache_read(self.host, self.bypass, &key) {
+        if let Some(row) = self.cached(&key, code) {
             return Some(row);
         }
         match self.find(code) {
@@ -83,48 +94,51 @@ impl<'h, H: Host> Site<'h, H> {
     }
 
     fn find(&mut self, code: &str) -> Result<Option<Json>, String> {
-        let html = self.search_page(code)?;
-        if let Some(card) = card_for_code(&html, code) {
-            return self.open(card).map(Some);
+        if let Some(row) = self.search(code, code)? {
+            return Ok(Some(row));
         }
-        if let Some(row) = self.direct(code)? {
+        if let Some(row) = self.direct(code, code)? {
             return Ok(Some(row));
         }
         for variant in code_variants(code) {
-            let key = format!("javdb_cache:{variant}");
-            if let Some(row) = cache_read(self.host, self.bypass, &key) {
+            if let Some(row) = self.cached(&format!("javdb_cache:{variant}"), code) {
                 return Ok(Some(row));
             }
-            if let Some(row) = self.direct(&variant)? {
-                return Ok(Some(row));
+            // 只有字母的变体直连会打开系列页，只用来搜索。
+            if variant.contains(|ch: char| ch.is_ascii_digit()) {
+                if let Some(row) = self.direct(&variant, code)? {
+                    return Ok(Some(row));
+                }
             }
-            let html = self.search_page(&variant)?;
-            if let Some(card) = closest_card(&html, code) {
-                return self.open(card).map(Some);
+            if let Some(row) = self.search(&variant, code)? {
+                return Ok(Some(row));
             }
         }
         Ok(None)
     }
 
-    fn search_page(&mut self, code: &str) -> Result<String, String> {
-        let code = encode(code);
-        self.page(&format!(
-            "{}/?post_type=movies%2Cuncensored&s={code}",
-            self.base
-        ))
-    }
-
-    fn open(&mut self, card: Card) -> Result<Json, String> {
+    /// 用 `term` 搜索番号为 `code` 的影片。
+    fn search(&mut self, term: &str, code: &str) -> Result<Option<Json>, String> {
+        let html = self.page(&format!(
+            "{}/?post_type=movies%2Cuncensored&s={}",
+            self.base,
+            encode(term)
+        ))?;
+        let Some(card) = card_for_code(&html, code) else {
+            return Ok(None);
+        };
         let url = format!("{}{}/", self.base, card.path.trim_end_matches('/'));
-        let html = self.page(&url)?;
-        Ok(parse_movie(&html, &url))
+        let row = parse_movie(&self.page(&url)?, &url);
+        Ok(Some(row).filter(|row| is_movie_of(row, code)))
     }
 
-    fn direct(&mut self, code: &str) -> Result<Option<Json>, String> {
-        let url = format!("{}/movies/{}/", self.base, encode(&code.to_lowercase()));
+    fn direct(&mut self, slug: &str, code: &str) -> Result<Option<Json>, String> {
+        let url = format!("{}/movies/{}/", self.base, encode(&slug.to_lowercase()));
         let (status, html) = self.get(&url)?;
-        let found = status == 200 && html.chars().count() > MIN_MOVIE_PAGE_CHARS;
-        Ok(found.then(|| parse_movie(&html, &url)))
+        if status != 200 || html.chars().count() <= MIN_MOVIE_PAGE_CHARS {
+            return Ok(None);
+        }
+        Ok(Some(parse_movie(&html, &url)).filter(|row| is_movie_of(row, code)))
     }
 
     fn page(&mut self, url: &str) -> Result<String, String> {
