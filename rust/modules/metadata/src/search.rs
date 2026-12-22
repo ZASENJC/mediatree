@@ -89,17 +89,31 @@ fn covers(images: &PyValue) -> Vec<PyValue> {
     posters.chain(backdrops).collect()
 }
 
+/// 响应里的 `errors`：哪些来源出错、为什么。同一个原因只说一次，没有出错时不出现（DIFF-065）。
+fn errors_of(failed: impl IntoIterator<Item = Failed>) -> Option<PyValue> {
+    let failed: BTreeSet<Failed> = failed.into_iter().collect();
+    let errors = failed.into_iter().map(|(scraper, detail)| {
+        let pairs = [("scraper", scraper), ("detail", detail)];
+        PyValue::object(pairs.map(|(key, text)| (key, PyValue::from(text))))
+    });
+    let errors: Vec<_> = errors.collect();
+    Some(PyValue::Array(errors)).filter(web::is_truthy)
+}
+
+/// 出错的来源和给用户看的原因。
+type Failed = (String, String);
+
 impl Metadata {
-    /// 一个来源的候选条目。出错时按没有处理，原因进日志（DIFF-065）。
+    /// 一个来源的候选条目。
     async fn candidates(
         &self,
         scrapers: &Scrapers,
         (scraper, media_type): (&str, Option<&str>),
         query: &str,
         library: &str,
-    ) -> Vec<Value> {
+    ) -> Result<Vec<Value>, Failed> {
         if !scrapers.has_builtin(scraper) && !scrapers.has_plugin(scraper) {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let context = Context {
             scraper,
@@ -107,8 +121,8 @@ impl Metadata {
             bypass_cache: false,
         };
         let found = self.plugins.search(context, query, media_type).await;
-        let found = found.unwrap_or_default();
-        found.iter().map(|item| candidate(item, scraper)).collect()
+        let found = found.map_err(|error| (scraper.to_owned(), error.to_string()))?;
+        Ok(found.iter().map(|item| candidate(item, scraper)).collect())
     }
 
     /// 候选条目的背景图。`Null` 表示没有取到条目。
@@ -118,13 +132,13 @@ impl Metadata {
         source: &str,
         source_id: &str,
         media_type: &str,
-    ) -> PyValue {
+    ) -> Result<PyValue, Failed> {
         let entry = match source {
             "tmdb_movie" | "tmdb_tv" | JAVDATABASE => None,
             _ => entry_of(scrapers, source, media_type),
         };
         let Some((scraper, media_type)) = entry else {
-            return PyValue::Null;
+            return Ok(PyValue::Null);
         };
         let context = Context {
             scraper: &scraper,
@@ -135,8 +149,9 @@ impl Metadata {
             .plugins
             .detail(context, source_id, media_type.as_deref());
         match detail.await {
-            Ok(Some(scraped)) => PyValue::from(scraped.text("backdrop_url")),
-            _ => PyValue::Null,
+            Ok(Some(scraped)) => Ok(PyValue::from(scraped.text("backdrop_url"))),
+            Ok(None) => Ok(PyValue::Null),
+            Err(error) => Err((scraper, error.to_string())),
         }
     }
 }
@@ -171,8 +186,19 @@ pub async fn search_scrape(
     let searches = sources
         .into_iter()
         .map(|source| module.candidates(&scrapers, source, &query, &library));
-    let results = join_all(searches).await.concat();
-    Ok(web::json(&json!({ "results": results })))
+    let mut results = Vec::new();
+    let mut failed = Vec::new();
+    for found in join_all(searches).await {
+        match found {
+            Ok(found) => results.extend(found),
+            Err(error) => failed.push(error),
+        }
+    }
+    let mut answer = json!({ "results": results });
+    if let Some(errors) = errors_of(failed) {
+        answer["errors"] = web::to_json(&errors);
+    }
+    Ok(web::json(&answer))
 }
 
 pub async fn search_backdrops(
@@ -206,20 +232,27 @@ pub async fn search_backdrops(
         let lookup = async move {
             let [name, kind, id] = &key;
             let backdrop = module.backdrop(scrapers, name, id, kind).await;
-            PyValue::object([
+            let (backdrop, failed) = match backdrop {
+                Ok(backdrop) => (backdrop, None),
+                Err(failed) => (PyValue::Null, Some(failed)),
+            };
+            let found = PyValue::object([
                 ("source_id", source_id),
                 ("source", source),
                 ("media_type", media_type),
                 ("backdrop_url", backdrop),
                 ("poster_url", poster),
-            ])
+            ]);
+            (found, failed)
         };
         lookups.push(lookup.boxed());
     }
     let lookups = stream::iter(lookups).buffered(PARALLEL_DETAILS);
-    let backdrops: Vec<_> = lookups.collect().await;
-    let backdrops = PyValue::Array(backdrops);
-    Ok(web::value(&PyValue::object([("backdrops", backdrops)])))
+    let (backdrops, failed): (Vec<_>, Vec<_>) = lookups.unzip().await;
+    let mut answer = vec![("backdrops", PyValue::Array(backdrops))];
+    let errors = errors_of(failed.into_iter().flatten());
+    answer.extend(errors.map(|errors| ("errors", errors)));
+    Ok(web::value(&PyValue::object(answer)))
 }
 
 /// 编号可能是数字，也可能是文本。
