@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use url::{Host, Url};
 
+use crate::client::parse_url;
 use crate::NetError;
 
 /// Hard ceiling on a response body, whatever a manifest asks for.
@@ -21,10 +22,11 @@ pub enum Source {
 struct Rule {
     host: String,
     port: Option<u16>,
+    subdomains: bool,
 }
 
 /// Hosts a caller may contact. An entry covers its subdomains, and every port unless it
-/// names one.
+/// names one; a host added with [`Hosts::with_host_of`] covers only itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hosts(Vec<Rule>);
 
@@ -40,6 +42,21 @@ impl Hosts {
             .map(Self)
     }
 
+    /// Adds exactly the host and port that `url` points at.
+    ///
+    /// # Errors
+    ///
+    /// When `url` is not an `http` or `https` address.
+    pub fn with_host_of(mut self, url: &str) -> Result<Self, NetError> {
+        let url = parse_url(url)?;
+        self.0.push(Rule {
+            host: url.host_str().ok_or(NetError::InvalidUrl)?.to_string(),
+            port: url.port_or_known_default(),
+            subdomains: false,
+        });
+        Ok(self)
+    }
+
     #[must_use]
     pub fn allows(&self, url: &Url) -> bool {
         let Some(host) = url.host_str() else {
@@ -48,7 +65,8 @@ impl Hosts {
         let port = url.port_or_known_default();
         self.0.iter().any(|rule| {
             let subdomain = || {
-                url.domain().is_some()
+                rule.subdomains
+                    && url.domain().is_some()
                     && host
                         .strip_suffix(&rule.host)
                         .is_some_and(|prefix| prefix.ends_with('.'))
@@ -67,7 +85,11 @@ fn rule(entry: &str) -> Result<Rule, NetError> {
         _ => (entry, None),
     };
     let host = Host::parse(host).map_err(|_| invalid())?.to_string();
-    Ok(Rule { host, port })
+    Ok(Rule {
+        host,
+        port,
+        subdomains: true,
+    })
 }
 
 /// The limits one caller's requests run under.
@@ -108,6 +130,27 @@ mod tests {
         assert!(!allows("bgm.tv", "https://evil.example\\@bgm.tv/"));
         assert!(!allows("127.0.0.1:8080", "http://127.0.0.1:9090/"));
         assert!(!allows("0.0.1", "http://127.0.0.1/"));
+    }
+
+    #[test]
+    fn a_configured_address_adds_one_host_and_one_port() {
+        let allows = |configured: &str, url: &str| {
+            Hosts::default()
+                .with_host_of(configured)
+                .unwrap()
+                .allows(&Url::parse(url).unwrap())
+        };
+        let mirror = "https://mirror.example/base?x";
+        assert!(allows(mirror, "https://mirror.example/movies"));
+        assert!(allows("http://[::1]:8080", "http://[::1]:8080/"));
+        assert!(!allows(mirror, "https://sub.mirror.example/"));
+        assert!(!allows(mirror, "https://mirror.example:8443/"));
+        assert!(!allows(mirror, "http://mirror.example/"));
+        assert!(!allows("https://mirror.example:8443", mirror));
+
+        for invalid in ["", "mirror.example", "ftp://mirror.example", "https://"] {
+            assert!(Hosts::default().with_host_of(invalid).is_err(), "{invalid}");
+        }
     }
 
     #[test]

@@ -10,7 +10,6 @@ pub enum NetError {
     TooManyRedirects(u32),
     TooLarge(u64),
     Timeout,
-    Cancelled,
     /// Offline mode has no recording for this request.
     NotRecorded(String),
     Status(u16),
@@ -33,7 +32,6 @@ impl std::fmt::Display for NetError {
             Self::TooManyRedirects(limit) => write!(f, "重定向次数超过上限 {limit}"),
             Self::TooLarge(limit) => write!(f, "响应体超过上限 {limit} 字节"),
             Self::Timeout => f.write_str("请求上游超时"),
-            Self::Cancelled => f.write_str("请求已取消"),
             Self::NotRecorded(key) => write!(f, "离线模式没有这个请求的录制：{key}"),
             Self::Status(status) => write!(f, "上游返回状态码 {status}"),
             Self::NotAnImage => f.write_str("上游返回的内容不是图片"),

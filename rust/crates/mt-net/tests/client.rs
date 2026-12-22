@@ -6,11 +6,10 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use mt_net::{
-    fetch_image, Blocking, Client, Hop, Hosts, NetError, Policy, Request, Response, SendFuture,
-    Source, Transport, IMAGE_TIMEOUT, MAX_BODY,
+    fetch_image, Client, Hop, Hosts, NetError, Policy, Request, Response, SendFuture, Source,
+    Transport, IMAGE_TIMEOUT, MAX_BODY,
 };
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 /// Plays back responses in order, each after `delay`, and records every hop.
 #[derive(Debug, Default)]
@@ -242,24 +241,6 @@ async fn one_deadline_covers_the_spacing_and_every_hop() {
     let expired = client.fetch(Request::get("https://a.example/"), started);
     assert_eq!(expired.await.unwrap_err(), NetError::Timeout);
     assert_eq!(script.urls().len(), 2);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn cancelling_interrupts_a_blocked_caller() {
-    let script = Script::slow(Duration::from_secs(60), [reply(200, &[], "")]);
-    let client = Client::new(Arc::clone(&script) as Arc<dyn Transport>, policy());
-    let blocking = Blocking::new(client, tokio::runtime::Handle::current());
-    let cancelled = CancellationToken::new();
-    let caller = tokio::task::spawn_blocking({
-        let cancelled = cancelled.clone();
-        move || blocking.fetch(Request::get("https://a.example/"), soon(), &cancelled)
-    });
-    while script.urls().is_empty() {
-        tokio::task::yield_now().await;
-    }
-    cancelled.cancel();
-    let result = tokio::time::timeout(Duration::from_secs(5), caller).await;
-    assert_eq!(result.unwrap().unwrap(), Err(NetError::Cancelled));
 }
 
 #[tokio::test(start_paused = true)]

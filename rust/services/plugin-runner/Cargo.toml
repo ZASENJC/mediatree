@@ -7,58 +7,41 @@ license.workspace = true
 publish.workspace = true
 description = "MediaTree Wasm plugin host: one process per scraper component (ADR-005 / ADR-008)"
 
-# Task card E6. Hosts a `mediatree:scraper@1` Wasm Component and enforces every
-# rule in docs/rust-refactor/03-contracts.md section 8:
-#   * StoreLimits (64 MiB), fuel + epoch (30 s per call), 4 concurrent calls
-#   * `http-fetch` allowlist from `permissions.net`, host-side redirects with a
-#     re-check on every hop, 8 MiB response cap, `net.min_interval_ms` spacing
-#   * `cache-get` / `cache-put` with B4's settled semantics (bypass skips the
-#     read only; empty payloads DELETE; TTL clamped by `cache.max_ttl_secs`)
-#   * `config-get` limited to the manifest's `config_keys`
-#
-# Why `reqwest` directly and not `mt-net` (06 red line 5): `crates/mt-net` is
-# still C7's placeholder (`CRATE_IS_PLACEHOLDER`), exactly like the other lanes
-# that landed before their platform crates. The host reaches the network through
-# the `Transport` trait, so pointing it at `mt-net` later is a one-file change;
-# the policy `mt-net` has to obey (allowlist, per-hop redirect check, body cap,
-# interval) already lives here and is what the tests drive. `blocking` is
-# deliberate: the Wasmtime call path is synchronous (see `runtime.rs`), so a
-# host import cannot await a future without re-entering a runtime.
+[features]
+# Off by default: the plugin's requests are answered from recordings (see mt-net).
+online = ["mt-net/online"]
 
 [dependencies]
-wasmtime.workspace = true
-# WASI preview 2. A component built for `wasm32-wasip2` imports `wasi:io/poll`,
-# `wasi:clocks/*` and friends even when its own WIT world never mentions WASI, so
-# the linker must satisfy them or instantiation fails. The WASI surface is what
-# gives a plugin `std` (allocation, panic messages, time) and nothing else: no
-# filesystem, no network, no environment (see `runtime.rs`).
-wasmtime-wasi.workspace = true
-reqwest.workspace = true
+axum.workspace = true
+clap.workspace = true
+contracts.workspace = true
+mt-fs.workspace = true
+mt-net.workspace = true
+sdk.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
-clap.workspace = true
-# Serves the supervised shape in `src/module.rs` (`/internal/*` + `/call`).
-axum.workspace = true
+wasmtime.workspace = true
+# A `wasm32-wasip2` component imports WASI for its own `std` even when its WIT world does
+# not mention it.
+wasmtime-wasi.workspace = true
 
-# The **supervised** shape (task card C4b): `mt-host` starts this binary and drives it
-# over `/call` on `MT_SOCKET`. `src/main.rs` keeps the stdin/stdout NDJSON contract
-# `E6`/`E8` already test, so both transports reach the same `PluginRunner`; see
-# `src/module.rs` for why that is a second binary rather than a rewrite.
-#
-# `axum` is the one dependency this binary adds, and it is ADR-004's HTTP stack: every
-# other service in the workspace (`host`, `gateway`, `storaged`) serves with it, and
-# `03 §3.3` requires the same `/internal/*` shape here. Hand-writing a second HTTP/1.1
-# parser for five routes would be the kind of duplicate that `mt-ipc`'s own docs warn
-# about.
+# Reads requests on stdin; for conformance runs and plugin development.
+[[bin]]
+name = "plugin-runner"
+path = "src/main.rs"
+
+# Serves the same requests on `MT_SOCKET`; this is what the host starts.
 [[bin]]
 name = "mt-plugin-runner"
 path = "src/module.rs"
 
 [dev-dependencies]
+sdk = { workspace = true, features = ["testkit"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }
 
 [lints]
 workspace = true
