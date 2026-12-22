@@ -11,7 +11,7 @@ use crate::related::{guess_language, match_score, RelatedName};
 const AUDIO_EXTS: [&str; 7] = [".mka", ".aac", ".flac", ".opus", ".ac3", ".eac3", ".dts"];
 
 /// Wider than `mt_naming::VIDEO_EXTS`: these also count as "another video in the folder".
-const VIDEO_EXTS: [&str; 16] = [
+const PLAYABLE_EXTS: [&str; 16] = [
     ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".ts", ".m2ts", ".mts",
     ".rmvb", ".rm", ".mpg", ".mpeg", ".ogv",
 ];
@@ -80,18 +80,13 @@ impl FolderAudio {
         found.sort_by_cached_key(|(dir, name)| {
             (split_path(dir).1.to_lowercase(), name.to_lowercase())
         });
-        let videos = dirs.list(folder).map_or(0, |listing| {
-            listing
-                .files()
-                .filter(|name| VIDEO_EXTS.contains(&lower_suffix(name).as_str()))
-                .count()
-        });
+        let single_video = count_videos(dirs, folder) <= 1;
         Self {
             files: found
                 .into_iter()
                 .map(|(dir, name)| AudioFile::new(&dir, name, dir == folder))
                 .collect(),
-            single_video: videos <= 1,
+            single_video,
         }
     }
 
@@ -116,7 +111,7 @@ impl FolderAudio {
             .filter_map(|file| {
                 let score = match_score(&video, &file.related);
                 let lone_pair =
-                    self.single_video && file.beside_video && file.related.episode.is_none();
+                    self.single_video && file.beside_video && file.related.episode().is_none();
                 match score {
                     0 if lone_pair => Some((20, &file.track)),
                     0 => None,
@@ -146,9 +141,21 @@ impl AudioFile {
     }
 }
 
-/// The folder itself, then subtitle folders in it and beside it, each with a subfolder
-/// named after the video's folder.
-fn search_dirs(dirs: &mut DirCache<'_>, folder: &str) -> Vec<String> {
+/// How many videos a folder holds directly, counting more formats than the scan imports.
+#[must_use]
+pub fn count_videos(dirs: &mut DirCache<'_>, folder: &str) -> usize {
+    dirs.list(folder).map_or(0, |listing| {
+        listing
+            .files()
+            .filter(|name| PLAYABLE_EXTS.contains(&lower_suffix(name).as_str()))
+            .count()
+    })
+}
+
+/// Where sidecar subtitles and audio are looked for: the folder itself, then subtitle
+/// folders in it and beside it, each with a subfolder named after the video's folder.
+#[must_use]
+pub fn search_dirs(dirs: &mut DirCache<'_>, folder: &str) -> Vec<String> {
     let (parent, folder_name) = split_path(folder);
     let mut found = vec![folder.to_owned()];
     for base in [folder, parent] {
