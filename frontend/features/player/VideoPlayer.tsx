@@ -16,11 +16,12 @@ import { usePlaybackTitle } from './usePlaybackTitle'
 import { copyText, playbackFailure, rememberPageLock, trackFullscreenListeners, updateSetting } from './playerPage'
 import {
   buildAssFontConfig,
-  fetchOffsetSubtitleBlob,
   getAssPlugin,
   htmlLabel,
   isAssTrack,
   isTextTrack,
+  loadSubtitle,
+  offsetVttTimestamps,
   sortSubtitleTracks,
   subtitleLanguagePriority,
   trackLabel,
@@ -144,6 +145,8 @@ export default function VideoPlayer({
   const subtitleSwitchRequestRef = useRef(0)
   const assPluginAddPromiseRef = useRef<Promise<unknown> | null>(null)
   const subtitleBlobUrlRef = useRef<string | null>(null)
+  /** 画面上实际显示的字幕轨，-1 为没有。 */
+  const shownTrackRef = useRef(-1)
   const subtitleFetchRef = useRef<AbortController | null>(null)
   const progressQueuedRef = useRef(false)
   const osdTimerRef = useRef(0)
@@ -160,6 +163,7 @@ export default function VideoPlayer({
   const [tracks, setTracks] = useState<SubtitleTrack[]>([])
   const [activeTrack, setActiveTrack] = useState(-1)
   const [subtitleVisible, setSubtitleVisibleState] = useState(true)
+  const [subtitleFailure, setSubtitleFailure] = useState('')
   const [volume] = useState(() => loadJson('mediatree_vol', 1))
   const [useTranscode, setUseTranscodeState] = useState(false)
   const [transcodeMode, setTranscodeMode] = useState<'audio' | 'full'>('audio')
@@ -298,6 +302,7 @@ export default function VideoPlayer({
     try { art.emit('artplayer-plugin-ass:visible', false) } catch {}
     clearNativeSubtitle(art)
     currentAssModeRef.current = false
+    shownTrackRef.current = -1
     if (subtitleBlobUrlRef.current) {
       URL.revokeObjectURL(subtitleBlobUrlRef.current)
       subtitleBlobUrlRef.current = null
@@ -342,6 +347,7 @@ export default function VideoPlayer({
     setTracks([])
     setActiveTrack(-1)
     setSubtitleVisibleState(true)
+    setSubtitleFailure('')
     setAutoTranscodeAudio('')
     setUnsupportedAudio('')
     setTranscodePromptDismissed(false)
@@ -462,7 +468,7 @@ export default function VideoPlayer({
       .catch(err => {
         if (err?.name === 'AbortError') return
         console.error('VideoPlayer: track fetch error', err)
-        notice(errorText(err, '字幕列表加载失败'))
+        reportSubtitleFailure(errorText(err, '字幕列表加载失败'))
       })
     return () => {
       subtitleTrackRequestRef.current += 1
@@ -706,6 +712,25 @@ export default function VideoPlayer({
     manualSubtitleOffRef.current = false
     if (!artReadyRef.current) return label
 
+    subtitleFetchRef.current?.abort()
+    const request = new AbortController()
+    subtitleFetchRef.current = request
+    let source = ''
+    try {
+      source = await loadSubtitle(url, request.signal)
+    } catch (err) {
+      if (!isCurrentRequest()) return label
+      throw err
+    }
+    if (!isCurrentRequest()) {
+      URL.revokeObjectURL(source)
+      return label
+    }
+    // 取到之后才换掉原来的字幕，取不到时原来的照常显示。
+    if (subtitleBlobUrlRef.current) URL.revokeObjectURL(subtitleBlobUrlRef.current)
+    subtitleBlobUrlRef.current = source
+    shownTrackRef.current = -1
+
     if (isAssTrack(track)) {
       try {
         clearNativeSubtitle(art)
@@ -725,7 +750,7 @@ export default function VideoPlayer({
           plugin = getAssPlugin(art)
         }
         if (!plugin || !isCurrentRequest()) return label
-        await plugin.switch(url, {
+        await plugin.switch(source, {
           fonts: fontUrls,
           availableFonts,
           fallbackFont: assFallbackFont,
@@ -736,6 +761,8 @@ export default function VideoPlayer({
           return label
         }
         currentAssModeRef.current = true
+        shownTrackRef.current = track.index
+        setSubtitleFailure('')
         art.subtitle.show = false
         art.emit('subtitleOffset', useTranscodeRef.current ? transcodeStartRef.current : 0)
         plugin.setVisible(subtitleVisibleRef.current)
@@ -755,35 +782,12 @@ export default function VideoPlayer({
     art.emit('artplayer-plugin-ass:visible', false)
     clearNativeSubtitle(art)
 
-    let subtitleUrl = url
-    let subtitleType = 'vtt'
     const offset = useTranscodeRef.current ? transcodeStartRef.current : 0
-    if (offset > 0 && !isAssTrack(track)) {
-      try {
-        if (subtitleBlobUrlRef.current) {
-          URL.revokeObjectURL(subtitleBlobUrlRef.current)
-          subtitleBlobUrlRef.current = null
-        }
-        const request = new AbortController()
-        subtitleFetchRef.current = request
-        const blobUrl = await fetchOffsetSubtitleBlob(url, offset, request.signal)
-        if (isCurrentRequest()) {
-          subtitleUrl = blobUrl
-          subtitleBlobUrlRef.current = blobUrl
-        } else {
-          URL.revokeObjectURL(blobUrl)
-          return label
-        }
-      } catch (offsetErr) {
-        if (!isCurrentRequest()) return label
-        console.warn('VideoPlayer: subtitle offset fetch failed, using original timestamps', offsetErr)
-      }
-    }
-
-    await art.subtitle.switch(subtitleUrl, {
+    await art.subtitle.switch(source, {
       name: label,
-      type: subtitleType,
+      type: isAssTrack(track) ? 'ass' : 'vtt',
       encoding: 'utf-8',
+      onVttLoad: vtt => offsetVttTimestamps(vtt, offset),
       style: {
         color: '#fff',
         fontSize: isMobileRef.current ? '18px' : '26px',
@@ -794,10 +798,31 @@ export default function VideoPlayer({
       if (!superseded()) clearNativeSubtitle(art)
       return label
     }
+    shownTrackRef.current = track.index
+    setSubtitleFailure('')
     art.subtitle.show = subtitleVisibleRef.current
     if (import.meta.env.DEV) console.info('VideoPlayer: ArtPlayer subtitle switch complete', { movieId, index: track.index })
     return label
   }, [availableFonts, assFallbackFont, clearNativeSubtitle, fontUrls, movieId])
+
+  /** ArtPlayer 自带的提示只留 2 秒，调整尺寸时还会被清掉；只有全屏看不到横幅时才用它。 */
+  function reportSubtitleFailure(message: string) {
+    setSubtitleFailure(message)
+    const art = artRef.current
+    if (art?.fullscreen || art?.fullscreenWeb) notice(message)
+  }
+
+  /** 字幕没加载成：菜单改回画面上实际显示的那一条，返回它的名称。 */
+  function revertSubtitle(art: Artplayer, error: unknown) {
+    console.error('VideoPlayer: subtitle activation failed', error)
+    const shown = shownTrackRef.current
+    const track = tracksRef.current.find(track => track.index === shown)
+    activeTrackRef.current = shown
+    setActiveTrack(shown)
+    updateSetting(art, buildSubtitleSetting(tracksRef.current, shown))
+    reportSubtitleFailure(errorText(error, '字幕加载失败，文件可能已被移动或无法转换'))
+    return track ? trackLabel(track) : '关闭'
+  }
 
   const buildSubtitleSetting = useCallback((trackList: SubtitleTrack[], selectedIndex: number): Setting => {
     const textTracks = sortSubtitleTracks(trackList)
@@ -822,7 +847,7 @@ export default function VideoPlayer({
             if (target) {
               activeTrackRef.current = target.index
               setActiveTrack(target.index)
-              activateSubtitleTrack(this, target).catch(err => console.error('VideoPlayer: subtitle activation failed', err))
+              activateSubtitleTrack(this, target).catch(err => revertSubtitle(this, err))
             } else {
               setSubtitleVisible(true, this)
             }
@@ -875,7 +900,12 @@ export default function VideoPlayer({
         manualSubtitleOffRef.current = false
         subtitleVisibleRef.current = true
         setSubtitleVisibleState(true)
-        const label = await activateSubtitleTrack(this, selectedTrack)
+        let label: string
+        try {
+          label = await activateSubtitleTrack(this, selectedTrack)
+        } catch (err) {
+          return revertSubtitle(this, err)
+        }
         const switcher = innerMenu.find(item => item.name === 'setting_subtitle_display')
         if (switcher) {
           switcher.switch = true
@@ -908,7 +938,7 @@ export default function VideoPlayer({
       updateSetting(art, buildSubtitleSetting(trackList, track.index))
       const menu = art.setting.find('setting_subtitle')
       if (menu) menu.tooltip = subtitleVisibleRef.current ? label : '隐藏'
-    }).catch(err => console.error('VideoPlayer: subtitle activation failed', err))
+    }).catch(err => revertSubtitle(art, err))
   }, [activateSubtitleTrack, buildSubtitleSetting, clearRenderedSubtitles])
 
   useEffect(() => {
@@ -1377,8 +1407,17 @@ export default function VideoPlayer({
           </div>
         )}
 
+        <div className="absolute left-3 right-3 top-3 z-30 flex flex-col gap-2 empty:hidden">
+        {subtitleFailure && !videoError && (
+          <div className="player-warning flex items-center justify-between gap-2 rounded-2xl px-3 py-2">
+            <p role="alert" className="player-warning-title min-w-0 text-xs font-medium">{subtitleFailure}</p>
+            <button onClick={() => setSubtitleFailure('')} className="player-warning-action shrink-0 rounded-full px-2.5 py-1 text-xs transition-all" aria-label="关闭字幕提示">
+              ×
+            </button>
+          </div>
+        )}
         {unsupportedAudio && !useTranscode && !videoError && !transcodePromptDismissed && (
-          <div className="player-warning absolute left-3 right-3 top-3 z-30 rounded-2xl px-3 py-2">
+          <div className="player-warning rounded-2xl px-3 py-2">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="player-warning-title text-xs font-medium">当前音频编码 {unsupportedAudio.toUpperCase()} 可能无声</p>
@@ -1395,6 +1434,7 @@ export default function VideoPlayer({
             </div>
           </div>
         )}
+        </div>
 
         {videoError && (
           <div className="player-error-overlay absolute inset-0 z-30 flex items-center justify-center p-4">

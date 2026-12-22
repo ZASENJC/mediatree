@@ -21,10 +21,32 @@ use crate::outage::PAUSE;
 use crate::plugin::Plugins;
 use crate::scrapers::{Library, Scrapers, NONE};
 use crate::write::library_scope;
+use crate::{manual, manual_folder, search};
 
 /// 等进行中的刮削停下来的时间。
 const STOP_WAIT: Duration = Duration::from_secs(20);
 const CLEAR_WAIT: Duration = Duration::from_secs(60);
+
+/// 还没有实现的接口。
+const UNFINISHED: [&str; 17] = [
+    "metadata.folder_backdrops",
+    "metadata.tmdb_images",
+    "metadata.tmdb_videos",
+    "metadata.person_detail",
+    "metadata.person_credits",
+    "metadata.person_images",
+    "metadata.tmdb_reviews",
+    "metadata.tmdb_keywords",
+    "metadata.release_dates",
+    "metadata.season_images",
+    "metadata.episode_images",
+    "metadata.scrapers",
+    "metadata.scraper_plugins.list",
+    "metadata.scraper_plugins.install",
+    "metadata.scraper_plugins.enable",
+    "metadata.scraper_plugins.disable",
+    "metadata.scraper_plugins.delete",
+];
 
 pub struct Metadata {
     pub(crate) platform: Platform,
@@ -211,11 +233,24 @@ impl Module for Metadata {
 
     fn routes(self: Arc<Self>) -> ModuleRoutes {
         let mut routes = Routes::new(&self.manifest, Arc::clone(&self))
-            .add("metadata.library_clear", library_clear);
-        for route in &self.manifest.routes {
-            if route.id != "metadata.library_clear" {
-                routes = routes.add(&route.id, unfinished);
-            }
+            .add("metadata.library_clear", library_clear)
+            .add("metadata.movie_rescrape", manual::movie_rescrape)
+            .add("metadata.movie_manual_scrape", manual::movie_manual_scrape)
+            .add("metadata.rescrape_folder", manual_folder::rescrape_folder)
+            .add(
+                "metadata.rescrape_folder_manual",
+                manual_folder::rescrape_folder_manual,
+            )
+            .add(
+                "metadata.apply_folder_scrape",
+                manual_folder::apply_folder_scrape,
+            )
+            .add("metadata.search_scrape", search::search_scrape)
+            .add("metadata.search_backdrops", search::search_backdrops)
+            .add("metadata.alternative_covers", search::alternative_covers)
+            .add("metadata.javdb_fetch", search::javdb_fetch);
+        for id in UNFINISHED {
+            routes = routes.add(id, unfinished);
         }
         routes.finish()
     }

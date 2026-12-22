@@ -7,7 +7,33 @@ license.workspace = true
 publish.workspace = true
 description = "Covers, stills, thumbnails and backdrops"
 
+[[bin]]
+name = "mod-artwork"
+path = "src/main.rs"
+
 [dependencies]
+axum = { workspace = true, features = ["multipart"] }
+contracts.workspace = true
+image.workspace = true
+jpeg-encoder.workspace = true
+md-5.workspace = true
+mt-fs.workspace = true
+mt-localmeta.workspace = true
+mt-net.workspace = true
+mt-proc.workspace = true
+mt-store.workspace = true
+sdk.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+storage-api.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+sdk = { workspace = true, features = ["testkit"] }
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 
 [lints]
 workspace = true

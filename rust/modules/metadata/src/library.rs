@@ -30,7 +30,7 @@ use crate::plugin::{display_name, plugin_of, PluginError, Reason, TMDB};
 use crate::resolve::{parent_of, Attempt, Found, Options, Subject};
 use crate::scrapers::{Scrapers, NONE};
 use crate::targets::{folders, Folder};
-use crate::write::FolderWrite;
+use crate::write::{seen, FolderWrite, Identity};
 
 pub const KIND: &str = "scrape";
 /// 一次提交的目录数。中断时最多重做这么多。
@@ -399,7 +399,8 @@ impl Metadata {
                 _ => Outcome::Broken,
             };
         };
-        self.prepare(job, row, folder, subject, found).await
+        let seen = seen(&rows);
+        self.prepare(job, row, folder, subject, found, seen).await
     }
 
     /// 补上分集资料，得到要写的内容。
@@ -410,6 +411,7 @@ impl Metadata {
         folder: &str,
         subject: Subject,
         found: Found,
+        seen: Vec<(i64, Identity)>,
     ) -> Outcome {
         let library = &job.request.media_root;
         let source = job.source();
@@ -417,6 +419,7 @@ impl Metadata {
             folder: folder.to_owned(),
             javdb_cache: found.scraped.javdb_cache(&subject.code),
             review: found.review,
+            seen,
             ..FolderWrite::default()
         };
         let mut merge = None;
@@ -492,7 +495,7 @@ impl Metadata {
                 }
             }
         }
-        self.write_planned(job, checkpoint, &writes).await?;
+        self.write_planned(job, checkpoint, writes).await?;
         checkpoint.broken.extend(broken);
         job.board.update(|state| {
             state.counts.failed += failed;
@@ -524,7 +527,7 @@ impl Metadata {
                 match self.merged_episodes(job, &write, season).await? {
                     Ok(episodes) => {
                         write.episodes = episodes;
-                        self.write_planned(job, checkpoint, &[write]).await?;
+                        self.write_planned(job, checkpoint, vec![write]).await?;
                     }
                     Err(error) => {
                         tracing::warn!(folder, %error, "没有取到分集资料，这个目录留给下一次");
@@ -562,15 +565,19 @@ impl Metadata {
         &self,
         job: &Job<'_>,
         checkpoint: &mut Checkpoint,
-        writes: &[FolderWrite],
+        writes: Vec<FolderWrite>,
     ) -> Result<(), String> {
+        let found = writes.len();
+        let writes = self.untouched(writes).await.map_err(internal)?;
+        let touched = (found - writes.len()) as u64;
+        job.board.update(|state| state.counts.skipped += touched);
         if writes.is_empty() {
             return Ok(());
         }
         checkpoint.writing = writes.iter().map(Planned::new).collect();
         job.board.task.checkpoint(job.saved(checkpoint)).await;
         let library = &job.request.media_root;
-        let results = self.write_with_retries(library, writes).await?;
+        let results = self.write_with_retries(library, &writes).await?;
         let planned = std::mem::take(&mut checkpoint.writing);
         job.board.update(|state| {
             for (planned, result) in planned.into_iter().zip(results) {

@@ -1,9 +1,10 @@
 //! The per-module read queries over a small two-library database.
 
-use mt_store::queries::artwork::artwork_source;
+use mt_store::queries::artwork::{artwork_references, artwork_source, is_registered_image};
 use mt_store::queries::metadata::{
     episode_files, folder_movie_count, folder_representative, folders_below, matched_season,
-    scrape_targets, scraper_plugin, scraper_plugins, stored_movie, FolderReach, MatchedSeason,
+    movie_artwork, scrape_targets, scraper_plugin, scraper_plugins, stored_movie, FolderReach,
+    MatchedSeason,
 };
 use mt_store::queries::playback::playback_source;
 use mt_store::queries::scan::known_files;
@@ -26,6 +27,13 @@ INSERT INTO movies (id, path, code, title, folder_levels, media_root, content_ro
   (6, '/a/root.mkv', 'r', '', '', '/a', 'main', NULL, NULL, '[{"path":"/a/root.mka"}]',
    '["https://x/1.jpg","https://x/2.jpg"]'),
   (7, '/b/Show/S1/a1.mkv', 'a1', 'A', 'Show/S1', '/b', 'main', 1, 1, NULL, NULL);
+UPDATE movies SET cover_local='0123456789abcdef', cover_remote='https://x/c.jpg' WHERE id=1;
+UPDATE movies SET cover_local='/a/Show/S1/sp/poster.jpg', fanart_local='/a/Show/S1/sp/fanart.jpg',
+                  episode_still='', episode_still_local='/a/Show/S1/sp/e.jpg' WHERE id=4;
+UPDATE movies SET tmdb_id=5, tmdb_type='tv' WHERE id IN (2, 4);
+INSERT INTO javdb_cache (code, data) VALUES
+  ('x1', '{"cover_remote":"https://x/cached.jpg"}'), ('a1', '{"cover_remote":"https://x/cached.jpg"}'),
+  ('a2', '{"title":"B"}'), ('e', '{"cover_remote":"https://x/special.jpg"}');
 INSERT INTO library_settings (media_root, scraper, enabled) VALUES ('/a','auto',1), ('/b','none',0);
 INSERT INTO scraper_plugins (name, version, label, entrypoint, class_name, installed_path,
                              enabled, builtin, deleted) VALUES
@@ -96,6 +104,35 @@ fn a_scrape_sees_every_movie_of_a_library_page_by_page() {
         let row = &page(0, 1)[0];
         assert_eq!(row.fields().len(), 20);
         assert!(row.get("scraper_source").is_some());
+    });
+}
+
+#[test]
+fn the_current_cover_may_come_from_the_javdatabase_cache() {
+    with_store(|conn| {
+        let artwork = |id| {
+            let row = movie_artwork(conn, id).unwrap()?;
+            assert_eq!(row.fields().len(), 3);
+            let text = |name| row.text(name).map(str::to_owned);
+            Some((
+                row.integer("tmdb_id"),
+                text("tmdb_type"),
+                text("cover_remote"),
+            ))
+        };
+        let url = |name: &str| Some(format!("https://x/{name}.jpg"));
+        assert_eq!(
+            artwork(1),
+            Some((None, None, url("c"))),
+            "the row's own cover"
+        );
+        assert_eq!(
+            artwork(2),
+            Some((Some(5), Some("tv".to_owned()), url("cached")))
+        );
+        assert_eq!(artwork(3), Some((None, None, None)), "neither has one");
+        assert_eq!(artwork(4), Some((None, None, url("special"))), "a special");
+        assert_eq!(artwork(99), None);
     });
 }
 
@@ -216,4 +253,46 @@ fn a_folder_that_differs_only_in_case_is_another_folder() {
     // Files without a folder are one season when they share a directory.
     let recent = get_recent_watched(&conn, "/n", 10, 0).unwrap();
     assert_eq!(ids(&recent.movies), [8]);
+}
+
+#[test]
+fn artwork_references_cover_every_movie_and_drop_empty_text() {
+    with_store(|conn| {
+        let mut seen = Vec::new();
+        artwork_references(conn, |movie| {
+            let texts = [
+                Some(movie.path),
+                movie.cover_local,
+                movie.cover_remote,
+                movie.fanart_local,
+                movie.episode_still,
+                movie.episode_still_local,
+            ];
+            seen.push(texts.map(|text| text.unwrap_or("-").to_owned()).join(" "));
+        })
+        .unwrap();
+        assert_eq!(seen.len(), 7);
+        for expected in [
+            "/a/Show/S2/x1.mkv 0123456789abcdef https://x/c.jpg - - -",
+            "/a/Show/S1/sp/e.mkv /a/Show/S1/sp/poster.jpg - /a/Show/S1/sp/fanart.jpg - \
+             /a/Show/S1/sp/e.jpg",
+        ] {
+            assert!(seen.iter().any(|movie| movie == expected), "{seen:#?}");
+        }
+    });
+}
+
+#[test]
+fn only_an_absolute_path_recorded_in_the_same_library_is_registered() {
+    with_store(|conn| {
+        let registered = |root: &str, path: &str| is_registered_image(conn, root, path).unwrap();
+        for name in ["poster.jpg", "fanart.jpg", "e.jpg"] {
+            assert!(registered("/a", &format!("/a/Show/S1/sp/{name}")), "{name}");
+        }
+        assert!(!registered("/b", "/a/Show/S1/sp/poster.jpg"));
+        assert!(!registered("/a", "/a/Show/S1/sp/other.jpg"));
+        assert!(!registered("/a", "/a/Show/S1/sp/../sp/poster.jpg"));
+        assert!(!registered("/a", "0123456789abcdef"));
+        assert!(!registered("/a", ""));
+    });
 }

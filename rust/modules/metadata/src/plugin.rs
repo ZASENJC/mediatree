@@ -188,7 +188,6 @@ impl Plugins {
         }
     }
 
-    #[allow(dead_code)] // 手动搜索用
     pub async fn search(
         &self,
         context: Context<'_>,
