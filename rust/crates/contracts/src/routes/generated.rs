@@ -60,7 +60,7 @@ pub const ROUTES: &[Route] = &[
         }],
         body_fields: &[],
         frontend_callers: &["scan"],
-        diffs: &[],
+        diffs: &["DIFF-090"],
     },
     Route {
         id: "scan.status",
@@ -177,7 +177,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["librarySettings"],
-        diffs: &["DIFF-064"],
+        diffs: &["DIFF-029", "DIFF-064"],
     },
     Route {
         id: "catalog.library_settings.save",
@@ -221,7 +221,7 @@ pub const ROUTES: &[Route] = &[
         }],
         body_fields: &[],
         frontend_callers: &["folders"],
-        diffs: &["DIFF-021"],
+        diffs: &["DIFF-021", "DIFF-023"],
     },
     Route {
         id: "catalog.search",
@@ -273,7 +273,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["search"],
-        diffs: &["DIFF-061"],
+        diffs: &["DIFF-023", "DIFF-026", "DIFF-029", "DIFF-061"],
     },
     Route {
         id: "catalog.movies",
@@ -360,7 +360,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["movies"],
-        diffs: &["DIFF-061"],
+        diffs: &["DIFF-023", "DIFF-024", "DIFF-025", "DIFF-029", "DIFF-061"],
     },
     Route {
         id: "catalog.favorites",
@@ -405,7 +405,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["favorites"],
-        diffs: &["DIFF-061"],
+        diffs: &["DIFF-023", "DIFF-024", "DIFF-029", "DIFF-061"],
     },
     Route {
         id: "catalog.detail",
@@ -421,7 +421,9 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["detail"],
-        diffs: &["DIFF-061", "DIFF-077"],
+        diffs: &[
+            "DIFF-018", "DIFF-023", "DIFF-027", "DIFF-029", "DIFF-060", "DIFF-061", "DIFF-077",
+        ],
     },
     Route {
         id: "user_state.progress.get",
@@ -437,7 +439,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["getProgress"],
-        diffs: &[],
+        diffs: &["DIFF-018"],
     },
     Route {
         id: "user_state.progress.save",
@@ -453,7 +455,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["position", "duration", "stopped", "snapshot"],
         frontend_callers: &["saveProgress"],
-        diffs: &["DIFF-052"],
+        diffs: &["DIFF-022", "DIFF-052"],
     },
     Route {
         id: "host.config.get",
@@ -532,7 +534,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["getRecentWatched"],
-        diffs: &[],
+        diffs: &["DIFF-023", "DIFF-024", "DIFF-028", "DIFF-029"],
     },
     Route {
         id: "gateway.change_password",
@@ -745,7 +747,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["folder", "media_root", "watched"],
         frontend_callers: &["setFolderWatched"],
-        diffs: &[],
+        diffs: &["DIFF-018"],
     },
     Route {
         id: "catalog.folder_specials.get",
@@ -783,7 +785,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["folderSpecials"],
-        diffs: &[],
+        diffs: &["DIFF-023", "DIFF-029"],
     },
     Route {
         id: "catalog.folder_specials.save",
@@ -1038,7 +1040,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["removeTag"],
-        diffs: &[],
+        diffs: &["DIFF-018"],
     },
     Route {
         id: "catalog.movie_delete",
@@ -1487,7 +1489,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["path"],
         frontend_callers: &[],
-        diffs: &["DIFF-007", "DIFF-066"],
+        diffs: &["DIFF-007", "DIFF-066", "DIFF-092"],
     },
     Route {
         id: "backup.restore_upload",
@@ -1503,7 +1505,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["file"],
         frontend_callers: &[],
-        diffs: &["DIFF-007", "DIFF-066"],
+        diffs: &["DIFF-007", "DIFF-066", "DIFF-092"],
     },
     Route {
         id: "playback.stream",
