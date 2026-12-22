@@ -1775,6 +1775,20 @@ diff_rules:
     verify: "javdatabase 具名测试。"
     reason: "Python 抛异常，整个文件夹刮削失败。"
 
+  - id: R-116
+    diff: DIFF-116
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: parse_anime_filename}
+    compare:
+      mode: conditional
+      when: {has_release_tags: true, has_dash_episode_number: true}
+      then: {mode: right-authoritative, require: {result: "识别集号，片名不含集号、校验码和标签"}}
+      else: {mode: identical}
+    verify: "mt-naming 逐条测试与 5 万对文件名对照。"
+    reason: "Python 认不出最常见的动画发布组写法。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
