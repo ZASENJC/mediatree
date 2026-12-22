@@ -2,16 +2,20 @@
 
 mod body;
 mod failure;
+mod file;
 mod json;
 mod params;
+mod range;
 mod scalar;
 
 pub use body::JsonObject;
 pub use failure::Failure;
+pub use file::{guess_type, OpenFile};
 pub use json::{
     json, json_string, status_json, stream, to_json, value, value_string, JSON_CONTENT_TYPE,
 };
 pub use params::{path_int, percent_encode, Params};
+pub use range::ByteRange;
 pub use scalar::{bool_error, int_error, parse_bool, parse_int, Integer};
 
 /// 在阻塞线程池里执行同步工作（数据库查询、文件遍历），不占用处理请求的线程。
