@@ -1,69 +1,24 @@
-//! FastAPI/pydantic-compatible parsing of `query` and `path` parameters.
-//!
-//! # Why this is not `str::parse`
-//!
-//! The A6 corpus (`fixtures/http-corpus/`) recorded the frozen Python backend, so
-//! a coercion the Rust side refuses but pydantic accepts is a **415→422 change in
-//! the opposite direction**: the corpus would catch it as a body difference. The
-//! rules below were derived by probing `pydantic 2.13.4` / `fastapi 0.136.1`
-//! directly (`TypeAdapter(int)` and `TypeAdapter(bool)`), one input class at a
-//! time, and the cases that matter are pinned in this module's tests.
-//!
-//! ## `int`
-//!
-//! Accepted, in this order:
-//!
-//! 1. leading/trailing **Python** whitespace (that is `str.strip()`: `\t \n \v \f
-//!    \r`, `\x20`, `\x85`, `\xa0`, `\u1680`, `\u2000..\u200a`, `\u2028`,
-//!    `\u2029`, `\u202f`, `\u205f`, `\u3000` — **not** `\x1c..\x1f`, which
-//!    `str.isspace()` says are whitespace but `str.strip()` leaves alone);
-//! 2. `+` or `-`, once;
-//! 3. a run of ASCII digits, where a single `_` may appear **between** two digits
-//!    (`1_0` → 10, `_10` / `1__0` / `10_` rejected);
-//! 4. optionally `.` followed by a run of `0` digits only (`5.0`, `5.00`, `10.000`
-//!    accepted; `5.5`, `5.10`, `5.0e0`, `1.` rejected).
-//!
-//! Arbitrary precision is accepted (`9999999999999999999999999` is a valid
-//! `int`), so the result cannot be an `i64`. The caller decides what an
-//! out-of-range integer means; what matters here is that the *syntax* check
-//! matches, because that is what decides 200-vs-422.
-//!
-//! ## `bool`
-//!
-//! A case-insensitive exact match against `true/t/yes/y/on/1` and
-//! `false/f/no/n/off/0`. No whitespace, no abbreviations (`tr`), no `01`.
-//!
-//! # What the caller still has to do
-//!
-//! A missing parameter is *not* an error: FastAPI substitutes the default. An
-//! **empty** value (`?limit=`) *is* an error, because the parameter is present
-//! with the empty string. [`parse_int`] and [`parse_bool`] are given the raw
-//! string either way, so their `""` branch is the "present but empty" branch and
-//! it fails, which is what the corpus records.
-//!
-//! A repeated parameter takes the **last** value (Starlette's `QueryParams.get`);
-//! [`crate::query::QueryParams::get`] implements that.
+//! pydantic 对 query / path 里整数与布尔值的宽松解析，规则由 pydantic 2.13.4 实测得出。
 
 use contracts::error::ValidationError;
 use serde_json::Value as JsonValue;
 
 /// Pydantic's error kind for a failed `int` coercion.
-pub const INT_PARSING: &str = "int_parsing";
+const INT_PARSING: &str = "int_parsing";
 /// Pydantic's message for a failed `int` coercion.
-pub const INT_PARSING_MESSAGE: &str =
+const INT_PARSING_MESSAGE: &str =
     "Input should be a valid integer, unable to parse string as an integer";
 /// Pydantic's error kind for a failed `bool` coercion.
-pub const BOOL_PARSING: &str = "bool_parsing";
+const BOOL_PARSING: &str = "bool_parsing";
 /// Pydantic's message for a failed `bool` coercion.
-pub const BOOL_PARSING_MESSAGE: &str = "Input should be a valid boolean, unable to interpret input";
+const BOOL_PARSING_MESSAGE: &str = "Input should be a valid boolean, unable to interpret input";
 
 /// Whether `character` is stripped by Python's `str.strip()`.
 ///
 /// `str.isspace()` is **wider** than `str.strip()`: the four separators
 /// `U+001C..U+001F` report as space but are not stripped, which is exactly why
 /// this is a hand-written table instead of `char::is_whitespace`.
-#[must_use]
-pub fn is_python_strip_space(character: char) -> bool {
+fn is_python_strip_space(character: char) -> bool {
     matches!(
         character,
         '\u{9}'
@@ -103,8 +58,7 @@ impl Integer {
     /// `OverflowError: Python int too large to convert to SQLite INTEGER` and
     /// turns the request into a 500. Saturating is the closest behaviour that
     /// does not invent a new error shape; the corpus has no such case, and the
-    /// `Huge` variant keeps the original text so a future card can decide
-    /// deliberately. Recorded in `docs/rust-refactor/lanes/E/E1a.md`.
+    /// `Huge` variant keeps the original text.
     #[must_use]
     pub fn to_i64_saturating(&self) -> i64 {
         match self {

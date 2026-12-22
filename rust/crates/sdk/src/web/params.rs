@@ -1,70 +1,63 @@
-//! Query-parameter extraction in FastAPI's declaration order.
-//!
-//! # Why an accumulator
-//!
-//! FastAPI validates **every** query parameter and reports **all** failures in one
-//! 422, in the order the handler's signature declares them. Probing
-//! `fastapi 0.136.1` confirms the order is signature order, not the order the
-//! parameters appear in the URL:
-//!
-//! ```text
-//! GET /m?a=x&b=y&c=zz   →  detail: [a(int), b(int), c(bool)]   # signature: a, b, c
-//! GET /m?b=y            →  detail: [b(int)]
-//! GET /m?a=1&a=x&b=2    →  detail: [a(int)]                    # the *last* `a` is used
-//! ```
-//!
-//! So a handler cannot fail on the first bad parameter. [`Params`] collects the
-//! errors as each parameter is read and [`Params::finish`] raises the 422 once, at
-//! the end — mirroring how FastAPI builds the error list before answering.
-//!
-//! The declaration order therefore comes from **this module's** call order, which
-//! is why each handler's parameter block is written in the Python signature's
-//! order with a comment naming the source line.
+use std::convert::Infallible;
 
+use axum::extract::FromRequestParts;
+use axum::http::request::Parts;
 use contracts::error::ValidationError;
 
-use crate::failure::Failure;
-use crate::http::QueryParams;
-use crate::params::{bool_error, int_error, parse_bool, parse_int};
+use super::scalar::{bool_error, int_error, parse_bool, parse_int};
+use super::Failure;
 
-/// A query string plus the validation errors found so far.
+/// Query 参数，连同目前发现的校验错误。
+///
+/// FastAPI 一次报告全部出错的参数，顺序是处理函数签名里的声明顺序，所以要按 Python
+/// 签名的顺序读取，最后调用一次 [`Params::finish`]。
 #[derive(Debug, Clone)]
 pub struct Params {
-    values: QueryParams,
+    pairs: Vec<(String, String)>,
     errors: Vec<ValidationError>,
+}
+
+impl<S: Sync> FromRequestParts<S> for Params {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+        Ok(Self::new(parts.uri.query()))
+    }
 }
 
 impl Params {
     /// Wraps the request's raw query string (`None` when there is no `?`).
     #[must_use]
     pub fn new(raw: Option<&str>) -> Self {
+        let pairs = raw
+            .unwrap_or("")
+            .split('&')
+            .filter(|chunk| !chunk.is_empty())
+            .map(|chunk| {
+                let (key, value) = chunk.split_once('=').unwrap_or((chunk, ""));
+                (percent_decode(key), percent_decode(value))
+            })
+            .collect();
         Self {
-            values: QueryParams::parse(raw.unwrap_or("")),
+            pairs,
             errors: Vec::new(),
         }
     }
 
-    /// Builds a `Params` from already-parsed pairs, for tests.
+    /// 解码后的原始值；重复的参数取最后一个。
     #[must_use]
-    pub fn from_pairs(pairs: impl IntoIterator<Item = (String, String)>) -> Self {
-        let pairs: Vec<(String, String)> = pairs.into_iter().collect();
-        let mut raw = String::new();
-        for (index, (key, value)) in pairs.into_iter().enumerate() {
-            if index > 0 {
-                raw.push('&');
-            }
-            // The keys and values in a unit test never contain `&` or `=`.
-            raw.push_str(&key);
-            raw.push('=');
-            raw.push_str(&value);
-        }
-        Self::new(Some(&raw))
+    pub fn raw(&self, key: &str) -> Option<&str> {
+        self.pairs
+            .iter()
+            .rev()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.as_str())
     }
 
     /// `str` parameter with FastAPI's default for an absent value.
     #[must_use]
     pub fn string(&self, key: &str, default: &str) -> String {
-        self.values.string(key, default)
+        self.raw(key).unwrap_or(default).to_owned()
     }
 
     /// `int` parameter. Records `int_parsing` and returns `default` on failure.
@@ -72,30 +65,28 @@ impl Params {
     /// Returning the default matters: a later parameter can still add *its* error,
     /// which is what FastAPI's full error list requires.
     pub fn int(&mut self, key: &str, default: i64) -> i64 {
-        match self.values.get(key) {
-            None => default,
+        let error = match self.raw(key) {
+            None => return default,
             Some(raw) => match parse_int(raw) {
-                Some(value) => value.to_i64_saturating(),
-                None => {
-                    self.errors.push(int_error(&["query", key], raw));
-                    default
-                }
+                Some(value) => return value.to_i64_saturating(),
+                None => int_error(&["query", key], raw),
             },
-        }
+        };
+        self.errors.push(error);
+        default
     }
 
     /// `bool` parameter. Records `bool_parsing` on failure.
     pub fn bool(&mut self, key: &str, default: bool) -> bool {
-        match self.values.get(key) {
-            None => default,
+        let error = match self.raw(key) {
+            None => return default,
             Some(raw) => match parse_bool(raw) {
-                Some(value) => value,
-                None => {
-                    self.errors.push(bool_error(&["query", key], raw));
-                    default
-                }
+                Some(value) => return value,
+                None => bool_error(&["query", key], raw),
             },
-        }
+        };
+        self.errors.push(error);
+        default
     }
 
     /// Raises the accumulated 422, or hands back `body`.
@@ -110,12 +101,6 @@ impl Params {
             Err(Failure::validation(self.errors))
         }
     }
-
-    /// The raw value, for a parameter a handler needs to echo in an error.
-    #[must_use]
-    pub fn raw(&self, key: &str) -> Option<&str> {
-        self.values.get(key)
-    }
 }
 
 /// Parses a `{movie_id}`-style path parameter the way FastAPI does.
@@ -129,6 +114,61 @@ pub fn path_int(name: &str, raw: &str) -> Result<i64, Failure> {
         .ok_or_else(|| Failure::validation(vec![int_error(&["path", name], raw)]))
 }
 
+/// 百分号编码，用于拼接 query 参数和路径段。
+#[must_use]
+pub fn percent_encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// 无效的 `%xx` 原样保留，与 Python `unquote_plus` 相同。
+fn percent_decode(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                out.push(b' ');
+                index += 1;
+            }
+            b'%' if index + 2 < bytes.len() => {
+                match (hex_value(bytes[index + 1]), hex_value(bytes[index + 2])) {
+                    (Some(high), Some(low)) => {
+                        out.push((high << 4) | low);
+                        index += 3;
+                    }
+                    _ => {
+                        out.push(b'%');
+                        index += 1;
+                    }
+                }
+            }
+            byte => {
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex_value(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +178,24 @@ mod tests {
             Err(Failure::Validation(errors)) => errors,
             other => panic!("expected a 422, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn values_are_percent_and_plus_decoded() {
+        let params = Params::new(Some(
+            "q=a+b&folder=Show%2FS01&x=%zz&y=%E8%8A%9D&empty=&bare",
+        ));
+        assert_eq!(params.raw("q"), Some("a b"));
+        assert_eq!(params.raw("folder"), Some("Show/S01"));
+        assert_eq!(params.raw("x"), Some("%zz"));
+        assert_eq!(params.raw("y"), Some("芝"));
+        assert_eq!(params.raw("empty"), Some(""));
+        assert_eq!(params.raw("bare"), Some(""));
+        assert_eq!(params.raw("absent"), None);
+        assert_eq!(
+            percent_encode("library:/媒 体/a&b"),
+            "library%3A%2F%E5%AA%92%20%E4%BD%93%2Fa%26b"
+        );
     }
 
     #[test]

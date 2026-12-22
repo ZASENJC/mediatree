@@ -40,6 +40,7 @@ use axum::Router;
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
+use crate::drain::DrainSnapshot;
 use crate::middleware::{self, GuardState};
 use crate::module::{ModulePhase, Readiness};
 
@@ -67,15 +68,20 @@ pub trait ModuleProbe: Send + Sync + std::fmt::Debug {
 pub struct ProbeFor<M: crate::Module> {
     module: Arc<M>,
     module_id: String,
+    live: crate::Tasks,
 }
 
 impl<M: crate::Module> ProbeFor<M> {
     /// Wraps a module. The id is captured here so `Debug` never has to touch the
     /// manifest.
     #[must_use]
-    pub fn new(module: Arc<M>) -> Self {
+    pub(crate) fn new(module: Arc<M>, live: crate::Tasks) -> Self {
         let module_id = module.manifest().id.clone();
-        Self { module, module_id }
+        Self {
+            module,
+            module_id,
+            live,
+        }
     }
 }
 
@@ -98,7 +104,9 @@ impl<M: crate::Module> ModuleProbe for ProbeFor<M> {
     }
 
     fn tasks(&self) -> Vec<crate::TaskSummary> {
-        self.module.tasks()
+        let mut tasks = self.live.live();
+        tasks.extend(self.module.tasks());
+        tasks
     }
 
     fn on_config_changed(&self, config: &crate::ConfigSnapshot) {
@@ -180,8 +188,10 @@ pub async fn drain(State(state): State<GuardState>) -> Response {
     let first = state.drain.begin_drain();
     state.handle.mark_draining();
     let tasks = state.probe.tasks();
-    state.drain.remember_tasks(tasks);
-    let snapshot = state.drain.snapshot();
+    let snapshot = DrainSnapshot {
+        inflight: state.drain.inflight(),
+        tasks,
+    };
     if first {
         info!(
             module = %state.module_id,
@@ -238,6 +248,7 @@ pub async fn state_report(State(state): State<GuardState>) -> Response {
 /// (`text/plain; version=0.0.4`), not `text/plain` alone: a scraper that gets the
 /// bare type falls back to an older parser and drops the `# HELP` lines.
 pub async fn metrics(State(state): State<GuardState>) -> Response {
+    state.metrics.set_inflight(state.drain.inflight());
     let body = state.metrics.render();
     let mut response = Response::new(axum::body::Body::from(body));
     response.headers_mut().insert(
@@ -276,6 +287,17 @@ pub fn router(state: GuardState) -> Router {
             middleware::internal_token,
         ));
     router.with_state::<()>(state)
+}
+
+/// SDK 自己提供的内部端点。
+const BUILT_IN: [&str; 5] = ["health", "ready", "drain", "state", "metrics"];
+
+/// 模块能否把 `path` 注册为内部接口（见 [`crate::ModuleRoutes::internal`]）。
+pub(crate) fn is_module_internal(path: &str) -> bool {
+    path.strip_prefix("/internal/").is_some_and(|rest| {
+        let first = rest.split('/').next().unwrap_or("");
+        !first.is_empty() && !BUILT_IN.contains(&first)
+    })
 }
 
 /// Whether `path` is inside the reserved namespace.

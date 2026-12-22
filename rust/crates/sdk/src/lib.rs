@@ -1,56 +1,7 @@
-//! `sdk` — the MediaTree module SDK (task card C3).
+//! MediaTree 模块 SDK。写模块的步骤见本目录的 `README.md`。
 //!
-//! One module implementation, two ways to run it (ADR "对原规划的优化" #5):
-//!
-//! | mode | entry point | transport |
-//! |---|---|---|
-//! | in-process | [`Sdk::mount`] → [`Mounted`] (`tower::Service`) | none: the host, a test or another module calls the router directly with `tower::ServiceExt::oneshot` |
-//! | standalone process | [`Sdk::serve_uds`] | HTTP/1.1 over a Unix domain socket at `$MT_SOCKET` (03 §3.1, 03 §3.2) |
-//!
-//! Both modes share the *same* router, so a behaviour verified in a unit test is
-//! the behaviour served to the gateway. Nothing in this crate branches on the
-//! transport.
-//!
-//! # What the SDK owns
-//!
-//! Everything that is not business logic:
-//!
-//! * **Route declaration and verification** ([`ModuleRoutes`], [`verify_routes`]):
-//!   03 §1 says a module may neither add a route nor promote one to `public`, so
-//!   mounting refuses a module whose registered routes differ from its
-//!   [`ModuleManifest`]. The auth level is *always* read from the manifest, never
-//!   from the module's own registration.
-//! * **Internal token** ([`InternalToken`], [`middleware`]): 03 §3.2 — every
-//!   request must carry `X-MT-Internal-Token`; a missing or wrong token is
-//!   answered with `401 {"detail": "Unauthorized"}` (03 §1.1).
-//! * **`X-MT-Auth` re-check** ([`headers::RouteTable`]): the gateway already
-//!   authenticated the caller, so this is the "double insurance" 03 §3.2 asks
-//!   for: a request whose asserted level does not satisfy the manifest's
-//!   declared level for that route is rejected.
-//! * **`/internal/*`** (03 §3.3): `health`, `ready`, `drain`, `state`, `metrics`.
-//! * **Lifecycle** ([`DrainRegistry`], [`ModuleHandle`]): the `ready → draining →
-//!   stopped` half of 04 §1/§2 that lives inside a module process.
-//! * **Logging** ([`logging`]): `MT_LOG_FORMAT=json` switches stdout to one JSON
-//!   object per line, which is what lets the host aggregate logs (03 §3.1).
-//! * **The module → host client** ([`InternalClient`], [`ConfigWatcher`]): 03 §3.4
-//!   internal APIs, of which this card implements config read + subscription.
-//!
-//! # What a module owns
-//!
-//! Business state. [`Module`] carries no mutable process global: a module is an
-//! ordinary object behind an `Arc`, its caches live in its own fields, and
-//! anything that must survive a restart goes through the host tasks API
-//! (06 red line 4, C6). This crate has no `static mut`, no `Lazy<Mutex<…>>` and
-//! no SQL (red lines 3 and 4); `cargo xtask check-globals` / `check-sql` scan it
-//! on every run.
-//!
-//! # Ownership
-//!
-//! `rust/crates/sdk/` belongs to lane C (07-workstreams.md §1); red lines 1–6 of
-//! 06-collaboration.md apply. Dependencies are exactly ADR-004's HTTP stack
-//! (`tokio` + `axum` + `tower` + `hyper`); no process spawning (red line 5), no
-//! SQLite (red line 3), no outbound network: a module only speaks to the host
-//! over its UDS socket.
+//! 同一个 [`Module`] 有两种运行方式：[`Sdk::mount`] 在进程内直接调用（测试用），
+//! [`run_module`] 作为独立进程监听 `$MT_SOCKET`。两者用同一个路由器。
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
@@ -60,37 +11,61 @@
 pub mod client;
 pub mod config;
 pub mod context;
-pub mod demo;
 pub mod drain;
 pub mod error;
 pub mod headers;
+pub mod ids;
 pub mod internal;
 pub mod logging;
 pub mod metrics;
 pub mod middleware;
 pub mod module;
+pub mod platform;
+mod pool;
 pub mod routes;
+mod run;
 pub mod runner;
+#[cfg(feature = "testkit")]
+pub mod testkit;
 pub mod token;
+pub mod web;
 
 pub use client::{ClientError, EventStream, InternalClient, LineReader};
-pub use config::{ConfigError, ConfigFilter, ConfigHandle, ConfigSnapshot, ConfigWatcher};
+pub use config::{Config, ConfigError, ConfigFilter, ConfigHandle, ConfigSnapshot, ConfigWatcher};
 pub use context::{ContextError, LogFormat, ModuleContext};
 pub use drain::{DrainRegistry, DrainSnapshot, DrainStatus};
 pub use error::{LogError, MountError, ServeError};
 pub use headers::{
-    RouteTable, AUTH_HEADER, GENERATION_HEADER, INTERNAL_TOKEN_HEADER, REQUEST_ID_HEADER,
+    RouteTable, AUTH_HEADER, GENERATION_HEADER, INTERNAL_TOKEN_HEADER, MODULE_HEADER,
+    REQUEST_ID_HEADER,
 };
 pub use internal::{ModuleProbe, ProbeFor, INTERNAL_PREFIX};
 pub use metrics::{MetricKind, MetricSample, Metrics};
 pub use module::{
     Module, ModuleHandle, ModulePhase, Readiness, SignalExit, StateSummary, TaskSummary,
 };
-pub use routes::{verify_routes, DeclaredRoute, ModuleRoutes};
+pub use platform::{
+    Capabilities, CapabilityError, Database, DatabaseError, Events, Lease, NewTask, Platform,
+    Started, StorageClient, StorageError, Task, TaskHandle, TaskQuery, TaskState, Tasks,
+};
+pub use routes::{verify_routes, DeclaredRoute, ModuleRoutes, Routes};
+pub use run::run_module;
 pub use runner::{Mounted, Sdk, ServeExit, ServeOptions};
 pub use token::{InternalToken, TokenError};
 
-/// The manifest document every module ships next to its binary (03 §2).
+pub use contracts::events::{EventEnvelope, EventType};
 pub use contracts::manifest::ModuleManifest;
-/// The auth levels `X-MT-Auth` can carry (03 §3.2).
 pub use contracts::routes::Auth;
+pub use storage_api::{BatchEntry, CmdResponse, CommandName, Scope};
+
+/// 取锁；持锁线程 panic 过也照常取，锁里只放可以整体替换的数据。
+pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(test)]
+fn example_manifest() -> ModuleManifest {
+    ModuleManifest::from_json(include_str!("../tests/support/demo.json")).expect("a valid manifest")
+}

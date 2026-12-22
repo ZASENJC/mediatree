@@ -323,7 +323,7 @@ impl Module for CatalogModule {
 /// The request body, read once and handed to the handler as bytes.
 ///
 /// A single extractor covers every POST/PUT route: the module parses it with
-/// `crate::body::parse_dict_body`, which reproduces FastAPI's `dict` validation
+/// `sdk::web::JsonObject::parse`, which reproduces FastAPI's `dict` validation
 /// (422 `missing` / `dict_type` / `json_invalid`) rather than axum's own `Json`
 /// rejection. Taking `Bytes` is what keeps that decision here instead of in a layer.
 type RawBody = Bytes;

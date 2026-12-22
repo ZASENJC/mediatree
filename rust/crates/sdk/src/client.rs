@@ -1,104 +1,79 @@
-//! The module-side client for the host's `/internal/*` API (03-contracts.md §3.4).
-//!
-//! Only one endpoint is needed by this card — `GET /internal/config` plus a
-//! subscription to `config.changed` — but the client is written as a general HTTP/1.1
-//! over UDS caller so C4/C6 can add `capabilities/resolve`, `tasks*` and
-//! `events/publish` without another transport.
-//!
-//! # Transport
-//!
-//! `hyper`'s HTTP/1.1 client over a `tokio::net::UnixStream`, one connection per
-//! request. No connection pool: a module makes a handful of internal calls per
-//! minute (config at start-up, a snapshot per `config.changed`), and a pool would
-//! add a mutable structure whose lifetime nobody owns. If a later card needs
-//! throughput, the pool belongs in `mt-ipc` (C7), not here.
-//!
-//! # Security notes a reviewer should check
-//!
-//! * **No URL comes from request data.** [`InternalClient`] is built from
-//!   `MT_HOST_SOCKET` and the paths are literals, so there is no SSRF surface.
-//! * **The token is always attached.** 03 §3.4: "调用时都要带 `X-MT-Internal-Token`".
-//!   [`InternalClient::get`] cannot be made to omit it.
-//! * **Bodies are bounded.** [`MAX_BODY_BYTES`] caps what a single response may
-//!   hand back, so a broken host cannot make a module allocate without limit
-//!   (06 §6 item 5: no unbounded structures).
-//! * **The token never appears in an error message.** [`ClientError`] carries the
-//!   path and the status, never the headers.
+//! 模块访问 host、storaged 和其他模块的 HTTP/1.1 over UDS 客户端。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
-use http_body_util::BodyExt as _;
+use axum::body::Body;
+use axum::extract::Request;
+use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::response::Response;
+use http_body_util::{BodyExt as _, Limited};
 use hyper::body::Bytes;
-use hyper_util::rt::TokioIo;
 use serde::de::DeserializeOwned;
+use serde::Serialize;
 
-use crate::headers::INTERNAL_TOKEN_HEADER;
+use crate::headers::{INTERNAL_TOKEN_HEADER, MODULE_HEADER};
+use crate::pool::{SendError, UdsPool};
 use crate::token::InternalToken;
 
-/// Largest body this client accepts from the host.
-///
-/// The config document is the biggest thing a module asks for, and `data/config.json`
-/// is a few hundred bytes; 1 MiB leaves room for `/internal/capabilities/resolve`
-/// and a task list without being a memory risk.
-pub const MAX_BODY_BYTES: usize = 1024 * 1024;
+/// 单个响应体的上限，与 storaged 的请求体上限一致。
+pub const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
 
-/// Default per-call timeout.
-///
-/// A module's start-up must not hang because the host is wedged; 04 §1's
-/// `health.ready_timeout_ms` (10 s default) is the overall budget, so one internal
-/// call gets 5 s.
+/// 默认的单次调用期限。
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Why an internal call failed.
+/// 内部调用失败的原因。任何变体都不含令牌。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClientError {
-    /// The socket could not be connected.
+    /// 连不上对端，请求没有发出。
     Connect {
-        /// Path that was dialled.
+        /// 目标 socket。
         socket: String,
-        /// The OS error, rendered.
+        /// 系统错误。
         reason: String,
     },
-    /// The host answered a non-2xx status.
+    /// 对端返回了非 2xx。
     Status {
-        /// Path that was called.
+        /// 请求路径。
         path: String,
-        /// The status code.
+        /// 状态码。
         status: u16,
-        /// Up to 256 bytes of the body, for the operator's log line.
+        /// 错误体里的 `code`（没有则为空串）。
+        code: String,
+        /// 错误体开头的一段。
         body: String,
     },
-    /// The response body exceeded [`MAX_BODY_BYTES`].
+    /// 响应体超过 [`MAX_BODY_BYTES`]。
     TooLarge {
-        /// Path that was called.
+        /// 请求路径。
         path: String,
     },
-    /// The response body was not the JSON shape the caller expected.
+    /// 响应不是预期的 JSON。
     Decode {
-        /// Path that was called.
+        /// 请求路径。
         path: String,
-        /// The serde error, rendered.
+        /// 解析错误。
         reason: String,
     },
-    /// The transport failed after the connection was established.
+    /// 请求已发出，但连接中断。对端可能已经执行。
     Transport {
-        /// Path that was called.
+        /// 请求路径。
         path: String,
-        /// The hyper error, rendered.
+        /// 底层错误。
         reason: String,
     },
-    /// The call did not finish within its timeout.
+    /// 超过期限。对端可能已经执行。
     Timeout {
-        /// Path that was called.
+        /// 请求路径。
         path: String,
     },
-    /// No `MT_HOST_SOCKET` was configured, so there is nobody to call.
+    /// 没有配置 `MT_HOST_SOCKET`。
     NoHostSocket,
 }
 
 impl ClientError {
-    /// The machine-readable code, for the caller's log line.
+    /// 稳定的错误分类。
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
@@ -111,322 +86,280 @@ impl ClientError {
             ClientError::NoHostSocket => "no_host_socket",
         }
     }
+
+    /// 对端错误体里的 `code`，例如 `task_finished`、`stale_generation`。
+    #[must_use]
+    pub fn remote_code(&self) -> Option<&str> {
+        match self {
+            ClientError::Status { code, .. } if !code.is_empty() => Some(code),
+            _ => None,
+        }
+    }
+
+    /// 对端认定本进程已被新代次取代，继续重试没有意义。
+    #[must_use]
+    pub fn is_stale_generation(&self) -> bool {
+        self.remote_code() == Some("stale_generation")
+    }
+
+    fn from_status(path: &str, status: StatusCode, body: &[u8]) -> Self {
+        let code = serde_json::from_slice::<serde_json::Value>(body)
+            .ok()
+            .and_then(|value| value.get("code")?.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        ClientError::Status {
+            path: path.to_owned(),
+            status: status.as_u16(),
+            code,
+            body: String::from_utf8_lossy(body).chars().take(256).collect(),
+        }
+    }
 }
 
 impl std::fmt::Display for ClientError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ClientError::Connect { socket, reason } => write!(
-                formatter,
-                "cannot connect to the host at `{socket}`: {reason} (03-contracts.md section 3.4)"
-            ),
-            ClientError::Status { path, status, body } => {
-                write!(formatter, "the host answered {status} for `{path}`: {body}")
+            ClientError::Connect { socket, reason } => {
+                write!(formatter, "cannot connect to `{socket}`: {reason}")
             }
+            ClientError::Status {
+                path, status, body, ..
+            } => write!(formatter, "`{path}` answered {status}: {body}"),
             ClientError::TooLarge { path } => write!(
                 formatter,
-                "the host's answer for `{path}` exceeded {MAX_BODY_BYTES} bytes"
+                "the answer for `{path}` exceeded {MAX_BODY_BYTES} bytes"
             ),
             ClientError::Decode { path, reason } => {
-                write!(
-                    formatter,
-                    "cannot decode the host's answer for `{path}`: {reason}"
-                )
+                write!(formatter, "cannot decode the answer for `{path}`: {reason}")
             }
             ClientError::Transport { path, reason } => {
                 write!(formatter, "the call to `{path}` failed: {reason}")
             }
-            ClientError::Timeout { path } => write!(
-                formatter,
-                "the call to `{path}` did not finish within {} seconds",
-                DEFAULT_TIMEOUT.as_secs()
-            ),
-            ClientError::NoHostSocket => formatter.write_str(
-                "MT_HOST_SOCKET is not set, so the module cannot call the host (03-contracts.md \
-                 section 3.1)",
-            ),
+            ClientError::Timeout { path } => {
+                write!(formatter, "the call to `{path}` timed out")
+            }
+            ClientError::NoHostSocket => {
+                formatter.write_str("MT_HOST_SOCKET is not set, so the module cannot call the host")
+            }
         }
     }
 }
 
 impl std::error::Error for ClientError {}
 
-/// An HTTP/1.1 over UDS caller for the host's internal API.
-///
-/// Cheap to clone (two `Arc`-free fields plus a `PathBuf`), and deliberately not
-/// stored in a global: the config watcher owns one.
+/// 到一个 UDS 端点的客户端。克隆后共用连接池。
 #[derive(Debug, Clone)]
 pub struct InternalClient {
-    socket: PathBuf,
+    pool: Arc<UdsPool>,
     token: InternalToken,
+    identity: Option<Arc<str>>,
     timeout: Duration,
 }
 
 impl InternalClient {
-    /// Builds a client for the host socket with the module's internal token.
+    /// 新建客户端。socket 不存在时，错误在第一次调用时报告。
     #[must_use]
-    pub fn new(socket: impl Into<PathBuf>, token: InternalToken) -> Self {
+    pub fn new(socket: impl AsRef<Path>, token: InternalToken) -> Self {
         Self {
-            socket: socket.into(),
+            pool: UdsPool::new(socket.as_ref().to_path_buf()),
             token,
+            identity: None,
             timeout: DEFAULT_TIMEOUT,
         }
     }
 
-    /// Builds a client from a context, or `None` when `MT_HOST_SOCKET` is unset.
-    ///
-    /// An unset host socket is not an error at construction time: a module may be
-    /// mounted in-process by a unit test with no host at all.
+    /// 到 host 的客户端；没有 `MT_HOST_SOCKET` 时为 `None`。
     #[must_use]
     pub fn from_context(context: &crate::ModuleContext) -> Option<Self> {
-        let socket = context.host_socket.clone()?;
-        let mut client = Self::new(socket, context.internal_token.clone());
-        if let Some(timeout) = context.internal_timeout {
-            client.timeout = timeout;
-        }
-        Some(client)
+        let socket = context.host_socket.as_ref()?;
+        Some(Self::for_module(socket, context))
     }
 
-    /// The socket this client dials.
+    /// 以本模块身份（`X-MT-Module` 加本代次令牌）访问 `socket`。
     #[must_use]
-    pub fn socket(&self) -> &Path {
-        &self.socket
+    pub(crate) fn for_module(socket: &Path, context: &crate::ModuleContext) -> Self {
+        let client =
+            Self::new(socket, context.internal_token.clone()).with_identity(context.identity());
+        match context.internal_timeout {
+            Some(timeout) => client.with_timeout(timeout),
+            None => client,
+        }
     }
 
-    /// Overrides the per-call timeout.
+    /// 出示的调用者身份 `P@g`。
+    #[must_use]
+    pub fn with_identity(mut self, identity: impl Into<Arc<str>>) -> Self {
+        self.identity = Some(identity.into());
+        self
+    }
+
+    /// 改单次调用的期限。
     #[must_use]
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
-    /// `GET path`, decoded from JSON.
-    ///
-    /// # Errors
-    ///
-    /// [`ClientError`] for every transport, status and decoding failure.
+    /// 目标 socket。
+    #[must_use]
+    pub fn socket(&self) -> &Path {
+        self.pool.socket()
+    }
+
+    /// `GET` 并解析 JSON。
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, ClientError> {
-        let body = self.get_raw(path).await?;
-        serde_json::from_slice(&body).map_err(|error| ClientError::Decode {
-            path: path.to_string(),
-            reason: error.to_string(),
-        })
+        self.json(Method::GET, path, None::<&()>).await
     }
 
-    /// `GET path`, returning the raw body.
-    ///
-    /// # Errors
-    ///
-    /// [`ClientError`] for every transport and status failure.
+    /// `GET`，返回原始响应体。
     pub async fn get_raw(&self, path: &str) -> Result<Vec<u8>, ClientError> {
-        Ok(self.request("GET", path, None).await?.to_vec())
+        Ok(self.bytes(Method::GET, path, Vec::new()).await?.to_vec())
     }
 
-    /// Opens `GET path` and returns the body as an [`EventStream`].
-    ///
-    /// This is the 03 §3.4 long connection (`/internal/events/subscribe`): it has
-    /// **no** total timeout, because a subscription is meant to stay open. The
-    /// connect and the handshake still fail fast, and the caller can drop the stream
-    /// to hang up.
-    ///
-    /// # Errors
-    ///
-    /// [`ClientError`] when the connection, the handshake or the status fails.
-    pub async fn stream(&self, path: &str) -> Result<EventStream, ClientError> {
-        assert!(path.starts_with('/'), "internal paths are absolute: {path}");
-        let stream = tokio::net::UnixStream::connect(&self.socket)
-            .await
-            .map_err(|error| ClientError::Connect {
-                socket: self.socket.display().to_string(),
-                reason: error.to_string(),
-            })?;
-        let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
-            .await
-            .map_err(|error| ClientError::Transport {
-                path: path.to_string(),
-                reason: error.to_string(),
-            })?;
-        // The connection future drives the body frames; it lives as long as the
-        // stream handle and is aborted when that is dropped.
-        let task = tokio::spawn(async move {
-            let _ = connection.await;
-        });
-        let request = hyper::Request::builder()
-            .method("GET")
-            .uri(path)
-            .header(INTERNAL_TOKEN_HEADER, self.token.expose())
-            .body(FullBody::from(Bytes::new()))
-            .map_err(|error| ClientError::Transport {
-                path: path.to_string(),
-                reason: error.to_string(),
-            })?;
-        let response =
-            sender
-                .send_request(request)
-                .await
-                .map_err(|error| ClientError::Transport {
-                    path: path.to_string(),
-                    reason: error.to_string(),
-                })?;
-        if !response.status().is_success() {
-            let status = response.status().as_u16();
-            task.abort();
-            return Err(ClientError::Status {
-                path: path.to_string(),
-                status,
-                body: String::new(),
-            });
-        }
-        Ok(EventStream {
-            body: response.into_body(),
-            task,
-        })
-    }
-
-    /// `POST path` with an optional JSON body, returning the raw response.
-    ///
-    /// # Errors
-    ///
-    /// [`ClientError`] for every transport and status failure.
+    /// `POST` 一个可选的 JSON 体，返回原始响应体。
     pub async fn post_json(
         &self,
         path: &str,
         body: Option<serde_json::Value>,
     ) -> Result<Bytes, ClientError> {
-        self.request("POST", path, body).await
+        let payload = body.map_or_else(Vec::new, |value| value.to_string().into_bytes());
+        self.bytes(Method::POST, path, payload).await
     }
 
-    /// The raw call, which both wrappers above use.
-    async fn request(
+    /// 发送可选的 JSON 体并解析 JSON 响应；非 2xx 是 [`ClientError::Status`]。
+    pub async fn json<T: DeserializeOwned>(
         &self,
-        method: &str,
+        method: Method,
         path: &str,
-        body: Option<serde_json::Value>,
-    ) -> Result<Bytes, ClientError> {
-        assert!(path.starts_with('/'), "internal paths are absolute: {path}");
-        let payload = match &body {
-            Some(value) => serde_json::to_vec(value).map_err(|error| ClientError::Decode {
-                path: path.to_string(),
-                reason: error.to_string(),
-            })?,
+        body: Option<&impl Serialize>,
+    ) -> Result<T, ClientError> {
+        let decode = |error: serde_json::Error| ClientError::Decode {
+            path: path.to_owned(),
+            reason: error.to_string(),
+        };
+        let payload = match body {
+            Some(body) => serde_json::to_vec(body).map_err(decode)?,
             None => Vec::new(),
         };
+        let answer = self.bytes(method, path, payload).await?;
+        serde_json::from_slice(&answer).map_err(decode)
+    }
 
-        let call = async {
-            let stream = tokio::net::UnixStream::connect(&self.socket)
-                .await
-                .map_err(|error| ClientError::Connect {
-                    socket: self.socket.display().to_string(),
-                    reason: error.to_string(),
-                })?;
-            let io = TokioIo::new(stream);
-            let (mut sender, connection) = hyper::client::conn::http1::handshake(io)
-                .await
-                .map_err(|error| ClientError::Transport {
-                    path: path.to_string(),
-                    reason: error.to_string(),
-                })?;
-            // The connection future drives the response body; it must keep running
-            // while the request is in flight, hence the spawn.
-            let connection = tokio::spawn(connection);
+    /// 发送任意请求并返回流式响应，不检查状态码。期限只管到响应头为止。
+    pub async fn send(&self, request: Request) -> Result<Response, ClientError> {
+        let path = request.uri().path().to_owned();
+        self.try_send(request).await.map_err(|error| match error {
+            Some(SendError::Connect { reason, .. }) => ClientError::Connect {
+                socket: self.socket().display().to_string(),
+                reason,
+            },
+            Some(SendError::Transport { reason }) => ClientError::Transport { path, reason },
+            None => ClientError::Timeout { path },
+        })
+    }
 
-            // A single request builder: the payload may be empty, and
-            // `Full<Bytes>` handles both cases without a second code path.
-            let request = hyper::Request::builder()
-                .method(method)
-                .uri(path)
-                .header(INTERNAL_TOKEN_HEADER, self.token.expose())
-                .header(hyper::header::CONTENT_TYPE, "application/json")
-                // `Host` is required by HTTP/1.1 proxies but meaningless on a UDS;
-                // the host's axum router does not read it, and sending a fabricated
-                // hostname would only invite a spoofing question during review.
-                .body(FullBody::from(Bytes::from(payload)))
-                .map_err(|error| ClientError::Transport {
-                    path: path.to_string(),
-                    reason: error.to_string(),
-                })?;
-
-            let response =
-                sender
-                    .send_request(request)
-                    .await
-                    .map_err(|error| ClientError::Transport {
-                        path: path.to_string(),
-                        reason: error.to_string(),
-                    })?;
-            let status = response.status();
-
-            let collected = http_body_util::Limited::new(response.into_body(), MAX_BODY_BYTES)
-                .collect()
-                .await;
-            // The connection task is done once the body has been read.
-            connection.abort();
-            let bytes = match collected {
-                Ok(collected) => collected.to_bytes(),
-                Err(_) => {
-                    return Err(ClientError::TooLarge {
-                        path: path.to_string(),
-                    })
-                }
-            };
-
-            if !status.is_success() {
-                let text = String::from_utf8_lossy(&bytes);
-                return Err(ClientError::Status {
-                    path: path.to_string(),
-                    status: status.as_u16(),
-                    body: text.chars().take(256).collect(),
-                });
+    /// 同 [`InternalClient::send`]，但连不上时交还请求；`None` 表示超时。
+    pub(crate) async fn try_send(
+        &self,
+        mut request: Request,
+    ) -> Result<Response, Option<SendError>> {
+        let headers = request.headers_mut();
+        let token = HeaderValue::from_str(self.token.expose()).expect("a hex token is a header");
+        headers.insert(INTERNAL_TOKEN_HEADER, token);
+        if let Some(identity) = &self.identity {
+            if let Ok(identity) = HeaderValue::from_str(identity) {
+                headers.insert(MODULE_HEADER, identity);
             }
-            Ok(bytes)
-        };
+        }
+        headers.insert(header::HOST, HeaderValue::from_static("mediatree"));
+        match tokio::time::timeout(self.timeout, self.pool.send(request)).await {
+            Ok(result) => result.map_err(Some),
+            Err(_) => Err(None),
+        }
+    }
 
-        match tokio::time::timeout(self.timeout, call).await {
-            Ok(result) => result,
+    /// 打开一个长连接的行分隔流。
+    pub async fn stream(&self, path: &str) -> Result<EventStream, ClientError> {
+        let response = self.send(build(Method::GET, path, Vec::new())?).await?;
+        let status = response.status();
+        if !status.is_success() {
+            let body = self.collect(path, response).await?;
+            return Err(ClientError::from_status(path, status, &body));
+        }
+        Ok(EventStream {
+            path: path.to_owned(),
+            body: response.into_body(),
+        })
+    }
+
+    async fn bytes(
+        &self,
+        method: Method,
+        path: &str,
+        payload: Vec<u8>,
+    ) -> Result<Bytes, ClientError> {
+        let response = self.send(build(method, path, payload)?).await?;
+        let status = response.status();
+        let body = self.collect(path, response).await?;
+        if status.is_success() {
+            Ok(body)
+        } else {
+            Err(ClientError::from_status(path, status, &body))
+        }
+    }
+
+    async fn collect(&self, path: &str, response: Response) -> Result<Bytes, ClientError> {
+        let body = Limited::new(response.into_body(), MAX_BODY_BYTES).collect();
+        match tokio::time::timeout(self.timeout, body).await {
+            Ok(Ok(collected)) => Ok(collected.to_bytes()),
+            Ok(Err(error)) if error.is::<http_body_util::LengthLimitError>() => {
+                Err(ClientError::TooLarge {
+                    path: path.to_owned(),
+                })
+            }
+            Ok(Err(error)) => Err(ClientError::Transport {
+                path: path.to_owned(),
+                reason: error.to_string(),
+            }),
             Err(_) => Err(ClientError::Timeout {
-                path: path.to_string(),
+                path: path.to_owned(),
             }),
         }
     }
 }
 
-/// A long-lived NDJSON stream from the host (`/internal/events/subscribe`, 03 §3.4).
-///
-/// Wraps hyper's body so a subscriber does not depend on hyper directly, and holds
-/// the connection task so dropping the stream hangs up.
-pub struct EventStream {
-    body: hyper::body::Incoming,
-    task: tokio::task::JoinHandle<()>,
+fn build(method: Method, path: &str, payload: Vec<u8>) -> Result<Request, ClientError> {
+    Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(payload))
+        .map_err(|error| ClientError::Transport {
+            path: path.to_owned(),
+            reason: error.to_string(),
+        })
 }
 
-impl std::fmt::Debug for EventStream {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("EventStream")
-            .field("finished", &self.task.is_finished())
-            .finish()
-    }
+/// 一个打开的流式响应；丢弃即断开。
+#[derive(Debug)]
+pub struct EventStream {
+    path: String,
+    body: Body,
 }
 
 impl EventStream {
-    /// The next chunk of bytes, or `None` at end of stream.
-    ///
-    /// Non-data frames (trailers) are skipped rather than reported as end of
-    /// stream, because an HTTP/1.1 chunked response ends with one.
-    ///
-    /// # Errors
-    ///
-    /// [`ClientError::Transport`] when the connection breaks mid-stream.
-    pub async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, ClientError> {
+    /// 下一块数据；`None` 表示对端正常结束。
+    pub async fn next_chunk(&mut self) -> Result<Option<Bytes>, ClientError> {
         loop {
             match self.body.frame().await {
-                Some(Ok(frame)) => match frame.into_data() {
-                    Ok(data) => return Ok(Some(data.to_vec())),
-                    Err(_trailers) => continue,
-                },
+                Some(Ok(frame)) => {
+                    if let Ok(data) = frame.into_data() {
+                        return Ok(Some(data));
+                    }
+                }
                 Some(Err(error)) => {
                     return Err(ClientError::Transport {
-                        path: "/internal/events/subscribe".to_string(),
+                        path: self.path.clone(),
                         reason: error.to_string(),
                     })
                 }
@@ -436,17 +369,7 @@ impl EventStream {
     }
 }
 
-impl Drop for EventStream {
-    fn drop(&mut self) {
-        self.task.abort();
-    }
-}
-
-/// Reads an NDJSON stream, one JSON value per line.
-///
-/// 03 §3.4's `/internal/events/subscribe` is "长连接，NDJSON 流"; the config watcher
-/// subscribes to `config.changed` and this is what parses the stream. Blank lines
-/// are skipped so a keep-alive newline does not become a decode error.
+/// 把任意切分的字节块还原成行，跳过空行（心跳）。
 #[derive(Debug, Default)]
 pub struct LineReader {
     buffer: Vec<u8>,
@@ -495,9 +418,6 @@ impl LineReader {
     }
 }
 
-/// A full in-memory body, so a POST can carry a JSON payload.
-type FullBody = http_body_util::Full<Bytes>;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -532,8 +452,10 @@ mod tests {
         let error = ClientError::Status {
             path: "/internal/config".into(),
             status: 500,
+            code: "stale_generation".into(),
             body: "boom".into(),
         };
+        assert!(error.is_stale_generation());
         assert_eq!(error.code(), "status");
         let text = error.to_string();
         assert!(text.contains("500"), "{text}");

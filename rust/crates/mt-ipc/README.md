@@ -13,7 +13,7 @@ event streams.
 | 模块 | 内容 |
 |---|---|
 | `incoming` | `strip_client_headers`（网关第一步）、`verify_internal_token`、`authenticate`、`authorize`、`AuthLevel::satisfies` |
-| `socket` | `Endpoint` 校验路径；`connect` 在默认期限内返回阻塞流。`mt_ipc::bind(&endpoint, create_parent)` 返回 `std::os::unix::net::UnixListener`，可交给自己的接受循环。 |
+| `socket` | `Endpoint` 校验路径；`connect` 在默认期限内返回阻塞流，`connect_async` 供 Tokio 调用方使用，期限自理。`mt_ipc::bind(&endpoint, create_parent)` 返回 `std::os::unix::net::UnixListener`，可交给自己的接受循环。 |
 | `server` | `Server::bind` 复用 `mt_ipc::bind`，并提供五个 `/internal/*` 端点需要的 HTTP/1.1 解析。 |
 | `client` | `InternalClient::get`、`post`、`send` 保留同步入口。Tokio 调用方可等待 `send_async` 并通过丢弃该 future 取消等待。连接、连接重试、写入和完整响应读取共享 `with_timeout` 设置的总期限。 |
 | `ndjson` | 每帧最多 1 MiB UTF-8 载荷，LF 或 CRLF 分隔符单独计数。读端遇到超限帧返回一次 `TooLarge` 并结束，写端在输出前检查载荷。 |

@@ -294,7 +294,7 @@ fn run_result(
     state: &Catalog,
     path: &str,
     query: Option<&str>,
-) -> Result<Value, catalog::failure::Failure> {
+) -> Result<Value, sdk::web::Failure> {
     let name = path.rsplit('/').next().unwrap_or("");
     match path {
         "/api/movies" => handlers::movies(state, query),
@@ -430,7 +430,7 @@ fn golden_datasets_match_through_the_route_layer() {
             .find(|(case, _, _)| *case == name)
         {
             match run_result(&state, &path, query.as_deref()) {
-                Err(catalog::failure::Failure::Text {
+                Err(sdk::web::Failure::Text {
                     status: actual_status,
                     detail: actual_detail,
                 }) => {
