@@ -1699,10 +1699,10 @@ diff_rules:
     scope: {kind: process, components: [scan], surface: cleanup}
     compare:
       mode: conditional
-      when: {nearest_existing_folder_is_empty: true, missing_rows: ">=20"}
-      then: {mode: right-authoritative, require: {result: "跳过这部分的删除，并说明是哪个目录"}}
+      when: {storage_unavailable_or_replaced: true}
+      then: {mode: right-authoritative, require: {result: "保留记录，并说明是哪个目录"}}
       else: {mode: identical}
-    verify: "scan 测试与真实安装流程覆盖子挂载掉线再恢复。"
+    verify: "scan 测试与真实安装流程覆盖目录改名、换盘、子挂载与链接掉线、小库和检查途中掉盘。"
     reason: "误删记录会让进度和收藏永久失联。"
 
   - id: R-111
