@@ -1,6 +1,6 @@
 //! The `display_title` of each folder (`database.py:938-983`, DIFF-106).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::Path;
 
 use mt_localmeta::detect_special_parent_levels;
@@ -10,59 +10,84 @@ use rusqlite::Connection;
 use super::tree::FolderNode;
 use super::{query_map, Param, QueryError};
 
-/// Where a node's `display_title` comes from.
+/// What the main movies directly in each folder say, by folder path.
 #[derive(Debug, Default)]
-pub(super) struct FolderTitles {
-    /// The first title in each folder that differs from the code.
-    given: BTreeMap<String, Given>,
-    /// For every folder that holds main movies: the title the scan took from the file names,
-    /// or `None` when the movies differ or it is a real code like `ABP-123`.
-    scanned: HashMap<String, Option<String>>,
-}
+pub(super) struct FolderTitles(HashMap<String, Folder>);
 
 #[derive(Debug)]
+struct Folder {
+    given: Option<Given>,
+    /// The title the scan took from the file names, or `None` when the movies differ or it is
+    /// a real code like `ABP-123`.
+    scanned: Option<String>,
+}
+
+/// The movies have titles that differ from their codes.
+#[derive(Debug)]
 struct Given {
-    title: String,
+    /// `None` when they are different movies.
+    title: Option<String>,
     is_series: bool,
 }
 
 struct TitleRow {
     folder: String,
     title: String,
+    code: String,
     episode: Option<i64>,
     is_given: bool,
     is_scanned: bool,
     is_series: bool,
 }
 
+impl TitleRow {
+    /// Without a real code this is the title the scan took from the file name.
+    fn work(&self) -> &str {
+        without_episode(&self.code, self.episode)
+    }
+}
+
 pub(super) fn load(conn: &Connection, media_root: &str) -> Result<FolderTitles, QueryError> {
-    let mut titles = FolderTitles::default();
-    for row in title_rows(conn, media_root)? {
-        if row.is_given && !titles.given.contains_key(&row.folder) {
-            let given = Given {
-                title: row.title.clone(),
-                is_series: row.is_series,
+    let rows = title_rows(conn, media_root)?;
+    let folders = rows
+        .chunk_by(|row, next| row.folder == next.folder)
+        .map(|rows| {
+            let folder = Folder {
+                given: given(rows),
+                scanned: scanned(rows),
             };
-            titles.given.insert(row.folder.clone(), given);
+            (rows[0].folder.clone(), folder)
+        });
+    Ok(FolderTitles(folders.collect()))
+}
+
+fn given(rows: &[TitleRow]) -> Option<Given> {
+    let given = || rows.iter().filter(|row| row.is_given);
+    let first = given().next()?;
+    // An episode without a match does not count against the matched ones of the same series.
+    let is_same = |row: &TitleRow| {
+        if row.is_scanned {
+            given().any(|other| other.work() == row.work())
+        } else {
+            !row.is_given || row.title == first.title
         }
-        let title = row
-            .is_scanned
-            .then(|| without_episode(&row.title, row.episode));
-        let shared = titles
-            .scanned
-            .entry(row.folder)
-            .or_insert_with(|| title.map(str::to_owned));
-        if shared.as_deref() != title {
-            *shared = None;
-        }
-    }
-    for shared in titles.scanned.values_mut() {
-        let is_code = |title: &str| extract_code(title, false).as_deref() == Some(title);
-        if shared.as_deref().is_some_and(is_code) {
-            *shared = None;
-        }
-    }
-    Ok(titles)
+    };
+    Some(Given {
+        title: rows.iter().all(is_same).then(|| first.title.clone()),
+        is_series: first.is_series,
+    })
+}
+
+fn scanned(rows: &[TitleRow]) -> Option<String> {
+    let title = common(rows.iter().map(|row| row.is_scanned.then(|| row.work())))?;
+    let is_code = extract_code(title, false).as_deref() == Some(title);
+    (!is_code).then(|| title.to_owned())
+}
+
+/// The title all of them have.
+fn common<'a>(mut titles: impl Iterator<Item = Option<&'a str>>) -> Option<&'a str> {
+    let first = titles.next()??;
+    titles.all(|title| title == Some(first)).then_some(first)
 }
 
 fn title_rows(conn: &Connection, media_root: &str) -> rusqlite::Result<Vec<TitleRow>> {
@@ -73,7 +98,7 @@ fn title_rows(conn: &Connection, media_root: &str) -> rusqlite::Result<Vec<Title
     };
     // Without a code the scan stores the title in `code` as well.
     let sql = format!(
-        "SELECT folder_levels, COALESCE(title, ''), episode_number, \
+        "SELECT folder_levels, COALESCE(title, ''), COALESCE(code, ''), episode_number, \
                 COALESCE(title != '' AND title != code \
                   AND (tmdb_episode IS NULL OR episode_title IS NULL OR title != episode_title), 0), \
                 COALESCE(title != '' AND title = code, 0), \
@@ -86,10 +111,11 @@ fn title_rows(conn: &Connection, media_root: &str) -> rusqlite::Result<Vec<Title
         Ok(TitleRow {
             folder: row.get(0)?,
             title: row.get(1)?,
-            episode: row.get(2)?,
-            is_given: row.get(3)?,
-            is_scanned: row.get(4)?,
-            is_series: row.get(5)?,
+            code: row.get(2)?,
+            episode: row.get(3)?,
+            is_given: row.get(4)?,
+            is_scanned: row.get(5)?,
+            is_series: row.get(6)?,
         })
     })
 }
@@ -115,46 +141,68 @@ fn without_episode(title: &str, episode: Option<i64>) -> &str {
     }
 }
 
-/// Fills in the titles and returns, for each node, the scanned title its whole subtree shares.
-pub(super) fn assign<'a>(
-    nodes: &mut [FolderNode],
-    titles: &'a FolderTitles,
-) -> Vec<Option<&'a str>> {
+/// The title of a folder, which the folder above may use as well.
+#[derive(Clone, Copy)]
+pub(super) struct Found<'a> {
+    given: Option<&'a str>,
+    /// The scanned title, when the whole subtree shares it.
+    scanned: Option<&'a str>,
+}
+
+/// Fills in `display_title` for the nodes and everything below.
+pub(super) fn assign<'a>(nodes: &mut [FolderNode], titles: &'a FolderTitles) -> Vec<Found<'a>> {
     let assign_one = |node: &mut FolderNode| {
         let below = assign(&mut node.children, titles);
-        let own = titles.scanned.get(&node.path).map(Option::as_deref);
-        let mut parts = own.into_iter().chain(below);
-        let shared = parts
-            .next()
-            .flatten()
-            .filter(|title| parts.all(|part| part == Some(*title)));
-        node.display_title = given_title(node, &titles.given)
-            .or_else(|| shared.filter(|_| is_release_name(&node.name)))
-            .unwrap_or(&node.name)
-            .to_owned();
-        shared
+        let own = titles.0.get(&node.path).map(|own| own.scanned.as_deref());
+        let found = Found {
+            given: given_title(node, titles, &below),
+            scanned: common(
+                own.into_iter()
+                    .chain(below.iter().map(|child| child.scanned)),
+            ),
+        };
+        let scanned = || found.scanned.filter(|_| is_release_name(&node.name));
+        let title = found.given.or_else(scanned).unwrap_or(&node.name);
+        node.display_title = title.to_owned();
+        found
     };
     nodes.iter_mut().map(assign_one).collect()
 }
 
-/// The folder's own title, the parent's, or that of the first folder below.
-fn given_title<'a>(node: &FolderNode, given: &'a BTreeMap<String, Given>) -> Option<&'a str> {
+/// The folder's own title, the parent's, or one from below, as in Python. But the title of one
+/// movie does not name a category: `Movies` keeps its name, and so do the folders beside a
+/// loose movie.
+fn given_title<'a>(
+    node: &FolderNode,
+    titles: &'a FolderTitles,
+    below: &[Found<'a>],
+) -> Option<&'a str> {
+    let own = titles.0.get(&node.path);
+    let is_category = node
+        .children
+        .iter()
+        .any(|child| !belongs_to_parent(&child.name));
+    if let Some(given) = own.and_then(|own| own.given.as_ref()) {
+        return given.title.as_deref().filter(|_| !is_category);
+    }
     // The parent of a top-level folder is empty, which is never a key. `.` holds the movies
     // directly under the media root and is not a parent either, as in Python.
     let parent = || {
         let parent = Path::new(&node.path).parent()?.to_string_lossy();
-        // A loose movie in a category folder says nothing about the folders beside it.
-        given
-            .get(parent.as_ref())
-            .filter(|parent| parent.is_series || belongs_to_parent(&node.name))
+        let given = titles.0.get(parent.as_ref())?.given.as_ref()?;
+        let applies = given.is_series || belongs_to_parent(&node.name);
+        given.title.as_deref().filter(|_| applies)
     };
-    let below = || {
-        let prefix = format!("{}/", node.path);
-        let (folder, title) = given.range(prefix.clone()..).next()?;
-        folder.starts_with(&prefix).then_some(title)
-    };
-    let found = given.get(&node.path).or_else(parent).or_else(below)?;
-    Some(&found.title)
+    parent().or_else(|| {
+        let below = below.iter().map(|child| child.given);
+        if !is_category {
+            below.flatten().next()
+        } else if own.is_none() {
+            common(below)
+        } else {
+            None
+        }
+    })
 }
 
 /// Whether the folder is a season or holds extras, so its name alone says too little.

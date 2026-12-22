@@ -179,7 +179,7 @@ async fn scraped_titles_come_first() {
             ("[G] Frieren", "葬送的芙莉莲", "Sousou no Frieren"),
             unscraped("Show/S01", "Hyouka"),
             ("Show/S02", "冰菓", "Hyouka"),
-            // 分类目录里有的已刮削，有的没有；分类目录按原来的规则取下级的标题。
+            // 分类目录里有的已刮削，有的没有。
             unscraped("Movies/[G] Alien", "Alien"),
             ("Movies/[G] Dune", "沙丘", "Dune"),
             unscraped("Movies/[G] Tenet", "Tenet"),
@@ -190,7 +190,7 @@ async fn scraped_titles_come_first() {
     assert_names(
         &names,
         &[
-            ("Movies", "沙丘"),
+            ("Movies", "Movies"),
             ("Movies/[G] Alien", "Alien"),
             ("Movies/[G] Dune", "沙丘"),
             ("Movies/[G] Tenet", "Tenet"),
@@ -219,10 +219,10 @@ async fn a_loose_movie_does_not_name_the_folders_beside_it() {
     assert_names(
         &names,
         &[
-            ("Movies", "沙丘"),
+            ("Movies", "Movies"),
             ("Movies/Alien (1979)", "Alien (1979)"),
             ("Movies/[G] Heat", "Heat"),
-            ("Movies/科幻", "信条"),
+            ("Movies/科幻", "科幻"),
             ("Movies/科幻/Arrival", "Arrival"),
             ("Movies/科幻/Tenet", "信条"),
         ],
@@ -238,8 +238,7 @@ async fn seasons_and_extras_take_the_title_above() {
             unscraped("Frieren/Season 1", "Frieren"),
             unscraped("Frieren/第2季", "Frieren"),
             unscraped("Frieren/SP", "Frieren"),
-            unscraped("Frieren/其他", "Frieren"),
-            // 上级的匹配是剧集，或者只从文件名认出了集号。
+            // 上级的匹配是剧集，或者只从文件名认出了集号；上级自己有普通子目录，显示目录名。
             ("Hyouka", "冰菓", "Hyouka"),
             unscraped("Hyouka/其他", "Hyouka"),
             ("Bocchi", "孤独摇滚！", "Bocchi"),
@@ -252,15 +251,106 @@ async fn seasons_and_extras_take_the_title_above() {
     assert_names(
         &names,
         &[
-            ("Bocchi", "孤独摇滚！"),
+            ("Bocchi", "Bocchi"),
             ("Bocchi/其他", "孤独摇滚！"),
             ("Frieren", "葬送的芙莉莲"),
             ("Frieren/SP", "葬送的芙莉莲"),
             ("Frieren/Season 1", "葬送的芙莉莲"),
-            ("Frieren/其他", "其他"),
             ("Frieren/第2季", "葬送的芙莉莲"),
-            ("Hyouka", "冰菓"),
+            ("Hyouka", "Hyouka"),
             ("Hyouka/其他", "冰菓"),
+        ],
+    );
+}
+
+// DIFF-106
+#[tokio::test]
+async fn a_category_keeps_its_name() {
+    let names = shown(
+        &[
+            ("Movies/Dune", "沙丘", "Dune"),
+            ("Movies/诺兰/Inception", "盗梦空间", "Inception"),
+            ("Movies/诺兰/Tenet", "信条", "Tenet"),
+            ("Fate/Fate Zero/Season 1", "Fate/Zero", "Fate Zero"),
+            ("Fate/Fate Zero/Season 2", "Fate/Zero 第二季", "Fate Zero"),
+            ("Fate/UBW", "Fate/stay night UBW", "Fate UBW"),
+            // 季目录旁边还有别的影片。
+            ("Hyouka/Season 1", "冰菓", "Hyouka"),
+            unscraped("Hyouka/剧场版", "Hyouka Movie"),
+        ],
+        "",
+    )
+    .await;
+    for category in ["Movies", "Movies/诺兰", "Fate", "Hyouka"] {
+        let name = category.rsplit('/').next().unwrap();
+        assert_eq!(names[category], name);
+    }
+    assert_eq!(names["Movies/Dune"], "沙丘");
+    assert_eq!(names["Fate/Fate Zero"], "Fate/Zero");
+    assert_eq!(names["Fate/Fate Zero/Season 2"], "Fate/Zero 第二季");
+}
+
+// DIFF-106
+#[tokio::test]
+async fn different_movies_in_one_folder_do_not_name_it() {
+    let names = shown(
+        &[
+            ("Two", "沙丘", "Dune"),
+            ("Two", "信条", "Tenet"),
+            ("Half", "沙丘", "Dune"),
+            unscraped("Half", "Alien"),
+            // 只有一部分集刮削过，仍是同一部剧集。
+            ("Frieren", "葬送的芙莉莲", "Sousou no Frieren - 01"),
+            ("Frieren", "葬送的芙莉莲", "Sousou no Frieren - 02"),
+            unscraped("Frieren", "Sousou no Frieren - 03"),
+            // 上级的片名不会盖过自己的影片。
+            ("Show", "冰菓", "Hyouka"),
+            ("Show/Movies", "沙丘", "Dune"),
+            ("Show/Movies", "信条", "Tenet"),
+        ],
+        "UPDATE movies SET tmdb_type = 'tv' WHERE title = '冰菓';",
+    )
+    .await;
+    assert_names(
+        &names,
+        &[
+            ("Frieren", "葬送的芙莉莲"),
+            ("Half", "Half"),
+            ("Show", "Show"),
+            ("Show/Movies", "Movies"),
+            ("Two", "Two"),
+        ],
+    );
+}
+
+// DIFF-106
+#[tokio::test]
+async fn a_folder_without_movies_uses_the_title_its_folders_agree_on() {
+    let names = shown(
+        &[
+            // 各季标题不同时取第一个。
+            ("Mouban/Season 1", "某番", "Mouban"),
+            ("Mouban/Season 2", "某番 第二季", "Mouban"),
+            ("Hyouka/上", "冰菓", "Hyouka"),
+            ("Hyouka/下", "冰菓", "Hyouka"),
+            // 直接放着没刮削的影片，旁边的目录说明不了它是什么。
+            unscraped("Loose", "Alien"),
+            ("Loose/Dune", "沙丘", "Dune"),
+        ],
+        "",
+    )
+    .await;
+    assert_names(
+        &names,
+        &[
+            ("Hyouka", "冰菓"),
+            ("Hyouka/上", "冰菓"),
+            ("Hyouka/下", "冰菓"),
+            ("Loose", "Loose"),
+            ("Loose/Dune", "沙丘"),
+            ("Mouban", "某番"),
+            ("Mouban/Season 1", "某番"),
+            ("Mouban/Season 2", "某番 第二季"),
         ],
     );
 }
