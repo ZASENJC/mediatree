@@ -210,6 +210,18 @@ async fn a_scan_event_starts_one_task_that_can_be_cancelled() {
 
 给其他模块调用的接口用 `Routes::internal("/internal/<id>/…", method_router)` 登记，不写进清单，网关不会转发。
 
+## 媒体库
+
+- 接口收到 `media_root` 参数时用 `sdk::enabled_library(&platform, &database, &requested).await?`：空值 400、未知 404、
+  停用 400，文字与 Python 相同；返回列表里的规范写法，之后的查询和命令都用它。
+- `Libraries::discover(&platform).await` 给出当前全部的库；`canonical` 只做规范化，不看是否停用。
+- 只要媒体根目录本身时用 `sdk::libraries::media_root(&platform)`，不要直接读 `MT_MEDIA_ROOT`：
+  它只能是绝对路径，而部署用相对路径时，数据库里的库也是相对写法。
+
+清单要有 `"config_keys": ["media_root"]`；`enabled_library` 还要 `storage.read` 里的 `library_settings`。
+
+没有缓存，模块也不要自己加：查找 50 个库约 0.3 毫秒，而新挂载的目录不产生事件，缓存无从失效。
+
 ## JSON 用哪一个
 
 - **HTTP 响应体**：`sdk::web::json`（任意 `Serialize`）或 `sdk::web::value`（`mt-store` 的值）。紧凑分隔符，浮点数按 Python `repr`。

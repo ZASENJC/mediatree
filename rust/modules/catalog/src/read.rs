@@ -18,8 +18,7 @@ use sdk::web::{self, is_truthy, path_int, Failure, JsonObject, Params};
 use sdk::CommandName;
 use serde_json::json;
 
-use crate::libraries::display_name;
-use crate::tree::folder_tree;
+use crate::tree::{display_name, folder_tree};
 use crate::Catalog;
 
 pub type Module = State<Arc<Catalog>>;
@@ -30,7 +29,7 @@ pub async fn setup_status(State(module): Module) -> Answer {
         .database
         .read(|store| has_any_library_setting(store.connection()))
         .await?;
-    let roots = module.libraries().await.roots;
+    let roots = module.libraries().await.roots().to_vec();
     Ok(web::json(
         &json!({ "needs_setup": !configured, "roots": roots }),
     ))
@@ -65,7 +64,7 @@ pub async fn library_settings(State(module): Module) -> Answer {
 
 pub async fn folders(State(module): Module, params: Params) -> Answer {
     let media_root = params.string("media_root", "");
-    let roots = module.libraries().await.roots;
+    let roots = module.libraries().await.roots().to_vec();
     let nodes = module
         .database
         .read(move |store| folder_tree(store, &media_root, &roots))
@@ -182,7 +181,7 @@ pub async fn media_roots(State(module): Module) -> Answer {
         })
         .await?;
     let mut items: Vec<_> = libraries
-        .roots
+        .roots()
         .iter()
         .map(|root| {
             let count = stats.iter().find(|stat| stat.path == *root);
@@ -202,7 +201,7 @@ pub async fn media_roots(State(module): Module) -> Answer {
         .collect();
     if items.is_empty() {
         items.push(json!({
-            "path": libraries.base,
+            "path": libraries.base(),
             "label": "media",
             "movie_count": 0,
             "locked": false,
