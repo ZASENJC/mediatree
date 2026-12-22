@@ -3,11 +3,11 @@
 use crate::api::Api;
 use crate::detail::{fetch, fetch_by_imdb, search, Kind};
 use crate::ids::{extract_imdb_id, extract_tmdb_token, media_type_scores, TmdbToken};
-use crate::json::{parse, Json};
 use crate::naming::{
     build_search_queries, clean_search_title, is_specific_search_query, title_matches, trim,
 };
-use crate::types::{Host, Level, ResolveInput, ResolveMode};
+use plugin_support::json::{parse, Json};
+use plugin_support::types::{Host, Level, ResolveInput, ResolveMode};
 
 /// 只评估每次搜索的前几条，与 Python 相同。
 const EVALUATED: usize = 3;

@@ -5,4 +5,5 @@
 wit_bindgen::generate!({
     path: "../wit/mediatree-scraper.wit",
     world: "scraper-plugin",
+    pub_export_macro: true,
 });

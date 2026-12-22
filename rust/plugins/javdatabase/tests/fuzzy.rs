@@ -3,9 +3,9 @@
 mod support;
 
 use plugin_javdatabase::fields::apply_fields;
-use plugin_javdatabase::json::Json;
-use plugin_javdatabase::plugin::{detail, extras};
-use plugin_javdatabase::types::InvalidInput;
+use plugin_javdatabase::plugin::Javdatabase;
+use plugin_support::json::Json;
+use plugin_support::types::{InvalidInput, Scraper};
 use serde_json::{json, Value};
 use support::{context, golden, sha256, FakeHost};
 
@@ -79,7 +79,7 @@ fn golden_case(label: &str) -> Value {
 
 fn check(mut host: FakeHost, expected: &Value) {
     let label = &expected["label"];
-    let fields = detail(&mut host, &context(), "ABP-123", None);
+    let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None);
     let urls = expected["requests"].as_array().unwrap().iter();
     let urls: Vec<String> = urls
         .map(|row| support::replay_key(row["url"].as_str().unwrap()))
@@ -193,7 +193,7 @@ fn first_search_prefers_the_exact_code() {
             ("ABP-123", 200, search_page(cards)),
             (&path, 200, movie_page("ABP-123")),
         ]);
-        let fields = detail(&mut host, &context(), "ABP-123", None).expect("命中");
+        let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None).expect("命中");
         let url = format!("https://www.javdatabase.com{path}");
         assert_eq!(fields.javdb_url, Some(url));
         assert_eq!(host.requests.len(), 2);
@@ -205,11 +205,14 @@ fn failures_are_logged_and_clear_the_cache() {
     let mut host = site(&[("ABP-123", 503, String::new())]);
     let key = "javdb_search:code:ABP-123";
     host.cache.insert(key.into(), "{}".into());
-    assert_eq!(detail(&mut host, &context(), "ABP-123", None), None);
+    assert_eq!(
+        Javdatabase::detail(&mut host, &context(), "ABP-123", None),
+        None
+    );
     assert!(!host.cache.contains_key(key));
     assert_eq!(host.logs.len(), 1);
     assert!(host.logs[0].1.contains("status=503"));
-    assert_eq!(detail(&mut host, &context(), "  ", None), None);
+    assert_eq!(Javdatabase::detail(&mut host, &context(), "  ", None), None);
     assert_eq!(host.requests.len(), 1);
 }
 
@@ -224,7 +227,7 @@ fn base_url_is_configurable() {
     host.synthetic.insert(search, (200, page));
     let movie = mirror("/movies/abp-123/");
     host.synthetic.insert(movie, (200, movie_page("ABP-123")));
-    let fields = detail(&mut host, &context(), "ABP-123", None).expect("命中");
+    let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None).expect("命中");
     let url = "https://mirror.example/movies/abp-123/";
     assert_eq!(fields.javdb_url.as_deref(), Some(url));
 }
@@ -232,7 +235,7 @@ fn base_url_is_configurable() {
 /// 旧缓存里可能缺字段，回退顺序与 Python 相同。
 #[test]
 fn sparse_rows() {
-    let row = |value: Value| plugin_javdatabase::json::parse(&value.to_string()).expect("JSON");
+    let row = |value: Value| plugin_support::json::parse(&value.to_string()).expect("JSON");
     assert_eq!(apply_fields(&row(json!({"dvd_id": "A-1"}))), None);
     let fields = apply_fields(&row(json!({
         "title": "T", "dvd_id": null, "source_id": "A-1", "cover_remote": "https://c/1.jpg",
@@ -254,6 +257,6 @@ fn sparse_rows() {
 #[test]
 fn extras_are_not_supported() {
     let mut host = FakeHost::new();
-    let result = extras(&mut host, &context(), "images", "{}");
+    let result = Javdatabase::extras(&mut host, &context(), "images", "{}");
     assert_eq!(result, Err(InvalidInput("不支持的能力：images".into())));
 }

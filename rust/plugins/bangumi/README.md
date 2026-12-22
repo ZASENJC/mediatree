@@ -12,11 +12,11 @@ metadata 编排（B3a / E10）；本插件只做 Bangumi 内部的**三段同源
 |---|---|---|
 | `src/api.rs` | `backend/app/bangumi.py` | URL 构造、`search`/`detail` 投影、`infobox` → cast/crew、缓存键 |
 | `src/naming.rs` | `backend/app/title_match.py`（子集） | `clean_search_title` / `build_search_queries` / `candidate_title_matches` |
-| `src/html.rs` | `bangumi._clean_html` | `html.unescape`（CPython 的三张表）+ 标签剥离 + 空白折叠 |
 | `src/pyjson.rs` | `json.dumps(..., ensure_ascii=False)` | `scraper-raw` 的字节格式（含 `repr(float)` 阈值） |
 | `src/json.rs` | `json.loads` | 保序、保数字形态的读取器 |
 | `src/convert.rs` | `scrapers/utils.py` | 31 个 `apply-fields` 字段的投影 |
 | `src/plugin.rs` | `scrapers/bangumi_scraper.py` | `search` / `detail` / `resolve` / `episodes` / `extras` |
+| `../support` 的 `html` | `bangumi._clean_html` | `html.unescape`（CPython 的三张表）+ 标签剥离 + 空白折叠 |
 | `src/bindings.rs` + `src/component.rs` | — | `mediatree:scraper@1` 组件导出（仅 wasm32） |
 | `tests/` | B5 金标 + A7 tape | 回放比对、字段映射、pyjson 对照、manifest、WIT 同步 |
 

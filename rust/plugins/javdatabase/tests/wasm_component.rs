@@ -27,36 +27,29 @@ impl Transport for Replay {
     }
 }
 
-/// 缺少 `wasm32-wasip2` 目标时返回 `None`，测试明确打印跳过原因。
-fn component() -> Option<Vec<u8>> {
+fn component() -> Vec<u8> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let built = Command::new(env!("CARGO"))
-        .args([
-            "build",
-            "--locked",
-            "--release",
-            "--target",
-            "wasm32-wasip2",
-        ])
+    let status = Command::new(env!("CARGO"))
+        .args(["build", "--locked", "--release"])
+        .args(["--target", "wasm32-wasip2"])
         .current_dir(root)
-        .status();
-    if !built.is_ok_and(|status| status.success()) {
-        eprintln!("SKIP: 组件编译失败，请先执行 rustup target add wasm32-wasip2");
-        return None;
-    }
+        .status()
+        .expect("cargo");
+    assert!(
+        status.success(),
+        "编译失败；缺目标时执行 rustup target add wasm32-wasip2"
+    );
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or(root.join("target"), PathBuf::from);
-    let wasm = target.join("wasm32-wasip2/release/plugin_javdatabase.wasm");
-    Some(std::fs::read(wasm).expect("组件"))
+    std::fs::read(target.join("wasm32-wasip2/release/plugin_javdatabase.wasm")).expect("组件")
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn runs_inside_the_plugin_runner() {
-    let Some(wasm) = component() else { return };
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("plugin.json");
     let transport = Arc::new(Replay::default());
     let runner = PluginRunner::load(RunnerConfig {
         manifest: Manifest::load(&manifest).expect("清单"),
-        wasm,
+        wasm: component(),
         cache_dir: None,
         config: BTreeMap::new(),
         transport: Some(transport.clone()),

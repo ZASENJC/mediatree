@@ -4,9 +4,9 @@
 
 use crate::api::{image, objects, Api, LANGUAGE};
 use crate::detail::{fetch, Kind};
-use crate::json::{parse, Json};
 use crate::season::{fetch_episode, fetch_season};
-use crate::types::{Host, InvalidInput};
+use plugin_support::json::{parse, Json};
+use plugin_support::types::{Host, InvalidInput};
 use std::collections::BTreeSet;
 
 struct Args(Json);

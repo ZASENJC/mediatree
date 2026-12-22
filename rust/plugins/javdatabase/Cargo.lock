@@ -1362,11 +1362,11 @@ name = "plugin-javdatabase"
 version = "0.0.0"
 dependencies = [
  "plugin-runner",
+ "plugin-support",
  "regex",
  "serde_json",
  "sha2",
  "tokio",
- "wit-bindgen",
 ]
 
 [[package]]
@@ -1383,6 +1383,13 @@ dependencies = [
  "tracing-subscriber",
  "wasmtime",
  "wasmtime-wasi",
+]
+
+[[package]]
+name = "plugin-support"
+version = "0.0.0"
+dependencies = [
+ "wit-bindgen",
 ]
 
 [[package]]

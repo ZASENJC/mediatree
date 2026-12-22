@@ -3,8 +3,8 @@
 use crate::api::{image, objects, Api, LANGUAGE};
 use crate::detail::credit;
 use crate::fields::staff;
-use crate::json::Json;
-use crate::types::{Episode, Host};
+use plugin_support::json::Json;
+use plugin_support::types::{Episode, Host};
 use std::collections::BTreeSet;
 
 pub fn fetch_season<H: Host>(api: &mut Api<'_, H>, series_id: &str, season: i64) -> Option<Json> {

@@ -30,5 +30,5 @@ cargo test --locked      # 金标、降级链，以及在 plugin-runner 里跑�
 cargo build --locked --release --target wasm32-wasip2
 ```
 
-`json.rs`、`types.rs`、`bindings.rs`、`component.rs` 来自 `../tmdb/src`，HTML 反转义来自
-`../bangumi/src`，用 `#[path]` 引用。上游来自 `fixtures/upstream` 的录制，不访问网络。
+JSON、接口类型、组件导出和 HTML 反转义来自 `../support`。上游来自 `fixtures/upstream`
+的录制，不访问网络。

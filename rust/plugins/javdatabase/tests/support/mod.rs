@@ -1,8 +1,8 @@
 //! 用 `fixtures/upstream` 回放上游的宿主。未录制的请求直接让测试失败。
 #![allow(dead_code)]
 
-use plugin_javdatabase::json::Json;
-use plugin_javdatabase::types::{Host, HttpRequest, HttpResponse, Level, ScrapeContext};
+use plugin_support::json::Json;
+use plugin_support::types::{Host, HttpRequest, HttpResponse, Level, ScrapeContext};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

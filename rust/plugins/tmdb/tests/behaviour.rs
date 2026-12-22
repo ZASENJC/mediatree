@@ -2,10 +2,11 @@
 
 mod support;
 
-use plugin_tmdb::plugin::{detail, extras, resolve, search};
-use plugin_tmdb::types::{
+use plugin_support::types::{
     ApplyFields, Host, HttpRequest, HttpResponse, Level, ResolveInput, ResolveMode, Resolved,
+    Scraper,
 };
+use plugin_tmdb::plugin::Tmdb;
 use serde_json::json;
 use std::collections::BTreeMap;
 use support::{context, FakeHost};
@@ -60,7 +61,7 @@ fn credentials() {
         };
         let path = format!("/search/movie?{redacted}language=zh-CN&query=x");
         host.answer(&path, 200, json!({"results": []}));
-        search(&mut host, &context("tmdb_movie"), "x", None, 5);
+        Tmdb::search(&mut host, &context("tmdb_movie"), "x", None, 5);
         let request = &host.requests[0];
         let sent = request
             .headers
@@ -74,10 +75,10 @@ fn credentials() {
 
     let mut host = FakeHost::new();
     host.config.clear();
-    assert!(search(&mut host, &context("tmdb_movie"), "x", None, 5).is_empty());
-    assert!(detail(&mut host, &context("tmdb_tv"), "1399", None).is_none());
-    assert!(resolve(&mut host, &context("auto"), &full("Dune [tmdbid=1]")).is_none());
-    let payload = extras(&mut host, &context("tmdb"), "person", r#"{"person_id": 1}"#);
+    assert!(Tmdb::search(&mut host, &context("tmdb_movie"), "x", None, 5).is_empty());
+    assert!(Tmdb::detail(&mut host, &context("tmdb_tv"), "1399", None).is_none());
+    assert!(Tmdb::resolve(&mut host, &context("auto"), &full("Dune [tmdbid=1]")).is_none());
+    let payload = Tmdb::extras(&mut host, &context("tmdb"), "person", r#"{"person_id": 1}"#);
     assert_eq!(payload.as_deref(), Ok("null"));
     assert!(host.requests.is_empty());
 }
@@ -104,7 +105,7 @@ impl Host for Offline {
 #[test]
 fn api_key_never_reaches_logs() {
     let mut host = Offline(Vec::new());
-    assert!(detail(&mut host, &context("tmdb_movie"), "603", None).is_none());
+    assert!(Tmdb::detail(&mut host, &context("tmdb_movie"), "603", None).is_none());
     assert!(host.0[0].contains("connect failed"));
     assert!(!host.0[0].contains("s3cret"), "{}", host.0[0]);
 }
@@ -122,12 +123,12 @@ fn failures_are_logged_and_not_cached() {
         host.answer_detail("movie", 7, 200, "");
         let answer = host.synthetic.values_mut().next().expect("响应");
         *answer = (status, body.to_string());
-        assert!(detail(&mut host, &context("tmdb_movie"), "7", None).is_none());
+        assert!(Tmdb::detail(&mut host, &context("tmdb_movie"), "7", None).is_none());
         assert_eq!(host.logs.len(), logged, "{status} {body}");
         assert!(host.cache.is_empty());
     }
     let mut host = FakeHost::new();
-    assert!(detail(&mut host, &context("tmdb_movie"), "../3/account", None).is_none());
+    assert!(Tmdb::detail(&mut host, &context("tmdb_movie"), "../3/account", None).is_none());
     assert!(host.requests.is_empty(), "ID 只能是数字");
 }
 
@@ -139,7 +140,7 @@ fn bypass_skips_reads_but_still_writes() {
     host.cache
         .insert(key.into(), r#"{"title": "旧标题"}"#.into());
     let mut ctx = context("tmdb_movie");
-    let title = |host: &mut FakeHost, ctx: &_| detail(host, ctx, "7", None)?.title;
+    let title = |host: &mut FakeHost, ctx: &_| Tmdb::detail(host, ctx, "7", None)?.title;
     assert_eq!(title(&mut host, &ctx).as_deref(), Some("旧标题"));
     ctx.bypass_cache = true;
     host.cache_reads.clear();
@@ -154,7 +155,7 @@ fn bypass_skips_reads_but_still_writes() {
 fn language_override_has_its_own_cache_entry() {
     let mut host = FakeHost::new();
     let mut count = |args: &str| {
-        let payload = extras(&mut host, &context("tmdb"), "videos", args).expect("参数");
+        let payload = Tmdb::extras(&mut host, &context("tmdb"), "videos", args).expect("参数");
         payload.matches(r#""key""#).count()
     };
     assert_eq!(count(r#"{"tmdb_id": 603}"#), 0);
@@ -165,13 +166,13 @@ fn language_override_has_its_own_cache_entry() {
 #[test]
 fn imdb_id_of_another_type_falls_through() {
     let mut host = FakeHost::new();
-    let found = resolve(&mut host, &context("auto"), &full("The Matrix tt0133093"));
+    let found = Tmdb::resolve(&mut host, &context("auto"), &full("The Matrix tt0133093"));
     assert_eq!(picked(&found), Some(("movie", "603", true)));
 
     let mut host = FakeHost::new();
     host.answer_detail("tv", 1399, 200, "剧集");
     let folder = "[tmdbid=1399] tt0133093";
-    let found = resolve(&mut host, &context("tmdb_tv"), &full(folder));
+    let found = Tmdb::resolve(&mut host, &context("tmdb_tv"), &full(folder));
     assert_eq!(picked(&found), Some(("tv", "1399", true)));
 }
 
@@ -183,7 +184,7 @@ fn stored_id_is_used_when_the_type_agrees() {
         host.answer_search("movie", "Dune", &[]);
         let mut input = full("Dune");
         input.movie_json = Some(movie.to_string());
-        let found = resolve(&mut host, &context("tmdb_movie"), &input);
+        let found = Tmdb::resolve(&mut host, &context("tmdb_movie"), &input);
         picked(&found).map(|(_, id, _)| id.to_string())
     };
     let used = Some("42".to_string());
@@ -202,7 +203,7 @@ fn auto_decides_between_movie_and_tv() {
         for kind in ["movie", "tv"] {
             host.answer_search(kind, "Alpha%20Beta", &[]);
         }
-        let found = resolve(&mut host, &context("auto"), &full(folder));
+        let found = Tmdb::resolve(&mut host, &context("auto"), &full(folder));
         let kind = picked(&found).map(|(kind, ..)| kind.to_string());
         let ids = host.keys().iter().filter(|k| k.contains("/7?")).count();
         (kind, ids)
@@ -229,7 +230,7 @@ fn title_search_relaxes_only_for_small_specific_results() {
         let mut host = FakeHost::new();
         host.answer_search("movie", "Alpha%20Beta", titles);
         host.answer_detail("movie", 1, 200, "命中");
-        let found = resolve(&mut host, &context("tmdb_movie"), &full("Alpha Beta"));
+        let found = Tmdb::resolve(&mut host, &context("tmdb_movie"), &full("Alpha Beta"));
         picked(&found).map(|(_, id, exact)| (id.to_string(), exact))
     };
     let hit = Some(("1".to_string(), false));
@@ -247,7 +248,7 @@ fn title_search_retries_with_original_titles() {
     host.answer_detail("movie", 1, 200, "命中");
     let mut input = full("Alpha Beta");
     input.mode = ResolveMode::TitleSearch;
-    let found = resolve(&mut host, &context("tmdb_movie"), &input);
+    let found = Tmdb::resolve(&mut host, &context("tmdb_movie"), &input);
     assert_eq!(picked(&found), Some(("movie", "1", false)));
     assert_eq!(host.requests.len(), 3);
 }
@@ -255,7 +256,7 @@ fn title_search_retries_with_original_titles() {
 #[test]
 fn collection_takes_the_first_result() {
     let mut host = FakeHost::new();
-    let found = resolve(&mut host, &context("tmdb_collection"), &full("The Matrix"));
+    let found = Tmdb::resolve(&mut host, &context("tmdb_collection"), &full("The Matrix"));
     let found = found.expect("合集");
     assert_eq!(found.fields.source_id.as_deref(), Some("2344"));
     assert_eq!(found.fields.tmdb_id, None);

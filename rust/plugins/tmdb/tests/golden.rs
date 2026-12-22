@@ -2,9 +2,9 @@
 
 mod support;
 
-use plugin_tmdb::json::{parse, Json};
-use plugin_tmdb::plugin::{detail, episodes, extras, resolve, search};
-use plugin_tmdb::types::{ApplyFields, ResolveInput, ResolveMode, Staff};
+use plugin_support::json::{parse, Json};
+use plugin_support::types::{ApplyFields, ResolveInput, ResolveMode, Scraper, Staff};
+use plugin_tmdb::plugin::Tmdb;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use support::{context, golden, sha256, value, FakeHost};
@@ -75,7 +75,7 @@ fn details() {
             other => panic!("新增用例 {other}"),
         };
         let mut host = FakeHost::new();
-        let fields = detail(&mut host, &context(kind), id, None);
+        let fields = Tmdb::detail(&mut host, &context(kind), id, None);
         if kind == "tmdb_movie" && id == "999999999" {
             assert_eq!(fields, None);
             assert!(host.logs.is_empty(), "404 不算异常");
@@ -92,7 +92,7 @@ fn collection() {
     let golden = golden("tmdb/tmdb.collection.json");
     let mut host = FakeHost::new();
     let ctx = context("tmdb_collection");
-    let fields = detail(&mut host, &ctx, "2344", None).expect("合集");
+    let fields = Tmdb::detail(&mut host, &ctx, "2344", None).expect("合集");
     assert_eq!(
         legacy(&fields, &golden["apply_fields"]),
         golden["apply_fields"]
@@ -106,7 +106,7 @@ fn collection() {
             assert_eq!(&value(&part.field(key)), expected, "{key}");
         }
     }
-    let found = search(&mut host, &ctx, "The Matrix", None, 10);
+    let found = Tmdb::search(&mut host, &ctx, "The Matrix", None, 10);
     assert_eq!(found[0].source, "tmdb_collection");
     assert_eq!(found[0].source_id, "2344");
 }
@@ -118,7 +118,7 @@ fn searches() {
         let mut host = FakeHost::new();
         let scraper = format!("tmdb_{}", case["media_type"].as_str().expect("类型"));
         let query = case["query"].as_str().expect("query");
-        let found = search(
+        let found = Tmdb::search(
             &mut host,
             &context(&scraper),
             &format!(" {query} "),
@@ -136,13 +136,13 @@ fn searches() {
             assert_eq!(json!(candidate.title), expected["title"]);
             assert_eq!(json!(candidate.score), expected["score"]);
         }
-        let limited = search(&mut host, &context(&scraper), query, None, 1);
+        let limited = Tmdb::search(&mut host, &context(&scraper), query, None, 1);
         assert_eq!(limited.len(), 1);
         assert_eq!(host.requests.len(), 1, "第二次命中缓存");
     }
     let mut host = FakeHost::new();
     for query in ["", "  "] {
-        assert!(search(&mut host, &context("tmdb_movie"), query, None, 10).is_empty());
+        assert!(Tmdb::search(&mut host, &context("tmdb_movie"), query, None, 10).is_empty());
     }
     assert!(host.requests.is_empty());
 }
@@ -219,7 +219,7 @@ fn passthrough() {
         let kind = case["kind"].as_str().expect("kind");
         let mut host = FakeHost::new();
         let call = |host: &mut FakeHost| {
-            let text = extras(host, &context("tmdb"), kind, &case["args"].to_string());
+            let text = Tmdb::extras(host, &context("tmdb"), kind, &case["args"].to_string());
             serde_json::from_str::<Value>(&text.expect("参数有效")).expect("JSON")
         };
         let payload = call(&mut host);
@@ -234,7 +234,7 @@ fn passthrough() {
     {
         let args = json!({"tmdb_id": 603, "media_type": case["media_type"]}).to_string();
         let kind = case["kind"].as_str().expect("kind");
-        let payload = extras(&mut host, &context("tmdb"), kind, &args);
+        let payload = Tmdb::extras(&mut host, &context("tmdb"), kind, &args);
         assert_eq!(payload.as_deref(), Ok("null"));
     }
     assert!(host.requests.is_empty());
@@ -243,7 +243,7 @@ fn passthrough() {
 #[test]
 fn passthrough_arguments() {
     let mut host = FakeHost::new();
-    let mut call = |kind: &str, args: &str| extras(&mut host, &context("tmdb"), kind, args);
+    let mut call = |kind: &str, args: &str| Tmdb::extras(&mut host, &context("tmdb"), kind, args);
     let english = r#"{"tmdb_id": "603", "lang": "en-US"}"#;
     let videos = call("videos", english).expect("videos");
     assert!(videos.contains(r#""site": "YouTube""#));
@@ -269,7 +269,8 @@ fn search_backdrops() {
         .expect("用例");
     let mut host = FakeHost::new();
     let args = case["request"]["json"].to_string();
-    let payload = extras(&mut host, &context("tmdb"), "search-backdrops", &args).expect("参数");
+    let payload =
+        Tmdb::extras(&mut host, &context("tmdb"), "search-backdrops", &args).expect("参数");
     let payload: Value = serde_json::from_str(&payload).expect("JSON");
     assert_eq!(payload, case["response"]["json"]["backdrops"]);
 }
@@ -280,7 +281,7 @@ fn logo_queue() {
     let golden = golden("tmdb/tmdb.logo.json");
     for (case, id, media_type) in [("movie_603", 603, "movie"), ("tv_1399", 1399, "tv")] {
         let args = json!({"tmdb_id": id, "media_type": media_type}).to_string();
-        let payload = extras(&mut FakeHost::new(), &context("tmdb"), "images", &args);
+        let payload = Tmdb::extras(&mut FakeHost::new(), &context("tmdb"), "images", &args);
         let payload: Value = serde_json::from_str(&payload.expect("参数")).expect("JSON");
         let logos = payload["logos"].as_array().expect("logos");
         assert_eq!(golden[case]["logo_count"], logos.len());
@@ -300,7 +301,8 @@ fn seasons_and_episodes() {
     let golden = golden("tmdb/tmdb.season.json");
     let mut host = FakeHost::new();
     let mut call = |kind: &str, args: Value| -> Value {
-        let text = extras(&mut host, &context("tmdb"), kind, &args.to_string()).expect("参数");
+        let text =
+            Tmdb::extras(&mut host, &context("tmdb"), kind, &args.to_string()).expect("参数");
         serde_json::from_str(&text).expect("JSON")
     };
     let mut season = call("season", json!({"series_id": 1399, "season_num": 1}));
@@ -320,7 +322,7 @@ fn seasons_and_episodes() {
     let args = json!({"series_id": 1399, "season_num": 1, "ep_num": 1});
     assert_eq!(call("episode", args), golden["episode_1_1"]);
 
-    let listing = episodes(&mut FakeHost::new(), &context("tmdb_tv"), "1399", 1);
+    let listing = Tmdb::episodes(&mut FakeHost::new(), &context("tmdb_tv"), "1399", 1);
     assert_eq!(listing.len(), 10);
     assert_eq!(listing[0].title.as_deref(), Some("凛冬将至"));
     let cast = golden["episode_1_1"]["cast"].as_array().expect("cast");
@@ -362,7 +364,7 @@ fn resolve_ladder() {
         let mut host = FakeHost::new();
         let steps = chain.iter().filter_map(Value::as_str);
         let found = steps.filter(|step| *step != "bangumi").find_map(|step| {
-            resolve(
+            Tmdb::resolve(
                 &mut host,
                 &context(step.trim_end_matches("_search")),
                 &input,

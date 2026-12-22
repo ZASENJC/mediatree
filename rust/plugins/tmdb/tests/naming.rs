@@ -2,9 +2,9 @@
 
 mod support;
 
+use plugin_support::json::parse;
 use plugin_tmdb::detail::Kind;
 use plugin_tmdb::ids::{extract_imdb_id, extract_tmdb_token, media_type_scores};
-use plugin_tmdb::json::parse;
 use plugin_tmdb::naming::*;
 use serde_json::{json, Value};
 use support::golden;

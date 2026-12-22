@@ -1,7 +1,7 @@
 //! 从刮削字典生成候选与 `apply-fields`。
 
-use crate::json::Json;
-use crate::types::{ApplyFields, Candidate, Staff};
+use plugin_support::json::Json;
+use plugin_support::types::{ApplyFields, Candidate, Staff};
 
 fn text(value: &Json, key: &str) -> Option<String> {
     value.truthy(key).map(Json::py_str)

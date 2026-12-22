@@ -20,12 +20,10 @@ TMDB 刮削插件，`mediatree:scraper@1` Wasm 组件。规格见
 ## 改代码时要守住的
 
 - `scraper-raw` 与缓存内容逐字节等于 Python 的 `json.dumps(ensure_ascii=False)`，
-  因此用自己的 `json.rs`（保序，不改整数与浮点写法），不要换成 `serde_json`。
+  因此用 `../support` 的 `json`（保序，不改整数与浮点写法），不要换成 `serde_json`。
 - 缓存键沿用 Python。`lang` 不是默认值时键末尾加 `:{lang}`，否则会读到别的语言的缓存。
 - 有访问令牌时用 `Authorization` 头，没有才把 `api_key` 放进查询串；日志里两者都要打码。
 - 标题比较用的正则把 `\s` 扩成 Python 的范围（多 `\x1c`–`\x1f`）。
-- `javdatabase` 插件通过 `#[path]` 复用这里的 `json.rs`、`types.rs`、`bindings.rs`、
-  `component.rs`，改动后两个插件的测试都要跑。
 
 ## 构建与测试
 

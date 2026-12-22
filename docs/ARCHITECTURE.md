@@ -117,7 +117,7 @@ flowchart TB
 | `backend/` | 生产后端 | 冻结，例外走 [python-drift](rust-refactor/python-drift.md) |
 | `frontend/` | 前端 workspaces，结构见 [frontend/README](../frontend/README.md) | 可以，须兼容 Python 后端 |
 | `rust/` | Rust 主工作区，结构见 [rust/README](../rust/README.md) | 按车道 |
-| `rust/plugins/{bangumi,examples/hello-scraper}`、`rust/tools/{contract-harness,demo-p1}` | 4 个独立 workspace，主工作区的命令扫不到 | 按车道 |
+| `rust/plugins/{bangumi,tmdb,javdatabase,support,examples/hello-scraper}`、`rust/tools/{contract-harness,demo-p1}` | 7 个独立 workspace，主工作区的命令扫不到；`support` 是插件共用代码，不是插件 | 按车道 |
 | `contracts/` | 路由、OpenAPI、清单与事件 schema、差异规则 | 须先有 CCR |
 | `fixtures/` | 金标数据库、请求语料、上游录制、夹具媒体清单 | 只能由 `tools/golden/` 重新生成 |
 | `tools/golden/` | 在冻结 Python 上生成与校验金标的脚本 | 可以 |

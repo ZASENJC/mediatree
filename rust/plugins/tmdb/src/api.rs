@@ -1,7 +1,7 @@
 //! TMDB 传输层：鉴权、URL、缓存与失败处理。
 
-use crate::json::{parse, Json};
-use crate::types::{cache_read, Host, HttpRequest, Level};
+use plugin_support::json::{parse, Json};
+use plugin_support::types::{cache_read, Host, HttpRequest, Level};
 
 const TMDB_BASE: &str = "https://api.themoviedb.org/3";
 const IMAGE_BASE: &str = "https://image.tmdb.org/t/p";

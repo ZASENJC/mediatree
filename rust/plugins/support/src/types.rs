@@ -145,3 +145,38 @@ pub fn cache_read(host: &mut impl Host, bypass: bool, key: &str) -> Option<Json>
     let value = crate::json::parse(&host.cache_get(key)?).ok()?;
     (!value.is_empty_payload()).then_some(value)
 }
+
+/// 一个插件的五个导出函数，方法含义见 WIT。
+pub trait Scraper: 'static {
+    fn search(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        query: &str,
+        media_type: Option<&str>,
+        limit: u32,
+    ) -> Vec<Candidate>;
+
+    fn detail(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        source_id: &str,
+        media_type: Option<&str>,
+    ) -> Option<ApplyFields>;
+
+    fn resolve(host: &mut impl Host, ctx: &ScrapeContext, input: &ResolveInput)
+        -> Option<Resolved>;
+
+    fn episodes(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        source_id: &str,
+        season: i32,
+    ) -> Vec<Episode>;
+
+    fn extras(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        kind: &str,
+        args_json: &str,
+    ) -> Result<String, InvalidInput>;
+}

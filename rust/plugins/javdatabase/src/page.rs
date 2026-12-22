@@ -1,7 +1,7 @@
 //! 解析影片页与搜索页，正则与 `backend/app/javdb.py` 相同。
 
-use crate::html::unescape;
-use crate::json::Json;
+use plugin_support::html::unescape;
+use plugin_support::json::Json;
 use regex::Regex;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;

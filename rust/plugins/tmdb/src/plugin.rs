@@ -4,10 +4,15 @@ use crate::api::Api;
 use crate::detail::{self, Kind};
 use crate::fields::{apply_fields, candidate};
 use crate::naming::build_search_queries;
-use crate::types::{
-    ApplyFields, Candidate, Episode, Host, InvalidInput, ResolveInput, Resolved, ScrapeContext,
-};
 use crate::{extras as payloads, resolve as chain, season};
+use plugin_support::types::{
+    ApplyFields, Candidate, Episode, Host, InvalidInput, ResolveInput, Resolved, ScrapeContext,
+    Scraper,
+};
+
+pub struct Tmdb;
+
+plugin_support::export_scraper!(crate::plugin::Tmdb);
 
 /// `tmdb_movie` / `tmdb_tv` / `tmdb_collection` 固定类型；`tmdb`、`auto` 等返回 `None`。
 fn fixed_kind(ctx: &ScrapeContext) -> Option<Kind> {
@@ -20,48 +25,73 @@ fn target_kind(ctx: &ScrapeContext, media_type: Option<&str>) -> Kind {
         .unwrap_or(Kind::Movie)
 }
 
-pub fn search(
-    host: &mut impl Host,
-    ctx: &ScrapeContext,
-    query: &str,
-    media_type: Option<&str>,
-    limit: u32,
-) -> Vec<Candidate> {
-    let mut api = Api::new(host, ctx.bypass_cache);
-    let rows = detail::search(&mut api, target_kind(ctx, media_type), query);
-    rows.iter().take(limit as usize).map(candidate).collect()
-}
-
-pub fn detail(
-    host: &mut impl Host,
-    ctx: &ScrapeContext,
-    source_id: &str,
-    media_type: Option<&str>,
-) -> Option<ApplyFields> {
-    let mut api = Api::new(host, ctx.bypass_cache);
-    apply_fields(&detail::fetch(
-        &mut api,
-        target_kind(ctx, media_type),
-        source_id,
-    )?)
-}
-
-pub fn resolve(
-    host: &mut impl Host,
-    ctx: &ScrapeContext,
-    input: &ResolveInput,
-) -> Option<Resolved> {
-    let mut api = Api::new(host, ctx.bypass_cache);
-    let kind = fixed_kind(ctx);
-    if kind == Some(Kind::Collection) {
-        return resolve_collection(&mut api, input);
+impl Scraper for Tmdb {
+    fn search(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        query: &str,
+        media_type: Option<&str>,
+        limit: u32,
+    ) -> Vec<Candidate> {
+        let mut api = Api::new(host, ctx.bypass_cache);
+        let rows = detail::search(&mut api, target_kind(ctx, media_type), query);
+        rows.iter().take(limit as usize).map(candidate).collect()
     }
-    let found = chain::resolve(&mut api, kind, input)?;
-    Some(Resolved {
-        fields: apply_fields(&found.detail)?,
-        exact_match: found.exact,
-        search_match_passed: !found.exact,
-    })
+
+    fn detail(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        source_id: &str,
+        media_type: Option<&str>,
+    ) -> Option<ApplyFields> {
+        let mut api = Api::new(host, ctx.bypass_cache);
+        apply_fields(&detail::fetch(
+            &mut api,
+            target_kind(ctx, media_type),
+            source_id,
+        )?)
+    }
+
+    fn resolve(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        input: &ResolveInput,
+    ) -> Option<Resolved> {
+        let mut api = Api::new(host, ctx.bypass_cache);
+        let kind = fixed_kind(ctx);
+        if kind == Some(Kind::Collection) {
+            return resolve_collection(&mut api, input);
+        }
+        let found = chain::resolve(&mut api, kind, input)?;
+        Some(Resolved {
+            fields: apply_fields(&found.detail)?,
+            exact_match: found.exact,
+            search_match_passed: !found.exact,
+        })
+    }
+
+    fn episodes(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        source_id: &str,
+        season: i32,
+    ) -> Vec<Episode> {
+        if source_id.is_empty() || !source_id.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Vec::new();
+        }
+        let mut api = Api::new(host, ctx.bypass_cache);
+        season::episodes(&mut api, source_id, season)
+    }
+
+    fn extras(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        kind: &str,
+        args_json: &str,
+    ) -> Result<String, InvalidInput> {
+        let mut api = Api::new(host, ctx.bypass_cache);
+        payloads::extras(&mut api, kind, args_json)
+    }
 }
 
 /// 合集没有匹配校验：每个搜索词取第一条，由调用方按标题判断是否接受。
@@ -83,27 +113,4 @@ fn resolve_collection<H: Host>(api: &mut Api<'_, H>, input: &ResolveInput) -> Op
         }
     }
     None
-}
-
-pub fn episodes(
-    host: &mut impl Host,
-    ctx: &ScrapeContext,
-    source_id: &str,
-    season: i32,
-) -> Vec<Episode> {
-    if source_id.is_empty() || !source_id.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Vec::new();
-    }
-    let mut api = Api::new(host, ctx.bypass_cache);
-    season::episodes(&mut api, source_id, season)
-}
-
-pub fn extras(
-    host: &mut impl Host,
-    ctx: &ScrapeContext,
-    kind: &str,
-    args_json: &str,
-) -> Result<String, InvalidInput> {
-    let mut api = Api::new(host, ctx.bypass_cache);
-    payloads::extras(&mut api, kind, args_json)
 }

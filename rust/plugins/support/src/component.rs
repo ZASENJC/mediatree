@@ -4,11 +4,11 @@ use crate::bindings::exports::mediatree::scraper::scraper::{
     Guest, ResolveInput as WitResolveInput,
 };
 use crate::bindings::mediatree::scraper::{host as wit_host, types as wit};
-use crate::plugin;
 use crate::types::{
     ApplyFields, Candidate, Episode, Host, HttpRequest, HttpResponse, InvalidInput, Level,
-    ResolveInput, ResolveMode, Resolved, ScrapeContext, Staff,
+    ResolveInput, ResolveMode, Resolved, ScrapeContext, Scraper, Staff,
 };
+use std::marker::PhantomData;
 
 struct WasmHost;
 
@@ -174,16 +174,17 @@ impl From<Episode> for wit::Episode {
     }
 }
 
-struct Component;
+/// `S` 的组件形式，由 [`crate::export_scraper`] 导出。
+pub struct Component<S>(PhantomData<S>);
 
-impl Guest for Component {
+impl<S: Scraper> Guest for Component<S> {
     fn search(
         ctx: wit::ScrapeContext,
         query: String,
         media_type: Option<String>,
         limit: u32,
     ) -> Result<Vec<wit::Candidate>, wit::ScrapeError> {
-        let found = plugin::search(
+        let found = S::search(
             &mut WasmHost,
             &ctx.into(),
             &query,
@@ -198,7 +199,7 @@ impl Guest for Component {
         source_id: String,
         media_type: Option<String>,
     ) -> Result<Option<wit::ApplyFields>, wit::ScrapeError> {
-        let found = plugin::detail(
+        let found = S::detail(
             &mut WasmHost,
             &ctx.into(),
             &source_id,
@@ -211,7 +212,7 @@ impl Guest for Component {
         ctx: wit::ScrapeContext,
         input: WitResolveInput,
     ) -> Result<Option<wit::Resolved>, wit::ScrapeError> {
-        let found = plugin::resolve(&mut WasmHost, &ctx.into(), &input.into());
+        let found = S::resolve(&mut WasmHost, &ctx.into(), &input.into());
         Ok(found.map(Into::into))
     }
 
@@ -220,7 +221,7 @@ impl Guest for Component {
         source_id: String,
         season: i32,
     ) -> Result<Vec<wit::Episode>, wit::ScrapeError> {
-        let found = plugin::episodes(&mut WasmHost, &ctx.into(), &source_id, season);
+        let found = S::episodes(&mut WasmHost, &ctx.into(), &source_id, season);
         Ok(found.into_iter().map(Into::into).collect())
     }
 
@@ -229,18 +230,6 @@ impl Guest for Component {
         kind: String,
         args_json: String,
     ) -> Result<String, wit::ScrapeError> {
-        Ok(plugin::extras(
-            &mut WasmHost,
-            &ctx.into(),
-            &kind,
-            &args_json,
-        )?)
+        Ok(S::extras(&mut WasmHost, &ctx.into(), &kind, &args_json)?)
     }
-}
-
-#[allow(unsafe_code)]
-mod export {
-    use super::Component;
-
-    crate::bindings::export!(Component with_types_in crate::bindings);
 }

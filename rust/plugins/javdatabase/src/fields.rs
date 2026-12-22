@@ -1,7 +1,7 @@
 //! 影片字典 → 候选与 `apply-fields`。
 
-use crate::json::{parse, Json};
-use crate::types::{ApplyFields, Candidate, Staff};
+use plugin_support::json::{parse, Json};
+use plugin_support::types::{ApplyFields, Candidate, Staff};
 
 const SOURCE: &str = "javdatabase";
 

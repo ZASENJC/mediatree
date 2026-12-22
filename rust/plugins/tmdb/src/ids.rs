@@ -1,8 +1,8 @@
 //! 名称里的 TMDB / IMDB ID，以及只有 ID、没有类型时的电影 / 剧集推断。
 
 use crate::detail::Kind;
-use crate::json::{parse, Json};
 use crate::naming::{has_episode_hint, patterns, python_regex, TMDB_TYPED, TMDB_UNTYPED};
+use plugin_support::json::{parse, Json};
 use regex::Regex;
 use std::sync::LazyLock;
 

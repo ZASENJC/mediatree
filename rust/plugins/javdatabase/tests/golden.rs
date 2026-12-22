@@ -2,11 +2,11 @@
 
 mod support;
 
-use plugin_javdatabase::json::{parse, Json};
 use plugin_javdatabase::page::{clean_text, parse_movie};
-use plugin_javdatabase::plugin::{detail, resolve, search};
+use plugin_javdatabase::plugin::Javdatabase;
 use plugin_javdatabase::site::code_variants;
-use plugin_javdatabase::types::{ApplyFields, ResolveInput, ResolveMode, Staff};
+use plugin_support::json::{parse, Json};
+use plugin_support::types::{ApplyFields, ResolveInput, ResolveMode, Scraper, Staff};
 use serde_json::{json, Value};
 use support::{context, golden, sha256, value, FakeHost};
 
@@ -71,7 +71,7 @@ fn searches() {
     for case in golden["scenarios"].as_array().expect("scenarios") {
         let mut host = FakeHost::new();
         let code = code(case);
-        let found = search(&mut host, &context(), code, None, 10);
+        let found = Javdatabase::search(&mut host, &context(), code, None, 10);
         assert_eq!(host.keys(), requests(case), "{code}");
         assert_eq!(found.is_empty(), case["result"].is_null(), "{code}");
         if let Some(found) = found.first() {
@@ -87,9 +87,9 @@ fn candidates() {
     let golden = golden("bangumi_javdb/javdb.apply_fields.json");
     let case = &golden["candidate_case"];
     let mut host = FakeHost::new();
-    let found = search(&mut host, &context(), code(case), None, 10);
+    let found = Javdatabase::search(&mut host, &context(), code(case), None, 10);
     assert_eq!(host.keys(), requests(case));
-    let row = |found: &plugin_javdatabase::types::Candidate| {
+    let row = |found: &plugin_support::types::Candidate| {
         let raw: Value = serde_json::from_str(found.raw_json.as_deref().unwrap()).unwrap();
         let mut keys: Vec<&String> = raw.as_object().unwrap().keys().collect();
         keys.sort();
@@ -102,7 +102,7 @@ fn candidates() {
         })
     };
     assert_eq!(found.iter().map(row).collect::<Value>(), case["result"]);
-    assert!(search(&mut host, &context(), code(case), None, 0).is_empty());
+    assert!(Javdatabase::search(&mut host, &context(), code(case), None, 0).is_empty());
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn details() {
     let golden = golden("bangumi_javdb/javdb.apply_fields.json");
     for case in golden["detail_cases"].as_array().expect("detail_cases") {
         let mut host = FakeHost::new();
-        let fields = detail(&mut host, &context(), code(case), None);
+        let fields = Javdatabase::detail(&mut host, &context(), code(case), None);
         assert_eq!(host.keys(), requests(case));
         let fields = fields.as_ref().map_or(Value::Null, wit_fields);
         assert_eq!(fields, case["apply_fields"]);
@@ -125,7 +125,7 @@ fn explicit_code_gate() {
     for case in gate.as_array().expect("matrix") {
         let mut host = FakeHost::new();
         let movie = Some(case["movie"].clone()).filter(|movie| !movie.is_null());
-        let resolved = resolve(&mut host, &context(), &input("SSIS-001", movie));
+        let resolved = Javdatabase::resolve(&mut host, &context(), &input("SSIS-001", movie));
         let runs = case["full_scrape_would_run"] == true;
         assert_eq!(resolved.is_some(), runs, "{}", case["label"]);
         assert_eq!(host.requests.len(), if runs { 2 } else { 0 });
@@ -145,7 +145,8 @@ fn metadata_ladder() {
         let mut host = FakeHost::new();
         let movie = json!({"local_metadata": rung["local_metadata"]});
         let input = input(rung["code"].as_str().expect("code"), Some(movie));
-        let fields = resolve(&mut host, &context(), &input).map(|resolved| resolved.fields);
+        let fields =
+            Javdatabase::resolve(&mut host, &context(), &input).map(|resolved| resolved.fields);
         let observed = &rung["observed"];
         let get = |pick: fn(&ApplyFields) -> &Option<String>| json!(fields.as_ref().map(pick));
         assert_eq!(get(|fields| &fields.title), observed["title"]);
@@ -193,7 +194,7 @@ fn caches() {
     let cold = &golden["scenarios"][0];
     let row = &cold["rows"][0];
     let mut host = FakeHost::new();
-    let first = detail(&mut host, &context(), "SSIS-001", None);
+    let first = Javdatabase::detail(&mut host, &context(), "SSIS-001", None);
     assert_eq!(host.keys(), requests(cold));
     let stored = host.cache["javdb_cache:SSIS-001"].clone();
     assert_eq!(json!(stored.len()), row["data_bytes"]);
@@ -202,13 +203,22 @@ fn caches() {
     assert_eq!(copy.get("source_id"), Some(&Json::str("SSIS-001")));
     assert!(host.ttls.iter().all(|ttl| *ttl == 24 * 60 * 60));
 
-    assert_eq!(detail(&mut host, &context(), " SSIS-001 ", None), first);
+    assert_eq!(
+        Javdatabase::detail(&mut host, &context(), " SSIS-001 ", None),
+        first
+    );
     host.cache.remove("javdb_search:code:SSIS-001");
-    assert_eq!(detail(&mut host, &context(), "SSIS-001", None), first);
+    assert_eq!(
+        Javdatabase::detail(&mut host, &context(), "SSIS-001", None),
+        first
+    );
     assert_eq!(host.requests.len(), 2, "两层缓存各自都能命中");
 
     let mut bypass = context();
     bypass.bypass_cache = true;
-    assert_eq!(detail(&mut host, &bypass, "SSIS-001", None), first);
+    assert_eq!(
+        Javdatabase::detail(&mut host, &bypass, "SSIS-001", None),
+        first
+    );
     assert_eq!(host.requests.len(), 4);
 }

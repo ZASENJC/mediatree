@@ -2,7 +2,7 @@
 name = "plugin-tmdb"
 version = "0.0.0"
 edition = "2021"
-rust-version = "1.82"
+rust-version = "1.97"
 license = "MIT"
 publish = false
 description = "MediaTree TMDB scraper plugin (mediatree:scraper@1)"
@@ -15,10 +15,8 @@ description = "MediaTree TMDB scraper plugin (mediatree:scraper@1)"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+plugin-support = { path = "../support" }
 regex = "1"
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-wit-bindgen = "0.41"
 
 [dev-dependencies]
 plugin-runner = { path = "../../services/plugin-runner" }

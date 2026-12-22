@@ -1,8 +1,8 @@
 //! 按番号查找影片：搜索页 → 直连地址 → 番号变体，以及 24 小时的两层缓存。
 
-use crate::json::Json;
 use crate::page::{card_for_code, closest_card, parse_movie, Card};
-use crate::types::{cache_read, Host, HttpRequest, Level};
+use plugin_support::json::Json;
+use plugin_support::types::{cache_read, Host, HttpRequest, Level};
 
 const DEFAULT_BASE: &str = "https://www.javdatabase.com";
 const TIMEOUT_MS: u32 = 10_000;

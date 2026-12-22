@@ -1,8 +1,8 @@
 //! 搜索与详情：把上游响应投影成 Python 写进缓存和 `scraper_raw` 的字典。
 
 use crate::api::{image, objects, Api, Failure, LANGUAGE};
-use crate::json::Json;
-use crate::types::Host;
+use plugin_support::json::Json;
+use plugin_support::types::Host;
 
 const DETAIL_APPEND: &str = "credits,external_ids,keywords,release_dates,content_ratings";
 const SEARCH_CAP: usize = 5;
