@@ -1,0 +1,246 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+import { findMovie, openSettings } from './helpers'
+
+/**
+ * 新接口的响应在浏览器里替换掉，因此对旧后端也能验证界面。
+ * 这里的字段就是前端依赖的形状。
+ */
+const json = (route: Route, body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(body) })
+
+const now = Date.now()
+const scanTask = {
+  id: '01JFB0000000000000000000A1', kind: 'scan', scope: '/media/Anime', trigger: 'manual', state: 'running',
+  cancel_requested: false, progress: { done: 12, total: 40, failed: 1 }, created_at: now, finished_at: null,
+}
+const backupTask = {
+  id: '01JFA0000000000000000000A1', kind: 'backup', scope: null, trigger: 'schedule', state: 'failed',
+  progress: null, error: '磁盘空间不足', created_at: now - 60_000, finished_at: now - 50_000,
+}
+
+async function mockTasks(page: Page) {
+  const state = { scan: { ...scanTask } as Record<string, unknown> }
+  await page.route('**/api/tasks?*', route => json(route, { tasks: [state.scan, backupTask] }))
+  await page.route('**/api/tasks/*/cancel', route => {
+    state.scan = { ...state.scan, state: 'cancelled', finished_at: Date.now() }
+    return json(route, state.scan)
+  })
+  await page.route('**/api/events', route => json(route, { detail: 'Not Found' }, 404))
+  return state
+}
+
+test('任务中心：顶栏提示、取消、设置页里的完整列表', async ({ page }) => {
+  await mockTasks(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: /任务中心，1 个任务进行中/ }).click()
+  const panel = page.getByRole('dialog', { name: '任务中心' })
+  await expect(panel.getByText('扫描 · Anime')).toBeVisible()
+  await expect(panel.getByText(/12\/40/)).toBeVisible()
+  await expect(panel.getByText('磁盘空间不足')).toBeVisible()
+  await panel.getByRole('button', { name: '取消' }).click()
+  await expect(panel.getByText('已取消')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: /任务中心，/ })).toHaveCount(0)
+
+  await openSettings(page, '任务中心')
+  await expect(page.getByRole('tabpanel').getByText('扫描 · Anime')).toBeVisible()
+})
+
+test('任务进度由事件流推送，断开后改为轮询', async ({ page }) => {
+  const state = await mockTasks(page)
+  await page.unroute('**/api/events')
+  let connections = 0
+  await page.route('**/api/events', route => {
+    connections += 1
+    const line = { type: 'task.updated', data: { ...scanTask, progress: { done: 30, total: 40 } } }
+    // 响应发完即断开，等同于连接中断。
+    return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `\n${JSON.stringify(line)}\n` })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: /任务中心，1 个/ }).click()
+  await expect.poll(() => connections).toBeGreaterThan(1)
+  state.scan = { ...state.scan, progress: { done: 39, total: 40 } }
+  await expect(page.getByText(/39\/40/)).toBeVisible()
+})
+
+test('服务状态：中文名称，核心服务不能停用，停用要确认', async ({ page }) => {
+  const modules = [
+    { id: 'catalog', kind: 'core-service', version: '1', generation: 1, state: 'ready', healthy: true, needs_operator: false, last_error: null },
+    { id: 'metadata', kind: 'service', version: '1', generation: 1, state: 'ready', healthy: true, needs_operator: false, last_error: null },
+    { id: 'subtitles', kind: 'service', version: '1', generation: 3, state: 'crashloop', healthy: false, needs_operator: true, last_error: '进程启动后立即退出' },
+  ]
+  await page.route('**/api/modules', route => json(route, { modules }))
+  await page.route('**/api/modules/metadata/disable', route => {
+    modules[1] = { ...modules[1], state: 'disabled', healthy: false }
+    return json(route, { ok: true, id: 'metadata', generation: 2 })
+  })
+  await page.goto('/')
+  await openSettings(page, '服务状态')
+  const row = (id: string) => page.locator(`[data-service="${id}"]`)
+  await expect(row('catalog')).toContainText('媒体库浏览')
+  await expect(row('catalog').getByRole('button', { name: '停用' })).toHaveCount(0)
+  await expect(row('subtitles')).toContainText('反复出错')
+  await expect(row('subtitles')).toContainText('进程启动后立即退出')
+
+  page.once('dialog', dialog => dialog.accept())
+  await row('metadata').getByRole('button', { name: '停用' }).click()
+  await expect(row('metadata')).toContainText('已停用')
+  await expect(row('metadata').getByRole('button', { name: '启用' })).toBeVisible()
+})
+
+test('服务暂停时说明原因，恢复后自动刷新', async ({ page }) => {
+  let down = true
+  await page.route('**/api/folders*', route => down
+    ? json(route, { detail: '模块暂不可用', code: 'module_unavailable', module: 'catalog' }, 503)
+    : route.continue())
+  await page.goto('/')
+  await expect(page.getByText('“媒体库浏览”服务暂时不可用，请稍后再试')).toBeVisible()
+  down = false
+  await expect(page.locator('.home-poster-card').first()).toBeVisible({ timeout: 15_000 })
+})
+
+test('播放进度存不上时暂存本机，恢复后补传', async ({ page }) => {
+  let down = true
+  const saved: unknown[] = []
+  await page.route('**/api/progress/*', route => {
+    if (route.request().method() !== 'POST') return json(route, { position: 0, played: false, progress_percent: 0 })
+    if (down) return json(route, { detail: '存储服务暂不可用', code: 'storage_unavailable' }, 503)
+    saved.push(route.request().postDataJSON())
+    return json(route, { ok: true, played: false, progress_percent: 50 })
+  })
+  await page.goto('/')
+  const movie = await findMovie(page, 'ABP123.mp4')
+  await page.goto(`/detail/${movie.id}`)
+  const video = page.locator('video.art-video')
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await page.waitForTimeout(700)
+  await page.getByRole('button', { name: '返回' }).click()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mediatree:player:progress_outbox'))).toContain(`"movie_id":${movie.id}`)
+
+  down = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => saved.length).toBe(1)
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mediatree:player:progress_outbox'))).toBeNull()
+})
+
+test('健康检查：从设置进入，分类显示，点击跳到影片或文件夹', async ({ page }) => {
+  await page.goto('/')
+  const movie = await findMovie(page, 'Movie [tmdbid=603].mkv')
+  const item = { id: movie.id, title: '黑客帝国', path: movie.path, size: 1_500_000_000 }
+  await page.route('**/api/library/health?*', route => json(route, {
+    media_root: movie.media_root,
+    counts: { duplicates: 1, missing_episodes: 1, unscraped: 250, missing_cover: 0, pending_review: 0 },
+    duplicates: [{ key: 'tmdb:movie:603', title: '黑客帝国', movies: [item, { ...item, id: movie.id + 1, path: '备份/黑客帝国.mkv' }] }],
+    missing_episodes: [{ folder: '葬送的芙莉莲', title: '葬送的芙莉莲', season: 1, present: [1, 2, 4], missing: [3] }],
+    unscraped: [item], missing_cover: [], pending_review: [],
+  }))
+  await openSettings(page, '媒体库')
+  await page.locator('.settings-library-card', { hasText: 'Anime' }).getByRole('button', { name: '健康检查' }).click()
+  await expect(page.getByRole('heading', { name: '媒体库健康检查' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '设置' })).toHaveCount(0)
+  await expect(page.getByText('2 个文件')).toBeVisible()
+
+  await page.getByRole('tab', { name: /未刮削/ }).click()
+  await expect(page.getByText('共 250 项，这里显示前 1 项')).toBeVisible()
+  await page.getByRole('tab', { name: /疑似缺集/ }).click()
+  await page.getByText('可能缺第 3 集').click()
+  await expect(page).toHaveURL(/\/folder\?/)
+  await page.goBack()
+  await page.getByRole('tab', { name: /重复影片/ }).click()
+  await page.getByRole('link', { name: /黑客帝国/ }).first().click()
+  await expect(page).toHaveURL(new RegExp(`/detail/${movie.id}$`))
+})
+
+test('自动备份：修改设置、删除备份', async ({ page }) => {
+  let schedule = { enabled: false, interval_hours: 24, keep: 7, last_run: null as number | null, last_error: null as string | null, next_run: null as number | null }
+  let backups = [
+    { name: 'mediatree-20261222-040000.db', size: 5_242_880, created_at: now },
+    { name: 'mediatree-20261221-040000.db', size: 5_000_000, created_at: now - 86_400_000 },
+  ]
+  await page.route('**/api/backup/schedule', route => {
+    if (route.request().method() === 'POST') schedule = { ...schedule, ...route.request().postDataJSON(), next_run: now + 3_600_000 }
+    return json(route, schedule)
+  })
+  await page.route('**/api/backups', route => json(route, { backups }))
+  await page.route('**/api/backups/*', route => {
+    backups = backups.filter(item => !route.request().url().includes(item.name))
+    return json(route, { ok: true })
+  })
+  await page.goto('/')
+  await openSettings(page, '数据与更新')
+  const toggle = page.getByRole('switch', { name: '定时备份数据库' })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.getByLabel('保留份数').selectOption('14')
+  await expect.poll(() => schedule).toMatchObject({ enabled: true, interval_hours: 24, keep: 14 })
+
+  const list = page.getByRole('list', { name: '已有的自动备份' }).getByRole('listitem')
+  await expect(list).toHaveCount(2)
+  page.once('dialog', dialog => dialog.accept())
+  await list.first().getByRole('button', { name: '删除' }).click()
+  await expect(list).toHaveCount(1)
+})
+
+test.describe('登录提示', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  const submit = async (page: Page) => {
+    await page.goto('/login')
+    await page.getByPlaceholder('输入账号').fill('admin')
+    await page.getByPlaceholder('输入密码').fill('whatever-1')
+    await page.getByRole('button', { name: '登录' }).click()
+  }
+
+  test('尝试太多次时倒计时并禁用按钮', async ({ page }) => {
+    await page.route('**/api/auth/login', route => json(route, { detail: '尝试次数过多，请稍后再试' }, 429, { 'Retry-After': '30' }))
+    await submit(page)
+    await expect(page.getByRole('alert')).toContainText('尝试次数过多')
+    await expect(page.getByRole('button', { name: /请等待 \d+ 秒/ })).toBeDisabled()
+  })
+
+  test('管理员信息丢失时给出恢复办法', async ({ page }) => {
+    await page.route('**/api/auth/login', route => json(route, { detail: '管理员账号丢失，已停止初始化', code: 'admin_lost' }, 503))
+    await submit(page)
+    await expect(page.getByRole('heading', { name: '管理员账号信息丢失' })).toBeVisible()
+    await expect(page.getByText('mt-host reset-admin')).toBeVisible()
+  })
+})
+
+test.describe('手机宽度', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true })
+
+  test('各页面不出现横向滚动', async ({ page }) => {
+    await mockTasks(page)
+    await page.route('**/api/modules', route => json(route, {
+      modules: [{ id: 'user-state', kind: 'service', version: '1', state: 'degraded', healthy: false, last_error: 'connection refused: /run/mediatree/very/long/socket/path/user-state.sock' }],
+    }))
+    await page.goto('/')
+    await expect(page.locator('.home-poster-card').first()).toBeVisible()
+    const movie = await findMovie(page, 'Movie [tmdbid=603].mkv')
+    const fits = async (name: string) => {
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      expect(overflow, `${name} 横向溢出`).toBeLessThanOrEqual(0)
+    }
+    await fits('首页')
+    for (const name of ['设置', '登出']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    }
+    await page.getByRole('button', { name: '更多导航，有任务进行中' }).click()
+    await page.getByRole('button', { name: '任务 (1)' }).click()
+    await expect(page.getByRole('dialog', { name: '任务中心' })).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    for (const tab of ['通用', '媒体库', '数据与更新', '任务中心', '服务状态']) {
+      if (tab === '通用') await openSettings(page, tab)
+      else await page.getByRole('tab', { name: tab }).click()
+      await fits(`设置 ${tab}`)
+      const panel = page.locator('.settings-tab-content')
+      expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth), `设置 ${tab} 内容溢出`).toBeLessThanOrEqual(0)
+    }
+    for (const url of [`/detail/${movie.id}`, '/browse', '/favorites', '/library-health']) {
+      await page.goto(url)
+      await page.waitForLoadState('networkidle')
+      await fits(url)
+    }
+  })
+})

@@ -1,0 +1,31 @@
+import { defineConfig } from '@playwright/test'
+
+export default defineConfig({
+  testDir: '.',
+  outputDir: 'test-results',
+  // 所有用例共用一个后端，写操作会互相影响，只能逐个跑。
+  workers: 1,
+  timeout: 30_000,
+  expect: { timeout: 10_000 },
+  reporter: 'list',
+  use: {
+    baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:39100',
+    locale: 'zh-CN',
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+    launchOptions: {
+      executablePath: process.env.E2E_CHROMIUM ?? '/usr/bin/chromium',
+      // 没有显卡的机器用软件渲染，否则 VR 画面没有 WebGL 可用。
+      args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    },
+  },
+  projects: [
+    { name: 'setup', testMatch: 'first-run.setup.ts' },
+    {
+      name: 'app',
+      testMatch: '*.spec.ts',
+      dependencies: ['setup'],
+      use: { storageState: 'e2e/test-results/session.json', viewport: { width: 1280, height: 800 } },
+    },
+  ],
+})

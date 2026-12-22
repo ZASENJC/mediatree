@@ -23,6 +23,7 @@
     "components",
     "features",
     "extensions",
+    "e2e",
     "test",
     "types"
   ]
