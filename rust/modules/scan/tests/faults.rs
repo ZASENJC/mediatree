@@ -31,18 +31,21 @@ async fn a_library_survives_renames_deletions_and_a_lost_mount() {
     let before = rig.movies();
     assert!(before.iter().all(|movie| movie.position.is_some()));
 
-    // A new name is a new file, as in Python; the other rows stay as they are.
+    // DIFF-111: a new name is the same movie.
     let show = rig.media.join("anime/Show");
     fs::rename(show.join("30.mkv"), show.join("31.mkv")).unwrap();
     let result = scan().await;
     assert_eq!(
         (&result["total"], &result["removed"]),
-        (&30.into(), &1.into())
+        (&30.into(), &0.into())
     );
     let after = rig.movies();
     assert_eq!(after[..29], before[..29]);
     assert_eq!(after[29].path, rig.path("anime/Show/31.mkv"));
-    assert!(after[29].id > before[29].id && after[29].position.is_none());
+    assert_eq!(
+        (after[29].id, after[29].position),
+        (before[29].id, before[29].position)
+    );
 
     fs::remove_file(show.join("31.mkv")).unwrap();
     assert_eq!(scan().await["removed"], 1);

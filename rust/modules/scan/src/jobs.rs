@@ -334,13 +334,17 @@ impl Scan {
             code: "invalid_scope".to_owned(),
             message: error.to_string(),
         })?;
+        let data_dir = self.platform.context().data_dir.clone().unwrap_or_default();
         let storage = self.platform.storage();
         let summary = storage
             .with_lease(&scope, LEASE_WAIT, |lease| async {
                 let store = LeasedLibrary::new(lease, self.database.clone(), task.clone());
-                scan_library(&store, Arc::new(DiskFs), library).await
+                scan_library(&store, Arc::new(DiskFs), library, data_dir).await
             })
             .await?;
+        if summary.is_outdated {
+            self.jobs.ask_again(media_root);
+        }
         // Scraping starts on this event, so the lease has to be free by now.
         let completed = ScanCompletedData {
             media_root: media_root.to_owned(),

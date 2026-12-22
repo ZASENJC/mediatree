@@ -6,7 +6,9 @@ use serde_json::{json, Value};
 use super::{golden_file, text, touch};
 use mt_store::queries::scan::KnownFile;
 
-use crate::cleanup::{plan_cleanup, CleanupPlan, MAX_REMOVAL_PERCENT, RATIO_GUARD_MIN_ROWS};
+use crate::cleanup::{
+    plan_cleanup, CleanupPlan, MAX_REMOVAL_PERCENT, OFFLINE_MIN_ROWS, RATIO_GUARD_MIN_ROWS,
+};
 
 fn rows(paths: impl IntoIterator<Item = String>) -> Vec<KnownFile> {
     (1..)
@@ -46,13 +48,14 @@ fn the_guard_matrix() {
         let plan = plan_cleanup(
             &DiskFs,
             text(&root),
+            rows.len(),
             &rows,
             usize::try_from(scanned).unwrap(),
         );
         let (removed, reason) = match plan {
             CleanupPlan::Nothing => (0, None),
             CleanupPlan::Skip { reason } => (0, Some(reason)),
-            CleanupPlan::Remove { ids, report } => {
+            CleanupPlan::Remove { ids, report, .. } => {
                 assert_eq!(ids, (1..=report.missing as i64).collect::<Vec<_>>());
                 (ids.len(), None)
             }
@@ -89,10 +92,103 @@ fn a_library_that_loses_more_than_half_of_its_files_keeps_all_rows() {
             touch(&root, &format!("{index}.mkv"));
         }
         let rows = rows((0..count).map(|index| format!("{}/{index}.mkv", text(&root))));
-        let plan = plan_cleanup(&DiskFs, text(&root), &rows, count - missing);
+        let plan = plan_cleanup(&DiskFs, text(&root), count, &rows, count - missing);
         let is_planned = matches!(&plan, CleanupPlan::Remove { ids, .. } if ids.len() == missing);
         assert_eq!(is_planned, is_removed, "{missing} of {count}: {plan:?}");
         assert_eq!(matches!(plan, CleanupPlan::Skip { .. }), !is_removed);
+    }
+}
+
+/// Rows `<folder>/<index>.mkv`, none of which has a file.
+fn gone(root: &std::path::Path, folders: &[(&str, usize)]) -> Vec<KnownFile> {
+    let paths = folders.iter().flat_map(|(folder, count)| {
+        (0..*count).map(move |index| format!("{}/{folder}/{index}.mkv", text(root)))
+    });
+    rows(paths)
+}
+
+#[test]
+fn diff_110_rows_below_an_empty_folder_stay() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    for folder in ["nas/usb", "few", "emptied", "left"] {
+        std::fs::create_dir_all(root.join(folder)).unwrap();
+    }
+    touch(root, "left/poster.jpg");
+    let min = OFFLINE_MIN_ROWS;
+    // One row too few, a folder that is not empty, and one that is gone as well.
+    let removed = [("few/Show", min - 1), ("left", min), ("deleted/Show", min)];
+    let removed_rows = 3 * min - 1;
+    let known = 1000;
+
+    let missing = gone(root, &removed);
+    let plan = plan_cleanup(&DiskFs, text(root), known, &missing, 1);
+    let CleanupPlan::Remove { ids, kept, .. } = plan else {
+        panic!("{plan:?}");
+    };
+    assert_eq!((ids.len(), kept), (removed_rows, None));
+
+    // The rows of a mount count together, whatever folders they were in.
+    let mut offline = vec![("nas/usb/A/S1", min / 2), ("nas/usb/B", min / 2)];
+    let missing = gone(root, &offline);
+    let plan = plan_cleanup(&DiskFs, text(root), known, &missing, 1);
+    let CleanupPlan::Skip { reason } = plan else {
+        panic!("{plan:?}");
+    };
+    let folder = |name: &str| format!("“{}/{name}”", text(root));
+    let expected = format!(
+        "{}是空的，里面原有的 20 条影片记录没有删除。如果是磁盘掉线，恢复后重新扫描即可；\
+         如果确实清空了，请把空文件夹也删掉，再扫描一次。",
+        folder("nas/usb")
+    );
+    assert_eq!(reason, expected);
+
+    // Everything else is still cleaned up.
+    offline.push(("emptied", min));
+    offline.extend(removed);
+    let missing = gone(root, &offline);
+    let plan = plan_cleanup(&DiskFs, text(root), known, &missing, 1);
+    let CleanupPlan::Remove { ids, report, kept } = plan else {
+        panic!("{plan:?}");
+    };
+    let expected: Vec<_> = missing[2 * min..].iter().map(|row| row.id).collect();
+    assert_eq!((&ids, report.missing), (&expected, removed_rows));
+    let named = format!(
+        "{}、{}是空的，里面原有的 40 条",
+        folder("emptied"),
+        folder("nas/usb")
+    );
+    assert!(kept.unwrap().starts_with(&named));
+
+    // The user deletes the empty folder.
+    std::fs::remove_dir(root.join("emptied")).unwrap();
+    let missing = gone(root, &[("emptied", min)]);
+    let plan = plan_cleanup(&DiskFs, text(root), known, &missing, 1);
+    assert!(matches!(plan, CleanupPlan::Remove { ids, kept: None, .. } if ids.len() == min));
+}
+
+#[test]
+fn diff_110_the_half_that_may_go_is_half_of_what_is_online() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    std::fs::create_dir(root.join("nas")).unwrap();
+    // 100 rows, 60 of them offline: 20 of the other 40 may go, 21 may not.
+    for (missing, is_removed) in [(20, true), (21, false)] {
+        let missing = gone(root, &[("nas", 60), ("deleted", missing)]);
+        let plan = plan_cleanup(&DiskFs, text(root), 100, &missing, 1);
+        match plan {
+            CleanupPlan::Remove { ids, kept, .. } => {
+                assert!(is_removed && ids.len() == 20 && kept.is_some());
+            }
+            CleanupPlan::Skip { reason } => {
+                assert!(!is_removed && reason.contains("60 条影片记录"), "{reason}");
+                assert!(
+                    reason.contains("21 of 40 files disappeared at once"),
+                    "{reason}"
+                );
+            }
+            CleanupPlan::Nothing => panic!(),
+        }
     }
 }
 
@@ -114,6 +210,7 @@ impl MediaFs for Locked {
         Ok(Stat {
             kind: EntryKind::Dir,
             id: (0, 0),
+            size: 0,
             modified: std::time::SystemTime::UNIX_EPOCH,
         })
     }
@@ -126,19 +223,19 @@ impl MediaFs for Locked {
 #[test]
 fn unreadable_is_not_missing() {
     let rows = rows(["/m/locked/a.mkv".to_owned(), "/m/b.mkv".to_owned()]);
-    let CleanupPlan::Remove { ids, .. } = plan_cleanup(&Locked, "/m", &rows, 1) else {
+    let CleanupPlan::Remove { ids, .. } = plan_cleanup(&Locked, "/m", 2, &rows, 1) else {
         panic!("the missing file must be removed");
     };
     assert_eq!(ids, [2]);
     assert_eq!(
-        plan_cleanup(&Locked, "/locked/", &rows, 1),
+        plan_cleanup(&Locked, "/locked/", 2, &rows, 1),
         CleanupPlan::Skip {
             reason: "media root is unreadable ([Errno 13] Permission denied: '/locked')".to_owned()
         }
     );
     let missing = "media root is missing (mount unavailable?)".to_owned();
     assert_eq!(
-        plan_cleanup(&DiskFs, "", &rows, 1),
+        plan_cleanup(&DiskFs, "", 2, &rows, 1),
         CleanupPlan::Skip { reason: missing }
     );
 }

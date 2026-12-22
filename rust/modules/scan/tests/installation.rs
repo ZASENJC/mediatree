@@ -147,9 +147,13 @@ impl Installation {
         self.dir.join("media").join(name)
     }
 
-    fn touch(&self, name: &str) {
+    fn write(&self, name: &str, size: usize) {
         fs::create_dir_all(self.media(name).parent().unwrap()).unwrap();
-        fs::write(self.media(name), b"").unwrap();
+        fs::write(self.media(name), vec![0; size]).unwrap();
+    }
+
+    fn rename(&self, from: &str, to: &str) {
+        fs::rename(self.media(from), self.media(to)).unwrap();
     }
 
     /// The ids by file, as the pages get them.
@@ -195,7 +199,8 @@ fn a_library_keeps_its_history() {
     home.token = token.as_str().unwrap().to_owned();
 
     for episode in 1..=30 {
-        home.touch(&format!("anime/Show/{episode:02}.mkv"));
+        home.write(&format!("anime/Show/{episode:02}.mkv"), episode);
+        home.write(&format!("anime/nas/Old/{episode:02}.mkv"), 100 + episode);
     }
     let library = json!({ "media_root": home.media("anime"), "scraper": "none", "enabled": true });
     home.post("/api/setup/save", &json!({ "libraries": [library] }));
@@ -203,7 +208,7 @@ fn a_library_keeps_its_history() {
         let movies = home.movies("movies");
         (movies.len() == count).then_some(movies)
     };
-    let mut expected = until("the first scan", || all(&home, 30));
+    let mut expected = until("the first scan", || all(&home, 60));
 
     let (watched, favorite) = (expected["anime/Show/01.mkv"], expected["anime/Show/02.mkv"]);
     let progress = json!({ "position": 321.5, "duration": 1400.0 });
@@ -218,28 +223,45 @@ fn a_library_keeps_its_history() {
     };
     check(&home, &expected);
 
-    // The watcher asks for these scans. As in Python, a new name is a new movie.
-    let old = expected.remove("anime/Show/29.mkv").unwrap();
-    fs::rename(
-        home.media("anime/Show/29.mkv"),
-        home.media("anime/Show/99.mkv"),
-    )
-    .unwrap();
-    let renamed = until("the new name", || {
+    // DIFF-111: the watched file gets another name, then every file another folder. The
+    // watcher asks for these scans.
+    home.rename("anime/Show/01.mkv", "anime/Show/99.mkv");
+    expected.remove("anime/Show/01.mkv").unwrap();
+    expected.insert("anime/Show/99.mkv".to_owned(), watched);
+    until("the new name", || {
         home.movies("movies").remove("anime/Show/99.mkv")
     });
-    assert!(renamed > old);
-    expected.insert("anime/Show/99.mkv".to_owned(), renamed);
-    until("the old name is gone", || all(&home, 30));
+    check(&home, &expected);
+    home.rename("anime/Show", "anime/Series");
+    expected = expected
+        .into_iter()
+        .map(|(name, id)| (name.replace("anime/Show/", "anime/Series/"), id))
+        .collect();
+    until("the new folder", || {
+        home.movies("movies").remove("anime/Series/99.mkv")
+    });
     check(&home, &expected);
 
-    expected.remove("anime/Show/30.mkv").unwrap();
-    fs::remove_file(home.media("anime/Show/30.mkv")).unwrap();
-    until("the file is gone", || all(&home, 29));
+    // DIFF-110: a disk inside the library goes away and comes back.
+    let parked = home.dir.join("parked");
+    fs::rename(home.media("anime/nas"), &parked).unwrap();
+    fs::create_dir(home.media("anime/nas")).unwrap();
+    std::thread::sleep(A_WHILE);
+    let status = home.scan("anime");
+    let reason = status["cleanup_skipped"].as_str().unwrap_or_default();
+    assert!(reason.contains("30 条影片记录没有删除"), "{status}");
+    check(&home, &expected);
+    fs::remove_dir(home.media("anime/nas")).unwrap();
+    fs::rename(&parked, home.media("anime/nas")).unwrap();
+    assert_eq!(home.scan("anime")["cleanup_skipped"], Value::Null);
+    check(&home, &expected);
+
+    expected.remove("anime/Series/30.mkv").unwrap();
+    fs::remove_file(home.media("anime/Series/30.mkv")).unwrap();
+    until("the file is gone", || all(&home, 59));
     check(&home, &expected);
 
     // The disk goes away: first its mount point is empty, then even that is missing.
-    let parked = home.dir.join("parked");
     fs::rename(home.media("anime"), &parked).unwrap();
     fs::create_dir(home.media("anime")).unwrap();
     std::thread::sleep(A_WHILE);
@@ -257,19 +279,19 @@ fn a_library_keeps_its_history() {
     check(&home, &expected);
 
     fs::rename(&parked, home.media("anime")).unwrap();
-    home.touch("anime/Show/31.mkv");
+    home.write("anime/Series/31.mkv", 31);
     expected.insert(
-        "anime/Show/31.mkv".to_owned(),
+        "anime/Series/31.mkv".to_owned(),
         until("the disk is back", || {
-            home.movies("movies").remove("anime/Show/31.mkv")
+            home.movies("movies").remove("anime/Series/31.mkv")
         }),
     );
     assert_eq!(home.scan("anime")["cleanup_skipped"], Value::Null);
     check(&home, &expected);
 
     // A folder nobody has registered becomes a library by itself.
-    home.touch("movies/Film (2019)/film.mkv");
-    until("the new library", || all(&home, 31));
+    home.write("movies/Film (2019)/film.mkv", 1);
+    until("the new library", || all(&home, 61));
     let settings = home.get("/api/library-settings");
     assert!(settings.to_string().contains("/media/movies"), "{settings}");
 }

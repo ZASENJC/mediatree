@@ -1,6 +1,7 @@
 mod cleanup;
 mod golden;
 mod log;
+mod renames;
 mod run;
 mod status;
 

@@ -28,6 +28,7 @@ pub struct Stat {
     pub kind: EntryKind,
     /// Device and inode, equal for two names of one file.
     pub id: (u64, u64),
+    pub size: u64,
     pub modified: SystemTime,
 }
 
@@ -86,6 +87,7 @@ impl MediaFs for DiskFs {
         Ok(Stat {
             kind: kind_of(metadata.file_type()),
             id: (metadata.dev(), metadata.ino()),
+            size: metadata.size(),
             modified: metadata.modified()?,
         })
     }

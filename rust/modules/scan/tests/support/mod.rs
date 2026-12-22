@@ -94,9 +94,13 @@ impl Rig {
     }
 
     pub fn touch(&self, name: &str) {
+        self.write(name, 0);
+    }
+
+    pub fn write(&self, name: &str, size: usize) {
         let path = self.media.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, b"").unwrap();
+        fs::write(path, vec![0; size]).unwrap();
     }
 
     /// Sends a command without a lease as another module.
@@ -140,7 +144,7 @@ impl Rig {
     }
 
     pub fn column(&self, sql: &str) -> Vec<String> {
-        let grant = ReadGrant::all_tables(["movies", "user_data"]);
+        let grant = ReadGrant::all_tables(["movies", "user_data", "tags", "categories"]);
         let store = open_readonly(&self.data.join("browser.db"), grant).unwrap();
         let mut statement = store.connection().prepare(sql).unwrap();
         let rows = statement.query_map([], |row| row.get(0)).unwrap();

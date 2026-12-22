@@ -23,10 +23,17 @@ pub(crate) struct Library {
     pub uses_javdatabase: bool,
 }
 
+/// A folder that holds videos.
+pub(crate) struct VideoFolder<'a> {
+    pub path: &'a str,
+    /// Relative to the media root, `.` for the root itself.
+    pub levels: &'a str,
+    pub special_parent_levels: Option<String>,
+    pub listing: &'a Listing,
+    pub videos: Vec<&'a str>,
+}
+
 /// Visits every video until `emit` breaks: a folder's own files, then its subfolders, by name.
-///
-/// Extras directly under the media root are left out, and so are hidden and system folders.
-/// Links to directories are not followed.
 pub(crate) fn walk_library(
     fs: &dyn MediaFs,
     library: &Library,
@@ -34,8 +41,39 @@ pub(crate) fn walk_library(
 ) {
     let root = normalize(&library.media_root);
     let zone = local_zone();
+    walk_folders(&mut DirCache::new(fs), &root, &mut |dirs, found| {
+        let folder = Folder {
+            library,
+            zone: &zone,
+            root: &root,
+            name: split_path(found.path).1,
+            path: found.path,
+            levels: found.levels,
+            special_parent_levels: found.special_parent_levels,
+        };
+        folder.emit_items(dirs, found.listing, &found.videos, emit)
+    });
+}
+
+/// The path of every video [`walk_library`] would visit.
+pub(crate) fn list_videos(fs: &dyn MediaFs, media_root: &str) -> Vec<String> {
+    let mut paths = Vec::new();
     let mut dirs = DirCache::new(fs);
-    let mut pending = vec![(root.clone(), String::from("."))];
+    walk_folders(&mut dirs, &normalize(media_root), &mut |_, folder| {
+        paths.extend(folder.videos.iter().map(|video| join(folder.path, video)));
+        ControlFlow::Continue(())
+    });
+    paths
+}
+
+/// Extras directly under the media root are left out, and so are hidden and system folders.
+/// Links to directories are not followed.
+fn walk_folders<'fs>(
+    dirs: &mut DirCache<'fs>,
+    root: &str,
+    visit: &mut dyn FnMut(&mut DirCache<'fs>, VideoFolder<'_>) -> ControlFlow<()>,
+) {
+    let mut pending = vec![(root.to_owned(), String::from("."))];
     while let Some((path, levels)) = pending.pop() {
         let Some(listing) = dirs.list(&path) else {
             continue;
@@ -45,8 +83,7 @@ pub(crate) fn walk_library(
         if special_parent_levels.as_deref() == Some("") {
             if !videos.is_empty() {
                 tracing::info!(
-                    "Scan skip root-level sp folder: media_root='{}' folder='{levels}'",
-                    library.media_root
+                    "Scan skip root-level sp folder: media_root='{root}' folder='{levels}'"
                 );
             }
             continue;
@@ -63,19 +100,14 @@ pub(crate) fn walk_library(
         if videos.is_empty() {
             continue;
         }
-        let folder = Folder {
-            library,
-            zone: &zone,
-            root: &root,
-            name: split_path(&path).1,
+        let folder = VideoFolder {
             path: &path,
             levels: &levels,
             special_parent_levels,
+            listing: &listing,
+            videos,
         };
-        if folder
-            .emit_items(&mut dirs, &listing, &videos, emit)
-            .is_break()
-        {
+        if visit(dirs, folder).is_break() {
             return;
         }
     }
