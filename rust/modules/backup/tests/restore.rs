@@ -143,6 +143,7 @@ async fn malicious_archives_are_refused_before_anything_is_written() {
     rig.assert_no_leftovers();
 }
 
+/// DIFF-066：Python 没有上限，51 KB 的归档能写满 50 MB。
 #[tokio::test(flavor = "multi_thread")]
 async fn oversized_archives_are_refused() {
     let rig = Rig::new().await;
@@ -255,4 +256,115 @@ async fn a_refused_database_leaves_artwork_alone_too() {
     assert_eq!(sha256(&rig.database()), before);
     assert_eq!(fs::read(rig.data.join("covers/a.jpg")).unwrap(), b"current");
     rig.assert_no_leftovers();
+}
+
+/// 把数据库文件里的 `from` 全部换成同样长的 `to`；空闲区域里可能有旧的副本。
+fn patched(database: &[u8], from: &str, to: &str) -> Vec<u8> {
+    assert_eq!(from.len(), to.len());
+    let mut database = database.to_vec();
+    let mut changed = 0;
+    for start in 0..=database.len() - from.len() {
+        if database[start..].starts_with(from.as_bytes()) {
+            database[start..start + to.len()].copy_from_slice(to.as_bytes());
+            changed += 1;
+        }
+    }
+    assert!(changed > 0, "{from} is not in the database");
+    database
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn damaged_and_newer_databases_are_refused_and_nothing_changes() {
+    let rig = Rig::new().await;
+    let app = rig.app().await;
+    let database = download(&app, "/api/backup").await.body.to_vec();
+    fs::create_dir(rig.data.join("covers")).unwrap();
+    fs::write(rig.data.join("covers/a.jpg"), "current").unwrap();
+    rig.add_category("later");
+
+    let mut damaged = database.clone();
+    let middle = damaged.len() / 2;
+    damaged[middle..].fill(0xa5);
+    let cut = database[..database.len() / 2].to_vec();
+    // 结构与本版本不同，例如来自更新的版本。
+    let newer = patched(&database, "movie_ids TEXT", "movie_ids BLOB");
+    for (name, content) in [("damaged", damaged), ("cut", cut), ("newer", newer)] {
+        let full = archive(&[
+            file("browser.db", content.clone()),
+            file("covers/a.jpg", "other"),
+            file("covers/b.jpg", "other"),
+        ]);
+        for request in [upload("a.db", &content), upload("a.tar.gz", &full)] {
+            let reply = app.send(request).await;
+            assert_eq!(reply.status, 400, "{name}: {}", reply.text());
+            assert!(detail(&reply).contains("更新的版本，原数据未改动"));
+        }
+        assert_eq!(count(&rig.database(), "categories"), 1);
+        assert_eq!(rig.movies(), 24);
+        let covers = fs::read_dir(rig.data.join("covers")).unwrap().count();
+        assert_eq!(covers, 1, "{name}");
+        assert_eq!(fs::read(rig.data.join("covers/a.jpg")).unwrap(), b"current");
+        rig.assert_no_leftovers();
+    }
+    assert_eq!(rig.world.host().published(), []);
+
+    // 归档在传输中被截断。
+    let whole = archive(&[file("browser.db", database)]);
+    let reply = app
+        .send(upload("a.tar.gz", &whole[..whole.len() / 2]))
+        .await;
+    assert_eq!(reply.status, 400);
+    assert!(detail(&reply).contains("已损坏"));
+    assert_eq!(count(&rig.database(), "categories"), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_database_with_an_unmerged_log_is_refused_with_the_reason() {
+    let rig = Rig::new().await;
+    let app = rig.app().await;
+    let database = download(&app, "/api/backup").await.body.to_vec();
+    for name in ["browser.db-wal", "browser.db-journal"] {
+        let members = [
+            file("browser.db", database.clone()),
+            file(name, "changes"),
+            file("covers/a.jpg", "other"),
+        ];
+        let reply = app.send(upload("a.tar.gz", &archive(&members))).await;
+        assert_eq!(reply.status, 400);
+        assert!(detail(&reply).contains("未合并"), "{}", detail(&reply));
+        assert!(detail(&reply).contains("重新备份"));
+    }
+    assert!(!rig.data.join("covers").exists());
+    fs::write(rig.data.join("copy.db"), &database).unwrap();
+    fs::write(rig.data.join("copy.db-wal"), "changes").unwrap();
+    let path = json!({ "path": rig.data.join("copy.db") });
+    let reply = app.post("/api/restore", path).await;
+    assert!(detail(&reply).contains("未合并"));
+
+    // 空的日志没有内容，可以恢复。
+    let members = [
+        file("browser.db", database),
+        file("browser.db-wal", ""),
+        file("browser.db-shm", "index"),
+    ];
+    let reply = app.send(upload("a.tar.gz", &archive(&members))).await;
+    assert_eq!(reply.status, 200, "{}", reply.text());
+    rig.assert_no_leftovers();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn records_without_a_movie_are_kept_and_explained() {
+    let rig = Rig::new().await;
+    let app = rig.app().await;
+    let database = download(&app, "/api/backup").await.body;
+    rig.world
+        .storaged()
+        .respond("admin.restore", json!({ "orphan_count": 3 }));
+    let reply = app.send(upload("a.db", &database)).await;
+    let body = reply.json();
+    assert_eq!(body["orphan_count"], 3);
+    assert_eq!(
+        body["notice"],
+        "备份里有 3 条标签、观看记录或收藏找不到对应的影片，已原样保留，不影响使用"
+    );
 }

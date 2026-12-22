@@ -4,12 +4,12 @@ use std::time::Duration;
 
 use axum::extract::DefaultBodyLimit;
 use mt_fs::Limits;
-use sdk::web::blocking;
 use sdk::{Module, ModuleManifest, ModuleRoutes, Platform, Routes};
 
 use crate::admin::Admin;
 use crate::schedule::{self, Schedule};
-use crate::{download, files, restore, snapshot, staging, upload};
+use crate::staging::Staging;
+use crate::{download, files, restore, snapshot, swap, upload};
 
 #[derive(Debug)]
 pub struct Backup {
@@ -20,8 +20,8 @@ pub struct Backup {
     pub(crate) schedule: Schedule,
     pub(crate) limits: Limits,
     pub(crate) tick: Duration,
-    /// 快照与恢复互斥。
-    pub(crate) turn: tokio::sync::Mutex<()>,
+    pub(crate) patience: Duration,
+    pub(crate) turn: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Debug, Clone)]
@@ -71,7 +71,8 @@ impl Backup {
             paths,
             limits: Limits::default(),
             tick: schedule::TICK,
-            turn: tokio::sync::Mutex::new(()),
+            patience: swap::PATIENCE,
+            turn: Arc::default(),
         })
     }
 
@@ -86,6 +87,13 @@ impl Backup {
     #[must_use]
     pub fn with_tick(mut self, tick: Duration) -> Self {
         self.tick = tick;
+        self
+    }
+
+    /// 改变请求最多等多久：等另一个备份或恢复，或等中断的恢复了结。
+    #[must_use]
+    pub fn with_patience(mut self, patience: Duration) -> Self {
+        self.patience = patience;
         self
     }
 }
@@ -113,15 +121,13 @@ impl Module for Backup {
 
     fn start(self: Arc<Self>) {
         snapshot::remove_partial(&self.paths.backups(), snapshot::PARTIAL_PREFIX, None);
-        // 先记下遗留的目录再开始服务，免得误删新的恢复。
-        let leftovers = staging::leftovers(&self.paths.data);
-        if !leftovers.is_empty() {
-            let module = Arc::clone(&self);
-            tokio::spawn(async move {
-                let _turn = module.turn.lock().await;
-                let data = module.paths.data.clone();
-                blocking(move || restore::finish_interrupted(&leftovers, &data)).await;
-            });
+        let leftovers = Staging::leftovers(&self.paths.data);
+        // 开始服务之前占住，新的备份和恢复要等上次的恢复了结。
+        if let (false, Ok(turn)) = (
+            leftovers.is_empty(),
+            Arc::clone(&self.turn).try_lock_owned(),
+        ) {
+            tokio::spawn(Arc::clone(&self).resume(turn, leftovers));
         }
         let module = Arc::clone(&self);
         self.platform

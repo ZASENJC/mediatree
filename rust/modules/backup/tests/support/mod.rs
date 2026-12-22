@@ -221,30 +221,32 @@ pub fn members(archive: &[u8]) -> Vec<(String, bool, u64)> {
 /// 独立的 `mt-storaged` 进程。
 pub struct Storaged {
     child: std::sync::Mutex<Child>,
-    socket: PathBuf,
+    directory: PathBuf,
+    data: PathBuf,
 }
 
 impl Storaged {
     fn start(directory: &Path, data: &Path) -> Self {
-        let socket = directory.join("real-storaged.sock");
-        let log = fs::File::create(directory.join("storaged.log")).unwrap();
-        let child = Command::new(program())
-            .env_clear()
-            .env("MT_SOCKET", &socket)
-            .env("MT_DATA_DIR", data)
-            .env("MT_INTERNAL_ROOT", hex(&ROOT_KEY))
-            .stdin(Stdio::null())
-            .stdout(log.try_clone().unwrap())
-            .stderr(log)
-            .spawn()
-            .unwrap();
         let storaged = Self {
-            child: std::sync::Mutex::new(child),
-            socket,
+            child: std::sync::Mutex::new(launch(directory, data)),
+            directory: directory.to_owned(),
+            data: data.to_owned(),
         };
+        storaged.wait();
+        storaged
+    }
+
+    /// `kill -9` 之后像 host 那样重新启动。
+    pub fn restart(&self) {
+        self.kill();
+        *self.child.lock().unwrap() = launch(&self.directory, &self.data);
+        self.wait();
+    }
+
+    fn wait(&self) {
         let deadline = Instant::now() + Duration::from_secs(20);
-        while UnixStream::connect(&storaged.socket).is_err() {
-            let log = || fs::read_to_string(directory.join("storaged.log")).unwrap();
+        while UnixStream::connect(self.socket()).is_err() {
+            let log = || fs::read_to_string(self.directory.join("storaged.log")).unwrap();
             assert!(
                 Instant::now() < deadline,
                 "storaged did not start: {}",
@@ -252,7 +254,10 @@ impl Storaged {
             );
             std::thread::sleep(Duration::from_millis(20));
         }
-        storaged
+    }
+
+    fn socket(&self) -> PathBuf {
+        self.directory.join("real-storaged.sock")
     }
 
     /// 以 `module` 的身份执行一条命令。失败时返回状态码与响应体。
@@ -262,14 +267,16 @@ impl Storaged {
         mac.update(identity.as_bytes());
         let token = hex(&mac.finalize().into_bytes());
         let body = json!({ "args": args }).to_string();
-        let mut socket = UnixStream::connect(&self.socket).map_err(|_| (503, Value::Null))?;
+        let mut socket = UnixStream::connect(self.socket()).map_err(|_| (503, Value::Null))?;
         let request = format!(
             "POST /cmd/{name} HTTP/1.1\r\nHost: storaged\r\nConnection: close\r\n\
              Content-Type: application/json\r\nX-MT-Module: {identity}\r\n\
              X-MT-Internal-Token: {token}\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         );
-        socket.write_all(request.as_bytes()).unwrap();
+        socket
+            .write_all(request.as_bytes())
+            .map_err(|_| (503, Value::Null))?;
         let mut answer = String::new();
         socket
             .read_to_string(&mut answer)
@@ -295,6 +302,20 @@ impl Drop for Storaged {
     fn drop(&mut self) {
         self.kill();
     }
+}
+
+fn launch(directory: &Path, data: &Path) -> Child {
+    let log = fs::File::create(directory.join("storaged.log")).unwrap();
+    Command::new(program())
+        .env_clear()
+        .env("MT_SOCKET", directory.join("real-storaged.sock"))
+        .env("MT_DATA_DIR", data)
+        .env("MT_INTERNAL_ROOT", hex(&ROOT_KEY))
+        .stdin(Stdio::null())
+        .stdout(log.try_clone().unwrap())
+        .stderr(log)
+        .spawn()
+        .unwrap()
 }
 
 /// 编译并返回 `mt-storaged`。模块不能依赖服务 crate，所以不能用 `CARGO_BIN_EXE_`。

@@ -16,7 +16,7 @@ use http_body_util::BodyExt as _;
 use sdk::testkit::{eventually, ModuleProcess, TestWorld};
 use sdk::TaskState;
 use serde_json::json;
-use support::{archive, count, detail, download, file, sha256, upload, Rig};
+use support::{count, detail, download, sha256, upload, Rig};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_mod-backup");
 
@@ -151,49 +151,6 @@ async fn a_cancelled_or_killed_upload_changes_nothing() {
     })
     .await;
     assert_eq!(sha256(&rig.database()), before);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn artwork_is_completed_after_a_kill_once_the_database_was_replaced() {
-    let rig = Rig::new().await;
-    let database = {
-        let app = rig.app().await;
-        download(&app, "/api/backup").await.body
-    };
-    let total = 4000;
-    let mut members = vec![file("browser.db", database)];
-    members.extend((0..total).map(|index| file(&format!("covers/{index}.jpg"), "x")));
-    let request = upload("backup.tar.gz", &archive(&members));
-    let mut process = spawn(&rig, 1).await;
-    let client = process.client().clone();
-    let request = tokio::spawn(async move {
-        let (mut parts, body) = request.into_parts();
-        parts.headers.insert("x-mt-auth", "app".parse().unwrap());
-        client
-            .with_timeout(Duration::from_secs(60))
-            .send(Request::from_parts(parts, body))
-            .await
-    });
-    let committed = || {
-        staging(&rig)
-            .iter()
-            .any(|path| path.join("committed").exists())
-    };
-    while !committed() {
-        assert!(
-            !request.is_finished(),
-            "the restore finished before it was killed"
-        );
-        tokio::task::yield_now().await;
-    }
-    process.kill();
-    let moved = || fs::read_dir(rig.data.join("covers")).map_or(0, Iterator::count);
-    assert!(moved() < total, "the kill came too late to prove anything");
-
-    let _process = spawn(&rig, 2).await;
-    eventually("the rest of the artwork arrives", || moved() == total).await;
-    eventually("the staging area is removed", || staging(&rig).is_empty()).await;
-    assert_eq!(rig.movies(), 24);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -385,6 +342,56 @@ async fn disk_full_before_backup() {
     let backups = app.get("/api/backups").await.json();
     let name = backups["backups"][0]["name"].as_str().unwrap();
     assert_eq!(count(&rig.backups().join(name), "movies"), 24);
+}
+
+#[test]
+fn a_disk_that_fills_up_during_a_restore() {
+    on_a_small_disk("disk_full_during_restore", 90);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "由 a_disk_that_fills_up_during_a_restore 在小磁盘上执行"]
+async fn disk_full_during_restore() {
+    let rig = small_rig().await;
+    let app = rig.app().await;
+    fs::create_dir(rig.data.join("covers")).unwrap();
+    fs::write(rig.data.join("covers/a.jpg"), "saved").unwrap();
+    let full = download(&app, "/api/backup?backup_type=full").await.body;
+    fs::write(rig.data.join("covers/a.jpg"), "current").unwrap();
+    rig.add_category("later");
+
+    // 检查过空间之后才写满：依次只剩 0、256 KiB……，停在恢复的不同步骤。
+    let mut refused = 0;
+    for free in 0.. {
+        let (storaged, data) = (rig.storaged.clone(), rig.data.clone());
+        rig.world.storaged().on("admin.restore", move |args| {
+            tokio::task::block_in_place(|| {
+                let filler = fill(&data);
+                let file = fs::File::options().write(true).open(&filler).unwrap();
+                let length = file.metadata().unwrap().len();
+                file.set_len(length - (free * 256 * 1024)).unwrap();
+                let answer = storaged.command("backup", "admin.restore", args);
+                fs::remove_file(filler).unwrap();
+                answer.map_err(|(status, answer)| {
+                    (status, answer["code"].as_str().unwrap().to_owned())
+                })
+            })
+        });
+        let reply = app.send(upload("a.tar.gz", &full)).await;
+        let cover = fs::read_to_string(rig.data.join("covers/a.jpg")).unwrap();
+        let categories = count(&rig.database(), "categories");
+        rig.assert_no_leftovers();
+        assert_eq!(rig.movies(), 24);
+        if reply.status == 200 {
+            assert_eq!((cover.as_str(), categories), ("saved", 0));
+            break;
+        }
+        assert_eq!(reply.status, 500, "{}", reply.text());
+        assert!(detail(&reply).contains("原数据未改动"));
+        assert_eq!((cover.as_str(), categories), ("current", 1), "{free}");
+        refused += 1;
+    }
+    assert!(refused >= 3, "only {refused} attempts ran out of space");
 }
 
 #[test]

@@ -71,9 +71,9 @@ pub fn remove_partial(backups: &Path, prefix: &str, except: Option<&Path>) {
 }
 
 impl Backup {
-    /// 生成快照。与恢复互斥，同一时间只做一个。
+    /// 生成快照。
     pub(crate) async fn snapshot(&self) -> Result<Snapshot, Refusal> {
-        let _turn = self.turn.lock().await;
+        let _turn = self.take_turn().await?;
         let paths = self.paths.clone();
         let path = blocking(move || {
             let backups = paths.backups();

@@ -1,6 +1,6 @@
 //! 对 storaged 的 `admin.*` 调用，都在这个文件里。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use axum::http::Method;
@@ -18,6 +18,27 @@ const TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// 数据库被占用时最多等多久。
 const PATIENCE: Duration = Duration::from_secs(30);
 const RETRY: Duration = Duration::from_millis(250);
+
+pub const REJECTED: &str =
+    "备份文件已损坏、不是 MediaTree 的数据库，或来自更新的版本，原数据未改动";
+
+/// 换下来的旧库。storaged 用一次改名写下它，那就是恢复的提交点。
+pub fn replaced_database(live: &Path) -> PathBuf {
+    beside(live, ".pre-restore")
+}
+
+/// storaged 正在恢复，或者中断后还没有重启来收尾。
+pub fn restore_unfinished(live: &Path) -> bool {
+    [".restore-candidate", ".restore-undo"]
+        .iter()
+        .any(|suffix| beside(live, suffix).try_exists().unwrap_or(true))
+}
+
+fn beside(live: &Path, suffix: &str) -> PathBuf {
+    let mut name = live.as_os_str().to_owned();
+    name.push(suffix);
+    name.into()
+}
 
 #[derive(Debug)]
 pub struct Admin {
@@ -54,23 +75,23 @@ impl Admin {
             })
     }
 
-    /// 校验 `src` 并用它换下正式库。`src` 不会被修改，没通过校验时正式库也不变。
+    /// 校验 `src` 并用它换下正式库。`src` 不会被修改。
+    ///
+    /// 出错时不一定没有换成：命令可能已经执行而回答丢了，要用 [`restore_unfinished`]
+    /// 和 [`replaced_database`] 核对。
     pub async fn restore(&self, src: &Path) -> Result<Restored, Refusal> {
-        let args = json!({ "src": src, "verify": true, "keep_backup": true });
+        let args = json!({ "src": src, "keep_backup": true });
         self.command("admin.restore", args)
             .await
             .map_err(|error| match error {
                 Failed::Unreachable => storage_unavailable(),
-                Failed::Interrupted => Refusal::new(
-                    503,
-                    "存储服务中断，无法确认恢复是否完成，请刷新页面核对数据",
-                ),
+                Failed::Interrupted => Refusal::new(503, "存储服务中断，恢复未完成，原数据未改动"),
                 Failed::Refused(code) if is_busy(&code) => busy(),
                 Failed::Refused(code) => match code.as_str() {
                     "restore_rejected" | "invalid_arguments" | "path_not_allowed" => {
-                        Refusal::new(400, "备份文件已损坏或不是 MediaTree 的数据库，原数据未改动")
+                        Refusal::new(400, REJECTED)
                     }
-                    _ => Refusal::new(500, "恢复失败，原数据已保留，请查看日志"),
+                    _ => Refusal::new(500, "恢复失败，原数据未改动，请查看日志"),
                 },
             })
     }

@@ -19,7 +19,7 @@
     { "id": "backup.files.delete", "method": "DELETE", "path": "/api/backups/{name}", "auth": "app", "timeout_ms": 5000, "stream": false },
     { "id": "backup.files.restore", "method": "POST", "path": "/api/backups/{name}/restore", "auth": "app", "timeout_ms": 0, "stream": false }
   ],
-  "events": { "publish": [], "subscribe": [] },
+  "events": { "publish": ["database.restored"], "subscribe": [] },
   "storage": { "read": {}, "commands": ["admin.*"] },
   "permissions": { "fs": [], "net": [], "exec": [] },
   "config_keys": [],

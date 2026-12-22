@@ -163,7 +163,9 @@ async fn a_failed_backup_reports_why_and_keeps_every_old_one() {
 async fn manual_backups_can_be_listed_restored_and_deleted() {
     let rig = Rig::new().await;
     let app = rig.app().await;
-    assert_eq!(app.get("/api/backups").await.text(), r#"{"backups":[]}"#);
+    let empty = app.get("/api/backups").await.json();
+    assert_eq!(empty["backups"], json!([]));
+    assert!(empty["note"].as_str().unwrap().contains("不含设置"));
     let task = app.post("/api/backups", json!({})).await.json();
     assert_eq!(
         (&task["kind"], &task["trigger"]),

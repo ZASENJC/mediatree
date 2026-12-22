@@ -25,6 +25,10 @@ pub const MANUAL: &str = "mediatree_backup";
 pub const TASK: &str = "backup";
 const SCOPE: &str = "server";
 
+/// 随备份列表给界面显示。
+const NOTE: &str = "备份包含影片库、观看记录、收藏与标签，完整备份另含封面和剧照。\
+    备份不含设置（包括登录账号）和上传的字幕字体，换机器时请另行保存。";
+
 #[derive(Debug, Serialize)]
 pub struct BackupFile {
     pub name: String,
@@ -38,7 +42,7 @@ pub async fn list(State(module): State<Arc<Backup>>) -> Result<Response, Failure
     let files = blocking(move || saved(&backups))
         .await
         .map_err(|error| Refusal::io("读取备份列表", &error))?;
-    Ok(web::json(&json!({ "backups": files })))
+    Ok(web::json(&json!({ "backups": files, "note": NOTE })))
 }
 
 /// 立即备份一次，返回任务。已有备份在进行时返回那个任务。
