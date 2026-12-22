@@ -382,8 +382,6 @@ pub fn register_capabilities(registry: &mut Registry, discovery: &Discovery) -> 
 /// dead module's `crashloop` is never overwritten by a `degraded` that came from
 /// three timeouts against a socket nobody bound.
 pub async fn probe_loop(supervisor: Supervisor, interval: Duration) {
-    let token = supervisor.internal_token().to_string();
-    let run_root = supervisor.paths().run_root.clone();
     loop {
         tokio::time::sleep(interval).await;
         let statuses = supervisor.statuses().await;
@@ -391,7 +389,8 @@ pub async fn probe_loop(supervisor: Supervisor, interval: Duration) {
             if !status.state.is_running() {
                 continue;
             }
-            let socket = crate::capabilities::socket_path(&run_root, &status.id, status.generation);
+            let socket = supervisor.socket_of(&status.id, status.generation);
+            let token = supervisor.root_key().token(&status.id, status.generation);
             let healthy = probe_once(&socket, &token).await;
             supervisor.record_ready_probe(&status.id, healthy).await;
         }

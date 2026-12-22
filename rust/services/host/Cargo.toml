@@ -18,8 +18,6 @@ description = "MediaTree host: PID 1 supervisor, capability registry, generation
 #     tmp + fsync + rename, which is `mt_fs::write_atomic`.
 #   * `mt-auth`   - `MT_INTERNAL_TOKEN` needs 32 bytes from the OS CSPRNG; the crate
 #     re-exports `getrandom` so the host does not add its own entropy source.
-#   * `mt-ipc`    - the `/internal/*` wire: the token check and the blocking UDS client
-#     the readiness probe uses (C7's hand-off note names both).
 #   * `rusqlite`  - `runtime.db` only. Red line 3 explicitly allows SQL in
 #     `services/host` for that one file; `check-sql` enforces the boundary.
 #   * `axum`      - host serves three public routes and `/internal/*` over the same
@@ -37,7 +35,6 @@ mt-store.workspace = true
 mt-proc.workspace = true
 mt-fs.workspace = true
 mt-auth.workspace = true
-mt-ipc.workspace = true
 # `preserve_order` is load-bearing: `/api/version`'s eight keys are contractually
 # ordered (B9 Q5), and `serde_json`'s default `BTreeMap` would sort them into
 # alphabetical order the first time one passed through a `Value`.

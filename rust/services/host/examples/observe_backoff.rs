@@ -18,6 +18,7 @@ use contracts::manifest::{
     Drain, DrainMode, Health, HotSwap, ModuleKind, ModuleManifest, ModuleRoute, Permissions,
     Platform, Protocol, Resources, StorageSpec,
 };
+use host::identity::RootKey;
 use host::lifecycle::{backoff_for, FailureWindow, ModuleState};
 use host::logs::LogFile;
 use host::runtime_db::RuntimeDb;
@@ -92,7 +93,7 @@ async fn main() {
 
     println!();
     println!("== 真实子进程：启动 → 崩溃 → 退避 → 重启 ==");
-    let supervisor = Supervisor::new(paths.clone(), "observe-token".to_string());
+    let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     let runtime = std::sync::Arc::new(std::sync::Mutex::new(
         RuntimeDb::open(&dir).expect("runtime.db"),
     ));

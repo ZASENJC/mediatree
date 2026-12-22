@@ -71,7 +71,7 @@ async fn run() -> Result<(), u8> {
 
     // 2. The recorder: transitions go to runtime.db, the log and the registry.
     let runtime = Arc::clone(&bootstrapped.state.runtime);
-    let registry = bootstrapped.state.registry_handle();
+    let registry = Arc::clone(&bootstrapped.state.capabilities);
     bootstrapped
         .supervisor
         .install_recorder(Recorder {
@@ -82,7 +82,7 @@ async fn run() -> Result<(), u8> {
         .await;
 
     // 3. The internal socket.
-    let socket = bootstrapped.state.host_socket();
+    let socket = bootstrapped.supervisor.paths().host_socket.clone();
     if let Some(parent) = socket.parent() {
         if let Err(error) = std::fs::create_dir_all(parent) {
             eprintln!("host: 无法创建 {}: {error}", parent.display());
@@ -109,8 +109,8 @@ async fn run() -> Result<(), u8> {
     //    module's SDK may read `/internal/config` while it mounts, and a listener that
     //    nobody is accepting on would make that call wait for the whole discovery pass.
     let supervisor = bootstrapped.supervisor.clone();
-    let modules_root = bootstrapped.state.host_paths().data_dir.join("modules");
-    let registry = bootstrapped.state.registry_handle();
+    let modules_root = bootstrapped.supervisor.paths().data_dir.join("modules");
+    let registry = Arc::clone(&bootstrapped.state.capabilities);
     let modules_handle = tokio::spawn({
         let supervisor = supervisor.clone();
         async move {
@@ -151,40 +151,18 @@ async fn run() -> Result<(), u8> {
         }
     });
 
-    // 5. DIFF-009: schedule the one-shot `media_root = ''` migration, on its own task
-    //    because storaged (the only writer, and a child of this process) may still be
-    //    opening `browser.db`. The marker lives in runtime.db, so this is safe to
-    //    repeat: an already-migrated database is a no-op.
+    // 5. The one-time library migration, once storaged accepts connections.
     {
-        let socket = bootstrapped.state.host_paths().storaged_socket;
-        let token = bootstrapped.state.internal_token.to_string();
+        let supervisor = bootstrapped.supervisor.clone();
         let runtime = Arc::clone(&bootstrapped.state.runtime);
         tokio::spawn(async move {
-            // The ledger read/write happen through short synchronous locks: a
-            // `rusqlite::Connection` is `Send` but not `Sync`, so its guard must not be
-            // held across the `await` inside the schedule.
-            let check = || {
-                let guard = runtime
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                host::bootstrap::media_root_cleanup_applied(&guard)
-                    .map_err(|error| error.to_string())
-            };
-            let mark = || {
-                let guard = runtime
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                host::bootstrap::mark_media_root_cleanup_applied(&guard)
-                    .map_err(|error| error.to_string())
-            };
-            let result =
-                host::bootstrap::schedule_media_root_cleanup(socket, token, check, mark).await;
-            if result.already_applied {
-                eprintln!("host: media_root='' 一次性迁移已执行过（runtime.db 有标记），跳过");
-            } else if let Some(error) = &result.error {
-                eprintln!("host: 启动迁移未能完成：{error}（下次启动会重试）");
-            } else {
-                eprintln!("host: 启动迁移已完成（admin.migrate，DIFF-009）；标记已写入 runtime.db");
+            let socket = supervisor.paths().storaged_socket.clone();
+            let root = supervisor.root_key();
+            let wait = host::migration::WAIT_FOR_WRITER;
+            match host::migration::run_once(&runtime, &socket, root, wait).await {
+                Ok(true) => eprintln!("host: 一次性数据迁移已完成"),
+                Ok(false) => {}
+                Err(error) => eprintln!("host: 数据迁移未完成，下次启动重试：{error}"),
             }
         });
     }

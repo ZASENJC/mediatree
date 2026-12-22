@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use host::capabilities::Registry;
+use host::identity::RootKey;
 use host::lifecycle::{ModuleState, Policy};
 use host::modules::{discover, exit_watch, register_capabilities, start_all};
 use host::runtime_db::RuntimeDb;
@@ -96,7 +97,7 @@ fn paths() -> Paths {
 }
 
 fn supervisor(paths: &Paths) -> Supervisor {
-    Supervisor::new(paths.host.clone(), "b".repeat(32))
+    Supervisor::new(paths.host.clone(), RootKey::from_bytes([1; 32]))
 }
 
 async fn install(supervisor: &Supervisor, dir: &Path) {

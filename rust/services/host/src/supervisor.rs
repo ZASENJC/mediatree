@@ -50,6 +50,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{broadcast, Mutex};
 
 use crate::capabilities::{socket_path, Registry};
+use crate::identity::RootKey;
 use crate::lifecycle::{
     backoff_for, transition, FailureWindow, LifecycleEvent, ModuleState, Policy, ReadinessStreak,
 };
@@ -108,6 +109,12 @@ impl ModuleSpec {
     #[must_use]
     pub fn id(&self) -> &str {
         &self.manifest.id
+    }
+
+    /// `storaged` verifies callers and `gateway` signs for its targets, so only those
+    /// two receive the root key.
+    fn holds_root_key(&self) -> bool {
+        self.policy == Policy::CoreService && matches!(self.id(), "storaged" | "gateway")
     }
 
     /// The module's socket for `generation` (03 §3.1).
@@ -369,56 +376,46 @@ pub struct SpawnPlan {
     pub args: Vec<String>,
     /// Environment entries added to the inherited set.
     pub env: Vec<(String, String)>,
+    /// Inherited entries the child must not see.
+    pub env_remove: Vec<std::ffi::OsString>,
     /// Working directory.
     pub cwd: Option<PathBuf>,
 }
 
 impl SpawnPlan {
-    /// Builds the plan `03 §3.1` describes for one module generation.
+    /// The environment of `03 §3.1` for one module generation.
     #[must_use]
     pub fn for_module(
         spec: &ModuleSpec,
-        run_root: &Path,
         generation: u64,
         paths: &HostPaths,
-        internal_token: &str,
+        root: &RootKey,
     ) -> Self {
-        let socket = spec.socket(run_root, generation);
-        let env = vec![
-            ("MT_MODULE_ID".to_string(), spec.id().to_string()),
-            ("MT_GEN".to_string(), generation.to_string()),
-            ("MT_SOCKET".to_string(), socket.display().to_string()),
-            (
-                "MT_HOST_SOCKET".to_string(),
-                paths.host_socket.display().to_string(),
-            ),
-            (
-                "MT_STORAGED_SOCKET".to_string(),
-                paths.storaged_socket.display().to_string(),
-            ),
-            ("MT_INTERNAL_TOKEN".to_string(), internal_token.to_string()),
-            (
-                "MT_DATA_DIR".to_string(),
-                paths.data_dir.display().to_string(),
-            ),
-            (
-                "MT_MEDIA_ROOT".to_string(),
-                paths.media_root.display().to_string(),
-            ),
-            (
-                "MT_DB_PATH".to_string(),
-                paths.db_path.display().to_string(),
-            ),
-            (
-                "MT_RUNTIME_DB_PATH".to_string(),
-                paths.runtime_db_path.display().to_string(),
-            ),
-            ("MT_LOG_FORMAT".to_string(), "json".to_string()),
+        let id = spec.id();
+        let mut env = vec![
+            ("MT_MODULE_ID", id.to_string()),
+            ("MT_GEN", generation.to_string()),
+            ("MT_SOCKET", text(&spec.socket(&paths.run_root, generation))),
+            ("MT_HOST_SOCKET", text(&paths.host_socket)),
+            ("MT_STORAGED_SOCKET", text(&paths.storaged_socket)),
+            ("MT_INTERNAL_TOKEN", root.token(id, generation)),
+            ("MT_DATA_DIR", text(&paths.data_dir)),
+            ("MT_MEDIA_ROOT", text(&paths.media_root)),
+            ("MT_DB_PATH", text(&paths.db_path)),
+            ("MT_RUNTIME_DB_PATH", text(&paths.runtime_db_path)),
+            ("MT_LOG_FORMAT", "json".to_string()),
         ];
+        if spec.holds_root_key() {
+            env.push(("MT_INTERNAL_ROOT", root.to_hex().to_string()));
+        }
         Self {
             program: spec.program.clone(),
             args: spec.args.clone(),
-            env,
+            env: env
+                .into_iter()
+                .map(|(key, value)| (key.to_string(), value))
+                .collect(),
+            env_remove: withheld_variables(id, std::env::vars_os().map(|(key, _)| key)),
             cwd: spec.program.parent().map(Path::to_path_buf),
         }
     }
@@ -430,6 +427,7 @@ impl SpawnPlan {
             program: program.into(),
             args: Vec::new(),
             env: Vec::new(),
+            env_remove: Vec::new(),
             cwd: None,
         }
     }
@@ -440,6 +438,30 @@ impl SpawnPlan {
         self.args.push(arg.into());
         self
     }
+}
+
+fn text(path: &Path) -> String {
+    path.display().to_string()
+}
+
+/// The names among `inherited` that `module` must not see.
+///
+/// The account variables belong to the gateway and the TMDB keys are served through
+/// `/internal/config` by manifest permission. Names are matched case-insensitively
+/// because that is how the settings are read.
+fn withheld_variables(
+    module: &str,
+    inherited: impl Iterator<Item = std::ffi::OsString>,
+) -> Vec<std::ffi::OsString> {
+    inherited
+        .filter(
+            |name| match name.to_string_lossy().to_ascii_uppercase().as_str() {
+                "MT_INTERNAL_ROOT" | "TMDB_API_KEY" | "TMDB_ACCESS_TOKEN" => true,
+                "AUTH_USER" | "AUTH_PASS" | "AUTH_PASSWORD_HASH" => module != "gateway",
+                _ => false,
+            },
+        )
+        .collect()
 }
 
 /// The paths the host hands to its children (`03 §3.1`).
@@ -613,7 +635,7 @@ pub struct Supervisor {
 struct Inner {
     slots: Mutex<BTreeMap<String, Slot>>,
     paths: HostPaths,
-    internal_token: String,
+    root: RootKey,
     changes: broadcast::Sender<StateChange>,
     /// Where transitions are persisted and logged. All three are optional so a unit
     /// test can exercise the state machine without a database or a file.
@@ -751,13 +773,13 @@ impl Clock for ManualClock {
 impl Supervisor {
     /// Builds a supervisor over `paths`.
     #[must_use]
-    pub fn new(paths: HostPaths, internal_token: String) -> Self {
+    pub fn new(paths: HostPaths, root: RootKey) -> Self {
         let (changes, _receiver) = broadcast::channel(256);
         Self {
             inner: Arc::new(Inner {
                 slots: Mutex::new(BTreeMap::new()),
                 paths,
-                internal_token,
+                root,
                 changes,
                 recordings: Mutex::new(Recorder::none()),
                 clock: Box::new(SystemClock),
@@ -812,15 +834,32 @@ impl Supervisor {
         &self.inner.paths
     }
 
-    /// `MT_INTERNAL_TOKEN`, so the probe loop can authenticate its `/internal/ready`
-    /// calls (`03 §3.2`).
-    ///
-    /// A getter rather than letting the caller build the probe itself: the token is
-    /// the supervisor's, and a second copy in `main` would be a second place for it
-    /// to leak.
+    /// The key every internal token derives from.
     #[must_use]
-    pub fn internal_token(&self) -> &str {
-        &self.inner.internal_token
+    pub fn root_key(&self) -> &RootKey {
+        &self.inner.root
+    }
+
+    /// The generation `module` is on. Waits out a spawn in progress, so a child that
+    /// calls back immediately is already known.
+    pub async fn generation_of(&self, module: &str) -> Option<u64> {
+        let slots = self.inner.slots.lock().await;
+        slots
+            .get(module)
+            .map(|slot| slot.generation)
+            .filter(|generation| *generation > 0)
+    }
+
+    /// The manifest `module` was declared with.
+    pub async fn manifest(&self, module: &str) -> Option<ModuleManifest> {
+        let slots = self.inner.slots.lock().await;
+        slots.get(module).map(|slot| slot.spec.manifest.clone())
+    }
+
+    /// Where `module`'s `generation` listens.
+    #[must_use]
+    pub fn socket_of(&self, module: &str, generation: u64) -> PathBuf {
+        socket_path(&self.inner.paths.run_root, module, generation)
     }
 
     /// The module's own start-up budget: `03 §2`'s `health.ready_timeout_ms`.
@@ -999,13 +1038,8 @@ impl Supervisor {
     async fn spawn_generation(&self, slot: &mut Slot) -> Result<u64, SupervisorError> {
         slot.generation = slot.generation.saturating_add(1);
         let generation = slot.generation;
-        let plan = SpawnPlan::for_module(
-            &slot.spec,
-            &self.inner.paths.run_root,
-            generation,
-            &self.inner.paths,
-            &self.inner.internal_token,
-        );
+        let plan =
+            SpawnPlan::for_module(&slot.spec, generation, &self.inner.paths, &self.inner.root);
         match spawn_process(&plan) {
             Ok(process) => {
                 slot.process = Some(process);
@@ -1403,6 +1437,9 @@ fn spawn_process(plan: &SpawnPlan) -> std::io::Result<ModuleProcess> {
     if let Some(cwd) = &plan.cwd {
         command.current_dir(cwd);
     }
+    for key in &plan.env_remove {
+        command.env_remove(key);
+    }
     for (key, value) in &plan.env {
         command.env(key, value);
     }
@@ -1562,7 +1599,8 @@ mod tests {
             Policy::Supervised,
         );
         let paths = HostPaths::for_data_dir("/srv/data");
-        let plan = SpawnPlan::for_module(&spec, Path::new("/run/mediatree"), 4, &paths, "tok");
+        let root = RootKey::from_bytes([1; 32]);
+        let plan = SpawnPlan::for_module(&spec, 4, &paths, &root);
         let env: BTreeMap<&str, &str> = plan
             .env
             .iter()
@@ -1573,13 +1611,66 @@ mod tests {
         assert_eq!(env["MT_SOCKET"], "/run/mediatree/catalog/4.sock");
         assert_eq!(env["MT_HOST_SOCKET"], "/run/mediatree/host/internal.sock");
         assert_eq!(env["MT_STORAGED_SOCKET"], "/run/mediatree/storaged/1.sock");
-        assert_eq!(env["MT_INTERNAL_TOKEN"], "tok");
+        assert_eq!(env["MT_INTERNAL_TOKEN"], root.token("catalog", 4));
+        assert!(!env.contains_key("MT_INTERNAL_ROOT"));
         assert_eq!(env["MT_DATA_DIR"], "/srv/data");
         assert_eq!(env["MT_MEDIA_ROOT"], "/media");
         assert_eq!(env["MT_DB_PATH"], "/srv/data/browser.db");
         assert_eq!(env["MT_RUNTIME_DB_PATH"], "/srv/data/runtime.db");
         assert_eq!(env["MT_LOG_FORMAT"], "json");
         assert_eq!(plan.cwd.as_deref(), Some(Path::new("/opt/mediatree/bin")));
+    }
+
+    #[test]
+    fn only_storaged_and_gateway_receive_the_root_key() {
+        let root = RootKey::from_bytes([1; 32]);
+        let paths = HostPaths::for_data_dir("/srv/data");
+        let plan = |id: &str, policy| {
+            let mut manifest = sdk_example_manifest();
+            manifest.id = id.to_string();
+            SpawnPlan::for_module(
+                &ModuleSpec::new(manifest, "/bin/x", policy),
+                1,
+                &paths,
+                &root,
+            )
+        };
+        let root_of = |plan: SpawnPlan| {
+            plan.env
+                .into_iter()
+                .find(|(key, _)| key == "MT_INTERNAL_ROOT")
+                .map(|(_, value)| value)
+        };
+        for id in ["storaged", "gateway"] {
+            let handed = root_of(plan(id, Policy::CoreService));
+            assert_eq!(handed.as_deref(), Some(root.to_hex()));
+            // A third-party package cannot get it by taking the name.
+            assert_eq!(root_of(plan(id, Policy::Supervised)), None);
+        }
+        assert_eq!(root_of(plan("plugin-runner", Policy::CoreService)), None);
+        assert_eq!(root_of(plan("catalog", Policy::Supervised)), None);
+    }
+
+    #[test]
+    fn secrets_in_the_host_environment_are_withheld_from_modules() {
+        let inherited = [
+            "PATH",
+            "auth_pass",
+            "AUTH_USER",
+            "TMDB_API_KEY",
+            "MT_INTERNAL_ROOT",
+        ];
+        let names = |module: &str| -> Vec<String> {
+            withheld_variables(module, inherited.iter().map(std::ffi::OsString::from))
+                .iter()
+                .map(|name| name.to_string_lossy().to_string())
+                .collect()
+        };
+        assert_eq!(names("gateway"), ["TMDB_API_KEY", "MT_INTERNAL_ROOT"]);
+        assert_eq!(
+            names("catalog"),
+            ["auth_pass", "AUTH_USER", "TMDB_API_KEY", "MT_INTERNAL_ROOT"]
+        );
     }
 
     /// A `module.json` that passes `ModuleManifest::validate`, so `ModuleSpec` is

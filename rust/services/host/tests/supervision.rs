@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use host::capabilities::Registry;
 use host::config::{Config, ConfigFile};
+use host::identity::RootKey;
 use host::lifecycle::{backoff_for, ModuleState, Policy};
 use host::logs::LogFile;
 use host::runtime_db::RuntimeDb;
@@ -134,7 +135,7 @@ async fn a_killed_child_is_restarted_in_a_new_generation() {
     let dir = tempfile::tempdir().expect("tempdir");
     let paths = paths(&dir);
     // `sleep 300` exits with 143 on SIGTERM, i.e. "killed by a signal".
-    let supervisor = Supervisor::new(paths.clone(), "test-token".to_string());
+    let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     let runtime = Arc::new(std::sync::Mutex::new(
         RuntimeDb::open(dir.path()).expect("runtime.db"),
     ));
@@ -223,7 +224,7 @@ async fn a_killed_child_is_restarted_in_a_new_generation() {
 async fn five_failures_disable_a_module_and_an_operator_must_enable_it() {
     let dir = tempfile::tempdir().expect("tempdir");
     let paths = paths(&dir);
-    let supervisor = Supervisor::new(paths.clone(), "test-token".to_string());
+    let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     supervisor
         .install_recorder(Recorder {
             runtime: Some(Arc::new(std::sync::Mutex::new(
@@ -370,7 +371,7 @@ fn the_breaker_uses_a_sliding_sixty_second_window() {
 async fn a_core_service_keeps_restarting_instead_of_disabling() {
     let dir = tempfile::tempdir().expect("tempdir");
     let paths = paths(&dir);
-    let supervisor = Supervisor::new(paths.clone(), "test-token".to_string());
+    let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     supervisor
         .install_recorder(Recorder {
             runtime: Some(Arc::new(std::sync::Mutex::new(
@@ -404,7 +405,7 @@ async fn a_core_service_keeps_restarting_instead_of_disabling() {
 async fn three_ready_failures_degrade_a_ready_module_and_one_success_recovers_it() {
     let dir = tempfile::tempdir().expect("tempdir");
     let paths = paths(&dir);
-    let supervisor = Supervisor::new(paths.clone(), "test-token".to_string());
+    let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     supervisor
         .declare(long_running("catalog", Policy::Supervised))
         .await;
@@ -447,7 +448,7 @@ async fn three_ready_failures_degrade_a_ready_module_and_one_success_recovers_it
 async fn shutdown_leaves_no_child_alive() {
     let dir = tempfile::tempdir().expect("tempdir");
     let paths = paths(&dir);
-    let supervisor = Supervisor::new(paths.clone(), "test-token".to_string());
+    let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     supervisor
         .declare(long_running("scan", Policy::Supervised))
         .await;
@@ -476,7 +477,7 @@ async fn a_childs_output_is_aggregated_into_the_log_file() {
     let log = Arc::new(std::sync::Mutex::new(
         LogFile::open(dir.path()).expect("log file"),
     ));
-    let supervisor = Supervisor::new(paths.clone(), "test-token".to_string());
+    let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     supervisor
         .install_recorder(Recorder {
             runtime: None,
