@@ -65,7 +65,8 @@ pub fn golden(name: &str) -> Value {
 /// 语料里的一条请求与 Python 的响应。
 pub struct Case(Value);
 
-/// `module.` 开头的语料，按录制顺序。401 由网关负责，不在模块里回放。
+/// `module.` 开头的语料，按录制顺序。401 和空的通配段（`/api/media/`）由网关直接答复，
+/// 不会到达模块，不在这里回放。
 pub fn corpus(module: &str) -> Vec<Case> {
     let mut cases = Vec::new();
     for file in ["normal", "boundary", "error"] {
@@ -73,8 +74,9 @@ pub fn corpus(module: &str) -> Vec<Case> {
         for line in fs::read_to_string(path).unwrap().lines() {
             let case: Value = serde_json::from_str(line).unwrap();
             let route = case["route_id"].as_str().unwrap();
-            let refused = case["response"]["status"] == 401;
-            if route.split('.').next() == Some(module) && !refused {
+            let path = case["request"]["path"].as_str().unwrap();
+            let by_gateway = case["response"]["status"] == 401 || path.ends_with('/');
+            if route.split('.').next() == Some(module) && !by_gateway {
                 cases.push(Case(case));
             }
         }
@@ -87,6 +89,13 @@ pub fn corpus(module: &str) -> Vec<Case> {
 impl Case {
     pub fn id(&self) -> &str {
         self.0["case_id"].as_str().unwrap()
+    }
+
+    /// 登记过差异的用例由各测试单独判定。
+    pub fn differs(&self) -> bool {
+        self.0["diffs"]
+            .as_array()
+            .is_some_and(|diffs| !diffs.is_empty())
     }
 
     pub fn request(&self) -> Request<Body> {
@@ -112,14 +121,18 @@ impl Case {
             let actual = reply.headers.get(name).map(|v| v.to_str().unwrap());
             assert_eq!(actual, value.as_str(), "{id}: {name}");
         }
+        let sent = reply.headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN);
+        let wanted = recorded["headers"].get("access-control-allow-origin");
+        assert_eq!(sent.is_some(), wanted.is_some(), "{id}: CORS");
+        let volatile = self.0["volatile"].as_array().unwrap();
+        if volatile.contains(&"response.body.sha256".into()) {
+            return;
+        }
         let body = &recorded["body"];
         if let Some(text) = body["text"].as_str().filter(|_| body["inline"] == true) {
             assert_eq!(reply.text(), text, "{id}");
         }
         assert_eq!(sha256(&reply.body), body["sha256"], "{id}");
-        let sent = reply.headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN);
-        let wanted = recorded["headers"].get("access-control-allow-origin");
-        assert_eq!(sent.is_some(), wanted.is_some(), "{id}: CORS");
     }
 }
 
