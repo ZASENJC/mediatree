@@ -13,57 +13,10 @@ use mt_naming::{
     season_from_folder, AnimeNameInfo,
 };
 use mt_store::{py_json_dumps, Value};
-use serde::Serialize;
+use storage_api::args::UpsertItem;
 
 use crate::time::folder_time;
 use crate::walk::Library;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ContentRole {
-    Main,
-    /// An extra such as a creditless opening, shown with its parent folder.
-    Special,
-}
-
-/// One video as `scan.upsert_movies` receives it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct ScannedItem {
-    pub path: String,
-    pub code: String,
-    pub title: Option<String>,
-    /// The folder relative to the media root; `.` for the root itself.
-    pub folder_levels: String,
-    pub cover_local: Option<String>,
-    pub media_root: String,
-    /// JSON text, byte for byte what Python writes.
-    pub local_metadata: String,
-    pub clean_title: Option<String>,
-    pub episode_number: Option<u32>,
-    pub display_title: Option<String>,
-    /// JSON text, byte for byte what Python writes.
-    pub external_audio_tracks: String,
-    pub content_role: ContentRole,
-    pub special_parent_levels: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tmdb_type: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tmdb_episode: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tmdb_season: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub episode_still: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub episode_still_local: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub release_date: Option<String>,
-    /// Minutes, from the NFO.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub duration: Option<i64>,
-    /// The folder's modification time in local time.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub created_at: Option<String>,
-}
 
 /// A folder that holds videos.
 pub(crate) struct Folder<'a> {
@@ -98,7 +51,7 @@ impl Folder<'_> {
         dirs: &mut DirCache<'_>,
         listing: &Listing,
         videos: &[&str],
-        emit: &mut dyn FnMut(ScannedItem) -> ControlFlow<()>,
+        emit: &mut dyn FnMut(UpsertItem) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
         let modified = dirs.fs().stat(self.path).ok().map(|stat| stat.modified);
         let shared = Shared {
@@ -122,38 +75,32 @@ impl Folder<'_> {
         video: &str,
         path: String,
         still: Option<String>,
-    ) -> ScannedItem {
+    ) -> UpsertItem {
         let info = parse_anime_filename(video);
         let nfo = shared.local.nfo.as_ref();
         let local_metadata = py_json_dumps(&self.metadata_json(shared, &info));
-        let mut item = ScannedItem {
+        let audio_tracks = shared.audio.tracks_for(video);
+        let audio_tracks = py_json_dumps(&Value::array(audio_tracks.iter().map(track_json)));
+        let mut item = UpsertItem {
             path,
             code: shared.code.code.clone(),
-            title: None,
-            folder_levels: self.levels.to_owned(),
+            folder_levels: Some(self.levels.to_owned()),
             cover_local: shared.cover.clone(),
             media_root: self.library.media_root.clone(),
-            local_metadata,
-            clean_title: None,
-            episode_number: None,
-            display_title: None,
-            external_audio_tracks: py_json_dumps(&Value::array(
-                shared.audio.tracks_for(video).iter().map(track_json),
-            )),
-            content_role: ContentRole::Main,
+            local_metadata: Some(Some(local_metadata)),
+            external_audio_tracks: Some(Some(audio_tracks)),
+            content_role: Some("main".to_owned()),
             special_parent_levels: self.special_parent_levels.clone(),
-            tmdb_type: None,
-            tmdb_episode: None,
-            tmdb_season: None,
             episode_still: still.clone(),
             episode_still_local: still,
             release_date: nfo.and_then(|nfo| nfo.premiered.clone()),
             duration: nfo.and_then(|nfo| nfo.runtime).filter(|m| *m != 0),
             created_at: shared.created_at.clone(),
+            ..UpsertItem::default()
         };
         if self.special_parent_levels.is_some() {
             let stem = path_stem(video).to_owned();
-            item.content_role = ContentRole::Special;
+            item.content_role = Some("special".to_owned());
             item.code.clone_from(&stem);
             item.clean_title = Some(stem.clone());
             item.display_title = Some(stem.clone());
@@ -166,7 +113,7 @@ impl Folder<'_> {
 
     fn name_main_item(
         &self,
-        item: &mut ScannedItem,
+        item: &mut UpsertItem,
         info: AnimeNameInfo,
         nfo: Option<&Nfo>,
         has_release_code: bool,
@@ -181,9 +128,9 @@ impl Folder<'_> {
         item.display_title = filled(info.display_title).or_else(|| clean_title.clone());
         item.clean_title = clean_title;
         if let Some(episode) = info.episode {
-            item.episode_number = Some(episode);
-            item.tmdb_type = Some("tv");
-            item.tmdb_episode = Some(episode);
+            item.episode_number = Some(episode.into());
+            item.tmdb_type = Some("tv".to_owned());
+            item.tmdb_episode = Some(episode.into());
             item.tmdb_season = Some(season_from_folder(self.name).unwrap_or(1));
         }
     }

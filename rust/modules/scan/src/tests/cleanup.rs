@@ -4,12 +4,14 @@ use mt_localmeta::{DiskFs, Entry, EntryKind, MediaFs, Stat};
 use serde_json::{json, Value};
 
 use super::{golden_file, text, touch};
-use crate::{plan_cleanup, CleanupPlan, MoviePath};
+use mt_store::queries::scan::KnownFile;
 
-fn rows(paths: impl IntoIterator<Item = String>) -> Vec<MoviePath> {
+use crate::cleanup::{plan_cleanup, CleanupPlan};
+
+fn rows(paths: impl IntoIterator<Item = String>) -> Vec<KnownFile> {
     (1..)
         .zip(paths)
-        .map(|(id, path)| MoviePath { id, path })
+        .map(|(id, path)| KnownFile { id, path })
         .collect()
 }
 

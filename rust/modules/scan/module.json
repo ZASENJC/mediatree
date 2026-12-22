@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "scan",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-scan",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["scan@1"],
+  "requires": [
+    { "cap": "storage.write@1" },
+    { "cap": "tasks@1" },
+    { "cap": "events@1" },
+    { "cap": "metadata@1", "optional": true }
+  ],
+  "routes": [
+    { "id": "scan.run", "method": "GET", "path": "/api/scan", "auth": "app", "timeout_ms": 0, "stream": false },
+    { "id": "scan.status", "method": "GET", "path": "/api/scan/status", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "scan.log", "method": "GET", "path": "/api/scan/log", "auth": "app", "timeout_ms": 120000, "stream": false }
+  ],
+  "events": {
+    "publish": ["scan.completed"],
+    "subscribe": ["system.started", "setup.completed", "library.registered", "fs.changed", "database.restored"]
+  },
+  "storage": {
+    "read": { "movies": ["id", "path", "media_root"], "library_settings": ["*"], "scraper_plugins": ["*"] },
+    "commands": ["scan.*", "lease.*"]
+  },
+  "permissions": {
+    "fs": [
+      { "path": "$MEDIA_ROOT", "mode": "ro" },
+      { "path": "$DATA_DIR/logs", "mode": "ro" }
+    ],
+    "net": [],
+    "exec": []
+  },
+  "config_keys": ["media_root", "scan_on_startup", "enable_builtin_scraper_plugins"],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 128 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "tasks", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

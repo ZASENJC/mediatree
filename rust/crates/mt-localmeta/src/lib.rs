@@ -6,6 +6,7 @@ mod artwork;
 mod audio;
 mod folders;
 mod fs;
+mod libraries;
 mod nfo;
 mod related;
 #[cfg(test)]
@@ -24,5 +25,6 @@ pub use folders::{
     LocalMetadata,
 };
 pub use fs::{join, split_path, DirCache, DiskFs, Entry, EntryKind, Listing, MediaFs, Stat};
+pub use libraries::{canonical_library, library_roots};
 pub use nfo::{parse_nfo, Nfo};
 pub use related::{guess_language, match_score, RelatedName};
