@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "subtitles",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-subtitles",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["subtitles.external@1", "subtitles.serve@1"],
+  "requires": [{ "cap": "media.probe@1", "optional": true }],
+  "routes": [
+    { "id": "subtitles.tracks", "method": "GET", "path": "/api/subtitle-tracks/{movie_id}", "auth": "media", "timeout_ms": 120000, "stream": false },
+    { "id": "subtitles.subtitle", "method": "GET", "path": "/api/subtitle/{movie_id}/{track_index}", "auth": "media", "timeout_ms": 120000, "stream": true },
+    { "id": "subtitles.subtitle_content", "method": "GET", "path": "/api/subtitle-content/{movie_id}/{track_index}", "auth": "media", "timeout_ms": 120000, "stream": true },
+    { "id": "subtitles.subtitle_file", "method": "GET", "path": "/api/subtitle-file/{movie_id}/{track_index}/{filename}", "auth": "media", "timeout_ms": 120000, "stream": true },
+    { "id": "subtitles.fonts.list", "method": "GET", "path": "/api/subtitle-fonts", "auth": "public", "timeout_ms": 120000, "stream": false },
+    { "id": "subtitles.fonts.default.head", "method": "HEAD", "path": "/api/subtitle-fonts/default", "auth": "public", "timeout_ms": 120000, "stream": true },
+    { "id": "subtitles.fonts.default.get", "method": "GET", "path": "/api/subtitle-fonts/default", "auth": "public", "timeout_ms": 120000, "stream": true },
+    { "id": "subtitles.fonts.upload", "method": "POST", "path": "/api/subtitle-fonts/upload", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "subtitles.fonts.delete", "method": "DELETE", "path": "/api/subtitle-fonts/{*name}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "subtitles.fonts.serve.head", "method": "HEAD", "path": "/api/subtitle-fonts/{*name}", "auth": "public", "timeout_ms": 120000, "stream": true },
+    { "id": "subtitles.fonts.serve.get", "method": "GET", "path": "/api/subtitle-fonts/{*name}", "auth": "public", "timeout_ms": 120000, "stream": true }
+  ],
+  "events": { "publish": [], "subscribe": [] },
+  "storage": {
+    "read": { "movies": ["*"], "tags": ["*"], "user_data": ["*"], "javdb_cache": ["*"] },
+    "commands": []
+  },
+  "permissions": {
+    "fs": [{ "path": "$MEDIA_ROOT", "mode": "ro" }, { "path": "$DATA_DIR/fonts", "mode": "rw" }],
+    "net": [],
+    "exec": ["ffmpeg"]
+  },
+  "config_keys": [],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "requests", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

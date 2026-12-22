@@ -1,7 +1,0 @@
-{
-  "name": "@mediatree/legacy",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "description": "MediaTree frontend workspace member. Dependencies are hoisted to the frontend root package.json (see docs/rust-refactor/lanes/F/F1.md)."
-}

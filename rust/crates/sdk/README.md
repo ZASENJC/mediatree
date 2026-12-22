@@ -244,7 +244,13 @@ async fn a_scan_event_starts_one_task_that_can_be_cancelled() {
 - `guess_type(path)` 按扩展名给出类型；HTML、SVG、脚本和不认识的都是 `application/octet-stream`。
 
 每个下载只占一块内存（256 KiB），客户端收走后才读下一块，断开即停。文件中途变短时连接会中断。
-`HEAD` 路由可以用同一个处理函数，axum 会去掉响应体，不读文件。
+
+## HEAD
+
+清单里的 `GET` 路由同时接受 `HEAD`，鉴权级别相同，不用另外声明（DIFF-097）；确实声明了 `HEAD` 时以它那一行为准。
+`HEAD` 运行同一个处理函数，SDK 只去掉响应体，`Content-Length` 等响应头不变；`OpenFile` 因此不读文件内容。
+
+处理函数在返回响应之前就启动转码、生成快照之类工作的，要自己取 `Method`，遇到 `HEAD` 只给响应头，不启动。
 
 ## 约束
 

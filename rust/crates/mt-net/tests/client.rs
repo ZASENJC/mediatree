@@ -6,11 +6,10 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use mt_net::{
-    fetch_image, Blocking, Client, Hop, Hosts, NetError, Policy, Request, Response, SendFuture,
-    Source, Transport, IMAGE_TIMEOUT, MAX_BODY,
+    fetch_image, Client, Hop, Hosts, NetError, Policy, Request, Response, SendFuture, Source,
+    Transport, IMAGE_TIMEOUT, MAX_BODY,
 };
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
 
 /// Plays back responses in order, each after `delay`, and records every hop.
 #[derive(Debug, Default)]
@@ -100,14 +99,37 @@ async fn get(script: &Arc<Script>, url: &str) -> Result<Response, NetError> {
 async fn every_hop_is_checked_against_the_allowlist() {
     let script = Script::new([to("https://evil.example/x?api_key=secret")]);
     let refused = get(&script, "https://a.example/").await.unwrap_err();
-    assert_eq!(refused, NetError::HostNotAllowed("evil.example".into()));
-    assert!(!refused.to_string().contains("secret"));
+    assert_eq!(
+        refused.to_string(),
+        "`https://a.example` 跳转到了 `https://evil.example`，后者不在允许访问的名单内"
+    );
     assert_eq!(script.urls(), ["https://a.example/"]);
 
     let script = Script::new([]);
     let refused = get(&script, "https://evil.example/").await.unwrap_err();
     assert_eq!(refused, NetError::HostNotAllowed("evil.example".into()));
     assert!(script.urls().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_configured_site_that_moved_names_the_address_to_configure() {
+    let script = Script::new([to("https://www.mirror.example/movies?key=secret")]);
+    let hosts = Hosts::default().with_host_of("http://mirror.example");
+    let client = Client::new(
+        Arc::clone(&script) as Arc<dyn Transport>,
+        Policy {
+            hosts: hosts.unwrap(),
+            ..policy()
+        },
+    );
+    let request = Request::get("http://mirror.example/movies");
+    let refused = client.fetch(request, soon()).await.unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "`http://mirror.example` 跳转到了 `https://www.mirror.example`，后者不在允许访问的名单内\
+         。请在设置里直接填写最终地址 `https://www.mirror.example`"
+    );
+    assert_eq!(script.urls(), ["http://mirror.example/movies"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -244,24 +266,6 @@ async fn one_deadline_covers_the_spacing_and_every_hop() {
     assert_eq!(script.urls().len(), 2);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn cancelling_interrupts_a_blocked_caller() {
-    let script = Script::slow(Duration::from_secs(60), [reply(200, &[], "")]);
-    let client = Client::new(Arc::clone(&script) as Arc<dyn Transport>, policy());
-    let blocking = Blocking::new(client, tokio::runtime::Handle::current());
-    let cancelled = CancellationToken::new();
-    let caller = tokio::task::spawn_blocking({
-        let cancelled = cancelled.clone();
-        move || blocking.fetch(Request::get("https://a.example/"), soon(), &cancelled)
-    });
-    while script.urls().is_empty() {
-        tokio::task::yield_now().await;
-    }
-    cancelled.cancel();
-    let result = tokio::time::timeout(Duration::from_secs(5), caller).await;
-    assert_eq!(result.unwrap().unwrap(), Err(NetError::Cancelled));
-}
-
 #[tokio::test(start_paused = true)]
 async fn images_come_only_from_the_artwork_hosts() {
     let image = || reply(200, &[("content-type", "image/webp")], "RIFF");
@@ -317,4 +321,40 @@ async fn images_come_only_from_the_artwork_hosts() {
         assert_eq!(result.unwrap_err(), refusal, "{url}");
         assert!(script.urls().len() <= 5);
     }
+}
+
+#[test]
+fn debug_output_carries_no_credentials() {
+    let url = "https://someone:secret@a.example/3/search?api_key=secret#secret";
+    let headers = vec![
+        ("Authorization".to_string(), "Bearer secret".to_string()),
+        ("X-Plugin-Key".to_string(), "secret".to_string()),
+        ("Accept".to_string(), "text/html".to_string()),
+    ];
+    let request = Request {
+        headers: headers.clone(),
+        body: Some("password=secret".into()),
+        ..Request::get(url)
+    };
+    let hop = Hop {
+        method: "GET".to_string(),
+        url: url.parse().unwrap(),
+        headers,
+        body: request.body.clone(),
+        source: Source::Builtin,
+        timeout: Duration::from_secs(1),
+        deadline: Instant::now(),
+        max_body: 1,
+    };
+    for text in [format!("{request:?}"), format!("{hop:?}")] {
+        assert!(!text.contains("secret"), "{text}");
+        assert!(text.contains(r#""a.example/3/search""#), "{text}");
+        assert!(
+            text.contains(r#"("Authorization", "<redacted>")"#),
+            "{text}"
+        );
+        assert!(text.contains(r#"("Accept", "text/html")"#), "{text}");
+    }
+    let unusable = Request::get("someone:secret@a.example/?api_key=secret");
+    assert!(!format!("{unusable:?}").contains("secret"));
 }

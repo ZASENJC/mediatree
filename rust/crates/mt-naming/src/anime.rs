@@ -58,6 +58,16 @@ pub(crate) const TECHNICAL_TAGS: [&str; 45] = [
     "12bit",
 ];
 
+/// Audio codecs after [`compact_tag`], with channels: `ddp51`, `dtshdma51`, `aac20`.
+macro_rules! compact_audio {
+    () => {
+        concat!(
+            r"(?:(?:aac|flac|opus|ddp|eac3|ac3|dts(?:hd(?:ma|hra)?|x)?|truehd)",
+            r"(?:10|2[01]|[567]1)?(?:atmos)?)",
+        )
+    };
+}
+
 py_regex! {
     LANGUAGE_SUFFIX = r"(?i)(?:\.(?:zh-cn|zh-tw|chs|cht|sc|tc|chi|hans|hant|zh|cn|ja|jp|jpn|en|eng))+(?m:$)";
     LEADING_GROUP = r"^\s*[\[【\(（][^\]】\)）]{1,80}[\]】\)）]\s*";
@@ -83,13 +93,18 @@ py_regex! {
         r"^(?:(?:ma|hi)?\d{1,2}p\d{3,4}p",
         r"|\d{3,4}p",
         r"|(?:8|10|12)bit",
-        r"|x26[45](?:aac|flac|opus|ac3|eac3|dts)?",
-        r"|(?:aac|flac|opus|ddp|eac3|ac3|dts|truehd){1,3}",
-        r"|(?:hevc|avc|av1|h264|h265)(?:aac|flac|opus|ac3|eac3)?)\z",
+        r"|(?:x26[45]|hevc|avc|av1|h26[45])",
+        compact_audio!(),
+        r"{0,3}|",
+        compact_audio!(),
+        r"{1,3})\z",
     );
     INLINE_TECHNICAL = concat!(
         r"(?i)\b(?:720p|1080p|2160p|4320p|4k|8k|bdrip|bluray|web-dl|webdl|webrip|",
-        r"hevc|avc|h\.?264|h\.?265|x264|x265|aac|flac|opus|ddp|eac3|ac3|dts|",
+        r"hevc|avc|h\.?264|h\.?265|x264|x265|",
+        // Channels count only after a codec: `Area 5.1` is a title.
+        r"(?:aac|flac|opus|ddp|eac3|ac3|dts(?:[\s.-]?hd(?:[\s._-]?(?:ma|hra))?|[\s-]?x)?|truehd)",
+        r"(?:[\s._-]?(?:1[._]0|2[._][01]|[567][._]1))?(?:[\s._-]?atmos)?|",
         r"10bit|8bit|12bit|ma10p)\b",
     );
     WIDE_SPACES = r"[\u{3000}\t]+";
@@ -139,10 +154,14 @@ pub fn is_technical_tag(value: &str) -> bool {
 }
 
 /// Drops the last extension; a name without one is returned unchanged, directories included.
+///
+/// The end of `Show.S01E05` is no extension, because the episode would go with it.
 #[must_use]
 pub fn strip_known_extension(name: &str) -> &str {
-    match split_suffix(path_name(name)) {
+    let file_name = path_name(name);
+    match split_suffix(file_name) {
         (_, "") => name,
+        (stem, _) if episode_in(stem).is_none() && episode_in(file_name).is_some() => file_name,
         (stem, _) => stem,
     }
 }
@@ -174,13 +193,14 @@ pub(crate) fn parse_episode_token(token: &str) -> Option<u32> {
     TOKEN_EPISODE.first_group(value).and_then(valid_episode)
 }
 
-/// The episode number in a file name, 1..=9999.
-///
-/// Pass the name with its extension: the text after the last dot is dropped, so
-/// `Show.S01E05` without one loses its episode.
+/// The episode number in a file name, with or without its extension, 1..=9999.
 #[must_use]
 pub fn extract_episode_number(name: &str) -> Option<u32> {
-    let stem = strip_language_suffix(strip_known_extension(name));
+    episode_in(strip_known_extension(name))
+}
+
+fn episode_in(stem: &str) -> Option<u32> {
+    let stem = strip_language_suffix(stem);
     let text = strip_release_group(&stem);
     episode_patterns()
         .into_iter()

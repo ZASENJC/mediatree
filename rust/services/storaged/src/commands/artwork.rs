@@ -1,12 +1,11 @@
 //! `artwork.*`: cover and backdrop columns (`scanner.py:486-496`, `:1535`, `:1722`,
 //! `main.py:714-760`). Files are downloaded and stored before any of these run.
 
-use mt_store::sql::folder_descendant_like;
 use rusqlite::Transaction;
 use storage_api::args::{SetCoverLocal, SetFolderBackdrop, SetFolderCover, SetMovieCover};
 use storage_api::{ErrorCode, StoragedError};
 
-use super::{invalid, run, Context, Outcome, MAIN_ONLY, SUBTREE};
+use super::{invalid, main_subtree, run, subtree, Context, Outcome, MAIN_ONLY};
 
 /// `artwork.set_cover_local`. The address check keeps a slow download from replacing a
 /// cover that a newer scrape or the user chose meanwhile.
@@ -57,18 +56,21 @@ pub fn set_folder_cover(
     ctx: Context<'_>,
 ) -> Result<Outcome, StoragedError> {
     ctx.check_root(&args.media_root)?;
+    let [folder, lower, upper, root] = subtree(&args.folder_levels, &args.media_root);
     let updated = run(
         tx,
         &format!(
             "UPDATE movies SET cover_remote=?, cover_local=?, updated_at=datetime('now') \
-             WHERE {SUBTREE}"
+             WHERE {}",
+            main_subtree()
         ),
         rusqlite::params![
             args.cover_remote,
             args.cover_local,
-            args.folder_levels,
-            folder_descendant_like(&args.folder_levels),
-            args.media_root,
+            folder,
+            lower,
+            upper,
+            root
         ],
     )?;
     Ok(Outcome::updated(updated))
@@ -81,15 +83,14 @@ pub fn set_folder_backdrop(
     ctx: Context<'_>,
 ) -> Result<Outcome, StoragedError> {
     ctx.check_root(&args.media_root)?;
+    let [folder, lower, upper, root] = subtree(&args.folder_levels, &args.media_root);
     let updated = run(
         tx,
-        &format!("UPDATE movies SET fanart_local=?, updated_at=datetime('now') WHERE {SUBTREE}"),
-        rusqlite::params![
-            args.fanart_local,
-            args.folder_levels,
-            folder_descendant_like(&args.folder_levels),
-            args.media_root,
-        ],
+        &format!(
+            "UPDATE movies SET fanart_local=?, updated_at=datetime('now') WHERE {}",
+            main_subtree()
+        ),
+        rusqlite::params![args.fanart_local, folder, lower, upper, root],
     )?;
     Ok(Outcome::updated(updated))
 }

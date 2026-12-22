@@ -10,8 +10,9 @@ py_regex! {
     EPISODE_HINT = concat!(
         r"(?i)(?:\bS\d{1,3}E\d{1,4}\b|\bS\d{1,3}\s*[-_. ]?\s*E\d{1,4}\b|\b\d{1,3}x\d{1,4}\b|",
         r"\bEP(?:ISODE)?\s*\.?\s*\d{1,4}\b|\bE\d{1,4}\b|第\s*\d{1,4}\s*[集話话]|",
-        r"\[\s*\d{1,4}\s*\](?P<ahead>\[[^\]]+\]))",
+        r"(?:\[\s*\d{1,4}\s*\]){2,}|\[\s*\d{1,4}\s*\](?P<ahead>\[[^\]]+\]))",
     );
+    NUMBERED_BRACKETS = r"(?:\[\s*\d{1,4}\s*\]){2,}";
     DISC_HINT = r"(?i)\b(?:CD|DVD|Disc|Disk|Part|Pt)\s*0?\d{1,3}\b";
     FOUR_DIGITS = r"\(?(?P<digits>\d{4})\)?";
     SQUARE_BRACKETS = r"\[.*?\]";
@@ -105,7 +106,7 @@ pub(crate) fn numeric_title(name: &str) -> Option<String> {
 /// Four-digit runs are dropped as years unless they belong to the title.
 #[must_use]
 pub fn clean_folder_name(name: &str) -> String {
-    let name = remove_tmdb_id_token(name);
+    let name = without_markers(name);
     if title_numbers(&name).is_empty() {
         return clean_words(&FOUR_DIGITS.sub(&name, ""));
     }
@@ -123,7 +124,12 @@ pub fn clean_folder_name(name: &str) -> String {
 
 /// [`clean_folder_name`] with every four-digit run dropped, title number or not.
 pub(crate) fn clean_folder_name_without_numbers(name: &str) -> String {
-    clean_words(&FOUR_DIGITS.sub(&remove_tmdb_id_token(name), ""))
+    clean_words(&FOUR_DIGITS.sub(&without_markers(name), ""))
+}
+
+/// Drops TMDB markers, and `[01][02]` before its first half passes for a release group.
+fn without_markers(name: &str) -> String {
+    remove_tmdb_id_token(&NUMBERED_BRACKETS.sub(name, " "))
 }
 
 fn clean_words(name: &str) -> String {

@@ -83,6 +83,20 @@ async fn each_route_sends_exactly_the_documented_arguments() {
         ),
         (
             Method::POST,
+            "/api/folder/specials",
+            json!({ "folder": "Show", "media_root": ROOT, "show_specials": false }),
+            "catalog.folder_specials.set",
+            json!({ "folder_levels": "Show", "media_root": ROOT, "show_specials": false }),
+        ),
+        (
+            Method::POST,
+            "/api/folder/specials",
+            json!({ "folder": "Show", "media_root": ROOT }),
+            "catalog.folder_specials.set",
+            json!({ "folder_levels": "Show", "media_root": ROOT, "show_specials": false }),
+        ),
+        (
+            Method::POST,
             "/api/library-passwords",
             json!({ "media_root": ROOT }),
             "catalog.library_passwords.set",
@@ -341,6 +355,22 @@ async fn an_unpublished_event_does_not_fail_the_write() {
         .post("/api/setup/save", json!({ "libraries": [] }))
         .await;
     assert_answer(&reply, 200, r#"{"ok":true,"scan_started":true}"#);
+}
+
+/// DIFF-101：目录名里的 `%`、`_` 原样交给 storaged，由它按字面匹配。
+#[tokio::test]
+async fn wildcards_in_a_folder_name_reach_storaged_unchanged() {
+    let module = golden().await;
+    let body = json!({ "folder": "100%_", "media_root": ROOT, "fields": { "title": "新" } });
+    for (method, uri) in [
+        (Method::PUT, "/api/folder/edit"),
+        (Method::POST, "/api/folder/watched"),
+        (Method::POST, "/api/folder/delete"),
+    ] {
+        let (_, args) = written(&module, method, uri, Some(body.clone())).await;
+        assert_eq!(args["folder_levels"], "100%_", "{uri}");
+        assert_eq!(args["media_root"], ROOT, "{uri}");
+    }
 }
 
 #[tokio::test]

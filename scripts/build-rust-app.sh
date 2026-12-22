@@ -18,10 +18,12 @@ case "$platform" in
 esac
 
 cd "$root/rust"
-for plugin in plugins/*/Cargo.toml; do
-  cargo build --locked --release --target wasm32-wasip2 --manifest-path "$plugin"
+for manifest in plugins/*/plugin.json; do
+  cargo build --locked --release --target wasm32-wasip2 \
+    --manifest-path "$(dirname "$manifest")/Cargo.toml"
 done
-cargo build --locked --release --workspace --exclude xtask --bins --target "$triple"
+# Without mt-net/online every program can only replay recorded responses.
+cargo build --locked --release --workspace --exclude xtask --bins --features mt-net/online --target "$triple"
 cargo run --locked --release -p xtask -- bundle \
   --platform "$platform" \
   --bin-dir "$target_dir/$triple/release" \

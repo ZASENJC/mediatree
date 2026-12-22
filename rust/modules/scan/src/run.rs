@@ -5,33 +5,34 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use mt_localmeta::MediaFs;
+use mt_store::queries::scan::KnownFile;
+use storage_api::args::UpsertItem;
 use tokio::sync::mpsc;
 use tokio::task::{spawn_blocking, JoinError};
 
-use crate::cleanup::{plan_cleanup, CleanupPlan, CleanupReport, MoviePath};
-use crate::item::ScannedItem;
+use crate::cleanup::{plan_cleanup, CleanupPlan, CleanupReport};
 use crate::walk::{walk_library, Library};
 
 /// Rows per `scan.upsert_movies` command.
-pub const BATCH_SIZE: usize = 200;
+pub(crate) const BATCH_SIZE: usize = 200;
 
 /// Batches the walk may prepare ahead of the writer.
 const BATCHES_AHEAD: usize = 2;
 
 /// The rows of a library. Writes must run under its lease.
-pub trait LibraryStore {
+pub(crate) trait LibraryStore {
     type Error: From<JoinError>;
 
     /// The movies stored for a library.
-    fn movie_paths(
+    fn known_files(
         &self,
         media_root: &str,
-    ) -> impl Future<Output = Result<Vec<MoviePath>, Self::Error>> + Send;
+    ) -> impl Future<Output = Result<Vec<KnownFile>, Self::Error>> + Send;
 
     /// Writes one batch; it may be written again by a later scan.
     fn upsert_movies(
         &self,
-        items: Vec<ScannedItem>,
+        items: Vec<UpsertItem>,
     ) -> impl Future<Output = Result<(), Self::Error>> + Send;
 
     /// Removes rows and returns how many there were.
@@ -40,15 +41,15 @@ pub trait LibraryStore {
         media_root: &str,
         ids: Vec<i64>,
         report: CleanupReport,
-    ) -> impl Future<Output = Result<u64, Self::Error>> + Send;
+    ) -> impl Future<Output = Result<i64, Self::Error>> + Send;
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ScanSummary {
+pub(crate) struct ScanSummary {
     /// Videos found.
     pub total: usize,
     /// Rows removed because their file is gone.
-    pub removed: u64,
+    pub removed: i64,
     /// Why nothing was removed although files may be gone.
     pub cleanup_skipped: Option<String>,
 }
@@ -57,7 +58,7 @@ pub struct ScanSummary {
 ///
 /// Dropping the future cancels the scan: written batches stay, nothing is removed, and a new
 /// scan picks up from there because rows are matched by path.
-pub async fn scan_library<S: LibraryStore>(
+pub(crate) async fn scan_library<S: LibraryStore>(
     store: &S,
     fs: Arc<dyn MediaFs>,
     library: Library,
@@ -70,14 +71,14 @@ pub async fn scan_library<S: LibraryStore>(
     });
     let mut total = 0;
     while let Some(batch) = batches.recv().await {
-        let batch: Vec<ScannedItem> = batch;
+        let batch: Vec<UpsertItem> = batch;
         total += batch.len();
         store.upsert_movies(batch).await?;
     }
     // A walk that panicked has seen only part of the library.
     walk.await?;
 
-    let rows = store.movie_paths(&media_root).await?;
+    let rows = store.known_files(&media_root).await?;
     let plan = spawn_blocking({
         let media_root = media_root.clone();
         move || plan_cleanup(fs.as_ref(), &media_root, &rows, total)
@@ -101,7 +102,7 @@ pub async fn scan_library<S: LibraryStore>(
     Ok(summary)
 }
 
-fn send_batches(fs: &dyn MediaFs, library: &Library, sender: &mpsc::Sender<Vec<ScannedItem>>) {
+fn send_batches(fs: &dyn MediaFs, library: &Library, sender: &mpsc::Sender<Vec<UpsertItem>>) {
     let mut batch = Vec::new();
     walk_library(fs, library, &mut |item| {
         batch.push(item);

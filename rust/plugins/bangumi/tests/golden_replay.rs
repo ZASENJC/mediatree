@@ -22,12 +22,13 @@ mod support;
 
 use std::collections::BTreeSet;
 
+use mt_naming::{build_search_queries, clean_search_title};
 use plugin_bangumi::api::{search_url, staff_from_infobox};
 use plugin_bangumi::convert::{apply_fields_from_detail, ApplyFields};
 use plugin_bangumi::json;
-use plugin_bangumi::naming::clean_search_title;
 use plugin_bangumi::plugin::{BangumiScraper, ScrapeContext};
 use plugin_bangumi::pyjson::{py_json_dumps, Json};
+use plugin_support::error::Error;
 use serde_json::Value;
 use support::{repo_root, sha256_canonical_json, sha256_hex, FakeHost, Tape};
 
@@ -483,20 +484,17 @@ fn candidates_match_the_golden() {
 /// explicitly synthetic bodies (the recordings only ever satisfy the first query).
 #[test]
 fn stage_one_multi_query_loop() {
-    // Recorded CPython 3.11.15 `build_search_queries` output for this folder name.
+    // Python's second query still ends in "简日双语": it lost one half of a bracket pair
+    // there (DIFF-034). Neither spelling holds the title, so the first query decides.
     let name = "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语]";
-    let clean = clean_search_title(name, &[name.to_string(), String::new()]);
+    let clean = clean_search_title(&[name]);
     assert_eq!(clean, "喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语");
-    let queries = plugin_bangumi::naming::build_search_queries(
-        &clean,
-        &[name.to_string(), String::new()],
-        &[],
-    );
+    let queries = build_search_queries(&[clean.as_str(), name]);
     assert_eq!(
         queries,
         vec![
             "喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语".to_string(),
-            "喵萌奶茶屋 ★10月新番★ 简日双语".to_string(),
+            "喵萌奶茶屋 ★10月新番★".to_string(),
         ],
         "two queries, strongest first"
     );
@@ -530,7 +528,7 @@ fn stage_one_multi_query_loop() {
         ]}"#,
     );
     let resolved = BangumiScraper
-        .resolve(&mut host, &context(), name, "", &[])
+        .resolve(&mut host, &context(), name, "")
         .expect("resolve does not error")
         .expect("the second query matches");
     assert_eq!(resolved.fields.source_id.as_deref(), Some("400602"));
@@ -557,13 +555,10 @@ fn resolve_accepts_the_first_recorded_candidate() {
     let mut host = FakeHost::new(&tape);
     let search_name = "[VCB-Studio] Sousou no Frieren [28][Ma10p_1080p][x265_flac]";
     let resolved = BangumiScraper
-        .resolve(&mut host, &context(), search_name, "", &[])
+        .resolve(&mut host, &context(), search_name, "")
         .expect("resolve does not error")
         .expect("the recorded query has a match");
-    assert_eq!(
-        clean_search_title(search_name, &[search_name.to_string(), String::new()]),
-        "Sousou no Frieren"
-    );
+    assert_eq!(clean_search_title(&[search_name]), "Sousou no Frieren");
     assert_eq!(resolved.fields.source_id.as_deref(), Some("515759"));
     assert_eq!(
         host.request_keys(),
@@ -607,7 +602,7 @@ fn stage_two_type_six_fallback() {
         ]}"#,
     );
     let resolved = BangumiScraper
-        .resolve(&mut host, &context(), "Frieren", "", &[])
+        .resolve(&mut host, &context(), "Frieren", "")
         .expect("resolve does not error")
         .expect("stage 2 finds the typed candidate");
     assert_eq!(resolved.fields.source_id.as_deref(), Some("351322"));
@@ -682,7 +677,7 @@ fn stage_three_alias_fallback() {
         ]}"#,
     );
     let resolved = BangumiScraper
-        .resolve(&mut host, &context(), "Xyzzy", "", &[])
+        .resolve(&mut host, &context(), "Xyzzy", "")
         .expect("resolve does not error")
         .expect("stage 3 matches through the alias");
     assert_eq!(resolved.fields.source_id.as_deref(), Some("369189"));
@@ -742,7 +737,7 @@ fn stage_three_tries_at_most_three_queries() {
         );
     }
     let resolved = BangumiScraper
-        .resolve(&mut host, &context(), "Zzzz", "", &[])
+        .resolve(&mut host, &context(), "Zzzz", "")
         .expect("resolve does not error");
     assert!(resolved.is_none(), "no alias produces a matching candidate");
     let alias_searches = host
@@ -785,9 +780,9 @@ fn alias_collection_is_capped_and_deduplicated() {
         "the sixth alias is dropped"
     );
 
-    let fallback = vec!["攻壳机动队".to_string(), String::new()];
-    let alias_queries =
-        plugin_bangumi::naming::build_search_queries("攻壳机动队", &fallback, &aliases);
+    let mut names = vec!["攻壳机动队".to_string()];
+    names.extend(aliases);
+    let alias_queries = build_search_queries(&names);
     let used: Vec<&String> = alias_queries
         .iter()
         .filter(|query| !existing.contains(&query.to_lowercase()))
@@ -1142,8 +1137,8 @@ fn episodes_and_extras_are_empty_and_rejected() {
             .extras(&mut host, &ctx, kind, "{}")
             .expect_err("every kind is rejected");
         assert!(
-            format!("{error}").contains("invalid-input"),
-            "kind {kind:?} must be invalid-input, got {error}"
+            matches!(error, Error::InvalidInput(_)),
+            "kind {kind:?} must be invalid-input, got {error:?}"
         );
     }
     assert!(
@@ -1184,7 +1179,7 @@ fn resolve_without_a_clean_title_makes_no_request() {
     let mut host = FakeHost::new(&tape);
     // `...` cleans to nothing (`build_search_queries` filters it out).
     let resolved = BangumiScraper
-        .resolve(&mut host, &context(), "...", "", &[])
+        .resolve(&mut host, &context(), "...", "")
         .expect("no error");
     assert!(resolved.is_none());
     assert!(

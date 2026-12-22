@@ -90,6 +90,54 @@ async fn every_golden_dataset_matches() {
     assert_eq!(compared, 9);
 }
 
+/// 最近观看按当前时间筛选，所以固定的金标数据库上没有结果；这里补上录制时的相对日期。
+///
+/// DIFF-028：找下一集时不限制同季各集的日期，但只有 14 天内看完过一集的季才会去找。
+#[tokio::test]
+async fn the_next_episode_is_found_like_python() {
+    let (world, app) = golden().await;
+    let seed = |sql: &str| {
+        let path = world.dir().join("browser.db");
+        let (conn, _) = mt_store::open_and_migrate(&path).unwrap();
+        conn.execute_batch(sql).unwrap();
+    };
+    seed(include_str!("recent_watched.sql"));
+    let recorded = repo().join("fixtures/golden/catalog_queries/recent_watched_matrix.json");
+    let recorded = read_json(recorded);
+    for (name, query) in [
+        ("recent_all", "limit=500"),
+        ("recent_first_3", "limit=3"),
+        ("recent_offset_2", "limit=3&offset=2"),
+        ("recent_missing_root", "limit=50&media_root=/media/none"),
+        ("recent_negative_limit", "limit=-5"),
+        ("recent_zero_limit", "limit=0"),
+    ] {
+        let page = app.get(&format!("/api/recent-watched?{query}")).await;
+        assert_eq!(page.json(), recorded[name], "{name}");
+    }
+    let all = recorded["recent_all"].to_string();
+    assert!(all.contains("RW-S01E02") && !all.contains("OLD-S01E02"));
+
+    // Python 对同样的数据只返回第 3 集，进度 70 秒。
+    seed(
+        "INSERT INTO movies (id, path, code, tmdb_id, tmdb_type, tmdb_season, tmdb_episode,
+           duration, media_root) VALUES
+           (901, '/l/1', 'L1', 9, 'tv', 1, 1, 1200, '/l'), (902, '/l/2', 'L2', 9, 'tv', 1, 2, 1200, '/l'),
+           (903, '/l/3', 'L3', 9, 'tv', 1, 3, 1200, '/l'), (904, '/l/4', 'L4', 9, 'tv', 1, 4, 1200, '/l');
+         INSERT INTO user_data (user_id, item_id, playback_position_ticks, played, last_played_date)
+           VALUES ('web', 901, 12000000000, 1, datetime('now', '-1 day')),
+           ('web', 902, 12000000000, 1, datetime('now', '-20 days')),
+           ('web', 903, 700000000, 0, datetime('now', '-20 days'));",
+    );
+    let page = app.get("/api/recent-watched?media_root=/l").await.json();
+    assert_eq!(page["total"], 1);
+    let next = &page["movies"][0];
+    assert_eq!(
+        (&next["id"], &next["playback_position"]),
+        (&json!(903), &json!(70.0))
+    );
+}
+
 /// 写请求由替身回答录制的结果，这里核对的是状态码和逐字节的响应。
 #[tokio::test]
 async fn every_recorded_request_matches() {
@@ -137,6 +185,7 @@ async fn every_recorded_request_matches() {
     assert_eq!(compared, 10);
 }
 
+/// DIFF-022：`stopped` 可以传，但不影响写入。
 #[tokio::test]
 async fn numbers_are_converted_like_python() {
     let (world, app) = golden().await;
@@ -145,7 +194,9 @@ async fn numbers_are_converted_like_python() {
     let cases = [
         (json!({}), zero.clone()),
         (json!({ "position": null, "duration": null }), zero.clone()),
-        (json!({ "position": "", "stopped": true }), zero),
+        (json!({ "position": "" }), zero.clone()),
+        (json!({ "stopped": true }), zero.clone()),
+        (json!({ "stopped": [1] }), zero),
         (
             json!({ "position": " 1.5e2 ", "duration": 0 }),
             json!({ "movie_id": 1, "position": 150.0, "duration": 0.0 }),

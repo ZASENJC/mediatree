@@ -821,19 +821,29 @@ diff_rules:
     diff: DIFF-031
     registry_status: approved
     harness: not_applicable
-    enforcement: do-not-waive
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: extract_code}
-    verify: "金标 fixtures/golden/naming + tools/golden/naming.py，按 specs/naming.md section 3 逐条比较（cargo test -p mt-naming）"
-    reason: "编码器名被当番号是纯函数行为，harness 不经过命名解析；一旦 Rust 改变行为，金标数据库需重生成。"
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-031}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
 
   - id: R-032
     diff: DIFF-032
     registry_status: approved
     harness: not_applicable
-    enforcement: do-not-waive
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: clean_anime_title}
-    verify: "金标 anime_naming.parse.json 的 clean_title 逐条比较"
-    reason: "同 R-031：纯函数，无 HTTP 可观察面。"
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-032}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
 
   - id: R-033
     diff: DIFF-033
@@ -853,10 +863,15 @@ diff_rules:
     diff: DIFF-034
     registry_status: approved
     harness: not_applicable
-    enforcement: do-not-waive
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: remove_tmdb_id_token}
-    verify: "金标 title_match.cleaning.json 与 title_match.search.json"
-    reason: "纯函数。"
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-034}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
 
   - id: R-035
     diff: DIFF-035
@@ -876,28 +891,43 @@ diff_rules:
     diff: DIFF-036
     registry_status: approved
     harness: not_applicable
-    enforcement: do-not-waive
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: clean_folder_name}
-    verify: "金标 title_match.matching.json / title_match.search.json / title_match.hint_patterns.json"
-    reason: "纯函数；spec section 7.4 要求逐字复现。"
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-036}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
 
   - id: R-037
     diff: DIFF-037
     registry_status: approved
     harness: not_applicable
-    enforcement: do-not-waive
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: remove_tmdb_id_token}
-    verify: "金标 title_match.tmdb.json"
-    reason: "纯函数。"
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-037}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
 
   - id: R-038
     diff: DIFF-038
     registry_status: approved
     harness: not_applicable
-    enforcement: do-not-waive
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: strip_known_extension}
-    verify: "金标 anime_naming.parse.json 的 stages.strip_known_extension"
-    reason: "纯函数；生产路径传带扩展名的文件名，行为不受影响。"
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-038}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
 
   - id: R-039
     diff: DIFF-039
@@ -1484,13 +1514,13 @@ diff_rules:
     registry_status: approved
     harness: not_applicable
     enforcement: waive
-    scope: {kind: pure-function, crate: gateway, function: method_dispatch}
+    scope: {kind: pure-function, crate: sdk, function: "RouteTable::get"}
     compare:
       mode: conditional
       when: {method: HEAD, get_route_exists: true}
       then: {mode: right-authoritative, require: {result: "与同路径 GET 的状态和响应头一致，正文为空"}}
       else: {mode: identical}
-    verify: "网关测试比较 HEAD 与 GET 的状态和响应头。"
+    verify: "sdk 测试覆盖声明了 GET 的路由，网关测试比较 HEAD 与 GET 的状态和响应头。"
     reason: "FastAPI 对 GET 路由的 HEAD 返回 405，播放器常用 HEAD 查询大小。"
 
   - id: R-098
@@ -1543,11 +1573,11 @@ diff_rules:
     scope: {kind: pure-function, crate: storaged, function: catalog_folder_edit_and_delete}
     compare:
       mode: conditional
-      when: {folder_name_contains_like_wildcard: true}
+      when: {folder_name_contains_like_wildcard_or_differs_only_in_case: true}
       then: {mode: right-authoritative, require: {result: "只影响字面目录及其后代"}}
       else: {mode: identical}
-    verify: "storaged 测试用含百分号和下划线的目录名核对受影响的行。"
-    reason: "Python 的 LIKE 没有转义，删除操作会误伤别的目录且不可恢复。"
+    verify: "storaged 测试用含百分号、下划线和仅大小写不同的目录名核对受影响的行。"
+    reason: "Python 的 LIKE 没有转义，也不分大小写，删除操作会误伤别的目录且不可恢复。"
 
   - id: R-102
     diff: DIFF-102
@@ -1562,6 +1592,202 @@ diff_rules:
       else: {mode: identical}
     verify: "storaged 测试覆盖第二项无效时第一项也不落库。"
     reason: "逐库提交会在出错时留下只存了一半的设置。"
+
+  - id: R-103
+    diff: DIFF-103
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-net, plugin-runner], surface: outbound-proxy}
+    compare:
+      mode: conditional
+      when: {plugin_origin: third-party-upload, proxy_configured: true}
+      then: {mode: right-authoritative, require: {result: "不经代理直接连接；失败时提示说明原因"}}
+      else: {mode: identical}
+    verify: "mt-net 与 plugin-runner 测试：本地代理只收到内置插件的请求。"
+    reason: "经过代理时本机无法检查最终地址，会绕开 ADR-018 的局域网限制。"
+
+  - id: R-104
+    diff: DIFF-104
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: sdk, function: "ByteRange::parse"}
+    compare:
+      mode: conditional
+      when: {range_header: multi-part-or-malformed}
+      then: {mode: right-authoritative, require: {result: "200 完整内容"}}
+      else: {mode: identical}
+    verify: "sdk 与 playback 测试对照 Range 矩阵。"
+    reason: "Python 有两套实现，同一请求头在不同路由上结果不同。"
+
+  - id: R-105
+    diff: DIFF-105
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: artwork, function: cover}
+    compare:
+      mode: conditional
+      when: {cached_file_missing: true, key_matches_remote_url: true}
+      then: {mode: right-authoritative, require: {result: "返回处理后的 JPEG，并存回 covers/"}}
+      else: {mode: identical}
+    verify: "artwork 测试：第二次请求不再联网，存盘失败仍返回图片。"
+    reason: "Python 每次都重新下载，只恢复核心备份后页面一直很慢。"
+
+  - id: R-106
+    diff: DIFF-106
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-store, function: build_title_map}
+    compare:
+      mode: conditional
+      when: {folder_has_release_tags: true, code_is_catalog_number: false, folder_titles_identical: true}
+      then: {mode: right-authoritative, require: {result: "显示整理后的片名"}}
+      else: {mode: identical}
+    verify: "catalog 测试覆盖发布组命名、单集、整季、混放、番号、部分已刮削与分类目录中的散片。"
+    reason: "修好 DIFF-031 后，未刮削的文件夹会退回显示原始名称。"
+
+  - id: R-107
+    diff: DIFF-107
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: metadata, function: season_offset}
+    compare:
+      mode: conditional
+      when: {previous_season_incomplete_or_duplicated: true}
+      then: {mode: right-authoritative, require: {result: "按最大集号计算偏移"}}
+      else: {mode: identical}
+    verify: "与 Python 对照完整场景，差异逐个列明。"
+    reason: "按文件数计算会让两个文件对到同一集。"
+
+  - id: R-108
+    diff: DIFF-108
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [tmdb, bangumi, javdatabase, metadata], surface: scrape}
+    compare:
+      mode: conditional
+      when: {upstream_error: true}
+      then: {mode: right-authoritative, require: {result: "报告错误；不合并季，不改用别的结果，下次重试"}}
+      else: {mode: identical}
+    verify: "具名测试覆盖限流与恢复。"
+    reason: "出错不代表没有结果，继续处理会写错集号或认错影片。"
+
+  - id: R-109
+    diff: DIFF-109
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: metadata, function: run_chain}
+    compare:
+      mode: conditional
+      when: {tmdb_token_rejected: true}
+      then: {mode: right-authoritative, require: {result: "停止并提示，不改用 Bangumi"}}
+      else: {mode: identical}
+    verify: "metadata 测试覆盖令牌失效、未配置和连不上三种情况。"
+    reason: "悄悄换来源会把较差的结果作为已完成保存。"
+
+  - id: R-110
+    diff: DIFF-110
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [scan], surface: cleanup}
+    compare:
+      mode: conditional
+      when: {storage_unavailable_or_replaced: true}
+      then: {mode: right-authoritative, require: {result: "保留记录，并说明是哪个目录"}}
+      else: {mode: identical}
+    verify: "scan 测试与真实安装流程覆盖目录改名、换盘、子挂载与链接掉线、小库和检查途中掉盘。"
+    reason: "误删记录会让进度和收藏永久失联。"
+
+  - id: R-111
+    diff: DIFF-111
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [scan, mt-storaged], surface: rename-detection}
+    compare:
+      mode: conditional
+      when: {file_renamed_or_moved: true, match_is_unique: true}
+      then: {mode: right-authoritative, require: {result: "影片 ID 不变；识别结果变了才重新刮削"}}
+      else: {mode: identical}
+    verify: "scan 测试与真实安装流程覆盖单个改名、移动、整季改名和有歧义的情况。"
+    reason: "Python 把改名后的文件当成新影片，进度和收藏失联。"
+
+  - id: R-112
+    diff: DIFF-112
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [playback, media-probe, subtitles], surface: limits-and-edge-cases}
+    compare:
+      mode: conditional
+      when: {request_hits_documented_limit: true}
+      then: {mode: right-authoritative, require: {result: "按登记表的上限与边界处理"}}
+      else: {mode: identical}
+    verify: "三个模块的具名测试。"
+    reason: "Python 没有上限，或会返回目录之外的文件。"
+
+  - id: R-113
+    diff: DIFF-113
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [artwork], surface: cover-compression}
+    compare:
+      mode: conditional
+      when: {source_color_space: cmyk}
+      then: {mode: right-authoritative, require: {result: "输出 RGB 的 JPEG"}}
+      else: {mode: identical}
+    verify: "artwork 图片对照，单独统计。"
+    reason: "部分浏览器和电视不能正确显示 CMYK 的 JPEG。"
+
+  - id: R-114
+    diff: DIFF-114
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata, mt-store], surface: automatic-scrape}
+    compare:
+      mode: conditional
+      when: {folder_has_scraped_movie: true, folder_has_unscraped_movie: true}
+      then: {mode: right-authoritative, require: {result: "沿用文件夹已有的匹配，只补空缺"}}
+      else: {mode: identical}
+    verify: "metadata 测试覆盖加新集、改名后重新刮削和无变化时不发请求。"
+    reason: "Python 跳过整个文件夹，新加的集一直没有资料。"
+
+  - id: R-115
+    diff: DIFF-115
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: javdatabase, function: explicit_jav_code_flag}
+    compare:
+      mode: conditional
+      when: {local_metadata_is_not_an_object: true}
+      then: {mode: right-authoritative, require: {result: "当作没有指定番号，继续刮削"}}
+      else: {mode: identical}
+    verify: "javdatabase 具名测试。"
+    reason: "Python 抛异常，整个文件夹刮削失败。"
+
+  - id: R-095
+    diff: DIFF-095
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: catalog, function: search}
+    compare:
+      mode: conditional
+      when: {extra_movies_after_like_matches: true}
+      then: {mode: right-authoritative, require: {result: "多出的影片都由拼音命中，且排在原有命中之后"}}
+      else: {mode: identical}
+    verify: "catalog 搜索测试覆盖全拼、首字母、多音字、不命中的反例，以及原有命中的顺序。"
+    reason: "Python 没有拼音搜索。"
 
   - id: R-072
     diff: DIFF-072

@@ -99,6 +99,7 @@ fn covers_and_nfo_files() {
     }
 }
 
+// DIFF-094
 #[test]
 fn cover_choice_is_fixed() {
     let folder = tempfile::tempdir().unwrap();
@@ -174,6 +175,7 @@ fn nfo_files() {
     }
 }
 
+// DIFF-093
 #[test]
 fn an_episode_nfo_does_not_describe_its_neighbours() {
     let folder = tempfile::tempdir().unwrap();
@@ -358,4 +360,18 @@ fn sidecar_scores_and_languages() {
         }
     }
     assert!(scored > 0);
+}
+
+// DIFF-038
+#[test]
+fn subtitles_match_videos_without_an_ordinary_name() {
+    for episode in ["S01E05", "EP05", "EP.05", "第5话"] {
+        let video = RelatedName::new(&format!("Show.{episode}"));
+        assert_eq!(video.episode(), Some(5), "{episode}");
+        let score = |stem: &str| match_score(&video, &RelatedName::new(stem));
+        assert_eq!(score(&format!("Show.{episode}")), 120, "{episode}");
+        assert_eq!(score(&format!("Show.{episode}.zh")), 116, "{episode}");
+        assert!(score(&format!("Show.{episode}.1080p.zh")) > 0, "{episode}");
+        assert_eq!(score("Show.S01E06.zh"), 0, "{episode}");
+    }
 }

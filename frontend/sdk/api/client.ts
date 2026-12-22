@@ -1,40 +1,56 @@
-import { getCached, setCache, clearCache } from '../cache'
+import { cacheGeneration, getCached, setCache, clearCache } from '../cache'
+import { apiErrorFrom } from './errors'
 import { clearActiveLibrary, getApiBase, getToken, setToken } from './session'
 
-export async function request<T>(url: string, options?: RequestInit & { signal?: AbortSignal }, cacheKey?: string): Promise<T> {
-  if (cacheKey) {
-    const cached = getCached<T>(cacheKey)
-    if (cached !== null) return cached
-  }
-  const headers: Record<string, string> = {
-    ...(options?.headers as Record<string, string> || {}),
-  }
+export interface RequestOptions extends RequestInit {
+  /** 401 不当作登录过期：用于登录本身，以及旧后端可能没有的接口。 */
+  keepSession?: boolean
+}
+
+export function authHeaders(): Record<string, string> {
   const token = getToken()
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`
-  }
-  const { signal, ...fetchOptions } = (options || {}) as RequestInit & { signal?: AbortSignal }
-  const res = await fetch(`${getApiBase()}${url}`, { ...fetchOptions, signal, headers, cache: 'no-store' })
-  if (res.status === 401) {
-    setToken('')
-    clearActiveLibrary()
-    if (window.location.pathname !== '/login') {
-      window.location.href = '/login'
-    }
-    throw new Error('Unauthorized')
-  }
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+/** 同一份缓存数据正在取时共用一个请求：一页上百张卡片会同时要刮削器列表。 */
+const inflight = new Map<string, Promise<unknown>>()
+
+function cachedRequest<T>(url: string, options: RequestOptions, cacheKey: string): Promise<T> {
+  const cached = getCached<T>(cacheKey)
+  if (cached !== null) return Promise.resolve(cached)
+  const generation = cacheGeneration()
+  const flightKey = `${generation}|${cacheKey}`
+  const pending = inflight.get(flightKey)
+  if (pending) return pending as Promise<T>
+  const flight = request<T>(url, options)
+    .then(data => {
+      if (generation === cacheGeneration()) setCache(cacheKey, data)
+      return data
+    })
+    .finally(() => inflight.delete(flightKey))
+  inflight.set(flightKey, flight)
+  return flight
+}
+
+export async function request<T>(url: string, options: RequestOptions = {}, cacheKey?: string): Promise<T> {
+  if (cacheKey) return cachedRequest<T>(url, options, cacheKey)
+  const { keepSession, headers, ...init } = options
+  const res = await fetch(`${getApiBase()}${url}`, {
+    ...init,
+    headers: { ...(headers as Record<string, string> | undefined), ...authHeaders() },
+    cache: 'no-store',
+  })
   if (!res.ok) {
-    const text = await res.text()
-    let message = text || res.statusText
-    try {
-      const parsed = JSON.parse(text)
-      message = parsed?.detail || parsed?.error || message
-    } catch {}
-    throw new Error(message)
+    if (res.status === 401 && !keepSession) {
+      setToken('')
+      clearActiveLibrary()
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+    }
+    throw await apiErrorFrom(res)
   }
-  const data = await res.json()
-  if (cacheKey) setCache(cacheKey, data)
-  return data
+  return res.json()
 }
 
 export { clearCache }

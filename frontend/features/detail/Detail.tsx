@@ -5,6 +5,9 @@ import VideoPlayer from '../player/VideoPlayer'
 import Lightbox from './Lightbox'
 import { useTheater } from '../../shell/theater'
 import { specialMovieTitle } from '../../sdk/movieTitle'
+import { ApiError, errorText } from '../../sdk/api/errors'
+import { LoadFailure } from '../../components/LoadFailure'
+import { showToast } from '../../shell/toast'
 
 type ThumbnailImage = { src: string; fallback?: string; alt: string }
 
@@ -74,6 +77,8 @@ export default function Detail() {
   const isMobileDetailLayout = useDetailMobileLayout()
   const [movie, setMovie] = useState<Movie | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<unknown>(null)
+  const [attempt, setAttempt] = useState(0)
   const [episodes, setEpisodes] = useState<Movie[]>([])
   const [specialMovies, setSpecialMovies] = useState<Movie[]>([])
   const [specialCount, setSpecialCount] = useState(0)
@@ -87,7 +92,6 @@ export default function Detail() {
   const [reviews, setReviews] = useState<any[]>([])
   const [showAllReviews, setShowAllReviews] = useState(false)
   const [trailerKey, setTrailerKey] = useState<string | null>(null)
-  const [tmdbDataLoaded, setTmdbDataLoaded] = useState(false)
   const thumbnailImages: ThumbnailImage[] = movie ? [
     ...(movie.episode_still ? [{ src: api.cachedCoverUrl(`ep_${movie.id}`), fallback: movie.episode_still, alt: '单集封面' }] : []),
     ...((movie.javdb_thumbnails || []).map((_, i) => ({ src: api.thumbnailUrl(movie.id, i), alt: `缩略图 ${i + 1}` }))),
@@ -95,6 +99,9 @@ export default function Detail() {
 
   useEffect(() => {
     if (!id) return
+    let cancelled = false
+    setMovie(null)
+    setLoadError(null)
     setLoading(true)
     setEpisodes([])
     setSpecialMovies([])
@@ -105,12 +112,17 @@ export default function Detail() {
     setReviews([])
     setShowAllReviews(false)
     setTrailerKey(null)
-    setTmdbDataLoaded(false)
     api.detail(Number(id)).then((data) => {
+      if (cancelled) return
       setMovie(data)
       setLoading(false)
-    }).catch(() => setLoading(false))
-  }, [id])
+    }).catch((error) => {
+      if (cancelled) return
+      setLoadError(error)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [id, attempt])
 
   useEffect(() => {
     if (!movie?.folder_levels) {
@@ -165,8 +177,8 @@ export default function Detail() {
 
   // Load TMDB extended data when movie has tmdb_id
   useEffect(() => {
-    if (movie?.content_role === 'special' || !movie?.tmdb_id || !movie?.tmdb_type || tmdbDataLoaded) return
-    setTmdbDataLoaded(true)
+    if (movie?.content_role === 'special' || !movie?.tmdb_id || !movie?.tmdb_type) return
+    let cancelled = false
     const mt = movie.tmdb_type
     const mid = movie.tmdb_id
     Promise.allSettled([
@@ -174,6 +186,7 @@ export default function Detail() {
       api.tmdbVideos(mid, mt),
       api.tmdbReviews(mid, mt),
     ]).then(([imgRes, vidRes, revRes]) => {
+      if (cancelled) return
       if (imgRes.status === 'fulfilled' && imgRes.value) {
         setPosters(imgRes.value.posters?.slice(0, 20) || [])
       }
@@ -183,8 +196,9 @@ export default function Detail() {
       if (revRes.status === 'fulfilled' && revRes.value) {
         setReviews(revRes.value.results || [])
       }
-    }).catch(() => {})
-  }, [movie?.content_role, movie?.tmdb_id, movie?.tmdb_type, tmdbDataLoaded])
+    })
+    return () => { cancelled = true }
+  }, [movie?.id, movie?.content_role, movie?.tmdb_id, movie?.tmdb_type])
 
   if (loading) {
     return (
@@ -192,6 +206,10 @@ export default function Detail() {
         <div className="animate-pulse text-lg text-gray-400">加载中...</div>
       </div>
     )
+  }
+
+  if (loadError && !(loadError instanceof ApiError && loadError.status === 404)) {
+    return <LoadFailure error={loadError} onRetry={() => setAttempt(value => value + 1)} />
   }
 
   if (!movie) {
@@ -232,13 +250,19 @@ export default function Detail() {
   const studios = crewByJob(['studio', '制作'])
 
   const toggleTag = async (tag: string) => {
-    if (movie.tags?.includes(tag)) {
-      await api.removeTag(movie.id, tag)
-      setMovie(prev => prev ? { ...prev, tags: prev.tags?.filter(t => t !== tag) } : null)
-    } else {
-      await api.addTag(movie.id, tag)
-      setMovie(prev => prev ? { ...prev, tags: [...(prev.tags || []), tag] } : null)
+    const tagged = movie.tags?.includes(tag)
+    try {
+      if (tagged) await api.removeTag(movie.id, tag)
+      else await api.addTag(movie.id, tag)
+    } catch (error) {
+      showToast(errorText(error))
+      return
     }
+    setMovie(prev => {
+      if (prev?.id !== movie.id) return prev
+      const others = (prev.tags || []).filter(t => t !== tag)
+      return { ...prev, tags: tagged ? others : [...others, tag] }
+    })
   }
 
   const toggleSpecials = () => {
@@ -269,7 +293,8 @@ export default function Detail() {
       )}
 
       <section className={theaterMode ? 'contents' : 'detail-player-stage'}>
-        <VideoPlayer src={api.streamUrl(movie.id)} poster={api.coverUrl(movie.id)} movieId={movie.id}
+        {/* 换集时整个重建：转码起点、时长等状态不能带到下一集。 */}
+        <VideoPlayer key={movie.id} src={api.streamUrl(movie.id)} poster={api.coverUrl(movie.id)} movieId={movie.id}
           title={displayTitle}
           autoPlay
           fitToContainer={!isMobileDetailLayout}
@@ -453,7 +478,7 @@ export default function Detail() {
                   <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
                     {posters.map((p, i) => (
                       <div key={i} className="apple-focus group shrink-0 cursor-pointer" onClick={async () => {
-                        try { await api.changeCover(movie.id, p.url); setMovie(prev => prev ? { ...prev, cover_remote: p.url, cover_local: undefined } : null) } catch {}
+                        try { await api.changeCover(movie.id, p.url); setMovie(prev => prev ? { ...prev, cover_remote: p.url, cover_local: undefined } : null) } catch (error) { showToast(errorText(error, '更换封面失败')) }
                       }}>
                         <img
                           src={p.url}

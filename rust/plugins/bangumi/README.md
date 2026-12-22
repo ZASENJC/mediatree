@@ -11,12 +11,12 @@ metadata 编排（B3a / E10）；本插件只做 Bangumi 内部的**三段同源
 | 文件 | Python 来源 | 作用 |
 |---|---|---|
 | `src/api.rs` | `backend/app/bangumi.py` | URL 构造、`search`/`detail` 投影、`infobox` → cast/crew、缓存键 |
-| `src/naming.rs` | `backend/app/title_match.py`（子集） | `clean_search_title` / `build_search_queries` / `candidate_title_matches` |
-| `src/html.rs` | `bangumi._clean_html` | `html.unescape`（CPython 的三张表）+ 标签剥离 + 空白折叠 |
+| `mt-naming` | `backend/app/title_match.py` | `clean_search_title` / `build_search_queries` / `candidate_title_matches` |
 | `src/pyjson.rs` | `json.dumps(..., ensure_ascii=False)` | `scraper-raw` 的字节格式（含 `repr(float)` 阈值） |
 | `src/json.rs` | `json.loads` | 保序、保数字形态的读取器 |
 | `src/convert.rs` | `scrapers/utils.py` | 31 个 `apply-fields` 字段的投影 |
 | `src/plugin.rs` | `scrapers/bangumi_scraper.py` | `search` / `detail` / `resolve` / `episodes` / `extras` |
+| `../support` 的 `html` | `bangumi._clean_html` | `html.unescape`（CPython 的三张表）+ 标签剥离 + 空白折叠 |
 | `src/bindings.rs` + `src/component.rs` | — | `mediatree:scraper@1` 组件导出（仅 wasm32） |
 | `tests/` | B5 金标 + A7 tape | 回放比对、字段映射、pyjson 对照、manifest、WIT 同步 |
 
@@ -53,6 +53,10 @@ cargo build --release --target wasm32-wasip2
 2. **`javdb-score` 是 Bangumi 评分，`javdb-likes` 是收藏/评分人数**（`utils.py:81-82`，D-01）。
 3. **`studios` 恒为 `[]`；"动画制作"进 `crew`，`job = "Studio"`**（D-02）。
 4. **`javdb-thumbnails` 是 JSON 字符串**，不是数组。
-5. **空结果不缓存**：`[]` 通过 `cache-put` 写成删除（03 §8）。
+5. **空结果不缓存**：`[]` 通过 `cache-put` 写成删除（03 §8）。出错不动缓存。
 6. **`scraper-raw` 逐字节等于 `json.dumps(raw, ensure_ascii=False)`**，且 `raw` 是
    `fetch_bangumi_detail` 的那个 dict（不是里面嵌套的上游 payload）。
+7. **上游出错返回错误，不当成没有结果**（DIFF-108，Python 返回空）：404 仍是没有；429 是
+   `rate-limited`；其余是 `upstream`。401 与 403 也是 `upstream`，因为 Bangumi 没有令牌。
+   后面的搜索词找到结果就不算失败；被拒绝或限流后不再试。
+   `resolve` 只搜标题，不看 `bangumi_id`（同 Python）；按编号查走 `detail`，出错不改用搜索。
