@@ -39,7 +39,15 @@ pub(super) async fn publish(
             format!("事件来源必须是 {}", caller.source()),
         ));
     }
+    let restored = envelope.kind == EventType::DatabaseRestored;
+    if restored {
+        caller.only(&["backup"])?;
+    }
     let seq = blocking(&state, move |state| {
+        // First, so that nobody who hears of it can take up an old task.
+        if restored {
+            state.tasks.library_replaced()?;
+        }
         state.events.publish(&envelope).map_err(ApiError::internal)
     })
     .await?;
@@ -167,15 +175,16 @@ async fn next_task(tasks: &mut Receiver<Value>) -> Option<String> {
     }
 }
 
+/// What the contract sends to the interface, and what tells it that a list has changed.
 fn is_ui_event(kind: &EventType) -> bool {
-    matches!(
-        kind,
-        EventType::ModuleStateChanged
-            | EventType::ScanCompleted
-            | EventType::MetadataApplied
-            | EventType::LibraryRegistered
-            | EventType::LibrarySettingsChanged
-    )
+    kind.is_ui_facing()
+        || matches!(
+            kind,
+            EventType::ScanCompleted
+                | EventType::MetadataApplied
+                | EventType::LibraryRegistered
+                | EventType::LibrarySettingsChanged
+        )
 }
 
 /// Offsets belong to a module, not to one of its generations.

@@ -46,13 +46,18 @@ impl Application {
         &self.root
     }
 
-    /// The writer of `browser.db`.
+    /// The writer of `browser.db`, which enters the built-in scrapers into it as enabled or
+    /// not.
     ///
     /// # Errors
     ///
     /// Its program is missing.
-    pub fn storaged(&self) -> Result<ModuleSpec, String> {
-        self.core_service(STORAGED)
+    pub fn storaged(&self, builtin_scrapers: bool) -> Result<ModuleSpec, String> {
+        let storaged = self.core_service(STORAGED)?;
+        Ok(storaged.with_env(
+            "ENABLE_BUILTIN_SCRAPER_PLUGINS",
+            builtin_scrapers.to_string(),
+        ))
     }
 
     /// The public HTTP server, listening on `port`.
@@ -241,7 +246,12 @@ pub(crate) mod tests {
             ]
         );
 
-        let storaged = application.storaged().expect("storaged");
+        let storaged = application.storaged(false).expect("storaged");
+        let switch = (
+            "ENABLE_BUILTIN_SCRAPER_PLUGINS".to_string(),
+            "false".to_string(),
+        );
+        assert_eq!(storaged.env, [switch]);
         assert_eq!(storaged.manifest.version, "1.2.00");
         assert_eq!(storaged.policy, Policy::CoreService);
         let gateway = application.gateway(27580).expect("gateway");
@@ -255,7 +265,7 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let application = Application::new(dir.path());
         assert!(application.modules().modules.is_empty());
-        let error = application.storaged().expect_err("no program");
+        let error = application.storaged(true).expect_err("no program");
         assert!(error.contains("bin/mt-storaged"), "{error}");
     }
 }

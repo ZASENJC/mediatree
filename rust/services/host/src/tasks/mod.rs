@@ -479,6 +479,30 @@ impl Tasks {
         }
     }
 
+    /// A backup replaced the library. Checkpoints and parameters name movies by ids that may
+    /// now belong to others, so scans and scrapes end for good, interrupted ones included.
+    ///
+    /// # Errors
+    ///
+    /// [`TaskError::Store`].
+    pub fn library_replaced(&self) -> Result<(), TaskError> {
+        let mut live = lock(&self.inner.live);
+        for entry in live.values_mut() {
+            let task = &entry.task;
+            if task.state.is_finished() || !matches!(task.kind.as_str(), "scan" | "scrape") {
+                continue;
+            }
+            let mut next = task.clone();
+            next.state = TaskState::Failed;
+            next.error = serde_json::json!({
+                "code": "database_restored",
+                "detail": "已从备份恢复数据，任务已中断",
+            });
+            self.commit(entry, next, true)?;
+        }
+        Ok(())
+    }
+
     /// Makes `next` the current version, on disk first when a restart would need it.
     fn commit(&self, entry: &mut Live, mut next: Task, store: bool) -> Result<(), TaskError> {
         next.updated_at = now_iso();

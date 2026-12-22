@@ -113,3 +113,50 @@ async fn browsers_see_ui_events_and_tasks_without_internals() {
     assert_eq!(next_frame(&mut body, SOON).await, None, "closing ends it");
     harness.state.supervisor.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_restored_library_is_announced_to_everyone_after_old_scans_have_ended() {
+    let harness = Harness::new().await;
+    harness.run_gateway().await;
+    for id in ["backup", "scan", "metadata"] {
+        harness.run(manifest(id, "native-module", |_| {})).await;
+    }
+    let new = json!({ "kind": "scan", "scope": "a", "trigger": "manual" });
+    let (_, task) = harness
+        .internal("scan", POST, "/internal/tasks", Some(new))
+        .await;
+
+    let mut listeners = Vec::new();
+    for module in ["scan", "metadata"] {
+        let path = format!("/internal/events/subscribe?consumer={module}&types=database.restored");
+        let request = harness.signed(module, 1, Method::GET, &path);
+        listeners.push(harness.open(request, None).await.into_body());
+    }
+    let page = harness
+        .signed("gateway", 1, Method::GET, "/api/events")
+        .header("x-mt-auth", "app");
+    listeners.push(harness.open(page, None).await.into_body());
+
+    let event = |source: &str| {
+        json!({ "id": host::ids::ulid(), "type": "database.restored", "version": 1,
+                "source": source, "ts": host::ids::now_iso(), "key": "", "data": {} })
+    };
+    let path = "/internal/events/publish";
+    let foreign = Some(event("scan@1"));
+    let (status, _) = harness.internal("scan", POST, path, foreign).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let own = Some(event("backup@1"));
+    let (status, body) = harness.internal("backup", POST, path, own).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let task = harness.state.tasks.get(task["id"].as_str().expect("id"));
+    let state = task.expect("task").state;
+    assert_eq!(state, host::tasks::TaskState::Failed);
+    for mut listener in listeners {
+        let mut seen = String::new();
+        while !seen.contains("database.restored") {
+            seen += &next_frame(&mut listener, SOON).await.expect("frame");
+        }
+    }
+    harness.state.supervisor.shutdown().await;
+}

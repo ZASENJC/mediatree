@@ -199,3 +199,31 @@ fn old_finished_tasks_are_forgotten_beyond_the_newest() {
     assert!(runtime.task(&task(4).id).expect("query").is_none());
     assert!(runtime.task(&task(5).id).expect("query").is_some());
 }
+
+#[tokio::test]
+async fn a_restored_library_ends_scans_and_scrapes_for_good() {
+    let (runtime, tasks) = store();
+    let create = |owner, kind| tasks.create(owner, 1, new(kind, "a")).expect("new").0.id;
+    let scan = create("scan", "scan");
+    let scrape = create("metadata", "scrape");
+    let restore = create("backup", "restore");
+    let running = || patch(json!({ "state": "running", "checkpoint": { "movie": 7 } }));
+    for (owner, id) in [("scan", &scan), ("metadata", &scrape), ("backup", &restore)] {
+        tasks.patch(owner, 1, id, running()).expect("running");
+    }
+    tasks.interrupt("metadata", 1);
+
+    tasks.library_replaced().expect("replaced");
+    for (owner, id) in [("scan", &scan), ("metadata", &scrape)] {
+        let task = tasks.get(id).expect("task");
+        assert_eq!(task.state, TaskState::Failed);
+        assert_eq!(task.error["code"], "database_restored");
+        let late = tasks.patch(owner, 2, id, running());
+        assert!(matches!(late, Err(TaskError::Finished)), "{late:?}");
+    }
+    assert_eq!(tasks.get(&restore).expect("task").state, TaskState::Running);
+    let again = Tasks::open(runtime).expect("reopened");
+    let state = again.get(&scan).expect("task").state;
+    assert_eq!(state, TaskState::Failed);
+    assert!(again.create("scan", 2, new("scan", "a")).expect("new").1);
+}

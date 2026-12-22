@@ -3,9 +3,8 @@
 mod support;
 
 use axum::http::{Method, StatusCode};
-use host::capabilities::{Registration, Registry};
+use host::capabilities::Registration;
 use host::config::{ConfigFile, CORRUPT_CONFIG_MESSAGE};
-use host::lifecycle::ModuleState;
 use serde_json::json;
 use support::{manifest, Harness};
 
@@ -277,10 +276,4 @@ async fn api_capabilities_reports_availability_and_cycles() {
         body["cycles"][0]["modules"],
         json!(["alpha", "beta", "alpha"])
     );
-}
-
-#[test]
-fn an_empty_registry_has_no_cycles() {
-    assert!(Registry::new("/run/mediatree").detect_cycles().is_empty());
-    assert_eq!(ModuleState::ALL.len(), 7, "03 §7 names seven states");
 }

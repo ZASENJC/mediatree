@@ -59,7 +59,9 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), String> {
     background.spawn(crate::reaper::run());
     background.spawn(prune_events(Arc::clone(&host.state)));
     let application = Application::new(&config.version_paths.app_dir);
-    background.spawn(start(host.clone(), application, config.port));
+    let builtin_scrapers = config.environment.enable_builtin_scraper_plugins;
+    let storaged = application.storaged(builtin_scrapers);
+    background.spawn(start(host.clone(), application, storaged, config.port));
 
     let outcome = tokio::select! {
         () = stopping.requested() => Ok(()),
@@ -87,13 +89,18 @@ async fn stop(state: &AppState, supervisor: &Supervisor, mut background: JoinSet
 
 /// Starts the processes in the order their data and callers need: the writer, the one-time
 /// migration, modules and plugins, and finally the public server.
-async fn start(host: Bootstrapped, application: Application, port: u16) {
+async fn start(
+    host: Bootstrapped,
+    application: Application,
+    storaged: Result<ModuleSpec, String>,
+    port: u16,
+) {
     let Bootstrapped {
         state,
         supervisor,
         log,
     } = host;
-    match application.storaged() {
+    match storaged {
         Ok(storaged) => {
             register(&state, &storaged, &log);
             begin(&supervisor, &log, storaged).await;

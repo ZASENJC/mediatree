@@ -699,7 +699,7 @@ impl Supervisor {
             return None;
         }
         if healthy {
-            slot.streak.succeed();
+            slot.streak.reset();
             slot.last_error = None;
             if slot.state != Ready {
                 self.change(slot, Ready, None).await;
