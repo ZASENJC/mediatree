@@ -28,7 +28,7 @@ pub use migrate::{
     configure_connection, is_expected_migration_error, migrate, open_and_migrate, MigrationError,
     MigrationReport, MigrationStep,
 };
-pub use pyjson::{py_json_dumps, py_json_dumps_indent2, Value};
+pub use pyjson::{py_json_dumps, py_json_dumps_ascii, py_json_dumps_indent2, Value};
 pub use pyjson_parse::{parse_json, ParseError, ParseErrorKind};
 pub use queries::{QueryError, WEB_USER_ID};
 pub use readonly::{open_readonly, DeniedBy, OpenError, ReadGrant, ReadOnlyStore, BUSY_TIMEOUT_MS};
