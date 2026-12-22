@@ -39,25 +39,31 @@ impl Libraries {
     /// 列出当前的媒体库；媒体根目录读不到时为空。
     pub async fn discover(platform: &Platform) -> Self {
         let base = media_root(platform);
-        web::blocking(move || Self::list(base)).await
+        let (libraries, unusable) = web::blocking(move || Self::list(base)).await;
+        for path in unusable {
+            if platform.first_report(&path) {
+                tracing::warn!(?path, "目录名不是 UTF-8，不当作媒体库");
+            }
+        }
+        libraries
     }
 
-    fn list(base: String) -> Self {
+    /// 媒体库，以及目录名不是 UTF-8 的目录：转换后的路径在磁盘上不存在，也存不进数据库。
+    fn list(base: String) -> (Self, Vec<PathBuf>) {
         let entries = std::fs::read_dir(&base).into_iter().flatten().flatten();
-        let mut roots: Vec<String> = entries
-            .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
-            .filter(|entry| entry.path().is_dir())
-            .filter_map(|entry| match entry.path().into_os_string().into_string() {
-                Ok(path) => Some(path),
-                Err(path) => {
-                    // 转换后的路径在磁盘上不存在，也存不进数据库。
-                    tracing::warn!(?path, "目录名不是 UTF-8，不当作媒体库");
-                    None
-                }
-            })
-            .collect();
+        let (mut roots, mut unusable) = (Vec::new(), Vec::new());
+        for entry in entries {
+            let path = entry.path();
+            if entry.file_name().to_string_lossy().starts_with('.') || !path.is_dir() {
+                continue;
+            }
+            match path.into_os_string().into_string() {
+                Ok(path) => roots.push(path),
+                Err(path) => unusable.push(path.into()),
+            }
+        }
         roots.sort();
-        Self { base, roots }
+        (Self { base, roots }, unusable)
     }
 
     /// 媒体根目录，保留配置里的写法。
@@ -194,9 +200,9 @@ mod tests {
         }
         std::fs::write(temp.path().join("file"), b"x").unwrap();
         let base = temp.path().to_string_lossy().into_owned();
-        let found = Libraries::list(base.clone());
+        let (found, _) = Libraries::list(base.clone());
         assert_eq!(found.roots, [format!("{base}/a"), format!("{base}/b")]);
-        let missing = Libraries::list("/definitely/not/here".to_owned());
+        let (missing, _) = Libraries::list("/definitely/not/here".to_owned());
         assert!(missing.roots.is_empty());
     }
 
