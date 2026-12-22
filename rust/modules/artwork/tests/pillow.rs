@@ -63,7 +63,7 @@ fn every_picture_looks_like_the_one_python_saves() {
     });
 
     let (mut scores, mut only_here, mut failures) = (Vec::new(), Vec::new(), Vec::new());
-    let (mut different, mut unstable) = (Vec::new(), Vec::new());
+    let (mut different, mut cmyk) = (Vec::new(), Vec::new());
     let (mut ours, mut theirs) = (0, 0);
     for (label, outcome) in results {
         match outcome {
@@ -72,12 +72,12 @@ fn every_picture_looks_like_the_one_python_saves() {
                 ours += sizes.0;
                 theirs += sizes.1;
             }
-            Outcome::Unstable(score, exact) => {
+            Outcome::Cmyk(score, exact) => {
                 let label = format!(
                     "{label}（与压缩前相比 {:.4}，Python {:.4}）",
                     exact.0, exact.1
                 );
-                unstable.push((score, label));
+                cmyk.push((score, label));
             }
             Outcome::Different(score) => different.push((score, label)),
             Outcome::OnlyHere => only_here.push(label),
@@ -89,25 +89,26 @@ fn every_picture_looks_like_the_one_python_saves() {
     for (score, label) in scores.iter().take(12) {
         println!("  {score:.5} {label}");
     }
-    unstable.sort_by(|left: &(f64, _), right| left.0.total_cmp(&right.0));
-    println!("低于 {ALIKE}、但不比 Python 失真的 {} 次：", unstable.len());
-    for (score, label) in &unstable {
+    cmyk.sort_by(|left: &(f64, _), right| left.0.total_cmp(&right.0));
+    println!("Python 存成 CMYK 的 {} 次：", cmyk.len());
+    for (score, label) in &cmyk {
         println!("  {score:.5} {label}");
     }
     println!("有意不同的 {} 次：{different:?}", different.len());
     println!("Python 不能保存、Rust 能保存的：{only_here:?}");
     assert!(failures.is_empty(), "{failures:#?}");
     assert!(scores.len() >= 200);
+    let low = scores.iter().filter(|(score, _)| *score < ALIKE);
+    assert_eq!(low.collect::<Vec<_>>(), Vec::<&(f64, String)>::new());
 }
 
 enum Outcome {
     /// 相似度，以及双方文件的大小。
     Score(f64, (usize, usize)),
-    /// 相似度不到 [`ALIKE`]，但与压缩前的画面相比，双方一样接近（依次是我们与 Python）。
-    ///
-    /// 噪点重的画面压缩时，解码差 1 就会让很多系数舍入到另一边。质量 90 的原图再存成 80 时最明显：
-    /// 2% 的像素差 1，Pillow 与它自己相比也只有 0.966。
-    Unstable(f64, (f64, f64)),
+    // DIFF-113
+    /// Python 把 CMYK 原图存成 CMYK 的 JPEG，部分浏览器和电视显示不对，我们存成 RGB。
+    /// 与它转成 RGB 后的相似度，以及双方与压缩前相比的相似度（依次是我们与 Python）。
+    Cmyk(f64, (f64, f64)),
     /// [`python_is_worse`]
     Different(f64),
     OnlyHere,
@@ -136,19 +137,14 @@ fn compare(renderer: &Renderer, directory: &Path, entry: &Value) -> (String, Out
                 [&saved, &reference].map(|jpeg| image::load_from_memory(jpeg).unwrap().into_rgb8());
             if left.dimensions() == right.dimensions() {
                 let score = ssim::ssim(&left, &right);
-                if python_is_worse(entry) {
+                if let Some(exact) = entry["exact"].as_str() {
+                    let exact = image::open(directory.join(exact)).unwrap().into_rgb8();
+                    let ours = ssim::ssim(&left, &exact);
+                    Outcome::Cmyk(score, (ours, ssim::ssim(&right, &exact)))
+                } else if python_is_worse(entry) {
                     Outcome::Different(score)
-                } else if score >= ALIKE {
-                    Outcome::Score(score, (saved.len(), reference.len()))
                 } else {
-                    let exact = image::open(directory.join(text("exact"))).unwrap();
-                    let exact = exact.into_rgb8();
-                    let (ours, theirs) = (ssim::ssim(&left, &exact), ssim::ssim(&right, &exact));
-                    if ours >= theirs - 0.002 {
-                        Outcome::Unstable(score, (ours, theirs))
-                    } else {
-                        Outcome::Failed(format!("{score:.5}，与压缩前相比 {ours:.4} / {theirs:.4}"))
-                    }
+                    Outcome::Score(score, (saved.len(), reference.len()))
                 }
             } else {
                 let sizes = (left.dimensions(), right.dimensions());

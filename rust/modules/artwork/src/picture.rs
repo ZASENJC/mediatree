@@ -1,10 +1,11 @@
 use std::io::{self, Cursor};
 
-use image::codecs::jpeg::JpegEncoder;
-use image::imageops::{self, FilterType};
-use image::{ImageDecoder as _, ImageError, ImageReader, Limits};
+use image::{ImageDecoder as _, ImageError, ImageReader, Limits, RgbImage};
+use jpeg_encoder::{ChromaSubsamplingMethod, ColorType, Encoder, SamplingFactor};
 
-/// 一张图片最多这么多像素。渐进式 JPEG 每像素要 9 字节，所以峰值约 450 MB。
+use crate::resize;
+
+/// 一张图片最多这么多像素。渐进式 JPEG 每像素要 9 字节，峰值约 450 MB。
 pub const MAX_PIXELS: u64 = 50_000_000;
 
 /// 保存前怎样处理，数值与 Python `covers.py` 相同。
@@ -13,20 +14,25 @@ pub struct Recipe {
     /// 更宽的图片按比例缩到这个宽度；`None` 保持原尺寸。
     pub max_width: Option<u32>,
     pub quality: u8,
+    /// 为每张图片单独计算哈夫曼表：文件更小，但要先把全部系数放进内存。
+    pub optimize: bool,
 }
 
 impl Recipe {
     pub const COVER: Self = Self {
         max_width: Some(500),
         quality: 80,
+        optimize: true,
     };
     pub const STILL: Self = Self {
         max_width: Some(300),
         quality: 75,
+        optimize: true,
     };
     pub const UPLOAD: Self = Self {
         max_width: None,
         quality: 80,
+        optimize: false,
     };
 }
 
@@ -40,6 +46,8 @@ pub enum PictureError {
         width: u32,
         height: u32,
     },
+    /// 像素数没有超过上限，但每个像素占用太多，例如很大的 TIFF。
+    TooHeavy,
 }
 
 impl std::fmt::Display for PictureError {
@@ -47,9 +55,13 @@ impl std::fmt::Display for PictureError {
         match self {
             Self::Unreadable(reason) => write!(formatter, "图片无法识别：{reason}"),
             Self::Unsupported(reason) => write!(formatter, "不支持这种图片格式：{reason}"),
-            Self::TooLarge { width, height } => {
-                write!(formatter, "图片尺寸过大：{width}×{height}")
-            }
+            Self::TooLarge { width, height } => write!(
+                formatter,
+                "图片尺寸过大（{width}×{height}）：最多 {} 万像素，每边不超过 {}",
+                MAX_PIXELS / 10_000,
+                u16::MAX
+            ),
+            Self::TooHeavy => formatter.write_str("处理这张图片需要的内存过多，请缩小后再试"),
         }
     }
 }
@@ -60,6 +72,7 @@ impl From<ImageError> for PictureError {
     fn from(error: ImageError) -> Self {
         match error {
             ImageError::Unsupported(error) => Self::Unsupported(error.to_string()),
+            ImageError::Limits(_) => Self::TooHeavy,
             error => Self::Unreadable(error.to_string()),
         }
     }
@@ -85,10 +98,25 @@ pub fn to_jpeg(raw: &[u8], recipe: Recipe) -> Result<Vec<u8>, PictureError> {
         // 先算比例再乘，舍入结果才与 Python 一致。
         let ratio = f64::from(limit) / f64::from(width);
         let height = ((f64::from(height) * ratio) as u32).max(1);
-        picture = imageops::resize(&picture, limit, height, FilterType::Lanczos3);
+        picture = resize::shrink(&picture, limit, height);
     }
+    compress(&picture, recipe)
+}
+
+/// 与 Pillow 默认的 JPEG 参数相同：4:2:0，色度取平均。
+fn compress(picture: &RgbImage, recipe: Recipe) -> Result<Vec<u8>, PictureError> {
+    let (width, height) = picture.dimensions();
+    let (Ok(columns), Ok(rows)) = (u16::try_from(width), u16::try_from(height)) else {
+        return Err(PictureError::TooLarge { width, height });
+    };
     let mut jpeg = Vec::new();
-    JpegEncoder::new_with_quality(&mut jpeg, recipe.quality).encode_image(&picture)?;
+    let mut encoder = Encoder::new(&mut jpeg, recipe.quality);
+    encoder.set_sampling_factor(SamplingFactor::F_2_2);
+    encoder.set_chroma_subsampling_method(ChromaSubsamplingMethod::Average);
+    encoder.set_optimized_huffman_tables(recipe.optimize);
+    encoder
+        .encode(picture, columns, rows, ColorType::Rgb)
+        .map_err(|error| PictureError::Unreadable(error.to_string()))?;
     Ok(jpeg)
 }
 
@@ -126,7 +154,8 @@ fn reader(raw: &[u8]) -> Result<ImageReader<Cursor<&[u8]>>, PictureError> {
         .with_guessed_format()
         .map_err(|error: io::Error| PictureError::Unreadable(error.to_string()))?;
     let mut limits = Limits::default();
-    limits.max_alloc = Some(MAX_PIXELS * 8);
+    // 够 16 位 RGB 用；再加上转换后的一份，总量仍在 `MAX_PIXELS` 说的峰值以内。
+    limits.max_alloc = Some(MAX_PIXELS * 6);
     reader.limits(limits);
     Ok(reader)
 }
@@ -193,6 +222,37 @@ mod tests {
             height: 60_000,
         };
         assert_eq!(to_jpeg(&raw, Recipe::COVER), Err(refused));
+    }
+
+    #[test]
+    fn a_refusal_says_what_would_be_accepted() {
+        let mut raw = Cursor::new(Vec::new());
+        let long = RgbImage::new(70_000, 1);
+        long.write_to(&mut raw, ImageFormat::Png).unwrap();
+        let raw = raw.into_inner();
+        let refused = to_jpeg(&raw, Recipe::UPLOAD).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            "图片尺寸过大（70000×1）：最多 5000 万像素，每边不超过 65535"
+        );
+        assert!(to_jpeg(&raw, Recipe::COVER).is_ok());
+    }
+
+    // DIFF-113：CMYK 原图也存成 RGB 的 JPEG。
+    #[test]
+    fn a_cmyk_picture_is_stored_as_rgb() {
+        let mut raw = Vec::new();
+        Encoder::new(&mut raw, 90)
+            .encode(&[0, 255, 255, 0].repeat(64), 8, 8, ColorType::Cmyk)
+            .unwrap();
+        let saved = to_jpeg(&raw, Recipe::COVER).unwrap();
+        let decoder = image::codecs::jpeg::JpegDecoder::new(Cursor::new(&saved)).unwrap();
+        assert_eq!(
+            decoder.original_color_type(),
+            image::ExtendedColorType::Rgb8
+        );
+        let [red, green, blue] = image::load_from_memory(&saved).unwrap().into_rgb8()[(4, 4)].0;
+        assert!(red > 240 && green < 15 && blue < 15, "{red} {green} {blue}");
     }
 
     #[test]

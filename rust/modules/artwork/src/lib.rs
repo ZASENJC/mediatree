@@ -13,6 +13,7 @@ pub mod keys;
 pub mod picture;
 mod read;
 pub mod render;
+mod resize;
 mod snapshots;
 mod stills;
 

@@ -21,6 +21,8 @@ SIZES = [
     (2000, 3000),
     (1333, 777),
 ]
+# 单像素的边、奇数边、比一个 8×8 块还小的图片。
+EDGES = [(1, 1), (1, 60), (60, 1), (1, 901), (901, 1), (7, 9), (17, 5), (501, 751), (999, 3)]
 HIGH_BIT = ("I;16", "F")
 
 
@@ -109,6 +111,15 @@ def encodings():
     yield "RGBA", "AVIF", {"quality": 80}
 
 
+def edge_encodings():
+    for sampling in ("4:4:4", "4:2:0"):
+        yield "RGB", "JPEG", {"quality": 90, "subsampling": sampling}
+    for mode in ("L", "CMYK"):
+        yield mode, "JPEG", {"quality": 90}
+    for mode in ("RGB", "RGBA", "L", "P"):
+        yield mode, "PNG", {}
+
+
 def animated(picture, form):
     later = [picture.rotate(90 * turn).convert("RGB") for turn in (1, 2)]
     out = io.BytesIO()
@@ -155,6 +166,15 @@ def sources():
             yield f"{form}-animated-{size[0]}x{size[1]}", "RGB", animated(photo(size, turn), form)
 
 
+    for mode, form, options in edge_encodings():
+        for size in EDGES:
+            kind = kinds[turn % 2]
+            out = io.BytesIO()
+            in_mode(kind(size, turn), mode).save(out, form, **options)
+            turn += 1
+            yield f"{form}-{mode}-{size[0]}x{size[1]}-{kind.__name__}-edge", mode, out.getvalue()
+
+
 def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
@@ -164,16 +184,19 @@ def main():
         (out / source).write_bytes(raw)
         for recipe, (process, options) in RECIPES.items():
             entry = {"name": name, "mode": mode, "source": source, "recipe": recipe, "reference": None}
-            reference, exact = f"{number:03}.{recipe}.jpg", f"{number:03}.{recipe}.png"
+            reference, exact = f"{number:03}.{recipe}.jpg", f"{number:03}.{recipe}.exact.png"
             try:
                 picture = process(raw)
                 picture.save(out / reference, "JPEG", **options)
-            except OSError as error:
+            except (OSError, ValueError) as error:
                 entry["error"] = str(error)
             else:
-                # 压缩之前的亮度，用来判断哪一方的 JPEG 更接近原样。
-                picture.convert("RGB").convert("L").save(out / exact, compress_level=1)
-                entry |= {"reference": reference, "exact": exact}
+                entry["reference"] = reference
+                if picture.mode == "CMYK":
+                    # 由 Pillow 转成 RGB 再比较；另存压缩之前的画面，用来判断哪一方更接近原样。
+                    Image.open(out / reference).convert("RGB").save(out / f"{reference}.png")
+                    picture.convert("RGB").save(out / exact)
+                    entry |= {"reference": f"{reference}.png", "exact": exact}
             manifest.append(entry)
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
     print(len(manifest), "comparisons")

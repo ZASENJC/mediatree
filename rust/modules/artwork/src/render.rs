@@ -36,12 +36,13 @@ impl Renderer {
     pub async fn jpeg(&self, raw: Bytes, recipe: Recipe) -> Result<Vec<u8>, PictureError> {
         match self.decode(raw.clone(), recipe).await {
             Err(PictureError::Unsupported(reason)) => {
-                let demuxer = picture::ffmpeg_demuxer(&raw)
-                    .ok_or_else(|| PictureError::Unsupported(reason.clone()))?;
-                let plain = self
-                    .convert(raw, demuxer)
-                    .await
-                    .ok_or(PictureError::Unsupported(reason))?;
+                let demuxer =
+                    picture::ffmpeg_demuxer(&raw).ok_or(PictureError::Unsupported(reason))?;
+                let plain = self.convert(raw, demuxer).await.ok_or_else(|| {
+                    let limit = MAX_CONVERTED_PIXELS / 10_000;
+                    let reason = format!("文件已损坏，或超过这种格式的上限 {limit} 万像素");
+                    PictureError::Unsupported(reason)
+                })?;
                 self.decode(plain.into(), recipe).await
             }
             outcome => outcome,
@@ -91,6 +92,8 @@ impl Renderer {
             ["-i", &input],
             ["-frames:v", "1"],
             ["-pix_fmt", "rgb24"],
+            // 默认的快速换算每个像素会差 1 左右。
+            ["-sws_flags", "accurate_rnd+full_chroma_int"],
             ["-c:v", "ppm"],
             ["-f", "image2pipe"],
         ];
