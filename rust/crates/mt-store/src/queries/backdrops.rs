@@ -7,7 +7,7 @@
 //! Python's lookup is a three-step fallback:
 //!
 //! 1. exact `folder_levels` match with a non-null `tmdb_id`;
-//! 2. prefix `LIKE '<path>/%'` match with a non-null `tmdb_id`;
+//! 2. a match below the path with a non-null `tmdb_id`;
 //! 3. anything at all for the path, to parse a `[tmdbid=NNN]` marker out of the
 //!    folder name.
 //!
@@ -20,7 +20,7 @@
 use rusqlite::Connection;
 
 use crate::queries::{query_map, Param, QueryError};
-use crate::sql::MAIN_CONTENT_WHERE;
+use crate::sql::{below, IN_FOLDER, MAIN_CONTENT_WHERE};
 
 /// The first match for a folder, already filtered like DIFF-020 requires.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,20 +60,16 @@ pub fn find_folder_backdrop(
     }
 
     // Step 1 and 2: an explicit tmdb_id wins, exact path first.
-    for like in [false, true] {
-        let mut params = Vec::new();
-        let path_clause = if like {
-            params.push(Param::text(format!("{}/%", crate::sql::escape_like(path))));
-            "folder_levels LIKE ? ESCAPE '\\'"
-        } else {
-            params.push(Param::text(path));
-            "folder_levels=?"
-        };
+    let descendants = below(path).map(Param::text);
+    for (path_clause, mut params) in [
+        ("folder_levels=?", vec![Param::text(path)]),
+        ("folder_levels>=? AND folder_levels<?", descendants.to_vec()),
+    ] {
         params.extend(mr_params.iter().cloned());
         let sql = format!(
             "SELECT tmdb_id, tmdb_type, folder_levels FROM movies \
              WHERE {path_clause}{mr_where} AND tmdb_id IS NOT NULL AND {MAIN_CONTENT_WHERE} \
-             LIMIT 1"
+             ORDER BY id LIMIT 1"
         );
         let found = query_map(conn, &sql, &params, |row| {
             Ok(FolderBackdropLookup {
@@ -94,15 +90,12 @@ pub fn find_folder_backdrop(
 
     // Step 3: any main-content row for the path, so `[tmdbid=NNN]` can be parsed
     // out of the folder name.
-    let mut params = vec![
-        Param::text(path),
-        Param::text(format!("{}/%", crate::sql::escape_like(path))),
-    ];
-    params.extend(mr_params.iter().cloned());
+    let mut params = vec![Param::text(path)];
+    params.extend(descendants);
+    params.extend(mr_params);
     let sql = format!(
         "SELECT tmdb_id, tmdb_type, folder_levels FROM movies \
-         WHERE (folder_levels=? OR folder_levels LIKE ? ESCAPE '\\'){mr_where} AND {MAIN_CONTENT_WHERE} \
-         LIMIT 1"
+         WHERE {IN_FOLDER}{mr_where} AND {MAIN_CONTENT_WHERE} ORDER BY id LIMIT 1"
     );
     let found = query_map(conn, &sql, &params, |row| {
         Ok(FolderBackdropLookup {
