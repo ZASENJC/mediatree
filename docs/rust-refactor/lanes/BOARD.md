@@ -6,6 +6,23 @@
 > 卡状态机：待开始 → 已派发 → 计划待批 → 实现中 → 待评审 → 修改中 → 评审通过 → 已合并 → 已清理（另有：阻塞）
 > “评审”一列：`通过（文件）` = 有 `<卡>.review.md` 且结论为通过；`未记录` = 卡级文件写“待评审”或没有评审结论文件；`门槛复跑` = 只有门槛报告里的总协调复跑，不等于独立评审。
 
+## 0. 当前批次（2026-12-22 起，以本节为准）
+
+用户批准 [路线图](../../ROADMAP.md)（ADR-020）后改为多车道并行，各车道一个工作树、一个分支 `rr/<车道>`，由总协调合并。下面 §2 是此前的派发记录，状态不再更新。
+
+| 车道 | 范围 | 承接的卡 | 状态 |
+|---|---|---|---|
+| host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 实现中 |
+| sdk | `crates/sdk`、`crates/mt-ipc`；随后 catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 实现中 |
+| storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 实现中 |
+| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 实现中 |
+| libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 实现中 |
+| naming | `crates/{mt-naming,mt-localmeta}`，随后 `modules/scan` | E3、E4 | 实现中 |
+| plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 实现中 |
+| frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 实现中 |
+| 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | 实现中 |
+| 待 SDK 合并后派发 | `modules/*` 其余 | E5、E10–E16 | 待开始 |
+
 ## 1. 已合并（W0 / W1）
 
 “合并提交”依据 `rust-refactor` 上带卡号的提交信息（squash 合并，所以 `git branch --no-merged` 不能用来判断）。

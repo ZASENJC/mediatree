@@ -3450,7 +3450,13 @@ dependencies = [
 name = "xtask"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "ring",
  "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
 ]
 
 [[package]]
