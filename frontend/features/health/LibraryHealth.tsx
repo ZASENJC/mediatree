@@ -19,6 +19,17 @@ const CATEGORIES: Array<{ id: Category; label: string; hint: string }> = [
 const folderUrl = (folder: string, mediaRoot: string) =>
   `/folder?${new URLSearchParams({ path: folder, media_root: mediaRoot })}`
 
+/** `[3, 4, 5, 9]` → `3–5、9`。 */
+function episodeRanges(episodes: number[]): string {
+  const ranges: Array<[number, number]> = []
+  for (const episode of episodes) {
+    const last = ranges[ranges.length - 1]
+    if (last && episode === last[1] + 1) last[1] = episode
+    else ranges.push([episode, episode])
+  }
+  return ranges.map(([from, to]) => (from === to ? from : `${from}–${to}`)).join('、')
+}
+
 function MovieRow({ item }: { item: HealthItem }) {
   return (
     <li>
@@ -27,7 +38,7 @@ function MovieRow({ item }: { item: HealthItem }) {
         className="flex items-center gap-3 rounded-2xl bg-white/[0.05] px-3 py-2.5 transition-colors hover:bg-white/[0.1]"
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-white">{item.title || item.code}</p>
+          <p className="truncate text-sm font-medium text-white">{item.title || item.code || item.path}</p>
           <p className="mt-0.5 break-all text-xs text-gray-500">{item.path}</p>
         </div>
         {item.size ? <span className="shrink-0 text-xs text-gray-400">{formatBytes(item.size)}</span> : null}
@@ -72,7 +83,7 @@ function MissingEpisodes({ groups, mediaRoot }: {
               <p className="truncate text-sm font-medium text-white">
                 {group.title}{group.season !== null && ` · 第 ${group.season} 季`}
               </p>
-              <p className="mt-0.5 text-xs text-apple-yellow">可能缺第 {group.missing.join('、')} 集</p>
+              <p className="mt-0.5 text-xs text-apple-yellow">可能缺第 {episodeRanges(group.missing)} 集</p>
               <p className="mt-0.5 text-xs text-gray-500">现有 {group.present.length} 集</p>
             </div>
             <span className="shrink-0 text-gray-500" aria-hidden="true">›</span>

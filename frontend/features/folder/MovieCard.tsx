@@ -145,7 +145,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       onUpdated?.()
     } catch (err) {
       console.error('Rescrape failed for movie', movie.id, err)
-      showToast(`刮削失败：${err instanceof Error ? err.message : '请查看后端日志'}`)
+      showToast(`刮削失败：${errorText(err, '请查看后端日志')}`)
     }
   }, [movie.id, movie.media_root, onUpdated, checkTmdbConfig])
 
@@ -165,7 +165,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       }
     } catch (err) {
       console.error('Search scrape failed', err)
-      showToast(`搜索失败：${err instanceof Error ? err.message : '请查看后端日志'}`)
+      showToast(`搜索失败：${errorText(err, '请查看后端日志')}`)
     } finally {
       setSearching(false)
     }

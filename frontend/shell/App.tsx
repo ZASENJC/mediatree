@@ -28,6 +28,7 @@ import {
   getToken,
   getMediaTokenSync,
 } from '../sdk/api'
+import { errorText } from '../sdk/api/errors'
 import { getUiPrefs, setUiPrefs, getUpdateNotification } from '../sdk/store'
 import { isActiveTask, watchTasks } from '../sdk/tasks'
 import { useTasks } from '../sdk/useTasks'
@@ -112,7 +113,9 @@ export default function App({ shell }: { shell: Shell }) {
   const [showSetup, setShowSetup] = useState(false)
   const [checkingSetup, setCheckingSetup] = useState(true)
   const scanToast = useScanToast()
-  const { tasks } = useTasks()
+  const { tasks, supported: hasTasks } = useTasks()
+  // 拼音搜索和任务接口都是新后端才有。
+  const searchPlaceholder = hasTasks ? '搜索，支持拼音' : '搜索...'
   const activeTaskCount = tasks.filter(isActiveTask).length
   /** 数据库整个换掉后加一，页面随之重新挂载、重新取数据。 */
   const [dataEpoch, setDataEpoch] = useState(0)
@@ -721,8 +724,8 @@ export default function App({ shell }: { shell: Shell }) {
           <div ref={topbarLeftRef} className="flex min-w-0 items-center gap-1.5 liquid-glass topbar-glass topbar-left-glass px-3 py-1.5 sm:px-4 sm:py-2">
             <Link to="/" className="topbar-brand-link shrink-0 text-base font-semibold tracking-tight text-white transition-colors hover:text-white sm:text-lg">
               <img className="topbar-logo-mark" src="/site-logo.png" alt="" aria-hidden="true" />
-              <span className="topbar-brand-text hidden min-[380px]:inline">MediaTree</span>
-              <span className="topbar-brand-text min-[380px]:hidden">MT</span>
+              <span className="topbar-brand-text hidden min-[440px]:inline">MediaTree</span>
+              <span className="topbar-brand-text min-[440px]:hidden">MT</span>
             </Link>
             <nav className="topbar-collapsible topbar-nav flex min-w-0 items-center justify-center gap-1 overflow-visible">
             {navItems.map((item) => (
@@ -749,8 +752,10 @@ export default function App({ shell }: { shell: Shell }) {
                 className="rounded-full px-1.5 py-1.5 text-xs text-white transition-colors hover:bg-white/10 sm:px-2"
                 aria-label={activeTaskCount > 0 ? '更多导航，有任务进行中' : '更多导航'}
               >
-                <span className="relative">
-                  ···
+                <span className="relative block">
+                  <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+                  </svg>
                   {activeTaskCount > 0 && <span className="absolute -right-1.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-apple-blue" />}
                 </span>
               </button>
@@ -825,7 +830,7 @@ export default function App({ shell }: { shell: Shell }) {
                     onKeyDown={(event) => {
                       if (event.key === 'Escape') closeDesktopSearch()
                     }}
-                    placeholder="搜索..."
+                    placeholder={searchPlaceholder}
                     className="topbar-search-input glass-input"
                     aria-label="搜索"
                   />
@@ -912,7 +917,7 @@ export default function App({ shell }: { shell: Shell }) {
               type="text"
               {...search.inputProps}
               onFocus={() => setSearchOpen(true)}
-              placeholder="搜索..."
+              placeholder={searchPlaceholder}
               className="glass-input w-full py-2 pl-9 pr-3 text-sm"
             />
             <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1104,8 +1109,8 @@ function PasswordModal({ target, onOk, onCancel }: {
       } else {
         setError('密码错误')
       }
-    } catch {
-      setError('验证失败')
+    } catch (error) {
+      setError(errorText(error, '验证失败'))
     }
     setChecking(false)
   }

@@ -37,6 +37,12 @@ dist/modules/*        # 计划由 F8 输出，当前内置功能随 Vite 构建�
 
 页面按需加载：入口只含应用壳，每个页面、`marked`、字幕（libass）和 VR（three）各自分包。
 
+## 错误提示
+
+`sdk/api/errors.ts` 是唯一的一处。捕获到的错误一律用 `errorText(error, '页面自己的说法')` 显示：
+服务端给了 `detail` / `error` 就用它，断网、429、502–504 有统一说法，都没有时才用第二个参数。
+不要在页面里读 `error.message`，也不要写死“失败”。新接口在旧后端上返回 404 / 401 / 405，用 `isUnsupported()` 判断并隐藏入口。
+
 ## 为什么依赖全部留在根 `package.json`
 
 `Dockerfile` 的构建顺序是：

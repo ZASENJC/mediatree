@@ -257,8 +257,9 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
     try {
       await api.setFolderWatched(node.path, node.media_root || '', newVal)
       runtime.clearCache()
-    } catch {
+    } catch (error) {
       setFolderWatched(prev => ({ ...prev, [key]: current }))
+      ctx.ui.toast(errorText(error, '标记失败'))
     }
   }
 
@@ -477,7 +478,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
       setFolderMenu(null)
       load()
     } catch (err) {
-      ctx.ui.toast(`刮削失败：${err instanceof Error ? err.message : '请查看后端日志'}`)
+      ctx.ui.toast(`刮削失败：${errorText(err, '请查看后端日志')}`)
     }
   }, [ctx, runtime, api, activeFolderPath, activeMediaRoot, load])
 
@@ -521,7 +522,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
     } catch (err) {
       if (!isAbortError(err)) {
         console.error('Search scrape failed', err)
-        ctx.ui.toast(`搜索失败：${err instanceof Error ? err.message : '请查看后端日志'}`)
+        ctx.ui.toast(`搜索失败：${errorText(err, '请查看后端日志')}`)
       }
     } finally {
       if (scrapeSearchSeq.current === run) setFolderScrapeSearching(false)
@@ -558,7 +559,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
         }
       } catch (err) {
         ctx.ui.taskProgress.hide()
-        ctx.ui.toast(`替换失败：${err instanceof Error ? err.message : '请查看后端日志'}`)
+        ctx.ui.toast(`替换失败：${errorText(err, '请查看后端日志')}`)
       } finally {
         setFolderScrapeApplying(false)
       }
@@ -593,8 +594,8 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
         })
         .catch(() => {})
       setShowFolderCover(true)
-    } catch {
-      ctx.ui.toast('读取备用封面失败')
+    } catch (error) {
+      ctx.ui.toast(errorText(error, '读取备用封面失败'))
     }
   }, [ctx, api, activeFolderPath, activeMediaRoot])
 
@@ -1024,7 +1025,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
                                         ctx.ui.toast('背景图已更新')
                                         load()
                                       })
-                                      .catch(() => ctx.ui.toast('失败'))
+                                      .catch(error => ctx.ui.toast(errorText(error, '背景图更新失败')))
                                   }}
                                   className="rounded-full border border-white/10 bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-gray-400 hover:text-white"
                                 >
@@ -1085,7 +1086,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
                     setShowFolderCover(false)
                     load()
                   })
-                  .catch(() => ctx.ui.toast('失败'))
+                  .catch(error => ctx.ui.toast(errorText(error, '背景图更新失败')))
               }}
               onClose={() => setShowFolderCover(false)}
             />

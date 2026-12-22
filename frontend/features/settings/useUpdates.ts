@@ -72,8 +72,8 @@ export function useUpdates() {
       setResult(checked)
       setMessage(checked.has_update ? `发现新版本 ${checked.versions[0]?.display_version || ''}` : '已是最新版本')
       if (status) setProgress(status)
-    } catch {
-      setMessage('检查更新失败')
+    } catch (error) {
+      setMessage(`检查更新失败：${errorText(error, '请稍后再试')}`)
       setResult(null)
     }
     setChecking(false)

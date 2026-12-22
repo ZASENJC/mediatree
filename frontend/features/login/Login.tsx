@@ -3,15 +3,6 @@ import { api, setToken, getToken, getServerUrl, setServerUrl, isNativeApp } from
 import { ApiError, errorText } from '../../sdk/api/errors'
 import { useRetryCountdown } from '../../sdk/useRetryCountdown'
 
-function loginErrorText(error: unknown, setupMode: boolean): string {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return '账号或密码错误'
-    if (error.status === 409) return '管理员账号状态已变化，请刷新页面后重试'
-    if (error.status === 429 && !/[\u4e00-\u9fff]/.test(error.message)) return '尝试次数过多，请稍后再试'
-  }
-  return errorText(error, setupMode ? '初始化失败' : '登录失败，请稍后再试')
-}
-
 function AdminLostHelp({ detail, onBack }: { detail: string; onBack: () => void }) {
   return (
     <div className="glass-modal space-y-3 p-6" role="alert">
@@ -70,7 +61,10 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
         return
       }
       setChecking(false)
-    }).catch(() => setChecking(false))
+    }).catch(err => {
+      setError(errorText(err, '无法读取登录状态，请稍后再试'))
+      setChecking(false)
+    })
   }, [nativeApp])
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -117,7 +111,7 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'admin_lost') setAdminLost(err.message)
-      else setError(loginErrorText(err, setupMode))
+      else setError(errorText(err, setupMode ? '初始化失败' : '登录失败，请稍后再试'))
       if (err instanceof ApiError && err.status === 429) startWaiting(err.retryAfter)
     }
     setLoading(false)

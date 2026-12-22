@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ApiError, errorText, isUnavailable } from '../sdk/api/errors'
+import { errorText, isTemporary } from '../sdk/api/errors'
 
 const AUTO_RETRY_MS = 8000
 
@@ -9,7 +9,7 @@ export function LoadFailure({ error, onRetry, title = '加载失败' }: {
   onRetry: () => void
   title?: string
 }) {
-  const temporary = isUnavailable(error) || !(error instanceof ApiError)
+  const temporary = isTemporary(error)
   const retryRef = useRef(onRetry)
   retryRef.current = onRetry
 

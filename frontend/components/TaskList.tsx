@@ -56,7 +56,7 @@ function stateClass(state: Task['state']): string {
 function TaskProgressBar({ task }: { task: Task }) {
   const done = task.progress?.done ?? 0
   const total = task.progress?.total ?? 0
-  if (total <= 0 || task.state === 'queued') {
+  if (total <= 0) {
     return (
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
         <div className="h-full w-1/3 rounded-full bg-apple-blue animate-indeterminate-bar" />
@@ -116,7 +116,7 @@ function TaskRow({ task }: { task: Task }) {
       <p className="mt-0.5 truncate text-xs text-gray-500">
         {active && `${STATE_LABELS[task.state]} · `}{facts.join(' · ')}
       </p>
-      {active && <TaskProgressBar task={task} />}
+      {active && task.state !== 'queued' && <TaskProgressBar task={task} />}
       {message && <p className="mt-1.5 break-words text-xs text-red-400">{message}</p>}
     </li>
   )

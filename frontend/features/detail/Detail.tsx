@@ -478,7 +478,7 @@ export default function Detail() {
                   <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
                     {posters.map((p, i) => (
                       <div key={i} className="apple-focus group shrink-0 cursor-pointer" onClick={async () => {
-                        try { await api.changeCover(movie.id, p.url); setMovie(prev => prev ? { ...prev, cover_remote: p.url, cover_local: undefined } : null) } catch {}
+                        try { await api.changeCover(movie.id, p.url); setMovie(prev => prev ? { ...prev, cover_remote: p.url, cover_local: undefined } : null) } catch (error) { showToast(errorText(error, '更换封面失败')) }
                       }}>
                         <img
                           src={p.url}

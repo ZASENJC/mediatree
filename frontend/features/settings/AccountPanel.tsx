@@ -41,7 +41,7 @@ export function AccountPanel() {
       setForm(EMPTY)
     } catch (error) {
       const wrongPassword = error instanceof ApiError && error.status === 401
-      setMessage(wrongPassword ? '更新失败（旧凭证错误）' : `更新失败：${errorText(error)}`)
+      setMessage(`更新失败：${wrongPassword ? '当前用户名或密码不正确' : errorText(error)}`)
       if (error instanceof ApiError && error.status === 429) startWaiting(error.retryAfter)
     }
     setSaving(false)

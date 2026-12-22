@@ -146,12 +146,13 @@ test('播放进度存不上时暂存本机，恢复后补传', async ({ page }) 
 test('健康检查：从设置进入，分类显示，点击跳到影片或文件夹', async ({ page }) => {
   await page.goto('/')
   const movie = await findMovie(page, 'Movie [tmdbid=603].mkv')
-  const item = { id: movie.id, title: '黑客帝国', path: movie.path, size: 1_500_000_000 }
+  const item = { id: movie.id, title: '黑客帝国', code: movie.code, path: 'Movie [tmdbid=603].mkv' }
+  const sized = { ...item, size: 1_500_000_000 }
   await page.route('**/api/library/health?*', route => json(route, {
     media_root: movie.media_root,
     counts: { duplicates: 1, missing_episodes: 1, unscraped: 250, missing_cover: 0, pending_review: 0 },
-    duplicates: [{ key: 'tmdb:movie:603', title: '黑客帝国', movies: [item, { ...item, id: movie.id + 1, path: '备份/黑客帝国.mkv' }] }],
-    missing_episodes: [{ folder: '葬送的芙莉莲', title: '葬送的芙莉莲', season: 1, present: [1, 2, 4], missing: [3] }],
+    duplicates: [{ key: 'tmdb:movie:603', title: '黑客帝国', movies: [sized, { ...sized, id: movie.id + 1, path: '备份/黑客帝国.mkv', size: null }] }],
+    missing_episodes: [{ folder: '葬送的芙莉莲', title: '葬送的芙莉莲', season: 1, present: [1, 2, 6, 8], missing: [3, 4, 5, 7] }],
     unscraped: [item], missing_cover: [], pending_review: [],
   }))
   await openSettings(page, '媒体库')
@@ -163,7 +164,7 @@ test('健康检查：从设置进入，分类显示，点击跳到影片或文�
   await page.getByRole('tab', { name: /未刮削/ }).click()
   await expect(page.getByText('共 250 项，这里显示前 1 项')).toBeVisible()
   await page.getByRole('tab', { name: /疑似缺集/ }).click()
-  await page.getByText('可能缺第 3 集').click()
+  await page.getByText('可能缺第 3–5、7 集').click()
   await expect(page).toHaveURL(/\/folder\?/)
   await page.goBack()
   await page.getByRole('tab', { name: /重复影片/ }).click()
@@ -270,6 +271,45 @@ test('改密：限速时倒计时，成功后换用新会话', async ({ page }) 
   expect(renewed).toEqual({ username: 'admin', password: 'new-password' })
 })
 
+test('接口说明了原因就显示原因，没说明时用固定文案', async ({ page }) => {
+  await page.route('**/api/setup/status', route => json(route, { needs_setup: true, roots: ['/media/Anime'] }))
+  let reply: { status: number; body: unknown } = { status: 400, body: { detail: 'TMDB 令牌格式不正确，设置没有保存' } }
+  await page.route('**/api/setup/save', route => json(route, reply.body, reply.status))
+  await page.goto('/')
+  await page.getByRole('button', { name: '开始配置' }).click()
+  const save = page.getByRole('button', { name: '完成配置' })
+  await save.click()
+  await expect(page.getByText('TMDB 令牌格式不正确，设置没有保存')).toBeVisible()
+  reply = { status: 500, body: { detail: 'Internal Server Error' } }
+  await save.click()
+  await expect(page.getByText('保存失败', { exact: true })).toBeVisible()
+  reply = { status: 503, body: {} }
+  await save.click()
+  await expect(page.getByText('服务正在启动或恢复数据，请稍后再试')).toBeVisible()
+})
+
+test('设置没读到时保存，不会清掉原来的 TMDB 令牌', async ({ page }) => {
+  const saved: unknown[] = []
+  await page.route('**/api/config', route => {
+    if (route.request().method() === 'GET') return json(route, { detail: '配置暂时读不到' }, 500)
+    saved.push(route.request().postDataJSON())
+    return json(route, { ok: true })
+  })
+  await page.goto('/')
+  await openSettings(page)
+  await expect(page.getByText('读取设置失败：配置暂时读不到')).toBeVisible()
+  await page.getByRole('button', { name: '保存全部' }).click()
+  await expect(page.getByText('已保存', { exact: true })).toBeVisible()
+  expect(saved).toEqual([])
+})
+
+test('支持拼音搜索的后端，搜索框里有提示', async ({ page }) => {
+  await mockTasks(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: '展开搜索' }).click()
+  await expect(page.getByPlaceholder('搜索，支持拼音').first()).toBeVisible()
+})
+
 test.describe('登录提示', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -287,6 +327,12 @@ test.describe('登录提示', () => {
     await expect(page.getByRole('button', { name: /请等待 \d 秒/ })).toBeDisabled()
     await expect(page.getByRole('button', { name: '登录' })).toBeEnabled()
     await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('连不上服务器时一打开就说明', async ({ page }) => {
+    await page.route('**/api/auth/status', route => route.abort())
+    await page.goto('/login')
+    await expect(page.getByRole('alert')).toHaveText('无法连接服务器，请检查网络后重试')
   })
 
   test('配置无法读取时显示服务器给出的原因', async ({ page }) => {
@@ -308,6 +354,8 @@ test.describe('手机宽度', () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true })
 
   test('各页面不出现横向滚动', async ({ page }) => {
+    // 要逐页打开。
+    test.setTimeout(150_000)
     await mockTasks(page)
     await page.route('**/api/modules', route => json(route, {
       modules: [{ id: 'user-state', kind: 'service', version: '1', state: 'degraded', healthy: false, last_error: 'connection refused: /run/mediatree/very/long/socket/path/user-state.sock' }],
@@ -316,10 +364,16 @@ test.describe('手机宽度', () => {
     await expect(page.locator('.home-poster-card').first()).toBeVisible()
     const movie = await findMovie(page, 'Movie [tmdbid=603].mkv')
     const fits = async (name: string) => {
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-      expect(overflow, `${name} 横向溢出`).toBeLessThanOrEqual(0)
+      // 手机模式下内容过宽会把 innerWidth 一起撑大，所以和设定的宽度比。
+      const width = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, window.innerWidth))
+      expect(width, `${name} 横向溢出`).toBeLessThanOrEqual(page.viewportSize()!.width)
     }
-    await fits('首页')
+    for (const width of [390, 440, 360]) {
+      await page.setViewportSize({ width, height: 740 })
+      await page.reload()
+      await expect(page.locator('.home-poster-card').first()).toBeVisible()
+      await fits(`首页 ${width}`)
+    }
     for (const name of ['设置', '登出']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
     }

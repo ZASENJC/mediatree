@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { api, MediaRoot, LibrarySetting, ScraperInfo, ScraperPlugin, getServerUrl, setServerUrl as saveServerUrl, isNativeApp } from '../../sdk/api'
-import { ApiError, errorText } from '../../sdk/api/errors'
+import { errorText, isUnsupported } from '../../sdk/api/errors'
 import { platformApi, type ServiceModule } from '../../sdk/api/platform'
 import { FALLBACK_SCRAPER_OPTIONS, normalizeLibraryScraperOptions } from '../../sdk/scrapers'
 import { getUiPrefs, setUiPrefs } from '../../sdk/store'
@@ -77,6 +77,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
   const [tmdbToken, setTmdbToken] = useState('')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
+  const [configLoaded, setConfigLoaded] = useState(false)
   const [serverUrlInput, setServerUrlInput] = useState(() => getServerUrl())
   const [serverMsg, setServerMsg] = useState('')
   const [hideHomeTitleText, setHideHomeTitleText] = useState(() => getUiPrefs().hideHomeTitleText || false)
@@ -130,8 +131,8 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
     try {
       const data = await api.scraperPlugins()
       setPlugins(data.items || [])
-    } catch {
-      setPlugins([])
+    } catch (error) {
+      setPluginMsg(`插件列表加载失败：${errorText(error)}`)
     }
   }
 
@@ -142,8 +143,9 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
 
   useEffect(() => {
     api.getConfig().then(d => {
-      setTmdbToken(d.tmdb_access_token || '')
-    }).catch(() => {})
+      setTmdbToken(current => current || d.tmdb_access_token || '')
+      setConfigLoaded(true)
+    }).catch(error => setMsg(`读取设置失败：${errorText(error)}`))
 
     Promise.all([api.mediaRoots(), api.librarySettings()]).then(([rootsData, settings]) => {
       const items = rootsData.items || []
@@ -156,7 +158,10 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
       })
       setLibScraper(sp)
       if (items.length > 0) {
-        platformApi.libraryHealth(items[0].path, true).then(() => setHealthSupported(true), () => {})
+        platformApi.libraryHealth(items[0].path, true).then(
+          () => setHealthSupported(true),
+          error => setHealthSupported(!isUnsupported(error)),
+        )
       }
     }).catch(error => setLibMsg(`加载失败：${errorText(error)}`)).finally(() => setLibrariesLoading(false))
     platformApi.modules().then(setServices, () => {})
@@ -170,9 +175,8 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
     setMsg('')
     try {
       setUiPrefs({ ...getUiPrefs(), hideHomeTitleText })
-      await api.updateConfig({
-        tmdb_access_token: tmdbToken,
-      })
+      // 空值表示清除令牌，没读到原值时不能提交。
+      if (configLoaded || tmdbToken) await api.updateConfig({ tmdb_access_token: tmdbToken })
       setMsg('已保存')
     } catch (error) {
       setMsg(`保存失败：${errorText(error)}`)
@@ -204,7 +208,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
       await reloadScraperState()
       setPluginMsg('插件已安装，默认未启用')
     } catch (err) {
-      setPluginMsg(`插件安装失败：${err instanceof Error ? err.message : '请查看后端日志'}`)
+      setPluginMsg(`插件安装失败：${errorText(err, '请查看后端日志')}`)
     } finally {
       setPluginBusy(null)
     }
@@ -219,7 +223,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
       await reloadScraperState()
       setPluginMsg(plugin.enabled ? '刮削器已停用' : '刮削器已启用')
     } catch (err) {
-      setPluginMsg(`操作失败：${err instanceof Error ? err.message : '请查看后端日志'}`)
+      setPluginMsg(`操作失败：${errorText(err, '请查看后端日志')}`)
     } finally {
       setPluginBusy(null)
     }
@@ -234,7 +238,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
       await reloadScraperState()
       setPluginMsg('刮削器已删除')
     } catch (err) {
-      setPluginMsg(`删除失败：${err instanceof Error ? err.message : '请确认没有媒体库正在使用该插件'}`)
+      setPluginMsg(`删除失败：${errorText(err, '请确认没有媒体库正在使用该插件')}`)
     } finally {
       setPluginBusy(null)
     }
