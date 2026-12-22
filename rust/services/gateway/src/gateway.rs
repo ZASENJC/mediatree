@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Once};
 
 use arc_swap::ArcSwap;
 use tokio::sync::{watch, Mutex, OwnedSemaphorePermit, Semaphore};
@@ -257,6 +257,8 @@ pub struct Gateway {
     /// host can never replace a newer one.
     pub(crate) auth_turn: Mutex<()>,
     pub(crate) throttle: Throttle,
+    /// Whether the missing `TRUSTED_PROXIES` was reported.
+    pub(crate) proxy_notice: Once,
     /// PBKDF2 is deliberately slow; this keeps guesses from occupying every core.
     pub(crate) password_checks: Semaphore,
     pub(crate) downloads: Mutex<DownloadStore>,
@@ -287,6 +289,11 @@ impl Gateway {
             .dist_dir
             .as_deref()
             .map_or_else(StaticFiles::none, StaticFiles::from_dist);
+        let mut throttle = config.throttle;
+        if !config.trusted_proxies.is_empty() {
+            // A private address is then one client, not a proxy.
+            throttle.private_max_delay = throttle.max_delay;
+        }
         let parallelism = std::thread::available_parallelism().map_or(1, usize::from);
         let gateway = Self {
             routes: Arc::default(),
@@ -296,7 +303,8 @@ impl Gateway {
                 0,
             ))),
             auth_turn: Mutex::default(),
-            throttle: Throttle::new(config.throttle),
+            throttle: Throttle::new(throttle),
+            proxy_notice: Once::new(),
             password_checks: Semaphore::new((parallelism / 2).clamp(1, 4)),
             downloads: Mutex::default(),
             gzip_slots: GzipSlots::new(parallelism),
@@ -400,6 +408,21 @@ mod tests {
             auth,
             RoutingTable::empty(),
         )
+    }
+
+    #[test]
+    fn with_known_proxies_a_private_address_waits_as_long_as_any_other() {
+        let mut config = GatewayConfig::api_only("/tmp/mt-gateway-test", "token");
+        let client = "192.168.1.5".parse().ok();
+        for (proxies, longest) in [("", 60), ("172.18.0.0/16", 900)] {
+            config.trusted_proxies = TrustedProxies::parse(proxies).0;
+            let gateway = Gateway::starting(config.clone());
+            for _ in 0..40 {
+                gateway.throttle.failed(client, None);
+            }
+            let wait = gateway.throttle.blocked(client).unwrap();
+            assert_eq!(wait.as_secs_f64().ceil() as u64, longest, "{proxies}");
+        }
     }
 
     #[test]

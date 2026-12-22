@@ -29,6 +29,10 @@ impl TrustedProxies {
         (Self(networks), invalid)
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     fn contains(&self, address: IpAddr) -> bool {
         let address = address.to_canonical();
         self.0
@@ -56,6 +60,14 @@ fn network(entry: &str) -> Option<(IpAddr, u8)> {
     let widest = if address.is_ipv4() { 32 } else { 128 };
     let prefix = prefix.map_or(Some(widest), |prefix| prefix.parse().ok())?;
     (prefix <= widest).then_some((address, prefix))
+}
+
+/// Is this a loopback or private address, where a reverse proxy usually sits?
+pub(crate) fn is_private(address: IpAddr) -> bool {
+    match address.to_canonical() {
+        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
+        IpAddr::V6(v6) => v6.is_loopback() || v6.is_unique_local() || v6.is_unicast_link_local(),
+    }
 }
 
 /// One request's origin.
@@ -211,6 +223,25 @@ mod tests {
             &[("x-forwarded-for", "198.51.100.1, unknown, 10.0.0.3")],
         );
         assert_eq!(client.address, "10.0.0.3".parse().ok());
+    }
+
+    #[test]
+    fn private_addresses() {
+        for (address, private) in [
+            ("127.0.0.1", true),
+            ("172.18.0.1", true),
+            ("192.168.1.2", true),
+            ("169.254.0.1", true),
+            ("::ffff:10.0.0.2", true),
+            ("::1", true),
+            ("fd12::1", true),
+            ("fe80::1", true),
+            ("172.32.0.1", false),
+            ("203.0.113.7", false),
+            ("2001:db8::1", false),
+        ] {
+            assert_eq!(is_private(address.parse().unwrap()), private, "{address}");
+        }
     }
 
     #[test]

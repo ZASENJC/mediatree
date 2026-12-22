@@ -9,6 +9,8 @@ use std::time::Duration;
 use hmac::Mac;
 use tokio::time::Instant;
 
+use crate::client::is_private;
+
 /// Keyed digest of one username and password, bound to the current stored credentials.
 pub(crate) type Digest = [u8; 32];
 
@@ -25,6 +27,9 @@ pub struct Policy {
     pub first_delay: Duration,
     /// Longest wait.
     pub max_delay: Duration,
+    /// Longest wait for a loopback or private address. Without `TRUSTED_PROXIES` that is
+    /// probably a proxy in front of everybody.
+    pub private_max_delay: Duration,
     /// How long verified credentials skip the password hash. Sliding.
     pub verified_ttl: Duration,
     /// Most addresses tracked at once.
@@ -37,6 +42,7 @@ impl Default for Policy {
             free_failures: 5,
             first_delay: Duration::from_secs(1),
             max_delay: Duration::from_secs(15 * 60),
+            private_max_delay: Duration::from_secs(60),
             verified_ttl: Duration::from_secs(5 * 60),
             capacity: 4096,
         }
@@ -117,9 +123,14 @@ impl Throttle {
 
     /// Requests without a source address (the internal socket) are never counted.
     pub(crate) fn failed(&self, address: Option<IpAddr>, digest: Option<Digest>) {
-        if address.is_none() {
+        let Some(source) = address else {
             return;
-        }
+        };
+        let longest = if is_private(source) {
+            self.policy.private_max_delay
+        } else {
+            self.policy.max_delay
+        };
         let now = Instant::now();
         let mut clients = self.lock();
         let client = self.entry(&mut clients, bucket(address), now);
@@ -128,9 +139,7 @@ impl Throttle {
             let delay = 2u32
                 .checked_pow(over)
                 .and_then(|factor| self.policy.first_delay.checked_mul(factor))
-                .map_or(self.policy.max_delay, |delay| {
-                    delay.min(self.policy.max_delay)
-                });
+                .map_or(longest, |delay| delay.min(longest));
             client.blocked_until = Some(now + delay);
         }
         if let Some(digest) = digest.filter(|digest| !client.rejected.contains(digest)) {
@@ -220,14 +229,13 @@ mod tests {
         }
         tokio::time::advance(Duration::from_secs(4)).await;
         assert_eq!(throttle.blocked(client), None);
-        for _ in 0..40 {
-            throttle.failed(client, None);
+        for (address, longest) in [(client, 900), (address("172.18.0.1"), 60)] {
+            for _ in 0..40 {
+                throttle.failed(address, None);
+            }
+            let wait = throttle.blocked(address);
+            assert_eq!(wait, Some(Duration::from_secs(longest)));
         }
-        assert_eq!(
-            throttle.blocked(client),
-            Some(Policy::default().max_delay),
-            "the wait is capped"
-        );
         throttle.succeeded(client, None);
         assert_eq!(throttle.blocked(client), None);
         throttle.failed(client, None);

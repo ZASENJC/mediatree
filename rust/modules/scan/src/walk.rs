@@ -10,6 +10,7 @@ use mt_naming::py::lower_suffix;
 use mt_naming::VIDEO_EXTS;
 
 use crate::item::{Folder, ScannedItem};
+use crate::time::local_zone;
 
 /// A media library to scan.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +31,7 @@ pub fn walk_library(
     emit: &mut dyn FnMut(ScannedItem) -> ControlFlow<()>,
 ) {
     let root = normalize(&library.media_root);
+    let zone = local_zone();
     let mut dirs = DirCache::new(fs);
     let mut pending = vec![(root.clone(), String::from("."))];
     while let Some((path, levels)) = pending.pop() {
@@ -61,6 +63,7 @@ pub fn walk_library(
         }
         let folder = Folder {
             library,
+            zone: &zone,
             root: &root,
             name: split_path(&path).1,
             path: &path,

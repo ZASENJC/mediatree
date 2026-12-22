@@ -1,35 +1,11 @@
-//! Acceptance 3 and 4b: a snapshot includes uncheckpointed WAL data (DIFF-002),
-//! and a garbage or zero-byte upload cannot destroy the live database (DIFF-067).
-//!
-//! # Acceptance 3 is the one that needs a real WAL file
-//!
-//! `09-diff-registry.md` DIFF-002 is not "the backup should be consistent" in the
-//! abstract; it is a specific measured failure:
-//!
-//! > `backup.full.with_uncheckpointed_wal`: 应用侧 `GET /api/categories` 能看到
-//! > `b10wal` 这一行，而同一个 `full` 归档解出来的库 `categories=0`。
-//!
-//! Python tarred the main database *file*, so the row that lived only in `-wal` was
-//! missing from the archive while the application could read it. The test therefore
-//! has to (a) get a row into the WAL without checkpointing, (b) confirm it is
-//! readable by a normal connection, (c) snapshot, and (d) confirm the snapshot has
-//! it. Any of those steps done in memory would prove nothing.
-//!
-//! # Acceptance 4b is a negative assertion on file bytes
-//!
-//! DIFF-067's registry row says: "E15 的验收必须包含「上传垃圾/零字节 `.db` 后原库
-//! 完好」". "完好" is checked here by fingerprinting `browser.db` before the attempt
-//! and comparing afterwards, plus a real read of its rows — a byte comparison alone
-//! would not notice a database replaced by another valid one.
-
 mod support;
 
 use std::path::Path;
 
+use storage_api::args::UpsertItem;
 use storage_api::{
     ArchiveMember, CmdRequest, Fence, RestoreRequest, Scope, SnapshotRequest, UnpackLimits,
 };
-use storaged::commands::UpsertItem;
 use storaged::service::ServiceConfig;
 use storaged::{ErrorCode, Service, Writer};
 use support::{
@@ -39,7 +15,7 @@ use support::{
 
 fn service(scratch: &Scratch) -> Service {
     let writer = Writer::open(scratch.join("browser.db"), scratch.path()).expect("writer");
-    Service::new(writer, ServiceConfig::default())
+    Service::new(writer, ServiceConfig::default()).expect("service")
 }
 
 fn seed(service: &Service, path: &str) -> i64 {
@@ -66,8 +42,8 @@ fn seed(service: &Service, path: &str) -> i64 {
                         path: path.to_owned(),
                         code: "BK-001".to_owned(),
                         title: Some("Seeded".to_owned()),
-                        local_metadata: Some("{}".to_owned()),
-                        media_root: Some("/media/backup".to_owned()),
+                        local_metadata: Some(Some("{}".to_owned())),
+                        media_root: "/media/backup".to_owned(),
                         ..UpsertItem::default()
                     }]
                 }),
@@ -316,7 +292,7 @@ fn a_garbage_upload_is_rejected_and_the_live_database_is_intact() {
     std::fs::write(&garbage, &payload).expect("write garbage");
 
     let error = service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: garbage.display().to_string(),
             verify: true,
             keep_backup: false,
@@ -374,7 +350,7 @@ fn a_zero_byte_upload_is_rejected_and_the_live_database_is_intact() {
     std::fs::write(&empty, b"").expect("empty file");
 
     let error = service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: empty.display().to_string(),
             verify: true,
             keep_backup: false,
@@ -415,7 +391,7 @@ fn a_truncated_sqlite_header_is_rejected() {
     std::fs::write(&candidate, &bytes).expect("write");
 
     let error = service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: candidate.display().to_string(),
             verify: true,
             keep_backup: false,
@@ -454,7 +430,7 @@ fn a_candidate_without_the_movies_table_is_rejected() {
         .expect("schema");
     }
     let error = service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: candidate.display().to_string(),
             verify: true,
             keep_backup: false,
@@ -509,7 +485,7 @@ fn restore_sources_are_validated_before_any_copy() {
     ];
     for request in cases {
         let error = service
-            .admin_report(&request)
+            .restore_report(&request)
             .expect_err("must be rejected");
         assert!(
             matches!(
@@ -545,7 +521,7 @@ fn a_successful_restore_swaps_and_optionally_preserves_the_old_database() {
     make_candidate(&candidate, 4096);
 
     let report = service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: candidate.display().to_string(),
             verify: true,
             keep_backup: true,
@@ -596,7 +572,7 @@ fn writes_work_again_after_a_restore() {
     let candidate = scratch.join("candidate.db");
     make_candidate(&candidate, 4096);
     service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: candidate.display().to_string(),
             verify: true,
             keep_backup: false,
@@ -662,7 +638,7 @@ fn a_candidate_that_cannot_be_migrated_is_rejected_and_the_live_database_survive
     }
 
     let error = service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: candidate.display().to_string(),
             verify: true,
             keep_backup: false,

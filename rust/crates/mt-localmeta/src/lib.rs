@@ -15,7 +15,10 @@ pub use artwork::{
     find_cover, find_cover_recursive, find_local_episode_still, find_nfo_file, COVER_NAMES,
     EPISODE_IMAGE_MARKERS, IMAGE_EXTS, NFO_NAMES,
 };
-pub use audio::{find_external_audio_tracks, AudioTrack, FolderAudio, SUBTITLE_DIR_NAMES};
+pub use audio::{
+    count_videos, find_external_audio_tracks, search_dirs, AudioTrack, FolderAudio,
+    SUBTITLE_DIR_NAMES,
+};
 pub use folders::{
     build_local_metadata, detect_special_parent_levels, extract_year_from_name, should_skip_dir,
     LocalMetadata,

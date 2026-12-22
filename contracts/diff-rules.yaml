@@ -1378,7 +1378,7 @@ diff_rules:
       then: {mode: right-authoritative, require: {candidate: "同一录制页将该链接写成相对路径时得到的候选"}}
       else: {mode: identical}
     verify: "E9：离线对照 javdb.fuzzy.json、javdb.search.json，分别回放相对、等价绝对、无影片链接的卡片，核对候选与降级顺序；追加真实录制须先获用户授权。"
-    reason: "仅扩展卡片 href 的 URL 形式，继续使用原有候选选择与降级策略。"
+    reason: "仅扩展卡片 href 的 URL 形式，降级顺序不变；候选能否接受另见 R-100。"
 
   - id: R-090
     diff: DIFF-090
@@ -1464,6 +1464,76 @@ diff_rules:
       else: {mode: identical}
     verify: "fixtures/golden/scan 的多候选用例；同一输入重复运行结果相同。find_local_episode_still 与番号推导适用同一规则。"
     reason: "Python 的结果取决于哈希种子和 readdir 顺序，不能作为基准。"
+
+  - id: R-096
+    diff: DIFF-096
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: login_throttle}
+    compare:
+      mode: conditional
+      when: {consecutive_failures_from_one_source: at-least-five}
+      then: {mode: right-authoritative, require: {result: "429，带 detail 与 Retry-After"}}
+      else: {mode: identical}
+    verify: "网关测试覆盖第 5、6 次失败、成功清零、私网与公网上限、已登录会话不受影响。"
+    reason: "Python 没有登录限速。"
+
+  - id: R-097
+    diff: DIFF-097
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: method_dispatch}
+    compare:
+      mode: conditional
+      when: {method: HEAD, get_route_exists: true}
+      then: {mode: right-authoritative, require: {result: "与同路径 GET 的状态和响应头一致，正文为空"}}
+      else: {mode: identical}
+    verify: "网关测试比较 HEAD 与 GET 的状态和响应头。"
+    reason: "FastAPI 对 GET 路由的 HEAD 返回 405，播放器常用 HEAD 查询大小。"
+
+  - id: R-098
+    diff: DIFF-098
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: trailing_slash_redirect}
+    compare:
+      mode: conditional
+      when: {status: 307}
+      then: {mode: right-authoritative, require: {result: "Location 去掉协议和主机后与 Python 相同"}}
+      else: {mode: identical}
+    verify: "网关测试断言 Location 以单个斜杠开头。"
+    reason: "绝对地址由客户端给出的 Host 拼成，可被用来跳转到外站。"
+
+  - id: R-099
+    diff: DIFF-099
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: static_cache_headers}
+    compare:
+      mode: conditional
+      when: {path_prefix: /assets, hashed_name: true}
+      then: {mode: right-authoritative, require: {result: "Cache-Control 为一年并带 immutable"}}
+      else: {mode: identical}
+    verify: "网关静态文件测试；不带哈希的文件不得长期缓存。"
+    reason: "文件名随内容变化，可以安全地长期缓存。"
+
+  - id: R-100
+    diff: DIFF-100
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: plugin-javdatabase, function: find_movie}
+    compare:
+      mode: conditional
+      when: {result_code_equals_requested_code: false}
+      then: {mode: right-authoritative, require: {result: "无结果"}}
+      else: {mode: identical}
+    verify: "插件测试覆盖同系列相邻编号、系列页、前导零与分隔符写法。"
+    reason: "Python 会接受编号相近或同系列的影片，结果直接落库且不进待审。"
 
   - id: R-072
     diff: DIFF-072

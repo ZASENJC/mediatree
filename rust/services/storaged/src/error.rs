@@ -1,102 +1,54 @@
-//! The error type storaged puts on the wire, and its HTTP mapping.
-//!
-//! `storage-api` owns the *codes* ([`storage_api::ErrorCode`], with the status
-//! mapping that 03-contracts.md §4.1 fixes: a stale fence is `409`). This module
-//! owns the *transport*: turning a [`StoragedError`] into an axum response with
-//! the internal envelope `{"code", "message", "hint"}`.
-//!
-//! The envelope is deliberately not FastAPI's `{"detail": …}`. Storaged has no
-//! external route (`02-architecture.md` §2.1), so the only reader is another
-//! MediaTree process, and the internal shape can afford to be more specific than
-//! the compatibility envelope the modules owe the frontend. The one place the two
-//! must agree is the degradation text, which lives in
-//! [`storage_api::ErrorCode::as_unavailable_detail`].
+//! Failures on the wire, and conversions from the libraries' error types.
 
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use storage_api::StoragedError as ApiError;
+use mt_store::queries::QueryError;
+use serde::Serialize;
 
 pub use storage_api::StoragedError;
 
-/// The body storaged returns for a failure.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct ErrorBody {
-    /// The machine-readable code (`stale_fence`, `archive_too_large`, …).
-    pub code: &'static str,
-    /// English diagnostic detail.
-    pub message: String,
-    /// Optional remediation.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hint: Option<String>,
-}
-
-impl From<ApiError> for ErrorBody {
-    fn from(error: ApiError) -> Self {
-        ErrorBody {
-            code: error.code.as_str(),
-            message: error.message,
-            hint: error.hint,
-        }
-    }
-}
-
-/// A failure that carries an HTTP status.
-///
-/// A newtype rather than a bare `ApiError` so `IntoResponse` is not implemented
-/// on a foreign type (it lives in `storage-api`, which must stay free of axum).
+/// A failed request.
 #[derive(Debug, Clone)]
-pub struct ApiFailure(pub ApiError);
+pub struct ApiFailure(pub StoragedError);
 
-impl ApiFailure {
-    /// The status this failure maps to.
-    #[must_use]
-    pub fn status(&self) -> StatusCode {
-        StatusCode::from_u16(self.0.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
-    }
-
-    /// The inner error.
-    #[must_use]
-    pub fn inner(&self) -> &ApiError {
-        &self.0
-    }
-}
-
-impl From<ApiError> for ApiFailure {
-    fn from(error: ApiError) -> Self {
-        ApiFailure(error)
+impl From<StoragedError> for ApiFailure {
+    fn from(error: StoragedError) -> Self {
+        Self(error)
     }
 }
 
 impl IntoResponse for ApiFailure {
     fn into_response(self) -> Response {
-        let status = self.status();
-        let body = ErrorBody::from(self.0);
-        let mut response = (status, Json(body)).into_response();
-        // A `409` must not be cached by anything in between; the internal
-        // transport has no cache today, and this keeps a future one honest.
-        response.headers_mut().insert(
-            header::CACHE_CONTROL,
-            header::HeaderValue::from_static("no-store"),
-        );
-        response
+        /// `detail` repeats the message under the key every internal interface uses.
+        #[derive(Serialize)]
+        struct Body<'a> {
+            detail: &'a str,
+            #[serde(flatten)]
+            error: &'a StoragedError,
+        }
+        let status =
+            StatusCode::from_u16(self.0.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        let body = Body {
+            detail: &self.0.message,
+            error: &self.0,
+        };
+        let no_store = [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))];
+        (status, no_store, Json(body)).into_response()
     }
 }
 
-/// The result type every handler uses.
-pub type ApiResult<T> = Result<T, ApiFailure>;
-
-/// Wraps a fallible body so `?` works inside handlers.
-pub fn api_result<T>(result: Result<T, ApiError>) -> ApiResult<T> {
-    result.map_err(ApiFailure)
+/// A SQLite failure.
+pub fn sqlite_error(error: rusqlite::Error) -> StoragedError {
+    StoragedError::sqlite(error)
 }
 
-/// Converts a rusqlite failure, preserving its message.
-pub fn sqlite_error(error: rusqlite::Error) -> ApiError {
-    ApiError::sqlite(error)
+/// A failed shared query.
+pub fn query_error(error: QueryError) -> StoragedError {
+    StoragedError::sqlite(error)
 }
 
-/// Converts an IO failure, preserving its message.
-pub fn io_error(error: std::io::Error) -> ApiError {
-    ApiError::io(error)
+/// A filesystem failure.
+pub fn io_error(error: std::io::Error) -> StoragedError {
+    StoragedError::io(error)
 }

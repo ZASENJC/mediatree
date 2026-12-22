@@ -25,7 +25,7 @@ use serde_json::{json, Value};
 
 use crate::allowlist::{self, Verdict};
 use crate::auth::{self, DOWNLOAD_TOKEN_PARAM, MEDIA_TOKEN_HEADER, MEDIA_TOKEN_PARAM};
-use crate::client::Client;
+use crate::client::{is_private, Client};
 use crate::download;
 use crate::gateway::{AuthPhase, AuthSnapshot, Gateway};
 use crate::routing::{self, Lookup};
@@ -60,6 +60,7 @@ async fn handle(State(gateway): State<GatewayState>, request: Request) -> Respon
         &config.scheme,
         &config.default_port,
     );
+    notice_unknown_proxy(&gateway, &parts.headers, &client);
     let auth = gateway.auth.load_full();
     if let Err(refusal) = check_access(&gateway, &auth, &parts, &path, &client).await {
         return *refusal;
@@ -72,6 +73,24 @@ async fn handle(State(gateway): State<GatewayState>, request: Request) -> Respon
         Lookup::WrongMethod(allow) => static_files::method_not_allowed(allow),
         Lookup::TrailingSlash => without_trailing_slash(&parts.uri),
         Lookup::Unknown => static_files::empty(StatusCode::NOT_FOUND),
+    }
+}
+
+/// Say once that a proxy seems to be in front of the gateway without being configured.
+fn notice_unknown_proxy(gateway: &Gateway, headers: &HeaderMap, client: &Client) {
+    let Some(address) = client.address.filter(|address| is_private(*address)) else {
+        return;
+    };
+    if gateway.config.trusted_proxies.is_empty()
+        && headers.contains_key(crate::headers::FORWARDED_FOR)
+    {
+        gateway.proxy_notice.call_once(|| {
+            tracing::warn!(
+                "收到来自 {address} 的转发请求，但没有设置 TRUSTED_PROXIES，登录限速会把所有访客\
+                 当成同一个来源。如果 {address} 是你的反向代理，请设置环境变量 \
+                 TRUSTED_PROXIES={address}（多个地址或网段用逗号分隔）并重启。"
+            );
+        });
     }
 }
 
@@ -155,7 +174,7 @@ async fn answer(
     match route.id {
         "gateway.auth_login" => gateway.login(&body, client.address).await,
         "gateway.auth_setup" => gateway.setup(&body, client.address).await,
-        "gateway.change_password" => gateway.change_password(&body, client.address).await,
+        "gateway.change_password" => gateway.change_password(&body).await,
         "gateway.download_token" => download_token(gateway, &body).await,
         _ => static_files::empty(StatusCode::NOT_FOUND),
     }

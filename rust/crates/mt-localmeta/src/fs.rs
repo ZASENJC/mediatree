@@ -141,12 +141,16 @@ impl Listing {
             .map(|index| &self.entries[index])
     }
 
-    pub(crate) fn has_file(&self, name: &str) -> bool {
+    /// Whether `name` is a regular file here, links to files included.
+    #[must_use]
+    pub fn has_file(&self, name: &str) -> bool {
         self.get(name)
             .is_some_and(|entry| entry.kind == EntryKind::File)
     }
 
-    pub(crate) fn has_dir(&self, name: &str) -> bool {
+    /// Whether `name` is a folder here, links to folders included.
+    #[must_use]
+    pub fn has_dir(&self, name: &str) -> bool {
         self.get(name)
             .is_some_and(|entry| entry.kind == EntryKind::Dir)
     }

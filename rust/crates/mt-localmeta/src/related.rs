@@ -35,7 +35,7 @@ py_regex! {
 pub struct RelatedName {
     stem: String,
     without_language: String,
-    pub(crate) episode: Option<i64>,
+    episode: Option<i64>,
     normalized: String,
     tokens: HashSet<String>,
     pub(crate) series: String,
@@ -57,6 +57,18 @@ impl RelatedName {
             normalized,
             series: series_key(stem),
         }
+    }
+
+    /// The episode number in the name.
+    #[must_use]
+    pub fn episode(&self) -> Option<i64> {
+        self.episode
+    }
+
+    /// The lowercase name without language suffix, brackets and separators.
+    #[must_use]
+    pub fn normalized(&self) -> &str {
+        &self.normalized
     }
 }
 

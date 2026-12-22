@@ -2,7 +2,7 @@
 
 use std::ops::ControlFlow;
 
-use chrono::{DateTime, Local, TimeZone};
+use jiff::tz::TimeZone;
 use mt_localmeta::{
     build_local_metadata, find_cover_recursive, find_local_episode_still, join, AudioTrack,
     DirCache, EntryKind, FolderAudio, Listing, LocalMetadata, Nfo,
@@ -15,6 +15,7 @@ use mt_naming::{
 use mt_store::{py_json_dumps, Value};
 use serde::Serialize;
 
+use crate::time::folder_time;
 use crate::walk::Library;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -67,6 +68,7 @@ pub struct ScannedItem {
 /// A folder that holds videos.
 pub(crate) struct Folder<'a> {
     pub library: &'a Library,
+    pub zone: &'a TimeZone,
     pub root: &'a str,
     pub path: &'a str,
     pub name: &'a str,
@@ -102,9 +104,7 @@ impl Folder<'_> {
         let shared = Shared {
             code: self.release_code(listing),
             cover: find_cover_recursive(dirs, self.path, self.root),
-            created_at: modified
-                .map(DateTime::<Local>::from)
-                .and_then(|time| format_time(&time)),
+            created_at: modified.and_then(|modified| folder_time(modified, self.zone)),
             local: build_local_metadata(dirs, self.path, self.name, videos.len() == 1),
             audio: FolderAudio::collect(dirs, self.path),
         };
@@ -282,13 +282,4 @@ fn track_json(track: &AudioTrack) -> Value {
         ("title", text(&track.title)),
         ("is_external", Value::Bool(true)),
     ])
-}
-
-/// `None` for the epoch itself, which file systems report when they have no time.
-pub(crate) fn format_time<Tz: TimeZone>(time: &DateTime<Tz>) -> Option<String>
-where
-    Tz::Offset: std::fmt::Display,
-{
-    (time.timestamp() != 0 || time.timestamp_subsec_nanos() != 0)
-        .then(|| time.format("%Y-%m-%d %H:%M:%S").to_string())
 }
