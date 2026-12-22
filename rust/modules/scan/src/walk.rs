@@ -9,12 +9,14 @@ use mt_localmeta::{
 use mt_naming::py::lower_suffix;
 use mt_naming::VIDEO_EXTS;
 
-use crate::item::{Folder, ScannedItem};
+use storage_api::args::UpsertItem;
+
+use crate::item::Folder;
 use crate::time::local_zone;
 
 /// A media library to scan.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Library {
+pub(crate) struct Library {
     /// The path as configured; it is the library's key in every table.
     pub media_root: String,
     /// Whether the library's scraper is `javdatabase`, which wants explicit codes.
@@ -25,10 +27,10 @@ pub struct Library {
 ///
 /// Extras directly under the media root are left out, and so are hidden and system folders.
 /// Links to directories are not followed.
-pub fn walk_library(
+pub(crate) fn walk_library(
     fs: &dyn MediaFs,
     library: &Library,
-    emit: &mut dyn FnMut(ScannedItem) -> ControlFlow<()>,
+    emit: &mut dyn FnMut(UpsertItem) -> ControlFlow<()>,
 ) {
     let root = normalize(&library.media_root);
     let zone = local_zone();

@@ -1,4 +1,6 @@
 //! Golden tests against the frozen Python output in `fixtures/golden/naming`.
+//!
+//! `tests/approved.txt` lists every golden value that differs on purpose, by DIFF number.
 
 use std::fmt::Debug;
 use std::path::PathBuf;
@@ -7,6 +9,10 @@ use serde_json::Value;
 
 use crate::py::PyRegex;
 use crate::*;
+
+mod diffs;
+
+const APPROVED: &str = include_str!("tests/approved.txt");
 
 fn golden(file: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -43,8 +49,16 @@ impl Mismatches {
         );
     }
 
-    /// The remaining differences must be exactly the approved ones.
-    fn finish_with(self, approved: &[&str]) {
+    /// The differences must be exactly those listed as approved for this test.
+    fn finish_with_approved(self, test: &str) {
+        let mut sections = APPROVED.split("\n== ").map(str::lines);
+        let approved: Vec<_> = sections
+            .find(|lines| lines.clone().next() == Some(test))
+            .into_iter()
+            .flatten()
+            .filter_map(|line| line.strip_prefix("DIFF-")?.split_once(' '))
+            .map(|(_, difference)| difference)
+            .collect();
         assert_eq!(self.0, approved, "\n{}", self.0.join("\n"));
     }
 }
@@ -122,7 +136,7 @@ fn anime_file_names() {
             text(&stages["normalize_title_key"]),
         );
     }
-    seen.finish();
+    seen.finish_with_approved("anime_file_names");
 }
 
 #[test]
@@ -197,7 +211,7 @@ fn technical_and_year_tokens() {
             row["is_year_token"].as_bool(),
         );
     }
-    seen.finish();
+    seen.finish_with_approved("technical_and_year_tokens");
 }
 
 #[test]
@@ -283,7 +297,7 @@ fn hint_patterns() {
             );
         }
     }
-    seen.finish();
+    seen.finish_with_approved("hint_patterns");
 }
 
 #[test]
@@ -330,7 +344,7 @@ fn codes() {
             optional(&row["extract_jav_code"]),
         );
     }
-    seen.finish();
+    seen.finish_with_approved("codes");
 }
 
 #[test]
@@ -366,23 +380,13 @@ fn tmdb_and_imdb_ids() {
         });
         seen.check("token", input, extract_tmdb_token(name, ""), wanted);
     }
-    seen.finish();
-}
-
-#[test]
-fn a_code_after_whitespace_does_not_hide_a_compact_one() {
-    assert_eq!(extract_jav_code("hello ABP-123"), None);
-    assert_eq!(
-        extract_jav_code("hello ABP-123 (ABC456)").as_deref(),
-        Some("ABC-456")
-    );
+    seen.finish_with_approved("tmdb_and_imdb_ids");
 }
 
 #[test]
 fn cleaned_names() {
     let file = golden("title_match.cleaning.json");
     let mut seen = Mismatches::default();
-    let mut numbered = Mismatches::default();
     for row in rows(&file, "results") {
         let input = &row["input"];
         let name = input.as_str().unwrap();
@@ -417,66 +421,14 @@ fn cleaned_names() {
             clean::clean_folder_name_without_numbers(name),
             text(&row["clean_folder_name"]),
         );
-        numbered.check(
+        seen.check(
             "clean",
             input,
             clean_folder_name(name),
             text(&row["clean_folder_name"]),
         );
     }
-    seen.finish();
-    numbered.finish_with(&[
-        r#"clean of "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv": got "blade runner 2049 mkv", want "blade runner p mkv""#,
-        r#"clean of "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv": got "blade runner 2049 uhd mkv", want "blade runner p uhd mkv""#,
-        r#"clean of "2001.A.Space.Odyssey.1968.1080p.mkv": got "2001 a space odyssey mkv", want "a space odyssey p mkv""#,
-        r#"clean of "1917.2019.1080p.mkv": got "1917 mkv", want "p mkv""#,
-        r#"clean of "Show.2099": got "show 2099", want "show""#,
-    ]);
-}
-
-#[test]
-fn numbers_that_belong_to_a_title_are_kept() {
-    for (name, cleaned) in [
-        ("1917", "1917"),
-        ("1917 (2019)", "1917"),
-        ("1917.2019.1080p", "1917"),
-        ("2001.A.Space.Odyssey", "2001 a space odyssey"),
-        ("2001太空漫游 (1968)", "2001太空漫游"),
-        ("Blade.Runner.2049", "blade runner 2049"),
-        ("银翼杀手2049 (2017)", "银翼杀手2049"),
-        ("Blade Runner 2049 [tmdbid=335984]", "blade runner 2049"),
-        ("1900 (1976)", "1900"),
-        // Release years, ranges and other digit runs still go.
-        ("The Matrix (1999)", "the matrix"),
-        ("The.Matrix.1999.1080p", "the matrix p"),
-        ("[2019] Up", "up"),
-        ("Show 2001-2011", "show"),
-        ("Movie 1234", "movie"),
-    ] {
-        assert_eq!(clean_folder_name(name), cleaned, "{name}");
-    }
-}
-
-#[test]
-fn numeric_titles_match_and_can_be_searched() {
-    for (scraped, folder) in [
-        ("1917", "1917 (2019)"),
-        ("1917", "1917.2019.1080p"),
-        ("2001: A Space Odyssey", "2001.A.Space.Odyssey.1968"),
-        ("2001太空漫游", "2001太空漫游 (1968)"),
-        ("Blade Runner 2049", "Blade.Runner.2049.2017"),
-        // A folder that starts with its release year still matches.
-        ("Inception", "2010 Inception"),
-    ] {
-        assert!(title_matches(scraped, folder, None), "{scraped} / {folder}");
-    }
-    assert!(!title_matches("1917", "2001 (1968)", None));
-    assert_eq!(build_search_queries(&["1917 (2019)"]), ["1917"]);
-    assert_eq!(build_search_queries(&["2019"]), [""; 0]);
-    assert_eq!(
-        build_search_queries(&["Blade Runner 2049 (2017)"])[0],
-        "Blade Runner 2049 2017"
-    );
+    seen.finish_with_approved("cleaned_names");
 }
 
 #[test]
@@ -506,7 +458,7 @@ fn matching_titles() {
             text(&row["clean_folder"]),
         );
     }
-    seen.finish_with(&[]);
+    seen.finish();
 }
 
 #[test]
@@ -556,7 +508,7 @@ fn search_queries() {
             text(&row["clean_search_title"]),
         );
     }
-    seen.finish_with(&[]);
+    seen.finish_with_approved("search_queries");
 }
 
 #[test]

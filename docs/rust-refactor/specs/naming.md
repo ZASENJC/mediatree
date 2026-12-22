@@ -418,18 +418,18 @@ return len(files), has_episode_pattern
 
 | # | 现象 | 证据 | 建议 | DIFF 编号 |
 |---|---|---|---|---|
-| D-01 | `extract_code` 会把 `x264` / `x265` / `h264` / `h265` 识别成番号：`CODE_PATTERN` 没有 `\b` 或 lookaround，`x264` → `"X2-64"`，`h264` → `"H2-64"`，`Movie.2020.1080p.x265-GROUP` → `"X2-65"`。同一文件的 `extract_jav_code` 不会这样（有 lookaround），两个入口结论不一致。 | `title_match.py:18,175-182`；实测 `extract_code("Show.x264.mkv") == "X2-64"`、`extract_code("h264") == "H2-64"` | Rust 保留现状，等 E3 与 catalog 车道一起评估是否要加词表黑名单（编码器名属于 `_TECH_EXACT`，但 `CODE_PATTERN` 路径不看它） | DIFF-031 |
-| D-02 | 括号体里的组合技术标签不被 `is_technical_tag` 认识，因而被当成"标题文字"保留：`clean_anime_title("[G] Show [01][DDP5.1].mkv")` → `"Show DDP5 1"`；`Show.TrueHD7.1` → `"Show TrueHD7 1"`；`Show.DTS-HD.MA.5.1` → `"Show -HD MA 5 1"`。 | `anime_naming.py:71-72`（`{1,3}` 要求整个 compact 串只由音频 token 组成）、`:32-41`（`_TECH_EXACT` 无 `ddp51`/`truehd71`）、`:154-160` | Rust 保留现状；建议后续把 `ddp\d?(?:[\s_]*\d+)?` 这类组合加入技术词表（与 `MEDIA_NOISE_PATTERN` 已覆盖的范围一致） | DIFF-032 |
-| D-03 | `extract_jav_code` 在番号**紧跟在空白之后**时直接放弃：`extract_jav_code("hello ABP-123")` → `None`，而 `"ABP-123 hello"` → `"ABP-123"`、`"hello ABP123"` → `"ABP-123"`。原因是 `title_match.py:188-189` 的 `isspace()` 守卫，它只在有 lookbehind 的第一模式上生效，紧凑模式（第二模式）不受影响。 | `title_match.py:185-194` | Rust 保留现状（金标已固定这三个用例）；这是 `is_javdatabase_policy` 下"文件夹名 ⇒ 番号"判定的一部分，改动会影响 Javdatabase 命中率 | DIFF-033 |
-| D-04 | `remove_tmdb_id_token("Inception [tmdbid=27205][1080p]")` → `"Inception [1080p"`（**丢了右括号**）。`TMDB_BRACKET_PATTERN` 连同 `[tmdbid=27205]` 的方括号一起吃掉，留下 `[1080p]` 的右括号落单，随后的 `[\[\(\{]\s*[\]\)\}]` 只清空括号对。`clean_folder_name` 因此得到 `"inception [p"`。 | `title_match.py:30-32,234,238-242,246-250` | Rust 保留现状并在 DIFF 里注明；修的话要在 `remove_tmdb_id_token` 尾部补一次"孤立括号清理"，属行为变更 | DIFF-034 |
-| D-05 | `clean_folder_name` 的 `re.sub(r'\(?\d{4}\)?', '', name)` 会**吃掉任意 4 位连续数字**，包括片名里的数字：`"2001.A.Space.Odyssey"` → `"a space odyssey"`、`"1917.2019.1080p"` → `"p"`、`"Blade.Runner.2049"` → `"blade runner"`。副作用是 `title_matches("1917", "1917 (2019)")` → `False`。 | `title_match.py:247`；实测三例 | Rust 保留现状（金标已固定）；这条对数字片名（1917、2001、2049）有实际误判风险，建议单独提 CCR 评估"只删 1888..2099 的年份" | DIFF-035 |
-| D-06 | `EPISODE_HINT_PATTERN` 的 `\[\s*\d{1,4}\s*\](?=\[[^\]]+\])` 分支用 `sub(' ')` 替换时只替换方括号部分，**残留右侧方括号**：`"[01][02]"` → `" [02]"`；`"[1][2][3][4]"` → `"   [4]"`。`clean_folder_name("[01][02]")` → `"02"`。 | `title_match.py:37-41,251,363` | Rust 保留现状；这是最容易被"顺手修掉"的一处，**必须逐字复现**（见 §7.4：这条规则的正确改写要用手工游标，不能用捕获组回填） | DIFF-036 |
-| D-07 | `TMDB_MALFORMED_PATTERN` 会误删正常词：`remove_tmdb_id_token("The tmdb Show")` → `"The Show"`、`"Show tmdbm"` → `"Show"`、`"tmdb=abc"` 保持原样（`=` 后不是边界字符，所以不匹配）。 | `title_match.py:33,237`；实测三例 | Rust 保留现状。该模式本意是清理"有 tmdb 前缀但没有 ID"的残渣，代价是把英文单词 `tmdb` 当噪声 | DIFF-037 |
-| D-08 | `strip_known_extension` 只剥**最后一层**后缀：`"Show.S01E05"` → `"Show"`（集号被当后缀剥掉，`extract_episode_number` → `None`）；`"Show.EP05"`、`"Show.第5话"` 同理。因此**不带扩展名的文件名会丢集号**，而带 `.mkv` 的正常。 | `anime_naming.py:78-82,114`；实测 | Rust 保留现状；`scanner.py:139` 传的是 `mf.name`（带扩展名），所以生产路径不受影响，但 `subtitles.py:578` 的 `_extract_episode_number(name)` 可能收到不带扩展名的 stem | DIFF-038 |
+| D-01 | `extract_code` 会把 `x264` / `x265` / `h264` / `h265` 识别成番号：`CODE_PATTERN` 没有 `\b` 或 lookaround，`x264` → `"X2-64"`，`h264` → `"H2-64"`，`Movie.2020.1080p.x265-GROUP` → `"X2-65"`。同一文件的 `extract_jav_code` 不会这样（有 lookaround），两个入口结论不一致。 | `title_match.py:18,175-182`；实测 `extract_code("Show.x264.mkv") == "X2-64"`、`extract_code("h264") == "H2-64"` | 已批准修改，规则见 [DIFF-031](../09-diff-registry.md) | DIFF-031 |
+| D-02 | 括号体里的组合技术标签不被 `is_technical_tag` 认识，因而被当成"标题文字"保留：`clean_anime_title("[G] Show [01][DDP5.1].mkv")` → `"Show DDP5 1"`；`Show.TrueHD7.1` → `"Show TrueHD7 1"`；`Show.DTS-HD.MA.5.1` → `"Show -HD MA 5 1"`。 | `anime_naming.py:71-72`（`{1,3}` 要求整个 compact 串只由音频 token 组成）、`:32-41`（`_TECH_EXACT` 无 `ddp51`/`truehd71`）、`:154-160` | 已批准修改，规则见 [DIFF-032](../09-diff-registry.md) | DIFF-032 |
+| D-03 | `extract_jav_code` 在番号**紧跟在空白之后**时直接放弃：`extract_jav_code("hello ABP-123")` → `None`，而 `"ABP-123 hello"` → `"ABP-123"`、`"hello ABP123"` → `"ABP-123"`。原因是 `title_match.py:188-189` 的 `isspace()` 守卫，它只在有 lookbehind 的第一模式上生效，紧凑模式（第二模式）不受影响。 | `title_match.py:185-194` | 已批准修改，规则见 [DIFF-033](../09-diff-registry.md) | DIFF-033 |
+| D-04 | `remove_tmdb_id_token("Inception [tmdbid=27205][1080p]")` → `"Inception [1080p"`（**丢了右括号**）。`TMDB_BRACKET_PATTERN` 连同 `[tmdbid=27205]` 的方括号一起吃掉，留下 `[1080p]` 的右括号落单，随后的 `[\[\(\{]\s*[\]\)\}]` 只清空括号对。`clean_folder_name` 因此得到 `"inception [p"`。 | `title_match.py:30-32,234,238-242,246-250` | 已批准修改，规则见 [DIFF-034](../09-diff-registry.md) | DIFF-034 |
+| D-05 | `clean_folder_name` 的 `re.sub(r'\(?\d{4}\)?', '', name)` 会**吃掉任意 4 位连续数字**，包括片名里的数字：`"2001.A.Space.Odyssey"` → `"a space odyssey"`、`"1917.2019.1080p"` → `"p"`、`"Blade.Runner.2049"` → `"blade runner"`。副作用是 `title_matches("1917", "1917 (2019)")` → `False`。 | `title_match.py:247`；实测三例 | 已批准修改，规则见 [DIFF-035](../09-diff-registry.md) | DIFF-035 |
+| D-06 | `EPISODE_HINT_PATTERN` 的 `\[\s*\d{1,4}\s*\](?=\[[^\]]+\])` 分支用 `sub(' ')` 替换时只替换方括号部分，**残留右侧方括号**：`"[01][02]"` → `" [02]"`；`"[1][2][3][4]"` → `"   [4]"`。`clean_folder_name("[01][02]")` → `"02"`。 | `title_match.py:37-41,251,363` | 已批准修改，规则见 [DIFF-036](../09-diff-registry.md) | DIFF-036 |
+| D-07 | `TMDB_MALFORMED_PATTERN` 会误删正常词：`remove_tmdb_id_token("The tmdb Show")` → `"The Show"`、`"Show tmdbm"` → `"Show"`、`"tmdb=abc"` 保持原样（`=` 后不是边界字符，所以不匹配）。 | `title_match.py:33,237`；实测三例 | 已批准修改，规则见 [DIFF-037](../09-diff-registry.md) | DIFF-037 |
+| D-08 | `strip_known_extension` 只剥**最后一层**后缀：`"Show.S01E05"` → `"Show"`（集号被当后缀剥掉，`extract_episode_number` → `None`）；`"Show.EP05"`、`"Show.第5话"` 同理。因此**不带扩展名的文件名会丢集号**，而带 `.mkv` 的正常。 | `anime_naming.py:78-82,114`；实测 | 已批准修改，规则见 [DIFF-038](../09-diff-registry.md) | DIFF-038 |
 | D-09 | `_LANGUAGE_SUFFIX_RE` 的 `$` 在**末尾单个 `\n` 之前**也成立（Python 语义），所以 `strip_language_suffix("Show.zh\n")` → `"Show\n"`（保留了换行），而 `"Show.zh\r\n"` → 原样返回（`\r\n` 不是单个 `\n`，`$` 不在 `\r` 前匹配）。Rust `regex` 的 `$` 默认**只在末尾匹配**，语义不同。 | `anime_naming.py:13-15,85-86`；实测 | Rust 侧必须显式选择：用 `(?m)`/`\z` 或手工裁剪尾部 `\n`。金标已固定该行为。**这是 lookaround 之外最容易被忽略的语义差异** | DIFF-039（或按"实现约束"处理） |
 | D-10 | `_strip_search_noise` 只做一次 `MEDIA_NOISE_PATTERN.sub`，但同一模式在 `:366` 和 `:369` 各调用一次（中间夹了分隔符替换），能清理 `Show.1080p.x265-GROUP` 这类"分隔符夹噪声"。`MEDIA_NOISE_PATTERN` 带 `(?ix)`，`re.VERBOSE` 下**空白被忽略**，所以该模式里所有 `\s` 都必须显式写成 `[\s]` 或 `\_`，Rust `regex` 的 `(?x)` 语义一致，但要小心移植时误删。 | `title_match.py:53-68,366,369` | Rust 保留现状；实现时**必须**保持 `(?x)`（建议直接内联到 `(?ix…)` 并用 `regex::RegexBuilder::verbose(true)`） | DIFF-040（实现约束，非行为变更） |
 | D-11 | `extract_romaji` 的字符类是 `[a-zA-Z'']{2,}`（`''` 是同一个 `'` 写了两遍），并且 `re.findall` **不要求词边界**：`"Aliens"` → `"aliens"`，`"Alien"` → `"alien"`，所以 F6 的子串策略会让 `title_matches("Aliens", "Alien")` → `True`（"续集撞名"）。 | `title_match.py:280-282,313-317`；实测 `title_matches("Aliens","Alien") == True` | Rust 保留现状 | DIFF-041 |
-| D-12 | `has_local_data` 的封面判断是 `len(str(cover)) <= 64 or Path(str(cover)).exists()`：**长度 ≤64 的封面路径即使文件不存在也算有封面**。64 是 `data/covers/<32 hex>.jpg` 一类路径的长度阈值。 | `title_match.py:504-508`；实测 `"a"*64` → `True`，`"a"*65`（不存在）→ `False` | Rust 保留现状（这是"路径形态 vs 真实存在"的启发式） | DIFF-042 |
+| D-12 | `has_local_data` 的封面判断是 `len(str(cover)) <= 64 or Path(str(cover)).exists()`：**长度 ≤64 的封面路径即使文件不存在也算有封面**。64 是 `data/covers/<32 hex>.jpg` 一类路径的长度阈值。 | `title_match.py:504-508`；实测 `"a"*64` → `True`，`"a"*65`（不存在）→ `False` | 已批准修改，规则见 [DIFF-042](../09-diff-registry.md) | DIFF-042 |
 | D-13 | `generate_keyword_queries` 在 `clean == name` 时返回 `[]`，意味着**已经干净的名字不产生任何查询**；`build_search_queries` 依赖另外两个 `_strip_search_noise(...)` 分支兜底。 | `title_match.py:390-394,429-431` | Rust 保留现状 | DIFF-043 |
 | D-14 | `#` 与 `＃` 的集号规则 `[#＃]\s*(\d{1,4})\b` 在 `\b` 处依赖 Unicode 词边界：`"Show #04 05"` → 4；但全角数字 `＃０１` 也命中（`\d` 是 Unicode 的）。 | `anime_naming.py:24,97`；实测 `extract_episode_number("Show ＃０１.mkv") == 1` | Rust 保留现状；`\b` 的 Unicode 语义要与 Python 对齐（§7.7） | DIFF-044 |
 
@@ -508,7 +508,7 @@ match = JAV_EXPLICIT_COMPACT_CODE_PATTERN.search(name)
 ...
 ```
 
-Rust 侧必须**逐字保留**这个提前返回：`extract_jav_code("hello ABP-123")` 是 `None`，不是退到 7.2 去命中 `ABP123`（实测 `extract_jav_code("hello ABP123") == "ABP-123"`，但 `"hello ABP-123"` 是 `None`）。
+Python 有这个提前返回，Rust 已按 [DIFF-033](../09-diff-registry.md) 改为继续尝试紧凑模式：`extract_jav_code("hello ABP-123")` 是 `None`，不是退到 7.2 去命中 `ABP123`（实测 `extract_jav_code("hello ABP123") == "ABP-123"`，但 `"hello ABP-123"` 是 `None`）。
 
 **等价性证据**：`tools/golden/naming_rewrites.py` 的 `L2` 用例（span + 两个捕获组逐条比对），8 771 条串 0 失败；**朴素改写在该串集上错 14 条**（Python 因 `(?!...)` 拒绝的输入被朴素版接受）。
 
@@ -544,6 +544,8 @@ Rust 侧必须**逐字保留**这个提前返回：`extract_jav_code("hello ABP-
 **等价性证据**：`naming_rewrites.py` 的 `L3-spans` 与 `L3-sub` 两组断言，0 失败。
 
 ### 7.4 `title_match.py:40` EPISODE_HINT_PATTERN 的 `[nn]` 分支
+
+> 本节描述 Python 的行为，供对照。Rust 的 `sub` 结果已按 [DIFF-036](../09-diff-registry.md) 改变。
 
 ```python
 \[\s*\d{1,4}\s*\](?=\[[^\]]+\])

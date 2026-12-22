@@ -77,8 +77,8 @@ async fn a_huge_file_is_refused_but_can_be_downloaded() {
     }
 }
 
-const TTF: &[u8] = include_bytes!("data/typographic.ttf");
-const CHINESE: &[u8] = include_bytes!("data/chinese.ttf");
+const TTF: &[u8] = include_bytes!("fixtures/typographic.ttf");
+const CHINESE: &[u8] = include_bytes!("fixtures/chinese.ttf");
 
 fn form(disposition: &str, content: Body) -> Request<Body> {
     use futures_util::StreamExt as _;

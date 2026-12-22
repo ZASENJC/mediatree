@@ -1,0 +1,480 @@
+Golden values that differ on purpose, by test and DIFF number.
+
+== anime_file_names
+DIFF-032 clean_title of "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "Oshi no Ko", want "Oshi no Ko AAC2 0"
+DIFF-032 display of "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "Oshi no Ko - EP01", want "Oshi no Ko AAC2 0 - EP01"
+DIFF-032 key of "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "oshi no ko", want "oshi no ko aac2 0"
+DIFF-032 clean_title of "Sousou.no.Frieren.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "Sousou no Frieren", want "Sousou no Frieren AAC2 0"
+DIFF-032 display of "Sousou.no.Frieren.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren AAC2 0 - EP01"
+DIFF-032 key of "Sousou.no.Frieren.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "sousou no frieren", want "sousou no frieren aac2 0"
+DIFF-032 clean_title of "Sousou.no.Frieren.S01E28.1080p.WEB-DL.AAC2.0.H.264.mkv": got "Sousou no Frieren", want "Sousou no Frieren AAC2 0"
+DIFF-032 display of "Sousou.no.Frieren.S01E28.1080p.WEB-DL.AAC2.0.H.264.mkv": got "Sousou no Frieren - EP28", want "Sousou no Frieren AAC2 0 - EP28"
+DIFF-032 key of "Sousou.no.Frieren.S01E28.1080p.WEB-DL.AAC2.0.H.264.mkv": got "sousou no frieren", want "sousou no frieren aac2 0"
+DIFF-032 clean_title of "Frieren.Beyond.Journeys.End.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Frieren Beyond Journeys End AMZN -VARYG", want "Frieren Beyond Journeys End AMZN DDP2 0 -VARYG"
+DIFF-032 display of "Frieren.Beyond.Journeys.End.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Frieren Beyond Journeys End AMZN -VARYG - EP01", want "Frieren Beyond Journeys End AMZN DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Frieren.Beyond.Journeys.End.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "frieren beyond journeys end amzn varyg", want "frieren beyond journeys end amzn ddp2 0 varyg"
+DIFF-032 clean_title of "Bocchi.the.Rock.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Bocchi the Rock AMZN -VARYG", want "Bocchi the Rock AMZN DDP2 0 -VARYG"
+DIFF-032 display of "Bocchi.the.Rock.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Bocchi the Rock AMZN -VARYG - EP01", want "Bocchi the Rock AMZN DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Bocchi.the.Rock.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "bocchi the rock amzn varyg", want "bocchi the rock amzn ddp2 0 varyg"
+DIFF-032 clean_title of "Jujutsu.Kaisen.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Jujutsu Kaisen CR -VARYG", want "Jujutsu Kaisen CR DDP2 0 -VARYG"
+DIFF-032 display of "Jujutsu.Kaisen.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Jujutsu Kaisen CR -VARYG - EP01", want "Jujutsu Kaisen CR DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Jujutsu.Kaisen.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "jujutsu kaisen cr varyg", want "jujutsu kaisen cr ddp2 0 varyg"
+DIFF-032 clean_title of "Attack.on.Titan.S04E28.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Attack on Titan CR -VARYG", want "Attack on Titan CR DDP2 0 -VARYG"
+DIFF-032 display of "Attack.on.Titan.S04E28.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Attack on Titan CR -VARYG - EP28", want "Attack on Titan CR DDP2 0 -VARYG - EP28"
+DIFF-032 key of "Attack.on.Titan.S04E28.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "attack on titan cr varyg", want "attack on titan cr ddp2 0 varyg"
+DIFF-032 clean_title of "One.Piece.S01E1000.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "One Piece CR -VARYG", want "One Piece CR DDP2 0 -VARYG"
+DIFF-032 display of "One.Piece.S01E1000.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "One Piece CR -VARYG - EP1000", want "One Piece CR DDP2 0 -VARYG - EP1000"
+DIFF-032 key of "One.Piece.S01E1000.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "one piece cr varyg", want "one piece cr ddp2 0 varyg"
+DIFF-032 clean_title of "Kimetsu.no.Yaiba.S04E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Kimetsu no Yaiba CR -VARYG", want "Kimetsu no Yaiba CR DDP2 0 -VARYG"
+DIFF-032 display of "Kimetsu.no.Yaiba.S04E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Kimetsu no Yaiba CR -VARYG - EP01", want "Kimetsu no Yaiba CR DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Kimetsu.no.Yaiba.S04E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "kimetsu no yaiba cr varyg", want "kimetsu no yaiba cr ddp2 0 varyg"
+DIFF-032 clean_title of "Spy.x.Family.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Spy x Family CR -VARYG", want "Spy x Family CR DDP2 0 -VARYG"
+DIFF-032 display of "Spy.x.Family.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Spy x Family CR -VARYG - EP01", want "Spy x Family CR DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Spy.x.Family.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "spy x family cr varyg", want "spy x family cr ddp2 0 varyg"
+DIFF-032 clean_title of "Chainsaw.Man.S01E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Chainsaw Man CR -VARYG", want "Chainsaw Man CR DDP2 0 -VARYG"
+DIFF-032 display of "Chainsaw.Man.S01E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Chainsaw Man CR -VARYG - EP01", want "Chainsaw Man CR DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Chainsaw.Man.S01E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "chainsaw man cr varyg", want "chainsaw man cr ddp2 0 varyg"
+DIFF-032 clean_title of "Mushoku.Tensei.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Mushoku Tensei CR -VARYG", want "Mushoku Tensei CR DDP2 0 -VARYG"
+DIFF-032 display of "Mushoku.Tensei.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Mushoku Tensei CR -VARYG - EP01", want "Mushoku Tensei CR DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Mushoku.Tensei.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "mushoku tensei cr varyg", want "mushoku tensei cr ddp2 0 varyg"
+DIFF-032 clean_title of "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Tensei shitara Slime Datta Ken CR -VARYG", want "Tensei shitara Slime Datta Ken CR DDP2 0 -VARYG"
+DIFF-032 display of "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Tensei shitara Slime Datta Ken CR -VARYG - EP01", want "Tensei shitara Slime Datta Ken CR DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "tensei shitara slime datta ken cr varyg", want "tensei shitara slime datta ken cr ddp2 0 varyg"
+DIFF-032 clean_title of "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Boku no Hero Academia CR -VARYG", want "Boku no Hero Academia CR DDP2 0 -VARYG"
+DIFF-032 display of "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Boku no Hero Academia CR -VARYG - EP01", want "Boku no Hero Academia CR DDP2 0 -VARYG - EP01"
+DIFF-032 key of "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "boku no hero academia cr varyg", want "boku no hero academia cr ddp2 0 varyg"
+DIFF-032 clean_title of "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv": got "Oppenheimer 2023 -FLUX", want "Oppenheimer 2023 DDP5 1 Atmos -FLUX"
+DIFF-032 display of "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv": got "Oppenheimer 2023 -FLUX", want "Oppenheimer 2023 DDP5 1 Atmos -FLUX"
+DIFF-032 key of "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv": got "oppenheimer 2023 flux", want "oppenheimer 2023 ddp5 1 atmos flux"
+DIFF-032 clean_title of "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv": got "Inception", want "Inception -HD MA 5 1"
+DIFF-032 display of "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv": got "Inception", want "Inception -HD MA 5 1"
+DIFF-032 key of "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv": got "inception", want "inception hd ma 5 1"
+DIFF-038 episode of "Season 1/Show.S01E01": got Some(1), want None
+DIFF-038 label of "Season 1/Show.S01E01": got "EP01", want ""
+DIFF-038 display of "Season 1/Show.S01E01": got "Show - EP01", want "Show"
+DIFF-038 stem of "Season 1/Show.S01E01": got "Show.S01E01", want "Show"
+DIFF-038 group of "Season 1/Show.S01E01": got "Show.S01E01", want "Show"
+DIFF-038 language of "Season 1/Show.S01E01": got "Show.S01E01", want "Show"
+DIFF-038 clean_title of "show . S01 . E01": got "show", want "show S01"
+DIFF-038 episode of "show . S01 . E01": got Some(1), want None
+DIFF-038 label of "show . S01 . E01": got "EP01", want ""
+DIFF-038 display of "show . S01 . E01": got "show - EP01", want "show S01"
+DIFF-038 stem of "show . S01 . E01": got "show . S01 . E01", want "show . S01 "
+DIFF-038 group of "show . S01 . E01": got "show . S01 . E01", want "show . S01"
+DIFF-038 language of "show . S01 . E01": got "show . S01 . E01", want "show . S01 "
+DIFF-038 key of "show . S01 . E01": got "show", want "show s01"
+
+== cleaned_names
+DIFF-034 identifier of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&LoliHouse 葬送的芙莉莲 / Sousou no Frieren 03 mkv", want "喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren 03 mkv"
+DIFF-034 remove of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&LoliHouse 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv", want "喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv"
+DIFF-034 legacy of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&lolihouse 葬送的芙莉莲 / sousou no frieren 03 mkv", want "喵萌奶茶屋&lolihouse] 葬送的芙莉莲 / sousou no frieren 03 mkv"
+DIFF-034 clean of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&lolihouse 葬送的芙莉莲 / sousou no frieren 03 mkv", want "喵萌奶茶屋&lolihouse] 葬送的芙莉莲 / sousou no frieren 03 mkv"
+DIFF-034 identifier of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&LoliHouse 药屋少女的呢喃 / Kusuriya no Hitorigoto 12 mkv", want "喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto 12 mkv"
+DIFF-034 remove of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&LoliHouse 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv", want "喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv"
+DIFF-034 legacy of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&lolihouse 药屋少女的呢喃 / kusuriya no hitorigoto 12 mkv", want "喵萌奶茶屋&lolihouse] 药屋少女的呢喃 / kusuriya no hitorigoto 12 mkv"
+DIFF-034 clean of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&lolihouse 药屋少女的呢喃 / kusuriya no hitorigoto 12 mkv", want "喵萌奶茶屋&lolihouse] 药屋少女的呢喃 / kusuriya no hitorigoto 12 mkv"
+DIFF-034 identifier of "[Nekomoe kissaten][Sousou no Frieren][01][1080p][JPSC].mp4": got "Sousou no Frieren mp4", want "Sousou no Frieren] mp4"
+DIFF-034 remove of "[Nekomoe kissaten][Sousou no Frieren][01][1080p][JPSC].mp4": got "Sousou no Frieren [01][1080p][JPSC].mp4", want "Sousou no Frieren][01][1080p][JPSC].mp4"
+DIFF-034 legacy of "[Nekomoe kissaten][Sousou no Frieren][01][1080p][JPSC].mp4": got "sousou no frieren mp4", want "sousou no frieren] mp4"
+DIFF-034 clean of "[Nekomoe kissaten][Sousou no Frieren][01][1080p][JPSC].mp4": got "sousou no frieren mp4", want "sousou no frieren] mp4"
+DIFF-034 identifier of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "Nekomoe kissaten&LoliHouse Kusuriya no Hitorigoto 12 mkv", want "Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto 12 mkv"
+DIFF-034 remove of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "Nekomoe kissaten&LoliHouse Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv", want "Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv"
+DIFF-034 legacy of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "nekomoe kissaten&lolihouse kusuriya no hitorigoto 12 mkv", want "nekomoe kissaten&lolihouse] kusuriya no hitorigoto 12 mkv"
+DIFF-034 clean of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "nekomoe kissaten&lolihouse kusuriya no hitorigoto 12 mkv", want "nekomoe kissaten&lolihouse] kusuriya no hitorigoto 12 mkv"
+DIFF-034 identifier of "[SweetSub][Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4": got "Bocchi the Rock! mp4", want "Bocchi the Rock!] mp4"
+DIFF-034 remove of "[SweetSub][Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4": got "Bocchi the Rock! [01][WebRip][1080P][AVC 8bit][CHS].mp4", want "Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4"
+DIFF-034 legacy of "[SweetSub][Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4": got "bocchi the rock mp4", want "bocchi the rock ] mp4"
+DIFF-034 clean of "[SweetSub][Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4": got "bocchi the rock mp4", want "bocchi the rock ] mp4"
+DIFF-034 identifier of "[SweetSub][Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4": got "Bocchi the Rock! mp4", want "Bocchi the Rock!] mp4"
+DIFF-034 remove of "[SweetSub][Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4": got "Bocchi the Rock! [08][WebRip][1080P][HEVC 10bit][CHT].mp4", want "Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4"
+DIFF-034 legacy of "[SweetSub][Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4": got "bocchi the rock mp4", want "bocchi the rock ] mp4"
+DIFF-034 clean of "[SweetSub][Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4": got "bocchi the rock mp4", want "bocchi the rock ] mp4"
+DIFF-034 identifier of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "千夏字幕组&LoliHouse 孤独摇滚 / Bocchi the Rock! 01 mkv", want "千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! 01 mkv"
+DIFF-034 remove of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "千夏字幕组&LoliHouse 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv", want "千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv"
+DIFF-034 legacy of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "千夏字幕组&lolihouse 孤独摇滚 / bocchi the rock 01 mkv", want "千夏字幕组&lolihouse] 孤独摇滚 / bocchi the rock 01 mkv"
+DIFF-034 clean of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "千夏字幕组&lolihouse 孤独摇滚 / bocchi the rock 01 mkv", want "千夏字幕组&lolihouse] 孤独摇滚 / bocchi the rock 01 mkv"
+DIFF-034 identifier of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "千夏字幕组 摇曳露营△ / Yuru Camp 05 mp4", want "千夏字幕组] 摇曳露营△ / Yuru Camp 05 mp4"
+DIFF-034 remove of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "千夏字幕组 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4", want "千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4"
+DIFF-034 legacy of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "千夏字幕组 摇曳露营△ / yuru camp 05 mp4", want "千夏字幕组] 摇曳露营△ / yuru camp 05 mp4"
+DIFF-034 clean of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "千夏字幕组 摇曳露营△ / yuru camp 05 mp4", want "千夏字幕组] 摇曳露营△ / yuru camp 05 mp4"
+DIFF-034 identifier of "[桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4": got "桜都字幕组 药屋少女的呢喃 / Kusuriya no Hitorigoto mp4", want "桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto mp4"
+DIFF-034 remove of "[桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4": got "桜都字幕组 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4", want "桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4"
+DIFF-034 legacy of "[桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4": got "桜都字幕组 药屋少女的呢喃 / kusuriya no hitorigoto mp4", want "桜都字幕组] 药屋少女的呢喃 / kusuriya no hitorigoto mp4"
+DIFF-034 clean of "[桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4": got "桜都字幕组 药屋少女的呢喃 / kusuriya no hitorigoto mp4", want "桜都字幕组] 药屋少女的呢喃 / kusuriya no hitorigoto mp4"
+DIFF-034 identifier of "[桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4": got "桜都字幕组 无职转生 / Mushoku Tensei mp4", want "桜都字幕组] 无职转生 / Mushoku Tensei mp4"
+DIFF-034 remove of "[桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4": got "桜都字幕组 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4", want "桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4"
+DIFF-034 legacy of "[桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4": got "桜都字幕组 无职转生 / mushoku tensei mp4", want "桜都字幕组] 无职转生 / mushoku tensei mp4"
+DIFF-034 clean of "[桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4": got "桜都字幕组 无职转生 / mushoku tensei mp4", want "桜都字幕组] 无职转生 / mushoku tensei mp4"
+DIFF-034 identifier of "[澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv": got "澄空学园&华盟字幕社 名侦探柯南 / Detective Conan mkv", want "澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan mkv"
+DIFF-034 remove of "[澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv": got "澄空学园&华盟字幕社 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv", want "澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv"
+DIFF-034 legacy of "[澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv": got "澄空学园&华盟字幕社 名侦探柯南 / detective conan mkv", want "澄空学园&华盟字幕社] 名侦探柯南 / detective conan mkv"
+DIFF-034 clean of "[澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv": got "澄空学园&华盟字幕社 名侦探柯南 / detective conan mkv", want "澄空学园&华盟字幕社] 名侦探柯南 / detective conan mkv"
+DIFF-034 identifier of "[极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4": got "极影字幕社 咒术回战 / Jujutsu Kaisen mp4", want "极影字幕社] 咒术回战 / Jujutsu Kaisen mp4"
+DIFF-034 remove of "[极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4": got "极影字幕社 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4", want "极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4"
+DIFF-034 legacy of "[极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4": got "极影字幕社 咒术回战 / jujutsu kaisen mp4", want "极影字幕社] 咒术回战 / jujutsu kaisen mp4"
+DIFF-034 clean of "[极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4": got "极影字幕社 咒术回战 / jujutsu kaisen mp4", want "极影字幕社] 咒术回战 / jujutsu kaisen mp4"
+DIFF-034 identifier of "[银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4": got "银光字幕组 孤独摇滚 / Bocchi the Rock! mp4", want "银光字幕组] 孤独摇滚 / Bocchi the Rock! mp4"
+DIFF-034 remove of "[银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4": got "银光字幕组 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4", want "银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4"
+DIFF-034 legacy of "[银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4": got "银光字幕组 孤独摇滚 / bocchi the rock mp4", want "银光字幕组] 孤独摇滚 / bocchi the rock mp4"
+DIFF-034 clean of "[银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4": got "银光字幕组 孤独摇滚 / bocchi the rock mp4", want "银光字幕组] 孤独摇滚 / bocchi the rock mp4"
+DIFF-034 identifier of "[幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4": got "幻樱字幕组 葬送的芙莉莲 mp4", want "幻樱字幕组] 葬送的芙莉莲 mp4"
+DIFF-034 remove of "[幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4": got "幻樱字幕组 葬送的芙莉莲 [01][1080p][简繁].mp4", want "幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4"
+DIFF-034 legacy of "[幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4": got "幻樱字幕组 葬送的芙莉莲 mp4", want "幻樱字幕组] 葬送的芙莉莲 mp4"
+DIFF-034 clean of "[幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4": got "幻樱字幕组 葬送的芙莉莲 mp4", want "幻樱字幕组] 葬送的芙莉莲 mp4"
+DIFF-034 identifier of "[动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv": got "动漫国字幕组 芙莉莲 mkv", want "动漫国字幕组] 芙莉莲 mkv"
+DIFF-034 remove of "[动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv": got "动漫国字幕组 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv", want "动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv"
+DIFF-034 legacy of "[动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv": got "动漫国字幕组 芙莉莲 mkv", want "动漫国字幕组] 芙莉莲 mkv"
+DIFF-034 clean of "[动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv": got "动漫国字幕组 芙莉莲 mkv", want "动漫国字幕组] 芙莉莲 mkv"
+DIFF-034 identifier of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv": got "葬送的芙莉莲 mkv", want "葬送的芙莉莲] mkv"
+DIFF-034 remove of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv": got "葬送的芙莉莲 [01][1080P][BDRip][HEVC-10bit][FLAC].mkv", want "葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv"
+DIFF-034 legacy of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv": got "葬送的芙莉莲 mkv", want "葬送的芙莉莲] mkv"
+DIFF-034 clean of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv": got "葬送的芙莉莲 mkv", want "葬送的芙莉莲] mkv"
+DIFF-034 identifier of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got "K ON! mkv", want "K ON!] mkv"
+DIFF-034 remove of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got "K-ON! [01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv", want "K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv"
+DIFF-034 legacy of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got "k on mkv", want "k on ] mkv"
+DIFF-034 clean of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got "k on mkv", want "k on ] mkv"
+DIFF-034 identifier of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got "Sousou no Frieren mkv", want "Sousou no Frieren] mkv"
+DIFF-034 remove of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got "Sousou no Frieren [01][x264 1080p][CHS].mkv", want "Sousou no Frieren][01][x264 1080p][CHS].mkv"
+DIFF-034 legacy of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got "sousou no frieren mkv", want "sousou no frieren] mkv"
+DIFF-034 clean of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got "sousou no frieren mkv", want "sousou no frieren] mkv"
+DIFF-034 identifier of "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv": got "Yuru Camp mkv", want "Yuru Camp] mkv"
+DIFF-034 remove of "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv": got "Yuru Camp [05][x264 1080p][CHT].mkv", want "Yuru Camp][05][x264 1080p][CHT].mkv"
+DIFF-034 legacy of "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv": got "yuru camp mkv", want "yuru camp] mkv"
+DIFF-034 clean of "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv": got "yuru camp mkv", want "yuru camp] mkv"
+DIFF-034 identifier of "[Group][Show][01][1080p][CHS].mkv": got "Show mkv", want "Show] mkv"
+DIFF-034 remove of "[Group][Show][01][1080p][CHS].mkv": got "Show [01][1080p][CHS].mkv", want "Show][01][1080p][CHS].mkv"
+DIFF-034 legacy of "[Group][Show][01][1080p][CHS].mkv": got "show mkv", want "show] mkv"
+DIFF-034 clean of "[Group][Show][01][1080p][CHS].mkv": got "show mkv", want "show] mkv"
+DIFF-034 identifier of "[Skymoon-Raws][Oshi no Ko][01][AVC 1080p][CHS].mp4": got "Oshi no Ko mp4", want "Oshi no Ko] mp4"
+DIFF-034 remove of "[Skymoon-Raws][Oshi no Ko][01][AVC 1080p][CHS].mp4": got "Oshi no Ko [01][AVC 1080p][CHS].mp4", want "Oshi no Ko][01][AVC 1080p][CHS].mp4"
+DIFF-034 legacy of "[Skymoon-Raws][Oshi no Ko][01][AVC 1080p][CHS].mp4": got "oshi no ko mp4", want "oshi no ko] mp4"
+DIFF-034 clean of "[Skymoon-Raws][Oshi no Ko][01][AVC 1080p][CHS].mp4": got "oshi no ko mp4", want "oshi no ko] mp4"
+DIFF-034 identifier of "[Airota][Sousou no Frieren][01][1080p][CHS].mp4": got "Sousou no Frieren mp4", want "Sousou no Frieren] mp4"
+DIFF-034 remove of "[Airota][Sousou no Frieren][01][1080p][CHS].mp4": got "Sousou no Frieren [01][1080p][CHS].mp4", want "Sousou no Frieren][01][1080p][CHS].mp4"
+DIFF-034 legacy of "[Airota][Sousou no Frieren][01][1080p][CHS].mp4": got "sousou no frieren mp4", want "sousou no frieren] mp4"
+DIFF-034 clean of "[Airota][Sousou no Frieren][01][1080p][CHS].mp4": got "sousou no frieren mp4", want "sousou no frieren] mp4"
+DIFF-035 clean of "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv": got "blade runner 2049 mkv", want "blade runner p mkv"
+DIFF-035 clean of "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv": got "blade runner 2049 uhd mkv", want "blade runner p uhd mkv"
+DIFF-035 clean of "2001.A.Space.Odyssey.1968.1080p.mkv": got "2001 a space odyssey mkv", want "a space odyssey p mkv"
+DIFF-035 clean of "1917.2019.1080p.mkv": got "1917 mkv", want "p mkv"
+DIFF-037 remove of "Inception [tmdb_id=27205].mkv": got "Inception [tmdb_id=27205].mkv", want "Inception [ _id=27205].mkv"
+DIFF-034 identifier of "Show (2019)": got "Show", want "Show (2019"
+DIFF-034 remove of "Show (2019)": got "Show (2019)", want "Show (2019"
+DIFF-034 identifier of "Show (2019) [1080p]": got "Show", want "Show ["
+DIFF-034 remove of "Show (2019) [1080p]": got "Show (2019) [1080p]", want "Show (2019) [1080p"
+DIFF-034 legacy of "Show (2019) [1080p]": got "show", want "show [p"
+DIFF-034 clean of "Show (2019) [1080p]": got "show", want "show [p"
+DIFF-034 identifier of "[VCB-Studio] Show [Ma10p_1080p]": got "Show", want "Show [Ma10p"
+DIFF-034 remove of "[VCB-Studio] Show [Ma10p_1080p]": got "Show [Ma10p_1080p]", want "Show [Ma10p_1080p"
+DIFF-034 legacy of "[VCB-Studio] Show [Ma10p_1080p]": got "show", want "show [ma10p p"
+DIFF-034 clean of "[VCB-Studio] Show [Ma10p_1080p]": got "show", want "show [ma10p p"
+DIFF-034 identifier of "The Matrix (1999)": got "The Matrix", want "The Matrix (1999"
+DIFF-034 remove of "The Matrix (1999)": got "The Matrix (1999)", want "The Matrix (1999"
+DIFF-036 legacy of "[01][02]": got "", want "02"
+DIFF-036 clean of "[01][02]": got "", want "02"
+DIFF-037 identifier of "tmdb": got "tmdb", want ""
+DIFF-037 remove of "tmdb": got "tmdb", want ""
+DIFF-037 legacy of "tmdb": got "tmdb", want ""
+DIFF-037 clean of "tmdb": got "tmdb", want ""
+DIFF-037 identifier of "tmdbm": got "tmdbm", want ""
+DIFF-037 remove of "tmdbm": got "tmdbm", want ""
+DIFF-037 legacy of "tmdbm": got "tmdbm", want ""
+DIFF-037 clean of "tmdbm": got "tmdbm", want ""
+DIFF-037 identifier of "tmdbtv": got "tmdbtv", want ""
+DIFF-037 remove of "tmdbtv": got "tmdbtv", want ""
+DIFF-037 legacy of "tmdbtv": got "tmdbtv", want ""
+DIFF-037 clean of "tmdbtv": got "tmdbtv", want ""
+DIFF-037 identifier of "TMDB": got "TMDB", want ""
+DIFF-037 remove of "TMDB": got "TMDB", want ""
+DIFF-037 legacy of "TMDB": got "tmdb", want ""
+DIFF-037 clean of "TMDB": got "tmdb", want ""
+DIFF-034 identifier of "Show[01]": got "Show", want "Show[01"
+DIFF-034 remove of "Show[01]": got "Show[01]", want "Show[01"
+DIFF-034 legacy of "Show[01]": got "show", want "show[01"
+DIFF-034 clean of "Show[01]": got "show", want "show[01"
+DIFF-034 identifier of "Show[01][Ma10p_1080p]": got "Show", want "Show[Ma10p"
+DIFF-034 remove of "Show[01][Ma10p_1080p]": got "Show[01][Ma10p_1080p]", want "Show[01][Ma10p_1080p"
+DIFF-034 legacy of "Show[01][Ma10p_1080p]": got "show", want "show[ma10p p"
+DIFF-034 clean of "Show[01][Ma10p_1080p]": got "show", want "show[ma10p p"
+DIFF-035 clean of "Show.2099": got "show 2099", want "show"
+DIFF-034 identifier of "Show.[2024]": got "Show", want "Show [2024"
+DIFF-034 remove of "Show.[2024]": got "Show.[2024]", want "Show.[2024"
+DIFF-034 legacy of "Show.[2024]": got "show", want "show ["
+DIFF-034 clean of "Show.[2024]": got "show", want "show ["
+DIFF-034 identifier of "[2024][1080p] Show": got "Show", want "] Show"
+DIFF-034 remove of "[2024][1080p] Show": got "1080p Show", want "1080p] Show"
+DIFF-034 legacy of "[2024][1080p] Show": got "p show", want "p] show"
+DIFF-034 clean of "[2024][1080p] Show": got "p show", want "p] show"
+DIFF-034 identifier of "[Group][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv": got "Tag Show mkv", want "Tag] Show mkv"
+DIFF-034 remove of "[Group][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv": got "Tag [Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv", want "Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv"
+DIFF-034 legacy of "[Group][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv": got "tag show mkv", want "tag] show mkv"
+DIFF-034 clean of "[Group][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv": got "tag show mkv", want "tag] show mkv"
+
+== codes
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [09][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [09][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [09][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].mka": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].mka": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].mka": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].zh.ass": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].zh.ass": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].zh.ass": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh.ass": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh.ass": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh.ass": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Some Movie [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Some Movie [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Some Movie [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 raw of "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got None, want Some("X2-64")
+DIFF-031 code of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got None, want Some("X2-64")
+DIFF-031 raw of "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv": got None, want Some("X2-64")
+DIFF-031 code of "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv": got None, want Some("X2-64")
+DIFF-031 raw of "[VCB-Studio] Violet Evergarden [01][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Violet Evergarden [01][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Violet Evergarden [01][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Violet Evergarden [EX][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Violet Evergarden [EX][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Violet Evergarden [EX][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 raw of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
+DIFF-031 code of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
+DIFF-031 no_clean of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
+DIFF-031 raw of "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
+DIFF-031 code of "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
+DIFF-031 no_clean of "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
+DIFF-031 raw of "Show [01][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 code of "Show [01][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "Show [01][Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-031 raw of "Show [12][Ma10p_1080p][x265_flac][CHS].mkv": got None, want Some("MA-10")
+DIFF-031 code of "Show [12][Ma10p_1080p][x265_flac][CHS].mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "Show [12][Ma10p_1080p][x265_flac][CHS].mkv": got None, want Some("MA-10")
+DIFF-031 raw of "Show [x265_flac].mkv": got None, want Some("X2-65")
+DIFF-031 code of "Show [x265_flac].mkv": got None, want Some("X2-65")
+DIFF-031 no_clean of "Show [x265_flac].mkv": got None, want Some("X2-65")
+DIFF-031 raw of "Show MA10P.mkv": got None, want Some("MA-10")
+DIFF-031 code of "Show MA10P.mkv": got None, want Some("MA-10")
+DIFF-031 no_clean of "Show MA10P.mkv": got None, want Some("MA-10")
+DIFF-031 raw of "Show Hi10P.mkv": got None, want Some("HI-10")
+DIFF-031 code of "Show Hi10P.mkv": got None, want Some("HI-10")
+DIFF-031 no_clean of "Show Hi10P.mkv": got None, want Some("HI-10")
+DIFF-031 raw of "Show.BDRip.1080p.x265.mkv": got None, want Some("X2-65")
+DIFF-031 code of "Show.BDRip.1080p.x265.mkv": got None, want Some("X2-65")
+DIFF-031 no_clean of "Show.BDRip.1080p.x265.mkv": got None, want Some("X2-65")
+DIFF-031 raw of "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv": got None, want Some("HEVC-10")
+DIFF-031 code of "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv": got None, want Some("HEVC-10")
+DIFF-031 no_clean of "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv": got None, want Some("HEVC-10")
+DIFF-031 raw of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv": got None, want Some("H2-64")
+DIFF-031 code of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv": got None, want Some("H2-64")
+DIFF-031 no_clean of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv": got None, want Some("H2-64")
+DIFF-031 raw of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got None, want Some("H2-64")
+DIFF-031 code of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got None, want Some("H2-64")
+DIFF-031 no_clean of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got None, want Some("H2-64")
+DIFF-031 raw of "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv": got None, want Some("X2-65")
+DIFF-031 code of "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv": got None, want Some("X2-65")
+DIFF-031 no_clean of "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv": got None, want Some("X2-65")
+DIFF-031 raw of "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv": got None, want Some("X2-64")
+DIFF-031 code of "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Inception.2010.1080p.BluRay.x264-GROUP.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Inception.2010.1080p.BluRay.x264-GROUP.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Inception.2010.1080p.BluRay.x264-GROUP.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "[Group] The Dark Knight (2008) [BluRay 1080p x264 DTS].mkv": got None, want Some("X2-64")
+DIFF-031 code of "[Group] The Dark Knight (2008) [BluRay 1080p x264 DTS].mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "[Group] The Dark Knight (2008) [BluRay 1080p x264 DTS].mkv": got None, want Some("X2-64")
+DIFF-031 raw of "The.Dark.Knight.2008.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "The.Dark.Knight.2008.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "The.Dark.Knight.2008.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "流浪地球2.The.Wandering.Earth.II.2023.2160p.WEB-DL.H265.mkv": got None, want Some("H2-65")
+DIFF-031 code of "流浪地球2.The.Wandering.Earth.II.2023.2160p.WEB-DL.H265.mkv": got None, want Some("H2-65")
+DIFF-031 no_clean of "流浪地球2.The.Wandering.Earth.II.2023.2160p.WEB-DL.H265.mkv": got None, want Some("H2-65")
+DIFF-031 raw of "寄生虫.Parasite.2019.KOREAN.1080p.BluRay.x264-AAA.mkv": got None, want Some("X2-64")
+DIFF-031 code of "寄生虫.Parasite.2019.KOREAN.1080p.BluRay.x264-AAA.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "寄生虫.Parasite.2019.KOREAN.1080p.BluRay.x264-AAA.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Spider-Man.Across.the.Spider-Verse.2023.1080p.WEBRip.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Spider-Man.Across.the.Spider-Verse.2023.1080p.WEBRip.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Spider-Man.Across.the.Spider-Verse.2023.1080p.WEBRip.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Avatar.2009.Extended.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Avatar.2009.Extended.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Avatar.2009.Extended.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv": got None, want Some("X2-65")
+DIFF-031 code of "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv": got None, want Some("X2-65")
+DIFF-031 no_clean of "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv": got None, want Some("X2-65")
+DIFF-031 raw of "Dune.2021.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Dune.2021.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Dune.2021.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Top.Gun.Maverick.2022.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Top.Gun.Maverick.2022.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Top.Gun.Maverick.2022.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Whiplash.2014.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Whiplash.2014.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Whiplash.2014.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Pulp.Fiction.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Pulp.Fiction.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Pulp.Fiction.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Forrest.Gump.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Forrest.Gump.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Forrest.Gump.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "The.Shawshank.Redemption.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "The.Shawshank.Redemption.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "The.Shawshank.Redemption.1994.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Spirited.Away.2001.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Spirited.Away.2001.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Spirited.Away.2001.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Princess.Mononoke.1997.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Princess.Mononoke.1997.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Princess.Mononoke.1997.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "My.Neighbor.Totoro.1988.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "My.Neighbor.Totoro.1988.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "My.Neighbor.Totoro.1988.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Your.Name.2016.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Your.Name.2016.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Your.Name.2016.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Weathering.with.You.2019.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Weathering.with.You.2019.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Weathering.with.You.2019.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Suzume.2022.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Suzume.2022.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Suzume.2022.1080p.BluRay.x264.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv": got None, want Some("X2-64")
+DIFF-031 code of "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv": got None, want Some("X2-64")
+DIFF-031 no_clean of "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv": got None, want Some("X2-64")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-CN.ass": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-CN.ass": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-CN.ass": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-TW.ass": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-TW.ass": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-TW.ass": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHS.ass": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHS.ass": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHS.ass": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHT.ass": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHT.ass": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHT.ass": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].en.srt": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].en.srt": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].en.srt": got None, want Some("MA-10")
+DIFF-031 raw of "[VCB-Studio] Show [Ma10p_1080p]": got None, want Some("MA-10")
+DIFF-031 code of "[VCB-Studio] Show [Ma10p_1080p]": got None, want Some("MA-10")
+DIFF-031 no_clean of "[VCB-Studio] Show [Ma10p_1080p]": got None, want Some("MA-10")
+DIFF-031 raw of "x264": got None, want Some("X2-64")
+DIFF-031 code of "x264": got None, want Some("X2-64")
+DIFF-031 no_clean of "x264": got None, want Some("X2-64")
+DIFF-031 raw of "x265": got None, want Some("X2-65")
+DIFF-031 code of "x265": got None, want Some("X2-65")
+DIFF-031 no_clean of "x265": got None, want Some("X2-65")
+DIFF-031 raw of "h264": got None, want Some("H2-64")
+DIFF-031 code of "h264": got None, want Some("H2-64")
+DIFF-031 no_clean of "h264": got None, want Some("H2-64")
+DIFF-031 raw of "h265": got None, want Some("H2-65")
+DIFF-031 code of "h265": got None, want Some("H2-65")
+DIFF-031 no_clean of "h265": got None, want Some("H2-65")
+DIFF-031 raw of "ma10p": got None, want Some("MA-10")
+DIFF-031 code of "ma10p": got None, want Some("MA-10")
+DIFF-031 no_clean of "ma10p": got None, want Some("MA-10")
+DIFF-031 raw of "hi10p": got None, want Some("HI-10")
+DIFF-031 code of "hi10p": got None, want Some("HI-10")
+DIFF-031 no_clean of "hi10p": got None, want Some("HI-10")
+DIFF-031 raw of "[x265_flac]": got None, want Some("X2-65")
+DIFF-031 code of "[x265_flac]": got None, want Some("X2-65")
+DIFF-031 no_clean of "[x265_flac]": got None, want Some("X2-65")
+DIFF-031 raw of "Show[01][Ma10p_1080p]": got None, want Some("MA-10")
+DIFF-031 code of "Show[01][Ma10p_1080p]": got None, want Some("MA-10")
+DIFF-031 no_clean of "Show[01][Ma10p_1080p]": got None, want Some("MA-10")
+
+== hint_patterns
+DIFF-037 TMDB_MALFORMED_PATTERN of "[TMDB-27205] Inception.mkv": got None, want Some((1, 5, "TMDB"))
+DIFF-037 TMDB_MALFORMED_PATTERN of "[TMDB-27205] Inception.mkv": got "[TMDB-27205] Inception.mkv", want "[ -27205] Inception.mkv"
+DIFF-037 TMDB_MALFORMED_PATTERN of "Inception [tmdb_id=27205].mkv": got None, want Some((11, 15, "tmdb"))
+DIFF-037 TMDB_MALFORMED_PATTERN of "Inception [tmdb_id=27205].mkv": got "Inception [tmdb_id=27205].mkv", want "Inception [ _id=27205].mkv"
+DIFF-036 EPISODE_HINT_PATTERN of "[01][02]": got Some((0, 8, "[01][02]")), want Some((0, 4, "[01]"))
+DIFF-036 EPISODE_HINT_PATTERN of "[01][02]": got " ", want " [02]"
+DIFF-037 TMDB_MALFORMED_PATTERN of "tmdb": got None, want Some((0, 4, "tmdb"))
+DIFF-037 TMDB_MALFORMED_PATTERN of "tmdb": got "tmdb", want " "
+DIFF-037 TMDB_MALFORMED_PATTERN of "tmdb 123": got None, want Some((0, 4, "tmdb"))
+DIFF-037 TMDB_MALFORMED_PATTERN of "tmdb 123": got "tmdb 123", want "  123"
+DIFF-037 TMDB_MALFORMED_PATTERN of "TMDB": got None, want Some((0, 4, "TMDB"))
+DIFF-037 TMDB_MALFORMED_PATTERN of "TMDB": got "TMDB", want " "
+
+== search_queries
+DIFF-034 queries of "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语]": got ["喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语", "喵萌奶茶屋 ★10月新番★", "葬送的芙莉莲"], want ["喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语", "喵萌奶茶屋 ★10月新番★ 简日双语", "葬送的芙莉莲"]
+DIFF-034 queries of "The Matrix (1999) [tmdbid=603]": got ["The Matrix 1999", "The Matrix"], want ["The Matrix 1999", "the matrix"]
+DIFF-034 queries of "Show - 05 [1080p]": got ["Show"], want ["Show", "show p"]
+
+== technical_and_year_tokens
+DIFF-032 technical of "DDP5.1": got Some(true), want Some(false)
+
+== tmdb_and_imdb_ids
+DIFF-034 remove of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&LoliHouse 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv", want "喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv"
+DIFF-034 remove of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "喵萌奶茶屋&LoliHouse 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv", want "喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv"
+DIFF-034 remove of "[Nekomoe kissaten][Sousou no Frieren][01][1080p][JPSC].mp4": got "Sousou no Frieren [01][1080p][JPSC].mp4", want "Sousou no Frieren][01][1080p][JPSC].mp4"
+DIFF-034 remove of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "Nekomoe kissaten&LoliHouse Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv", want "Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv"
+DIFF-034 remove of "[SweetSub][Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4": got "Bocchi the Rock! [01][WebRip][1080P][AVC 8bit][CHS].mp4", want "Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4"
+DIFF-034 remove of "[SweetSub][Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4": got "Bocchi the Rock! [08][WebRip][1080P][HEVC 10bit][CHT].mp4", want "Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4"
+DIFF-034 remove of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "千夏字幕组&LoliHouse 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv", want "千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv"
+DIFF-034 remove of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "千夏字幕组 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4", want "千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4"
+DIFF-034 remove of "[桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4": got "桜都字幕组 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4", want "桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4"
+DIFF-034 remove of "[桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4": got "桜都字幕组 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4", want "桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4"
+DIFF-034 remove of "[澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv": got "澄空学园&华盟字幕社 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv", want "澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv"
+DIFF-034 remove of "[极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4": got "极影字幕社 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4", want "极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4"
+DIFF-034 remove of "[银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4": got "银光字幕组 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4", want "银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4"
+DIFF-034 remove of "[幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4": got "幻樱字幕组 葬送的芙莉莲 [01][1080p][简繁].mp4", want "幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4"
+DIFF-034 remove of "[动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv": got "动漫国字幕组 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv", want "动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv"
+DIFF-034 remove of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv": got "葬送的芙莉莲 [01][1080P][BDRip][HEVC-10bit][FLAC].mkv", want "葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv"
+DIFF-034 remove of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got "K-ON! [01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv", want "K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv"
+DIFF-034 remove of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got "Sousou no Frieren [01][x264 1080p][CHS].mkv", want "Sousou no Frieren][01][x264 1080p][CHS].mkv"
+DIFF-034 remove of "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv": got "Yuru Camp [05][x264 1080p][CHT].mkv", want "Yuru Camp][05][x264 1080p][CHT].mkv"
+DIFF-034 remove of "[Group][Show][01][1080p][CHS].mkv": got "Show [01][1080p][CHS].mkv", want "Show][01][1080p][CHS].mkv"
+DIFF-034 remove of "[Skymoon-Raws][Oshi no Ko][01][AVC 1080p][CHS].mp4": got "Oshi no Ko [01][AVC 1080p][CHS].mp4", want "Oshi no Ko][01][AVC 1080p][CHS].mp4"
+DIFF-034 remove of "[Airota][Sousou no Frieren][01][1080p][CHS].mp4": got "Sousou no Frieren [01][1080p][CHS].mp4", want "Sousou no Frieren][01][1080p][CHS].mp4"
+DIFF-037 remove of "Inception [tmdb_id=27205].mkv": got "Inception [tmdb_id=27205].mkv", want "Inception [ _id=27205].mkv"
+DIFF-034 remove of "Show (2019)": got "Show (2019)", want "Show (2019"
+DIFF-034 remove of "Show (2019) [1080p]": got "Show (2019) [1080p]", want "Show (2019) [1080p"
+DIFF-034 remove of "[VCB-Studio] Show [Ma10p_1080p]": got "Show [Ma10p_1080p]", want "Show [Ma10p_1080p"
+DIFF-034 remove of "The Matrix (1999)": got "The Matrix (1999)", want "The Matrix (1999"
+DIFF-037 remove of "tmdb": got "tmdb", want ""
+DIFF-037 remove of "tmdbm": got "tmdbm", want ""
+DIFF-037 remove of "tmdbtv": got "tmdbtv", want ""
+DIFF-037 remove of "TMDB": got "TMDB", want ""
+DIFF-034 remove of "Show[01]": got "Show[01]", want "Show[01"
+DIFF-034 remove of "Show[01][Ma10p_1080p]": got "Show[01][Ma10p_1080p]", want "Show[01][Ma10p_1080p"
+DIFF-034 remove of "Show.[2024]": got "Show.[2024]", want "Show.[2024"
+DIFF-034 remove of "[2024][1080p] Show": got "1080p Show", want "1080p] Show"
+DIFF-034 remove of "[Group][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv": got "Tag [Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv", want "Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv"

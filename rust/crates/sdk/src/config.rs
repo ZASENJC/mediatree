@@ -35,7 +35,7 @@
 //!
 //! Only the keys its manifest grants (03 §2, `config_keys`). [`ConfigFilter`] is that
 //! rule; `*` grants everything except the sensitive keys
-//! (`tmdb_access_token`, `auth_*`), which must be listed explicitly. This mirrors
+//! ([`contracts::manifest::is_sensitive`]), which must be listed explicitly. This mirrors
 //! `ModuleManifest::may_read_config` and is applied **module-side as well** so a
 //! snapshot handed to [`crate::Module::on_config_changed`] cannot contain more than
 //! the manifest allows, even if the host is buggy or a test injects a full document.
@@ -44,6 +44,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
+use contracts::manifest::is_sensitive;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tracing::{debug, info, warn};
@@ -104,13 +105,30 @@ impl std::error::Error for ConfigError {}
 /// `version` is `None` when the host did not send one: 03 §3.4 does not require it,
 /// and a module must not invent a version number that would then differ from the
 /// host's.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigSnapshot {
     /// Host-assigned version, when present. `None` means "unstamped".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<u64>,
     /// The granted keys, in the document's own order (`preserve_order`).
     pub values: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Credentials are shown as `<redacted>`.
+impl std::fmt::Debug for ConfigSnapshot {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut values = self.values.clone();
+        for (key, value) in &mut values {
+            if is_sensitive(key) {
+                *value = "<redacted>".into();
+            }
+        }
+        formatter
+            .debug_struct("ConfigSnapshot")
+            .field("version", &self.version)
+            .field("values", &values)
+            .finish()
+    }
 }
 
 impl ConfigSnapshot {
@@ -293,12 +311,6 @@ impl ConfigFilter {
             values: granted,
         }
     }
-}
-
-/// Keys 03 §2 calls sensitive: never implied by a wildcard.
-#[must_use]
-pub fn is_sensitive(key: &str) -> bool {
-    key == "tmdb_access_token" || key.starts_with("auth_")
 }
 
 /// 当前配置快照。克隆后共享，读取不阻塞更新。
@@ -710,6 +722,7 @@ mod tests {
         assert!(wildcard.permits("scan_concurrency"));
         // A wildcard never covers a sensitive key (03 §2).
         assert!(!wildcard.permits("tmdb_access_token"));
+        assert!(!wildcard.permits("tmdb_api_key"));
         assert!(!wildcard.permits("auth_user"));
         assert!(!wildcard.permits("auth_secret"));
         // ... until it is listed explicitly.
@@ -748,25 +761,17 @@ mod tests {
     }
 
     #[test]
-    fn sensitive_keys_are_the_ones_the_manifest_calls_sensitive() {
-        assert!(is_sensitive("tmdb_access_token"));
-        assert!(is_sensitive("auth_user"));
-        assert!(is_sensitive("auth_pass"));
-        assert!(!is_sensitive("scan_concurrency"));
-        assert!(!is_sensitive("auth"));
-        // The rule must agree with `ConfigKey::is_sensitive`.
-        for key in [
-            "tmdb_access_token",
-            "auth_user",
-            "auth_secret",
-            "scan_concurrency",
-        ] {
-            assert_eq!(
-                is_sensitive(key),
-                contracts::manifest::ConfigKey::new(key).is_sensitive(),
-                "the SDK and the contract disagree about `{key}`"
-            );
-        }
+    fn debug_output_hides_credentials() {
+        let snapshot = ConfigFilter::allow(["tmdb_api_key", "media_root"]).apply(
+            None,
+            values(&[
+                ("tmdb_api_key", serde_json::json!("legacy-secret")),
+                ("media_root", serde_json::json!("/media")),
+            ]),
+        );
+        let shown = format!("{snapshot:?}");
+        assert!(!shown.contains("legacy-secret"), "{shown}");
+        assert!(shown.contains("<redacted>") && shown.contains("/media"));
     }
 
     #[test]

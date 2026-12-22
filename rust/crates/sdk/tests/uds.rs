@@ -258,6 +258,63 @@ async fn read_with_auth(
     (status, None, body.to_string())
 }
 
+/// Status line and headers (lower case, without `date`), and the body, of one raw exchange.
+async fn exchange(running: &Running, method: &str, path: &str, auth: &str) -> (String, Vec<u8>) {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    let mut stream = tokio::net::UnixStream::connect(&running.socket)
+        .await
+        .unwrap();
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\
+         x-mt-internal-token: {TOKEN}\r\nx-mt-auth: {auth}\r\n\r\n"
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = Vec::new();
+    stream.read_to_end(&mut answer).await.unwrap();
+    let end = answer.windows(4).position(|at| at == b"\r\n\r\n");
+    let body = answer.split_off(end.unwrap() + 4);
+    let head = String::from_utf8(answer).unwrap().to_lowercase();
+    let lines = head.lines().filter(|line| !line.starts_with("date:"));
+    (lines.collect::<Vec<_>>().join("\n"), body)
+}
+
+// DIFF-097
+#[tokio::test]
+async fn head_answers_like_get_without_the_body() {
+    let running = Running::start("head").await;
+    for (path, auth) in [
+        ("/api/demo/ping", "public"),
+        ("/api/demo/items", "app"),
+        ("/api/demo/items/alpha", "app"),
+        ("/api/demo/items/unknown", "app"),
+    ] {
+        let (expected, sent) = exchange(&running, "GET", path, auth).await;
+        let (head, body) = exchange(&running, "HEAD", path, auth).await;
+        assert_eq!(head, expected, "{path}");
+        let length = format!("content-length: {}\n", sent.len());
+        assert!(head.contains(&length), "{path}: {head}");
+        assert!(!sent.is_empty() && body.is_empty(), "{path}");
+    }
+    let (head, body) = exchange(&running, "HEAD", "/api/demo/stream/1", "media").await;
+    assert!(
+        head.starts_with("http/1.1 200") && body.is_empty(),
+        "{head}"
+    );
+
+    // The level is not relaxed, and other methods are still undeclared.
+    for (method, path, auth) in [
+        ("HEAD", "/api/demo/items", "media"),
+        ("HEAD", "/api/demo/items", "public"),
+        ("HEAD", "/api/demo/stream/1", "public"),
+        ("POST", "/api/demo/items", "app"),
+        ("DELETE", "/api/demo/ping", "app"),
+    ] {
+        let (head, _) = exchange(&running, method, path, auth).await;
+        assert!(head.starts_with("http/1.1 401"), "{method} {path}: {head}");
+    }
+}
+
 // --------------------------------------------------------------------------- //
 // Acceptance 4 · the five internal endpoints, over the socket
 // --------------------------------------------------------------------------- //

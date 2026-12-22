@@ -99,6 +99,7 @@ fn covers_and_nfo_files() {
     }
 }
 
+// DIFF-094
 #[test]
 fn cover_choice_is_fixed() {
     let folder = tempfile::tempdir().unwrap();
@@ -174,6 +175,7 @@ fn nfo_files() {
     }
 }
 
+// DIFF-093
 #[test]
 fn an_episode_nfo_does_not_describe_its_neighbours() {
     let folder = tempfile::tempdir().unwrap();
@@ -358,4 +360,54 @@ fn sidecar_scores_and_languages() {
         }
     }
     assert!(scored > 0);
+}
+
+// DIFF-038
+#[test]
+fn subtitles_match_videos_without_an_ordinary_name() {
+    for episode in ["S01E05", "EP05", "EP.05", "第5话"] {
+        let video = RelatedName::new(&format!("Show.{episode}"));
+        assert_eq!(video.episode(), Some(5), "{episode}");
+        let score = |stem: &str| match_score(&video, &RelatedName::new(stem));
+        assert_eq!(score(&format!("Show.{episode}")), 120, "{episode}");
+        assert_eq!(score(&format!("Show.{episode}.zh")), 116, "{episode}");
+        assert!(score(&format!("Show.{episode}.1080p.zh")) > 0, "{episode}");
+        assert_eq!(score("Show.S01E06.zh"), 0, "{episode}");
+    }
+}
+
+#[test]
+fn libraries_are_the_visible_folders_of_the_media_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let media = temp.path().canonicalize().unwrap();
+    for name in ["b", "a", ".hidden", "elsewhere/real"] {
+        std::fs::create_dir_all(media.join(name)).unwrap();
+    }
+    std::fs::write(media.join("file.mkv"), b"").unwrap();
+    std::os::unix::fs::symlink(media.join("elsewhere/real"), media.join("linked")).unwrap();
+    let path = |name: &str| media.join(name).to_str().unwrap().to_owned();
+
+    let roots = library_roots(&media);
+    assert_eq!(roots, ["a", "b", "elsewhere", "linked"].map(path));
+    assert!(library_roots(&media.join("missing")).is_empty());
+
+    let find = |requested: &str| canonical_library(requested, &roots);
+    assert_eq!(find(&path("a")), Some(path("a")));
+    assert_eq!(find(&format!(" {}/ ", path("a"))), Some(path("a")));
+    assert_eq!(find(&path("b/../a")), Some(path("a")));
+    assert_eq!(find(&path("elsewhere/real")), Some(path("linked")));
+    for unknown in [
+        "",
+        "  ",
+        "/missing",
+        &path(".hidden"),
+        &path("elsewhere/other"),
+    ] {
+        assert_eq!(find(unknown), None, "{unknown}");
+    }
+    assert_eq!(canonical_library(&path("b/../a"), &[]), Some(path("a")));
+    assert_eq!(
+        canonical_library("/missing", &[]),
+        Some("/missing".to_owned())
+    );
 }

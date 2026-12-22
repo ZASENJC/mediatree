@@ -96,10 +96,16 @@ impl RouteTable {
     }
 
     /// The requirement for a matched route, if the manifest declares it.
+    ///
+    /// `HEAD` without a row of its own is held to the `GET` row (DIFF-097); axum serves it
+    /// with the `GET` handler too.
     #[must_use]
     pub fn get(&self, method: &str, matched_path: &str) -> Option<&RouteRequirement> {
-        self.routes
-            .get(&(method.to_string(), matched_path.to_string()))
+        let find = |method: &str| {
+            self.routes
+                .get(&(method.to_string(), matched_path.to_string()))
+        };
+        find(method).or_else(|| (method == "HEAD").then(|| find("GET")).flatten())
     }
 
     /// Every declared `(method, path)` pair, in sorted order.
@@ -329,6 +335,44 @@ mod tests {
                 .expect("declared")
                 .stream
         );
+    }
+
+    // DIFF-097
+    #[test]
+    fn head_follows_get_unless_it_has_its_own_row() {
+        let row = |method: &str, path: &str, auth| {
+            let requirement = RouteRequirement {
+                id: format!("{method} {path}"),
+                auth,
+                stream: false,
+            };
+            ((method.to_string(), path.to_string()), requirement)
+        };
+        let table = RouteTable {
+            routes: BTreeMap::from([
+                row("GET", "/api/a", Auth::App),
+                row("GET", "/api/b", Auth::Public),
+                row("HEAD", "/api/b", Auth::App),
+                row("POST", "/api/c", Auth::App),
+            ]),
+        };
+        let allowed = |method, path, level| match table.authorize(method, path, level) {
+            Some(result) => result.map(|route| route.id.as_str()).ok(),
+            None => None,
+        };
+        assert_eq!(
+            allowed("HEAD", "/api/a", Some(Auth::App)),
+            Some("GET /api/a")
+        );
+        assert_eq!(allowed("HEAD", "/api/a", Some(Auth::Media)), None);
+        assert_eq!(allowed("HEAD", "/api/a", None), None);
+        assert_eq!(allowed("HEAD", "/api/b", None), None);
+        assert_eq!(
+            allowed("HEAD", "/api/b", Some(Auth::App)),
+            Some("HEAD /api/b")
+        );
+        assert!(table.get("HEAD", "/api/c").is_none());
+        assert!(table.get("PUT", "/api/a").is_none());
     }
 
     #[test]
