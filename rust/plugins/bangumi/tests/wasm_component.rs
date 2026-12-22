@@ -1,12 +1,12 @@
 //! 编译出的组件在真实 `plugin-runner` 里跑一遍，上游来自录制回放。
 
-use mt_net::{Hop, Replay, SendFuture, Transport};
+use mt_net::{Hop, NetError, Replay, Response, SendFuture, Transport};
 use plugin_runner::{Clock, Manifest, Operation, PluginRunner, ResolveInput, ResolveMode};
 use plugin_runner::{RunnerConfig, ScrapeContext, Source, SystemClock};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// 回放录制并计数。
 #[derive(Debug)]
@@ -28,6 +28,31 @@ impl Transport for Counted {
     fn send(&self, hop: Hop) -> SendFuture<'_> {
         self.1.fetch_add(1, Ordering::SeqCst);
         self.0.send(hop)
+    }
+}
+
+/// 每个请求都得到同一个回答，由测试更换。
+#[derive(Debug)]
+struct Always(Mutex<Result<Response, NetError>>);
+
+impl Always {
+    fn status(status: u16) -> Result<Response, NetError> {
+        Ok(Response {
+            status,
+            headers: vec![("retry-after".to_string(), "7".to_string())],
+            body: Vec::new().into(),
+        })
+    }
+
+    fn answer(&self, answer: Result<Response, NetError>) {
+        *self.0.lock().expect("lock") = answer;
+    }
+}
+
+impl Transport for Always {
+    fn send(&self, _: Hop) -> SendFuture<'_> {
+        let answer = self.0.lock().expect("lock").clone();
+        Box::pin(async move { answer })
     }
 }
 
@@ -81,6 +106,13 @@ fn context() -> ScrapeContext {
     }
 }
 
+fn detail() -> Operation {
+    Operation::Detail {
+        source_id: "515759".to_string(),
+        media_type: None,
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn runs_inside_the_plugin_runner() {
     let transport = Counted::new();
@@ -99,6 +131,34 @@ async fn runs_inside_the_plugin_runner() {
     assert_eq!(transport.sent(), 2);
 }
 
+/// DIFF-108：错误种类和秒数能传出组件。
+#[tokio::test(flavor = "multi_thread")]
+async fn failures_keep_their_kind() {
+    let transport = Arc::new(Always(Mutex::new(Always::status(503))));
+    let runner = PluginRunner::load(config(transport.clone())).await;
+    let runner = runner.expect("加载组件");
+    let refused = "Bangumi 拒绝了访问，可能要求人机验证或限制了当前网络（upstream）";
+    for (answer, expected) in [
+        (Always::status(403), refused),
+        (
+            Always::status(429),
+            "上游限流，建议 7 秒后重试（rate-limited）",
+        ),
+        (Always::status(503), "Bangumi 返回状态码 503（upstream）"),
+        (
+            Err(NetError::Timeout),
+            "无法连接 Bangumi，或响应超时（upstream）",
+        ),
+    ] {
+        transport.answer(answer);
+        let error = runner.call(&context(), detail()).await;
+        assert_eq!(error.expect_err("失败").to_string(), expected);
+    }
+    transport.answer(Always::status(404));
+    let missing = runner.call(&context(), detail()).await;
+    assert!(missing.expect("没有这一部").is_null());
+}
+
 /// DIFF-059：缓存按 UTC 秒计时，正好 168 小时仍有效，超过才重新请求。
 #[tokio::test(flavor = "multi_thread")]
 async fn details_are_cached_for_a_week_of_utc() {
@@ -112,11 +172,7 @@ async fn details_are_cached_for_a_week_of_utc() {
     let runner = PluginRunner::load(config).await.expect("加载组件");
     for (seconds, expected) in [(0, 1), (TTL - 1, 1), (1, 1), (1, 2)] {
         clock.0.fetch_add(seconds, Ordering::SeqCst);
-        let detail = Operation::Detail {
-            source_id: "515759".to_string(),
-            media_type: None,
-        };
-        let found = runner.call(&context(), detail).await.expect("detail");
+        let found = runner.call(&context(), detail()).await.expect("detail");
         assert_eq!(found["source-id"], "515759");
         assert_eq!(transport.sent(), expected);
     }

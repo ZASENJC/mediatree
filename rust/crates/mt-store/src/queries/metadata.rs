@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use crate::queries::{query_map, query_scalar, Param, QueryError};
 use crate::row::Row;
-use crate::sql::{folder_descendant_like, MAIN_CONTENT_WHERE};
+use crate::sql::{below, IN_FOLDER, MAIN_CONTENT_WHERE};
 
 /// Which rows a folder stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,18 +24,18 @@ impl FolderReach {
     fn condition(self) -> &'static str {
         match self {
             Self::Exact => "folder_levels=?",
-            Self::Below => "folder_levels LIKE ? ESCAPE '\\'",
-            Self::Subtree => "(folder_levels=? OR folder_levels LIKE ? ESCAPE '\\')",
+            Self::Below => "folder_levels>=? AND folder_levels<?",
+            Self::Subtree => IN_FOLDER,
         }
     }
 
     fn params(self, folder: &str) -> Vec<Param> {
         let exact = Param::text(folder);
-        let below = Param::text(folder_descendant_like(folder));
+        let [lower, upper] = below(folder).map(Param::text);
         match self {
             Self::Exact => vec![exact],
-            Self::Below => vec![below],
-            Self::Subtree => vec![exact, below],
+            Self::Below => vec![lower, upper],
+            Self::Subtree => vec![exact, lower, upper],
         }
     }
 }
@@ -48,27 +48,35 @@ fn folder_where(media_root: &str, folder: &str, reach: FolderReach) -> (String, 
     (sql, params)
 }
 
-/// One row per folder of a library, the lowest id each, in id order: what an automatic
-/// scrape works through (`scanner.py:519-544`).
+/// The next `limit` movies of a library after the id `after`, in id order, without files
+/// directly under its root: what an automatic scrape looks at (`scanner.py:519-544`).
+///
+/// Python keeps one movie per folder, so episodes added to a scraped folder were never
+/// completed (DIFF-114). A whole library can take hundreds of megabytes, hence the pages.
 ///
 /// # Errors
 ///
 /// Propagates SQLite failures.
-pub fn scrape_targets(conn: &Connection, media_root: &str) -> Result<Vec<Row>, QueryError> {
+pub fn scrape_targets(
+    conn: &Connection,
+    media_root: &str,
+    after: i64,
+    limit: i64,
+) -> Result<Vec<Row>, QueryError> {
     let sql = format!(
         "SELECT id, code, folder_levels, path, title, cover_local, cover_remote, \
          javdb_url, local_metadata, tmdb_id, tmdb_type, tmdb_season, tmdb_episode, \
-         clean_title, episode_number, display_title, source_id, bangumi_id, javdb_id \
-         FROM movies WHERE id IN (SELECT MIN(id) FROM movies WHERE media_root=? \
+         clean_title, episode_number, display_title, source_id, bangumi_id, javdb_id, \
+         scraper_source FROM movies WHERE media_root=? AND id>? \
          AND {MAIN_CONTENT_WHERE} AND COALESCE(folder_levels, '') != '' \
-         GROUP BY folder_levels) ORDER BY id"
+         ORDER BY id LIMIT ?"
     );
-    Ok(query_map(
-        conn,
-        &sql,
-        &[Param::text(media_root)],
-        Row::read_all,
-    )?)
+    let params = [
+        Param::text(media_root),
+        Param::Int(after),
+        Param::Int(limit),
+    ];
+    Ok(query_map(conn, &sql, &params, Row::read_all)?)
 }
 
 /// One movie with every stored column, undecorated (`scanner.py:1024`, `:1203`).

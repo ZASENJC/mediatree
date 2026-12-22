@@ -128,6 +128,7 @@ mod tests {
         }
     }
 
+    // DIFF-112
     #[test]
     fn only_a_usable_start_is_applied() {
         let start = |text: &str| {

@@ -93,6 +93,28 @@ pub struct CleanupMissing {
     pub guard_report: Map<String, Value>,
 }
 
+/// `scan.move_movies`: gives rows the new path of their renamed file.
+///
+/// Ids stay, and with them progress, favorites, tags and categories.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MoveMovies {
+    /// The scanned library; must match the lease scope.
+    pub media_root: String,
+    /// At most as many as one upsert may carry.
+    pub moves: Vec<MovieMove>,
+}
+
+/// One renamed file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MovieMove {
+    /// The stored path.
+    pub from: String,
+    /// The path to store; one that already has a row is left alone, and so is the movie.
+    pub to: String,
+    /// Removes scraped data and everything read from the old name.
+    pub forget_scraped: bool,
+}
+
 /// `user_state.save_progress_with_watched`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveProgress {

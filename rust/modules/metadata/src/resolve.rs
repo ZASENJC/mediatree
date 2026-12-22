@@ -1,15 +1,21 @@
 //! 对一部影片依次尝试回退链上的刮削器，并判断结果能不能用。
 
+use std::collections::BTreeSet;
+
 use mt_localmeta::{split_path, DirCache, DiskFs};
 use mt_naming::py::{path_name, path_stem, strip};
-use mt_naming::{clean_search_title, dir_videos, is_season_folder, title_matches};
+use mt_naming::{
+    clean_search_title, dir_videos, extract_imdb_id, first_tmdb_token, is_season_folder,
+    title_matches,
+};
 use mt_store::pyjson::{py_json_dumps, Value as PyValue};
 use mt_store::Row;
 use serde_json::{json, Map, Value};
 
 use crate::fields::Scraped;
 use crate::module::Metadata;
-use crate::plugin::{plugin_of, Context, PluginError};
+use crate::outage::Outages;
+use crate::plugin::{plugin_of, Context, PluginError, TMDB};
 use crate::scrapers::{Scrapers, JAVDATABASE, MOVIE_SEARCH, TV_SEARCH};
 
 /// 交给插件的影片列。
@@ -114,6 +120,25 @@ impl Subject {
         clean_search_title(&names)
     }
 
+    /// 指定了它在这个来源的编号：写在名字里，或者以前匹配过。
+    fn has_id_of(&self, plugin: &str) -> bool {
+        let stored = |name: &str| match self.movie.get(name) {
+            Some(Value::Number(id)) => id.as_i64() != Some(0),
+            Some(Value::String(id)) => !id.is_empty(),
+            _ => false,
+        };
+        match plugin {
+            TMDB => {
+                let mut names = self.names.iter();
+                stored("tmdb_id")
+                    || names.any(|name| extract_imdb_id(name).is_some())
+                    || first_tmdb_token(&self.names).is_some()
+            }
+            "bangumi" => stored("bangumi_id"),
+            _ => false,
+        }
+    }
+
     fn matches(&self, title: &str) -> bool {
         title_matches(title, &self.search_name, Some(&self.code))
     }
@@ -129,6 +154,10 @@ pub struct Attempt {
     pub errors: Vec<PluginError>,
     /// 首选来源用不了，换一部影片再试也一样。
     pub fatal: bool,
+    /// 因为连不上而跳过的插件。
+    pub paused: BTreeSet<String>,
+    /// 影片指定了编号，来源却出了错。别的来源搜到的可能是另一部，所以整条链停下（DIFF-108）。
+    pub held: bool,
 }
 
 /// 可以写入的结果。
@@ -148,6 +177,8 @@ pub struct Options<'a> {
     pub bypass_cache: bool,
     /// 核对标题。用户自己给出搜索词时不核对。
     pub check_title: bool,
+    /// 跳过连不上的来源。只用于整库任务，用户点的单次操作每次都真的去试。
+    pub outages: Option<&'a Outages>,
 }
 
 impl Metadata {
@@ -162,7 +193,7 @@ impl Metadata {
         for (index, step) in chain.iter().enumerate() {
             let known = attempt.errors.len();
             let scraped = self
-                .run_step(scrapers, step, subject, options, &mut attempt.errors)
+                .run_step(scrapers, step, subject, options, &mut attempt)
                 .await;
             let Some(scraped) = scraped else {
                 let reasons: Vec<_> = attempt.errors[known..]
@@ -177,7 +208,7 @@ impl Metadata {
                 attempt.fatal = first.is_some_and(|error| {
                     error.reason.is_fatal() && error.plugin == plugin_of(step)
                 });
-                if attempt.fatal {
+                if attempt.fatal || attempt.held {
                     break;
                 }
                 continue;
@@ -204,6 +235,13 @@ impl Metadata {
             });
             break;
         }
+        if let Some(outages) = options.outages {
+            let unreachable = attempt.errors.iter().filter(|e| e.reason.is_unreachable());
+            let plugins: BTreeSet<_> = unreachable.map(|error| &error.plugin).collect();
+            for plugin in plugins {
+                outages.record(plugin, false);
+            }
+        }
         attempt
     }
 
@@ -213,7 +251,7 @@ impl Metadata {
         step: &str,
         subject: &Subject,
         options: Options<'_>,
-        errors: &mut Vec<PluginError>,
+        attempt: &mut Attempt,
     ) -> Option<Scraped> {
         let (scraper, title_only) = match step {
             TV_SEARCH => ("tmdb_tv", true),
@@ -243,19 +281,23 @@ impl Metadata {
             input["candidate_names"] = json!([]);
         }
         if scraper == "bangumi" && step != "auto" {
-            return self.resolve(scraper, input, options, errors).await;
+            return self
+                .resolve(scraper, input, subject, options, attempt)
+                .await;
         }
         if scraper != "bangumi" {
-            let known = errors.len();
-            let found = self.resolve(scraper, input, options, errors).await;
-            let falls_back = matches!(step, "auto" | "tmdb_movie" | "tmdb_tv");
-            // 令牌失效时改用 Bangumi，会把较差的结果当作已完成保存下来。
-            let fatal = errors[known..].iter().any(|error| error.reason.is_fatal());
-            if found.is_some() || !falls_back || fatal {
+            let known = attempt.errors.len();
+            let found = self
+                .resolve(scraper, input, subject, options, attempt)
+                .await;
+            // 令牌失效时改用 Bangumi，会把较差的结果当作已完成保存下来（DIFF-109）。
+            let mut errors = attempt.errors[known..].iter();
+            let fatal = errors.any(|error| error.reason.is_fatal());
+            if found.is_some() || fatal || attempt.held {
                 return found;
             }
         }
-        if clean_title.is_empty() || !scrapers.has_builtin("bangumi") {
+        if clean_title.is_empty() || !scrapers.falls_back(step) {
             return None;
         }
         let input = json!({
@@ -264,28 +306,44 @@ impl Metadata {
             "code": subject.code,
             "candidate_names": [],
         });
-        self.resolve("bangumi", input, options, errors).await
+        self.resolve("bangumi", input, subject, options, attempt)
+            .await
     }
 
     async fn resolve(
         &self,
         scraper: &str,
         input: Value,
+        subject: &Subject,
         options: Options<'_>,
-        errors: &mut Vec<PluginError>,
+        attempt: &mut Attempt,
     ) -> Option<Scraped> {
+        let plugin = plugin_of(scraper);
+        if options
+            .outages
+            .is_some_and(|outages| !outages.allows(plugin))
+        {
+            attempt.paused.insert(plugin.to_owned());
+            attempt.held |= subject.has_id_of(plugin);
+            return None;
+        }
         let context = Context {
             scraper,
             library: options.library,
             bypass_cache: options.bypass_cache,
         };
-        match self.plugins.resolve(context, input).await {
-            Ok(found) => found,
-            Err(error) => {
-                errors.push(error);
-                None
+        let result = self.plugins.resolve(context, input).await;
+        let unreachable = |error: &PluginError| error.reason.is_unreachable();
+        if let Some(outages) = options.outages {
+            if !result.as_ref().is_err_and(unreachable) {
+                outages.record(plugin, true);
             }
         }
+        result.unwrap_or_else(|error| {
+            attempt.errors.push(error);
+            attempt.held |= subject.has_id_of(plugin);
+            None
+        })
     }
 }
 

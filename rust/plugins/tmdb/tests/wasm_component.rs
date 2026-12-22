@@ -1,12 +1,12 @@
 //! 编译出的组件在真实 `plugin-runner` 里跑一遍，上游来自录制回放。
 
-use mt_net::{Hop, Replay, SendFuture, Transport};
+use mt_net::{Hop, NetError, Replay, Response, SendFuture, Transport};
 use plugin_runner::{Clock, Manifest, Operation, PluginRunner, ResolveInput, ResolveMode};
 use plugin_runner::{RunnerConfig, ScrapeContext, Source, SystemClock};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// 回放录制，核对每个请求都带访问令牌，并计数。
 #[derive(Debug)]
@@ -30,6 +30,31 @@ impl Transport for Authorized {
         assert!(hop.headers.contains(&token));
         self.1.fetch_add(1, Ordering::SeqCst);
         self.0.send(hop)
+    }
+}
+
+/// 每个请求都得到同一个回答，由测试更换。
+#[derive(Debug)]
+struct Always(Mutex<Result<Response, NetError>>);
+
+impl Always {
+    fn status(status: u16) -> Result<Response, NetError> {
+        Ok(Response {
+            status,
+            headers: vec![("retry-after".to_string(), "7".to_string())],
+            body: Vec::new().into(),
+        })
+    }
+
+    fn answer(&self, answer: Result<Response, NetError>) {
+        *self.0.lock().expect("lock") = answer;
+    }
+}
+
+impl Transport for Always {
+    fn send(&self, _: Hop) -> SendFuture<'_> {
+        let answer = self.0.lock().expect("lock").clone();
+        Box::pin(async move { answer })
     }
 }
 
@@ -140,6 +165,44 @@ async fn runs_inside_the_plugin_runner() {
         1 + 2 + 11 + 1,
         "find 与详情、整季与 10 集"
     );
+}
+
+/// DIFF-108：错误种类和秒数能传出组件；没有配置令牌仍是“没有结果”。
+#[tokio::test(flavor = "multi_thread")]
+async fn failures_keep_their_kind() {
+    let transport = Arc::new(Always(Mutex::new(Always::status(503))));
+    let runner = load(config(transport.clone())).await;
+    let season = || Operation::Extras {
+        kind: "season".to_string(),
+        args_json: r#"{"series_id": 1399, "season_num": 2}"#.to_string(),
+    };
+    for (answer, expected) in [
+        (
+            Always::status(401),
+            "上游鉴权失败（凭据缺失或无效）（unauthorized）",
+        ),
+        (
+            Always::status(429),
+            "上游限流，建议 7 秒后重试（rate-limited）",
+        ),
+        (Always::status(503), "TMDB 返回状态码 503（upstream）"),
+        (
+            Err(NetError::Timeout),
+            "无法连接 TMDB，或响应超时（upstream）",
+        ),
+    ] {
+        transport.answer(answer);
+        let error = runner.call(&context("tmdb"), season()).await;
+        assert_eq!(error.expect_err("失败").to_string(), expected);
+    }
+    transport.answer(Always::status(404));
+    let missing = runner.call(&context("tmdb"), season()).await;
+    assert!(missing.expect("没有这一季").is_null());
+
+    transport.answer(Always::status(401));
+    runner.set_config([].into());
+    let skipped = runner.call(&context("tmdb"), season()).await;
+    assert!(skipped.expect("没有令牌").is_null());
 }
 
 /// DIFF-059：缓存按 UTC 秒计时，正好 168 小时仍有效，超过才重新请求。

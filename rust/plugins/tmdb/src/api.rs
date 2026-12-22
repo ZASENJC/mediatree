@@ -1,8 +1,10 @@
 //! TMDB 传输层：鉴权、URL、缓存与失败处理。
 
+use plugin_support::error::{Error, Failures};
 use plugin_support::json::{parse, Json};
 use plugin_support::types::{cache_read, Host, HttpRequest, Level};
 
+const SITE: &str = "TMDB";
 const TMDB_BASE: &str = "https://api.themoviedb.org/3";
 const IMAGE_BASE: &str = "https://image.tmdb.org/t/p";
 const TIMEOUT_MS: u32 = 10_000;
@@ -15,13 +17,21 @@ enum Credential {
 }
 
 pub enum Failure {
-    Status(u16),
-    Other(String),
+    /// 404：条目不存在，不算出错。
+    Missing,
+    /// 令牌已被拒绝或已被限流，这次没有发请求。
+    Skipped,
+    /// `detail` 只写日志。
+    Upstream { error: Error, detail: String },
 }
 
+/// 响应的内容不符合预期。
 impl From<String> for Failure {
-    fn from(message: String) -> Self {
-        Failure::Other(message)
+    fn from(detail: String) -> Self {
+        Failure::Upstream {
+            error: Error::malformed(SITE),
+            detail,
+        }
     }
 }
 
@@ -29,6 +39,7 @@ pub struct Api<'h, H: Host> {
     pub host: &'h mut H,
     credential: Option<Credential>,
     bypass: bool,
+    pub failures: Failures,
 }
 
 impl<'h, H: Host> Api<'h, H> {
@@ -41,6 +52,7 @@ impl<'h, H: Host> Api<'h, H> {
             host,
             credential,
             bypass,
+            failures: Failures::default(),
         }
     }
 
@@ -58,6 +70,9 @@ impl<'h, H: Host> Api<'h, H> {
 
     /// 一次 GET，非 2xx 与坏 JSON 都算失败，不重试。
     pub fn get(&mut self, path: &str, params: &[(&str, &str)]) -> Result<Json, Failure> {
+        if self.failures.stopped() {
+            return Err(Failure::Skipped);
+        }
         let mut params = params.to_vec();
         let mut headers = vec![("Accept".to_string(), "application/json".to_string())];
         match &self.credential {
@@ -65,7 +80,7 @@ impl<'h, H: Host> Api<'h, H> {
                 headers.push(("Authorization".to_string(), format!("Bearer {token}")));
             }
             Some(Credential::ApiKey(key)) => params.push(("api_key", key)),
-            None => return Err(Failure::Other("missing credentials".to_string())),
+            None => return Err(Failure::Missing),
         }
         let response = self
             .host
@@ -74,15 +89,27 @@ impl<'h, H: Host> Api<'h, H> {
                 headers,
                 timeout_ms: TIMEOUT_MS,
             })
-            .map_err(|message| Failure::Other(self.redact(message)))?;
-        if !(200..300).contains(&response.status) {
-            return Err(Failure::Status(response.status));
+            .map_err(|message| Failure::Upstream {
+                error: Error::unreachable(SITE),
+                detail: self.redact(message),
+            })?;
+        match response.status {
+            200..=299 => {}
+            404 => return Err(Failure::Missing),
+            status => {
+                let error = match status {
+                    401 | 403 => Error::Unauthorized,
+                    _ => Error::from_status(SITE, status, &response.headers),
+                };
+                let detail = format!("status={status}");
+                return Err(Failure::Upstream { error, detail });
+            }
         }
-        let text = std::str::from_utf8(&response.body)
-            .map_err(|_| Failure::Other("response is not UTF-8".to_string()))?;
+        let text =
+            std::str::from_utf8(&response.body).map_err(|_| "response is not UTF-8".to_string())?;
         match parse(text)? {
             data @ Json::Object(_) => Ok(data),
-            _ => Err(Failure::Other("unexpected response".to_string())),
+            _ => Err("unexpected response".to_string().into()),
         }
     }
 
@@ -94,7 +121,7 @@ impl<'h, H: Host> Api<'h, H> {
         }
     }
 
-    /// 缓存 → 请求 → 投影 → 写缓存。失败返回 `None` 且不写缓存。
+    /// 缓存 → 请求 → 投影 → 写缓存。失败也返回 `None`，另记入 `failures`，不写缓存。
     pub fn fetch(
         &mut self,
         key: &str,
@@ -108,29 +135,25 @@ impl<'h, H: Host> Api<'h, H> {
         if let Some(cached) = self.cached(key) {
             return Some(cached);
         }
-        let result = self
-            .get(path, params)
-            .and_then(|data| project(data).map_err(Failure::Other));
+        let result = self.get(path, params).and_then(|data| Ok(project(data)?));
         match result {
             Ok(value) => {
                 self.store(key, &value);
                 Some(value)
             }
             Err(failure) => {
-                self.log_failure(path, &failure);
+                self.fail(path, failure);
                 None
             }
         }
     }
 
-    /// 404 表示条目不存在，不算异常。
-    pub fn log_failure(&mut self, path: &str, failure: &Failure) {
-        let message = match failure {
-            Failure::Status(404) => return,
-            Failure::Status(status) => format!("TMDB error for {path}: status={status}"),
-            Failure::Other(message) => format!("TMDB error for {path}: {message}"),
-        };
-        self.host.log(Level::Warn, &message);
+    pub fn fail(&mut self, path: &str, failure: Failure) {
+        if let Failure::Upstream { error, detail } = failure {
+            let message = format!("TMDB error for {path}: {detail}");
+            self.host.log(Level::Warn, &message);
+            self.failures.record(error);
+        }
     }
 }
 

@@ -3,7 +3,7 @@
 #![allow(dead_code)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{symlink, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -48,6 +48,53 @@ pub async fn world(module: &str) -> TestWorld {
         db_path: Some(database),
         data_dir: Some(data),
         media_root: Some(media_root),
+        ..ModulePaths::default()
+    })
+}
+
+/// 库已停用、媒体目录用到符号链接的三种情形：媒体目录本身是链接，数据库里写的是链接或
+/// 实际位置；媒体目录里的各个库是链接。
+pub async fn linked_worlds(module: &str) -> [TestWorld; 3] {
+    let real = workspace().join("fixtures/media").canonicalize().unwrap();
+    let link = |world: &TestWorld| {
+        let link = world.dir().join("media");
+        symlink(&real, &link).unwrap();
+        link
+    };
+    let by_link = world(module).await;
+    let media = link(&by_link);
+    let by_link = move_library(by_link, &media, &media);
+    let by_target = world(module).await;
+    let media = link(&by_target);
+    let by_target = move_library(by_target, &media, &real);
+    let inner = world(module).await;
+    let media = inner.dir().join("media");
+    fs::create_dir(&media).unwrap();
+    for library in fs::read_dir(&real).unwrap() {
+        let library = library.unwrap();
+        symlink(library.path(), media.join(library.file_name())).unwrap();
+    }
+    [by_link, by_target, move_library(inner, &media, &media)]
+}
+
+fn move_library(world: TestWorld, media_root: &Path, stored: &Path) -> TestWorld {
+    let context = world.context(1);
+    let (db, _) = mt_store::open_and_migrate(context.db_path.as_ref().unwrap()).unwrap();
+    let stored = stored.to_str().unwrap();
+    db.execute(
+        "UPDATE movies SET path = ?1 || substr(path, length(media_root) + 1), media_root = ?1",
+        [stored],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE library_settings SET media_root = ?1, enabled = 0",
+        [stored],
+    )
+    .unwrap();
+    world.with_paths(ModulePaths {
+        db_path: context.db_path,
+        data_dir: context.data_dir,
+        media_root: Some(media_root.to_owned()),
         ..ModulePaths::default()
     })
 }

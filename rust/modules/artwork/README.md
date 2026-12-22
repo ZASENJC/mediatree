@@ -1,9 +1,49 @@
 # artwork
 
-由任务卡 **E11** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
-`Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
+封面、剧照、缩略图和背景图：9 条路由（见 `module.json`），以及给 metadata 用的 `artwork.fetch@1`、`artwork.serve@1`
+（请求与错误码见 `modules/metadata/README.md`）。
 
-covers, cached covers, episode stills, thumbnails, folder artwork.
+## 文件与缓存键
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
+目录和键与 Python 相同，升级和退回都能直接用对方的文件，所以算法（`keys.rs`）不能改。
+
+| 目录 | 内容 | 键（md5 前 16 位） |
+|---|---|---|
+| `covers/` | 下载的封面、上传的图片 | 网址；上传内容 |
+| `covers/` | 选作背景的本地图片（Python 没有） | `backdrop:` + 内容 |
+| `stills/` | 下载的剧照 | 网址 |
+| `stills/` | 视频截图：封面第 1 秒、剧集第 30 秒 | `cover:<path>`；`<path>:<mtime_ns>:<size>` |
+| `stills/continue/` | 续播截图 | `continue:<真实路径>:<mtime_ns>:<size>` |
+
+全部经同目录临时文件改名写入，ffmpeg 也只输出到管道，被杀时不会留下残缺的图片。
+
+## 图片处理
+
+- 结果对齐 Pillow 的 `convert("RGB")`、`LANCZOS`、`save("JPEG")`：去掉透明度，动图取第一帧，不处理 EXIF 方向。
+  有意不同的有三类：CMYK 原图存成 RGB（Python 存成 CMYK，有些设备显示不对），黑白二值图和 16 位灰度图
+  （Python 的结果分别是断线和全白）。
+- 缩放（`resize.rs`）逐字节与 Pillow 相同，压缩用 `jpeg-encoder`。`image` 自带的缩放舍入不同，自带的编码器
+  量化前会截断小数，画面更差，文件也大 15%。
+- 一张图片最多 5000 万像素，先读文件头检查。处理中的图片合计也不超过这个数，且最多 4 张。实测内存峰值约
+  430 MB，最坏的是不抽样的渐进式 JPEG 和 16 位彩色 PNG。解码要双份内存的 TIFF 上限更低。
+- `image` 读不了的 AVIF 和索引色 TIFF 交给 ffmpeg 转换。必须指定解封装器，不能让它按内容猜。
+- 改动这部分后跑对照测试，命令在 `tests/pillow.rs` 开头。
+
+## 下载
+
+- 只经 `mt-net` 的图片白名单。同一地址同时只下载一次，文件已存在就不联网。
+- `metadata.applied` 逐个处理，写回数据库后才提交，积压和重启都由事件日志续上。下载失败不重试，等下次刮削。
+- 先确认有目标影片再下载，下载成功才改数据库。
+- 登记过的封面或剧照文件丢失（例如只恢复了数据库），且键正是由来源网址算出来的，打开页面时重新下载并存回。
+  失败过的网址一分钟内不再请求；连不上的网站也一样。
+
+## 清理
+
+`scan.completed` 之后每天最多一次，删除没有影片引用、放置超过 7 天的缓存图片。以下情况不删：
+
+- 这次扫描因保护规则跳过了清理；
+- 任何一个视频读不到（只保留截图，封面照常清理）；
+- 数据库引用的封面有一半以上不在目录里，说明两者不是一套（刚补回来的封面不算数）；
+- 恢复备份之后，还有启用的媒体库没有重新扫描。
+
+状态存在 `covers/.cleanup.json`。引用已有文件前要调用 `Files::claim` 刷新修改时间，否则可能正好被清理。

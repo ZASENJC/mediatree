@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use mt_store::queries::scan::{known_files, KnownFile};
 use sdk::{CommandName, Database, Lease, TaskHandle};
 use serde_json::json;
-use storage_api::args::{CleanupMissing, UpsertItem, UpsertMovies};
+use storage_api::args::{CleanupMissing, MoveMovies, MovieMove, UpsertItem, UpsertMovies};
 
 use crate::cleanup::CleanupReport;
 use crate::jobs::ScanError;
@@ -38,6 +38,16 @@ impl LibraryStore for LeasedLibrary {
             .database
             .read(move |store| known_files(store.connection(), &media_root));
         Ok(files.await?)
+    }
+
+    async fn move_movies(&self, media_root: &str, moves: Vec<MovieMove>) -> Result<(), ScanError> {
+        let args = MoveMovies {
+            media_root: media_root.to_owned(),
+            moves,
+        };
+        let name = CommandName::ScanMoveMovies.as_str();
+        self.lease.command(name, args).await?;
+        Ok(())
     }
 
     async fn upsert_movies(&self, items: Vec<UpsertItem>) -> Result<(), ScanError> {

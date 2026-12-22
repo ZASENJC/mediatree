@@ -5,13 +5,16 @@
 mod artwork;
 mod episodes;
 mod fields;
+mod fill;
 mod gate;
 mod library;
 mod module;
+mod outage;
 mod plugin;
 mod resolve;
 mod scrapers;
 mod settled;
+mod targets;
 mod write;
 
 pub use module::Metadata;

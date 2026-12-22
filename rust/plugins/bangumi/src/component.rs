@@ -12,7 +12,7 @@ use crate::api::Staff;
 use crate::convert::ApplyFields;
 use crate::plugin::{
     BangumiScraper, Candidate, Episode, Host, HttpRequest, HttpResponse, ResolveInput, ResolveMode,
-    ScrapeContext, ScrapeError,
+    ScrapeContext,
 };
 
 use crate::bindings::exports::mediatree::scraper::scraper::{
@@ -20,6 +20,7 @@ use crate::bindings::exports::mediatree::scraper::scraper::{
 };
 use crate::bindings::mediatree::scraper::host as wit_host;
 use crate::bindings::mediatree::scraper::types as wit;
+use plugin_support::error::Error;
 
 /// Forwards every host capability to the imported functions.
 ///
@@ -66,13 +67,12 @@ impl Host for WasmHost {
     }
 }
 
-fn to_wit_error(error: ScrapeError) -> wit::ScrapeError {
+fn to_wit_error(error: Error) -> wit::ScrapeError {
     match error {
-        ScrapeError::NotFound => wit::ScrapeError::NotFound,
-        ScrapeError::RateLimited(seconds) => wit::ScrapeError::RateLimited(seconds),
-        ScrapeError::Unauthorized => wit::ScrapeError::Unauthorized,
-        ScrapeError::Upstream(message) => wit::ScrapeError::Upstream(message),
-        ScrapeError::InvalidInput(message) => wit::ScrapeError::InvalidInput(message),
+        Error::RateLimited(seconds) => wit::ScrapeError::RateLimited(seconds),
+        Error::Unauthorized => wit::ScrapeError::Unauthorized,
+        Error::Blocked(message) | Error::Upstream(message) => wit::ScrapeError::Upstream(message),
+        Error::InvalidInput(message) => wit::ScrapeError::InvalidInput(message),
     }
 }
 

@@ -5,8 +5,9 @@ mod support;
 use plugin_javdatabase::fields::apply_fields;
 use plugin_javdatabase::page::card_for_code;
 use plugin_javdatabase::plugin::Javdatabase;
+use plugin_support::error::Error;
 use plugin_support::json::Json;
-use plugin_support::types::{InvalidInput, Scraper};
+use plugin_support::types::Scraper;
 use serde_json::{json, Value};
 use support::{context, golden, sha256, FakeHost};
 
@@ -75,10 +76,12 @@ fn urls(host: &FakeHost) -> Vec<String> {
 }
 
 fn javdb_url(host: &mut FakeHost, code: &str) -> Option<String> {
-    Javdatabase::detail(host, &context(), code, None)?.javdb_url
+    let fields = Javdatabase::detail(host, &context(), code, None).expect("上游正常");
+    fields?.javdb_url
 }
 
-/// 番号不变的两种情况与金标相同。
+/// 番号不变的两种情况与金标相同。DIFF-108：Python 遇到 500 就放弃并返回空，
+/// 这里继续试剩下的 `ABP`，最后报告错误。
 #[test]
 fn golden_decisions() {
     let direct = format!(
@@ -94,13 +97,20 @@ fn golden_decisions() {
             "fuzzy-direct-200-wins" => site(&[("/movies/abp123/", 200, direct.clone())]),
             _ => continue,
         };
-        let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None);
+        let failed = case["label"] == "fuzzy-search-5xx-aborts";
+        let found = Javdatabase::detail(&mut host, &context(), "ABP-123", None);
         let requests = case["requests"].as_array().unwrap().iter();
-        let requests: Vec<String> = requests
+        let mut requests: Vec<String> = requests
             .map(|row| support::replay_key(row["url"].as_str().unwrap()))
             .collect();
+        if failed {
+            let last = format!("https://www.javdatabase.com{}", search_path("ABP"));
+            requests.push(support::replay_key(&last));
+            let expected = "Javdatabase 返回状态码 500".to_string();
+            assert_eq!(found, Err(Error::Upstream(expected)));
+        }
         assert_eq!(host.keys(), requests);
-        let title = fields.and_then(|fields| fields.title);
+        let title = found.unwrap_or_default().and_then(|fields| fields.title);
         assert_eq!(json!(title), case["result_title"]);
         for row in case["cache_rows"].as_array().unwrap() {
             let key = format!("javdb_cache:{}", row["code"].as_str().unwrap());
@@ -140,6 +150,22 @@ fn neighbouring_numbers_are_not_the_movie() {
     ];
     assert_eq!(urls(&host), expected, "系列页不直连");
     assert!(host.cache.is_empty());
+}
+
+/// DIFF-108：搜索出错后，别处找到的必须是同一番号，否则仍然报错。
+#[test]
+fn a_failed_search_is_only_replaced_by_the_same_code() {
+    for (code, accepted) in [("ABP-123", true), ("ABP-124", false)] {
+        let mut host = site(&[
+            ("ABP-123", 502, String::new()),
+            ("ABP123", 200, search_page(&[("/movies/x/", "ABP-123")])),
+            ("/movies/x/", 200, movie_page(code)),
+        ]);
+        let found = Javdatabase::detail(&mut host, &context(), "ABP-123", None);
+        let failed = Err(Error::Upstream("Javdatabase 返回状态码 502".to_string()));
+        assert_eq!(found.is_ok(), accepted, "{code}");
+        assert_eq!(found == failed, !accepted, "{code}");
+    }
 }
 
 /// DIFF-071：绝对链接与相对链接等价，只有 `/movies/…` 算影片。
@@ -241,6 +267,8 @@ fn the_longest_lookup_fits_the_call_timeout() {
     let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("清单");
     let waiting: u32 = host.requests.iter().map(|request| request.timeout_ms).sum();
     let interval = manifest["net"]["min_interval_ms"].as_u64().expect("间隔");
+    let recorded = support::golden("bangumi_javdb/rate_limit.json");
+    assert_eq!(recorded["value"], interval as f64 / 1000.0);
     let limit = manifest["resources"]["call_timeout_ms"]
         .as_u64()
         .expect("时限");
@@ -280,22 +308,6 @@ fn cached_rows_are_checked_too() {
 }
 
 #[test]
-fn failures_are_logged_and_clear_the_cache() {
-    let mut host = site(&[("ABP-123", 503, String::new())]);
-    let key = "javdb_search:code:ABP-123";
-    host.cache.insert(key.into(), "{}".into());
-    assert_eq!(
-        Javdatabase::detail(&mut host, &context(), "ABP-123", None),
-        None
-    );
-    assert!(!host.cache.contains_key(key));
-    assert_eq!(host.logs.len(), 1);
-    assert!(host.logs[0].1.contains("status=503"));
-    assert_eq!(Javdatabase::detail(&mut host, &context(), "  ", None), None);
-    assert_eq!(host.requests.len(), 1);
-}
-
-#[test]
 fn base_url_is_configurable() {
     let mut host = FakeHost::new();
     host.config
@@ -306,7 +318,8 @@ fn base_url_is_configurable() {
     host.synthetic.insert(search, (200, page));
     let movie = mirror("/movies/abp-123/");
     host.synthetic.insert(movie, (200, movie_page("ABP-123")));
-    let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None).expect("命中");
+    let fields = Javdatabase::detail(&mut host, &context(), "ABP-123", None).expect("上游正常");
+    let fields = fields.expect("命中");
     let url = "https://mirror.example/movies/abp-123/";
     assert_eq!(fields.javdb_url.as_deref(), Some(url));
 }
@@ -337,5 +350,8 @@ fn sparse_rows() {
 fn extras_are_not_supported() {
     let mut host = FakeHost::new();
     let result = Javdatabase::extras(&mut host, &context(), "images", "{}");
-    assert_eq!(result, Err(InvalidInput("不支持的能力：images".into())));
+    assert_eq!(
+        result,
+        Err(Error::InvalidInput("不支持的能力：images".into()))
+    );
 }

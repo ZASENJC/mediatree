@@ -49,6 +49,10 @@ pub fn resolve<H: Host>(
                 exact: true,
             });
         }
+        // 指定的编号没查成，不能用搜索结果代替；404 不算失败。
+        if api.failures.any() {
+            return None;
+        }
     } else {
         clean_title = input.clean_title.clone();
     }
@@ -91,7 +95,7 @@ fn by_id<H: Host>(
             let found = detail.get("media_type").and_then(Json::as_str);
             kind.is_none_or(|kind| found == Some(kind.as_str()))
         });
-        if detail.is_some() {
+        if detail.is_some() || api.failures.any() {
             return detail;
         }
     }
@@ -103,7 +107,7 @@ fn by_id<H: Host>(
         .map(|token| token.id)
         .or_else(|| stored_id(movie, kind))?;
     let detail = titled(api, kind, &id.to_string());
-    if detail.is_none() {
+    if detail.is_none() && !api.failures.any() {
         api.host
             .log(Level::Warn, "TMDB ID 精确匹配失败，fallback 到标题搜索");
     }
@@ -122,6 +126,7 @@ fn stored_id(movie: &Json, kind: Kind) -> Option<i64> {
 }
 
 /// 没有写明类型的 ID：本地线索差 4 分以上只查一种，否则两种都查，都存在时要求差 2 分。
+/// 两种都查时，任何一种没查成就无法判断，返回 `None`。
 fn auto_by_id<H: Host>(
     api: &mut Api<'_, H>,
     token: TmdbIdToken,
@@ -138,7 +143,13 @@ fn auto_by_id<H: Host>(
         return titled(api, kind, &id);
     }
     let movie_detail = titled(api, Kind::Movie, &id);
+    if api.failures.any() {
+        return None;
+    }
     let tv_detail = titled(api, Kind::Tv, &id);
+    if api.failures.any() {
+        return None;
+    }
     match (movie_detail, tv_detail) {
         (Some(movie), Some(tv)) => match scores.leader(2) {
             Some(Kind::Tv) => Some(tv),

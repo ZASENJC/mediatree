@@ -17,7 +17,8 @@
   用默认转义（`py_json_dumps_ascii`）。整数与浮点不能互换。
 - **授权按列。** `playback`、`subtitles`、`artwork` 的查询经过 `get_movie_detail`，清单需要
   `movies`、`tags`、`user_data`、`javdb_cache`。`busy_timeout` 和 `query_only` 必须在装授权回调之前设置。
-- **目录按字面匹配**，用 `sql::folder_descendant_like` 转义；默认排除特殊集。
+- **目录按字面匹配，区分大小写**，用 `sql::IN_FOLDER` 和 `sql::below` 的范围比较，不用 `LIKE`（DIFF-101）。默认排除特殊集。
+- **`LIMIT` 要配确定的次序。** Python 靠全表扫描得到的 `id` 次序，在这里走索引后就不成立，要写明 `ORDER BY … id`。
 
 ## 照原样保留的 Python 行为
 
