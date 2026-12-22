@@ -39,6 +39,8 @@ pub struct State {
     pub settings: Arc<Settings>,
     pub bypass_cache: bool,
     pub deadline: Instant,
+    /// How the latest request failed, if it did.
+    pub failure: Option<NetError>,
 }
 
 impl WasiView for State {
@@ -79,7 +81,9 @@ impl host::Host for State {
             body: req.body.map(Into::into),
             timeout: (req.timeout_ms > 0).then(|| Duration::from_millis(u64::from(req.timeout_ms))),
         };
-        match self.settings.client.fetch(request, self.deadline).await {
+        let response = self.settings.client.fetch(request, self.deadline).await;
+        self.failure = response.as_ref().err().cloned();
+        match response {
             Ok(response) => Ok(host::HttpResponse {
                 status: response.status,
                 headers: response.headers,

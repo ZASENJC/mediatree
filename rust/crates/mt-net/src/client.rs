@@ -97,15 +97,17 @@ impl Client {
             timeout: request
                 .timeout
                 .map_or(self.policy.timeout, |it| it.min(self.policy.timeout)),
+            deadline,
             max_body: self.policy.max_body,
         };
         hop.headers
             .retain(|(name, _)| !contains(&CONNECTION_HEADERS, name));
+        let hosts = &self.policy.hosts;
+        if !hosts.allows(&hop.url) {
+            return Err(NetError::HostNotAllowed(host_of(&hop.url)));
+        }
         let mut redirects = 0;
         loop {
-            if !self.policy.hosts.allows(&hop.url) {
-                return Err(NetError::HostNotAllowed(host_of(&hop.url)));
-            }
             self.wait_for_turn(deadline).await?;
             let response = self.transport.send(hop.clone()).await?;
             if response.body.len() as u64 > hop.max_body {
@@ -124,6 +126,13 @@ impl Client {
                 .ok()
                 .filter(is_http)
                 .ok_or(NetError::InvalidUrl)?;
+            if !hosts.allows(&next) {
+                return Err(NetError::RedirectNotAllowed {
+                    from: hop.url.origin().ascii_serialization(),
+                    to: next.origin().ascii_serialization(),
+                    configured: hosts.configured(&hop.url),
+                });
+            }
             redirect(&mut hop, next, response.status);
         }
     }

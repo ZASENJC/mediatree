@@ -61,6 +61,6 @@
 | `net.timeout_ms` / `net.min_interval_ms` / `net.max_redirects` | 30 秒 / 0 / 5 | 60 秒 / 60 秒 / 20 |
 | `cache.max_ttl_secs` | 7 天 | 30 天 |
 
-调用时限从拿到并发名额开始计算，包含等待请求间隔的时间。设了较长间隔的插件应把 `max_concurrency` 设为 1，否则并行的调用会耗掉彼此的时限。
+调用时限从拿到并发名额开始计算，包含等待请求间隔的时间。超时的提示会带上最近一次失败请求的原因。设了较长间隔的插件应把 `max_concurrency` 设为 1，否则并行的调用会耗掉彼此的时限。
 
 缓存在 `$MT_DATA_DIR/plugins/cache/<插件名>/`，每个插件最多 2 万条、256 MiB，随时可以删除。

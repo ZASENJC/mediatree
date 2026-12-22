@@ -330,5 +330,6 @@ fn new_state(
         settings,
         bypass_cache,
         deadline: Instant::now() + Duration::from_millis(manifest.resources.call_timeout_ms),
+        failure: None,
     }
 }

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
+use tokio::time::Instant;
 use url::Url;
 
 use crate::{NetError, Replay, Source};
@@ -17,7 +18,9 @@ pub struct Hop {
     pub headers: Vec<(String, String)>,
     pub body: Option<Bytes>,
     pub source: Source,
+    /// Longest silence tolerated.
     pub timeout: Duration,
+    pub deadline: Instant,
     /// The transport must stop reading once the body passes this many bytes.
     pub max_body: u64,
 }
