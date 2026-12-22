@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -55,6 +56,30 @@ pub fn run(program: &str, args: &[&str]) {
     let spec = Spec::new(program, args.iter().copied()).with_timeout(None);
     let output = mt_proc::run(spec).unwrap();
     assert!(output.success(), "{program}: {}", output.stderr.as_str());
+}
+
+/// 让独立进程把 `program` 换成一段脚本，其余程序不变。脚本里的 `$REAL_PATH` 能找到真的程序；
+/// 每次运行把进程号记进 [`started`] 读取的文件。
+pub fn with_fake(world: TestWorld, program: &str, script: &str) -> TestWorld {
+    let tools = world.dir().join("tools");
+    fs::create_dir(&tools).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let log = world.dir().join("started");
+    let script = format!(
+        "#!/bin/sh\nREAL_PATH='{real}'\necho $$ >> '{}'\n{script}\n",
+        log.display()
+    );
+    fs::write(tools.join(program), script).unwrap();
+    let executable = fs::Permissions::from_mode(0o755);
+    fs::set_permissions(tools.join(program), executable).unwrap();
+    let path = format!("{}:{real}", tools.display());
+    world.with_env("PATH", path)
+}
+
+/// [`with_fake`] 的脚本运行过的进程号。
+pub fn started(world: &TestWorld) -> Vec<u32> {
+    let log = fs::read_to_string(world.dir().join("started")).unwrap_or_default();
+    log.lines().map(|pid| pid.parse().unwrap()).collect()
 }
 
 pub fn golden(name: &str) -> Value {

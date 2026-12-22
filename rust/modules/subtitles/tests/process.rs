@@ -4,14 +4,17 @@
 mod support;
 
 use std::fs;
+use std::path::Path;
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::{header, Request};
 use axum::routing::get;
 use axum::Router;
-use sdk::testkit::ModuleProcess;
+use futures_util::future::join_all;
+use sdk::testkit::{eventually, ModuleProcess, TestWorld};
 use serde_json::json;
-use support::world;
+use support::{started, with_fake, world};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_mod-subtitles");
 
@@ -36,9 +39,7 @@ async fn check(process: &ModuleProcess, fonts: usize) {
     assert_eq!(uploaded.count(), fonts);
 }
 
-#[tokio::test]
-async fn works_again_after_kill_9_and_keeps_uploaded_fonts() {
-    let world = world("subtitles").await;
+fn provide_probe(world: &TestWorld) {
     let probe = || async {
         let stream = |index: u32, kind: &str| json!({ "index": index, "codec_type": kind, "codec_name": "subrip" });
         let streams = [
@@ -50,7 +51,12 @@ async fn works_again_after_kill_9_and_keeps_uploaded_fonts() {
     };
     let router = Router::new().route("/internal/media-probe/movies/{id}", get(probe));
     world.host().provide("media.probe@1", router);
+}
 
+#[tokio::test]
+async fn works_again_after_kill_9_and_keeps_uploaded_fonts() {
+    let world = world("subtitles").await;
+    provide_probe(&world);
     let mut first = world.spawn(PROGRAM, 1);
     first.wait_ready().await;
     check(&first, 0).await;
@@ -76,4 +82,35 @@ async fn works_again_after_kill_9_and_keeps_uploaded_fonts() {
     assert_eq!(tracks.as_array().unwrap().len(), 1);
     assert_eq!(second.get("/api/subtitle/21/1000").await.status, 200);
     assert!(second.terminate().await.success());
+}
+
+/// DIFF-010：ffmpeg 卡住时最多占用两个进程，其他请求照常，客户端断开后进程随即结束。
+#[tokio::test]
+async fn stuck_conversions_are_limited_and_stop_with_the_client() {
+    let world = with_fake(world("subtitles").await, "ffmpeg", "exec sleep 60");
+    provide_probe(&world);
+    let mut process = world.spawn(PROGRAM, 1);
+    process.wait_ready().await;
+    {
+        let paths = [4, 5, 20, 21].map(|id| format!("/api/subtitle/{id}/2"));
+        let stuck = join_all(paths.iter().map(|path| process.get(path)));
+        let others = async {
+            eventually("two conversions run", || started(&world).len() == 2).await;
+            let answered =
+                tokio::time::timeout(Duration::from_secs(1), process.get("/api/subtitle/5/1000"));
+            assert_eq!(answered.await.unwrap().status, 200);
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert_eq!(started(&world).len(), 2);
+        };
+        tokio::select! {
+            _ = stuck => panic!("a stuck conversion finished"),
+            () = others => {}
+        }
+    }
+    let left = Instant::now();
+    let running = |pid: &u32| Path::new(&format!("/proc/{pid}")).exists();
+    while started(&world).iter().any(running) {
+        assert!(left.elapsed() < Duration::from_secs(2), "ffmpeg survives");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }

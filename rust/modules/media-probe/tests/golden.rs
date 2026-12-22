@@ -2,14 +2,16 @@
 
 mod support;
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::time::Duration;
 
+use axum::body::{to_bytes, Body};
+use axum::http::Request;
 use futures_util::future::join_all;
+use futures_util::stream::{FuturesUnordered, StreamExt as _};
 use media_probe::MediaProbe;
-use sdk::testkit::{TestApp, TestWorld};
-use serde_json::json;
-use support::{corpus, golden, world};
+use sdk::testkit::{eventually, TestApp, TestWorld};
+use serde_json::{json, Value};
+use support::{corpus, golden, started, with_fake, world};
 
 const MODULE: &str = "media-probe";
 
@@ -59,21 +61,8 @@ async fn matches_the_golden_for_every_fixture_video() {
 
 #[tokio::test]
 async fn as_a_process_it_probes_once_and_recovers_from_kill_9() {
-    let world = world(MODULE).await;
-    let tools = world.dir().join("tools");
-    let calls = world.dir().join("calls");
-    fs::create_dir(&tools).unwrap();
-    let wrapper = tools.join("ffprobe");
-    let real = std::env::var("PATH").unwrap();
-    let script = format!(
-        "#!/bin/sh\necho x >> '{}'\nPATH='{real}' exec ffprobe \"$@\"\n",
-        calls.display()
-    );
-    fs::write(&wrapper, script).unwrap();
-    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
-    let path = format!("{}:{real}", tools.display());
-    let world = world.with_env("PATH", path);
-
+    let real = "PATH=\"$REAL_PATH\" exec ffprobe \"$@\"";
+    let world = with_fake(world(MODULE).await, "ffprobe", real);
     let program = env!("CARGO_BIN_EXE_mod-media-probe");
     let mut process = world.spawn(program, 1);
     process.wait_ready().await;
@@ -81,7 +70,7 @@ async fn as_a_process_it_probes_once_and_recovers_from_kill_9() {
     for reply in &replies {
         assert_eq!(reply.json()["duration"], json!(2.005));
     }
-    assert_eq!(fs::read_to_string(&calls).unwrap().lines().count(), 1);
+    assert_eq!(started(&world).len(), 1);
 
     process.kill();
     let mut process = world.spawn(program, 2);
@@ -91,4 +80,40 @@ async fn as_a_process_it_probes_once_and_recovers_from_kill_9() {
         replies[0].json()
     );
     assert!(process.terminate().await.success(), "{}", process.logs());
+}
+
+/// DIFF-010：ffprobe 卡住时最多占用四个进程，其他请求照常，超时后按读不出信息答复。
+#[tokio::test]
+async fn stuck_probes_are_limited_and_time_out() {
+    let world = with_fake(world(MODULE).await, "ffprobe", "exec sleep 60");
+    let mut process = world.spawn(env!("CARGO_BIN_EXE_mod-media-probe"), 1);
+    process.wait_ready().await;
+    // 测试客户端默认只等 5 秒，ffprobe 的期限是 10 秒。
+    let client = process
+        .client()
+        .clone()
+        .with_timeout(Duration::from_secs(20));
+    let probe = |id: u32| {
+        let request = Request::get(format!("/api/media-info/{id}")).header("x-mt-auth", "app");
+        client.send(request.body(Body::empty()).unwrap())
+    };
+    let mut stuck: FuturesUnordered<_> = (1..=6).map(probe).collect();
+    let others = async {
+        eventually("four probes run", || started(&world).len() == 4).await;
+        let answered = tokio::time::timeout(
+            Duration::from_secs(1),
+            process.get("/api/media-info/999999"),
+        );
+        assert_eq!(answered.await.unwrap().status, 404);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(started(&world).len(), 4);
+    };
+    let (first, ()) = tokio::join!(stuck.next(), others);
+    let first = first.unwrap().unwrap();
+    assert_eq!(first.status(), 200);
+    let body = to_bytes(first.into_body(), usize::MAX).await.unwrap();
+    let info: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(info["duration"], json!(0.0));
+    // 空出的位置轮到排队的请求。
+    eventually("a waiting probe runs", || started(&world).len() > 4).await;
 }

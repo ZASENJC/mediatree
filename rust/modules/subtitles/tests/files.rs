@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::http::{header, Request};
+use axum::http::{header, Method, Request};
 use bytes::Bytes;
 use sdk::testkit::{eventually, Reply, TestApp, TestWorld};
 use serde_json::{json, Value};
@@ -116,6 +116,7 @@ fn stored(world: &TestWorld) -> Vec<String> {
     names
 }
 
+/// DIFF-016。
 #[tokio::test]
 async fn fonts_keep_their_name_and_replace_older_uploads() {
     let world = world(MODULE).await;
@@ -136,26 +137,48 @@ async fn fonts_keep_their_name_and_replace_older_uploads() {
         assert_eq!(font.body, CHINESE);
         assert_eq!(font.headers[header::CONTENT_TYPE], "font/ttf");
         assert_eq!(font.headers[header::CACHE_CONTROL], "public, max-age=86400");
-        let head = app.request(axum::http::Method::HEAD, uri, None).await;
+        let head = app.request(Method::HEAD, uri, None).await;
         assert!(head.body.is_empty());
         assert_eq!(head.headers[header::ETAG], font.headers[header::ETAG]);
         let length = CHINESE.len().to_string();
         assert_eq!(head.headers[header::CONTENT_LENGTH], length);
     }
-    let delete = |uri: String| app.request(axum::http::Method::DELETE, uri.leak(), None);
-    for name in ["x%2Fa.ttf", "x/a.ttf", "..", "system/a.ttf"] {
-        let reply = delete(format!("/api/subtitle-fonts/{name}")).await;
-        assert_eq!(reply.status, 404, "{name}");
-    }
-    assert_eq!(delete(uri.to_owned()).await.json(), json!({ "ok": true }));
-    assert_eq!(delete(uri.to_owned()).await.status, 404);
+    let delete = |uri| app.request(Method::DELETE, uri, None);
+    assert_eq!(delete(uri).await.json(), json!({ "ok": true }));
+    assert_eq!(delete(uri).await.status, 404);
     assert_eq!(app.get(uri).await.status, 404);
-    for name in ["system/NoSuchFont.ttc", "%FF.ttf", "..%2F..%2Fmediatree.db"] {
-        let reply = app.get(&format!("/api/subtitle-fonts/{name}")).await;
-        assert_eq!(reply.status, 404, "{name}");
-    }
 }
 
+/// DIFF-048：空名、未知的系统字体和不属于字体目录的名字都是 404，不是 500；
+/// DIFF-054：DELETE 也一样，并且不会删掉路径末段的同名字体。
+#[tokio::test]
+async fn names_that_are_not_fonts_are_not_found() {
+    let world = world(MODULE).await;
+    let app = mount(&world).await;
+    upload(&app, "a.ttf", TTF).await;
+    for name in [
+        "",
+        "system/",
+        "system/NoSuchFont.ttc",
+        "%FF.ttf",
+        "..",
+        "..%2F..%2Fmediatree.db",
+    ] {
+        let uri = format!("/api/subtitle-fonts/{name}");
+        for method in [Method::GET, Method::HEAD, Method::DELETE] {
+            let reply = app.request(method.clone(), &uri, None).await;
+            assert_eq!(reply.status, 404, "{method} {name:?}");
+        }
+    }
+    for name in ["x%2Fa.ttf", "x/a.ttf", "system/a.ttf", "..%2Ffonts%2Fa.ttf"] {
+        let uri = format!("/api/subtitle-fonts/{name}");
+        let reply = app.request(Method::DELETE, &uri, None).await;
+        assert_eq!(reply.json(), json!({ "detail": "Not Found" }), "{name}");
+    }
+    assert_eq!(stored(&world), ["a.ttf"]);
+}
+
+/// DIFF-016。
 #[tokio::test]
 async fn invalid_uploads_are_refused_and_leave_nothing() {
     let world = world(MODULE).await;

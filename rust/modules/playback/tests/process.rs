@@ -48,11 +48,11 @@ fn ffmpeg_reading(path: &str) -> usize {
         .count()
 }
 
-async fn assert_gone_within_two_seconds(path: &str) {
+async fn assert_gone_within(limit: Duration, path: &str) {
     let started = Instant::now();
     while ffmpeg_reading(path) > 0 {
         let waited = started.elapsed();
-        assert!(waited < Duration::from_secs(2), "ffmpeg is still running");
+        assert!(waited < limit, "ffmpeg is still running");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
@@ -101,8 +101,10 @@ async fn no_ffmpeg_survives_a_disconnect_or_kill_9() {
         let first = body.next().await.unwrap().unwrap();
         assert_eq!(&first[4..8], b"ftyp");
         assert_eq!(ffmpeg_reading(path), 1, "{mode}");
+        // DIFF-010：转码进行时其他请求照常。
+        assert_eq!(process.get("/api/stream/5").await.status, 200);
         drop(body);
-        assert_gone_within_two_seconds(path).await;
+        assert_gone_within(Duration::from_secs(2), path).await;
     }
 
     let mut body = open(&process, "/api/stream/6?transcode=full", None)
@@ -112,7 +114,8 @@ async fn no_ffmpeg_survives_a_disconnect_or_kill_9() {
     body.next().await.unwrap().unwrap();
     assert_eq!(ffmpeg_reading(path), 1);
     process.kill();
-    assert_gone_within_two_seconds(path).await;
+    // 没有进程再给 ffmpeg 发信号，它写管道出错后自行退出，收尾要用一两秒 CPU。
+    assert_gone_within(Duration::from_secs(10), path).await;
 
     let mut process = spawn(&world, 2).await;
     let reply = process.get("/api/stream/5").await;
