@@ -38,3 +38,4 @@ let cover = fetch_image(transport.as_ref(), url, &headers, IMAGE_TIMEOUT).await?
 - 设置了系统代理而上传的插件连接失败时，提示会说明它不使用代理（DIFF-103）。
 - 错误信息是可以直接给用户看的中文句子，只写主机名或来源（`https://主机:端口`），避免带出密钥；
   系统的原始错误只进日志。提示和日志都不写代理地址。
+- `Request` 与 `Hop` 的 `Debug` 输出只含主机和路径，请求头除少数无害的以外一律遮盖。

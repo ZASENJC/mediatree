@@ -11,7 +11,7 @@ use url::Url;
 use crate::{NetError, Replay, Source};
 
 /// One request on the wire. Redirects are the caller's business.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Hop {
     pub method: String,
     pub url: Url,

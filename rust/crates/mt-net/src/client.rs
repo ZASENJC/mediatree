@@ -21,9 +21,10 @@ const CONNECTION_HEADERS: [&str; 7] = [
 ];
 
 /// The only headers that follow a redirect to another origin.
-const PORTABLE_HEADERS: [&str; 4] = ["accept", "accept-language", "content-type", "user-agent"];
+pub(crate) const PORTABLE_HEADERS: [&str; 4] =
+    ["accept", "accept-language", "content-type", "user-agent"];
 
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Request {
     pub method: String,
     pub url: String,
@@ -184,7 +185,7 @@ fn same_origin(from: &Url, to: &Url) -> bool {
     from.origin() == to.origin() || upgrade()
 }
 
-fn contains(names: &[&str], name: &str) -> bool {
+pub(crate) fn contains(names: &[&str], name: &str) -> bool {
     names.iter().any(|it| it.eq_ignore_ascii_case(name))
 }
 

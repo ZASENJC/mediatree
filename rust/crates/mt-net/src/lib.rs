@@ -8,6 +8,7 @@ mod image;
 #[cfg(feature = "online")]
 mod online;
 mod policy;
+mod redact;
 mod replay;
 mod transport;
 

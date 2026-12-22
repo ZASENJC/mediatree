@@ -322,3 +322,39 @@ async fn images_come_only_from_the_artwork_hosts() {
         assert!(script.urls().len() <= 5);
     }
 }
+
+#[test]
+fn debug_output_carries_no_credentials() {
+    let url = "https://someone:secret@a.example/3/search?api_key=secret#secret";
+    let headers = vec![
+        ("Authorization".to_string(), "Bearer secret".to_string()),
+        ("X-Plugin-Key".to_string(), "secret".to_string()),
+        ("Accept".to_string(), "text/html".to_string()),
+    ];
+    let request = Request {
+        headers: headers.clone(),
+        body: Some("password=secret".into()),
+        ..Request::get(url)
+    };
+    let hop = Hop {
+        method: "GET".to_string(),
+        url: url.parse().unwrap(),
+        headers,
+        body: request.body.clone(),
+        source: Source::Builtin,
+        timeout: Duration::from_secs(1),
+        deadline: Instant::now(),
+        max_body: 1,
+    };
+    for text in [format!("{request:?}"), format!("{hop:?}")] {
+        assert!(!text.contains("secret"), "{text}");
+        assert!(text.contains(r#""a.example/3/search""#), "{text}");
+        assert!(
+            text.contains(r#"("Authorization", "<redacted>")"#),
+            "{text}"
+        );
+        assert!(text.contains(r#"("Accept", "text/html")"#), "{text}");
+    }
+    let unusable = Request::get("someone:secret@a.example/?api_key=secret");
+    assert!(!format!("{unusable:?}").contains("secret"));
+}
