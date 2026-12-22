@@ -216,6 +216,23 @@ pub fn py_json_dumps(value: &Value) -> String {
     out
 }
 
+/// Serialises exactly like `json.dumps(value)`, which escapes everything outside
+/// printable ASCII (`categories.movie_ids`, `scraper_plugins.supported_media_types`).
+#[must_use]
+pub fn py_json_dumps_ascii(value: &Value) -> String {
+    let mut out = String::new();
+    for character in py_json_dumps(value).chars() {
+        if character < '\u{7f}' {
+            out.push(character);
+        } else {
+            for unit in character.encode_utf16(&mut [0; 2]) {
+                let _ = write!(out, "\\u{unit:04x}");
+            }
+        }
+    }
+    out
+}
+
 /// Serialises like `json.dumps(value, ensure_ascii=False, indent=2)`.
 ///
 /// That is the form the B6 golden files use (`tools/golden/catalog_queries.py:
@@ -471,6 +488,16 @@ mod tests {
         assert_eq!(
             dumps(value),
             r#"{"b": 1, "a": [1, 2], "c": {"z": null, "y": true}}"#
+        );
+    }
+
+    #[test]
+    fn the_ascii_writer_escapes_like_python() {
+        // json.dumps(["中", "\x7f", "😀", "a"])
+        let value = Value::array(["中", "\u{7f}", "😀", "a"].map(Value::from));
+        assert_eq!(
+            py_json_dumps_ascii(&value),
+            r#"["\u4e2d", "\u007f", "\ud83d\ude00", "a"]"#
         );
     }
 

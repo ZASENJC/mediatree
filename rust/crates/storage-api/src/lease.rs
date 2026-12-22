@@ -1,71 +1,24 @@
-//! Leases and fencing (03-contracts.md §4.1).
+//! Leases and fencing (03-contracts.md section 4.1).
 //!
-//! > `lease.acquire {scope: "library:<media_root>", holder: "<module>@<gen>", ttl_ms}`
-//! > → `{fence: u64}`; `lease.renew`; `lease.release`.
-//! > 所有带 `scope` 的命令都必须携带 `fence`。storaged 发现 fence 比当前值小就
-//! > 拒绝执行（`409 {"code": "stale_fence"}`）。这样旧代次或卡死的进程即使恢复
-//! > 过来，也写不进数据。
-//!
-//! Three properties make the mechanism do what that paragraph says, and each one
-//! is a type-level decision in this module rather than a runtime convention:
-//!
-//! 1. **A fence is a [`Fence`], not a `u64`.** A raw integer can be defaulted to
-//!    `0`, compared with `<` against a missing value, or deserialized from a
-//!    string when the caller is sloppy. The newtype has one constructor,
-//!    [`Fence::new`], and no `Default`, so "no fence supplied" cannot silently
-//!    become fence zero.
-//! 2. **A scope is a parsed [`Scope`], not a string.** Two spellings of the same
-//!    library (`/media/anime` with and without a trailing slash) must not become
-//!    two leases, because that would let two writers hold "the same" library.
-//!    [`Scope::parse`] normalizes the path component and rejects the shapes 03
-//!    §4.1 does not define.
-//! 3. **Fences only ever increase.** The value is per scope and monotonic:
-//!    acquiring always yields `previous + 1`, never a reused number, even after
-//!    the previous holder released the lease or let it expire. A reused fence
-//!    would cure the very thing fencing exists to prevent — a hung process
-//!    waking up and writing with a number that is current again.
-//!
-//! # Why a released lease does not reset the fence
-//!
-//! `lease.release` clears the *holder*, not the *fence*. If releasing reset the
-//! counter, this sequence would corrupt data: generation 1 acquires (fence 1),
-//! releases, generation 2 acquires (fence 1 again), a request from the hung
-//! generation 1 arrives carrying fence 1 → accepted, because the numbers match.
-//! Keeping the counter monotonic across releases makes the stale writer's fence
-//! strictly older than the current value, which is exactly the `409` condition.
+//! `lease.acquire` answers with a fence; every scoped command carries it back. A fence is
+//! issued once and never again, so a process that lost its lease cannot write even if it
+//! wakes up much later.
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ErrorCode, StoragedError};
 
-/// The longest scope string storaged accepts.
-///
-/// Sized for `library:<media_root>` where a media root is a real path: Linux
-/// `PATH_MAX` is 4096, so 4200 leaves room for the prefix and change. A longer
-/// scope is rejected rather than truncated, because truncation would map two
-/// distinct libraries onto one lease.
+/// The longest scope string storaged accepts: `PATH_MAX` plus the prefix.
 pub const SCOPE_MAX_LEN: usize = 4200;
 
-/// A monotonic, per-scope write authorization number (03 §4.1).
-///
-/// Deliberately not `Copy`-from-`u64`: the only way to get one is to have been
-/// granted it by [`crate::LeaseGrant`] or to construct it explicitly with
-/// [`Fence::new`] in a test. Neither `Default` nor a `From<u64>` conversion
-/// exists, so a missing fence is a compile error in client code and a
-/// [`ErrorCode::FenceRequired`] rejection on the wire.
+/// A write authorization number. There is no default, so a missing fence cannot turn
+/// into fence zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Fence(u64);
 
 impl Fence {
-    /// The first fence a scope hands out.
-    ///
-    /// `1`, not `0`: `0` is reserved for "this scope has never had a holder", so
-    /// a request carrying a real fence can never compare equal to the initial
-    /// state of a scope that was just created.
-    pub const FIRST: Fence = Fence(1);
-
-    /// Constructs a fence from a wire value.
+    /// Wraps a wire value.
     #[must_use]
     pub fn new(value: u64) -> Self {
         Fence(value)
@@ -75,18 +28,6 @@ impl Fence {
     #[must_use]
     pub fn value(self) -> u64 {
         self.0
-    }
-
-    /// The next fence, saturating instead of wrapping.
-    ///
-    /// Wrapping would be catastrophic rather than merely wrong: a scope that
-    /// reached `u64::MAX` would hand out `0` next, and every stale writer would
-    /// be *newer* than the current holder. Saturating keeps the ordering intact;
-    /// at 10^19 acquisitions the practical answer is "restart storaged", and the
-    /// lease code logs that condition instead of pretending it worked.
-    #[must_use]
-    pub fn next(self) -> Self {
-        Fence(self.0.saturating_add(1))
     }
 }
 
@@ -128,12 +69,6 @@ impl Scope {
         Self::from_raw(format!("{LIBRARY_PREFIX}{normalized}"))
     }
 
-    /// The global maintenance scope.
-    #[must_use]
-    pub fn maintenance() -> Self {
-        Scope("admin:maintenance".to_owned())
-    }
-
     /// Parses a scope from the wire.
     ///
     /// # Errors
@@ -146,7 +81,7 @@ impl Scope {
                 ErrorCode::InvalidScope,
                 format!("invalid lease scope `{text}`: {reason}"),
             )
-            .with_hint("v1 scopes are `library:<media_root>` and `admin:maintenance`")
+            .with_hint("a scope is `library:<media_root>`")
         };
 
         if text.len() > SCOPE_MAX_LEN {
@@ -154,9 +89,6 @@ impl Scope {
         }
         if text.chars().any(char::is_control) {
             return Err(illegal("contains a control character"));
-        }
-        if text == "admin:maintenance" {
-            return Ok(Scope::maintenance());
         }
         let Some(root) = text.strip_prefix(LIBRARY_PREFIX) else {
             return Err(illegal("unknown scope kind"));
@@ -179,12 +111,6 @@ impl Scope {
     #[must_use]
     pub fn into_string(self) -> String {
         self.0
-    }
-
-    /// Whether this is the global maintenance scope.
-    #[must_use]
-    pub fn is_maintenance(&self) -> bool {
-        self.0 == "admin:maintenance"
     }
 
     /// The media root, for `library:` scopes.
@@ -231,12 +157,7 @@ fn normalize_root(media_root: &str) -> String {
     let trimmed = slashed.trim_end_matches('/');
     if trimmed.is_empty() {
         "/".to_owned()
-    } else if trimmed.starts_with('/') {
-        trimmed.to_owned()
     } else {
-        // A relative root is kept verbatim apart from the slash normalization;
-        // rejecting it here would break tests that use `media/library`, and the
-        // scan module is the one that decides whether a relative root is legal.
         trimmed.to_owned()
     }
 }
@@ -246,7 +167,8 @@ fn normalize_root(media_root: &str) -> String {
 pub struct LeaseAcquire {
     /// The scope to hold.
     pub scope: String,
-    /// The holder identity, `<module>@<gen>` (03 §4.1).
+    /// `<module>@<gen>`; a verified caller identity takes precedence.
+    #[serde(default)]
     pub holder: String,
     /// Time to live in milliseconds.
     pub ttl_ms: u64,
@@ -260,13 +182,8 @@ pub struct LeaseGrant {
     /// The fence the holder must send with every scoped command.
     pub fence: Fence,
     /// Absolute expiry, in Unix milliseconds, for the holder's own scheduling.
-    ///
-    /// Storaged does not trust this value when validating — it keeps its own
-    /// clock reading — but a client that renews at `expires_at_ms - ttl/2` does
-    /// not have to guess the server's clock skew.
     pub expires_at_ms: u64,
-    /// `true` when the previous holder had already expired, so the caller knows
-    /// it took over rather than waited. Audit material for the scan module.
+    /// Whether an unreleased lease was replaced.
     pub took_over: bool,
 }
 
@@ -295,20 +212,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fence_starts_at_one_and_never_reuses_zero() {
-        assert_eq!(Fence::FIRST.value(), 1);
-        assert_eq!(Fence::FIRST.next().value(), 2);
-    }
-
-    #[test]
-    fn fence_saturates_instead_of_wrapping() {
-        // Wrapping to zero would make every stale writer newer than the holder.
-        let top = Fence::new(u64::MAX);
-        assert_eq!(top.next().value(), u64::MAX);
-        assert!(top.next() >= top);
-    }
-
-    #[test]
     fn scope_normalizes_trailing_slashes_to_one_lease() {
         let a = Scope::library("/media/anime").expect("scope");
         let b = Scope::library("/media/anime/").expect("scope");
@@ -335,21 +238,13 @@ mod tests {
     }
 
     #[test]
-    fn maintenance_scope_round_trips() {
-        let scope = Scope::parse("admin:maintenance").expect("scope");
-        assert!(scope.is_maintenance());
-        assert_eq!(scope, Scope::maintenance());
-        assert!(scope.media_root().is_none());
-    }
-
-    #[test]
     fn unknown_scope_kinds_are_rejected() {
         for text in [
             "",
             "global",
             "library",
             "catalog:main",
-            "admin:",
+            "admin:maintenance",
             "LIBRARY:/x",
         ] {
             assert!(
