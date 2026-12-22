@@ -416,25 +416,32 @@ async fn a_season_that_fails_is_not_counted() {
 // DIFF-107：并季时先写前面的季，再按它们的最大集号接着排。
 #[tokio::test(flavor = "multi_thread")]
 async fn a_merged_season_waits_for_the_earlier_ones() {
+    // 按名字排序时，Season 10 在 Season 2 前面。
     let seed = library("tmdb_tv")
         .movie(ROOT, "剧/Season 2", "S02E01.mkv", &old("甲"))
-        .movie(ROOT, "剧/Season 3", "S03E01.mkv", &old("乙"));
+        .movie(ROOT, "剧/Season 3", "S03E01.mkv", &old("乙"))
+        .movie(ROOT, "剧/Season 10", "S10E01.mkv", &old("丙"));
     let rig = rig(seed).await;
     rig.plugins.script(rig.world.host(), "tmdb", |call| {
         let args = call["args_json"].as_str().unwrap_or("");
-        if args.contains("\"season_num\":3") {
-            Some(nothing())
-        } else {
+        let is_known = !["\"season_num\":3", "\"season_num\":10"]
+            .iter()
+            .any(|season| args.contains(season));
+        if is_known {
             tmdb(call)
+        } else {
+            Some(nothing())
         }
     });
     let app = rig.app().await;
     let (_, answer) = on_folder(&app, "rescrape-folder", "剧", json!({})).await;
-    assert_eq!(answer["rescraped"], 2, "{answer}");
+    assert_eq!(answer["rescraped"], 3, "{answer}");
     let movies = rig.movies();
-    let merged = row(&movies, "剧/Season 3/S03E01.mkv");
-    assert_eq!(merged["tmdb_season"], 2);
-    assert_eq!(merged["episode_title"], "S2 第 2 集");
+    for (path, episode) in [("Season 3/S03E01", 2), ("Season 10/S10E01", 3)] {
+        let merged = row(&movies, &format!("剧/{path}.mkv"));
+        assert_eq!(merged["tmdb_season"], 2, "{path}");
+        assert_eq!(merged["episode_title"], format!("S2 第 {episode} 集"));
+    }
 }
 
 // DIFF-108：指定了编号而来源出错时，手动搜索也不改用别的来源，并把原因告诉用户。
