@@ -5,9 +5,9 @@ use crate::detail::{self, Kind};
 use crate::fields::{apply_fields, candidate};
 use crate::{extras as payloads, resolve as chain, season};
 use mt_naming::build_search_queries;
+use plugin_support::error::Error;
 use plugin_support::types::{
-    ApplyFields, Candidate, Episode, Host, InvalidInput, ResolveInput, Resolved, ScrapeContext,
-    Scraper,
+    ApplyFields, Candidate, Episode, Host, ResolveInput, Resolved, ScrapeContext, Scraper,
 };
 
 pub struct Tmdb;
@@ -32,10 +32,12 @@ impl Scraper for Tmdb {
         query: &str,
         media_type: Option<&str>,
         limit: u32,
-    ) -> Vec<Candidate> {
+    ) -> Result<Vec<Candidate>, Error> {
         let mut api = Api::new(host, ctx.bypass_cache);
         let rows = detail::search(&mut api, target_kind(ctx, media_type), query);
-        rows.iter().take(limit as usize).map(candidate).collect()
+        let rows = api.failures.finish((!rows.is_empty()).then_some(rows))?;
+        let rows = rows.unwrap_or_default();
+        Ok(rows.iter().take(limit as usize).map(candidate).collect())
     }
 
     fn detail(
@@ -43,31 +45,31 @@ impl Scraper for Tmdb {
         ctx: &ScrapeContext,
         source_id: &str,
         media_type: Option<&str>,
-    ) -> Option<ApplyFields> {
+    ) -> Result<Option<ApplyFields>, Error> {
         let mut api = Api::new(host, ctx.bypass_cache);
-        apply_fields(&detail::fetch(
-            &mut api,
-            target_kind(ctx, media_type),
-            source_id,
-        )?)
+        let found = detail::fetch(&mut api, target_kind(ctx, media_type), source_id);
+        api.failures.finish(found.as_ref().and_then(apply_fields))
     }
 
     fn resolve(
         host: &mut impl Host,
         ctx: &ScrapeContext,
         input: &ResolveInput,
-    ) -> Option<Resolved> {
+    ) -> Result<Option<Resolved>, Error> {
         let mut api = Api::new(host, ctx.bypass_cache);
         let kind = fixed_kind(ctx);
-        if kind == Some(Kind::Collection) {
-            return resolve_collection(&mut api, input);
-        }
-        let found = chain::resolve(&mut api, kind, input)?;
-        Some(Resolved {
-            fields: apply_fields(&found.detail)?,
-            exact_match: found.exact,
-            search_match_passed: !found.exact,
-        })
+        let found = if kind == Some(Kind::Collection) {
+            resolve_collection(&mut api, input)
+        } else {
+            chain::resolve(&mut api, kind, input).and_then(|found| {
+                Some(Resolved {
+                    fields: apply_fields(&found.detail)?,
+                    exact_match: found.exact,
+                    search_match_passed: !found.exact,
+                })
+            })
+        };
+        api.failures.finish(found)
     }
 
     fn episodes(
@@ -75,12 +77,13 @@ impl Scraper for Tmdb {
         ctx: &ScrapeContext,
         source_id: &str,
         season: i32,
-    ) -> Vec<Episode> {
+    ) -> Result<Vec<Episode>, Error> {
         if source_id.is_empty() || !source_id.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let mut api = Api::new(host, ctx.bypass_cache);
-        season::episodes(&mut api, source_id, season)
+        let found = season::episodes(&mut api, source_id, season);
+        Ok(api.failures.finish(found)?.unwrap_or_default())
     }
 
     fn extras(
@@ -88,7 +91,7 @@ impl Scraper for Tmdb {
         ctx: &ScrapeContext,
         kind: &str,
         args_json: &str,
-    ) -> Result<String, InvalidInput> {
+    ) -> Result<String, Error> {
         let mut api = Api::new(host, ctx.bypass_cache);
         payloads::extras(&mut api, kind, args_json)
     }

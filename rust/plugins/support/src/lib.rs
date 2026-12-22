@@ -8,6 +8,7 @@ pub mod bindings;
 #[cfg(target_arch = "wasm32")]
 #[doc(hidden)]
 pub mod component;
+pub mod error;
 pub mod html;
 mod html_entities;
 pub mod json;

@@ -44,4 +44,4 @@ pub mod json;
 pub mod plugin;
 pub mod pyjson;
 
-pub use plugin::{BangumiScraper, Host, ScrapeContext, ScrapeError};
+pub use plugin::{BangumiScraper, Host, ScrapeContext};

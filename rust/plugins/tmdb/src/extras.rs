@@ -1,18 +1,20 @@
 //! 透传能力：图片、视频、人物、评论、关键词、分级，以及搜索结果的背景图。
 //!
-//! 返回 Python 对应函数的字典；上游没有、未配置凭据或 `media_type` 非法时返回 `null`。
+//! 返回 Python 对应函数的字典；上游没有、未配置凭据或 `media_type` 非法时返回 `null`，
+//! 上游失败时返回错误。
 
 use crate::api::{image, objects, Api, LANGUAGE};
 use crate::detail::{fetch, Kind};
 use crate::season::{fetch_episode, fetch_season};
+use plugin_support::error::Error;
 use plugin_support::json::{parse, Json};
-use plugin_support::types::{Host, InvalidInput};
+use plugin_support::types::Host;
 use std::collections::BTreeSet;
 
 struct Args(Json);
 
 impl Args {
-    fn number(&self, key: &str) -> Result<i64, InvalidInput> {
+    fn number(&self, key: &str) -> Result<i64, Error> {
         match self.0.get(key) {
             Some(Json::Int(number)) => Ok(*number),
             Some(Json::String(text)) => text.parse().map_err(|_| Self::invalid(key)),
@@ -29,7 +31,7 @@ impl Args {
     }
 
     /// 类型与 `tmdb_id`。类型缺省 `movie`；电影、剧集以外返回 `None`，结果为 `null`。
-    fn title(&self) -> Result<Option<(&'static str, i64)>, InvalidInput> {
+    fn title(&self) -> Result<Option<(&'static str, i64)>, Error> {
         let id = self.number("tmdb_id")?;
         let value = self.0.non_empty_str("media_type").unwrap_or("movie");
         Ok(match value.to_lowercase().as_str() {
@@ -39,19 +41,15 @@ impl Args {
         })
     }
 
-    fn invalid(key: &str) -> InvalidInput {
-        InvalidInput(format!("参数 {key} 缺失或不是整数"))
+    fn invalid(key: &str) -> Error {
+        Error::InvalidInput(format!("参数 {key} 缺失或不是整数"))
     }
 }
 
-type Payload = Result<Option<Json>, InvalidInput>;
+type Payload = Result<Option<Json>, Error>;
 
-pub fn extras<H: Host>(
-    api: &mut Api<'_, H>,
-    kind: &str,
-    args_json: &str,
-) -> Result<String, InvalidInput> {
-    let args = Args(parse(args_json).map_err(InvalidInput)?);
+pub fn extras<H: Host>(api: &mut Api<'_, H>, kind: &str, args_json: &str) -> Result<String, Error> {
+    let args = Args(parse(args_json).map_err(Error::InvalidInput)?);
     let payload = match kind {
         "images" => images(api, &args),
         "videos" => videos(api, &args),
@@ -73,8 +71,9 @@ pub fn extras<H: Host>(
             Ok(fetch_episode(api, &series, season, episode))
         }
         "search-backdrops" => search_backdrops(api, &args.0),
-        _ => Err(InvalidInput(format!("不支持的能力：{kind}"))),
+        _ => Err(Error::InvalidInput(format!("不支持的能力：{kind}"))),
     }?;
+    let payload = api.failures.finish(payload)?;
     Ok(payload.unwrap_or(Json::Null).dumps())
 }
 
@@ -333,10 +332,11 @@ fn episode_images<H: Host>(api: &mut Api<'_, H>, args: &Args) -> Payload {
 
 /// 为搜索结果逐条补背景图。其他来源的行原样返回，`backdrop_url` 为 `null`。
 fn search_backdrops<H: Host>(api: &mut Api<'_, H>, args: &Json) -> Payload {
-    let results =
-        objects(args, "results").map_err(|_| InvalidInput("results 必须是对象数组".into()))?;
+    let results = objects(args, "results")
+        .map_err(|_| Error::InvalidInput("results 必须是对象数组".into()))?;
     let mut seen = BTreeSet::new();
     let mut backdrops = Vec::new();
+    let mut found = false;
     for row in results {
         let Some(id) = row.truthy("source_id") else {
             continue;
@@ -358,6 +358,7 @@ fn search_backdrops<H: Host>(api: &mut Api<'_, H>, args: &Json) -> Payload {
         let detail = kind
             .and_then(|kind| fetch(api, kind, &id.py_str()))
             .filter(|detail| detail.truthy("title").is_some());
+        found |= detail.is_some();
         let backdrop = detail.map_or(Json::Null, |detail| {
             Json::str(detail.non_empty_str("backdrop_url").unwrap_or(""))
         });
@@ -369,5 +370,6 @@ fn search_backdrops<H: Host>(api: &mut Api<'_, H>, args: &Json) -> Payload {
             ("poster_url", row.field("poster_url")),
         ]));
     }
-    Ok(Some(Json::Array(backdrops)))
+    // 一条都没查到而且出过错，交给上层报告；只缺几条时照常返回。
+    Ok((found || !api.failures.any()).then_some(Json::Array(backdrops)))
 }

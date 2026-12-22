@@ -73,7 +73,7 @@ fn searches() {
     for case in golden["scenarios"].as_array().expect("scenarios") {
         let mut host = FakeHost::new();
         let code = code(case);
-        let found = Javdatabase::search(&mut host, &context(), code, None, 10);
+        let found = Javdatabase::search(&mut host, &context(), code, None, 10).expect("上游正常");
         assert_eq!(host.keys(), requests(case), "{code}");
         assert_eq!(found.is_empty(), case["result"].is_null(), "{code}");
         if let Some(found) = found.first() {
@@ -89,7 +89,7 @@ fn candidates() {
     let golden = golden("bangumi_javdb/javdb.apply_fields.json");
     let case = &golden["candidate_case"];
     let mut host = FakeHost::new();
-    let found = Javdatabase::search(&mut host, &context(), code(case), None, 10);
+    let found = Javdatabase::search(&mut host, &context(), code(case), None, 10).expect("上游正常");
     assert_eq!(host.keys(), requests(case));
     let row = |found: &plugin_support::types::Candidate| {
         let raw: Value = serde_json::from_str(found.raw_json.as_deref().unwrap()).unwrap();
@@ -104,7 +104,8 @@ fn candidates() {
         })
     };
     assert_eq!(found.iter().map(row).collect::<Value>(), case["result"]);
-    assert!(Javdatabase::search(&mut host, &context(), code(case), None, 0).is_empty());
+    let none = Javdatabase::search(&mut host, &context(), code(case), None, 0);
+    assert_eq!(none, Ok(Vec::new()));
 }
 
 #[test]
@@ -112,7 +113,8 @@ fn details() {
     let golden = golden("bangumi_javdb/javdb.apply_fields.json");
     for case in golden["detail_cases"].as_array().expect("detail_cases") {
         let mut host = FakeHost::new();
-        let fields = Javdatabase::detail(&mut host, &context(), code(case), None);
+        let fields =
+            Javdatabase::detail(&mut host, &context(), code(case), None).expect("上游正常");
         assert_eq!(host.keys(), requests(case));
         let fields = fields.as_ref().map_or(Value::Null, wit_fields);
         assert_eq!(fields, case["apply_fields"]);
@@ -127,12 +129,70 @@ fn explicit_code_gate() {
     for case in gate.as_array().expect("matrix") {
         let mut host = FakeHost::new();
         let movie = Some(case["movie"].clone()).filter(|movie| !movie.is_null());
-        let resolved = Javdatabase::resolve(&mut host, &context(), &input("SSIS-001", movie));
+        let resolved = Javdatabase::resolve(&mut host, &context(), &input("SSIS-001", movie))
+            .expect("上游正常");
         let runs = case["full_scrape_would_run"] == true;
         assert_eq!(resolved.is_some(), runs, "{}", case["label"]);
         assert_eq!(host.requests.len(), if runs { 2 } else { 0 });
         if let Some(resolved) = resolved {
             assert!(resolved.exact_match && !resolved.search_match_passed);
+        }
+    }
+}
+
+/// 金标是写库前的字典，空值有 `""` 与 `null` 两种写法，这里都算空；键用下划线。
+fn blank(value: Value) -> Value {
+    match value {
+        Value::Null => json!(""),
+        Value::Array(items) => items.into_iter().map(blank).collect(),
+        Value::Object(pairs) => {
+            let pairs = pairs.into_iter();
+            Value::Object(
+                pairs
+                    .map(|(k, v)| (k.replace('-', "_"), blank(v)))
+                    .collect(),
+            )
+        }
+        other => other,
+    }
+}
+
+#[test]
+fn full_scrapes() {
+    let golden = golden("bangumi_javdb/javdb.full_scrape.json");
+    for case in golden["scenarios"].as_array().expect("scenarios") {
+        let name = case["scenario"].as_str().expect("scenario");
+        let name = name.trim_start_matches("javdb.full_scrape.");
+        let (code, metadata) = match name {
+            "SSIS-001" | "ZZZZ-999" => (name, None),
+            "gate.explicit_true" => ("SSIS-001", Some(json!(r#"{"jav_code_explicit": true}"#))),
+            "gate.explicit_false" => ("SSIS-001", Some(json!(r#"{"jav_code_explicit": false}"#))),
+            "gate.missing_key" => ("SSIS-001", Some(json!(r#"{"nfo": {"title": "x"}}"#))),
+            "gate.not_a_bool" => ("SSIS-001", Some(json!(r#"{"jav_code_explicit": "yes"}"#))),
+            "gate.corrupt_json" => ("SSIS-001", Some(json!("{not-json"))),
+            "gate.dict_metadata" => ("SSIS-001", Some(json!({"jav_code_explicit": false}))),
+            // Python 在这里抛异常，整个文件夹刮削失败；这里按放行处理。
+            "gate.non_object_json" => ("SSIS-001", Some(json!("[]"))),
+            other => panic!("新增用例 {other}"),
+        };
+        let movie = metadata.map(|metadata| json!({"local_metadata": metadata}));
+        let mut host = FakeHost::new();
+        let found = Javdatabase::resolve(&mut host, &context(), &input(code, movie));
+        let found = found.expect("上游正常");
+        if !case["raised"].is_null() {
+            assert!(found.is_some(), "{name}");
+            continue;
+        }
+        assert_eq!(host.keys(), requests(case), "{name}");
+        assert_eq!(found.is_none(), case["returned_none"] == true, "{name}");
+        let Some(found) = found else { continue };
+        let mut fields = blank(wit_fields(&found.fields));
+        fields["studios"] = json!(found.fields.studios.join(", "));
+        let expected = blank(case["legacy"].clone());
+        assert_eq!(expected["_exact_match"], found.exact_match);
+        for (key, value) in fields.as_object().expect("字段") {
+            let expected = expected.get(key).cloned().unwrap_or(json!(""));
+            assert_eq!(value, &expected, "{name} {key}");
         }
     }
 }
@@ -147,8 +207,8 @@ fn metadata_ladder() {
         let mut host = FakeHost::new();
         let movie = json!({"local_metadata": rung["local_metadata"]});
         let input = input(rung["code"].as_str().expect("code"), Some(movie));
-        let fields =
-            Javdatabase::resolve(&mut host, &context(), &input).map(|resolved| resolved.fields);
+        let resolved = Javdatabase::resolve(&mut host, &context(), &input).expect("上游正常");
+        let fields = resolved.map(|resolved| resolved.fields);
         let observed = &rung["observed"];
         let get = |pick: fn(&ApplyFields) -> &Option<String>| json!(fields.as_ref().map(pick));
         assert_eq!(get(|fields| &fields.title), observed["title"]);

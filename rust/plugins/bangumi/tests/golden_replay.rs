@@ -28,6 +28,7 @@ use plugin_bangumi::convert::{apply_fields_from_detail, ApplyFields};
 use plugin_bangumi::json;
 use plugin_bangumi::plugin::{BangumiScraper, ScrapeContext};
 use plugin_bangumi::pyjson::{py_json_dumps, Json};
+use plugin_support::error::Error;
 use serde_json::Value;
 use support::{repo_root, sha256_canonical_json, sha256_hex, FakeHost, Tape};
 
@@ -1136,8 +1137,8 @@ fn episodes_and_extras_are_empty_and_rejected() {
             .extras(&mut host, &ctx, kind, "{}")
             .expect_err("every kind is rejected");
         assert!(
-            format!("{error}").contains("invalid-input"),
-            "kind {kind:?} must be invalid-input, got {error}"
+            matches!(error, Error::InvalidInput(_)),
+            "kind {kind:?} must be invalid-input, got {error:?}"
         );
     }
     assert!(
