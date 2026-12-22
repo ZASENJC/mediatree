@@ -5,7 +5,7 @@ use std::time::Duration;
 use axum::extract::{Path, State};
 use mt_store::pyjson::Value;
 use sdk::web::{self, path_int, to_json, Failure, JsonObject};
-use sdk::{CommandName, EventType, Scope};
+use sdk::{CommandName, ErrorCode, EventType, Scope, StorageError};
 use serde_json::{json, Map, Value as Json};
 
 use crate::read::{specials, Answer, Module};
@@ -33,27 +33,73 @@ fn done() -> Answer {
     Ok(web::json(&json!({ "ok": true })))
 }
 
-/// 令牌先交给 host 保存，成功后才写库设置，与 Python 的顺序相同。
+/// 媒体库一次全部存好，再存令牌（DIFF-102）。两步都可以重复执行，
+/// 都成功才宣布设置完成，所以任一步失败后重新提交即可。
 pub async fn setup_save(State(module): Module, body: JsonObject) -> Answer {
-    let token = ["tmdb_access_token", "tmdb_token"]
-        .into_iter()
-        .filter_map(|key| body.exact_string(key))
-        .find(|token| !token.is_empty())
-        .unwrap_or("")
-        .trim();
-    if !token.is_empty() {
-        let token = token.strip_prefix("Bearer ").unwrap_or(token).trim();
-        module.platform.config().save_tmdb_token(token).await?;
-    }
+    let token = tmdb_token(&body)?;
     let libraries = body.get("libraries").map_or_else(|| json!([]), to_json);
+    let missing_root = libraries.as_array().and_then(|libraries| {
+        let named = |library: &Json| {
+            library["media_root"]
+                .as_str()
+                .is_some_and(|r| !r.is_empty())
+        };
+        libraries.iter().position(|library| !named(library))
+    });
+    if let Some(index) = missing_root {
+        let detail = format!("第 {} 个媒体库没有选择目录，设置没有保存", index + 1);
+        return Err(Failure::text(400, detail));
+    }
     let args = json!({ "libraries": libraries });
-    let saved = module.run(CommandName::CatalogSetupSave, args).await?;
+    let storage = module.platform.storage();
+    let saved = storage
+        .command(CommandName::CatalogSetupSave.as_str(), args)
+        .await
+        .map_err(setup_failure)?
+        .result;
+    if let Some(token) = token {
+        let config = module.platform.config();
+        config.save_tmdb_token(&token).await.map_err(|error| {
+            tracing::error!(%error, "TMDB 令牌没有保存");
+            Failure::text(503, "媒体库已保存，但 TMDB 令牌没有保存，请重新提交")
+        })?;
+    }
     let media_root = module.media_root();
     let data = json!({ "media_root": media_root, "libraries": saved["libraries"] });
     module
         .announce(EventType::SetupCompleted, &media_root, data)
         .await;
     Ok(web::json(&json!({ "ok": true, "scan_started": true })))
+}
+
+/// 没有填写时为 `None`，已保存的令牌不变。
+fn tmdb_token(body: &JsonObject) -> Result<Option<String>, Failure> {
+    let given = ["tmdb_access_token", "tmdb_token"]
+        .into_iter()
+        .find_map(|key| truthy(body, key));
+    let Some(given) = given else {
+        return Ok(None);
+    };
+    let token = given
+        .as_str()
+        .ok_or_else(|| Failure::text(400, "TMDB 令牌格式不正确，设置没有保存"))?
+        .trim();
+    let bare = token.strip_prefix("Bearer ").unwrap_or(token).trim();
+    Ok((!token.is_empty()).then(|| bare.to_owned()))
+}
+
+fn setup_failure(error: StorageError) -> Failure {
+    match &error {
+        StorageError::Rejected { code, .. } if code == ErrorCode::InvalidArguments.as_str() => {
+            tracing::warn!(%error, "首次设置的内容无效");
+            Failure::text(400, "媒体库设置有误，没有保存，请检查后重新提交")
+        }
+        StorageError::Rejected { .. } if !error.is_transient() => {
+            tracing::error!(%error, "首次设置没有保存");
+            Failure::text(500, "媒体库设置没有保存，请重新提交")
+        }
+        _ => error.into(),
+    }
 }
 
 pub async fn library_settings(State(module): Module, body: JsonObject) -> Answer {

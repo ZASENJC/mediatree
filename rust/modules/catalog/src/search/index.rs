@@ -37,6 +37,11 @@ impl TitleIndex {
         }
     }
 
+    /// 丢弃索引，下一次搜索重新读取数据库。
+    pub fn clear(&self) {
+        *self.current.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     /// 只由拼音命中的影片，顺序与原有搜索相同。原有搜索已经找到的不再列出。
     pub fn pinyin_hits(
         &self,

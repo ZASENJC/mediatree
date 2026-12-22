@@ -9,12 +9,13 @@ mod search;
 mod tree;
 mod write;
 
+use std::convert::Infallible;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use mt_store::queries::{get_library_settings, ScraperAvailability};
 use sdk::web::{self, Failure};
-use sdk::{Database, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
+use sdk::{Database, EventType, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
 
 use libraries::Libraries;
 use search::TitleIndex;
@@ -147,5 +148,15 @@ impl Module for Catalog {
             .add("catalog.review_queue.approve", write::review_approve)
             .add("catalog.review_queue.clear", write::review_clear)
             .finish()
+    }
+
+    fn start(self: Arc<Self>) {
+        let module = Arc::clone(&self);
+        self.platform
+            .events()
+            .subscribe(&[EventType::DatabaseRestored], move |_| {
+                module.titles.clear();
+                std::future::ready(Ok::<_, Infallible>(()))
+            });
     }
 }

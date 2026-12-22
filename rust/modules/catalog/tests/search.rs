@@ -2,6 +2,8 @@
 
 mod common;
 
+use sdk::testkit::eventually;
+use sdk::EventType;
 use serde_json::{json, Value};
 
 use common::{corpus, mount, uri, variant_db, world, NO_MEDIA};
@@ -75,6 +77,19 @@ async fn pinyin_matches_follow_the_original_ones_across_pages() {
     }
     assert_eq!(collected, ids(&all));
     assert_eq!(ids(&page(2, 1).await), ids(&all)[1..3]);
+}
+
+#[tokio::test]
+async fn the_index_is_rebuilt_after_a_restore() {
+    let (world, app) = corpus().await;
+    let search = "/api/search?q=zangsong";
+    assert_eq!(app.get(search).await.json()["total"], 2);
+    let seq = world
+        .host()
+        .emit(EventType::DatabaseRestored, "", json!({}));
+    let committed = || world.host().committed(EventType::DatabaseRestored) >= seq;
+    eventually("the event is handled", committed).await;
+    assert_eq!(app.get(search).await.json()["total"], 2);
 }
 
 #[tokio::test]

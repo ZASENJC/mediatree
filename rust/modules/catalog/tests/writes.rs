@@ -260,9 +260,9 @@ async fn library_settings_send_only_what_the_request_contains() {
 }
 
 #[tokio::test]
-async fn the_setup_wizard_saves_the_token_before_the_libraries() {
+async fn the_setup_wizard_saves_the_libraries_and_the_token() {
     let (world, app) = golden().await;
-    let libraries = json!([{ "path": ROOT, "enabled": true, "scraper": "auto" }]);
+    let libraries = json!([{ "media_root": ROOT, "scraper": "auto", "password": "p" }]);
     let saved = json!({ "libraries": [{ "media_root": ROOT, "scraper": "auto" }] });
     world
         .storaged()
@@ -271,7 +271,7 @@ async fn the_setup_wizard_saves_the_token_before_the_libraries() {
     let reply = app.post("/api/setup/save", body).await;
     assert_answer(&reply, 200, r#"{"ok":true,"scan_started":true}"#);
     assert_eq!(world.host().saved_tmdb_tokens(), ["abc"]);
-    // 令牌不进数据库，也不出现在命令里。
+    // 令牌只交给 host，不出现在写库的命令里。
     let args = world.storaged().args_of("catalog.setup.save");
     assert_eq!(args, [json!({ "libraries": libraries })]);
     let event = world.host().published().pop().unwrap();
@@ -280,19 +280,57 @@ async fn the_setup_wizard_saves_the_token_before_the_libraries() {
     assert_eq!(event.data["libraries"], saved["libraries"]);
 
     // 旧字段名；空令牌表示不改。
-    app.post("/api/setup/save", json!({ "tmdb_token": "old" }))
-        .await;
-    app.post("/api/setup/save", json!({ "tmdb_access_token": "" }))
-        .await;
+    for body in [json!({ "tmdb_token": "old" }), json!({ "tmdb_token": " " })] {
+        assert_eq!(app.post("/api/setup/save", body).await.status, 200);
+    }
     assert_eq!(world.host().saved_tmdb_tokens(), ["abc", "old"]);
+}
 
-    // host 存不了令牌时整个请求失败，库设置不变。
-    let before = world.storaged().commands().len();
+/// DIFF-102：媒体库没有全部存好就不碰令牌；每一步失败都说明原因，重新提交可以完成。
+#[tokio::test]
+async fn a_failed_setup_can_be_submitted_again() {
+    let (world, app) = golden().await;
+    let storaged = world.storaged();
+    let submit = |roots: Value| {
+        let libraries: Vec<Value> = roots
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|root| json!({ "media_root": root }))
+            .collect();
+        app.post(
+            "/api/setup/save",
+            json!({ "tmdb_access_token": "abc", "libraries": libraries }),
+        )
+    };
+    for roots in [json!([ROOT, ""]), json!([ROOT, null])] {
+        let reply = submit(roots).await;
+        let detail = r#"{"detail":"第 2 个媒体库没有选择目录，设置没有保存"}"#;
+        assert_answer(&reply, 400, detail);
+    }
+    assert!(storaged.commands().is_empty());
+
+    storaged.reject("catalog.setup.save", 400, "invalid_arguments");
+    let reply = submit(json!([ROOT])).await;
+    let detail = r#"{"detail":"媒体库设置有误，没有保存，请检查后重新提交"}"#;
+    assert_answer(&reply, 400, detail);
+    storaged.reject("catalog.setup.save", 500, "sqlite_error");
+    let reply = submit(json!([ROOT])).await;
+    let detail = r#"{"detail":"媒体库设置没有保存，请重新提交"}"#;
+    assert_answer(&reply, 500, detail);
+
+    storaged.respond("catalog.setup.save", json!({ "libraries": [] }));
     world.host().set_down(true);
-    let body = json!({ "tmdb_access_token": "new", "libraries": [] });
-    let reply = app.post("/api/setup/save", body).await;
-    assert!(reply.status.is_server_error(), "{}", reply.status);
-    assert_eq!(world.storaged().commands().len(), before);
+    let reply = submit(json!([ROOT])).await;
+    let detail = r#"{"detail":"媒体库已保存，但 TMDB 令牌没有保存，请重新提交"}"#;
+    assert_answer(&reply, 503, detail);
+    world.host().set_down(false);
+    assert!(world.host().saved_tmdb_tokens().is_empty());
+    assert!(world.host().published().is_empty());
+
+    assert_eq!(submit(json!([ROOT])).await.status, 200);
+    assert_eq!(world.host().saved_tmdb_tokens(), ["abc"]);
+    assert_eq!(world.host().published().len(), 1);
 }
 
 #[tokio::test]
