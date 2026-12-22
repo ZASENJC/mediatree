@@ -13,16 +13,16 @@
 | 车道 | 范围 | 承接的卡 | 状态 |
 |---|---|---|---|
 | host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 已合并，整机能启动；插件五点、遗留子进程清理与应用包选择进行中 |
-| sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 已合并；DIFF-106 与清单核对收尾中 |
-| storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 已合并，已评审；评审问题修复中 |
+| sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 完成 |
+| storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成 |
 | gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；评审问题修复中 |
-| libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 完成 |
-| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；DIFF-110、111 进行中 |
-| plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 已合并；指定编号查询出错的处理收尾中 |
+| libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 已合并；评审发现的插件资源限制修复中 |
+| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；DIFF-116 进行中，DIFF-110、111 独立复验中 |
+| plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 完成 |
 | play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | 完成 |
 | data | `modules/{backup,updater}` | E15、E16 | 主体已提交，未合并 |
-| metadata | `modules/metadata` | E10a–d | 整库刮削已合并；DIFF-114 与单片操作进行中 |
-| artwork | `modules/artwork` | E11 | 主体已提交，未合并；更换压缩组件中 |
+| metadata | `modules/metadata` | E10a–d | 整库刮削与 DIFF-114 已合并；单片操作进行中 |
+| artwork | `modules/artwork` | E11 | 已合并；事件载荷类型收尾中 |
 | frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 已合并；用真实 Rust 后端联调中 |
 | 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像能构建；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |
 
