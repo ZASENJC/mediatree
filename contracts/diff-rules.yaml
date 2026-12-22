@@ -1591,6 +1591,20 @@ diff_rules:
     verify: "sdk 与 playback 测试对照 Range 矩阵。"
     reason: "Python 有两套实现，同一请求头在不同路由上结果不同。"
 
+  - id: R-105
+    diff: DIFF-105
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: artwork, function: cover}
+    compare:
+      mode: conditional
+      when: {cached_file_missing: true, key_matches_remote_url: true}
+      then: {mode: right-authoritative, require: {result: "返回处理后的 JPEG，并存回 covers/"}}
+      else: {mode: identical}
+    verify: "artwork 测试：第二次请求不再联网，存盘失败仍返回图片。"
+    reason: "Python 每次都重新下载，只恢复核心备份后页面一直很慢。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
