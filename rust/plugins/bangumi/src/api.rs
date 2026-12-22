@@ -24,8 +24,8 @@
 //! `constants.json.cache_keys`). The keys are built here, not by the host, because
 //! the host's `cache-get`/`cache-put` contract is a plain string key.
 
-use crate::html::clean_html;
 use crate::pyjson::Json;
+use plugin_support::html::clean_html;
 
 /// The only host this plugin may request (`specs/bangumi-javdb.md` Q7).
 pub const API_HOST: &str = "api.bgm.tv";

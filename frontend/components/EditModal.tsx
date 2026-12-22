@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, Movie } from '../sdk/api'
+import { errorText } from '../sdk/api/errors'
 
 export interface EditFields {
   [key: string]: string | number | undefined
@@ -51,8 +52,8 @@ export default function EditModal({ movie, onClose, onSaved, onSave }: Props) {
       }
       onSaved()
       onClose()
-    } catch {
-      setError('保存失败')
+    } catch (error) {
+      setError(errorText(error, '保存失败'))
     }
     setSaving(false)
   }

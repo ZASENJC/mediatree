@@ -148,6 +148,11 @@ export function createHomeRuntime(
       }
     : EMPTY_INPUTS
 
+  /** 只移除自己的记录：被新请求取代的旧请求收尾时，不能删掉新请求的控制器。 */
+  const forget = (name: string, controller: AbortController) => {
+    if (tasks.get(name)?.controller === controller) tasks.delete(name)
+  }
+
   const abortTask = (name: string) => {
     const live = tasks.get(name)
     if (!live) return
@@ -164,7 +169,7 @@ export function createHomeRuntime(
     tasks.set(name, { controller })
     return task(controller.signal).then(
       value => {
-        tasks.delete(name)
+        forget(name, controller)
         // A newer generation owns the state now: drop this result rather than
         // letting a slow response overwrite a fresh one (OBS-1).
         if (disposed || generations.get(name) !== generation) {
@@ -173,7 +178,7 @@ export function createHomeRuntime(
         return value
       },
       error => {
-        tasks.delete(name)
+        forget(name, controller)
         throw error
       },
     )

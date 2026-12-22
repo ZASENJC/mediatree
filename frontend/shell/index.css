@@ -193,6 +193,13 @@
     }
   }
 
+  /* 手机上两个胶囊要并排放下，否则登出按钮会被挤出屏幕。 */
+  @media (max-width: 439.98px) {
+    .mt-topbar .topbar-shell {
+      padding-inline: 0.75rem;
+    }
+  }
+
   .mt-topbar .topbar-glass {
     inline-size: var(--mt-topbar-expanded-width, auto);
     min-inline-size: var(--mt-topbar-ball-size);

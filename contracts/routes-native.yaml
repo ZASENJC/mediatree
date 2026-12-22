@@ -146,3 +146,12 @@ routes:
     stream: false
     body: none
     notes: "用服务器上的备份恢复"
+  - id: catalog.library_health
+    method: GET
+    path: /api/library/health
+    owner: catalog
+    auth: app
+    timeout_ms: 30000
+    stream: false
+    body: none
+    notes: "媒体库健康检查：重复影片、疑似缺集、未刮削、缺封面、待确认。summary=1 只返回计数"

@@ -9,8 +9,7 @@
     "sdk",
     "components",
     "features/*",
-    "extensions/*",
-    "legacy"
+    "extensions/*"
   ],
   "engines": {
     "node": ">=22.0.0"
@@ -21,6 +20,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "theme:test": "node scripts/run-theme-tests.mjs",
     "test:scrapers": "node scripts/test-scraper-options.cjs && node scripts/test-settings-scraper-config.cjs",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
     "preview": "vite preview",
     "cap": "cap",
     "android:sync": "npm run build && cap sync android",
@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.3.4",
+    "@playwright/test": "^1.66.1",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@types/three": "^0.184.1",

@@ -6,6 +6,10 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+  build: {
+    // three 的渲染器本身约 500 kB，只在打开 VR 画面时加载。
+    chunkSizeWarningLimit: 520,
+  },
   server: {
     proxy: {
       '/api': 'http://localhost:80',

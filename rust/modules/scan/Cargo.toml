@@ -7,19 +7,31 @@ license.workspace = true
 publish.workspace = true
 description = "Library scanning, cleanup guards and scan status"
 
+[[bin]]
+name = "mod-scan"
+path = "src/main.rs"
+
 [dependencies]
+axum.workspace = true
+contracts.workspace = true
 jiff.workspace = true
+mt-fs.workspace = true
 mt-localmeta.workspace = true
 mt-naming.workspace = true
 mt-store.workspace = true
+sdk.workspace = true
 serde.workspace = true
-tokio = { workspace = true, features = ["rt", "sync"] }
+serde_json.workspace = true
+sha2.workspace = true
+storage-api.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
+hmac.workspace = true
+sdk = { workspace = true, features = ["testkit"] }
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "time"] }
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 
 [lints]
 workspace = true

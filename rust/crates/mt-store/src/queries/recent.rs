@@ -34,8 +34,7 @@ use crate::queries::{
 };
 use crate::row::{Column, Row};
 use crate::sql::{
-    duration_seconds_for_progress, folder_descendant_like, MAIN_CONTENT_WHERE_M,
-    MOVIE_RESPONSE_COLUMNS_M,
+    below, duration_seconds_for_progress, MAIN_CONTENT_WHERE_M, MOVIE_RESPONSE_COLUMNS_M,
 };
 
 /// The 35 columns plus the five derived `_`-prefixed ones (`database.py:546-552`).
@@ -120,11 +119,11 @@ pub fn get_recent_watched(
                 vec![Param::text(media_root), Param::text(folder)],
             ),
             SeasonKey::Path { media_root, parent } => (
-                format!("WHERE {MAIN_CONTENT_WHERE_M} AND m.media_root=? AND m.path LIKE ? ESCAPE '\\'"),
-                vec![
-                    Param::text(media_root),
-                    Param::text(folder_descendant_like(parent)),
-                ],
+                format!("WHERE {MAIN_CONTENT_WHERE_M} AND m.media_root=? AND m.path>=? AND m.path<?"),
+                std::iter::once(media_root.clone())
+                    .chain(below(parent))
+                    .map(Param::text)
+                    .collect(),
             ),
         };
         for movie in fetch_continue_rows(conn, &siblings_where, &siblings_params)? {

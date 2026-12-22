@@ -329,8 +329,34 @@ impl Route {
     }
 }
 
-/// `(owner, method, path)` of every row (all `auth: app`) in `contracts/routes-native.yaml`.
-pub fn load_native(path: &Path) -> Result<Vec<(String, String, String)>, Vec<Finding>> {
+/// A row of either route list: its owner, and what the owner's `module.json` must repeat.
+#[derive(Debug, Clone)]
+pub struct DeclaredRow {
+    pub owner: String,
+    pub method: String,
+    pub path: String,
+    /// `id`, `auth`, `timeout_ms` and `stream`, as JSON.
+    pub fields: serde_json::Value,
+}
+
+impl From<&Route> for DeclaredRow {
+    fn from(route: &Route) -> Self {
+        Self {
+            owner: route.owner.clone(),
+            method: route.method.clone(),
+            path: route.path.clone(),
+            fields: serde_json::json!({
+                "id": route.id,
+                "auth": route.auth.as_str(),
+                "timeout_ms": route.timeout_ms,
+                "stream": route.stream,
+            }),
+        }
+    }
+}
+
+/// Every row of `contracts/routes-native.yaml`; all of them are `auth: app`.
+pub fn load_native(path: &Path) -> Result<Vec<DeclaredRow>, Vec<Finding>> {
     let text = support::read_text(path)
         .map_err(|error| vec![Finding::in_file(path, format!("cannot read: {error}"))])?;
     let document = yaml::parse_document(&text)
@@ -344,17 +370,31 @@ pub fn load_native(path: &Path) -> Result<Vec<(String, String, String)>, Vec<Fin
     for route in routes.unwrap_or_default() {
         let Some(map) = route.as_map() else { continue };
         let mut field = |key| required_str(map, key, &mut findings).unwrap_or_default();
-        let row = (field("owner"), field("method"), field("path"));
-        if field("auth") != "app" {
-            findings.push(Finding::in_file(
-                path,
-                format!("{}: auth must be app", row.2),
-            ));
+        let (id, auth) = (field("id"), field("auth"));
+        let (owner, method, path_text) = (field("owner"), field("method"), field("path"));
+        let mut wrong = |reason: &str| {
+            findings.push(Finding::in_file(path, format!("{path_text}: {reason}")));
+        };
+        if auth != "app" {
+            wrong("auth must be app");
         }
-        if let Err(reason) = check_axum_path(&row.2) {
-            findings.push(Finding::in_file(path, format!("{}: {reason}", row.2)));
+        if let Err(reason) = check_axum_path(&path_text) {
+            wrong(&reason);
         }
-        rows.push(row);
+        let (Some(Value::Int(timeout_ms)), Some(Value::Bool(stream))) =
+            (map.get("timeout_ms"), map.get("stream"))
+        else {
+            wrong("timeout_ms must be an integer and stream a boolean");
+            continue;
+        };
+        rows.push(DeclaredRow {
+            owner,
+            method,
+            path: path_text,
+            fields: serde_json::json!({
+                "id": id, "auth": auth, "timeout_ms": timeout_ms, "stream": stream,
+            }),
+        });
     }
     if findings.is_empty() {
         Ok(rows)

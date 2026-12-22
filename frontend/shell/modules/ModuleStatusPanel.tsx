@@ -7,7 +7,8 @@
  * belongs to F4/F5 and is read-only for F3 (`06 §3` red line 1), and the manifest is
  * shell state anyway. The panel therefore docks to the settings drawer's own
  * geometry — it is only rendered while `/settings` is open, so it never appears on
- * a normal page.
+ * a normal page. Below `lg` the drawer covers the whole screen, so the panel would sit
+ * on top of the settings themselves; it is hidden there.
  *
  * It shows three things, in this order:
  * 1. which mode is active ("正在使用内置版本" / "正在使用服务器版本") — the literal
@@ -22,7 +23,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Shell } from './shell'
 import type { ShellManifestStatus } from './manifestState'
-import { REMOTE_MODE_MESSAGE } from './manifestState'
+import { REASON_DETAIL, REMOTE_MODE_MESSAGE } from './manifestState'
 
 export interface ModuleStatusPanelProps {
   status: ShellManifestStatus
@@ -44,7 +45,7 @@ export function ModuleStatusPanel({ status, shell }: ModuleStatusPanelProps) {
 
   return (
     <div
-      className="settings-module-panel fixed bottom-6 left-6 z-[65] w-[min(100vw-3rem,22rem)] p-4 liquid-glass"
+      className="settings-module-panel hidden lg:block fixed bottom-6 left-6 z-[65] w-[min(100vw-3rem,22rem)] p-4 liquid-glass"
       data-mt-module-panel={status.mode}
       role="region"
       aria-label="功能包模块"
@@ -63,7 +64,7 @@ export function ModuleStatusPanel({ status, shell }: ModuleStatusPanelProps) {
 
       <p className="mt-1 text-[11px] leading-relaxed text-gray-400">
         {usingBuiltin
-          ? `原因：${status.detail || '服务器未提供功能包清单'}`
+          ? `原因：${status.reason ? REASON_DETAIL[status.reason] : '服务器未提供功能包清单'}`
           : `清单版本 ${status.version || '未知'}，共 ${status.featureCount} 个功能包`}
       </p>
       {status.url && (

@@ -12,7 +12,7 @@ PATH="$HOME/.cargo/bin:$PATH" cargo test --workspace
 
 With Homebrew's cargo you can expect:
 - `plugin-runner` tests to fail with `E0463: can't find crate for core`
-- `plugins/bangumi` and `plugins/examples/hello-scraper` not to build
+- the plugins under `plugins/` not to build
 
 Everything else works under either cargo.
 
@@ -42,7 +42,8 @@ when offline.
 | `crates/sdk` | C lane | `Module` trait, in-process and UDS runners |
 | `services/storaged` | D lane | the only writer |
 | `services/plugin-runner` | E lane | Wasm plugin host |
-| `plugins/bangumi` | E lane | separate workspace root (see its README) |
+| `plugins/bangumi` `plugins/tmdb` `plugins/javdatabase` | E lane | built-in scraper plugins, each a separate workspace root (see its README) |
+| `plugins/support` | E lane | code shared by the plugins; a path dependency, not a plugin (no `plugin.json`); separate workspace root |
 | `tools/contract-harness` | A lane | separate workspace root (see its README) |
 
 Crates that declare their own `[workspace]` table are separate workspace roots,

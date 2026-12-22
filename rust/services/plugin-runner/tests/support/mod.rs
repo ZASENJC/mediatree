@@ -1,231 +1,178 @@
-//! Shared harness for `plugin-runner`'s acceptance tests.
-//!
-//! Every test binary compiles this module separately, so an item only one of them
-//! uses looks dead in the others. `dead_code` is therefore allowed here with this
-//! note rather than per item (the harness is not a library).
-//!
-//! Three jobs:
-//!
-//! 1. **Build the example component.** The tests need real WebAssembly, so this
-//!    runs `cargo build --target wasm32-wasip2` in
-//!    `rust/plugins/examples/hello-scraper` once per test binary. When the target
-//!    is not installed the tests **skip with a loud message** instead of failing:
-//!    06 section 3 forbids fabricated results, so a skip must be visible, not a
-//!    silent pass.
-//! 2. **A scripted HTTP transport** so the network policy is driven without a
-//!    socket (06 section 3 rule 13: no real network in tests).
-//! 3. **A fake clock**, so cache TTL behaviour is tested without sleeping.
+//! Real plugins, a scripted upstream and a clock that tests can move.
+#![allow(dead_code)] // each test binary uses its own part
 
-#![allow(dead_code)]
-
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use plugin_runner::cache::Clock;
-use plugin_runner::net::{HttpRequest, HttpResponse, Transport};
+use mt_net::{Hop, NetError, Response, SendFuture, Transport};
+use plugin_runner::{
+    Clock, Manifest, Operation, PluginError, PluginRunner, RunnerConfig, ScrapeContext, Source,
+};
+use serde_json::Value;
 
-/// Path of the example plugin's crate.
-pub fn example_crate_dir() -> PathBuf {
+pub fn repo_path(relative: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../plugins/examples/hello-scraper")
+        .join("../../..")
+        .join(relative)
         .canonicalize()
-        .unwrap_or_else(|_| {
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/examples/hello-scraper")
-        })
+        .unwrap()
 }
 
-/// Build the example component and return the `.wasm` path, or `None` when the
-/// toolchain cannot produce it.
-pub fn example_wasm() -> Option<PathBuf> {
-    let crate_dir = example_crate_dir();
-    let wasm = crate_dir.join("target/wasm32-wasip2/release/hello_scraper.wasm");
-    if wasm.is_file() {
-        return Some(wasm);
-    }
-    let status = std::process::Command::new("cargo")
-        .args(["build", "--release", "--target", "wasm32-wasip2"])
-        .current_dir(&crate_dir)
-        .status();
-    match status {
-        Ok(status) if status.success() && wasm.is_file() => Some(wasm),
-        Ok(status) => {
-            eprintln!(
-                "SKIP: building the example plugin failed ({status}); \
-                 run `rustup target add wasm32-wasip2` and \
-                 `cd rust/plugins/examples/hello-scraper && cargo build --release --target wasm32-wasip2`"
-            );
-            None
-        }
-        Err(error) => {
-            eprintln!(
-                "SKIP: could not run cargo for the example plugin ({error}); \
-                 run `rustup target add wasm32-wasip2` first"
-            );
-            None
-        }
-    }
-}
-
-/// Read the example plugin's wasm and manifest, or skip.
-pub fn example_component() -> Option<(Vec<u8>, plugin_runner::Manifest)> {
-    let wasm_path = example_wasm()?;
-    let wasm = std::fs::read(&wasm_path).expect("read the example component");
-    let manifest_path = wasm_path
-        .parent()
-        .and_then(|dir| dir.parent())
-        .map(|_| example_crate_dir().join("plugin.json"))
-        .expect("crate dir");
-    let manifest = plugin_runner::Manifest::load(&manifest_path).expect("valid manifest");
-    Some((wasm, manifest))
-}
-
-/// Macro that skips a test body when the example component cannot be built.
+/// Builds the plugin in `rust/plugins/<name>` and returns its component.
 ///
-/// A skipped test must be *loud*: it prints the reason so the acceptance
-/// transcript shows what was and was not run (06 section 3 rule 11).
-#[macro_export]
-macro_rules! require_component {
-    () => {
-        match $crate::support::example_component() {
-            Some(component) => component,
-            None => {
-                eprintln!("SKIP: example component unavailable (see the message above)");
-                return;
-            }
-        }
-    };
+/// The path comes from cargo's own output, because `CARGO_TARGET_DIR` moves it.
+fn build(name: &str) -> PathBuf {
+    let output = Command::new(env!("CARGO"))
+        .args([
+            "build",
+            "--locked",
+            "--release",
+            "--target",
+            "wasm32-wasip2",
+        ])
+        .arg("--message-format=json")
+        .current_dir(repo_path("rust/plugins").join(name))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "cannot build {name}; is the wasm32-wasip2 target installed?\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter_map(|message| message["filenames"].as_array().cloned())
+        .flatten()
+        .filter_map(|file| file.as_str().map(PathBuf::from))
+        .rfind(|file| file.extension().is_some_and(|it| it == "wasm"))
+        .expect("cargo reported no component")
 }
 
-/// A transport that replays a scripted list of responses and records every
-/// request it saw.
+/// The manifest and component of the example plugin, whose behaviour its README lists.
+pub fn hello() -> (PathBuf, PathBuf) {
+    static COMPONENT: OnceLock<PathBuf> = OnceLock::new();
+    let component = COMPONENT.get_or_init(|| build("examples/hello-scraper"));
+    let manifest = repo_path("rust/plugins/examples/hello-scraper/plugin.json");
+    (manifest, component.clone())
+}
+
+pub fn bangumi() -> (PathBuf, PathBuf) {
+    static COMPONENT: OnceLock<PathBuf> = OnceLock::new();
+    let component = COMPONENT.get_or_init(|| build("bangumi"));
+    (
+        repo_path("rust/plugins/bangumi/plugin.json"),
+        component.clone(),
+    )
+}
+
+/// The example plugin as a third-party plugin without a cache, ready to be changed.
+pub fn config(transport: Arc<dyn Transport>) -> RunnerConfig {
+    let (manifest, component) = hello();
+    let (manifest, wasm) = Manifest::open(&manifest, Some(&component)).unwrap();
+    RunnerConfig {
+        manifest,
+        wasm,
+        source: Source::ThirdParty,
+        cache_dir: None,
+        transport,
+        clock: Arc::new(FakeClock::default()),
+    }
+}
+
+pub fn search(query: &str) -> Operation {
+    Operation::Search {
+        query: query.to_string(),
+        media_type: None,
+        limit: 1,
+    }
+}
+
+/// Runs a query the example plugin answers through its error message.
+pub async fn report(runner: &PluginRunner, query: &str) -> String {
+    report_with(runner, &ScrapeContext::default(), query).await
+}
+
+pub async fn report_with(runner: &PluginRunner, context: &ScrapeContext, query: &str) -> String {
+    match runner.call(context, search(query)).await {
+        Err(PluginError::Scrape { message, .. }) => message,
+        other => panic!("{query}: {other:?}"),
+    }
+}
+
+pub fn strings<const N: usize>(pairs: [(&str, &str); N]) -> BTreeMap<String, String> {
+    pairs
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .into()
+}
+
+/// Answers every request alike, after `delay`, and records what was sent.
 #[derive(Debug, Default)]
-pub struct ScriptedTransport {
-    /// Queued responses, consumed in order.
-    script: Mutex<Vec<HttpResponse>>,
-    /// A response reused for every request (set by [`ScriptedTransport::always`]).
-    always: Mutex<Option<HttpResponse>>,
-    seen: Mutex<Vec<HttpRequest>>,
-    /// When set, every request fails with this message.
-    fail: Mutex<Option<String>>,
-    /// Delay before answering, used by the concurrency test.
-    delay: Mutex<Duration>,
+pub struct Upstream {
+    pub delay: Duration,
+    /// Host names answered with a redirect to the given address.
+    pub redirects: BTreeMap<String, String>,
+    /// Answers with the number of the request instead of `hi`.
+    pub numbered: bool,
+    pub hops: Mutex<Vec<Hop>>,
 }
 
-impl ScriptedTransport {
-    pub fn new(responses: Vec<HttpResponse>) -> Self {
-        Self {
-            script: Mutex::new(responses),
-            ..Default::default()
-        }
-    }
-
-    /// Always answer `status` with `body`.
-    pub fn always(status: u16, body: &str) -> Arc<Self> {
-        let transport = Self {
-            always: Mutex::new(Some(HttpResponse {
-                status,
-                headers: Vec::new(),
-                body: body.as_bytes().to_vec(),
-            })),
-            ..Default::default()
-        };
-        Arc::new(transport)
-    }
-
-    /// Fail every request with `message`.
-    pub fn failing(message: &str) -> Arc<Self> {
+impl Upstream {
+    pub fn slow(delay: Duration) -> Arc<Self> {
         Arc::new(Self {
-            fail: Mutex::new(Some(message.to_string())),
-            ..Default::default()
+            delay,
+            ..Self::default()
         })
     }
 
-    /// Slow every answer down (concurrency test).
-    pub fn with_delay(millis: u64) -> Arc<Self> {
-        let transport = Self {
-            delay: Mutex::new(Duration::from_millis(millis)),
-            always: Mutex::new(Some(json_response("{}"))),
-            ..Default::default()
-        };
-        Arc::new(transport)
+    pub fn urls(&self) -> Vec<String> {
+        let hops = self.hops.lock().unwrap();
+        hops.iter().map(|hop| hop.url.to_string()).collect()
     }
+}
 
-    pub fn seen(&self) -> Vec<HttpRequest> {
-        self.seen.lock().unwrap().clone()
-    }
-
-    pub fn seen_urls(&self) -> Vec<String> {
-        self.seen().into_iter().map(|request| request.url).collect()
-    }
-
-    pub fn push(&self, response: HttpResponse) {
-        self.script.lock().unwrap().push(response);
-    }
-
-    fn take_response(&self) -> Option<HttpResponse> {
-        if let Some(response) = self.always.lock().unwrap().clone() {
-            return Some(response);
-        }
-        let mut script = self.script.lock().unwrap();
-        if script.is_empty() {
-            None
+impl Transport for Upstream {
+    fn send(&self, hop: Hop) -> SendFuture<'_> {
+        let target = self.redirects.get(hop.url.host_str().unwrap()).cloned();
+        let mut hops = self.hops.lock().unwrap();
+        hops.push(hop);
+        let body = if self.numbered {
+            hops.len().to_string()
         } else {
-            Some(script.remove(0))
-        }
-    }
-}
-
-impl Transport for ScriptedTransport {
-    fn send(&self, request: &HttpRequest, max_bytes: u64) -> Result<HttpResponse, String> {
-        self.seen.lock().unwrap().push(request.clone());
-        let delay = *self.delay.lock().unwrap();
-        if !delay.is_zero() {
-            std::thread::sleep(delay);
-        }
-        if let Some(error) = self.fail.lock().unwrap().clone() {
-            return Err(error);
-        }
-        let Some(response) = self.take_response() else {
-            return Err("scripted transport ran out of responses".to_string());
+            "hi".to_string()
         };
-        if response.body.len() as u64 > max_bytes {
-            return Err(format!("响应体超过上限 {max_bytes} 字节"));
-        }
-        Ok(response)
+        drop(hops);
+        let response = Response {
+            status: if target.is_some() { 302 } else { 200 },
+            headers: target
+                .map(|url| ("location".to_string(), url))
+                .into_iter()
+                .collect(),
+            body: body.into(),
+        };
+        Box::pin(async move {
+            tokio::time::sleep(self.delay).await;
+            Ok::<_, NetError>(response)
+        })
     }
 }
 
-/// A clock the test can move.
 #[derive(Debug, Default)]
-pub struct FakeClock {
-    now: AtomicU64,
-}
+pub struct FakeClock(AtomicU64);
 
 impl FakeClock {
-    pub fn at(seconds: u64) -> Arc<Self> {
-        Arc::new(Self {
-            now: AtomicU64::new(seconds),
-        })
-    }
-
     pub fn advance(&self, seconds: u64) {
-        self.now.fetch_add(seconds, Ordering::SeqCst);
+        self.0.fetch_add(seconds, Ordering::SeqCst);
     }
 }
 
 impl Clock for FakeClock {
-    fn now_unix(&self) -> u64 {
-        self.now.load(Ordering::SeqCst)
-    }
-}
-
-/// A plain 200 response with a JSON body.
-pub fn json_response(body: &str) -> HttpResponse {
-    HttpResponse {
-        status: 200,
-        headers: vec![("content-type".to_string(), "application/json".to_string())],
-        body: body.as_bytes().to_vec(),
+    fn now(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
     }
 }

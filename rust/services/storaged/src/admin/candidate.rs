@@ -19,6 +19,10 @@ use crate::writer::read_page_size;
 
 type Result<T> = std::result::Result<T, StoragedError>;
 
+/// Ids stay far below this. SQLite hands out no more of them after `i64::MAX`, and
+/// JavaScript cannot tell larger ones apart.
+const MAX_ID: i64 = (1 << 53) - 1;
+
 pub(super) struct Candidate {
     pub verify: VerifyReport,
     /// Rows that name a movie the database does not have. They stay (DIFF-092).
@@ -61,6 +65,7 @@ pub(super) fn prepare(source: &Path, copy: &Path, live_page_size: u64) -> Result
     mt_store::migrate(&fresh).map_err(rejected)?;
     let expected = describe(&fresh)?;
     compare(&describe(&conn)?, &expected)?;
+    try_writing(&conn, &expected)?;
     let orphans = count_orphans(&conn).map_err(unreadable)?;
     seal(conn)?;
 
@@ -85,20 +90,24 @@ fn rejected(reason: impl Display) -> StoragedError {
     .with_hint("the live database was not modified")
 }
 
-/// A full disk is not the candidate's fault.
 fn unreadable(error: rusqlite::Error) -> StoragedError {
+    refused(error, "")
+}
+
+/// A full disk is not the candidate's fault.
+fn refused(error: rusqlite::Error, doing: &str) -> StoragedError {
     match error.sqlite_error_code() {
         Some(SqliteCode::DiskFull | SqliteCode::SystemIoFailure | SqliteCode::CannotOpen) => {
             sqlite_error(error)
         }
-        _ => rejected(error),
+        _ => rejected(format!("{doing}{error}")),
     }
 }
 
 #[derive(Debug, Default)]
 struct Table {
     columns: BTreeMap<String, Column>,
-    /// `unique`, `partial` and the indexed columns.
+    /// `unique`, `partial` and the indexed columns; an expression has an empty name.
     indexes: BTreeSet<(bool, bool, Vec<String>)>,
     foreign_keys: BTreeSet<String>,
     clauses: BTreeSet<&'static str>,
@@ -108,6 +117,7 @@ struct Table {
 struct Column {
     kind: String,
     required: bool,
+    generated: bool,
     has_default: bool,
     primary_key: i64,
 }
@@ -154,11 +164,12 @@ fn describe(conn: &Connection) -> Result<BTreeMap<String, Table>> {
 
 fn columns(conn: &Connection, table: &str) -> rusqlite::Result<BTreeMap<String, Column>> {
     let mut columns = BTreeMap::new();
-    conn.pragma(None, "table_info", table, |row| {
+    conn.pragma(None, "table_xinfo", table, |row| {
         let name: String = row.get("name")?;
         let column = Column {
             kind: row.get::<_, String>("type")?.to_ascii_uppercase(),
             required: row.get("notnull")?,
+            generated: row.get::<_, i64>("hidden")? != 0,
             has_default: row.get::<_, Option<String>>("dflt_value")?.is_some(),
             primary_key: row.get("pk")?,
         };
@@ -254,7 +265,8 @@ fn compare(actual: &BTreeMap<String, Table>, expected: &BTreeMap<String, Table>)
                 return Err(rejected(format!("the column {name}.{column} differs")));
             }
         }
-        let blocks_inserts = |column: &Column| column.required && !column.has_default;
+        let blocks_inserts =
+            |column: &Column| column.generated || (column.required && !column.has_default);
         let extra = have
             .columns
             .iter()
@@ -262,13 +274,70 @@ fn compare(actual: &BTreeMap<String, Table>, expected: &BTreeMap<String, Table>)
         if let Some((column, _)) = extra {
             return Err(rejected(format!("the column {name}.{column} is unknown")));
         }
-        let extra_unique = have.indexes.difference(&want.indexes).any(|index| index.0);
-        if extra_unique || !want.indexes.is_subset(&have.indexes) {
+        // Any of these can refuse a row that another library would take.
+        let extra_condition =
+            have.indexes
+                .difference(&want.indexes)
+                .any(|(unique, partial, columns)| {
+                    *unique || *partial || columns.contains(&String::new())
+                });
+        if extra_condition || !want.indexes.is_subset(&have.indexes) {
             return Err(rejected(format!("the indexes of {name} differ")));
         }
         if have.foreign_keys != want.foreign_keys || have.clauses != want.clauses {
             return Err(rejected(format!("the constraints of {name} differ")));
         }
+    }
+    let extra = actual
+        .iter()
+        .find(|(name, table)| !expected.contains_key(*name) && !table.foreign_keys.is_empty());
+    if let Some((name, _)) = extra {
+        return Err(rejected(format!("the table {name} refers to other tables")));
+    }
+    Ok(())
+}
+
+/// Adds a row to every table and takes it back: only a real write shows that a default
+/// fails or that the ids have run out.
+fn try_writing(conn: &Connection, tables: &BTreeMap<String, Table>) -> Result<()> {
+    let trial = conn.unchecked_transaction().map_err(unreadable)?;
+    // The row in `tags` names no real movie.
+    trial
+        .pragma_update(None, "defer_foreign_keys", true)
+        .map_err(unreadable)?;
+    let spent: Option<String> = trial
+        .query_row(
+            "SELECT MIN(name) FROM sqlite_sequence WHERE seq > ?",
+            [MAX_ID],
+            |row| row.get(0),
+        )
+        .map_err(unreadable)?;
+    if let Some(name) = spent {
+        return Err(rejected(format!("the ids of {name} are used up")));
+    }
+    for (name, table) in tables {
+        if name.starts_with("sqlite_") {
+            continue;
+        }
+        let given = table.columns.iter().filter(|(_, column)| {
+            !column.has_default && (column.primary_key == 0 || column.kind == "TEXT")
+        });
+        let (names, values): (Vec<_>, Vec<_>) = given
+            .map(|(name, column)| {
+                let value = match column.kind.as_str() {
+                    "TEXT" => "'restore check'",
+                    _ => "1",
+                };
+                (format!("\"{name}\""), value)
+            })
+            .unzip();
+        let (names, values) = (names.join(","), values.join(","));
+        trial
+            .execute(
+                &format!("INSERT INTO \"{name}\" ({names}) VALUES ({values})"),
+                [],
+            )
+            .map_err(|error| refused(error, &format!("a test write to {name} failed: ")))?;
     }
     Ok(())
 }

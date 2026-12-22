@@ -20,6 +20,7 @@
 | `lease.renew` / `lease.release` | `scope, fence, ttl_ms` / `scope, fence` | `expires_at_ms` / 空 | — |
 | `scan.upsert_movies` | `items`（最多 1000 条） | `movie_ids, effects` | 是 |
 | `scan.cleanup_missing` | `media_root, ids, guard_report` | `removed` | 是 |
+| `scan.move_movies` | `media_root, moves[{from,to,forget_scraped}]`（最多 1000 条；`to` 已有记录的跳过） | `moved` | 是 |
 | `scan.register_libraries` | `media_roots` | `registered` | 否 |
 | `metadata.apply_scraped` | `media_root, folder_levels, fields, replace, provided_only, javdb_cache?` | `updated, movie_ids` | 是 |
 | `metadata.match_episodes` | `media_root, folder_levels, episodes` | `updated` | 是 |

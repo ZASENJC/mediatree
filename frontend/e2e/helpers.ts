@@ -1,0 +1,46 @@
+import { expect, type Page } from '@playwright/test'
+
+export const SESSION_FILE = 'e2e/test-results/session.json'
+export const USER = process.env.E2E_USER ?? 'admin'
+export const PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-password'
+
+/** 用页面里已登录的会话直接问后端，用来准备数据和核对结果。 */
+export function callApi<T>(page: Page, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  return page.evaluate(async ({ path, method, body }) => {
+    const res = await fetch(`/api${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('mediatree_token')}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (!res.ok) throw new Error(`${method ?? 'GET'} ${path} → ${res.status}`)
+    return res.json()
+  }, { path, method: init.method, body: init.body })
+}
+
+export interface MovieRow { id: number; code: string; path: string; folder_levels: string; media_root: string }
+
+export async function findMovie(page: Page, pathPart: string): Promise<MovieRow> {
+  const { movies } = await callApi<{ movies: MovieRow[] }>(page, '/movies?limit=500')
+  const movie = movies.find(item => item.path.includes(pathPart))
+  expect(movie, `测试媒体里应有 ${pathPart}`).toBeTruthy()
+  return movie!
+}
+
+/** 后端是否提供这个新接口；旧后端返回 404 / 401 / 405。 */
+export async function supports(page: Page, path: string): Promise<boolean> {
+  return page.evaluate(async path => {
+    const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${localStorage.getItem('mediatree_token')}` } })
+    const ok = res.ok
+    await res.body?.cancel()
+    return ok
+  }, path)
+}
+
+export async function openSettings(page: Page, tab?: string) {
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '设置' })).toBeVisible()
+  if (tab) await page.getByRole('tab', { name: tab }).click()
+}

@@ -39,6 +39,8 @@
 pub mod artwork;
 pub mod backdrops;
 pub mod detail;
+mod folder_titles;
+pub mod library;
 pub mod metadata;
 pub mod misc;
 pub mod movies;

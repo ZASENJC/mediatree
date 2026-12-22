@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "user-state",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-user-state",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["user_state.read@1", "user_state.write@1"],
+  "requires": [
+    { "cap": "storage.write@1" },
+    { "cap": "events@1" }
+  ],
+  "routes": [
+    { "id": "user_state.progress.get", "method": "GET", "path": "/api/progress/{movie_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "user_state.progress.save", "method": "POST", "path": "/api/progress/{movie_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "user_state.recent_watched", "method": "GET", "path": "/api/recent-watched", "auth": "app", "timeout_ms": 120000, "stream": false }
+  ],
+  "events": { "publish": ["playback.progress_saved"], "subscribe": [] },
+  "storage": {
+    "read": {
+      "movies": ["*"],
+      "tags": ["*"],
+      "user_data": ["*"],
+      "javdb_cache": ["*"]
+    },
+    "commands": ["user_state.save_progress_with_watched"]
+  },
+  "permissions": { "fs": [], "net": [], "exec": [] },
+  "config_keys": [],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "requests", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

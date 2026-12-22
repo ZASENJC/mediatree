@@ -84,6 +84,7 @@ axum = "0.8"
 base64 = "0.22"
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chardetng = "1"
 clap = { version = "4", features = ["derive"] }
 contracts = { version = "0.0.0", path = "crates/contracts" }
 encoding_rs = "0.8"
@@ -96,8 +97,10 @@ http-body-util = "0.1"
 httpdate = "1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "pnm", "tiff", "webp"] }
 jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
-libc = "0.2"
+jpeg-encoder = "0.7.1"
+md-5 = "0.10"
 mt-auth = { version = "0.0.0", path = "crates/mt-auth" }
 mt-localmeta = { version = "0.0.0", path = "crates/mt-localmeta" }
 mt-naming = { version = "0.0.0", path = "crates/mt-naming" }
@@ -106,8 +109,9 @@ mt-fs = { version = "0.0.0", path = "crates/mt-fs" }
 mt-ipc = { version = "0.0.0", path = "crates/mt-ipc" }
 mt-proc = { version = "0.0.0", path = "crates/mt-proc" }
 mt-store = { version = "0.0.0", path = "crates/mt-store" }
+pinyin = { version = "0.11", default-features = false, features = ["heteronym", "plain"] }
 regex = "1"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "charset", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["http2", "rustls-tls"] }
 ring = "0.17"
 roxmltree = "0.21"
 rusqlite = { version = "0.41.1", features = ["backup", "bundled", "hooks"] }
