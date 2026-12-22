@@ -22,7 +22,7 @@
 | play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | 完成 |
 | data | `modules/{backup,updater}` | E15、E16 | 主体已提交，未合并 |
 | metadata | `modules/metadata` | E10a–d | 整库刮削与 DIFF-114 已合并；单片操作进行中 |
-| artwork | `modules/artwork` | E11 | 已合并；事件载荷类型收尾中 |
+| artwork | `modules/artwork` | E11 | 完成 |
 | frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 已合并；用真实 Rust 后端联调中 |
 | 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像能构建；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |
 
