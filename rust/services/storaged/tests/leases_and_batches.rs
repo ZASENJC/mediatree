@@ -135,6 +135,12 @@ fn a_lease_cannot_change_hands_while_its_command_is_writing() {
     let service = Arc::new(service(&scratch));
     let names: Vec<Json> = (0..900).map(|index| item(&format!("n{index}"))).collect();
     let names = Arc::new(names);
+    // Its own connection: asking the service would wait for the transaction.
+    let reader = rusqlite::Connection::open(scratch.join("browser.db")).unwrap();
+    let stored = || {
+        let found = support::query(&reader, "SELECT COUNT(*) FROM movies").unwrap();
+        found[0][0].as_u64().unwrap() as usize
+    };
     for round in 0..8 {
         let old = acquire(&service, ROOT, "scan@1");
         let barrier = Arc::new(Barrier::new(2));
@@ -149,10 +155,10 @@ fn a_lease_cannot_change_hands_while_its_command_is_writing() {
         barrier.wait();
         std::thread::sleep(std::time::Duration::from_millis(round));
         acquire(&service, ROOT, "scan@1");
-        let seen = count(&service);
+        let seen = stored();
         let finished = writing.join().unwrap();
         assert_eq!(seen, if finished { names.len() } else { 0 });
-        assert_eq!(count(&service), seen, "a write landed after the takeover");
+        assert_eq!(stored(), seen, "a write landed after the takeover");
         support::seed(&service, "DELETE FROM movies");
     }
 }

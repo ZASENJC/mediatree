@@ -204,6 +204,7 @@ fn a_snapshot_cannot_leave_the_backups_directory() {
 fn backups_cannot_be_the_data_directory() {
     let (scratch, service) = seeded("alias");
     std::os::unix::fs::symlink(".", scratch.join("backups")).unwrap();
+    rows(&service, "PRAGMA wal_checkpoint(TRUNCATE)");
     let args = json!({ "dest": "backups/browser.db", "overwrite": true });
     fails(&service, "admin.snapshot", args, ErrorCode::PathNotAllowed);
     assert_eq!(
