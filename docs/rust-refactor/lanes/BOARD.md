@@ -16,7 +16,7 @@
 | sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 完成 |
 | storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成 |
 | gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；评审问题修复中 |
-| libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 已合并；评审发现的插件资源限制修复中 |
+| libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 完成 |
 | naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；DIFF-116 进行中，DIFF-110、111 独立复验中 |
 | plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 完成 |
 | play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | 完成 |
