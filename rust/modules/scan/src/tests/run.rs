@@ -4,13 +4,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use mt_localmeta::{DiskFs, Entry, MediaFs, Stat};
+use mt_store::queries::scan::KnownFile;
+use storage_api::args::UpsertItem;
 use tokio::task::JoinError;
 
 use super::{text, touch};
-use crate::{
-    scan_library, CleanupReport, Library, LibraryStore, MoviePath, ScanSummary, ScannedItem,
-    BATCH_SIZE,
-};
+use crate::cleanup::CleanupReport;
+use crate::run::{scan_library, LibraryStore, ScanSummary, BATCH_SIZE};
+use crate::walk::Library;
 
 /// Keeps rows by path, as the `movies` table does.
 #[derive(Default)]
@@ -32,16 +33,16 @@ impl From<JoinError> for Failed {
 impl LibraryStore for Memory {
     type Error = Failed;
 
-    async fn movie_paths(&self, _: &str) -> Result<Vec<MoviePath>, Failed> {
+    async fn known_files(&self, _: &str) -> Result<Vec<KnownFile>, Failed> {
         let rows = self.rows.lock().unwrap();
-        let rows = rows.iter().map(|(path, id)| MoviePath {
+        let rows = rows.iter().map(|(path, id)| KnownFile {
             id: *id,
             path: path.clone(),
         });
         Ok(rows.collect())
     }
 
-    async fn upsert_movies(&self, items: Vec<ScannedItem>) -> Result<(), Failed> {
+    async fn upsert_movies(&self, items: Vec<UpsertItem>) -> Result<(), Failed> {
         let mut batches = self.batches.lock().unwrap();
         if self.fail_after == Some(batches.len()) {
             return Err(Failed);
@@ -60,10 +61,10 @@ impl LibraryStore for Memory {
         _: &str,
         ids: Vec<i64>,
         report: CleanupReport,
-    ) -> Result<u64, Failed> {
+    ) -> Result<i64, Failed> {
         assert_eq!(report.missing, ids.len());
         self.rows.lock().unwrap().retain(|_, id| !ids.contains(id));
-        Ok(ids.len() as u64)
+        Ok(ids.len() as i64)
     }
 }
 

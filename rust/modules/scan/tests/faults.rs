@@ -1,0 +1,185 @@
+//! Processes that die, mounts that go away.
+
+mod support;
+
+use std::fs;
+use std::time::Duration;
+
+use sdk::testkit::eventually;
+use sdk::TaskState;
+use support::Rig;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_library_survives_renames_deletions_and_a_lost_mount() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for index in 1..=30 {
+        rig.touch(&format!("anime/Show/{index:02}.mkv"));
+    }
+    let module = rig.spawn(1).await;
+    let scan = async || {
+        module.get(&format!("/api/scan?media_root={root}")).await;
+        let task = rig.settled().await;
+        assert_eq!(task.state, TaskState::Done, "{}", module.logs());
+        task.result
+    };
+    assert_eq!(scan().await["total"], 30);
+    for (index, movie) in rig.movies().iter().enumerate() {
+        rig.watch(movie, 60.0 + index as f64).await;
+    }
+    let before = rig.movies();
+    assert!(before.iter().all(|movie| movie.position.is_some()));
+
+    // A new name is a new file, as in Python; the other rows stay as they are.
+    let show = rig.media.join("anime/Show");
+    fs::rename(show.join("30.mkv"), show.join("31.mkv")).unwrap();
+    let result = scan().await;
+    assert_eq!(
+        (&result["total"], &result["removed"]),
+        (&30.into(), &1.into())
+    );
+    let after = rig.movies();
+    assert_eq!(after[..29], before[..29]);
+    assert_eq!(after[29].path, rig.path("anime/Show/31.mkv"));
+    assert!(after[29].id > before[29].id && after[29].position.is_none());
+
+    fs::remove_file(show.join("31.mkv")).unwrap();
+    assert_eq!(scan().await["removed"], 1);
+    assert_eq!(rig.movies(), before[..29]);
+
+    // The mount disappears: first an empty directory, then nothing at all, then half of it.
+    let parked = rig.world.dir().join("parked");
+    fs::rename(&show, &parked).unwrap();
+    let result = scan().await;
+    assert!(result["cleanup_skipped"]
+        .as_str()
+        .unwrap()
+        .starts_with("media root is reachable but no media files were found"));
+    let status = module.get("/api/scan/status").await.json();
+    assert_eq!(
+        status["roots"][&root]["cleanup_skipped"],
+        result["cleanup_skipped"]
+    );
+    fs::remove_dir(rig.media.join("anime")).unwrap();
+    assert_eq!(
+        scan().await["cleanup_skipped"],
+        "media root is missing (mount unavailable?)"
+    );
+    fs::create_dir_all(&show).unwrap();
+    for index in 1..=9 {
+        fs::copy(parked.join("01.mkv"), show.join(format!("{index:02}.mkv"))).unwrap();
+    }
+    let result = scan().await;
+    let reason = result["cleanup_skipped"].as_str().unwrap();
+    assert!(
+        reason.starts_with("20 of 29 files disappeared at once"),
+        "{reason}"
+    );
+    assert_eq!(rig.movies(), before[..29]);
+
+    fs::remove_dir_all(&show).unwrap();
+    fs::rename(&parked, &show).unwrap();
+    let result = scan().await;
+    assert_eq!(
+        (&result["total"], &result["removed"]),
+        (&29.into(), &0.into())
+    );
+    assert_eq!(rig.movies(), before[..29]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_killed_scan_is_finished_by_the_next_process() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for index in 0..3000 {
+        rig.touch(&format!("anime/{index:04}/movie.mkv"));
+    }
+    let mut module = rig.spawn(1).await;
+    module.get(&format!("/api/scan?media_root={root}")).await;
+    eventually("rows arrive", || rig.movies().len() >= 400).await;
+    module.kill();
+    rig.world.host().interrupt_tasks();
+    let before = rig.movies();
+    assert!(before.len() < 3000, "the scan was already over");
+
+    let _next = rig.spawn(2).await;
+    rig.world.host().set_current_generation(2);
+    let task = rig.settled().await;
+    assert_eq!(task.state, TaskState::Done);
+    assert_eq!(task.checkpoint["resumes"], 1);
+    assert_eq!(
+        (&task.result["total"], &task.result["removed"]),
+        (&3000.into(), &0.into())
+    );
+    assert_eq!(rig.world.host().tasks().len(), 1);
+    let after = rig.movies();
+    assert_eq!(after.len(), 3000);
+    assert!(before.iter().all(|movie| after.contains(movie)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_scan_that_keeps_being_interrupted_fails() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    rig.world.host().add_task(serde_json::json!({
+        "owner": "scan",
+        "kind": "scan",
+        "scope": format!("library:{root}"),
+        "trigger": "manual",
+        "state": "interrupted",
+        "checkpoint": { "resumes": 5 },
+    }));
+    let _module = rig.spawn(1).await;
+    let task = rig.settled().await;
+    assert_eq!(task.state, TaskState::Failed);
+    assert_eq!(task.error, "扫描多次中断，已停止；请重新扫描");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_scan_outlives_a_storaged_restart() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for index in 0..3000 {
+        rig.touch(&format!("anime/{index:04}/movie.mkv"));
+    }
+    let module = rig.spawn(1).await;
+    module.get(&format!("/api/scan?media_root={root}")).await;
+    eventually("rows arrive", || rig.movies().len() >= 400).await;
+    rig.kill_storaged();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    rig.start_storaged();
+    let task = rig.settled_within(Duration::from_secs(60)).await;
+    assert_eq!(
+        task.state,
+        TaskState::Done,
+        "{:?}\n{}",
+        task.error,
+        module.logs()
+    );
+    assert_eq!(rig.movies().len(), 3000);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_generation_scans_again_after_the_old_one() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for index in 0..1200 {
+        rig.touch(&format!("anime/{index:04}/movie.mkv"));
+    }
+    let (old, new) = (rig.spawn(1).await, rig.spawn(2).await);
+    let uri = format!("/api/scan?media_root={root}");
+    let first = old.get(&uri).await.json()["roots"][0].clone();
+    eventually("rows arrive", || rig.movies().len() >= 400).await;
+    rig.touch("anime/0000/new.mkv");
+    let second = new.get(&uri).await.json()["roots"][0].clone();
+    assert_eq!(
+        (&second["queued"], &second["task_id"]),
+        (&true.into(), &first["task_id"])
+    );
+    eventually("the second scan starts", || {
+        rig.world.host().tasks().len() == 2
+    })
+    .await;
+    assert_eq!(rig.settled().await.result["total"], 1201);
+    assert_eq!(rig.movies().len(), 1201);
+}

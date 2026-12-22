@@ -6,30 +6,23 @@
 use std::io;
 
 use mt_localmeta::{EntryKind, MediaFs};
-use serde::Serialize;
+use mt_store::queries::scan::KnownFile;
 
 use crate::walk::normalize;
 
 const RATIO_GUARD_MIN_ROWS: usize = 20;
 const MAX_REMOVAL_PERCENT: usize = 50;
 
-/// A stored movie.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MoviePath {
-    pub id: i64,
-    pub path: String,
-}
-
 /// The numbers a removal was based on, for the audit log.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct CleanupReport {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CleanupReport {
     pub rows: usize,
     pub missing: usize,
     pub scanned: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CleanupPlan {
+pub(crate) enum CleanupPlan {
     /// Every row still has its file.
     Nothing,
     /// The library looks unavailable; nothing may be removed.
@@ -43,11 +36,10 @@ pub enum CleanupPlan {
 /// Finds the rows of one library whose files are gone, unless the library looks unavailable.
 ///
 /// `scanned` is the number of videos the scan just found.
-#[must_use]
-pub fn plan_cleanup(
+pub(crate) fn plan_cleanup(
     fs: &dyn MediaFs,
     media_root: &str,
-    rows: &[MoviePath],
+    rows: &[KnownFile],
     scanned: usize,
 ) -> CleanupPlan {
     if rows.is_empty() {
