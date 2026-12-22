@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { api, Movie, type ManualScraperName, type ScrapeSearchResult, type ScraperInfo } from '../../sdk/api'
+import { api, Movie, type ManualScraperName, type ScrapeSearchResponse, type ScrapeSearchResult, type ScraperInfo } from '../../sdk/api'
 import { saveScrollPos } from '../../sdk/scroll'
 import { showToast } from '../../shell/toast'
 import { errorText } from '../../sdk/api/errors'
@@ -11,6 +11,7 @@ import ContextMenu, { ContextMenuItem } from '../../components/ContextMenu'
 import EditModal from '../../components/EditModal'
 import { clearCache } from '../../sdk/cache'
 import CoverPickerModal from '../../components/CoverPickerModal'
+import { ScrapeErrors } from '../../components/ScrapeErrors'
 import { specialMovieTitle } from '../../sdk/movieTitle'
 import { normalizeScraperOptions } from '../../sdk/scrapers'
 import { formatMovieCardEpisodePrefix, formatMovieCardEpisodeTitle, getMovieCardCover, resolveMovieCardImageSrc, type MovieCardCoverStrategy } from './movieCardCover'
@@ -34,7 +35,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
   const [manualScraper, setManualScraper] = useState<ManualScraperName>('auto')
   const [showCoverPicker, setShowCoverPicker] = useState(false)
   const [altCovers, setAltCovers] = useState<{ url: string; source: string; width?: number; height?: number; language?: string; vote_count?: number }[]>([])
-  const [searchResults, setSearchResults] = useState<ScrapeSearchResult[]>([])
+  const [search, setSearch] = useState<ScrapeSearchResponse>({ results: [] })
   const [searching, setSearching] = useState(false)
   const [applying, setApplying] = useState(false)
   const [coverVersion, setCoverVersion] = useState(() => movie.updated_at || '')
@@ -156,11 +157,9 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
     setSearching(true)
     try {
       const data = await api.searchScrape(query, manualScraper, movie.media_root || '')
-      setSearchResults((data.results || []).map(result => ({
-        ...result,
-        scraper: result.scraper || manualScraper,
-      })))
-      if ((data.results || []).length === 0) {
+      const results = (data.results || []).map(result => ({ ...result, scraper: result.scraper || manualScraper }))
+      setSearch({ results, errors: data.errors })
+      if (results.length === 0 && !data.errors?.length) {
         showToast('没有找到匹配结果')
       }
     } catch (err) {
@@ -180,7 +179,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       clearCache()
       setCoverVersion(String(Date.now()))
       setShowManualSearch(false)
-      setSearchResults([])
+      setSearch({ results: [] })
       setManualQuery('')
       finishTaskProgress('刮削完成')
       onUpdated?.()
@@ -379,7 +378,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
             <p className="mb-4 text-xs text-gray-500">输入搜索关键词，选择刮削器</p>
             <div className="mb-4 flex flex-col gap-2 sm:flex-row">
               <input
-                type="text" value={manualQuery} onChange={e => { setManualQuery(e.target.value); setSearchResults([]) }}
+                type="text" value={manualQuery} onChange={e => { setManualQuery(e.target.value); setSearch({ results: [] }) }}
                 onKeyDown={e => { if (e.key === 'Enter') handleSearch() }}
                 placeholder="搜索关键词" autoFocus
                 className="glass-input flex-1 px-3 py-2 text-sm"
@@ -398,9 +397,10 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
               </button>
             </div>
 
-            {searchResults.length > 0 && (
+            <ScrapeErrors errors={search.errors} options={scraperOptions} />
+            {search.results.length > 0 && (
               <div className="grid max-h-[50vh] grid-cols-3 gap-3 overflow-y-auto">
-                {searchResults.map((r, i) => (
+                {search.results.map((r, i) => (
                   <div key={i}
                     onClick={() => handleSelectSearchResult(r)}
                     className="glass-card cursor-pointer overflow-hidden transition-all hover:border-apple-blue/40 hover:shadow-glow"
@@ -422,7 +422,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
             )}
 
             <div className="mt-4 flex gap-3">
-              <button onClick={() => { setShowManualSearch(false); setSearchResults([]) }}
+              <button onClick={() => { setShowManualSearch(false); setSearch({ results: [] }) }}
                 className="glass-button flex-1 py-2 text-sm text-gray-300">
                 取消
               </button>

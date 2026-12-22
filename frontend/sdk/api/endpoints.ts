@@ -14,7 +14,7 @@ import type {
   MediaRoot,
   Movie,
   ScrapeMediaType,
-  ScrapeSearchResult,
+  ScrapeSearchResponse,
   ScraperInfo,
   ScraperPlugin,
   SubtitleTrack,
@@ -296,8 +296,6 @@ export const api = {
 
   fontUrl: (name: string) => `${getApiBase()}/subtitle-fonts/${name.split('/').map(encodeURIComponent).join('/')}`,
 
-  cachedCoverUrl: (cacheKey: string) => `${getApiBase()}/cached-cover/${cacheKey}`,
-
   episodeStillUrl: (movieId: number) => appendMediaToken(`${getApiBase()}/episode-still/${movieId}`),
 
   scanStatus: (mediaRoot: string) =>
@@ -348,7 +346,7 @@ export const api = {
     }),
 
   searchScrape: (query: string, scraper?: string, mediaRoot?: string) =>
-    request<{ results: ScrapeSearchResult[] }>('/search-scrape', {
+    request<ScrapeSearchResponse>('/search-scrape', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, scraper: scraper || 'tmdb_movie', media_root: mediaRoot || getActiveLibrary() }),

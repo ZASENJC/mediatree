@@ -661,8 +661,8 @@ describe('search race protection (OBS-1, fixed in F4a)', () => {
       await fast.promise
     })
     const secondResult = await second
-    expect(secondResult).toHaveLength(1)
-    expect(secondResult[0].title).toBe('new')
+    expect(secondResult.results).toHaveLength(1)
+    expect(secondResult.results[0].title).toBe('new')
 
     // The slow one lands afterwards and must NOT be returned as a fresh result.
     await act(async () => {
