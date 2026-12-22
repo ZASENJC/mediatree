@@ -329,6 +329,40 @@ impl Route {
     }
 }
 
+/// `(owner, method, path)` of every row (all `auth: app`) in `contracts/routes-native.yaml`.
+pub fn load_native(path: &Path) -> Result<Vec<(String, String, String)>, Vec<Finding>> {
+    let text = support::read_text(path)
+        .map_err(|error| vec![Finding::in_file(path, format!("cannot read: {error}"))])?;
+    let document = yaml::parse_document(&text)
+        .map_err(|error| vec![Finding::in_file(path, format!("invalid YAML: {error}"))])?;
+    let mut findings = Vec::new();
+    let mut rows = Vec::new();
+    let routes = document
+        .value
+        .as_map()
+        .and_then(|map| map.get_seq("routes"));
+    for route in routes.unwrap_or_default() {
+        let Some(map) = route.as_map() else { continue };
+        let mut field = |key| required_str(map, key, &mut findings).unwrap_or_default();
+        let row = (field("owner"), field("method"), field("path"));
+        if field("auth") != "app" {
+            findings.push(Finding::in_file(
+                path,
+                format!("{}: auth must be app", row.2),
+            ));
+        }
+        if let Err(reason) = check_axum_path(&row.2) {
+            findings.push(Finding::in_file(path, format!("{}: {reason}", row.2)));
+        }
+        rows.push(row);
+    }
+    if findings.is_empty() {
+        Ok(rows)
+    } else {
+        Err(findings)
+    }
+}
+
 fn route_from_value(value: &Value) -> Result<Route, Vec<Finding>> {
     let mut findings = Vec::new();
     let Some(map) = value.as_map() else {
