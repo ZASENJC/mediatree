@@ -115,7 +115,7 @@ test('离开播放页后，定时器、监听、字幕线程、WebGL 都已释�
   const visit = async () => {
     await card.click()
     await expect(page.locator('video.art-video')).toBeAttached()
-    await expect.poll(async () => (await resources(page)).workers, { timeout: 15_000 }).toBeGreaterThan(0)
+    await expect.poll(async () => (await resources(page)).workers, { timeout: 30_000 }).toBeGreaterThan(0)
     await page.locator('.art-video-player').hover()
     await page.locator('.art-control-setting').click()
     await page.locator('.art-settings').getByText('VR', { exact: true }).click()

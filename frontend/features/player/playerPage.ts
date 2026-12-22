@@ -1,4 +1,5 @@
 import type Artplayer from 'artplayer'
+import type { Setting } from 'artplayer'
 import { apiErrorFrom, errorText, isAbortError } from '../../sdk/api/errors'
 
 /** 记下播放器会改动的页面样式，返回恢复函数；别的功能设置的值不能被抹掉。 */
@@ -15,6 +16,17 @@ export function rememberPageLock(): () => void {
       element.style.touchAction = saved[index].touchAction
     })
   }
+}
+
+/** ArtPlayer 每次更新菜单项都会跳回第一层，这里让正在看子菜单的用户留在原处。 */
+export function updateSetting(art: Artplayer, item: Setting) {
+  const menu = art.setting as unknown as { active: Setting[]; option: Setting[]; render(panel: Setting[]): void }
+  const submenu = () => art.setting.find(item.name ?? '')?.selector as Setting[] | undefined
+  const open = menu.active
+  const inside = open === submenu()
+  art.setting.update(item)
+  const panel = inside ? submenu() : open
+  if (panel && open !== menu.option) menu.render(panel)
 }
 
 export async function copyText(text: string): Promise<void> {

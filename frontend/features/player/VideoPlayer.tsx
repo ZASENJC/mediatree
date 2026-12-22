@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties } from 'react'
 import Artplayer, { Option, Setting, SettingOption } from 'artplayer'
 import { api, type Movie, type SubtitleTrack, resolveMediaUrl } from '../../sdk/api'
+import { errorText } from '../../sdk/api/errors'
 import { getUiPrefs, setUiPrefs } from '../../sdk/store'
 import { saveProgress } from '../../sdk/progressOutbox'
 import artplayerPluginAss from '../../extensions/ass/artplayerPluginAss'
@@ -12,7 +13,7 @@ import { EpisodeMenu, episodeLabel } from './EpisodeMenu'
 import { bindGestureLayer, type GestureCleanup, type SeekPreviewPayload } from './gesture'
 import { useAmbientColor, usePlayerRect, useTheaterPlayerSize } from './useAmbientColor'
 import { usePlaybackTitle } from './usePlaybackTitle'
-import { copyText, playbackFailure, rememberPageLock, trackFullscreenListeners } from './playerPage'
+import { copyText, playbackFailure, rememberPageLock, trackFullscreenListeners, updateSetting } from './playerPage'
 import {
   buildAssFontConfig,
   fetchOffsetSubtitleBlob,
@@ -444,7 +445,7 @@ export default function VideoPlayer({
         activeTrackRef.current = selectedIndex
         setActiveTrack(selectedIndex)
         const art = artRef.current
-        if (art) art.setting.update(buildSubtitleSetting(trackList, selectedIndex))
+        if (art) updateSetting(art, buildSubtitleSetting(trackList, selectedIndex))
         if (selectedIndex >= 0) {
           if (import.meta.env.DEV) console.info('VideoPlayer: selected default subtitle', {
             movieId,
@@ -461,6 +462,7 @@ export default function VideoPlayer({
       .catch(err => {
         if (err?.name === 'AbortError') return
         console.error('VideoPlayer: track fetch error', err)
+        notice(errorText(err, '字幕列表加载失败'))
       })
     return () => {
       subtitleTrackRequestRef.current += 1
@@ -890,7 +892,7 @@ export default function VideoPlayer({
     const resolvedIndex = index >= 0 ? index : -1
     activeTrackRef.current = resolvedIndex
     setActiveTrack(resolvedIndex)
-    art.setting.update(buildSubtitleSetting(trackList, resolvedIndex))
+    updateSetting(art, buildSubtitleSetting(trackList, resolvedIndex))
     if (!artReadyRef.current) return
     if (manualSubtitleOffRef.current) {
       clearRenderedSubtitles(art)
@@ -903,7 +905,7 @@ export default function VideoPlayer({
     }
     activateSubtitleTrack(art, track).then(label => {
       if (!mountedRef.current || activeTrackRef.current !== track.index) return
-      art.setting.update(buildSubtitleSetting(trackList, track.index))
+      updateSetting(art, buildSubtitleSetting(trackList, track.index))
       const menu = art.setting.find('setting_subtitle')
       if (menu) menu.tooltip = subtitleVisibleRef.current ? label : '隐藏'
     }).catch(err => console.error('VideoPlayer: subtitle activation failed', err))
@@ -1197,7 +1199,7 @@ export default function VideoPlayer({
     const item = art.setting.find('setting_vr')
     if (item) {
       item.tooltip = vrLabel(vrMode)
-      art.setting.update(item)
+      updateSetting(art, item)
     }
   }, [vrMode])
 

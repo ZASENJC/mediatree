@@ -47,10 +47,13 @@ test('详情页能播放，离开后进度已保存', async ({ page }) => {
   const movie = await findMovie(page, 'ABP123.mp4')
   await callApi(page, `/progress/${movie.id}`, { method: 'POST', body: { position: 0, duration: 2 } })
 
-  await page.goto(`/detail/${movie.id}`)
+  // 从列表点进去，“返回”才是应用内跳转，走的是播放器卸载时的保存。
+  await page.goto(`/browse?${new URLSearchParams({ media_root: movie.media_root, folder: movie.folder_levels })}`)
+  await page.locator('.browse-page .media-grid-card').first().click()
+  await expect(page).toHaveURL(new RegExp(`/detail/${movie.id}$`))
   const video = page.locator('video.art-video')
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
-  // 测试视频只有 2 秒，停在中间再离开，避免被记成"已看完"。
+  // 测试视频只有 2 秒，可能已经播完，所以跳回中间再离开。
   await video.evaluate(async (el: HTMLVideoElement) => {
     el.pause()
     el.currentTime = 1
@@ -61,6 +64,12 @@ test('详情页能播放，离开后进度已保存', async ({ page }) => {
 })
 
 test('播放器菜单里选转码，改用转码流继续播放', async ({ page }) => {
+  let sendTracks = () => {}
+  const opened = new Promise<void>(resolve => { sendTracks = resolve })
+  await page.route('**/api/subtitle-tracks/*', async route => {
+    await opened
+    await route.continue()
+  })
   await page.goto('/')
   const movie = await findMovie(page, 'ABP123.mp4')
   await page.goto(`/detail/${movie.id}`)
@@ -69,6 +78,11 @@ test('播放器菜单里选转码，改用转码流继续播放', async ({ page 
   await page.locator('.art-video-player').hover()
   await page.locator('.art-control-setting').click()
   await page.locator('.art-settings').getByText('转码', { exact: true }).click()
+  // 这时字幕列表才到，不能把用户踢回菜单第一层。
+  const tracks = page.waitForResponse('**/api/subtitle-tracks/*')
+  sendTracks()
+  await tracks
+  await page.waitForTimeout(300)
   await page.locator('.art-settings').getByText('完整转码').click()
   await expect(video).toHaveAttribute('src', /transcode/)
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
