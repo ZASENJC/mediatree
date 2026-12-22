@@ -27,7 +27,13 @@ pub fn repo_path(relative: &str) -> PathBuf {
 /// The path comes from cargo's own output, because `CARGO_TARGET_DIR` moves it.
 fn build(name: &str) -> PathBuf {
     let output = Command::new(env!("CARGO"))
-        .args(["build", "--release", "--target", "wasm32-wasip2"])
+        .args([
+            "build",
+            "--locked",
+            "--release",
+            "--target",
+            "wasm32-wasip2",
+        ])
         .arg("--message-format=json")
         .current_dir(repo_path("rust/plugins").join(name))
         .output()
