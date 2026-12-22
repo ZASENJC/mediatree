@@ -301,7 +301,11 @@ async fn upstream_failures_end_with_a_chinese_reason() {
             "TMDB 插件处理超时或超出内存限额",
         ),
         ("garbage", TaskState::Done, "TMDB 返回的数据无法识别"),
-        ("upstream", TaskState::Done, "TMDB 网站返回错误或无法连接"),
+        (
+            "upstream",
+            TaskState::Done,
+            "TMDB：GET https://api.themoviedb.org/3/x?api_key=***",
+        ),
         (
             "unauthorized",
             TaskState::Failed,

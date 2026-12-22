@@ -309,3 +309,18 @@ fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
 fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
     member(value, key).and_then(Value::as_str)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::episode_number;
+
+    #[test]
+    fn episode_numbers_match_python() {
+        let golden = include_str!("../../../../fixtures/golden/tmdb/tmdb.season_merge.json");
+        let golden: serde_json::Value = serde_json::from_str(golden).unwrap();
+        for case in golden["episode_number_regex_cases"].as_array().unwrap() {
+            let found = episode_number(case["input"].as_str().unwrap());
+            assert_eq!(serde_json::json!(found), case["effective"], "{case}");
+        }
+    }
+}

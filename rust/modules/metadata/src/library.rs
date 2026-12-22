@@ -26,7 +26,7 @@ use crate::gate::bounded;
 use crate::module::Metadata;
 use crate::outage::Outages;
 use crate::plugin::{display_name, plugin_of, PluginError, Reason, TMDB};
-use crate::resolve::{parent_of, Found, Options, Subject};
+use crate::resolve::{parent_of, Attempt, Found, Options, Subject};
 use crate::scrapers::{Scrapers, NONE};
 use crate::write::FolderWrite;
 
@@ -37,6 +37,8 @@ const COMMIT_FOLDERS: usize = 16;
 const COMMIT_RETRIES: [u64; 5] = [1, 2, 5, 15, 30];
 /// 大媒体库的扫描会长时间占着租约，每次等一分钟，总共等这么多次。
 const LEASE_ATTEMPTS: u32 = 15;
+/// 任务总结里最多列出这么多种带插件说明的原因。
+const MAX_REASONS: usize = 20;
 
 /// 任务的参数。
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -154,7 +156,13 @@ impl Board {
             self.update(|state| {
                 state.counts.scrape_errors += errors.len() as u64;
                 for error in errors {
-                    *state.reasons.entry(error.to_string()).or_default() += 1;
+                    let mut reason = error.to_string();
+                    let is_new = !state.reasons.contains_key(&reason);
+                    // 插件的说明可能部部不同，种类多了就只留原因。
+                    if is_new && state.reasons.len() >= MAX_REASONS {
+                        reason = error.summary();
+                    }
+                    *state.reasons.entry(reason).or_default() += 1;
                 }
             });
         }
@@ -363,7 +371,7 @@ impl Metadata {
             .run_chain(&job.scrapers, &job.chain, &subject, options)
             .await;
         job.board.report(&attempt.errors);
-        job.report_paused(&attempt.paused);
+        job.report_paused(&attempt);
         let Some(found) = attempt.found else {
             tracing::info!(folder, failures = attempt.failures.join("; "), "没有刮削到");
             return match attempt.errors.first() {
@@ -533,8 +541,11 @@ impl Metadata {
             return Ok(Ok(Vec::new()));
         };
         if !job.outages.allows(TMDB) {
-            let (plugin, reason) = (TMDB.to_owned(), Reason::Upstream);
-            return Ok(Err(PluginError { plugin, reason }));
+            return Ok(Err(PluginError {
+                plugin: TMDB.to_owned(),
+                reason: Reason::Upstream,
+                message: String::new(),
+            }));
         }
         let files = self.files(library, folder).await;
         let matched = self.match_merged(job.source(), merge, &files).await;
@@ -621,10 +632,12 @@ impl Job<'_> {
     }
 
     /// 总结里写明哪个来源连不上，次数是跳过它的影片数。
-    fn report_paused(&self, plugins: &BTreeSet<String>) {
-        for plugin in plugins {
+    fn report_paused(&self, attempt: &Attempt) {
+        for plugin in &attempt.paused {
             let mut steps = self.chain.iter().filter(|step| plugin_of(step) == plugin);
-            let instead = if steps.any(|step| self.scrapers.falls_back(step)) {
+            let instead = if attempt.held {
+                "指定了编号的影片留给下一次"
+            } else if steps.any(|step| self.scrapers.falls_back(step)) {
                 "已改用 Bangumi"
             } else {
                 "已暂停使用"
