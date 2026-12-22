@@ -3,7 +3,9 @@
 #[path = "../../media-probe/tests/support/mod.rs"]
 mod support;
 
+use std::collections::BTreeSet;
 use std::fs;
+use std::time::{Duration, UNIX_EPOCH};
 
 use axum::body::Body;
 use axum::extract::Path;
@@ -13,7 +15,10 @@ use axum::Router;
 use sdk::testkit::{Reply, TestApp, TestWorld};
 use serde_json::{json, Value};
 use subtitles::Subtitles;
-use support::{corpus, fixtures, golden, sha256, workspace, world};
+use support::{
+    assert_contract, assert_row, assert_row_headers, corpus, fixtures, golden, matrix, sha256,
+    workspace, world,
+};
 
 const MODULE: &str = "subtitles";
 
@@ -150,6 +155,73 @@ async fn replays_the_http_corpus() {
                 assert!(!case.differs(), "{}", case.id());
                 case.assert_matches(&reply);
             }
+        }
+    }
+}
+
+#[test]
+fn the_manifest_matches_the_route_contract() {
+    assert_contract(include_str!("../module.json"));
+}
+
+#[tokio::test]
+async fn replays_the_route_matrix() {
+    let world = world(MODULE).await;
+    provide_probe(&world);
+    // 默认字体在录制的机器上是同名的系统字体，这里换成上传的样本。
+    let fonts = world.dir().join("data/fonts");
+    fs::create_dir(&fonts).unwrap();
+    let sample = include_bytes!("fixtures/sample.ttc");
+    fs::write(fonts.join("Hiragino Sans GB.ttc"), sample).unwrap();
+    // `ETag` 与 `Last-Modified` 取自修改时间，录制时统一为 2020 年元旦。
+    let directory = workspace().join("fixtures/media/Movies/2021/沙丘 Dune (2021)");
+    let subtitle = fs::File::open(directory.join("沙丘 Dune (2021) - 2160p.chi.ass")).unwrap();
+    let recorded_at = UNIX_EPOCH + Duration::from_secs(1_577_836_800);
+    subtitle.set_modified(recorded_at).unwrap();
+
+    let app = mount(&world).await;
+    for mut row in matrix("subtitles") {
+        let request = row["request"].as_str().unwrap().to_owned();
+        let reply = app.get(&request).await;
+        match request.as_str() {
+            "/api/subtitle/21/2" | "/api/subtitle-content/21/2" => {
+                assert_row_headers(&row, &reply);
+                assert_same_cues(reply.text(), EMBEDDED_SRT);
+            }
+            // DIFF-046：Python 分别读成乱码和 404。
+            "/api/subtitle/6/1001" | "/api/subtitle/5/1000" => {
+                let cue = match request.ends_with("6/1001") {
+                    true => "繁體中文 Big5 外掛字幕\n",
+                    false => "简体中文 GBK 外挂字幕\n",
+                };
+                assert_eq!(reply.status, 200, "{request}");
+                assert!(reply.text().contains(cue), "{request}");
+                let content_type = header(&reply.headers, "content-type");
+                assert_eq!(content_type, Some("text/vtt; charset=utf-8"));
+            }
+            // DIFF-048：Python 为 500。
+            "/api/subtitle-fonts/" | "/api/subtitle-fonts/system/NoSuchFont.ttc" => {
+                assert_eq!(reply.status, 404, "{request}");
+            }
+            // 因机器而异，只对照形状。
+            "/api/subtitle-fonts" => {
+                assert_row_headers(&row, &reply);
+                let keys = |body: &Value| {
+                    let font = body["fonts"][0].as_object().unwrap();
+                    font.keys().cloned().collect::<BTreeSet<_>>()
+                };
+                assert_eq!(keys(&reply.json()), keys(&row["json"]));
+            }
+            "/api/subtitle-fonts/default" => {
+                let recorded = row["headers"].as_object_mut().unwrap();
+                for name in ["content-length", "etag", "last-modified"] {
+                    assert!(recorded.remove(name).is_some());
+                    assert!(reply.headers.contains_key(name));
+                }
+                assert_row_headers(&row, &reply);
+                assert_eq!(reply.body, &sample[..]);
+            }
+            _ => assert_row(&row, &reply),
         }
     }
 }

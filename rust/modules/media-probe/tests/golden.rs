@@ -11,7 +11,7 @@ use futures_util::stream::{FuturesUnordered, StreamExt as _};
 use media_probe::MediaProbe;
 use sdk::testkit::{eventually, TestApp, TestWorld};
 use serde_json::{json, Value};
-use support::{corpus, golden, started, with_fake, world};
+use support::{assert_contract, assert_row, corpus, golden, matrix, started, with_fake, world};
 
 const MODULE: &str = "media-probe";
 
@@ -27,6 +27,24 @@ async fn replays_the_http_corpus() {
     let app = mount(&world).await;
     for case in corpus("media_probe") {
         case.assert_matches(&app.send(case.request()).await);
+    }
+}
+
+#[test]
+fn the_manifest_matches_the_route_contract() {
+    assert_contract(include_str!("../module.json"));
+}
+
+#[tokio::test]
+async fn replays_the_route_matrix() {
+    let world = world(MODULE).await;
+    let app = mount(&world).await;
+    for mut row in matrix("media_probe") {
+        // 录制时的替身把这一列留成了未解析的字符串。
+        if let Some(tracks) = row.pointer_mut("/json/external_audio_tracks") {
+            *tracks = serde_json::from_str(tracks.as_str().unwrap()).unwrap();
+        }
+        assert_row(&row, &app.get(row["request"].as_str().unwrap()).await);
     }
 }
 
@@ -88,11 +106,11 @@ async fn stuck_probes_are_limited_and_time_out() {
     let world = with_fake(world(MODULE).await, "ffprobe", "exec sleep 60");
     let mut process = world.spawn(env!("CARGO_BIN_EXE_mod-media-probe"), 1);
     process.wait_ready().await;
-    // 测试客户端默认只等 5 秒，ffprobe 的期限是 10 秒。
+    // 测试客户端默认只等 5 秒，ffprobe 的期限是 15 秒。
     let client = process
         .client()
         .clone()
-        .with_timeout(Duration::from_secs(20));
+        .with_timeout(Duration::from_secs(30));
     let probe = |id: u32| {
         let request = Request::get(format!("/api/media-info/{id}")).header("x-mt-auth", "app");
         client.send(request.body(Body::empty()).unwrap())
