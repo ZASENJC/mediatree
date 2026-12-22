@@ -19,5 +19,6 @@ pub use image::{fetch_image, Image, IMAGE_TIMEOUT};
 #[cfg(feature = "online")]
 pub use online::Online;
 pub use policy::{Hosts, Policy, Source, MAX_BODY};
+pub use redact::without_credentials;
 pub use replay::{replay_key, Replay};
 pub use transport::{transport_from_env, Hop, Response, SendFuture, Transport};

@@ -130,7 +130,10 @@ impl std::fmt::Display for ManifestError {
             Self::FsOrExec => {
                 f.write_str("Wasm 插件不支持 permissions.fs / permissions.exec，请从清单中移除")
             }
-            Self::NetHost(host) => write!(f, "permissions.net 中的主机 `{host}` 无效"),
+            Self::NetHost(host) => write!(
+                f,
+                "permissions.net 中的主机 `{host}` 无效，请写具体网站的域名，例如 api.example.com"
+            ),
             Self::NetFromConfig(key) => write!(
                 f,
                 "permissions.net_from_config 中的 `{key}` 没有写进 config_keys"

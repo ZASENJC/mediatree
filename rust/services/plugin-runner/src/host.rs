@@ -4,21 +4,25 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use contracts::manifest::is_sensitive;
-use mt_net::{Client, NetError, Request};
+use mt_net::{without_credentials, Client, NetError, Request};
 use tokio::time::Instant;
+use tracing::instrument::WithSubscriber;
+use tracing::subscriber::NoSubscriber;
 use wasmtime::component::ResourceTable;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::bindings::{host, types};
 use crate::cache::{Cache, Clock};
 use crate::limits::Limits;
+use crate::log::CallLog;
 
-const MAX_LOG_CHARS: usize = 2000;
+/// Roughly what `mt-net` writes about a failed request. Not every failure is logged there,
+/// but each counts as a line.
+const LOGGED_FAILURE_BYTES: usize = 300;
 
 /// What every call of one plugin shares.
 #[derive(Debug)]
 pub struct Shared {
-    pub id: String,
     pub cache: Option<Cache>,
     pub max_ttl_secs: u64,
     pub clock: Arc<dyn Clock>,
@@ -37,6 +41,8 @@ impl std::fmt::Debug for Settings {
         for (key, value) in &mut config {
             if is_sensitive(key) {
                 *value = "<redacted>".to_string();
+            } else if let Some(stripped) = without_credentials(value) {
+                *value = stripped;
             }
         }
         f.debug_struct("Settings")
@@ -56,6 +62,7 @@ pub struct State {
     pub settings: Arc<Settings>,
     pub bypass_cache: bool,
     pub deadline: Instant,
+    pub log: CallLog,
     /// How the latest request failed, if it did.
     pub failure: Option<NetError>,
 }
@@ -70,20 +77,33 @@ impl WasiView for State {
 }
 
 impl Shared {
+    fn cached<T>(
+        &self,
+        operation: impl FnOnce(&Cache, u64) -> io::Result<T>,
+    ) -> io::Result<Option<T>> {
+        let cache = self.cache.as_ref();
+        cache
+            .map(|cache| operation(cache, self.clock.now()))
+            .transpose()
+    }
+}
+
+impl State {
     /// Runs a cache operation off the async threads; a failure only costs a cache miss.
     async fn with_cache<T: Send + 'static>(
-        self: Arc<Self>,
+        &mut self,
         operation: impl FnOnce(&Cache, u64) -> io::Result<T> + Send + 'static,
     ) -> Option<T> {
-        self.cache.as_ref()?;
-        let run = move || match operation(self.cache.as_ref()?, self.clock.now()) {
-            Ok(value) => Some(value),
+        let shared = Arc::clone(&self.shared);
+        let work = tokio::task::spawn_blocking(move || shared.cached(operation));
+        match work.await.map_err(io::Error::other).flatten() {
+            Ok(value) => value,
             Err(error) => {
-                tracing::warn!(plugin = %self.id, %error, "plugin cache unavailable");
+                let line = format!("plugin cache unavailable: {error}");
+                self.log.plugin_line(3, &line);
                 None
             }
-        };
-        tokio::task::spawn_blocking(run).await.ok()?
+        }
     }
 }
 
@@ -98,7 +118,16 @@ impl host::Host for State {
             body: req.body.map(Into::into),
             timeout: (req.timeout_ms > 0).then(|| Duration::from_millis(u64::from(req.timeout_ms))),
         };
-        let response = self.settings.client.fetch(request, self.deadline).await;
+        let fetch = self.settings.client.fetch(request, self.deadline);
+        // `mt-net` logs why the network failed, which a plugin can cause without end.
+        let response = if self.log.is_full() {
+            fetch.with_subscriber(NoSubscriber::default()).await
+        } else {
+            fetch.await
+        };
+        if response.is_err() {
+            self.log.admit(LOGGED_FAILURE_BYTES);
+        }
         self.failure = response.as_ref().err().cloned();
         match response {
             Ok(response) => Ok(host::HttpResponse {
@@ -117,8 +146,7 @@ impl host::Host for State {
         if self.bypass_cache {
             return None;
         }
-        Arc::clone(&self.shared)
-            .with_cache(move |cache, now| cache.get(&key, now))
+        self.with_cache(move |cache, now| cache.get(&key, now))
             .await
             .flatten()
     }
@@ -130,21 +158,12 @@ impl host::Host for State {
             0 => longest,
             ttl => ttl.min(longest),
         };
-        Arc::clone(&self.shared)
-            .with_cache(move |cache, now| cache.put(&key, value, ttl, now))
+        self.with_cache(move |cache, now| cache.put(&key, value, ttl, now))
             .await;
     }
 
     async fn log(&mut self, level: u8, message: String) {
-        let plugin = &self.shared.id;
-        let message: String = message.chars().take(MAX_LOG_CHARS).collect();
-        match level {
-            0 => tracing::trace!(%plugin, "{message}"),
-            1 => tracing::debug!(%plugin, "{message}"),
-            2 => tracing::info!(%plugin, "{message}"),
-            3 => tracing::warn!(%plugin, "{message}"),
-            _ => tracing::error!(%plugin, "{message}"),
-        }
+        self.log.plugin_line(level, &message);
     }
 
     async fn config_get(&mut self, key: String) -> Option<String> {
@@ -158,31 +177,97 @@ impl host::Host for State {
 
 #[cfg(test)]
 mod tests {
-    use mt_net::{Hosts, Policy, Replay, Source};
+    use mt_net::{Hop, Hosts, Policy, Replay, SendFuture, Source, Transport};
 
+    use super::host::Host;
     use super::*;
+    use crate::cache::SystemClock;
+    use crate::log::tests::logged;
 
-    #[test]
-    fn debug_output_carries_no_credentials() {
+    fn settings(config: &[(&str, &str)], transport: Arc<dyn Transport>) -> Settings {
         let policy = Policy {
             source: Source::Builtin,
-            hosts: Hosts::default(),
+            hosts: Hosts::new(["a.example"]).unwrap(),
             min_interval: Duration::ZERO,
             timeout: Duration::ZERO,
             max_body: 0,
             max_redirects: 0,
         };
+        let config = config.iter().copied();
+        Settings {
+            version: 1,
+            config: config
+                .map(|(key, value)| (key.into(), value.into()))
+                .collect(),
+            client: Client::new(transport, policy),
+        }
+    }
+
+    /// Fails like the real network does, with a line in the log.
+    #[derive(Debug)]
+    struct Unplugged;
+
+    impl Transport for Unplugged {
+        fn send(&self, _: Hop) -> SendFuture<'_> {
+            Box::pin(async {
+                tracing::warn!("upstream request failed");
+                Err(NetError::Timeout)
+            })
+        }
+    }
+
+    #[test]
+    fn a_call_cannot_flood_the_log_itself_or_through_its_requests() {
+        let (wasi, table) = crate::engine::sandbox();
+        let mut state = State {
+            limits: Limits::new(0),
+            wasi,
+            table,
+            shared: Arc::new(Shared {
+                cache: None,
+                max_ttl_secs: 0,
+                clock: Arc::new(SystemClock),
+            }),
+            settings: Arc::new(settings(&[], Arc::new(Unplugged))),
+            bypass_cache: false,
+            deadline: Instant::now() + Duration::from_secs(60),
+            log: CallLog::new("p".to_string()),
+            failure: None,
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let written = logged(|| {
+            runtime.block_on(async {
+                for _ in 0..500 {
+                    let request = host::HttpRequest {
+                        method: "GET".to_string(),
+                        url: "http://a.example/".to_string(),
+                        headers: Vec::new(),
+                        body: None,
+                        timeout_ms: 0,
+                    };
+                    assert!(state.http_fetch(request).await.is_err());
+                    state.log(4, "line".to_string()).await;
+                }
+            });
+            drop(state);
+        });
+        assert_eq!(written.lines().count(), 201, "{written}");
+        assert!(written.contains("已省略 800 条"), "{written}");
+    }
+
+    #[test]
+    fn debug_output_carries_no_credentials() {
         let values = [
             ("tmdb_access_token", "secret-1"),
             ("tmdb_api_key", "secret-2"),
             ("auth_pass", "secret-3"),
             ("language", "zh-CN"),
+            ("javdb_base_url", "https://me:secret-4@a.example/"),
         ];
-        let settings = Settings {
-            version: 1,
-            config: BTreeMap::from(values.map(|(key, value)| (key.into(), value.into()))),
-            client: Client::new(Arc::new(Replay::default()), policy),
-        };
+        let settings = settings(&values, Arc::new(Replay::default()));
         let text = format!("{settings:?}");
         assert!(!text.contains("secret"), "{text}");
         assert!(

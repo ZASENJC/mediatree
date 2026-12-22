@@ -104,13 +104,31 @@ fn rule(entry: &str) -> Result<Rule, NetError> {
         }
         _ => (entry, None),
     };
-    let host = Host::parse(host).map_err(|_| invalid())?.to_string();
+    let host = Host::parse(host).map_err(|_| invalid())?;
+    if matches!(&host, Host::Domain(name) if is_shared_suffix(name)) {
+        return Err(invalid());
+    }
     Ok(Rule {
-        host,
+        host: host.to_string(),
         port,
         configured: false,
     })
 }
+
+/// Whether unrelated sites live under `name`, like `com` and `co.uk`, so that an entry for
+/// it would cover all of them. Not a full public suffix list: `github.io` is not known here.
+fn is_shared_suffix(name: &str) -> bool {
+    let name = name.trim_end_matches('.');
+    let Some((second, country)) = name.split_once('.') else {
+        return true;
+    };
+    country.len() == 2 && REGISTRIES.contains(&second)
+}
+
+/// What countries put in front of their own domain for a kind of organization.
+const REGISTRIES: [&str; 14] = [
+    "ac", "co", "com", "edu", "go", "gob", "gouv", "gov", "mil", "ne", "net", "nom", "or", "org",
+];
 
 /// The limits one caller's requests run under.
 #[derive(Debug, Clone)]
@@ -199,6 +217,25 @@ mod tests {
     fn malformed_entries_are_refused() {
         for entry in ["", "https://bgm.tv", "bgm.tv/path", "bgm.tv:port", "a b"] {
             assert!(Hosts::new([entry]).is_err(), "{entry}");
+        }
+    }
+
+    #[test]
+    fn an_entry_that_covers_unrelated_sites_is_refused() {
+        for entry in [
+            "com",
+            "COM.",
+            "tv:443",
+            "localhost",
+            "co.uk",
+            "com.cn",
+            "or.jp.",
+            "org.au:80",
+        ] {
+            assert!(Hosts::new([entry]).is_err(), "{entry}");
+        }
+        for entry in ["bgm.tv", "t.co", "co.com", "x.co.uk", "127.0.0.1", "[::1]"] {
+            assert!(Hosts::new([entry]).is_ok(), "{entry}");
         }
     }
 }

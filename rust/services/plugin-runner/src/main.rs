@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser;
-use plugin_runner::{wire, Manifest, PluginRunner, RunnerConfig, Source, SystemClock};
+use plugin_runner::{one_line, wire, Manifest, PluginRunner, RunnerConfig, Source, SystemClock};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tracing_subscriber::EnvFilter;
 
@@ -43,7 +43,7 @@ async fn main() -> ExitCode {
     match run(Args::parse()).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("plugin-runner: {error}");
+            eprintln!("plugin-runner: {}", one_line(&error));
             ExitCode::FAILURE
         }
     }
@@ -92,7 +92,7 @@ async fn serve(runner: &PluginRunner) -> std::io::Result<()> {
         }
         let request = serde_json::from_str::<serde_json::Value>(&line);
         if matches!(&request, Ok(request) if request["op"] == "shutdown") {
-            return respond(&serde_json::json!({ "ok": true }));
+            return respond(r#"{"ok":true}"#);
         }
         let result = match request {
             Ok(request) => wire::answer(runner, request).await,
@@ -103,9 +103,11 @@ async fn serve(runner: &PluginRunner) -> std::io::Result<()> {
     Ok(())
 }
 
-fn respond(value: &serde_json::Value) -> std::io::Result<()> {
+/// JSON the plugin wrote itself may span lines; inside a string a line break is escaped.
+fn respond(reply: &str) -> std::io::Result<()> {
+    let reply = reply.replace(['\n', '\r'], " ");
     let mut stdout = std::io::stdout().lock();
-    writeln!(stdout, "{value}")?;
+    writeln!(stdout, "{reply}")?;
     stdout.flush()
 }
 

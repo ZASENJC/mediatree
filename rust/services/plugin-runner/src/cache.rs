@@ -8,7 +8,8 @@ use mt_fs::{read_capped, write_atomic_with, Contained, Root};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Entries are checked against the limits after this many writes.
+/// Entries are checked against the limits after this many writes, or sooner when what was
+/// written since the last check could exceed the quota.
 const SWEEP_EVERY: u32 = 64;
 
 /// Now, in seconds since the Unix epoch.
@@ -62,6 +63,8 @@ pub struct Cache {
 struct Writer {
     lock: File,
     since_sweep: u32,
+    /// The size found by the last sweep plus everything written since.
+    bytes: u64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -90,9 +93,10 @@ impl Cache {
             writer: Mutex::new(Writer {
                 lock,
                 since_sweep: 0,
+                bytes: 0,
             }),
         };
-        cache.exclusively(|_| cache.sweep(now))?;
+        cache.exclusively(|writer| cache.sweep(writer, now))?;
         Ok(cache)
     }
 
@@ -117,6 +121,10 @@ impl Cache {
                 .exclusively(|_| self.remove(key))
                 .map(|()| Stored::Deleted);
         }
+        let too_large = || io::Error::other("条目过大");
+        if key.len() + value.len() > self.quota.entry_bytes {
+            return Err(too_large());
+        }
         let entry = serde_json::to_vec(&Entry {
             key: key.to_string(),
             value,
@@ -124,7 +132,7 @@ impl Cache {
             ttl_secs,
         })?;
         if entry.len() > self.quota.entry_bytes {
-            return Err(io::Error::other("条目过大"));
+            return Err(too_large());
         }
         let expires = UNIX_EPOCH + Duration::from_secs(now.saturating_add(ttl_secs));
         self.exclusively(|writer| {
@@ -133,9 +141,9 @@ impl Cache {
                 file.set_modified(expires)
             })?;
             writer.since_sweep += 1;
-            if writer.since_sweep >= SWEEP_EVERY {
-                writer.since_sweep = 0;
-                self.sweep(now)?;
+            writer.bytes += entry.len() as u64;
+            if writer.since_sweep >= SWEEP_EVERY || writer.bytes > self.quota.bytes {
+                self.sweep(writer, now)?;
             }
             Ok(Stored::Written)
         })
@@ -178,38 +186,45 @@ impl Cache {
     }
 
     /// Deletes expired entries, then the ones closest to expiring until a tenth of the quota
-    /// is free again.
-    fn sweep(&self, now: u64) -> io::Result<()> {
+    /// is free again. A temporary file found here was left by a crash: whoever writes one
+    /// holds the lock until it is renamed.
+    fn sweep(&self, writer: &mut Writer, now: u64) -> io::Result<()> {
         let now = UNIX_EPOCH + Duration::from_secs(now);
         let mut live = Vec::new();
         for file in std::fs::read_dir(self.root.as_path())? {
             let file = file?;
             let metadata = file.metadata()?;
-            let is_entry = file.path().extension().is_some_and(|it| it == "json");
-            if !is_entry || !metadata.is_file() {
+            let path = file.path();
+            let extension = path.extension().and_then(|it| it.to_str());
+            if !metadata.is_file() || !matches!(extension, Some("json" | "tmp")) {
+                continue;
+            }
+            if extension == Some("tmp") {
+                ignore_missing(std::fs::remove_file(path))?;
                 continue;
             }
             let expires = metadata.modified()?;
             if expires < now {
-                ignore_missing(std::fs::remove_file(file.path()))?;
+                ignore_missing(std::fs::remove_file(path))?;
             } else {
-                live.push((expires, metadata.len(), file.path()));
+                live.push((expires, metadata.len(), path));
             }
         }
         let mut entries = live.len();
         let mut bytes: u64 = live.iter().map(|(_, size, _)| size).sum();
-        if entries <= self.quota.entries && bytes <= self.quota.bytes {
-            return Ok(());
-        }
-        live.sort();
-        for (_, size, path) in live {
-            if entries <= self.quota.entries / 10 * 9 && bytes <= self.quota.bytes / 10 * 9 {
-                break;
+        if entries > self.quota.entries || bytes > self.quota.bytes {
+            live.sort();
+            for (_, size, path) in live {
+                if entries <= self.quota.entries / 10 * 9 && bytes <= self.quota.bytes / 10 * 9 {
+                    break;
+                }
+                ignore_missing(std::fs::remove_file(path))?;
+                entries -= 1;
+                bytes -= size;
             }
-            ignore_missing(std::fs::remove_file(path))?;
-            entries -= 1;
-            bytes -= size;
         }
+        writer.since_sweep = 0;
+        writer.bytes = bytes;
         Ok(())
     }
 }
@@ -341,6 +356,29 @@ mod tests {
 
         let large = "x".repeat(small().entry_bytes);
         assert!(cache.put("large", large, 60, NOW).is_err());
+    }
+
+    #[test]
+    fn large_values_never_take_much_more_than_the_quota() {
+        let directory = tempfile::tempdir().unwrap();
+        let cache = Cache::open(directory.path(), small(), NOW).unwrap();
+        let value = "x".repeat(9_000);
+        for number in 0..SWEEP_EVERY - 1 {
+            put(&cache, &format!("k{number}"), &value, NOW);
+            let sizes = std::fs::read_dir(directory.path()).unwrap();
+            let used: u64 = sizes.map(|it| it.unwrap().metadata().unwrap().len()).sum();
+            assert!(used <= small().bytes, "{used} after {number}");
+        }
+    }
+
+    #[test]
+    fn a_file_left_by_a_crash_is_removed() {
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::write(directory.path().join(".mt-1-2a.tmp"), "half").unwrap();
+        std::fs::write(directory.path().join("notes.txt"), "not ours").unwrap();
+        Cache::open(directory.path(), small(), NOW).unwrap();
+        assert!(!directory.path().join(".mt-1-2a.tmp").exists());
+        assert!(directory.path().join("notes.txt").exists());
     }
 
     #[test]
