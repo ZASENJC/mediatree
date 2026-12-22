@@ -8,6 +8,7 @@ mod fields;
 mod gate;
 mod library;
 mod module;
+mod outage;
 mod plugin;
 mod resolve;
 mod scrapers;

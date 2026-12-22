@@ -54,10 +54,22 @@ SCENARIOS = {
         "tmdb": {"1": [1, 2]},
         "movies": new("剧/Season 1", "S01E01.mkv", "S01E02.mkv") + new("剧/Season 2", "S02E01.mkv"),
     },
-    "本地前一季缺集，偏移按实有文件数": {
+    "前一季缺集": {
         "tmdb": {"1": [1, 2, 3, 4, 5, 6]},
         "movies": new("剧/Season 1", "S01E01.mkv", "S01E03.mkv")
         + new("剧/Season 2", "S02E01.mkv", "S02E02.mkv"),
+    },
+    "并进来的季缺集": {
+        "tmdb": {"1": [1, 2, 3, 4, 5, 6]},
+        "movies": new("剧/Season 1", "S01E01.mkv", "S01E02.mkv")
+        + new("剧/Season 2", "S02E02.mkv")
+        + new("剧/Season 3", "S03E01.mkv"),
+    },
+    "同一集有两个版本": {
+        "tmdb": {"1": [1, 2, 3, 4, 5, 6]},
+        "movies": new("剧/Season 1", "S01E01.1080p.mkv", "S01E01.2160p.mkv", "S01E02.mkv")
+        + new("剧/Season 2", "S02E01.1080p.mkv", "S02E01.2160p.mkv")
+        + new("剧/Season 3", "S03E01.mkv"),
     },
     "TMDB 的目标季缺集": {
         "tmdb": {"1": [1, 2, 3, 5]},

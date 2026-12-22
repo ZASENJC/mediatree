@@ -302,7 +302,7 @@
   }
  },
  {
-  "name": "本地前一季缺集，偏移按实有文件数",
+  "name": "前一季缺集",
   "tmdb": {
    "1": [
     1,
@@ -362,6 +362,160 @@
     "episode_title": "第 4 集",
     "episode_still": "https://image.tmdb.org/1-4.jpg",
     "episode_still_local": "/stills/1-4.jpg",
+    "cast": "[{\"name\": \"全剧演员\"}]"
+   }
+  }
+ },
+ {
+  "name": "并进来的季缺集",
+  "tmdb": {
+   "1": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "movies": [
+   {
+    "folder": "剧/Season 1",
+    "file": "S01E01.mkv"
+   },
+   {
+    "folder": "剧/Season 1",
+    "file": "S01E02.mkv"
+   },
+   {
+    "folder": "剧/Season 2",
+    "file": "S02E02.mkv"
+   },
+   {
+    "folder": "剧/Season 3",
+    "file": "S03E01.mkv"
+   }
+  ],
+  "expected": {
+   "剧/Season 1/S01E01.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 1,
+    "episode_title": "第 1 集",
+    "episode_still": "https://image.tmdb.org/1-1.jpg",
+    "episode_still_local": "/stills/1-1.jpg",
+    "cast": "[{\"name\": \"第 1 集演员\"}]"
+   },
+   "剧/Season 1/S01E02.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 2,
+    "episode_title": "第 2 集",
+    "episode_still": "https://image.tmdb.org/1-2.jpg",
+    "episode_still_local": "/stills/1-2.jpg",
+    "cast": "[{\"name\": \"第 2 集演员\"}]"
+   },
+   "剧/Season 2/S02E02.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 4,
+    "episode_title": "第 4 集",
+    "episode_still": "https://image.tmdb.org/1-4.jpg",
+    "episode_still_local": "/stills/1-4.jpg",
+    "cast": "[{\"name\": \"全剧演员\"}]"
+   },
+   "剧/Season 3/S03E01.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 4,
+    "episode_title": "第 4 集",
+    "episode_still": "https://image.tmdb.org/1-4.jpg",
+    "episode_still_local": "/stills/1-4.jpg",
+    "cast": "[{\"name\": \"全剧演员\"}]"
+   }
+  }
+ },
+ {
+  "name": "同一集有两个版本",
+  "tmdb": {
+   "1": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "movies": [
+   {
+    "folder": "剧/Season 1",
+    "file": "S01E01.1080p.mkv"
+   },
+   {
+    "folder": "剧/Season 1",
+    "file": "S01E01.2160p.mkv"
+   },
+   {
+    "folder": "剧/Season 1",
+    "file": "S01E02.mkv"
+   },
+   {
+    "folder": "剧/Season 2",
+    "file": "S02E01.1080p.mkv"
+   },
+   {
+    "folder": "剧/Season 2",
+    "file": "S02E01.2160p.mkv"
+   },
+   {
+    "folder": "剧/Season 3",
+    "file": "S03E01.mkv"
+   }
+  ],
+  "expected": {
+   "剧/Season 1/S01E01.1080p.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 1,
+    "episode_title": "第 1 集",
+    "episode_still": "https://image.tmdb.org/1-1.jpg",
+    "episode_still_local": "/stills/1-1.jpg",
+    "cast": "[{\"name\": \"第 1 集演员\"}]"
+   },
+   "剧/Season 1/S01E01.2160p.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 1,
+    "episode_title": "第 1 集",
+    "episode_still": "https://image.tmdb.org/1-1.jpg",
+    "episode_still_local": "/stills/1-1.jpg",
+    "cast": "[{\"name\": \"第 1 集演员\"}]"
+   },
+   "剧/Season 1/S01E02.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 2,
+    "episode_title": "第 2 集",
+    "episode_still": "https://image.tmdb.org/1-2.jpg",
+    "episode_still_local": "/stills/1-2.jpg",
+    "cast": "[{\"name\": \"第 2 集演员\"}]"
+   },
+   "剧/Season 2/S02E01.1080p.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 4,
+    "episode_title": "第 4 集",
+    "episode_still": "https://image.tmdb.org/1-4.jpg",
+    "episode_still_local": "/stills/1-4.jpg",
+    "cast": "[{\"name\": \"全剧演员\"}]"
+   },
+   "剧/Season 2/S02E01.2160p.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 4,
+    "episode_title": "第 4 集",
+    "episode_still": "https://image.tmdb.org/1-4.jpg",
+    "episode_still_local": "/stills/1-4.jpg",
+    "cast": "[{\"name\": \"全剧演员\"}]"
+   },
+   "剧/Season 3/S03E01.mkv": {
+    "tmdb_season": 1,
+    "tmdb_episode": 6,
+    "episode_title": "第 6 集",
+    "episode_still": "https://image.tmdb.org/1-6.jpg",
+    "episode_still_local": "/stills/1-6.jpg",
     "cast": "[{\"name\": \"全剧演员\"}]"
    }
   }

@@ -17,6 +17,7 @@ use tokio::sync::watch;
 
 use crate::gate::Gate;
 use crate::library::{Request, KIND};
+use crate::outage::PAUSE;
 use crate::plugin::Plugins;
 use crate::scrapers::{Library, Scrapers, NONE};
 use crate::write::library_scope;
@@ -36,6 +37,8 @@ pub struct Metadata {
     queued: Mutex<BTreeMap<String, Request>>,
     /// 数据库从备份恢复过几次。
     restores: watch::Sender<u64>,
+    /// 连不上的来源暂停多久。
+    pub(crate) outage_pause: Duration,
 }
 
 impl Metadata {
@@ -54,8 +57,16 @@ impl Metadata {
             manifest,
             queued: Mutex::default(),
             restores: watch::Sender::new(0),
+            outage_pause: PAUSE,
             platform,
         })
+    }
+
+    /// 缩短连不上的来源的暂停时间，供测试用。
+    #[must_use]
+    pub fn with_outage_pause(mut self, pause: Duration) -> Self {
+        self.outage_pause = pause;
+        self
     }
 
     pub(crate) fn queued(&self) -> MutexGuard<'_, BTreeMap<String, Request>> {
