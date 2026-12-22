@@ -32,10 +32,12 @@ import { getUiPrefs, setUiPrefs, getUpdateNotification } from '../sdk/store'
 import { isActiveTask, watchTasks } from '../sdk/tasks'
 import { useTasks } from '../sdk/useTasks'
 import { startProgressOutbox } from '../sdk/progressOutbox'
+import { onLiveEvent } from '../sdk/live'
+import { isRestoringHere } from '../sdk/restore'
 import { TaskIndicator } from './TaskIndicator'
 import { useLibrarySearch } from './useLibrarySearch'
 import { useScanToast } from './useScanToast'
-import { useToastController } from './toast'
+import { showToast, useToastController } from './toast'
 import { useTaskProgressController } from './taskProgress'
 import { useTheater } from './theater'
 import { useMediaGridMotion } from './useMediaGridMotion'
@@ -112,6 +114,8 @@ export default function App({ shell }: { shell: Shell }) {
   const scanToast = useScanToast()
   const { tasks } = useTasks()
   const activeTaskCount = tasks.filter(isActiveTask).length
+  /** 数据库整个换掉后加一，页面随之重新挂载、重新取数据。 */
+  const [dataEpoch, setDataEpoch] = useState(0)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [taskPanelOpen, setTaskPanelOpen] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
@@ -431,6 +435,18 @@ export default function App({ shell }: { shell: Shell }) {
   }, [])
 
   useEffect(() => {
+    if (!getToken()) return
+    return onLiveEvent('database.restored', () => {
+      if (isRestoringHere()) return
+      clearCache()
+      void loadLibraries()
+      showToast('数据库已恢复')
+      // 正在看的视频不打断，离开后看到的就是新数据。
+      if (!shell.playbackSnapshot().playing) setDataEpoch(epoch => epoch + 1)
+    })
+  }, [loadLibraries, shell])
+
+  useEffect(() => {
     if (!getToken()) {
       setShowSetup(false)
       setCheckingSetup(false)
@@ -632,7 +648,7 @@ export default function App({ shell }: { shell: Shell }) {
     }
     return (
       <FeatureMountPoint
-        key={resolvedId}
+        key={`${resolvedId}:${dataEpoch}`}
         featureId={resolvedId}
         descriptor={descriptor}
         runtime={shell.runtime}
@@ -932,7 +948,7 @@ export default function App({ shell }: { shell: Shell }) {
           {/* The underlay for a deep-linked drawer: there is no background location,
               so the home page shows through, exactly as before F3. */}
           <Route path="/settings" element={<FeatureMountPoint
-            key={`${activeLib}:home:underlay`}
+            key={`${activeLib}:home:underlay:${dataEpoch}`}
             featureId="home"
             descriptor={shell.catalog.get('home')}
             runtime={shell.runtime}

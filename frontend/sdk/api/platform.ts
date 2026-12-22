@@ -70,6 +70,12 @@ export interface BackupFile {
   created_at: string | number
 }
 
+export interface RestoreResult {
+  ok: boolean
+  /** 找不到对应影片的标签、观看记录和分类数；旧后端不统计。 */
+  orphan_count?: number
+}
+
 export interface HealthItem {
   id: number
   title: string
@@ -117,11 +123,13 @@ export const platformApi = {
 
   backups: () => request<{ backups: BackupFile[] }>('/backups', probe).then(data => data.backups),
 
+  startBackup: () => request<Task>('/backups', post()),
+
   deleteBackup: (name: string) =>
     request<{ ok: boolean }>(`/backups/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 
   restoreBackup: (name: string) =>
-    request<{ ok: boolean }>(`/backups/${encodeURIComponent(name)}/restore`, post()),
+    request<RestoreResult>(`/backups/${encodeURIComponent(name)}/restore`, post()),
 
   /** `summary` 只要计数，用来决定入口是否显示。 */
   libraryHealth: (mediaRoot: string, summary = false, signal?: AbortSignal) =>

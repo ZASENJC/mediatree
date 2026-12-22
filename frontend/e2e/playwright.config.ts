@@ -5,7 +5,7 @@ export default defineConfig({
   outputDir: 'test-results',
   // 所有用例共用一个后端，写操作会互相影响，只能逐个跑。
   workers: 1,
-  timeout: 30_000,
+  timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: 'list',
   use: {

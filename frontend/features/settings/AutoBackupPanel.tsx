@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { taskError } from '../../components/TaskList'
 import { errorText } from '../../sdk/api/errors'
 import { platformApi, type BackupFile, type BackupSchedule } from '../../sdk/api/platform'
+import { isActiveTask, upsertTask } from '../../sdk/tasks'
 import { formatBytes, formatTime } from '../../sdk/time'
-import { reloadAfterRestore } from './BackupPanel'
+import { useTasks } from '../../sdk/useTasks'
 import { btnDark, cardClass, messageClass, OptionRow, sectionTitle, Switch } from './settingsUi'
+import { useRestore } from './useRestore'
 
 const INTERVALS = [6, 12, 24, 72, 168]
 const KEEPS = [3, 5, 7, 14, 30]
@@ -60,7 +63,12 @@ function BackupRow({ file, disabled, onRestore, onDelete }: {
 export function AutoBackupPanel() {
   const [schedule, setSchedule] = useState<BackupSchedule | null>(null)
   const [files, setFiles] = useState<BackupFile[]>([])
-  const [busy, setBusy] = useState(false)
+  const [working, setWorking] = useState(false)
+  const { restore: runRestore, waiting, reloadButton } = useRestore()
+  const busy = working || waiting
+  const latest = useTasks().tasks.find(task => task.kind === 'backup')
+  const backingUp = Boolean(latest && isActiveTask(latest))
+  const wasBackingUp = useRef(false)
   const [message, setMessage] = useState('')
 
   const reload = useCallback(async () => {
@@ -71,15 +79,23 @@ export function AutoBackupPanel() {
 
   useEffect(() => { reload().catch(() => {}) }, [reload])
 
+  useEffect(() => {
+    if (wasBackingUp.current && latest && !backingUp) {
+      setMessage(latest.state === 'done' ? '备份完成' : `备份失败：${taskError(latest) || '任务没有完成'}`)
+      reload().catch(() => {})
+    }
+    wasBackingUp.current = backingUp
+  }, [backingUp, latest, reload])
+
   const run = async (action: () => Promise<string>, failure: string) => {
-    setBusy(true)
+    setWorking(true)
     setMessage('')
     try {
       setMessage(await action())
     } catch (error) {
       setMessage(`${failure}：${errorText(error)}`)
     }
-    setBusy(false)
+    setWorking(false)
   }
 
   if (!schedule) return null
@@ -92,12 +108,13 @@ export function AutoBackupPanel() {
 
   const restore = (file: BackupFile) => {
     if (!confirm(`确定要恢复到 ${formatTime(file.created_at, file.name)} 的备份？当前数据将被覆盖。`)) return
-    void run(async () => {
-      await platformApi.restoreBackup(file.name)
-      reloadAfterRestore()
-      return '恢复成功，即将刷新页面...'
-    }, '恢复失败')
+    void run(() => runRestore(() => platformApi.restoreBackup(file.name)), '恢复失败')
   }
+
+  const backUpNow = () => run(async () => {
+    upsertTask(await platformApi.startBackup())
+    return '正在备份，可以离开此页面'
+  }, '备份失败')
 
   const remove = (file: BackupFile) => {
     if (!confirm(`确定删除 ${formatTime(file.created_at, file.name)} 的备份？`)) return
@@ -118,20 +135,26 @@ export function AutoBackupPanel() {
         <OptionRow title="备份频率" description={schedule.enabled ? `下次备份：${formatTime(schedule.next_run)}` : '开启后按此频率备份。'}>
           <Choice label="备份频率" value={schedule.interval_hours} options={INTERVALS} render={intervalLabel} disabled={busy} onChange={interval_hours => save({ interval_hours })} />
         </OptionRow>
-        <OptionRow title="保留份数" description="超出后自动删除最早的备份。">
+        <OptionRow title="保留份数" description="超出后删除最早的自动备份，手动备份不会被清理。">
           <Choice label="保留份数" value={schedule.keep} options={KEEPS} render={keep => `${keep} 份`} disabled={busy} onChange={keep => save({ keep })} />
         </OptionRow>
       </div>
-      <p className="mt-3 text-xs text-gray-500">上次备份：{formatTime(schedule.last_run, '还没有备份过')}</p>
-      {schedule.last_error && <p className="mt-1 break-words text-xs text-red-400">上次备份失败：{schedule.last_error}</p>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-gray-500">上次自动备份：{formatTime(schedule.last_run, '还没有备份过')}</p>
+        <button type="button" onClick={backUpNow} disabled={busy || backingUp} className={btnDark}>
+          {backingUp ? '正在备份...' : '立即备份'}
+        </button>
+      </div>
+      {schedule.last_error && <p className="mt-1 break-words text-xs text-red-400">上次自动备份失败：{schedule.last_error}</p>}
       {files.length > 0 && (
-        <ul className="mt-3 space-y-2" aria-label="已有的自动备份">
+        <ul className="mt-3 space-y-2" aria-label="服务器上的备份">
           {files.map(file => (
             <BackupRow key={file.name} file={file} disabled={busy} onRestore={() => restore(file)} onDelete={() => remove(file)} />
           ))}
         </ul>
       )}
       {message && <p className={"mt-3 " + messageClass(message)} role="status">{message}</p>}
+      {reloadButton}
     </div>
   )
 }

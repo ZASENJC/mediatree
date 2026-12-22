@@ -36,6 +36,8 @@ const byNewest = (a: Task, b: Task) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
 export function upsertTask(task: Task) {
   const rest = snapshot.tasks.filter(item => item.id !== task.id)
   publish({ supported: true, tasks: [task, ...rest].sort(byNewest).slice(0, MAX_TASKS) })
+  // 刚开始的任务要马上改用较密的轮询，不等空闲时排的那一次。
+  schedule()
 }
 
 function listenLive() {

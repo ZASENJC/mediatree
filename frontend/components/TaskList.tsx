@@ -32,12 +32,14 @@ const STATE_LABELS: Record<Task['state'], string> = {
 }
 
 export function taskTitle(task: Task): string {
-  const target = (task.scope || '').split('/').filter(Boolean).pop()
+  // 只有媒体库路径和插件名对用户有意义，别的 scope 是内部标识。
+  const scope = task.kind === 'plugin-install' || task.scope?.includes('/') ? task.scope : ''
+  const target = (scope || '').split('/').filter(Boolean).pop()
   const kind = KIND_LABELS[task.kind] ?? task.kind
   return target ? `${kind} · ${target}` : kind
 }
 
-function taskError(task: Task): string {
+export function taskError(task: Task): string {
   const { error } = task
   if (typeof error === 'string') return error
   const detail = error as { message?: unknown; detail?: unknown } | null | undefined

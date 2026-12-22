@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { api, setToken, getToken, getServerUrl, setServerUrl, isNativeApp } from '../../sdk/api'
 import { ApiError, errorText } from '../../sdk/api/errors'
+import { useRetryCountdown } from '../../sdk/useRetryCountdown'
 
 function loginErrorText(error: unknown, setupMode: boolean): string {
   if (error instanceof ApiError) {
@@ -37,7 +38,7 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [adminLost, setAdminLost] = useState('')
-  const [waitSeconds, setWaitSeconds] = useState(0)
+  const [waitSeconds, startWaiting] = useRetryCountdown(() => setError(''))
   const [needAuth, setNeedAuth] = useState(true)
   const [authConfigured, setAuthConfigured] = useState(true)
   const [checking, setChecking] = useState(true)
@@ -71,12 +72,6 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
       setChecking(false)
     }).catch(() => setChecking(false))
   }, [nativeApp])
-
-  useEffect(() => {
-    if (waitSeconds <= 0) return
-    const timer = window.setTimeout(() => setWaitSeconds(seconds => seconds - 1), 1000)
-    return () => window.clearTimeout(timer)
-  }, [waitSeconds])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -123,7 +118,7 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'admin_lost') setAdminLost(err.message)
       else setError(loginErrorText(err, setupMode))
-      if (err instanceof ApiError && err.status === 429) setWaitSeconds(err.retryAfter)
+      if (err instanceof ApiError && err.status === 429) startWaiting(err.retryAfter)
     }
     setLoading(false)
   }

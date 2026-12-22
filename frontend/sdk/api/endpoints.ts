@@ -1,6 +1,7 @@
 import { authHeaders, clearCache, request } from './client'
 import { downloadFile } from './download'
 import { apiErrorFrom } from './errors'
+import type { RestoreResult } from './platform'
 import { appendMediaToken, ensureMediaToken, resolveApiUrl, resolveMediaUrl } from './mediaUrls'
 import { clearActiveLibrary, getActiveLibrary, getApiBase, setToken } from './session'
 import type {
@@ -324,7 +325,7 @@ export const api = {
   restoreBackupFile: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
-    return request<{ ok: boolean }>('/restore/upload', { method: 'POST', body: formData })
+    return request<RestoreResult>('/restore/upload', { method: 'POST', body: formData })
   },
 
   getRecentWatched: (limit?: number, offset?: number) => {

@@ -29,6 +29,26 @@ async function mockTasks(page: Page) {
   return state
 }
 
+async function mockBackups(page: Page) {
+  const backups = [{ name: 'mediatree_auto_20261222_040000.db', size: 5_242_880, created_at: now }]
+  const task = { ...backupTask, trigger: 'manual', error: null, scope: 'server', state: 'running', finished_at: null as number | null }
+  const tasks: unknown[] = []
+  await page.route('**/api/backup/schedule', route => json(route, {
+    enabled: false, interval_hours: 24, keep: 7, last_run: null, last_error: null, next_run: null,
+  }))
+  await page.route('**/api/backups', route => {
+    if (route.request().method() !== 'POST') return json(route, { backups })
+    tasks.push(task)
+    const started = { ...task }
+    setTimeout(() => {
+      Object.assign(task, { state: 'done', finished_at: Date.now() })
+      backups.unshift({ name: 'mediatree_backup_20261222_120000.db', size: 5_300_000, created_at: Date.now() })
+    }, 1000)
+    return json(route, started)
+  })
+  return { tasks }
+}
+
 test('任务中心：顶栏提示、取消、设置页里的完整列表', async ({ page }) => {
   await mockTasks(page)
   await page.goto('/')
@@ -175,11 +195,79 @@ test('自动备份：修改设置、删除备份', async ({ page }) => {
   await page.getByLabel('保留份数').selectOption('14')
   await expect.poll(() => schedule).toMatchObject({ enabled: true, interval_hours: 24, keep: 14 })
 
-  const list = page.getByRole('list', { name: '已有的自动备份' }).getByRole('listitem')
+  const list = page.getByRole('list', { name: '服务器上的备份' }).getByRole('listitem')
   await expect(list).toHaveCount(2)
   page.once('dialog', dialog => dialog.accept())
   await list.first().getByRole('button', { name: '删除' }).click()
   await expect(list).toHaveCount(1)
+})
+
+test('立即备份：完成后列表里出现新文件', async ({ page }) => {
+  const { tasks } = await mockBackups(page)
+  await page.route('**/api/tasks?*', route => json(route, { tasks }))
+  await page.route('**/api/events', route => json(route, { detail: 'Not Found' }, 404))
+  await page.goto('/')
+  await openSettings(page, '数据与更新')
+  await page.getByRole('button', { name: '立即备份' }).click()
+  await expect(page.getByText('备份完成')).toBeVisible()
+  await expect(page.getByRole('list', { name: '服务器上的备份' }).getByRole('listitem')).toHaveCount(2)
+})
+
+test('恢复后有孤立记录时先说明，再由用户刷新', async ({ page }) => {
+  await mockBackups(page)
+  await page.route('**/api/backups/*/restore', route => json(route, { ok: true, message: 'Backup restored successfully', orphan_count: 4 }))
+  await page.goto('/')
+  await openSettings(page, '数据与更新')
+  await expect(page.getByText('备份不含设置')).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('list', { name: '服务器上的备份' }).getByRole('button', { name: '恢复' }).click()
+  await expect(page.getByText('4 条标签、观看记录或分类找不到对应的影片')).toBeVisible()
+  await expect(page.getByRole('button', { name: '立即备份' })).toBeDisabled()
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: '知道了，刷新页面' }).click()])
+})
+
+test('别处恢复了数据库：提示并重新取当前页的数据', async ({ page }) => {
+  await mockTasks(page)
+  await page.unroute('**/api/events')
+  let restored = false
+  await page.route('**/api/events', route => {
+    if (!restored) return new Promise(resolve => setTimeout(() => resolve(route.abort()), 500))
+    const line = { type: 'database.restored', ts: now, data: {} }
+    return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${JSON.stringify(line)}\n` })
+  })
+  await page.goto('/')
+  await expect(page.locator('.home-poster-card').first()).toBeVisible()
+  await page.route('**/api/folders*', route => json(route, { tree: [], total: 0 }))
+  await page.route('**/api/movies?*', route => json(route, { movies: [], total: 0 }))
+  restored = true
+  await expect(page.getByText('数据库已恢复')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.home-poster-card')).toHaveCount(0)
+})
+
+test('改密：限速时倒计时，成功后换用新会话', async ({ page }) => {
+  let limited = true
+  let renewed: unknown = null
+  await page.route('**/api/auth/change-password', route => limited
+    ? json(route, { detail: '尝试次数过多，请在 2 秒后重试。' }, 429, { 'Retry-After': '2' })
+    : json(route, { ok: true }))
+  await page.route('**/api/auth/login', async route => {
+    renewed = route.request().postDataJSON()
+    return json(route, { ok: true, token: await page.evaluate(() => localStorage.getItem('mediatree_token')) })
+  })
+  await page.goto('/')
+  await openSettings(page, '账号安全')
+  await page.getByLabel('当前用户名').fill('admin')
+  await page.getByLabel('当前密码').fill('old-password')
+  await page.getByLabel('新用户名').fill('admin')
+  await page.getByLabel('新密码').fill('new-password')
+  const submit = page.getByRole('button', { name: '修改用户名/密码' })
+  await submit.click()
+  await expect(page.getByText('更新失败：尝试次数过多，请在 2 秒后重试。')).toBeVisible()
+  await expect(page.getByRole('button', { name: /请等待 \d 秒/ })).toBeDisabled()
+  limited = false
+  await submit.click()
+  await expect(page.getByText('密码已更新')).toBeVisible()
+  expect(renewed).toEqual({ username: 'admin', password: 'new-password' })
 })
 
 test.describe('登录提示', () => {
@@ -192,11 +280,20 @@ test.describe('登录提示', () => {
     await page.getByRole('button', { name: '登录' }).click()
   }
 
-  test('尝试太多次时倒计时并禁用按钮', async ({ page }) => {
-    await page.route('**/api/auth/login', route => json(route, { detail: '尝试次数过多，请稍后再试' }, 429, { 'Retry-After': '30' }))
+  test('尝试太多次时倒计时，到时间后提示消失', async ({ page }) => {
+    await page.route('**/api/auth/login', route => json(route, { detail: '登录失败次数过多，请在 3 秒后重试。', code: 'too_many_attempts' }, 429, { 'Retry-After': '3' }))
     await submit(page)
-    await expect(page.getByRole('alert')).toContainText('尝试次数过多')
-    await expect(page.getByRole('button', { name: /请等待 \d+ 秒/ })).toBeDisabled()
+    await expect(page.getByRole('alert')).toHaveText('登录失败次数过多，请在 3 秒后重试。')
+    await expect(page.getByRole('button', { name: /请等待 \d 秒/ })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '登录' })).toBeEnabled()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('配置无法读取时显示服务器给出的原因', async ({ page }) => {
+    const detail = '配置文件 config.json 无法读取，已锁定登录与初始化。请在服务器上从备份恢复该文件后重启。'
+    await page.route('**/api/auth/login', route => json(route, { detail }, 503))
+    await submit(page)
+    await expect(page.getByRole('alert')).toHaveText(detail)
   })
 
   test('管理员信息丢失时给出恢复办法', async ({ page }) => {

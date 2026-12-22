@@ -8,6 +8,7 @@ import { FALLBACK_SCRAPER_OPTIONS, normalizeLibraryScraperOptions } from '../../
 import { getUiPrefs, setUiPrefs } from '../../sdk/store'
 import { useTasks } from '../../sdk/useTasks'
 import { TaskList } from '../../components/TaskList'
+import { AccountPanel } from './AccountPanel'
 import { AutoBackupPanel } from './AutoBackupPanel'
 import { BackupPanel } from './BackupPanel'
 import { ServicesPanel } from './ServicesPanel'
@@ -112,12 +113,6 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
   )
 
   // auth
-  const [oldUser, setOldUser] = useState('')
-  const [oldPass, setOldPass] = useState('')
-  const [newUser, setNewUser] = useState('')
-  const [newPass, setNewPass] = useState('')
-  const [authMsg, setAuthMsg] = useState('')
-  const [authSaving, setAuthSaving] = useState(false)
 
   const closeTimer = useRef<number | null>(null)
   const settingsScrollbarTimer = useRef<number | null>(null)
@@ -245,24 +240,6 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
     }
   }
 
-  const handleChangeAuth = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setAuthSaving(true)
-    setAuthMsg('')
-    try {
-      await api.changePassword(oldUser, oldPass, newUser, newPass)
-      setAuthMsg('密码已更新')
-      setOldUser('')
-      setOldPass('')
-      setNewUser('')
-      setNewPass('')
-    } catch (error) {
-      const wrongPassword = error instanceof ApiError && error.status === 401
-      setAuthMsg(wrongPassword ? '更新失败（旧凭证错误）' : `更新失败：${errorText(error)}`)
-    }
-    setAuthSaving(false)
-  }
-
   const handleSaveServerUrl = () => {
     const normalized = saveServerUrl(serverUrlInput)
     setServerUrlInput(normalized)
@@ -381,40 +358,6 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
 
         <ThemePanel />
       </div>
-    </div>
-  )
-
-  const renderSecurityTab = () => (
-    <div className={cardClass}>
-      <h2 className={sectionTitle}>账号安全</h2>
-      <form onSubmit={handleChangeAuth} className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className={labelClass}>当前用户名</label>
-            <input type="text" value={oldUser} onChange={e => setOldUser(e.target.value)} className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>当前密码</label>
-            <input type="password" value={oldPass} onChange={e => setOldPass(e.target.value)} className={inputClass} />
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className={labelClass}>新用户名</label>
-            <input type="text" value={newUser} onChange={e => setNewUser(e.target.value)} className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>新密码</label>
-            <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} className={inputClass} />
-          </div>
-        </div>
-        {authMsg && (
-          <p className={"text-xs " + (authMsg.includes('失败') ? 'text-red-400' : 'text-green-400')}>{authMsg}</p>
-        )}
-        <button type="submit" disabled={authSaving} className={btnPrimary + " disabled:opacity-50"}>
-          {authSaving ? '更新中...' : '修改用户名/密码'}
-        </button>
-      </form>
     </div>
   )
 
@@ -651,7 +594,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
       case 'general':
         return renderGeneralTab()
       case 'security':
-        return renderSecurityTab()
+        return <AccountPanel />
       case 'library':
         return renderLibraryTab()
       case 'scraper':

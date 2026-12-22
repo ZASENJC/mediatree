@@ -1,16 +1,14 @@
 import { useState } from 'react'
-import { api, clearCache } from '../../sdk/api'
+import { api } from '../../sdk/api'
 import { errorText } from '../../sdk/api/errors'
 import { btnPrimary, cardClass, inputClass, labelClass, messageClass, sectionTitle } from './settingsUi'
-
-export function reloadAfterRestore() {
-  clearCache()
-  window.setTimeout(() => window.location.reload(), 800)
-}
+import { useRestore } from './useRestore'
 
 export function BackupPanel() {
   const [busy, setBusy] = useState<'core' | 'full' | 'restore' | null>(null)
   const [message, setMessage] = useState('')
+  const { restore: runRestore, waiting, reloadButton } = useRestore()
+  const disabled = busy !== null || waiting
 
   const download = async (type: 'core' | 'full') => {
     setBusy(type)
@@ -30,9 +28,7 @@ export function BackupPanel() {
     setBusy('restore')
     setMessage('正在恢复，请不要关闭页面…')
     try {
-      await api.restoreBackupFile(file)
-      setMessage('恢复成功，即将刷新页面...')
-      reloadAfterRestore()
+      setMessage(await runRestore(() => api.restoreBackupFile(file)))
     } catch (error) {
       setMessage(`恢复失败：${errorText(error)}`)
     }
@@ -43,15 +39,18 @@ export function BackupPanel() {
     <div className={cardClass}>
       <h2 className={sectionTitle}>数据备份与恢复</h2>
       <div className="settings-backup-actions">
-        <button type="button" onClick={() => download('core')} disabled={busy !== null} className={btnPrimary}>
+        <button type="button" onClick={() => download('core')} disabled={disabled} className={btnPrimary}>
           {busy === 'core' ? '准备中...' : '下载数据库备份'}
         </button>
-        <button type="button" onClick={() => download('full')} disabled={busy !== null} className={btnPrimary}>
+        <button type="button" onClick={() => download('full')} disabled={disabled} className={btnPrimary}>
           {busy === 'full' ? '准备中...' : '下载完整备份 (含封面图)'}
         </button>
       </div>
       <p className="mt-3 text-xs text-gray-500">
         备份文件可通过下方上传恢复。完整备份包含数据库 + 所有封面图片缓存。
+      </p>
+      <p className="mt-1 text-xs text-gray-500">
+        备份不含设置（账号、刮削令牌等）和上传的字体，需要时请另外保存。
       </p>
       <div className="mt-3">
         <label className={labelClass} htmlFor="settings-restore-file">上传备份恢复</label>
@@ -60,7 +59,7 @@ export function BackupPanel() {
             id="settings-restore-file"
             type="file"
             accept=".db,.tar.gz,.gz"
-            disabled={busy !== null}
+            disabled={disabled}
             onChange={e => {
               const file = e.target.files?.[0]
               e.currentTarget.value = ''
@@ -71,6 +70,7 @@ export function BackupPanel() {
         </div>
       </div>
       {message && <p className={"mt-3 " + messageClass(message)} role="status">{message}</p>}
+      {reloadButton}
     </div>
   )
 }

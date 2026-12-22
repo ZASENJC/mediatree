@@ -34,6 +34,7 @@ export const SETTINGS_SOURCES = [
   SRC.settings,
   'features/settings/settingsUi.tsx',
   'features/settings/ThemePanel.tsx',
+  'features/settings/AccountPanel.tsx',
   'features/settings/BackupPanel.tsx',
   'features/settings/AutoBackupPanel.tsx',
   'features/settings/UpdatePanel.tsx',
