@@ -273,7 +273,18 @@ pub struct Registry {
     /// is registered but not running, so it cannot satisfy anyone yet.
     generations: BTreeMap<String, u64>,
     run_root: std::path::PathBuf,
+    /// Modules whose address does not follow the per-generation rule.
+    pinned: BTreeMap<String, std::path::PathBuf>,
 }
+
+/// What the host itself provides to modules (`02 §3.1`).
+pub const HOST_CAPABILITIES: [&str; 5] = [
+    "config.read@1",
+    "tasks@1",
+    "events@1",
+    "host.maintenance@1",
+    "host.modules@1",
+];
 
 impl Registry {
     /// An empty registry whose socket paths live under `run_root`
@@ -285,6 +296,7 @@ impl Registry {
             providers: BTreeMap::new(),
             generations: BTreeMap::new(),
             run_root: run_root.into(),
+            pinned: BTreeMap::new(),
         }
     }
 
@@ -292,6 +304,34 @@ impl Registry {
     #[must_use]
     pub fn run_root(&self) -> &std::path::Path {
         &self.run_root
+    }
+
+    /// Registers the host's own capabilities at its fixed socket.
+    pub fn register_host(&mut self, socket: impl Into<std::path::PathBuf>) {
+        for capability in HOST_CAPABILITIES {
+            self.providers
+                .insert(capability.to_string(), "host".to_string());
+        }
+        self.pin_socket("host", socket);
+        self.set_generation("host", crate::identity::HOST_GENERATION);
+    }
+
+    /// Makes `module` resolve to `socket` in every generation.
+    pub fn pin_socket(&mut self, module: &str, socket: impl Into<std::path::PathBuf>) {
+        self.pinned.insert(module.to_string(), socket.into());
+    }
+
+    /// Whether `module`'s manifest lets it call `capability`.
+    ///
+    /// Scraper plugins are installed at run time, so metadata cannot name them all.
+    #[must_use]
+    pub fn declares(&self, module: &str, capability: &str) -> bool {
+        self.registrations.get(module).is_some_and(|registration| {
+            registration
+                .requires
+                .iter()
+                .any(|required| required.cap == capability)
+        }) || (module == "metadata" && capability.starts_with("scraper."))
     }
 
     /// Adds one module's declared capabilities.
@@ -340,6 +380,13 @@ impl Registry {
         self.registrations
             .insert(registration.id.clone(), registration);
         Ok(())
+    }
+
+    /// Forgets a module and what it provides.
+    pub fn unregister(&mut self, module: &str) {
+        self.registrations.remove(module);
+        self.providers.retain(|_, provider| provider != module);
+        self.generations.remove(module);
     }
 
     /// Convenience: register straight from a manifest.
@@ -431,7 +478,11 @@ impl Registry {
             module: module.clone(),
             generation: *generation,
             capability: capability.to_string(),
-            socket: socket_path(&self.run_root, module, *generation),
+            socket: self
+                .pinned
+                .get(module)
+                .cloned()
+                .unwrap_or_else(|| socket_path(&self.run_root, module, *generation)),
         })
     }
 
