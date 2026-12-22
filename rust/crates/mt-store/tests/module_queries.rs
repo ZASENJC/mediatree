@@ -81,13 +81,21 @@ fn a_wildcard_in_a_folder_name_is_literal() {
     });
 }
 
+// DIFF-114
 #[test]
-fn a_scrape_visits_each_folder_once_in_id_order() {
+fn a_scrape_sees_every_movie_of_a_library_page_by_page() {
     with_store(|conn| {
-        let targets = scrape_targets(conn, "/a").unwrap();
-        let ids: Vec<_> = targets.iter().filter_map(|row| row.id()).collect();
-        assert_eq!(ids, [1, 2, 5]);
-        assert_eq!(targets[0].fields().len(), 19);
+        let page = |after, limit| scrape_targets(conn, "/a", after, limit).unwrap();
+        let ids =
+            |rows: &[mt_store::Row]| rows.iter().filter_map(|row| row.id()).collect::<Vec<_>>();
+        // 4 is an extra, 6 lies directly under the root and 7 is in another library.
+        assert_eq!(ids(&page(0, 100)), [1, 2, 3, 5]);
+        assert_eq!(ids(&page(0, 2)), [1, 2]);
+        assert_eq!(ids(&page(2, 2)), [3, 5]);
+        assert!(page(5, 2).is_empty());
+        let row = &page(0, 1)[0];
+        assert_eq!(row.fields().len(), 20);
+        assert!(row.get("scraper_source").is_some());
     });
 }
 
