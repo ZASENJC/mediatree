@@ -1733,6 +1733,34 @@ diff_rules:
     verify: "三个模块的具名测试。"
     reason: "Python 没有上限，或会返回目录之外的文件。"
 
+  - id: R-113
+    diff: DIFF-113
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [artwork], surface: cover-compression}
+    compare:
+      mode: conditional
+      when: {source_color_space: cmyk}
+      then: {mode: right-authoritative, require: {result: "输出 RGB 的 JPEG"}}
+      else: {mode: identical}
+    verify: "artwork 图片对照，单独统计。"
+    reason: "部分浏览器和电视不能正确显示 CMYK 的 JPEG。"
+
+  - id: R-114
+    diff: DIFF-114
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata, mt-store], surface: automatic-scrape}
+    compare:
+      mode: conditional
+      when: {folder_has_scraped_movie: true, folder_has_unscraped_movie: true}
+      then: {mode: right-authoritative, require: {result: "沿用文件夹已有的匹配，只补空缺"}}
+      else: {mode: identical}
+    verify: "metadata 测试覆盖加新集、改名后重新刮削和无变化时不发请求。"
+    reason: "Python 跳过整个文件夹，新加的集一直没有资料。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
