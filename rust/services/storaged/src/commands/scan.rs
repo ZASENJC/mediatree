@@ -191,11 +191,14 @@ fn update_special(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), Storage
         .map_err(sqlite_error)
 }
 
-/// `database.py:213-245`.
+/// `database.py:213-245`, except that a title taken from the file name follows it when the
+/// name is read differently than before (DIFF-116).
 fn update_main(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), StoragedError> {
     tx.execute(
             "UPDATE movies SET code=?, \
-             title=COALESCE(NULLIF(title, ''), ?), actress=COALESCE(?, actress), \
+             title=CASE WHEN scraper_source IS NULL AND title=clean_title AND clean_title<>? \
+               THEN COALESCE(?, title) ELSE COALESCE(NULLIF(title, ''), ?) END, \
+             actress=COALESCE(?, actress), \
              release_date=COALESCE(?, release_date), \
              duration=COALESCE(?, duration), cover_local=COALESCE(?, cover_local), \
              cover_remote=COALESCE(?, cover_remote), fanart_local=COALESCE(?, fanart_local), \
@@ -212,6 +215,8 @@ fn update_main(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), StoragedEr
              WHERE path=?",
             rusqlite::params![
                 item.code,
+                item.clean_title,
+                item.title,
                 item.title,
                 item.actress,
                 item.release_date,

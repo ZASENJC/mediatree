@@ -344,7 +344,13 @@ fn sidecar_scores_and_languages() {
     for row in file["fixtures"].as_array().unwrap() {
         let video = RelatedName::new(row["video_stem"].as_str().unwrap());
         assert_eq!(json!(video.episode()), row["video_episode"], "{row}");
-        assert_eq!(video.series, row["video_series_key"], "{row}");
+        // DIFF-116: ` - 01` is an episode and not part of the title.
+        let series = row["video_series_key"].as_str().unwrap();
+        let series = match series.strip_prefix("sousou no frieren ") {
+            Some("01" | "02") => "sousou no frieren",
+            _ => series,
+        };
+        assert_eq!(video.series, series, "{row}");
         for candidate in row["scores"].as_array().unwrap() {
             let related = RelatedName::new(&stem(candidate["candidate"].as_str().unwrap()));
             assert_eq!(
@@ -360,6 +366,21 @@ fn sidecar_scores_and_languages() {
         }
     }
     assert!(scored > 0);
+}
+
+#[test]
+fn diff_116_half_an_episode_gets_no_files_of_the_whole_one() {
+    let name = |name: &str| RelatedName::new(mt_naming::py::path_stem(name));
+    let whole = name("[G] Show - 12 [1080p].mkv");
+    let half = name("[G] Show - 12.5 [1080p].mkv");
+    let subtitles = [
+        name("[G] Show - 12.chs.ass"),
+        name("[G] Show - 12.5.chs.ass"),
+    ];
+    assert_eq!((whole.episode(), half.episode()), (Some(12), None));
+    assert!(match_score(&whole, &subtitles[0]) > 0 && match_score(&half, &subtitles[1]) > 0);
+    assert_eq!(match_score(&whole, &subtitles[1]), 0);
+    assert_eq!(match_score(&half, &subtitles[0]), 0);
 }
 
 // DIFF-038

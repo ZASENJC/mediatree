@@ -144,16 +144,21 @@ pub struct RestoredFile {
 pub struct MoveMovies {
     /// The scanned library; must match the lease scope.
     pub media_root: String,
-    /// At most as many as one upsert may carry.
+    /// At most [`MAX_MOVES`](crate::MAX_MOVES), each with its own id and target. They all
+    /// happen at once, so files may have swapped names.
     pub moves: Vec<MovieMove>,
 }
 
 /// One renamed file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MovieMove {
+    /// The movie. Together with `from` this keeps a request that is sent twice from moving
+    /// another one.
+    pub id: i64,
     /// The stored path.
     pub from: String,
-    /// The path to store; one that already has a row is left alone, and so is the movie.
+    /// The path to store. A row of this library that has it and holds nothing of the user's
+    /// is replaced; any other one stays, and so does this movie.
     pub to: String,
     /// Removes scraped data and everything read from the old name.
     pub forget_scraped: bool,

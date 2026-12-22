@@ -127,11 +127,15 @@ impl Folder<'_> {
         item.title = nfo_title.or_else(|| clean_title.clone());
         item.display_title = filled(info.display_title).or_else(|| clean_title.clone());
         item.clean_title = clean_title;
-        if let Some(episode) = info.episode {
-            item.episode_number = Some(episode.into());
+        if !info.episode_label.is_empty() {
+            let episode = info.episode.map(i64::from);
+            item.episode_number = episode;
             item.tmdb_type = Some("tv".to_owned());
-            item.tmdb_episode = Some(episode.into());
-            item.tmdb_season = Some(season_from_folder(self.name).unwrap_or(1));
+            item.tmdb_episode = episode;
+            let season = season_from_folder(self.name).or(info.season);
+            item.tmdb_season = Some(season.unwrap_or(1));
+            // The number columns cannot hold 12.5, so the title has to tell it.
+            item.episode_title = episode.is_none().then_some(info.episode_label);
         }
     }
 

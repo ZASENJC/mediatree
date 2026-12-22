@@ -64,6 +64,7 @@ fn expected_rows(run: &Value, root: &str) -> BTreeMap<String, Value> {
         if ["HEVC-10", "MA-10", "X2-64", "X2-65"].contains(&row["code"].as_str().unwrap()) {
             row["code"] = row["clean_title"].clone();
         }
+        recognize_dashed_episode(row);
         // DIFF-045: the NFO counts now.
         if row["folder_levels"]
             .as_str()
@@ -77,6 +78,34 @@ fn expected_rows(run: &Value, root: &str) -> BTreeMap<String, Value> {
         }
     }
     rows
+}
+
+/// `Show - 01` is episode 1 of `Show` now (DIFF-116).
+fn recognize_dashed_episode(row: &mut Value) {
+    let old = row["clean_title"].as_str().unwrap().to_owned();
+    let Some((title, number)) = old.split_once(" - ") else {
+        return;
+    };
+    let episode: i64 = number.parse().unwrap();
+    for column in ["code", "title", "clean_title"] {
+        if row[column] == old.as_str() {
+            row[column] = title.into();
+        }
+    }
+    row["display_title"] = format!("{title} - EP{number}").into();
+    row["episode_number"] = episode.into();
+    let naming = |title: &str, episode: &str, label: &str, display: &str| {
+        format!(
+            r#""clean_title": "{title}", "episode": {episode}, "episode_label": "{label}", "display_title": "{display}""#
+        )
+    };
+    let label = format!("EP{number}");
+    let display = format!("{title} - {label}");
+    let metadata = row["local_metadata"].as_str().unwrap().replace(
+        &naming(&old, "null", "", &old),
+        &naming(title, &episode.to_string(), &label, &display),
+    );
+    row["local_metadata"] = metadata.into();
 }
 
 /// Takes the NFO out of `local_metadata`, which leaves it parsed; the unit tests compare it.
