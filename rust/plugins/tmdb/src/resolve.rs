@@ -1,0 +1,223 @@
+//! TMDB 单来源解析：IMDB ID → TMDB ID → 标题搜索。跨来源回退归 metadata。
+
+use crate::api::Api;
+use crate::detail::{fetch, fetch_by_imdb, search, Kind};
+use crate::ids::{extract_imdb_id, extract_tmdb_token, media_type_scores, TmdbToken};
+use crate::json::{parse, Json};
+use crate::naming::{
+    build_search_queries, clean_search_title, is_specific_search_query, title_matches, trim,
+};
+use crate::types::{Host, Level, ResolveInput, ResolveMode};
+
+/// 只评估每次搜索的前几条，与 Python 相同。
+const EVALUATED: usize = 3;
+const MAX_ALIASES: usize = 5;
+const MAX_ALIAS_QUERIES: usize = 3;
+
+pub struct Match {
+    pub detail: Json,
+    pub exact: bool,
+}
+
+/// `kind` 为 `None` 时是 `auto`：同时考虑电影与剧集。
+pub fn resolve<H: Host>(
+    api: &mut Api<'_, H>,
+    kind: Option<Kind>,
+    input: &ResolveInput,
+) -> Option<Match> {
+    if !api.has_auth() {
+        api.host
+            .log(Level::Warn, "TMDB credentials not configured, skipping");
+        return None;
+    }
+    let mut names: Vec<&str> = input.candidate_names.iter().map(String::as_str).collect();
+    if names.is_empty() {
+        names = vec![&input.search_name, &input.code];
+    }
+    let mut clean_title = None;
+    if input.mode == ResolveMode::Full {
+        let movie = input
+            .movie_json
+            .as_deref()
+            .and_then(|text| parse(text).ok());
+        let movie = movie.unwrap_or(Json::Null);
+        if let Some(detail) = by_id(api, kind, &names, &movie) {
+            return Some(Match {
+                detail,
+                exact: true,
+            });
+        }
+    } else {
+        clean_title = input.clean_title.clone();
+    }
+    let clean_title = clean_title.unwrap_or_else(|| clean_search_title(&input.search_name, &names));
+    if clean_title.is_empty() && input.mode == ResolveMode::Full {
+        return None;
+    }
+    let query = TitleQuery {
+        clean_title: &clean_title,
+        folder_name: &input.search_name,
+        code: &input.code,
+    };
+    let kinds = match &kind {
+        Some(kind) => std::slice::from_ref(kind),
+        None => &[Kind::Movie, Kind::Tv],
+    };
+    let detail = title_search(api, &query, kinds)?;
+    Some(Match {
+        detail,
+        exact: false,
+    })
+}
+
+fn titled<H: Host>(api: &mut Api<'_, H>, kind: Kind, id: &str) -> Option<Json> {
+    fetch(api, kind, id).filter(|detail| detail.truthy("title").is_some())
+}
+
+fn by_id<H: Host>(
+    api: &mut Api<'_, H>,
+    kind: Option<Kind>,
+    names: &[&str],
+    movie: &Json,
+) -> Option<Json> {
+    if let Some(imdb_id) = names.iter().find_map(|name| extract_imdb_id(name)) {
+        let detail = fetch_by_imdb(api, &imdb_id).filter(|detail| {
+            let found = detail.get("media_type").and_then(Json::as_str);
+            kind.is_none_or(|kind| found == Some(kind.as_str()))
+        });
+        if detail.is_some() {
+            return detail;
+        }
+    }
+    let token = names.iter().find_map(|name| extract_tmdb_token(name));
+    let Some(kind) = kind else {
+        return auto_by_id(api, token?, names, movie);
+    };
+    let id = token
+        .map(|token| token.id)
+        .or_else(|| stored_id(movie, kind))?;
+    let detail = titled(api, kind, &id.to_string());
+    if detail.is_none() {
+        api.host
+            .log(Level::Warn, "TMDB ID 精确匹配失败，fallback 到标题搜索");
+    }
+    detail
+}
+
+/// 影片行里已有的 TMDB ID；类型不同的不能用。
+fn stored_id(movie: &Json, kind: Kind) -> Option<u64> {
+    let id = movie.truthy("tmdb_id")?.py_str();
+    let stored = movie.truthy("tmdb_type").map(Json::py_str);
+    let stored = stored.unwrap_or_default();
+    if !matches!(trim(&stored), "" | "None") && trim(&stored) != kind.as_str() {
+        return None;
+    }
+    trim(&id).parse().ok()
+}
+
+/// 没有写明类型的 ID：本地线索差 4 分以上只查一种，否则两种都查，都存在时要求差 2 分。
+fn auto_by_id<H: Host>(
+    api: &mut Api<'_, H>,
+    token: TmdbToken,
+    names: &[&str],
+    movie: &Json,
+) -> Option<Json> {
+    let id = token.id.to_string();
+    let scores = media_type_scores(movie, names);
+    if let Some(kind) = token.kind.or_else(|| scores.leader(4)) {
+        return titled(api, kind, &id);
+    }
+    let movie_detail = titled(api, Kind::Movie, &id);
+    let tv_detail = titled(api, Kind::Tv, &id);
+    match (movie_detail, tv_detail) {
+        (Some(movie), Some(tv)) => match scores.leader(2) {
+            Some(Kind::Tv) => Some(tv),
+            Some(_) => Some(movie),
+            None => None,
+        },
+        (movie, tv) => movie.or(tv),
+    }
+}
+
+struct TitleQuery<'a> {
+    clean_title: &'a str,
+    folder_name: &'a str,
+    code: &'a str,
+}
+
+impl TitleQuery<'_> {
+    fn accepts(&self, row: &Json, query: &str) -> bool {
+        ["title", "original_title"].iter().any(|key| {
+            let title = row.non_empty_str(key).unwrap_or("");
+            title_matches(title, self.clean_title, self.code)
+                || title_matches(title, query, self.code)
+        })
+    }
+
+    /// 首个匹配的候选。结果很少且搜索词足够具体时放宽：`anchor` 那次搜索直接取第一条。
+    fn pick<'r>(&self, rows: &'r [Json], query: &str, anchor: Option<&str>) -> Option<&'r Json> {
+        let relaxed = anchor == Some(query) && rows.len() <= 2 && is_specific_search_query(query);
+        rows.iter()
+            .take(EVALUATED)
+            .find(|row| relaxed || self.accepts(row, query))
+    }
+}
+
+fn title_search<H: Host>(
+    api: &mut Api<'_, H>,
+    title: &TitleQuery<'_>,
+    kinds: &[Kind],
+) -> Option<Json> {
+    let fallbacks = [title.folder_name, title.code];
+    let queries = build_search_queries(title.clean_title, &fallbacks, &[]);
+    let anchor = queries.first().map(String::as_str);
+    let mut original_titles: Vec<String> = Vec::new();
+    for query in &queries {
+        let mut best = None;
+        for kind in kinds {
+            let rows = search(api, *kind, query);
+            let found = title.pick(&rows, query, anchor);
+            // Python 记录到命中为止看过的原名，供别名搜索使用。
+            for row in rows.iter().take(EVALUATED) {
+                if let Some(original) = row.non_empty_str("original_title") {
+                    if !original_titles.iter().any(|seen| seen == original) {
+                        original_titles.push(original.to_string());
+                    }
+                }
+            }
+            best = best.or_else(|| found.map(|row| (*kind, id_of(row))));
+        }
+        if let Some((kind, id)) = best {
+            return titled(api, kind, &id);
+        }
+    }
+    let known: Vec<String> = queries.iter().map(|query| query.to_lowercase()).collect();
+    original_titles.retain(|name| {
+        let name = trim(name).to_lowercase();
+        !name.is_empty() && !known.contains(&name)
+    });
+    original_titles.truncate(MAX_ALIASES);
+    if original_titles.is_empty() {
+        return None;
+    }
+    let queries = build_search_queries(title.clean_title, &fallbacks, &original_titles);
+    let anchor = queries.first().map(String::as_str);
+    let fresh = queries
+        .iter()
+        .filter(|query| !known.contains(&query.to_lowercase()));
+    for query in fresh.take(MAX_ALIAS_QUERIES) {
+        for kind in kinds {
+            let rows = search(api, *kind, query);
+            if let Some(row) = title.pick(&rows, query, anchor) {
+                return titled(api, *kind, &id_of(row));
+            }
+        }
+    }
+    None
+}
+
+fn id_of(row: &Json) -> String {
+    row.non_empty_str("source_id")
+        .unwrap_or_default()
+        .to_string()
+}

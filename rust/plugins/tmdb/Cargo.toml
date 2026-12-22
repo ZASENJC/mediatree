@@ -1,0 +1,30 @@
+[package]
+name = "plugin-tmdb"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+publish = false
+description = "MediaTree TMDB scraper plugin (mediatree:scraper@1)"
+
+# 插件是独立 workspace：目标平台是 wasm32-wasip2，不随 `rust/` 的成员一起构建。
+[workspace]
+
+[lib]
+# cdylib 是 Wasm 组件，rlib 供本机测试引用。
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+regex = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = "0.41"
+
+[dev-dependencies]
+plugin-runner = { path = "../../services/plugin-runner" }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[profile.dev.package.sha2]
+opt-level = 2
