@@ -30,7 +30,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use axum::http::StatusCode;
-use gateway::auth::{AuthState, Presented};
+use gateway::auth::{presented_media_token, AuthState};
 use mt_auth::{TokenKind, TokenSigner};
 use serde_json::Value;
 use support::{basic_header, Harness, HarnessConfig, Reply};
@@ -107,7 +107,7 @@ impl Credentials {
             headers.push(("authorization", value.as_str()));
         }
         if let Some(value) = &self.media_header {
-            headers.push(("x-media-tree-media-token", value.as_str()));
+            headers.push(("x-mediatree-media-token", value.as_str()));
         }
         headers
     }
@@ -168,7 +168,7 @@ async fn the_b8_matrix_has_no_unexplained_rows() {
 
     // Credentials for the configured install. `AuthState` is rebuilt with the same inputs the
     // harness used, so the signatures it produces are the ones the gateway will accept.
-    let state = AuthState::new("b8admin", "", PASSWORD, None);
+    let state = AuthState::new("b8admin", "", PASSWORD);
     let now = mt_auth::now_unix();
     let valid_session = state.sign_session(now + 604_800, NONCE).expect("signs");
     let valid_media = state.sign_media(now + 21_600, NONCE).expect("signs");
@@ -495,35 +495,13 @@ async fn the_media_access_precedence_matches_the_golden_note() {
     // `auth_gateway.policy.json` → `media_route_prefixes.token_carriers`: "valid header +
     // garbage query -> False; valid query + garbage header -> True". The second half is not a
     // matrix variant (no variant carries a bad header), so it is asserted directly.
-    let state = AuthState::new("b8admin", support::password_hash(PASSWORD), "", None);
+    let state = AuthState::new("b8admin", support::password_hash(PASSWORD), "");
     let now = mt_auth::now_unix();
     let good = state.sign_media(now + 3600, NONCE).expect("signs");
 
-    // Valid query + garbage header -> open.
-    assert_eq!(
-        gateway::auth::media_access(
-            &state,
-            &Presented {
-                media_token_query: Some(&good),
-                media_token_header: Some("garbage"),
-                ..Presented::default()
-            },
-            now
-        ),
-        Some(gateway::auth::MediaSource::Query)
-    );
-
-    // Valid header + garbage query -> closed (the matrix's `media-query-shadow`).
-    assert_eq!(
-        gateway::auth::media_access(
-            &state,
-            &Presented {
-                media_token_query: Some("garbage"),
-                media_token_header: Some(&good),
-                ..Presented::default()
-            },
-            now
-        ),
-        None
-    );
+    let open = |query: Option<&str>, header: Option<&str>| {
+        state.verify_media(presented_media_token(query, header), now)
+    };
+    assert!(open(Some(&good), Some("garbage")));
+    assert!(!open(Some("garbage"), Some(&good)));
 }

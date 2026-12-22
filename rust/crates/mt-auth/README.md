@@ -13,7 +13,8 @@
 
 | 模块 | 内容 | Python 来源 |
 |---|---|---|
-| `token` | `kind:expiry:nonce:hexsig` 的签发与 6 步校验；`TokenSigner` 带 DIFF-004 闸门 | `security.py:62-82` |
+| `token` | `kind:expiry:nonce:hexsig` 的签发与 6 步校验；`TokenSigner` 带 DIFF-004 闸门；`token_nonce` 取熵失败时返回错误，调用方必须拒绝签发 | `security.py:62-82` |
+| `internal` | 平台内部令牌 `T(P,g)`（CCR-009 §1）、`RootKey`、任意长度密钥的 HMAC 构造 | — |
 | `password` | `pbkdf2:salt16B:key32B`、sha256 × 100000、旧 sha256 透明升级 | `database.py:728-760`、`auth.py:13-35` |
 | `pyint` | CPython `int(str)` 的完整语法（`+42` / ` 42 ` / `1_000` / Unicode 数字） | — |
 | `pyhex` | CPython `bytes.fromhex()`（允许 ASCII 空白、大小写不敏感）与 `bytes.hex()` | — |
@@ -35,5 +36,4 @@ token 签名比较则**大小写敏感**。这两条规则相邻而且相反，�
 
 - 不含 HTTP：`X-MT-Auth` 的判定在网关（C5），本 crate 只提供原语。
 - 不读配置文件：`secret` 与 `configured` 由调用方传入，避免共享库持有全局状态（红线 4）。
-- 不实现 `download:` token 的单次消费存储：那是 host / gateway 的运行时状态（runtime.db），
-  本 crate 只提供格式与校验（DIFF-003）。
+- 不实现 `download:` token：五段格式与单次消费都在网关（DIFF-003）。

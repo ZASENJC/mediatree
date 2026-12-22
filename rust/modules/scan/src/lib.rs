@@ -8,6 +8,7 @@ mod queue;
 mod run;
 #[cfg(test)]
 mod tests;
+mod time;
 mod walk;
 
 pub use cleanup::{plan_cleanup, CleanupPlan, CleanupReport, MoviePath};
