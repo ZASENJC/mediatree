@@ -218,6 +218,8 @@ host 启动每个进程时设置如下环境变量：
 
 ## 7. 新增的对外管理接口
 
+机器可读清单在 `contracts/routes-native.yaml`，模块的 `module.json` 必须同时覆盖它和 `routes.yaml` 中属于自己的行（`xtask check-routes` 核对）。
+
 | 接口 | 鉴权 | 说明 |
 |---|---|---|
 | `GET /api/modules` | app | 列出所有模块：id、kind、version、gen、state（`starting` / `ready` / `degraded` / `draining` / `stopped` / `crashloop` / `disabled`）、health、最近错误 |

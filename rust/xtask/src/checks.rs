@@ -884,7 +884,25 @@ pub fn check_routes(root: &Path) -> Report {
         report.warn(finding);
     }
 
+    let native = match routes::load_native(&root.join("contracts/routes-native.yaml")) {
+        Ok(rows) => rows,
+        Err(findings) => {
+            report.extend(findings);
+            return report;
+        }
+    };
+    report.scanned += native.len();
     let by_owner = contract.by_owner();
+    let mut expected: BTreeMap<&str, BTreeSet<(String, String)>> = BTreeMap::new();
+    let frozen = by_owner.values().flatten();
+    let frozen = frozen.map(|route| (route.owner.as_str(), &route.method, &route.path));
+    let added = native.iter().map(|(owner, m, p)| (owner.as_str(), m, p));
+    for (owner, method, path) in frozen.chain(added) {
+        let rows = expected.entry(owner).or_default();
+        if !rows.insert((method.clone(), path.clone())) {
+            report.push(Finding::global(format!("duplicate route {method} {path}")));
+        }
+    }
     let mut notes: Vec<String> = Vec::new();
     for (owner, routes) in &by_owner {
         notes.push(format!(
@@ -912,7 +930,7 @@ pub fn check_routes(root: &Path) -> Report {
     }
     for manifest in manifests {
         report.scanned += 1;
-        report.extend(check_one_manifest(&contract, &manifest, &by_owner));
+        report.extend(check_one_manifest(&contract, &manifest, &expected));
     }
     report
 }
@@ -936,7 +954,7 @@ fn module_manifests(root: &Path) -> Vec<PathBuf> {
 fn check_one_manifest(
     contract: &RouteContract,
     manifest: &Path,
-    by_owner: &BTreeMap<&str, Vec<&routes::Route>>,
+    by_owner: &BTreeMap<&str, BTreeSet<(String, String)>>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     let text = match support::read_text(manifest) {
@@ -985,12 +1003,7 @@ fn check_one_manifest(
         })
         .collect();
 
-    let expected: BTreeSet<(String, String)> = by_owner
-        .get(module_id)
-        .into_iter()
-        .flatten()
-        .map(|route| (route.method.clone(), route.path.clone()))
-        .collect();
+    let expected = by_owner.get(module_id).cloned().unwrap_or_default();
 
     if expected.is_empty() {
         // CCR-005: a `core-service` may legitimately own no public routes
@@ -1049,22 +1062,23 @@ fn check_one_manifest(
             Some(((method, path), auth))
         })
         .collect();
-    for route in by_owner.get(module_id).into_iter().flatten() {
-        let key = (route.method.clone(), route.path.clone());
-        if let Some(auth) = declared_auth.get(&key) {
-            if route.auth.as_str() != auth {
-                findings.push(Finding::in_file(
-                    manifest,
-                    format!(
-                        "`{module_id}` declares `{}` as auth `{auth}`, but the contract says `{}`",
-                        route.signature(),
-                        route.auth.as_str()
-                    ),
-                ));
-            }
+    for (key, auth) in &declared_auth {
+        // Rows missing from the frozen contract come from routes-native.yaml.
+        let wanted = contract
+            .routes
+            .iter()
+            .find(|route| route.method == key.0 && route.path == key.1)
+            .map_or("app", |route| route.auth.as_str());
+        if wanted != auth {
+            findings.push(Finding::in_file(
+                manifest,
+                format!(
+                    "`{module_id}` declares `{} {}` as auth `{auth}`, but the contract says `{wanted}`",
+                    key.0, key.1
+                ),
+            ));
         }
     }
-    let _ = contract;
     findings
 }
 

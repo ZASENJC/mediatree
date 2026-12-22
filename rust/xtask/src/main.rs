@@ -12,10 +12,9 @@
 //!   check-public   the frozen public allowlist vs contracts/routes.yaml
 //!   check-routes   module manifests vs contracts/routes.yaml, ADR-013 counts
 //!   check-all      everything above, in the order a reviewer would run it
-//!   bundle         placeholder, see G1 / G3
-//!   sign           placeholder, see G3
+//!   bundle, archive, release-manifest, keygen, sign   packaging, see `pack.rs`
 //!
-//! Exit codes: 0 = pass, 1 = findings, 2 = bad usage, 3 = not implemented.
+//! Exit codes: 0 = pass, 1 = findings, 2 = bad usage or packaging error.
 
 mod checks;
 mod pack;
@@ -26,7 +25,7 @@ mod yaml;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use support::{Finding, Report};
+use support::Report;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -62,28 +61,11 @@ fn run(args: &[String]) -> Result<u8, String> {
         "check-public" => Ok(exit(checks::check_public(&root))),
         "check-routes" => Ok(exit(checks::check_routes(&root))),
         "check-all" => Ok(check_all(&root)),
-        "bundle" => {
-            let out = parse_flag(rest, "--out").map(PathBuf::from);
-            let report = pack::bundle(out.as_deref());
-            let code = exit(report);
-            // A placeholder must be obvious to a human reading the log, not just
-            // to a script reading the exit code.
-            if code != 0 {
-                eprintln!();
-                eprintln!("提示：bundle 目前是占位实现（未实现，见 G1 / G3 任务卡）。");
-            }
-            Ok(code)
-        }
-        "sign" => {
-            let bundle = parse_flag(rest, "--bundle").map(PathBuf::from);
-            let key_id = parse_flag(rest, "--key-id");
-            let report = pack::sign(bundle.as_deref(), key_id.as_deref());
-            let code = exit(report);
-            if code != 0 {
-                eprintln!();
-                eprintln!("提示：sign 目前是占位实现（未实现，见 G3 任务卡）。");
-            }
-            Ok(code)
+        "bundle" | "archive" | "release-manifest" | "keygen" | "sign" => {
+            package(command, rest, &root).map(|message| {
+                println!("{message}");
+                0
+            })
         }
         "help" | "--help" | "-h" => {
             print_usage();
@@ -93,6 +75,50 @@ fn run(args: &[String]) -> Result<u8, String> {
             eprintln!("xtask: unknown subcommand `{other}`");
             print_usage();
             Ok(2)
+        }
+    }
+}
+
+fn package(command: &str, args: &[String], root: &std::path::Path) -> Result<String, String> {
+    let need = |flag: &str| {
+        parse_flag(args, flag).ok_or_else(|| format!("{command} needs {flag} <value>"))
+    };
+    let path = |flag: &str| need(flag).map(PathBuf::from);
+    match command {
+        "bundle" => {
+            let input = pack::BundleInput {
+                out: path("--out")?,
+                bin_dir: path("--bin-dir")?,
+                wasm_dir: path("--wasm-dir")?,
+                frontend: path("--frontend")?,
+                platform: need("--platform")?,
+            };
+            let version = pack::bundle(root, &input)?;
+            Ok(format!("{version} -> {}", input.out.display()))
+        }
+        "archive" => {
+            let file = pack::archive(&path("--dir")?, &path("--out")?)?;
+            Ok(file.display().to_string())
+        }
+        "release-manifest" => {
+            let requires_image = need("--requires-image")? == "true";
+            let reason = need("--reason")?;
+            let file = pack::release_manifest(
+                &path("--dir")?,
+                &need("--version")?,
+                requires_image,
+                &reason,
+            )?;
+            Ok(file.display().to_string())
+        }
+        "keygen" => {
+            let dir = path("--out")?;
+            pack::keygen(&dir, &need("--key-id")?)?;
+            Ok(format!("key written to {}", dir.display()))
+        }
+        _ => {
+            let file = pack::sign(&path("--manifest")?, &path("--key")?)?;
+            Ok(file.display().to_string())
         }
     }
 }
@@ -205,12 +231,7 @@ fn exit(report: Report) -> u8 {
     } else {
         println!("  findings:");
         print!("{}", support::render_findings(&report.findings, 40));
-        // A placeholder is not a code defect; give it its own exit code.
-        if report.findings.iter().any(is_placeholder_finding) {
-            pack::NOT_IMPLEMENTED_EXIT as u8
-        } else {
-            1
-        }
+        1
     }
 }
 
@@ -225,10 +246,6 @@ fn print_warnings(report: &Report) {
         report.warnings.len()
     );
     print!("{}", support::render_findings(&report.warnings, 40));
-}
-
-fn is_placeholder_finding(finding: &Finding) -> bool {
-    finding.message.contains("未实现")
 }
 
 /// `--flag value` lookup. Unknown flags are ignored on purpose: the checks take
@@ -255,9 +272,13 @@ usage: cargo xtask <subcommand>
                  (escape hatch: `// allow-global: <reason>`)
   check-public   frozen public allowlist vs contracts/routes.yaml
   check-routes   module.json routes vs contracts/routes.yaml + ADR-013 counts
-  bundle         NOT IMPLEMENTED yet - see task card G1 / G3
-  sign           NOT IMPLEMENTED yet - see task card G3
+  bundle         --out --bin-dir --wasm-dir --frontend --platform
+                 lay out the application directory
+  archive        --dir --out: pack that directory reproducibly
+  release-manifest  --dir --version --requires-image true|false --reason
+  keygen         --out --key-id: create a release signing key
+  sign           --manifest --key: write <manifest>.sig
 
-exit codes: 0 pass, 1 findings, 2 usage, 3 not implemented"
+exit codes: 0 pass, 1 findings, 2 usage or packaging error"
     );
 }
