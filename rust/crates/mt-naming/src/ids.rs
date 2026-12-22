@@ -1,6 +1,7 @@
 //! TMDB, IMDB and release codes embedded in names (Python: `title_match.py`).
 
-use crate::anime::is_technical_tag;
+use crate::anime::{is_technical_tag, strip_known_extension};
+use crate::dashed::dashed_episode;
 use crate::py::{is_space, parse_int, strip};
 use crate::py_regex;
 
@@ -249,6 +250,9 @@ pub(crate) fn clean_jav_title(name: &str) -> &str {
 /// The first code-like run in `name` that is not an encoder or resolution name.
 #[must_use]
 pub fn extract_code(name: &str, clean_jav_prefix: bool) -> Option<String> {
+    // The checksum after an episode looks like a code: `[F02B9CEE]`.
+    let stem = strip_known_extension(name);
+    let name = dashed_episode(stem).map_or(name, |episode| &stem[..episode.title.end]);
     let cleaned = if clean_jav_prefix {
         clean_jav_title(name)
     } else {
