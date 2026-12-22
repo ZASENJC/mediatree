@@ -18,10 +18,10 @@ case "$platform" in
 esac
 
 cd "$root/rust"
-cargo build --locked --release --workspace --exclude xtask --bins --target "$triple"
 for plugin in plugins/*/Cargo.toml; do
   cargo build --locked --release --target wasm32-wasip2 --manifest-path "$plugin"
 done
+cargo build --locked --release --workspace --exclude xtask --bins --target "$triple"
 cargo run --locked --release -p xtask -- bundle \
   --platform "$platform" \
   --bin-dir "$target_dir/$triple/release" \

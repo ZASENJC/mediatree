@@ -6,8 +6,12 @@ COPY frontend/ ./
 RUN --mount=type=cache,target=/root/.npm npm ci --legacy-peer-deps --no-audit --no-fund
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM rust:1.100-slim-trixie AS rust-build
+FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS rust-build
 ARG TARGETARCH
+# Must match the tag above: it overrides rust-toolchain.toml, and any other name
+# would be a second toolchain without the targets installed below.
+ENV RUSTUP_TOOLCHAIN=1.100.1 \
+    RUSTUP_AUTO_INSTALL=0
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends gcc libc6-dev \
@@ -16,9 +20,7 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu wasm32-wasip2
 WORKDIR /src
-# The image's own toolchain is used; rust-toolchain.toml would download another one.
-ENV RUSTUP_TOOLCHAIN=1.100 \
-    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
+ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
     CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
     CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
@@ -69,9 +71,11 @@ RUN if [ "$INCLUDE_DOCKER_CLI" = "true" ]; then \
       rm -rf /var/lib/apt/lists/*; \
     fi
 
+# /run/mediatree holds the sockets; compose may start the container as any PUID.
 RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin mediatree \
     && mkdir -p /app/data /opt/mediatree/keys \
-    && chown mediatree:mediatree /app/data
+    && chown mediatree:mediatree /app/data \
+    && install -d -m 1777 /run/mediatree
 COPY --from=rust-build /out/base /opt/mediatree/base
 COPY docker/keys/ /opt/mediatree/keys/
 # Containers rebuilt by the Python updater, and custom compose files, start this path.
