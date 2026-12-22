@@ -5,7 +5,7 @@ mod support;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use plugin_runner::{Operation, PluginRunner, RunnerConfig, ScrapeContext};
+use plugin_runner::{Operation, PluginRunner, RunnerConfig, ScrapeContext, Source};
 use support::{config, report, search, Upstream};
 
 async fn load(change: impl FnOnce(&mut RunnerConfig)) -> PluginRunner {
@@ -36,16 +36,108 @@ async fn memory_is_capped_and_a_failed_call_leaves_the_next_one_alone() {
 }
 
 #[tokio::test]
+async fn a_plugin_that_aborts_on_a_failed_allocation_only_loses_that_call() {
+    let runner = load(|_| ()).await;
+    let context = ScrapeContext::default();
+    let aborted = runner.call(&context, search("hog-hard")).await;
+    let error = aborted.unwrap_err();
+    assert_eq!(error.code(), "resource-exhausted", "{error}");
+    assert!(error.message().starts_with("插件内存超过上限"), "{error}");
+    let next = runner.call(&context, search("fine")).await;
+    assert_eq!(next.unwrap()[0]["title"], "fine #0");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploaded_plugins_share_one_memory_limit_and_builtin_ones_do_not_wait() {
+    let cache = tempfile::tempdir().unwrap();
+    let directory = cache.path();
+    let large = |id: &'static str, source, call_timeout_ms| {
+        load(move |config| {
+            config.manifest.id = id.to_string();
+            config.manifest.resources.memory_bytes = 256 * 1024 * 1024;
+            config.manifest.resources.call_timeout_ms = call_timeout_ms;
+            config.source = source;
+            config.cache_dir = Some(directory.to_path_buf());
+        })
+    };
+    let busy = large("busy", Source::ThirdParty, 30_000).await;
+    let impatient = large("impatient", Source::ThirdParty, 500).await;
+    let patient = large("patient", Source::ThirdParty, 30_000).await;
+    let builtin = large("builtin", Source::Builtin, 500).await;
+
+    let context = ScrapeContext::default();
+    let started = Instant::now();
+    let (occupied, waited, ()) = tokio::join!(
+        busy.call(&context, search("slow:3000")),
+        async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            patient.call(&context, search("fine")).await.unwrap();
+            started.elapsed()
+        },
+        async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            builtin.call(&context, search("fine")).await.unwrap();
+            let refused = impatient.call(&context, search("fine")).await;
+            let error = refused.unwrap_err();
+            assert_eq!(error.code(), "resource-exhausted", "{error}");
+            assert!(error.message().contains("占用内存过多"), "{error}");
+            assert!(started.elapsed() < Duration::from_millis(2900));
+        }
+    );
+    occupied.unwrap();
+    assert!(waited >= Duration::from_secs(3), "{waited:?}");
+    impatient.call(&context, search("fine")).await.unwrap();
+}
+
+#[tokio::test]
+async fn oversized_answers_and_arguments_are_refused() {
+    const MIB: usize = 1024 * 1024;
+    let cache = tempfile::tempdir().unwrap();
+    let runner = load(|config| {
+        config.manifest.resources.memory_bytes = 256 * MIB as u64;
+        config.cache_dir = Some(cache.path().to_path_buf());
+    })
+    .await;
+    let context = ScrapeContext::default();
+    let refusal = async |query: String| {
+        let refused = runner.call(&context, search(&query)).await;
+        let error = refused.unwrap_err();
+        assert_eq!(error.code(), "resource-exhausted", "{error}");
+        error.message().to_string()
+    };
+    let handed_over = "插件一次交出的内容超过 16 MiB";
+    assert_eq!(refusal("x".repeat(17 * MIB)).await, handed_over);
+    let stored = format!("put:k={}", "x".repeat(17 * MIB));
+    assert_eq!(refusal(stored).await, handed_over);
+    // Six times the size once it is written as JSON.
+    let escaped = "\u{1}".repeat(3 * MIB);
+    assert_eq!(refusal(escaped).await, "插件返回的内容超过 16 MiB");
+
+    let title = "x".repeat(4 * MIB);
+    let answer = runner.call(&context, search(&title)).await.unwrap();
+    assert_eq!(answer[0]["title"], format!("{title} #0"));
+}
+
+#[tokio::test]
 async fn one_time_budget_covers_computing_and_waiting_for_the_upstream() {
     let upstream = Upstream::slow(Duration::from_secs(5));
     let mut config = config(upstream);
     config.manifest.resources.call_timeout_ms = 300;
     config.manifest.resources.max_concurrency = 1;
     let runner = PluginRunner::load(config).await.unwrap();
-    for query in ["spin", "http:http://api.example.test/"] {
+    let exceeded = "插件执行时间超过上限";
+    let waiting = format!("{exceeded}。最近一次请求失败：请求上游超时");
+    for (query, message) in [
+        ("spin", exceeded),
+        ("http:http://api.example.test/", &waiting),
+    ] {
         let started = Instant::now();
         let result = runner.call(&ScrapeContext::default(), search(query)).await;
-        assert_eq!(result.unwrap_err().code(), "resource-exhausted", "{query}");
+        let error = result.unwrap_err();
+        assert_eq!(
+            (error.code(), error.message()),
+            ("resource-exhausted", message)
+        );
         let elapsed = started.elapsed();
         assert!(
             elapsed >= Duration::from_millis(290),

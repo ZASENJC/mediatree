@@ -6,7 +6,9 @@ mod events;
 mod storage;
 mod tasks;
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 pub use capabilities::{Capabilities, CapabilityError};
 pub use database::{Database, DatabaseError};
@@ -34,6 +36,7 @@ struct Inner {
     events: Events,
     capabilities: Capabilities,
     config: Config,
+    reported: Mutex<HashSet<PathBuf>>,
 }
 
 impl Platform {
@@ -49,6 +52,7 @@ impl Platform {
                 events: Events::new(host.clone(), context.identity(), handle.clone()),
                 capabilities: Capabilities::new(host.clone(), context.identity()),
                 config: Config::new(host),
+                reported: Mutex::default(),
                 handle,
                 context,
             }),
@@ -95,6 +99,11 @@ impl Platform {
     #[must_use]
     pub fn config(&self) -> &Config {
         &self.inner.config
+    }
+
+    /// 这个路径的问题是不是第一次报告；每次请求都会列目录，日志只记第一次。
+    pub(crate) fn first_report(&self, path: &Path) -> bool {
+        crate::lock(&self.inner.reported).insert(path.to_owned())
     }
 }
 

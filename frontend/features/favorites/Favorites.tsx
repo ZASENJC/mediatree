@@ -6,6 +6,9 @@ import { WatchedBadge } from '../../components/WatchedBadge'
 import SortDropdown from '../../components/SortDropdown'
 
 import { FAVORITES_SORT_OPTIONS } from '../../sdk/sortOptions'
+import { errorText } from '../../sdk/api/errors'
+import { LoadFailure } from '../../components/LoadFailure'
+import { showToast } from '../../shell/toast'
 
 type SortMode = 'name' | 'created_desc' | 'created_asc' | 'random'
 
@@ -16,14 +19,35 @@ export default function Favorites() {
   const [movies, setMovies] = useState<Movie[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<unknown>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
     setLoading(true)
     api.favorites(200, 0, sort).then((data) => {
+      if (cancelled) return
       setMovies(data.movies)
       setTotal(data.total)
-    }).catch(() => {}).finally(() => setLoading(false))
-  }, [sort])
+      setLoadError(null)
+      setLoading(false)
+    }).catch((error) => {
+      if (cancelled) return
+      setLoadError(error)
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [sort, attempt])
+
+  const removeFavorite = async (movieId: number) => {
+    try {
+      await api.removeTag(movieId, 'favorite')
+      setMovies(prev => prev.filter(m => m.id !== movieId))
+      setTotal(t => t - 1)
+    } catch (error) {
+      showToast(errorText(error, '取消收藏失败'))
+    }
+  }
 
   useEffect(() => { restoreScrollPos() }, [])
 
@@ -50,6 +74,8 @@ export default function Favorites() {
             <div key={i} className="home-poster-card aspect-[2/3] animate-pulse rounded-2xl bg-white/[0.06] media-grid-card" />
           ))}
         </div>
+      ) : loadError ? (
+        <LoadFailure error={loadError} onRetry={() => setAttempt(value => value + 1)} />
       ) : movies.length === 0 ? (
         <div className="glass-panel py-20 text-center text-gray-500">
           <p className="mb-2 text-3xl font-light text-white/60">--</p>
@@ -93,11 +119,9 @@ export default function Favorites() {
                   <p className="mt-0.5 text-xs text-gray-400">{movie.code}</p>
                 </div>
                 <button
-                  onClick={async (e) => {
+                  onClick={(e) => {
                     e.stopPropagation()
-                    await api.removeTag(movie.id, 'favorite')
-                    setMovies(prev => prev.filter(m => m.id !== movie.id))
-                    setTotal(t => t - 1)
+                    void removeFavorite(movie.id)
                   }}
                   className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full border border-red-400/20 bg-red-500/15 px-2.5 py-1 text-[10px] text-red-200 opacity-0 backdrop-blur-xl transition-opacity hover:bg-red-500/25 group-hover:opacity-100"
                 >

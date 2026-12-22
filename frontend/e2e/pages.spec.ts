@@ -1,0 +1,173 @@
+import { expect, test } from '@playwright/test'
+import { callApi, findMovie, openSettings, PASSWORD, supports, USER } from './helpers'
+
+test.describe('登录', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test('未登录打开深链接时显示登录页，密码不对有提示，登录后进入首页', async ({ page }) => {
+    await page.goto('/favorites')
+    await page.getByPlaceholder('输入账号').fill(USER)
+    await page.getByPlaceholder('输入密码').fill('wrong-password')
+    await page.getByRole('button', { name: '登录' }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+
+    await page.getByPlaceholder('输入密码').fill(PASSWORD)
+    await page.getByRole('button', { name: '登录' }).click()
+    await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible()
+  })
+})
+
+test('首页显示媒体库里的文件夹，点开进入文件夹页', async ({ page }) => {
+  await page.goto('/')
+  const card = page.locator('.home-poster-card', { hasText: '葬送的芙莉莲' })
+  await expect(card).toBeVisible()
+  await card.click()
+  await expect(page).toHaveURL(/\/folder\?/)
+  await expect(page.locator('.folder-episode-grid .media-grid-card')).not.toHaveCount(0)
+})
+
+test('文件夹页可以排序，点影片进入详情，返回后还在原文件夹', async ({ page }) => {
+  const root = await mediaRoot(page, '/Edge Cases')
+  await page.goto(`/folder?${new URLSearchParams({ path: '同目录双集', media_root: root })}`)
+  const cards = page.locator('.folder-episode-grid .media-grid-card')
+  await expect(cards).toHaveCount(2)
+  await cards.first().click()
+  await expect(page).toHaveURL(/\/detail\/\d+/)
+  await page.getByRole('button', { name: '返回' }).click()
+  await expect(cards).toHaveCount(2)
+})
+
+test('不存在的影片显示未找到', async ({ page }) => {
+  await page.goto('/detail/99999999')
+  await expect(page.getByText('影片未找到')).toBeVisible()
+})
+
+test('详情页能播放，离开后进度已保存', async ({ page }) => {
+  await page.goto('/')
+  const movie = await findMovie(page, 'ABP123.mp4')
+  await callApi(page, `/progress/${movie.id}`, { method: 'POST', body: { position: 0, duration: 2 } })
+
+  // 从列表点进去，“返回”才是应用内跳转，走的是播放器卸载时的保存。
+  await page.goto(`/browse?${new URLSearchParams({ media_root: movie.media_root, folder: movie.folder_levels })}`)
+  await page.locator('.browse-page .media-grid-card').first().click()
+  await expect(page).toHaveURL(new RegExp(`/detail/${movie.id}$`))
+  const video = page.locator('video.art-video')
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  // 测试视频只有 2 秒，可能已经播完，所以跳回中间再离开。
+  await video.evaluate(async (el: HTMLVideoElement) => {
+    el.pause()
+    el.currentTime = 1
+    await new Promise(resolve => el.addEventListener('seeked', resolve, { once: true }))
+  })
+  await page.getByRole('button', { name: '返回' }).click()
+  await expect.poll(async () => (await callApi<{ position: number }>(page, `/progress/${movie.id}`)).position).toBeGreaterThan(0.5)
+})
+
+test('播放器菜单里选转码，改用转码流继续播放', async ({ page }) => {
+  let sendTracks = () => {}
+  const opened = new Promise<void>(resolve => { sendTracks = resolve })
+  await page.route('**/api/subtitle-tracks/*', async route => {
+    await opened
+    await route.continue()
+  })
+  await page.goto('/')
+  const movie = await findMovie(page, 'ABP123.mp4')
+  await page.goto(`/detail/${movie.id}`)
+  const video = page.locator('video.art-video')
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await page.locator('.art-video-player').hover()
+  await page.locator('.art-control-setting').click()
+  await page.locator('.art-settings').getByText('转码', { exact: true }).click()
+  // 这时字幕列表才到，不能把用户踢回菜单第一层。
+  const tracks = page.waitForResponse('**/api/subtitle-tracks/*')
+  sendTracks()
+  await tracks
+  await page.waitForTimeout(300)
+  await page.locator('.art-settings').getByText('完整转码').click()
+  await expect(video).toHaveAttribute('src', /transcode/)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+})
+
+test('收藏后出现在收藏页，取消后消失', async ({ page }) => {
+  await page.goto('/')
+  // 收藏页只显示当前媒体库（建号时选的 Anime）。
+  const movie = await findMovie(page, 'Movie [tmdbid=603].mkv')
+  await callApi(page, `/movies/${movie.id}/tags/favorite`, { method: 'DELETE' }).catch(() => {})
+  await page.goto(`/detail/${movie.id}`)
+  await page.getByRole('button', { name: '收藏', exact: true }).click()
+  await expect(page.getByRole('button', { name: '已收藏' })).toBeVisible()
+
+  await page.getByRole('link', { name: '收藏' }).first().click()
+  const card = page.locator('.favorites-page .media-grid-card')
+  await expect(card).toHaveCount(1)
+  await card.hover()
+  await card.getByRole('button', { name: '取消收藏' }).click()
+  await expect(page.getByText('还没有收藏影片')).toBeVisible()
+})
+
+test('搜索能找到影片并跳转，慢的旧结果不会盖掉新结果', async ({ page }) => {
+  await page.route('**/api/search?*', async route => {
+    if (new URL(route.request().url()).searchParams.get('q') === 'Sw') await new Promise(resolve => setTimeout(resolve, 1500))
+    await route.continue().catch(() => {})
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: '展开搜索' }).click()
+  const input = page.getByRole('textbox', { name: '搜索' })
+  await input.fill('Sw')
+  await page.waitForTimeout(500)
+  await input.fill('Movie')
+  const result = page.getByRole('banner').getByText(/Movie/).first()
+  await expect(result).toBeVisible()
+  await page.waitForTimeout(1500)
+  await expect(result).toBeVisible()
+  await result.click()
+  await expect(page).toHaveURL(/\/detail\/\d+/)
+})
+
+test('设置页：标签可切换，备份能下载，新功能入口与后端一致', async ({ page }) => {
+  await page.goto('/')
+  const [hasTasks, hasModules, hasSchedule] = [
+    await supports(page, '/tasks'), await supports(page, '/modules'), await supports(page, '/backup/schedule'),
+  ]
+  await openSettings(page, '媒体库')
+  await expect(page.locator('.settings-library-card')).not.toHaveCount(0)
+
+  await expect(page.getByRole('tab', { name: '任务中心' })).toHaveCount(hasTasks ? 1 : 0)
+  await expect(page.getByRole('tab', { name: '服务状态' })).toHaveCount(hasModules ? 1 : 0)
+
+  await page.getByRole('tab', { name: '数据与更新' }).click()
+  await expect(page.getByRole('heading', { name: '自动备份' })).toHaveCount(hasSchedule ? 1 : 0)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: '下载数据库备份' }).click()
+  expect((await download).suggestedFilename()).toMatch(/\.(db|tar\.gz|zip)$/)
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: '设置' })).toHaveCount(0)
+})
+
+test('重新扫描能看到结束状态', async ({ page }) => {
+  await page.goto('/')
+  await openSettings(page, '媒体库')
+  const card = page.locator('.settings-library-card', { hasText: 'Edge Cases' })
+  await card.getByRole('button', { name: '重新扫描' }).click()
+  await expect(card.getByText(/刮削完成|扫描完成/)).toBeVisible({ timeout: 25_000 })
+  await expect(card.getByRole('button', { name: '重新扫描' })).toBeEnabled()
+})
+
+test('切换主题立即生效，刷新后保留', async ({ page }) => {
+  await page.goto('/')
+  await openSettings(page, '通用')
+  const html = page.locator('html')
+  const before = await html.getAttribute('data-mediatree-theme')
+  await page.locator('.settings-theme-card:not(.is-active)').first().getByRole('button', { name: '切换' }).click()
+  await expect(html).not.toHaveAttribute('data-mediatree-theme', before!)
+  const after = await html.getAttribute('data-mediatree-theme')
+  await page.goto('/')
+  await expect(html).toHaveAttribute('data-mediatree-theme', after!)
+})
+
+async function mediaRoot(page: import('@playwright/test').Page, suffix: string): Promise<string> {
+  await page.goto('/')
+  const { items } = await callApi<{ items: { path: string }[] }>(page, '/media-roots')
+  return items.find(item => item.path.endsWith(suffix))!.path
+}

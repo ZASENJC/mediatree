@@ -1,5 +1,6 @@
 import type Artplayer from 'artplayer'
-import SubtitlesOctopus, { SubtitlesOctopusOptions } from '@jellyfin/libass-wasm'
+import type SubtitlesOctopus from '@jellyfin/libass-wasm'
+import type { SubtitlesOctopusOptions } from '@jellyfin/libass-wasm'
 import workerUrl from '@jellyfin/libass-wasm/dist/js/subtitles-octopus-worker.js?url'
 import wasmUrl from '@jellyfin/libass-wasm/dist/js/subtitles-octopus-worker.wasm?url'
 import fallbackFontUrl from '@jellyfin/libass-wasm/dist/js/default.woff2?url'
@@ -19,52 +20,54 @@ interface AssPluginOptions extends Omit<SubtitlesOctopusOptions, 'video' | 'work
   fallbackFont?: string
 }
 
-let _cachedObjectWorkerUrl: string | null = null
-let _workerLoadPromise: Promise<string> | null = null
-
 function toAbsoluteUrl(url: string): string {
   if (/^(https?:)?\/\//i.test(url) || url.startsWith('blob:') || url.startsWith('data:')) return url
   return new URL(url, document.baseURI).toString()
 }
 
-async function loadWorker(): Promise<string> {
-  if (_cachedObjectWorkerUrl) return _cachedObjectWorkerUrl
-  if (_workerLoadPromise) return _workerLoadPromise
-  _workerLoadPromise = (async () => {
-    const response = await fetch(workerUrl)
-    const workerScript = await response.text()
-    const patched = workerScript.replace(
-      /wasmBinaryFile\s*=\s*"(subtitles-octopus-worker\.wasm)"/g,
-      `wasmBinaryFile = "${toAbsoluteUrl(wasmUrl)}"`,
-    )
-    _cachedObjectWorkerUrl = URL.createObjectURL(new Blob([patched], { type: 'text/javascript' }))
-    return _cachedObjectWorkerUrl
-  })()
-  return _workerLoadPromise
+async function createWorkerUrl(signal: AbortSignal): Promise<string> {
+  const response = await fetch(workerUrl, { signal })
+  if (!response.ok) throw new Error(`字幕组件加载失败（HTTP ${response.status}）`)
+  const workerScript = await response.text()
+  const patched = workerScript.replace(
+    /wasmBinaryFile\s*=\s*"(subtitles-octopus-worker\.wasm)"/g,
+    `wasmBinaryFile = "${toAbsoluteUrl(wasmUrl)}"`,
+  )
+  return URL.createObjectURL(new Blob([patched], { type: 'text/javascript' }))
 }
 
 export default function artplayerPluginAss(options: AssPluginOptions): ArtplayerPlugin {
   return async (art) => {
-    let current: { instance: SubtitlesOctopus; objectWorkerUrl: string } | null = null
+    let current: SubtitlesOctopus | null = null
+    let objectWorkerUrl: Promise<string> | null = null
+    const lifetime = new AbortController()
     let destroyed = false
     let visible = true
     let switchSeq = 0
 
     const setVisible = (nextVisible: boolean) => {
       visible = Boolean(nextVisible)
-      if (!destroyed && current?.instance.canvasParent) {
-        current.instance.canvasParent.style.display = visible ? 'block' : 'none'
+      if (!destroyed && current?.canvasParent) {
+        current.canvasParent.style.display = visible ? 'block' : 'none'
       }
     }
 
     const disposeCurrent = () => {
       if (!current) return
-      const runtime = current
+      const instance = current
       current = null
-      try { runtime.instance.freeTrack() } catch (err) { console.warn('ASS subtitle freeTrack failed', err) }
-      try { runtime.instance.dispose() } catch (err) { console.warn('ASS subtitle dispose failed', err) }
-      try { runtime.instance.canvasParent?.remove() } catch {}
-      // Worker URL is cached globally, do not revoke
+      try { instance.freeTrack() } catch (err) { console.warn('ASS subtitle freeTrack failed', err) }
+      try { instance.dispose() } catch (err) { console.warn('ASS subtitle dispose failed', err) }
+      try { instance.canvasParent?.remove() } catch {}
+    }
+
+    const loadWorkerUrl = () => {
+      objectWorkerUrl ??= createWorkerUrl(lifetime.signal).catch(err => {
+        // 失败不缓存，下次切换字幕时重试。
+        objectWorkerUrl = null
+        throw err
+      })
+      return objectWorkerUrl
     }
 
     const switchTrack = async (subtitleUrl: string, nextOptions: Partial<AssPluginOptions> = {}) => {
@@ -72,16 +75,18 @@ export default function artplayerPluginAss(options: AssPluginOptions): Artplayer
       disposeCurrent()
       if (destroyed || !subtitleUrl) return
       try {
-        console.info('ASS plugin init', { subtitleUrl })
-        const objectWorkerUrl = await loadWorker()
+        const [{ default: Octopus }, workerObjectUrl] = await Promise.all([
+          import('@jellyfin/libass-wasm'),
+          loadWorkerUrl(),
+        ])
         if (destroyed || seq !== switchSeq) return
         const mergedOptions = { ...options, ...nextOptions }
-        const instance = new SubtitlesOctopus({
+        const instance = new Octopus({
           renderMode: 'wasm-blend',
           targetFps: 30,
           ...mergedOptions,
           subUrl: subtitleUrl,
-          workerUrl: objectWorkerUrl,
+          workerUrl: workerObjectUrl,
           fallbackFont: toAbsoluteUrl(mergedOptions.fallbackFont || bundledCjkFallbackFontUrl || fallbackFontUrl),
           video: art.template.$video,
         })
@@ -103,8 +108,9 @@ export default function artplayerPluginAss(options: AssPluginOptions): Artplayer
           try { instance.canvasParent?.remove() } catch {}
           return
         }
-        current = { instance, objectWorkerUrl }
+        current = instance
       } catch (err) {
+        if (destroyed) return
         console.error('ASS subtitle switch failed', err)
         throw err
       }
@@ -112,7 +118,6 @@ export default function artplayerPluginAss(options: AssPluginOptions): Artplayer
 
     const clear = () => {
       switchSeq += 1
-      console.info('ASS plugin destroy')
       disposeCurrent()
     }
 
@@ -120,6 +125,8 @@ export default function artplayerPluginAss(options: AssPluginOptions): Artplayer
       if (destroyed) return
       destroyed = true
       clear()
+      lifetime.abort()
+      objectWorkerUrl?.then(url => URL.revokeObjectURL(url), () => {})
       art.off('artplayer-plugin-ass:switch', onSwitch)
       art.off('artplayer-plugin-ass:clear', onClear)
       art.off('artplayer-plugin-ass:visible', onVisible)
@@ -134,7 +141,7 @@ export default function artplayerPluginAss(options: AssPluginOptions): Artplayer
     const onClear = () => clear()
     const onVisible = (nextVisible: unknown) => setVisible(Boolean(nextVisible))
     const onOffset = (offset: unknown) => {
-      if (!destroyed && current) current.instance.timeOffset = Number(offset || 0)
+      if (!destroyed && current) current.timeOffset = Number(offset || 0)
     }
 
     art.on('artplayer-plugin-ass:switch', onSwitch)
@@ -151,7 +158,7 @@ export default function artplayerPluginAss(options: AssPluginOptions): Artplayer
     return {
       name: 'artplayerPluginAss',
       get instance() {
-        return current?.instance || null
+        return current
       },
       setVisible,
       switch: switchTrack,

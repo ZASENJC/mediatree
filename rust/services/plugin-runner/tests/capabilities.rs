@@ -21,7 +21,11 @@ async fn only_listed_hosts_are_reached_on_every_hop() {
     assert!(upstream.urls().is_empty());
 
     let redirected = report(&runner, "http:http://sub.api.example.test/").await;
-    assert_eq!(redirected, refused("evil.example"));
+    assert_eq!(
+        redirected,
+        "fetch-error: `http://sub.api.example.test` 跳转到了 `https://evil.example`，\
+         后者不在允许访问的名单内"
+    );
     let answered = report(&runner, "http:http://api.example.test/a").await;
     assert_eq!(answered, "status=200 body=hi headers=0");
     assert_eq!(
@@ -30,17 +34,23 @@ async fn only_listed_hosts_are_reached_on_every_hop() {
     );
 }
 
+// DIFF-091: `mt-net` checks addresses by this source, which must survive redirects.
 #[tokio::test]
-async fn requests_carry_the_source_the_host_recorded() {
+async fn every_hop_carries_the_source_the_host_recorded() {
     for source in [Source::Builtin, Source::ThirdParty] {
-        let upstream = Arc::new(Upstream::default());
+        let upstream = Arc::new(Upstream {
+            redirects: strings([("sub.api.example.test", "http://api.example.test/")]),
+            ..Upstream::default()
+        });
         let runner = PluginRunner::load(RunnerConfig {
             source,
             ..config(upstream.clone())
         });
         let runner = runner.await.unwrap();
-        report(&runner, "http:http://api.example.test/").await;
-        assert_eq!(upstream.hops.lock().unwrap()[0].source, source);
+        report(&runner, "http:http://sub.api.example.test/").await;
+        let hops = upstream.hops.lock().unwrap();
+        let sources: Vec<_> = hops.iter().map(|hop| hop.source).collect();
+        assert_eq!(sources, [source, source]);
     }
 }
 
@@ -162,6 +172,30 @@ async fn configuration_is_limited_to_declared_keys_and_can_change() {
     );
 }
 
+#[tokio::test]
+async fn an_uploaded_plugin_does_not_see_credentials_in_an_address() {
+    let load = |source| {
+        let mut config = config(Arc::new(Upstream::default()));
+        config.source = source;
+        PluginRunner::load(config)
+    };
+    let (builtin, third_party) = (load(Source::Builtin), load(Source::ThirdParty));
+    let (builtin, third_party) = (builtin.await.unwrap(), third_party.await.unwrap());
+    for (value, visible) in [
+        ("https://me:pw@a.example/x?y=1", "https://a.example/x?y=1"),
+        ("http://token@a.example:81/", "http://a.example:81/"),
+        ("https://a.example", "https://a.example"),
+        ("me@example", "me@example"),
+    ] {
+        let read = |visible| format!("cfg: hello.api_key -> Some({visible:?})");
+        builtin.set_config(strings([("hello.api_key", value)]));
+        assert_eq!(report(&builtin, "cfg:hello.api_key").await, read(value));
+        third_party.set_config(strings([("hello.api_key", value)]));
+        let seen = report(&third_party, "cfg:hello.api_key").await;
+        assert_eq!(seen, read(visible));
+    }
+}
+
 /// The example plugin as a built-in one that also follows the address in its config key.
 fn mirrored(upstream: Arc<Upstream>) -> RunnerConfig {
     let mut config = config(upstream);
@@ -221,7 +255,11 @@ async fn a_running_call_keeps_the_allowlist_it_started_with() {
     };
     let (running, later) = tokio::join!(report(&runner, query), change);
     assert_eq!(running, "status=200 body=hi headers=0");
-    assert_eq!(later, refused("one.example"));
+    assert_eq!(
+        later,
+        "fetch-error: `http://api.example.test` 跳转到了 `https://one.example`，\
+         后者不在允许访问的名单内"
+    );
 }
 
 #[tokio::test]

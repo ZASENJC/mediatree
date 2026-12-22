@@ -64,43 +64,37 @@ flowchart TB
 
 ## 4. 完成度
 
-行数为 `src/` 下的 `.rs`，含文件内单元测试。“评审”指独立评审的当前结论，来源是[看板](rust-refactor/lanes/BOARD.md)。
+截至 2026-12-22，只算已合入 `rust-refactor` 的部分。未合并的进度见[看板 §0](rust-refactor/lanes/BOARD.md)。
 
 ### 平台
 
-| 单元 | 行数 | 评审 | 还差什么 |
-|---|---:|---|---|
-| `services/host` | 15,136 | 需修改（RV-5，27 HIGH） | 重启稳定性 C13、任务与事件 C6a、宿主修复 FX-7a/b |
-| `services/gateway` | 11,195 | 部分关闭（RV-1） | 接收真实模块代次 FX-1c、账号落盘 FX-1d |
-| `services/storaged` | 6,193 | 阻断（RV-3，4 CRITICAL） | 恢复与写入范围 FX-5a/b；`metadata.*`、`artwork.*` 写命令 D3c/D3d |
-| `services/plugin-runner` | 4,152 | 需修改（RV-4，11 HIGH） | 改走 `mt-net`，E6b |
-| `crates/sdk` | 6,932 | 未记录 | 统一启动骨架 C11、任务与事件客户端 C6b |
-| `crates/contracts` · `storage-api` | 10,583 | 未记录 | — |
-| `crates/mt-store` | 7,365 | 未记录 | — |
-| `crates/mt-ipc` | 2,912 | 通过（FX-4） | — |
-| `crates/mt-fs` · `mt-net` · `mt-proc` · `mt-auth` | 4,963 | 需修改（RV-2） | FX-2、FX-3、C7b |
+| 单元 | 状态 | 还差什么 |
+|---|---|---|
+| `services/host` | 可用 | 插件安装前自检、退出时清理遗留子进程、应用包选择 |
+| `services/gateway` | 可用，已评审 | 评审发现的登录限速、连接超时和改密后断开事件流 |
+| `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | — |
+| `services/plugin-runner` | 可用，已评审 | — |
+| `crates/sdk`、`mt-ipc`、`mt-fs`、`mt-net`、`mt-proc`、`mt-auth` | 可用 | — |
 
 ### 业务模块与插件
 
-| 单元 | 路由数 | Python 来源 | 状态 | 卡 |
-|---|---:|---|---|---|
-| `modules/catalog` | 29 | `database.py` | **已有**，6,596 行，待 RV-6 评审 | E1c、E1d、FX-6 |
-| `modules/user-state` | 3 | `database.py` | 未开始 | E2 |
-| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 未开始 | E4 |
-| `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 未开始 | E5 |
-| `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 未开始 | E10a–d |
-| `modules/artwork` | 9 | `covers.py` | 未开始 | E11 |
-| `modules/media-probe` | 1 | `stream.py` | 未开始 | E12 |
-| `modules/playback` | 3 | `stream.py`、`routers/media.py` | 未开始 | E13 |
-| `modules/subtitles` | 9 | `subtitles.py` | 未开始 | E14 |
-| `modules/backup` | 3 | `routers/backup.py` | 未开始 | E15 |
-| `modules/updater` | 5 | `updater.py` | 未开始 | E16a–c |
-| `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 未开始 | E3 |
-| `plugins/bangumi` | — | `bangumi.py` | **已有**，7,235 行 | E8 |
-| `plugins/tmdb` | — | `tmdb.py` | 未开始 | E7a–c |
-| `plugins/javdatabase` | — | `javdb.py` | 未开始 | E9 |
+| 单元 | 路由数 | Python 来源 | 状态 |
+|---|---:|---|---|
+| `modules/catalog` | 30 | `database.py` | 完成 |
+| `modules/user-state` | 3 | `database.py` | 完成 |
+| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；集号识别 DIFF-116 进行中 |
+| `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 完成 |
+| `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 整库刮削完成；单片刮削、手动匹配和插件安装进行中 |
+| `modules/artwork` | 9 | `covers.py` | 完成 |
+| `modules/media-probe` | 1 | `stream.py` | 完成 |
+| `modules/playback` | 3 | `stream.py`、`routers/media.py` | 完成 |
+| `modules/subtitles` | 11 | `subtitles.py` | 完成 |
+| `modules/backup` | 3 | `routers/backup.py` | 进行中，未合并 |
+| `modules/updater` | 5 | `updater.py` | 进行中，未合并 |
+| `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 完成 |
+| `plugins/{bangumi,tmdb,javdatabase}` | — | `bangumi.py`、`tmdb.py`、`javdb.py` | 完成；共用代码在 `plugins/support` |
 
-按路由计：101 个处理函数里，`catalog` 29 个加网关 6 个、宿主 3 个，共 38 个已有 Rust 实现，其余 63 个未开始。
+`catalog` 与 `subtitles` 的路由数含新增接口。
 
 ### 前端
 
@@ -117,7 +111,7 @@ flowchart TB
 | `backend/` | 生产后端 | 冻结，例外走 [python-drift](rust-refactor/python-drift.md) |
 | `frontend/` | 前端 workspaces，结构见 [frontend/README](../frontend/README.md) | 可以，须兼容 Python 后端 |
 | `rust/` | Rust 主工作区，结构见 [rust/README](../rust/README.md) | 按车道 |
-| `rust/plugins/{bangumi,examples/hello-scraper}`、`rust/tools/{contract-harness,demo-p1}` | 4 个独立 workspace，主工作区的命令扫不到 | 按车道 |
+| `rust/plugins/{bangumi,tmdb,javdatabase,support,examples/hello-scraper}`、`rust/tools/{contract-harness,demo-p1}` | 7 个独立 workspace，主工作区的命令扫不到；`support` 是插件共用代码，不是插件 | 按车道 |
 | `contracts/` | 路由、OpenAPI、清单与事件 schema、差异规则 | 须先有 CCR |
 | `fixtures/` | 金标数据库、请求语料、上游录制、夹具媒体清单 | 只能由 `tools/golden/` 重新生成 |
 | `tools/golden/` | 在冻结 Python 上生成与校验金标的脚本 | 可以 |

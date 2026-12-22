@@ -34,7 +34,7 @@
 ```
 
 - `ctx` 及其字段、`media_type` 都可省略；`mode` 是 `full` 或 `title-search`（缺省）；`resolve` 必须有 `search_name`。
-- 应答为 200：`{"ok":true,"value":…}` 或 `{"ok":false,"code":…,"message":…}`。`code` 是 `not-found`、`rate-limited`、`unauthorized`、`upstream`、`invalid-input`（插件返回，或请求有误）、`resource-exhausted`（超时或超内存）、`trapped`。
+- 应答为 200：`{"ok":true,"value":…}` 或 `{"ok":false,"code":…,"message":…}`。`code` 是 `not-found`、`rate-limited`、`unauthorized`、`upstream`、`invalid-input`（插件返回，或请求有误）、`resource-exhausted`（超时、超内存，或返回的内容过大）、`trapped`。
 - `value` 的字段名同 WIT（`source-id`）。没有值的 `option` 不出现，`list` 总是数组。`detail` 与 `resolve` 没有结果时是 `null`。
 - 排空开始后，新调用得到 503 `module_unavailable`，已接受的继续完成。
 - 参数与 `ctx` 完全相同的并发调用合并成一次；`bypass_cache` 的调用不合并，也不读缓存，但照常写入。调用方断开后，没有其他人等待的调用会停止。
@@ -46,9 +46,9 @@
 "config_keys": ["javdb_base_url"]
 ```
 
-- `permissions.net`：可访问的主机，含子域名；写了端口就只认该端口。
-- `permissions.net_from_config`：值为网址的配置键，必须同时列在 `config_keys` 里。只放行该网址的主机名和端口（没写端口时取协议的默认端口），不含子域名；网址无效时忽略并记警告。只供内置插件使用，用户上传的插件声明了它就无法加载。它不改变地址检查，后者只看插件来源（见 `mt-net`）。
-- `config_keys`：插件能读的配置。用户上传的插件即使声明，也读不到 TMDB 凭据和账号设置。
+- `permissions.net`：可访问的主机，含子域名；写了端口就只认该端口。单段域名和 `co.uk` 这类公共后缀会被拒绝。
+- `permissions.net_from_config`：值为网址的配置键，必须同时列在 `config_keys` 里。只放行该网址的主机名和端口（没写端口时取协议的默认端口；`http://` 用默认端口时连同 443 一起放行，因为站点常跳转到 https），不含子域名；网址无效时忽略并记警告。只供内置插件使用，用户上传的插件声明了它就无法加载。它不改变地址检查，后者只看插件来源（见 `mt-net`）。
+- `config_keys`：插件能读的配置。用户上传的插件即使声明，也读不到 TMDB 凭据和账号设置；值是网址时，其中的账号密码会被去掉。
 
 配置变化后，新的调用使用新配置和新白名单，进行中的调用不受影响。
 
@@ -61,6 +61,10 @@
 | `net.timeout_ms` / `net.min_interval_ms` / `net.max_redirects` | 30 秒 / 0 / 5 | 60 秒 / 60 秒 / 20 |
 | `cache.max_ttl_secs` | 7 天 | 30 天 |
 
-调用时限从拿到并发名额开始计算，包含等待请求间隔的时间。设了较长间隔的插件应把 `max_concurrency` 设为 1，否则并行的调用会耗掉彼此的时限。
+调用时限从拿到并发名额开始计算，包含等待请求间隔的时间。超时的提示会带上最近一次失败请求的原因。设了较长间隔的插件应把 `max_concurrency` 设为 1，否则并行的调用会耗掉彼此的时限。
+
+用户上传的插件正在执行的调用合计最多占 512 MiB，每个调用按 `memory_bytes` 加 32 MiB（宿主转存数据用）计。超出的调用排队，排队也计入调用时限。各插件是不同的进程，靠 `$MT_DATA_DIR/plugins/cache/.memory/` 里的文件锁合计；文件系统不支持文件锁时，每个进程各算各的。内置插件不计入，也不排队。
+
+插件一次交给宿主的内容最多 16 MiB，写成 JSON 后的返回值也是，超过则调用失败。每次调用最多写 200 行、64 KiB 日志，失败的请求也各算一行，其余只在调用结束时记一条“已省略 N 条”。
 
 缓存在 `$MT_DATA_DIR/plugins/cache/<插件名>/`，每个插件最多 2 万条、256 MiB，随时可以删除。

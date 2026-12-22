@@ -315,6 +315,8 @@ pub struct FakeHost<'a> {
     pub config: BTreeMap<String, String>,
     /// Wall clock for `now-unix`.
     pub clock: u64,
+    /// When set, every request gets this answer.
+    pub outage: Option<Result<HttpResponse, String>>,
     /// Test-injected responses, keyed by canonical request.
     synthetic: BTreeMap<String, SyntheticResponse>,
 }
@@ -330,6 +332,7 @@ impl<'a> FakeHost<'a> {
             logs: Vec::new(),
             config: BTreeMap::new(),
             clock: 1_700_000_000,
+            outage: None,
             synthetic: BTreeMap::new(),
         }
     }
@@ -389,6 +392,14 @@ impl<'a> FakeHost<'a> {
 impl Host for FakeHost<'_> {
     fn http_fetch(&mut self, request: HttpRequest) -> Result<HttpResponse, String> {
         let key = canonical_request_key(&request.url);
+        if let Some(outage) = &self.outage {
+            self.requests.push(RequestLog {
+                replay_key: key,
+                hit: false,
+                status: outage.as_ref().map_or(0, |response| response.status),
+            });
+            return outage.clone();
+        }
         if let Some(injected) = self.synthetic.get(&key) {
             self.requests.push(RequestLog {
                 replay_key: key,

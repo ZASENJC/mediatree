@@ -1,0 +1,71 @@
+//! What a path says about its movie (DIFF-111).
+
+use mt_localmeta::{detect_special_parent_levels, split_path};
+use mt_naming::py::path_stem;
+use mt_naming::{
+    clean_folder_name, extract_imdb_id, first_tmdb_token, is_season_folder, parse_anime_filename,
+    season_from_folder, MediaType,
+};
+
+use crate::item::release_code;
+use crate::walk::{normalize, Library};
+
+/// Two paths with equal identities would be scraped as the same movie or episode.
+///
+/// Names are compared as cleaned for searching, so years, release groups and resolutions
+/// make no difference: scraping ignores them as well.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Identity {
+    /// Never scraped, whatever it belongs to.
+    Extra,
+    Main {
+        title: String,
+        /// The folder scraping searches for.
+        folder: String,
+        code: Option<String>,
+        season_and_episode: Option<(i64, i64)>,
+        tmdb: Option<(i64, Option<MediaType>)>,
+        imdb: Option<String>,
+    },
+}
+
+impl Identity {
+    pub(crate) fn of(library: &Library, path: &str) -> Self {
+        let root = normalize(&library.media_root);
+        let relative = path.strip_prefix(&root).unwrap_or(path);
+        let (folder, file) = split_path(relative.trim_start_matches('/'));
+        if detect_special_parent_levels(folder).is_some() {
+            return Self::Extra;
+        }
+        let (parent, name) = split_path(folder);
+        let (parent, stem) = (split_path(parent).1, path_stem(file));
+        let searched = if is_season_folder(name) && parent != "." {
+            parent
+        } else {
+            name
+        };
+        let info = parse_anime_filename(file);
+        let folder = clean_folder_name(searched);
+        let title = Some(clean_folder_name(&info.clean_title));
+        let season_and_episode = info
+            .episode
+            .map(|episode| (season_from_folder(name).unwrap_or(1), episode.into()));
+        // `S01E05` passes for the code `S-01`.
+        let has_code = library.uses_javdatabase || season_and_episode.is_none();
+        let code = [name, stem]
+            .into_iter()
+            .filter(|_| has_code)
+            .find_map(|name| release_code(library, name));
+        let names = [name, parent, stem];
+        Self::Main {
+            title: title
+                .filter(|title| !title.is_empty())
+                .unwrap_or_else(|| folder.clone()),
+            folder,
+            code: code.map(|found| found.code),
+            season_and_episode,
+            tmdb: first_tmdb_token(&names).map(|token| (token.id, token.media_type)),
+            imdb: names.iter().find_map(|name| extract_imdb_id(name)),
+        }
+    }
+}

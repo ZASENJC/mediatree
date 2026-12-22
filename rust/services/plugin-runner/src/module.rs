@@ -6,10 +6,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use axum::extract::State;
+use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::Json;
-use plugin_runner::{wire, Manifest, PluginRunner, RunnerConfig, Source, SystemClock};
+use plugin_runner::{one_line, wire, Manifest, PluginRunner, RunnerConfig, Source, SystemClock};
 use sdk::middleware::module_unavailable;
 use sdk::{ConfigSnapshot, ModuleHandle, ModuleManifest, ModuleRoutes, Platform, Routes};
 use serde_json::Value;
@@ -28,7 +29,9 @@ struct Module {
 
 impl Module {
     async fn load(platform: &Platform) -> Result<Self, Error> {
-        let runner = load_plugin(platform).await?;
+        let runner = load_plugin(platform)
+            .await
+            .map_err(|error| one_line(&error.to_string()))?;
         let context = platform.context();
         // One program serves every plugin, so its manifest takes on the plugin's identity.
         let mut manifest = ModuleManifest::from_json(include_str!("../module.json"))?;
@@ -74,7 +77,8 @@ async fn call(State(module): State<Arc<Module>>, Json(request): Json<Value>) -> 
     if !module.handle.phase().accepts_new_work() {
         return module_unavailable(&module.manifest.id);
     }
-    Json(wire::envelope(wire::answer(&module.runner, request).await)).into_response()
+    let reply = wire::envelope(wire::answer(&module.runner, request).await);
+    ([(CONTENT_TYPE, "application/json")], reply).into_response()
 }
 
 async fn load_plugin(platform: &Platform) -> Result<PluginRunner, Error> {

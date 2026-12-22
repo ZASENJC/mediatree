@@ -47,7 +47,27 @@ async fn chinese_titles_are_found_by_full_spelling_and_by_initials() {
     assert_eq!(search("zangsong", &here).await["total"], by_title["total"]);
 }
 
-/// 原有命中在前，拼音命中接在后面，两段合起来翻页。
+/// DIFF-026：没有搜索词时接口返回空结果，查询函数返回全部正片。
+#[tokio::test]
+async fn an_empty_search_finds_nothing_but_the_query_lists_everything() {
+    let (world, app) = common::golden().await;
+    for query in [
+        "",
+        "?q=",
+        "?q=&field=staff&limit=5&media_root=/media/library",
+    ] {
+        let reply = app.get(&format!("/api/search{query}")).await;
+        assert_eq!(reply.status, 200, "{query}");
+        assert_eq!(reply.text(), r#"{"movies":[],"total":0}"#, "{query}");
+    }
+    let (conn, _) = mt_store::open_and_migrate(&world.dir().join("browser.db")).unwrap();
+    let all = mt_store::queries::search_movies(&conn, "", "", 100, 0, "").unwrap();
+    let main = "SELECT COUNT(*) FROM movies WHERE COALESCE(content_role, 'main') != 'special'";
+    let main: i64 = conn.query_row(main, [], |row| row.get(0)).unwrap();
+    assert_eq!((all.total, all.movies.len()), (main, 20));
+}
+
+/// DIFF-095：原有命中在前，拼音命中接在后面，两段合起来翻页。
 #[tokio::test]
 async fn pinyin_matches_follow_the_original_ones_across_pages() {
     let (_world, app) = corpus().await;

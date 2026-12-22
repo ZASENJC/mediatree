@@ -3,7 +3,7 @@
 //!
 //! Whether extras are included is fixed per command, never chosen by the caller.
 
-use mt_store::sql::folder_descendant_like;
+use mt_store::sql::{below, IN_FOLDER};
 use rusqlite::types::Value as SqlValue;
 use rusqlite::Transaction;
 use serde::Deserialize;
@@ -12,7 +12,7 @@ use storage_api::StoragedError;
 
 use super::json::{falsy, sql_value, to_python};
 use super::user_state::clear_watched;
-use super::{invalid, run, Context, Outcome, MAIN_ONLY, SUBTREE};
+use super::{invalid, main_subtree, run, subtree, Context, Outcome, MAIN_ONLY};
 use crate::error::sqlite_error;
 
 const WATCHED: &str = "watched";
@@ -140,7 +140,10 @@ pub fn folder_edit(
     values.extend(subtree(&args.folder_levels, &args.media_root).map(SqlValue::Text));
     let updated = run(
         tx,
-        &format!("UPDATE movies SET {names}, updated_at=datetime('now') WHERE {SUBTREE}"),
+        &format!(
+            "UPDATE movies SET {names}, updated_at=datetime('now') WHERE {}",
+            main_subtree()
+        ),
         rusqlite::params_from_iter(values),
     )?;
     Ok(Outcome::updated(updated))
@@ -172,17 +175,7 @@ fn check_folder(folder_levels: &str) -> Result<(), StoragedError> {
     Ok(())
 }
 
-/// The three values [`SUBTREE`] binds.
-fn subtree(folder_levels: &str, media_root: &str) -> [String; 3] {
-    [
-        folder_levels.to_owned(),
-        folder_descendant_like(folder_levels),
-        media_root.to_owned(),
-    ]
-}
-
-/// `catalog.folder.delete`: extras included, and the folder name is literal, because a
-/// `%` that matched a sibling folder would destroy its watch progress.
+/// `catalog.folder.delete`, extras included.
 pub fn folder_delete(
     tx: &Transaction<'_>,
     args: &FolderDelete,
@@ -190,7 +183,7 @@ pub fn folder_delete(
 ) -> Result<Outcome, StoragedError> {
     ctx.check_root(&args.media_root)?;
     check_folder(&args.folder_levels)?;
-    let matched = "(folder_levels=? OR folder_levels LIKE ? ESCAPE '\\') AND media_root=?";
+    let matched = format!("{IN_FOLDER} AND media_root=?");
     let values = subtree(&args.folder_levels, &args.media_root);
     run(
         tx,
@@ -214,18 +207,20 @@ pub fn folder_set_watched(
     check_tag(&args.tag)?;
     let matched = format!(
         "SELECT id FROM movies \
-         WHERE (folder_levels=?1 OR folder_levels LIKE ?2 ESCAPE '\\') \
-         AND (?3='' OR media_root=?3) AND {MAIN_ONLY}"
+         WHERE {IN_FOLDER} AND (?='' OR media_root=?) AND {MAIN_ONLY}"
     );
-    let [folder, descendants, root] = subtree(&args.folder_levels, &args.media_root);
+    let [lower, upper] = below(&args.folder_levels);
+    let root = &args.media_root;
+    let folder = [&args.folder_levels, &lower, &upper, root, root];
+    let with_tag = || rusqlite::params_from_iter([&args.tag].into_iter().chain(folder));
     if args.add {
         let added = run(
             tx,
             &format!(
                 "INSERT OR IGNORE INTO tags (movie_id, tag, created_at) \
-                 SELECT id, ?4, datetime('now') FROM movies WHERE id IN ({matched})"
+                 SELECT id, ?, datetime('now') FROM movies WHERE id IN ({matched})"
             ),
-            [&folder, &descendants, &root, &args.tag],
+            with_tag(),
         )?;
         return Ok(Outcome::updated(added));
     }
@@ -233,7 +228,7 @@ pub fn folder_set_watched(
         let ids: Vec<i64> = {
             let mut statement = tx.prepare_cached(&matched).map_err(sqlite_error)?;
             let rows = statement
-                .query_map([&folder, &descendants, &root], |row| row.get(0))
+                .query_map(folder, |row| row.get(0))
                 .map_err(sqlite_error)?;
             rows.collect::<Result<_, _>>().map_err(sqlite_error)?
         };
@@ -243,8 +238,8 @@ pub fn folder_set_watched(
     }
     let removed = run(
         tx,
-        &format!("DELETE FROM tags WHERE tag=?4 AND movie_id IN ({matched})"),
-        [&folder, &descendants, &root, &args.tag],
+        &format!("DELETE FROM tags WHERE tag=? AND movie_id IN ({matched})"),
+        with_tag(),
     )?;
     Ok(Outcome::updated(removed))
 }

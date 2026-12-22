@@ -44,8 +44,17 @@ use crate::api::{
 };
 use crate::convert::{apply_fields_from_detail, ApplyFields};
 use crate::json;
-use crate::naming::{candidate_title_matches, is_specific_search_query};
 use crate::pyjson::Json;
+use mt_naming::{
+    build_search_queries, candidate_title_matches, clean_search_title, is_specific_search_query,
+};
+use plugin_support::error::{Error, Failures};
+
+const SITE: &str = "Bangumi";
+
+/// Levels of [`Host::log`], matching Python's `logger.info` and `logger.warning`.
+const INFO: u8 = 2;
+const WARN: u8 = 3;
 
 /// `scraper_api_concurrency` is not modelled: the host owns connection limits, and
 /// WIT `http-fetch` is a blocking call from the plugin's point of view.
@@ -172,35 +181,6 @@ pub struct ResolveInput {
     pub movie_json: Option<String>,
 }
 
-/// `scrape-error` (`03-contracts.md` §8).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ScrapeError {
-    /// Upstream has no such subject; the Python equivalent is `None`, which the
-    /// orchestrator treats as "this source did not match".
-    NotFound,
-    /// Upstream asked us to slow down.
-    RateLimited(u32),
-    /// Credentials missing or rejected. Bangumi needs none, so this is only
-    /// produced when the host reports 401/403.
-    Unauthorized,
-    /// Transport or upstream failure, with a short message for the log.
-    Upstream(String),
-    /// The caller passed something the interface cannot express.
-    InvalidInput(String),
-}
-
-impl std::fmt::Display for ScrapeError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            ScrapeError::NotFound => write!(formatter, "not-found"),
-            ScrapeError::RateLimited(seconds) => write!(formatter, "rate-limited({seconds})"),
-            ScrapeError::Unauthorized => write!(formatter, "unauthorized"),
-            ScrapeError::Upstream(message) => write!(formatter, "upstream: {message}"),
-            ScrapeError::InvalidInput(message) => write!(formatter, "invalid-input: {message}"),
-        }
-    }
-}
-
 // --------------------------------------------------------------------------- //
 // Host capabilities
 // --------------------------------------------------------------------------- //
@@ -280,11 +260,7 @@ impl BangumiScraper {
     ///
     /// # Errors
     ///
-    /// Transport failures surface as [`ScrapeError::Upstream`]. An upstream 4xx/5xx
-    /// does **not**: `bangumi.py:97-122` logs a warning and returns `[]`, so the
-    /// caller sees "no results" rather than an error. That asymmetry is deliberate
-    /// and observable (`bangumi.detail.999999999` for the detail path, which returns
-    /// `None`).
+    /// Upstream failures other than 404, which Python turns into `[]` (DIFF-108).
     pub fn search(
         &self,
         host: &mut impl Host,
@@ -292,7 +268,7 @@ impl BangumiScraper {
         query: &str,
         _media_type: Option<&str>,
         limit: u32,
-    ) -> Result<Vec<Candidate>, ScrapeError> {
+    ) -> Result<Vec<Candidate>, Error> {
         let rows = self.search_rows(host, ctx, query, None)?;
         let limit = usize::try_from(limit).unwrap_or(usize::MAX);
         Ok(rows
@@ -308,7 +284,7 @@ impl BangumiScraper {
     ///
     /// # Errors
     ///
-    /// Only transport problems. A missing subject returns `Ok(None)`, matching
+    /// Upstream failures. A missing subject returns `Ok(None)`, matching
     /// `fetch_bangumi_detail`'s `None` for 404 (`bangumi.py:174-175`, golden
     /// `bangumi.detail.999999999`).
     pub fn detail(
@@ -317,7 +293,7 @@ impl BangumiScraper {
         ctx: &ScrapeContext,
         source_id: &str,
         _media_type: Option<&str>,
-    ) -> Result<Option<ApplyFields>, ScrapeError> {
+    ) -> Result<Option<ApplyFields>, Error> {
         Ok(self
             .fetch_detail(host, ctx, source_id)?
             .map(|row| apply_fields_from_detail(&row)))
@@ -326,6 +302,7 @@ impl BangumiScraper {
     /// `resolve` - the three-stage within-source fallback
     /// (`bangumi_scraper.py:46-209`).
     ///
+    /// `input.candidate_names` is not used, as in Python (`full_scrape` accepts and drops it).
     /// `input.clean_title` is ignored on purpose: the frozen Python **recomputes**
     /// it with `clean_search_title(search_name, [code])` (`:62`) and never reads the
     /// orchestrator's copy, so using the caller's value would silently change which
@@ -333,16 +310,16 @@ impl BangumiScraper {
     ///
     /// # Errors
     ///
-    /// Transport problems only; "no match" is `Ok(None)`.
+    /// Upstream failures, unless a later query still finds a match; "no match" is
+    /// `Ok(None)`.
     pub fn resolve(
         &self,
         host: &mut impl Host,
         ctx: &ScrapeContext,
         search_name: &str,
         code: &str,
-        candidate_names: &[String],
-    ) -> Result<Option<Resolved>, ScrapeError> {
-        resolve_with(host, ctx, search_name, code, candidate_names)
+    ) -> Result<Option<Resolved>, Error> {
+        resolve_with(host, ctx, search_name, code)
     }
 
     /// `episodes` - always empty; Bangumi has no episode data
@@ -357,7 +334,7 @@ impl BangumiScraper {
         _ctx: &ScrapeContext,
         _source_id: &str,
         _season: i32,
-    ) -> Result<Vec<Episode>, ScrapeError> {
+    ) -> Result<Vec<Episode>, Error> {
         Ok(Vec::new())
     }
 
@@ -372,8 +349,8 @@ impl BangumiScraper {
         _ctx: &ScrapeContext,
         kind: &str,
         _args_json: &str,
-    ) -> Result<String, ScrapeError> {
-        Err(ScrapeError::InvalidInput(format!(
+    ) -> Result<String, Error> {
+        Err(Error::InvalidInput(format!(
             "bangumi has no extras capability; kind={kind:?}"
         )))
     }
@@ -389,14 +366,14 @@ impl BangumiScraper {
     ///
     /// # Errors
     ///
-    /// Transport failures, as [`Self::search_rows`].
+    /// As [`Self::search`].
     pub fn search_rows_with_type(
         &self,
         host: &mut impl Host,
         ctx: &ScrapeContext,
         query: &str,
         bangumi_type: Option<&str>,
-    ) -> Result<Vec<SearchRow>, ScrapeError> {
+    ) -> Result<Vec<SearchRow>, Error> {
         self.search_rows(host, ctx, query, bangumi_type)
     }
 
@@ -411,50 +388,39 @@ impl BangumiScraper {
         ctx: &ScrapeContext,
         query: &str,
         bangumi_type: Option<&str>,
-    ) -> Result<Vec<SearchRow>, ScrapeError> {
+    ) -> Result<Vec<SearchRow>, Error> {
         let key = search_cache_key(query, bangumi_type);
         if let Some(Json::Array(items)) = read_cache(host, ctx, &key) {
-            host.log(1, &format!("Bangumi cache hit: {key}"));
+            host.log(INFO, &format!("Bangumi cache hit: {key}"));
             return Ok(items.iter().map(row_from_cache).collect());
         }
 
         let url = search_url(query, bangumi_type);
         host.log(
-            1,
+            INFO,
             &format!(
                 "Bangumi search endpoint: /search/subject query='{query}' type={}",
                 bangumi_type.unwrap_or("all")
             ),
         );
-        let rows = match http_get_json(host, &url) {
-            Ok(Some(data)) => {
-                let mut rows = Vec::new();
-                if let Json::Array(items) = &data {
-                    let _ = items;
-                }
-                let list = data.get("list").and_then(Json::as_array).unwrap_or(&[]);
-                for item in list.iter().take(SEARCH_RESULT_CAP) {
-                    rows.push(project_search_row(item, query));
-                }
-                rows
-            }
-            Ok(None) => {
-                // Non-2xx: `raise_for_status()` raises, the handler logs and the
-                // function falls through to the cache write with the empty list.
-                Vec::new()
-            }
-            Err(message) => {
-                // `except Exception` around the whole body: transport and JSON
-                // failures both degrade to an empty list (`bangumi.py:121-122`).
-                host.log(2, &format!("Bangumi search error for '{query}': {message}"));
-                Vec::new()
-            }
-        };
+        let data = http_get_json(host, &url).map_err(|(error, detail)| {
+            host.log(
+                WARN,
+                &format!("Bangumi search error for '{query}': {detail}"),
+            );
+            error
+        })?;
+        let list = data.as_ref().and_then(|data| data.get("list"));
+        let rows: Vec<SearchRow> = list
+            .and_then(Json::as_array)
+            .unwrap_or(&[])
+            .iter()
+            .take(SEARCH_RESULT_CAP)
+            .map(|item| project_search_row(item, query))
+            .collect();
 
-        // `set_scraper_cache` runs unconditionally, and an empty payload deletes the
-        // row (`database.py:1432-1435`). Writing through the host's `cache-put` with
-        // an empty array is how that DELETE is expressed across the WIT boundary
-        // (`03-contracts.md` §8: "empty results are cached as a DELETE").
+        // An empty payload deletes the row (`database.py:1432-1435`), which is how
+        // `cache-put` with an empty array is defined (`03-contracts.md` §8).
         write_cache(host, &key, &rows_to_cache_json(&rows));
         Ok(rows)
     }
@@ -468,41 +434,30 @@ impl BangumiScraper {
         host: &mut impl Host,
         ctx: &ScrapeContext,
         source_id: &str,
-    ) -> Result<Option<DetailRow>, ScrapeError> {
+    ) -> Result<Option<DetailRow>, Error> {
         let key = detail_cache_key(source_id);
         if let Some(cached) = read_cache(host, ctx, &key) {
-            host.log(1, &format!("Bangumi cache hit: {key}"));
+            host.log(INFO, &format!("Bangumi cache hit: {key}"));
             return Ok(Some(detail_from_cache(&cached, source_id)));
         }
 
         let url = detail_url(source_id);
         host.log(
-            1,
+            INFO,
             &format!("Bangumi detail endpoint: /v0/subjects/{source_id}"),
         );
-        match http_get_json(host, &url) {
-            Ok(Some(data)) => {
-                let row = project_detail_row(source_id, &data);
-                // Cached only on success: `bangumi.py:172-173` is inside the `try`,
-                // and both `except` branches return before reaching it.
-                write_cache(host, &key, &detail_to_cache_json(&row));
-                Ok(Some(row))
-            }
-            Ok(None) => {
-                host.log(
-                    2,
-                    &format!("Bangumi detail HTTP error for {source_id}: non-2xx status"),
-                );
-                Ok(None)
-            }
-            Err(message) => {
-                host.log(
-                    2,
-                    &format!("Bangumi detail error for {source_id}: {message}"),
-                );
-                Ok(None)
-            }
-        }
+        let data = http_get_json(host, &url).map_err(|(error, detail)| {
+            host.log(
+                WARN,
+                &format!("Bangumi detail error for {source_id}: {detail}"),
+            );
+            error
+        })?;
+        Ok(data.map(|data| {
+            let row = project_detail_row(source_id, &data);
+            write_cache(host, &key, &detail_to_cache_json(&row));
+            row
+        }))
     }
 
     /// `bangumi_scraper._candidate_from_dict` (`:236-249`).
@@ -537,38 +492,52 @@ fn opt_string(value: &str) -> Option<String> {
     }
 }
 
+/// A failed search is recorded and counts as empty, so the next query still runs.
+/// Refusals and rate limits end the lookup: the other queries would fail the same way.
+fn search_or_record(
+    host: &mut impl Host,
+    ctx: &ScrapeContext,
+    query: &str,
+    bangumi_type: Option<&str>,
+    failures: &mut Failures,
+) -> Result<Vec<SearchRow>, Error> {
+    match BangumiScraper.search_rows(host, ctx, query, bangumi_type) {
+        Err(error) if !error.stops() => {
+            failures.record(error);
+            Ok(Vec::new())
+        }
+        found => found,
+    }
+}
+
 /// The three-stage fallback, factored out so tests can drive it directly.
 fn resolve_with(
     host: &mut impl Host,
     ctx: &ScrapeContext,
     search_name: &str,
     code: &str,
-    candidate_names: &[String],
-) -> Result<Option<Resolved>, ScrapeError> {
-    let scraper = BangumiScraper;
+) -> Result<Option<Resolved>, Error> {
     let raw_title = search_name;
     // `clean_search_title(search_name, [code])` (`bangumi_scraper.py:62`).
-    let fallback = vec![raw_title.to_string(), code.to_string()];
-    let clean_title = crate::naming::clean_search_title(raw_title, &fallback);
+    let clean_title = clean_search_title(&[raw_title, code]);
     if clean_title.is_empty() {
         // `:63-65` - not a single request is made.
         host.log(
-            1,
+            INFO,
             &format!("  Bangumi: no clean title for raw_title='{raw_title}', skipping search"),
         );
         return Ok(None);
     }
 
-    let mut fallback_names: Vec<String> = vec![raw_title.to_string(), code.to_string()];
-    fallback_names.extend(candidate_names.iter().cloned());
-    let queries = crate::naming::build_search_queries(&clean_title, &fallback_names, &[]);
+    let mut names = vec![clean_title.as_str(), raw_title, code];
+    let queries = build_search_queries(&names);
     let primary_query = queries
         .first()
         .cloned()
         .unwrap_or_else(|| clean_title.clone());
     let mut seen_original_titles: Vec<String> = Vec::new();
     let mut best: Option<SearchRow> = None;
-    let mut _failures: Vec<String> = Vec::new();
+    let mut failures = Failures::default();
 
     // ---- stage 1: multi-query loop (bangumi_scraper.py:73-112) ------------
     for query in &queries {
@@ -576,14 +545,14 @@ fn resolve_with(
             continue;
         }
         host.log(
-            1,
+            INFO,
             &format!(
                 "  fallback step=bangumi_search raw_title='{raw_title}' clean_title='{clean_title}' query='{query}'"
             ),
         );
-        let results = scraper.search_rows(host, ctx, query, None)?;
+        let results = search_or_record(host, ctx, query, None, &mut failures)?;
         host.log(
-            1,
+            INFO,
             &format!(
                 "  bangumi_search: candidates={} query='{query}'",
                 results.len()
@@ -613,7 +582,7 @@ fn resolve_with(
     // ---- stage 2: type=6 (bangumi_scraper.py:114-149) ---------------------
     if best.is_none() {
         host.log(
-            1,
+            INFO,
             &format!(
                 "  Bangumi: anime/all search no match for '{clean_title}', trying live-action type=6"
             ),
@@ -622,9 +591,10 @@ fn resolve_with(
             if query.is_empty() {
                 continue;
             }
-            let results = scraper.search_rows(host, ctx, query, Some(LIVE_ACTION_TYPE))?;
+            let results =
+                search_or_record(host, ctx, query, Some(LIVE_ACTION_TYPE), &mut failures)?;
             host.log(
-                1,
+                INFO,
                 &format!(
                     "  bangumi_search type=6: candidates={} query='{query}'",
                     results.len()
@@ -659,14 +629,14 @@ fn resolve_with(
             .collect();
         if !aliases.is_empty() {
             host.log(
-                1,
+                INFO,
                 &format!(
                     "  Bangumi: all searches failed, trying alias fallback with aliases={:?}",
                     &aliases[..aliases.len().min(ALIAS_QUERY_CAP)]
                 ),
             );
-            let alias_queries =
-                crate::naming::build_search_queries(&clean_title, &fallback_names, &aliases);
+            names.extend(aliases.iter().map(String::as_str));
+            let alias_queries = build_search_queries(&names);
             let new_alias_queries: Vec<String> = alias_queries
                 .iter()
                 .filter(|query| !existing.contains(&query.to_lowercase()))
@@ -678,14 +648,14 @@ fn resolve_with(
                     continue;
                 }
                 host.log(
-                    1,
+                    INFO,
                     &format!(
                         "  fallback step=bangumi_search_alias clean_title='{clean_title}' query='{query}'"
                     ),
                 );
-                let results = scraper.search_rows(host, ctx, query, None)?;
+                let results = search_or_record(host, ctx, query, None, &mut failures)?;
                 host.log(
-                    1,
+                    INFO,
                     &format!(
                         "  bangumi_search alias: candidates={} query='{query}'",
                         results.len()
@@ -711,20 +681,18 @@ fn resolve_with(
 
     let Some(best) = best else {
         host.log(
-            1,
+            INFO,
             &format!("  Bangumi: no match for clean_title='{clean_title}'"),
         );
-        return Ok(None);
+        return failures.finish(None);
     };
 
     // ---- detail + projection (bangumi_scraper.py:203-209) ----------------
-    let Some(detail) = scraper.fetch_detail(host, ctx, &best.source_id)? else {
-        return Ok(None);
+    let detail = BangumiScraper.fetch_detail(host, ctx, &best.source_id)?;
+    // `:204-205` - a successful fetch with an empty title is treated as a miss.
+    let Some(detail) = detail.filter(|detail| !detail.title.is_empty()) else {
+        return failures.finish(None);
     };
-    if detail.title.is_empty() {
-        // `:204-205` - a successful fetch with an empty title is treated as a miss.
-        return Ok(None);
-    }
     Ok(Some(Resolved {
         fields: apply_fields_from_detail(&detail),
         // `scrape_result_to_legacy(result, exact=False)` (`:207`).
@@ -1081,30 +1049,28 @@ fn detail_from_cache(value: &Json, source_id: &str) -> DetailRow {
 // HTTP
 // --------------------------------------------------------------------------- //
 
-/// One `http-fetch`, returning the parsed document.
-///
-/// `Ok(None)` means "the upstream answered with a non-2xx status", which the Python
-/// turns into `raise_for_status()` and an empty result. `Err` is a transport-level
-/// failure (no response at all).
-fn http_get_json(host: &mut impl Host, url: &str) -> Result<Option<Json>, String> {
-    let request = HttpRequest {
-        method: "GET".to_string(),
-        url: url.to_string(),
-        headers: vec![
-            ("User-Agent".to_string(), USER_AGENT.to_string()),
-            ("Accept".to_string(), ACCEPT.to_string()),
-        ],
-        body: None,
-        timeout_ms: HTTP_TIMEOUT_MS,
-    };
-    let response = host.http_fetch(request)?;
-    if !(200..300).contains(&response.status) {
-        return Ok(None);
+/// One `http-fetch`, returning the parsed document; `Ok(None)` is a 404. The error
+/// carries the detail for the log, which may name the URL.
+fn http_get_json(host: &mut impl Host, url: &str) -> Result<Option<Json>, (Error, String)> {
+    let response = host
+        .http_fetch(build_request(url))
+        .map_err(|message| (Error::unreachable(SITE), message))?;
+    match response.status {
+        200..=299 => {}
+        404 => return Ok(None),
+        status => {
+            let error = Error::from_status(SITE, status, &response.headers);
+            return Err((error, format!("status={status}")));
+        }
     }
-    let text = response.text();
-    json::parse(&text)
-        .map(Some)
-        .map_err(|error| error.to_string())
+    match json::parse(&response.text()) {
+        Ok(data @ Json::Object(_)) => Ok(Some(data)),
+        Ok(_) => Err((
+            Error::malformed(SITE),
+            "response is not an object".to_string(),
+        )),
+        Err(error) => Err((Error::malformed(SITE), error.to_string())),
+    }
 }
 
 /// The host contract also needs the request builder for tests, because a fake host

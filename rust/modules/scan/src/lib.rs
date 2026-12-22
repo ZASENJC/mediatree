@@ -3,16 +3,21 @@
 #![forbid(unsafe_code)]
 
 mod cleanup;
+mod identity;
 mod item;
-mod queue;
+mod jobs;
+mod log;
+mod offline;
+mod record;
+mod renames;
 mod run;
+mod service;
+mod startup;
+mod status;
+mod store;
 #[cfg(test)]
 mod tests;
 mod time;
 mod walk;
 
-pub use cleanup::{plan_cleanup, CleanupPlan, CleanupReport, MoviePath};
-pub use item::{ContentRole, ScannedItem};
-pub use queue::{ScanJob, ScanQueue};
-pub use run::{scan_library, LibraryStore, ScanSummary, BATCH_SIZE};
-pub use walk::{walk_library, Library};
+pub use service::Scan;

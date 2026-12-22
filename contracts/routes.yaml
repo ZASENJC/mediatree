@@ -655,7 +655,7 @@ routes:
     responses:
       200: "{results: [ScrapeSearchResult]}"
       400: "{detail: 'query required' | <ValueError text>}"
-    diffs: []
+    diffs: [DIFF-065]
     notes: "scraper defaults to 'tmdb_movie'; ValueError from search_for_scrape is mapped to 400."
   - id: metadata.rescrape_folder_manual
     method: POST
@@ -1600,7 +1600,7 @@ routes:
     timeout_ms: 0
     stream: true
     python_handler: "backend/app/routers/backup.py:18"
-    frontend_callers: [backupUrl]
+    frontend_callers: [downloadBackup]
     request:
       path: {}
       query:
@@ -1648,7 +1648,7 @@ routes:
     timeout_ms: 0
     stream: false
     python_handler: "backend/app/routers/backup.py:141"
-    frontend_callers: []
+    frontend_callers: [restoreBackupFile]
     request:
       path: {}
       query: {}

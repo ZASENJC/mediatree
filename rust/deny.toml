@@ -119,6 +119,8 @@ allow = [
   "Unlicense",
   "BSL-1.0",
   "Unicode-3.0",
+  # jpeg-encoder. Asks for the sentence in THIRD_PARTY_NOTICES.md; keep it there.
+  "IJG",
 ]
 exceptions = [
   # { crate = "some-crate", allow = ["OpenSSL"], reason = "..." }

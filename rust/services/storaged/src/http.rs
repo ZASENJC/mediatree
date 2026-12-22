@@ -15,7 +15,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use storage_api::{BatchRequest, CmdRequest, CmdResponse, ErrorCode, StoragedError};
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::auth::{Caller, RootKey};
 use crate::error::ApiFailure;
@@ -74,6 +74,14 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// A request that may run.
+#[derive(Debug, Clone)]
+struct Admitted {
+    caller: Caller,
+    /// Kept by the command itself, which goes on when the caller hangs up.
+    place: Arc<OwnedSemaphorePermit>,
+}
+
 /// Checks identity and load before any of the body is read.
 async fn admit(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let identity = header_text(request.headers(), MODULE_HEADER);
@@ -82,12 +90,15 @@ async fn admit(State(state): State<AppState>, mut request: Request, next: Next) 
         Ok(caller) => caller,
         Err(error) => return refuse(&state, error),
     };
-    let Ok(_permit) = state.admission.clone().try_acquire_owned() else {
+    let Ok(permit) = state.admission.clone().try_acquire_owned() else {
         let error = StoragedError::new(ErrorCode::Busy, "too many requests are waiting")
             .with_hint("retry shortly");
         return refuse(&state, error);
     };
-    request.extensions_mut().insert(caller);
+    request.extensions_mut().insert(Admitted {
+        caller,
+        place: Arc::new(permit),
+    });
     next.run(request).await
 }
 
@@ -124,7 +135,7 @@ fn parse_body<T: DeserializeOwned>(
 async fn cmd(
     State(state): State<AppState>,
     UrlPath(name): UrlPath<String>,
-    Extension(caller): Extension<Caller>,
+    Extension(Admitted { caller, place }): Extension<Admitted>,
     headers: HeaderMap,
     body: Result<Bytes, BytesRejection>,
 ) -> Response {
@@ -134,7 +145,7 @@ async fn cmd(
     };
     let label = name.clone();
     let from = caller.clone();
-    let result = blocking(&state, move |service| {
+    let result = blocking(&state, place, move |service| {
         let response = service.dispatch_as(Some(&caller), &name, &request)?;
         service.counters().command();
         Ok(response)
@@ -145,7 +156,7 @@ async fn cmd(
 
 async fn batch(
     State(state): State<AppState>,
-    Extension(caller): Extension<Caller>,
+    Extension(Admitted { caller, place }): Extension<Admitted>,
     headers: HeaderMap,
     body: Result<Bytes, BytesRejection>,
 ) -> Response {
@@ -154,7 +165,7 @@ async fn batch(
         Err(error) => return refuse(&state, error),
     };
     let from = caller.clone();
-    let result = blocking(&state, move |service| {
+    let result = blocking(&state, place, move |service| {
         let responses = service.batch_as(Some(&caller), &request)?;
         service.counters().batch(responses.len() as u64);
         Ok(BatchResponse { responses })
@@ -167,16 +178,20 @@ async fn batch(
 /// so a transaction is never abandoned halfway.
 async fn blocking<T: Send + 'static>(
     state: &AppState,
+    place: Arc<OwnedSemaphorePermit>,
     body: impl FnOnce(&Service) -> Result<T, StoragedError> + Send + 'static,
 ) -> Result<T, StoragedError> {
     let service = state.service.clone();
-    tokio::task::spawn_blocking(move || body(&service))
-        .await
-        .unwrap_or_else(|_| {
-            Err(StoragedError::io(
-                "the command stopped unexpectedly and was rolled back",
-            ))
-        })
+    tokio::task::spawn_blocking(move || {
+        let _place = place;
+        body(&service)
+    })
+    .await
+    .unwrap_or_else(|_| {
+        Err(StoragedError::io(
+            "the command stopped unexpectedly and was rolled back",
+        ))
+    })
 }
 
 fn finish<T: Serialize>(

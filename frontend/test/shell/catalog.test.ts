@@ -71,7 +71,7 @@ describe('route matching', () => {
   it('knows every built-in route', () => {
     const catalog = new FeatureCatalog({ builtin: builtinDescriptors() })
     const patterns = catalog.routePatterns()
-    for (const expected of ['/', '/browse', '/folder', '/detail/:id', '/favorites', '/settings', '/login', '/setup']) {
+    for (const expected of ['/', '/browse', '/folder', '/detail/:id', '/favorites', '/settings', '/library-health', '/login', '/setup']) {
       expect(patterns).toContain(expected)
     }
   })
@@ -270,6 +270,19 @@ describe('playback monitor — what the playback lock pins (§6.2)', () => {
     element.dispatchEvent(new Event('playing'))
     expect(lock.active).toBe(true)
     element.dispatchEvent(new Event('ended'))
+    expect(lock.active).toBe(false)
+
+    monitor.stop()
+  })
+
+  it('离开页面时视频先被移出文档，锁也要放开', () => {
+    const lock = new PlaybackLock()
+    const monitor = createPlaybackMonitor({ playbackLock: lock })
+    const element = video()
+
+    element.dispatchEvent(new Event('playing'))
+    element.remove()
+    element.dispatchEvent(new Event('pause'))
     expect(lock.active).toBe(false)
 
     monitor.stop()

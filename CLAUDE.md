@@ -248,7 +248,9 @@ delete, the folder delete, and `/api/library/clear`.
 
 - `frontend/shell/main.tsx` creates the shell, starts manifest loading and renders the built-in bundle immediately. See `shell/modules/` for fallback, error handling, safe-point swaps and playback locking.
 - `frontend/features/home/feature.ts` and `frontend/features/browse/feature.ts` own mounting, snapshots and disposal. Other pages still use the adapter in `shell/modules/builtinFeature.tsx`.
-- Shared client code lives under `frontend/sdk/api/`. See `frontend/sdk/context/` for the feature API. Shared UI is in `frontend/components/`, the player in `frontend/features/player/`, ASS and VR in `frontend/extensions/`, and unused components in `frontend/legacy/`.
+- Shared client code lives under `frontend/sdk/api/`. See `frontend/sdk/context/` for the feature API. Shared UI is in `frontend/components/`, the player in `frontend/features/player/`, ASS and VR in `frontend/extensions/`.
+- Show request failures through `errorText()` in `frontend/sdk/api/errors.ts`. Hide entries for endpoints the server lacks with `isUnsupported()`.
+- Backup downloads use a short-lived token from `/api/download-token`, or an authorized request on the Python backend. The 401 described under "Backup / restore" only affects the old `src/` tree.
 - Run `npm run typecheck`, `npm test`, `npm run theme:test` and `npm run build` from `frontend/`.
 
 ### Frontend key patterns at the frozen Python baseline
@@ -287,7 +289,7 @@ The remaining frontend path references below describe the original `src/` tree a
   - `apple-focus` — card hover animation (translate-y -1, scale 1.02, glow shadow)
   - `liquid-glass` — animated liquid glass background effect
 - Also includes: theater/cinema mode styles (`.theater-active`), player customizations, scroll optimization (content-visibility, will-change), markdown changelog rendering styles
-- Navigation header: two separate glass capsules (brand+nav left, actions right). Settings lives as a gear icon in the right action capsule next to search, with the update red dot anchored to that icon. On mobile (<380px), "MediaTree" abbreviates to "MT"; Favorites is hidden in the "..." dropdown on mobile.
+- Navigation header: two separate glass capsules (brand+nav left, actions right). Settings lives as a gear icon in the right action capsule next to search, with the update red dot anchored to that icon. Below 440px (380px in the old `src/` tree), "MediaTree" abbreviates to "MT"; Favorites is hidden in the "..." dropdown on mobile.
 - Search: desktop inline search in actions capsule; mobile standalone search bar triggered by magnifying glass icon. Both share same results panel (`glass-popover`).
 
 ### Android / Capacitor native app

@@ -67,7 +67,7 @@ async fn every_golden_dataset_matches() {
             let file = format!("fixtures/golden/catalog_queries/{name}.json");
             let golden = read_json(&repo().join(file));
             let wrapped = if kind == "tree" {
-                json!({ "tree": golden })
+                json!({ "tree": with_new_titles(golden) })
             } else {
                 golden
             };
@@ -82,6 +82,42 @@ async fn every_golden_dataset_matches() {
         compared += 1;
     }
     assert_eq!(compared, 63);
+}
+
+/// DIFF-106 改变的标题：路径、录制的、现在的。
+const NEW_TITLES: [(&str, &str, &str); 8] = [
+    // 没刮削，显示去掉集号的片名。
+    (
+        "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+        "[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+        "Sousou no Frieren",
+    ),
+    (
+        "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+        "[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+        "Sousou no Frieren",
+    ),
+    // 分类目录，下级的标题各不相同。
+    ("Anime", "黑客帝国", "Anime"),
+    ("JAV", "ABP123", "JAV"),
+    ("Movies", "The Matrix 1999", "Movies"),
+    // 分类目录，只有一个普通子目录。
+    ("Movies/2019", "The Matrix 1999", "2019"),
+    // 直接放着标题不同的影片。
+    ("Pct", "100% Real", "Pct"),
+    ("Under", "Under Score", "Under"),
+];
+
+fn with_new_titles(mut nodes: Value) -> Value {
+    for node in nodes.as_array_mut().unwrap() {
+        let changed = NEW_TITLES.iter().find(|(path, ..)| node["path"] == *path);
+        if let Some((path, recorded, title)) = changed {
+            assert_eq!(node["display_title"], *recorded, "{path}");
+            node["display_title"] = json!(title);
+        }
+        node["children"] = with_new_titles(node["children"].take());
+    }
+    nodes
 }
 
 #[tokio::test]
@@ -112,7 +148,8 @@ async fn every_recorded_read_matches_byte_for_byte() {
             let expected: Value = serde_json::from_str(expected).unwrap();
             assert_eq!(sorted(reply.json()), sorted(expected), "{id}");
         } else if case["volatile"].to_string().contains("random_cover") {
-            let expected: Value = serde_json::from_str(expected).unwrap();
+            let mut expected: Value = serde_json::from_str(expected).unwrap();
+            expected["tree"] = with_new_titles(expected["tree"].take());
             assert_eq!(
                 without_random_cover(reply.json()).to_string(),
                 without_random_cover(expected).to_string(),

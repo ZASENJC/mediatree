@@ -5,7 +5,7 @@ mod support;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -103,19 +103,55 @@ async fn the_module_exits_when_its_plugin_cannot_be_loaded() {
 }
 
 #[test]
-fn the_command_line_answers_one_line_per_request() {
+fn a_manifest_cannot_forge_a_second_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let manifest = directory.path().join("plugin.json");
+    let id = "x\nplugin-runner: forged";
+    std::fs::write(
+        &manifest,
+        serde_json::json!({ "id": id, "entry": "x" }).to_string(),
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_plugin-runner"))
+        .arg("--self-check")
+        .arg("--manifest")
+        .arg(manifest)
+        .output()
+        .unwrap();
+    let said = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(
+        said,
+        "plugin-runner: 插件 id `x\\nplugin-runner: forged` 无效\n"
+    );
+}
+
+/// Starts the command line with `arguments` in the time zone `tz` and sends `requests`.
+fn ask(tz: &str, arguments: &[&str], requests: &[&str]) -> Vec<Value> {
     let (manifest, component) = support::hello();
     let mut child = Command::new(env!("CARGO_BIN_EXE_plugin-runner"))
         .arg("--manifest")
         .arg(manifest)
         .arg("--wasm")
         .arg(component)
-        .args(["--id", "renamed", "--builtin"])
+        .args(arguments)
+        .env("TZ", tz)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(requests.join("\n").as_bytes()).unwrap();
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let output = String::from_utf8(output.stdout).unwrap();
+    let answers = output.lines().map(serde_json::from_str);
+    answers.collect::<Result<_, _>>().unwrap()
+}
+
+#[test]
+fn the_command_line_answers_one_line_per_request() {
     let requests = [
         r#"{"op":"describe"}"#,
         r#"{"op":"search","ctx":{"scraper_name":"hello"},"query":"q"}"#,
@@ -128,16 +164,7 @@ fn the_command_line_answers_one_line_per_request() {
         "not json",
         r#"{"op":"shutdown"}"#,
     ];
-    let mut stdin = child.stdin.take().unwrap();
-    stdin.write_all(requests.join("\n").as_bytes()).unwrap();
-    stdin.write_all(b"\n").unwrap();
-    let output = child.wait_with_output().unwrap();
-    assert!(output.status.success());
-    let answers: Vec<Value> = String::from_utf8(output.stdout)
-        .unwrap()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
+    let answers = ask("UTC", &["--id", "renamed", "--builtin"], &requests);
     assert_eq!(answers.len(), requests.len());
     assert_eq!(answers[0]["value"]["id"], "renamed");
     assert_eq!(answers[0]["value"]["builtin"], true);
@@ -152,4 +179,42 @@ fn the_command_line_answers_one_line_per_request() {
         assert_eq!(refused["code"], "invalid-input");
     }
     assert_eq!(answers[9], json!({ "ok": true }));
+}
+
+// DIFF-059: Python compared a UTC timestamp with local time, so entries expired hours early
+// east of Greenwich and hours late west of it.
+#[test]
+fn cached_values_expire_at_the_same_moment_in_every_time_zone() {
+    const TTL: u64 = 3600;
+    let directory = tempfile::tempdir().unwrap();
+    let arguments = ["--cache-dir", directory.path().to_str().unwrap()];
+    let get = r#"{"op":"search","query":"get:k"}"#;
+    for tz in ["Asia/Shanghai", "UTC", "America/Los_Angeles"] {
+        for (age, value) in [(TTL - 60, r#"Some("\"payload\"")"#), (TTL + 60, "None")] {
+            let put = json!({ "op": "search", "query": format!("ttl:k={TTL}") });
+            ask(tz, &arguments, &[&put.to_string()]);
+            backdate(&directory.path().join("hello"), age);
+            let answer = ask(tz, &arguments, &[get]);
+            let expected = format!("get: k -> {value}");
+            assert_eq!(answer[0]["message"], expected, "{tz}, {age} s old");
+        }
+    }
+}
+
+/// Makes the only entry in `cache` look as if it had been stored `age` seconds ago.
+fn backdate(cache: &Path, age: u64) {
+    let mut files = std::fs::read_dir(cache)
+        .unwrap()
+        .map(|file| file.unwrap().path());
+    let path = files
+        .find(|path| path.extension().is_some_and(|it| it == "json"))
+        .unwrap();
+    let mut entry: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let stored_at = entry["stored_at"].as_u64().unwrap() - age;
+    let expires = stored_at + entry["ttl_secs"].as_u64().unwrap();
+    entry["stored_at"] = stored_at.into();
+    std::fs::write(&path, entry.to_string()).unwrap();
+    let file = std::fs::File::options().append(true).open(&path).unwrap();
+    file.set_modified(UNIX_EPOCH + Duration::from_secs(expires))
+        .unwrap();
 }

@@ -16,6 +16,7 @@ pub mod error;
 pub mod headers;
 pub mod ids;
 pub mod internal;
+pub mod libraries;
 pub mod logging;
 pub mod metrics;
 pub mod middleware;
@@ -40,6 +41,7 @@ pub use headers::{
     REQUEST_ID_HEADER,
 };
 pub use internal::{ModuleProbe, ProbeFor, INTERNAL_PREFIX};
+pub use libraries::{enabled_library, Libraries};
 pub use metrics::{MetricKind, MetricSample, Metrics};
 pub use module::{
     Module, ModuleHandle, ModulePhase, Readiness, SignalExit, StateSummary, TaskSummary,

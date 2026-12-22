@@ -83,6 +83,7 @@ arc-swap = "1"
 axum = "0.8"
 base64 = "0.22"
 bytes = "1"
+chardetng = "1"
 clap = { version = "4", features = ["derive"] }
 contracts = { version = "0.0.0", path = "crates/contracts" }
 encoding_rs = "0.8"
@@ -95,7 +96,9 @@ http-body-util = "0.1"
 httpdate = "1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "pnm", "tiff", "webp"] }
 jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+jpeg-encoder = "0.7.1"
 md-5 = "0.10"
 mt-auth = { version = "0.0.0", path = "crates/mt-auth" }
 mt-localmeta = { version = "0.0.0", path = "crates/mt-localmeta" }
