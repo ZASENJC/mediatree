@@ -10,6 +10,22 @@ All notable changes to MediaTree are documented here.
 
 ---
 
+## 1.1.02 (2026-12-22)
+
+### Security
+
+- Media access tokens are rejected until an admin account exists. The signing key no longer falls back to a fixed value, and the undocumented `MEDIATREE_MEDIA_TOKEN_SECRET` variable is no longer read
+- An unreadable or damaged `config.json` now locks sign-in and first-run setup with an explanatory 503 instead of reopening admin registration. The damaged file is never overwritten
+- `config.json` is written to a temporary file, synced, and renamed into place. Setup and password changes return an error when credentials cannot be saved
+- App update packages that contain symbolic or hard links are rejected before extraction
+
+### Release Type
+
+- App package update; a full Docker image update is not required
+- If `config.json` is reported as unreadable after upgrading, restore it from a backup in the data directory and restart. Move it away first only if you want to run first-time setup again
+
+---
+
 ## 1.1.01 (2026-07-14)
 
 ### Folder Browsing

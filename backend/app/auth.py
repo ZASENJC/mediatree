@@ -1,16 +1,24 @@
 import hmac
-import os
+import secrets
 
 from .config import settings
 from .database import _hash_password, _verify_password
 
 
+# Signs nothing that is ever accepted: tokens are rejected until an admin account
+# exists. It only keeps the signing key unguessable in that window.
+_UNCONFIGURED_SECRET = secrets.token_hex(32)
+
+
+class CredentialsNotSaved(RuntimeError):
+    """The new admin credentials could not be written to config.json."""
+
+
 def auth_secret() -> str:
+    if not settings.auth_configured:
+        return _UNCONFIGURED_SECRET
     secret_material = settings.auth_password_hash or settings.auth_pass
-    secret = f"{settings.auth_user}:{secret_material}"
-    if secret == ":":
-        return os.environ.get("MEDIATREE_MEDIA_TOKEN_SECRET", "") or "mediatree-uninitialized-token-secret"
-    return secret
+    return f"{settings.auth_user}:{secret_material}"
 
 
 def verify_auth_credentials(username: str, password: str) -> bool:
@@ -29,10 +37,13 @@ def verify_auth_credentials(username: str, password: str) -> bool:
 
 
 def store_auth_credentials(username: str, password: str) -> None:
+    previous = (settings.auth_user, settings.auth_pass, settings.auth_password_hash)
     settings.auth_user = username
     settings.auth_pass = ""
     settings.auth_password_hash = _hash_password(password)
-    settings.save_config()
+    if not settings.save_config():
+        settings.auth_user, settings.auth_pass, settings.auth_password_hash = previous
+        raise CredentialsNotSaved("无法写入配置文件，账号未保存。请检查数据目录的权限和剩余空间。")
 
 
 def valid_new_auth_credentials(username: str, password: str) -> tuple[bool, str]:
