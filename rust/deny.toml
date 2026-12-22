@@ -17,7 +17,7 @@ targets = [
   { triple = "aarch64-apple-darwin" },
   { triple = "x86_64-apple-darwin" },
 ]
-all-features = false
+all-features = true
 exclude-dev = false
 
 [output]
