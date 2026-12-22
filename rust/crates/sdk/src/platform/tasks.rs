@@ -153,9 +153,11 @@ pub enum Started {
     Existing(Box<Task>),
 }
 
-/// [`Tasks::list`] 的筛选条件，缺省即不限。
+/// [`Tasks::list`] 的筛选条件，除 `owner` 外缺省即不限。
 #[derive(Debug, Clone, Default)]
 pub struct TaskQuery {
+    /// 执行任务的模块，缺省为本模块。
+    pub owner: Option<String>,
     /// 任务种类。
     pub kind: Option<String>,
     /// 任务对象。
@@ -169,13 +171,13 @@ pub struct TaskQuery {
 }
 
 impl TaskQuery {
-    fn to_path(&self, owner: Option<&str>) -> String {
+    fn to_path(&self, default_owner: Option<&str>) -> String {
         let mut path = format!("{TASKS_PATH}?");
         let limit = self.limit.map(|limit| limit.to_string());
         for (name, value) in [
             ("kind", self.kind.as_deref()),
             ("scope", self.scope.as_deref()),
-            ("owner", owner),
+            ("owner", self.owner.as_deref().or(default_owner)),
             ("state", self.state.map(TaskState::as_str)),
             ("active", self.active.then_some("1")),
             ("limit", limit.as_deref()),
