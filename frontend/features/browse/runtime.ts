@@ -140,16 +140,20 @@ export function createBrowseRuntime(
       generations.set(name, generation)
       const controller = new AbortController()
       tasks.set(name, controller)
+      // 被取代的旧请求收尾时，不能删掉新请求的控制器。
+      const forget = () => {
+        if (tasks.get(name) === controller) tasks.delete(name)
+      }
       return api.movies(params, controller.signal).then(
         data => {
-          tasks.delete(name)
+          forget()
           if (disposed || generations.get(name) !== generation) {
             throw new DOMException('superseded', 'AbortError')
           }
           return data
         },
         error => {
-          tasks.delete(name)
+          forget()
           throw error
         },
       )

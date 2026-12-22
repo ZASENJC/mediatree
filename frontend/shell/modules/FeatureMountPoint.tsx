@@ -72,9 +72,12 @@ export function FeatureMountPoint({
       const host = hostRef.current
       if (!host || !target) return
       try {
-        if (!runtime.isMounted(featureId)) {
-          await runtime.mount(target, host, { props: propsRef.current })
+        if (!runtime.isMountedIn(featureId, host)) {
+          const mountedWith = propsRef.current
+          await runtime.mount(target, host, { props: mountedWith })
           setLocalError(null)
+          // The route may have changed (`/detail/1` → `/detail/2`) while the chunk loaded.
+          if (propsRef.current !== mountedWith) void runtime.update(featureId, propsRef.current)
           return
         }
         if (!canSwap()) {
@@ -103,6 +106,15 @@ export function FeatureMountPoint({
     void runMount(descriptor)
     // `attempt` is the retry trigger; `hostKey` supplies the fresh host element.
   }, [active, descriptor, hostKey, attempt, runMount])
+
+  // Leaving the route removes this component without `active` ever turning false; without
+  // this the page keeps running (video, timers, portals) and comes back blank.
+  useEffect(() => {
+    const host = hostRef.current
+    return () => {
+      if (host) void runtime.unmountFrom(featureId, host)
+    }
+  }, [runtime, featureId, hostKey])
 
   // A deferred swap runs as soon as the safe point opens (§6.2 "离开播放页后再切换").
   useEffect(() => {

@@ -1,5 +1,6 @@
 import type Artplayer from 'artplayer'
 import { api, resolveMediaUrl, type SubtitleTrack } from '../../sdk/api'
+import { apiErrorFrom } from '../../sdk/api/errors'
 
 const BUNDLED_CJK_FALLBACK_FONT = '/fonts/SourceHanSansCN-Bold.woff2'
 const CJK_FONT_RE = /source\s*han|noto\s*sans\s*cjk|noto\s*serif\s*cjk|noto.*cjk|wenquanyi|wqy|pingfang|hiragino|yu\s*gothic|meiryo|simhei|simsun|yahei|microsoft\s*yahei|思源|宋体|黑体|微软雅黑|蘋方|苹方|ヒラギノ|游ゴシック|メイリオ/i
@@ -61,8 +62,9 @@ function offsetVttTimestamps(vtt: string, offsetSeconds: number): string {
   )
 }
 
-export async function fetchOffsetSubtitleBlob(baseUrl: string, offsetSeconds: number): Promise<string> {
-  const response = await fetch(baseUrl)
+export async function fetchOffsetSubtitleBlob(baseUrl: string, offsetSeconds: number, signal?: AbortSignal): Promise<string> {
+  const response = await fetch(baseUrl, { signal })
+  if (!response.ok) throw await apiErrorFrom(response)
   const text = await response.text()
   const adjusted = offsetVttTimestamps(text, offsetSeconds)
   const blob = new Blob([adjusted], { type: 'text/vtt' })

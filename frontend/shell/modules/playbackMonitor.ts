@@ -83,29 +83,27 @@ export function createPlaybackMonitor(options: PlaybackMonitorOptions): Playback
     options.onChange?.(active)
   }
 
+  const forget = (target: EventTarget) => {
+    playing.delete(target)
+    for (const type of STOP_EVENTS) target.removeEventListener(type, onStop)
+  }
+
+  // Leaving the page removes a playing video; its `pause` then fires on a detached element
+  // and never reaches the document, so stop events are listened for on the element itself.
   const onPlay = (event: Event) => {
     if (!isVideoTarget(event)) return
-    playing.add(event.target as EventTarget)
+    const target = event.target as EventTarget
+    playing.add(target)
+    for (const type of STOP_EVENTS) target.addEventListener(type, onStop)
     sync()
   }
 
-  const onStop = (event: Event) => {
-    if (!isVideoTarget(event)) return
-    playing.delete(event.target as EventTarget)
+  function onStop(event: Event) {
+    forget(event.currentTarget as EventTarget)
     sync()
   }
 
-  const bound: Array<[string, (event: Event) => void]> = []
-  if (doc) {
-    for (const type of PLAY_EVENTS) {
-      doc.addEventListener(type, onPlay, true)
-      bound.push([type, onPlay])
-    }
-    for (const type of STOP_EVENTS) {
-      doc.addEventListener(type, onStop, true)
-      bound.push([type, onStop])
-    }
-  }
+  for (const type of PLAY_EVENTS) doc?.addEventListener(type, onPlay, true)
 
   return {
     playing: isActive,
@@ -125,9 +123,8 @@ export function createPlaybackMonitor(options: PlaybackMonitorOptions): Playback
     stop() {
       if (stopped) return
       stopped = true
-      for (const [type, listener] of bound) doc?.removeEventListener(type, listener, true)
-      bound.length = 0
-      playing.clear()
+      for (const type of PLAY_EVENTS) doc?.removeEventListener(type, onPlay, true)
+      ;[...playing].forEach(forget)
       manualHolds = 0
       sync()
     },

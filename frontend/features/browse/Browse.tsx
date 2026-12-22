@@ -25,6 +25,8 @@ import type { FolderNode, Movie } from '../../sdk/api/types'
 import { WatchedBadge } from '../../components/WatchedBadge'
 import SortDropdown from '../../components/SortDropdown'
 import { BROWSE_SORT_OPTIONS } from '../../sdk/sortOptions'
+import { LoadFailure } from '../../components/LoadFailure'
+import { isAbortError } from '../../sdk/api/errors'
 import type { BrowseRuntime } from './runtime'
 
 const MOBILE_TREE_EXIT_MS = 300
@@ -49,6 +51,9 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
   const [movies, setMovies] = useState<Movie[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<unknown>(null)
+  const [attempt, setAttempt] = useState(0)
+  const scrollRestoredRef = useRef(false)
   const [page, setPage] = useState(0)
   const [folder, setFolder] = useState(initFolder)
   const [actress, setActress] = useState(initActress)
@@ -131,12 +136,23 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
       .then(data => {
         setMovies(data.movies)
         setTotal(data.total)
+        setLoadError(null)
+        setLoading(false)
       })
-      .catch(() => {
+      .catch(error => {
         // An abort means a newer request owns the state; nothing to report.
+        if (isAbortError(error) || runtime.disposed) return
+        setLoadError(error)
+        setLoading(false)
       })
-      .finally(() => setLoading(false))
-  }, [runtime, folder, actress, staff, page, sort, codeQuery, initMediaRoot])
+  }, [runtime, folder, actress, staff, page, sort, codeQuery, initMediaRoot, attempt])
+
+  // 列表出来后页面才有高度，这时恢复离开前的滚动位置。
+  useEffect(() => {
+    if (loading || scrollRestoredRef.current) return
+    scrollRestoredRef.current = true
+    if (!runtime.restored) runtime.restoreScroll()
+  }, [runtime, loading])
 
   const toggleExclude = useCallback(
     (path: string) => {
@@ -331,6 +347,8 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
                 />
               ))}
             </div>
+          ) : loadError ? (
+            <LoadFailure error={loadError} onRetry={() => setAttempt(value => value + 1)} />
           ) : movies.length === 0 ? (
             <div className="glass-panel py-20 text-center text-gray-500">
               <p className="mb-2 text-3xl font-light text-white/60">--</p>

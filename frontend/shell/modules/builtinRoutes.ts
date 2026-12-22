@@ -22,6 +22,7 @@ export const BUILTIN_ROUTES: BuiltinRoute[] = [
   { id: 'detail', routes: ['/detail/:id'] },
   { id: 'favorites', routes: ['/favorites'] },
   { id: 'settings', routes: ['/settings'] },
+  { id: 'health', routes: ['/library-health'] },
   { id: 'login', routes: ['/login'] },
   { id: 'setup', routes: ['/setup'] },
   // No routes: these three have no page of their own. `player` is rendered *by*
