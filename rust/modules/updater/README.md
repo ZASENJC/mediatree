@@ -1,6 +1,6 @@
 # updater
 
-由任务卡 **E15** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
+由任务卡 **E16** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
 `Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
 
 app-package and full-image updates, rollback.

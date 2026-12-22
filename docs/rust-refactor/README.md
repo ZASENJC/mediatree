@@ -1,6 +1,7 @@
 # MediaTree Rust 模块化重构 —— 总入口
 
 > **当前处于 W2-0 平台整固阶段。** P0 基线和 P1 演示切片已通过；P2 的目录与用户状态验收尚待完成。生产仍使用 Python。本次复验和未合入工作见 [2026-12-22 独立分支快照](snapshots/2026-12-22/README.md)，历史验收见 [2026-11-28 阶段交接](HANDOFF-2026-11-28.md)，各卡最新状态见 [全局看板](lanes/BOARD.md)。
+> 全局视图见[架构地图](../ARCHITECTURE.md)，文档索引见[文档地图](../README.md)，执行顺序见[路线图](../ROADMAP.md)。
 > 基线：MediaTree `1.1.01`，commit `7975fff`（`chore: freeze 1.1.01 baseline and add rust refactor plan`，含原工作区的 `scanner.py` / `updater.py` / `config.py` 安全改动，见 [00-decisions.md](00-decisions.md#adr-011-基线-commit-已确定a0-完成)）
 > 适用对象：参与本次重构的所有 agent 与工程师。**开工前必须按顺序读完本目录。**
 
@@ -84,6 +85,6 @@
 
 ## 与已有材料的关系
 
-- `docs/rust-migration-assessment.md` 是早期可行性评估，仅作背景材料。其中与本目录冲突的部分（插件方案 A、使用 sqlx、“读接口 diff <2%”门槛、PyO3 折中等）**以本目录为准**。
+- [rust-migration-assessment](../archive/rust-migration-assessment.md) 是早期可行性评估，仅作背景材料。其中与本目录冲突的部分（插件方案 A、使用 sqlx、“读接口 diff <2%”门槛、PyO3 折中等）**以本目录为准**。
 - `~/Downloads/PLAN.md`（用户提供的原规划）的方向被本目录吸收并细化；优化点见 [00-decisions.md](00-decisions.md#对原规划的优化)。
 - `CLAUDE.md` / `AGENTS.md` 仍然描述当前 Python 架构。切换完成前，它们对 `backend/app` 的描述继续有效；切换时由 G7 任务卡统一改写。

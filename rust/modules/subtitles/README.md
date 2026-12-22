@@ -1,6 +1,6 @@
 # subtitles
 
-由任务卡 **E13** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
+由任务卡 **E14** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
 `Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
 
 embedded/external subtitle discovery, WebVTT conversion, font management.

@@ -1,0 +1,13 @@
+[package]
+name = "watcher"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "File watching and automatic scan scheduling"
+
+[dependencies]
+
+[lints]
+workspace = true

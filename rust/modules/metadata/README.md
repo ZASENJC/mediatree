@@ -1,6 +1,6 @@
 # metadata
 
-由任务卡 **E5** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
+由任务卡 **E10** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
 `Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
 
 scrape orchestration, fallback chain, scraper plugin management, TMDB pass-through.

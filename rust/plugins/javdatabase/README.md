@@ -1,6 +1,6 @@
 # javdatabase
 
-由任务卡 **E8** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
+由任务卡 **E9** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
 `Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
 
 Wasm scope: `mediatree:scraper@1` component for Javdatabase.

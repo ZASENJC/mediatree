@@ -1,0 +1,13 @@
+[package]
+name = "scan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Library scanning, cleanup guards and scan status"
+
+[dependencies]
+
+[lints]
+workspace = true

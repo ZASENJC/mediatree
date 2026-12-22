@@ -1,0 +1,72 @@
+# 参与开发
+
+产品介绍与部署见 [README](README.md)。项目现状见[架构地图](docs/ARCHITECTURE.md)，全部文档见[文档地图](docs/README.md)。
+
+## 分支
+
+| 分支 | 用途 |
+|---|---|
+| `main` | 生产版（Python 后端）。冻结期只接受安全与数据损坏修复 |
+| `rust-refactor` | Rust 重构的唯一集成分支，推送后由 CI 检查 |
+| `codex/rust-refactor-w2` | 2026-12-22 的历史快照，不再更新 |
+| `codex/win` | Windows 桌面版，独立开发，未合并 |
+
+推送、合并到 `main`、触发发布流程、推送 DockerHub 镜像，都须先得到维护者明确同意。
+
+## 环境
+
+| 工具 | 版本 | 说明 |
+|---|---|---|
+| Rust | stable（≥ 1.97） | 用 rustup 安装的 cargo，另需 `rustup target add wasm32-wasip2` |
+| cargo-deny | 最新 | `cargo install cargo-deny --locked` |
+| Python | 3.11 及以上 | 生产镜像用 3.12。Debian / Ubuntu 需要 `python3-venv` |
+| Node.js | ≥ 22 | 只在 `frontend/` 根目录安装依赖 |
+| ffmpeg / ffprobe | — | 运行后端和重新生成夹具时需要，跑现有单测不需要 |
+
+重构文档中的 `/Volumes/STU/…` 是原 Mac 开发机的路径，在其他机器上换成自己的目录即可。
+
+多个工作树并存时，用 `CARGO_TARGET_DIR` 把构建产物放到仓库外。主工作区一次全量测试约占 7–8 GB。
+
+## 检查
+
+提交前至少跑改动涉及的部分。
+
+```bash
+# Rust 主工作区
+cd rust
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --no-fail-fast
+cargo deny check
+cargo xtask check-all
+```
+
+主工作区的命令不覆盖四个独立 workspace，改到它们时单独跑：
+
+```bash
+cd rust/plugins/bangumi          && cargo test --locked   # tools/contract-harness、tools/demo-p1 同样
+cd rust/plugins/examples/hello-scraper && cargo build --locked --release --target wasm32-wasip2
+```
+
+```bash
+# 前端
+cd frontend
+npm ci --legacy-peer-deps
+npm run typecheck && npm test && npm run theme:test && npm run build
+```
+
+```bash
+# Python 后端
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r backend/requirements.txt -c backend/constraints.txt
+cd backend && PYTHONPATH=. python -m unittest discover -s tests -p 'test_*.py'
+```
+
+契约或差异规则有改动时，再跑 `tools/golden/validate_routes.py` 和 `tools/golden/validate_diff_rules.py`。
+
+## 提交
+
+- 格式：`<type>(<范围>): <描述>`，重构任务卡的范围写 `车道/卡号`，如 `fix(C/FX-1b): …`。
+- 行为、架构或流程有变化时，在同一提交里更新对应文档。
+- 不提交 `docker-compose.yml`、`.env`、`data/` 和构建产物。
+- 参与 Rust 重构还须遵守[协作规则](docs/rust-refactor/06-collaboration.md)中的红线。

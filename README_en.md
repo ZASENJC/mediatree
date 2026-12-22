@@ -160,6 +160,9 @@ docker compose up -d
 | Document | Description |
 |---|---|
 | [Docs Site](https://zasenjc.github.io/mediatree/en/) | Recommended entry for deployment, configuration, scraping, updates, API, and development docs |
+| [Documentation map](docs/README.md) | Index of repository docs (Chinese) |
+| [Architecture map](docs/ARCHITECTURE.md) | Current and target architecture, with completion status (Chinese) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, checks, and commit conventions (Chinese) |
 | [README.md](README.md) | 简体中文 README |
 | [CHANGELOG.md](CHANGELOG.md) | Version history and release notes |
 | [CLAUDE.md](CLAUDE.md) | Development and AI-assisted maintenance notes |

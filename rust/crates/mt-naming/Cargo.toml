@@ -1,0 +1,13 @@
+[package]
+name = "mt-naming"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "File-name parsing, code extraction and title matching (Python: anime_naming.py, title_match.py)"
+
+[dependencies]
+
+[lints]
+workspace = true

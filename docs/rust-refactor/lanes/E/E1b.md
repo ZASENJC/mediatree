@@ -167,6 +167,8 @@ assert_eq!(args(&calls[2])["fence"], 11);                       // 释放同一�
 
 ## 5. **阻塞：storaged 只有 4/16 条 catalog 写命令**
 
+> **已解除**：D3b（`e23f84b`）补齐了其余 14 条写命令。下文是当时的记录。
+
 这是本卡最重要的发现，也是任务卡的前提与实际不符之处。
 
 ### 5.1 逐条状态（以 `rust/crates/storage-api/src/command.rs` 为唯一权威）

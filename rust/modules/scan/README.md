@@ -1,6 +1,6 @@
 # scan
 
-由任务卡 **E3** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
+由任务卡 **E4** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
 `Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
 
 media scan, cleanup guards, per-library locking.

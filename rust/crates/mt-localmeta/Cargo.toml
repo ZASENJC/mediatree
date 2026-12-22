@@ -1,0 +1,13 @@
+[package]
+name = "mt-localmeta"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Local metadata: directory rules, covers, NFO, specials (Python: services/folders.py)"
+
+[dependencies]
+
+[lints]
+workspace = true

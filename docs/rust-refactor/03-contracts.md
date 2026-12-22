@@ -85,7 +85,7 @@
 
 | 字段 | 规则 |
 |---|---|
-| `kind` | `native-module` / `core-service` / `wasm-plugin` / `frontend-feature` / `frontend-extension` |
+| `kind` | `native-module` / `core-service` / `wasm-plugin` / `frontend-feature` / `frontend-extension`。`core-service` 可以不声明对外路由（[CCR-005](ccr/CCR-005-core-service-without-routes.md)） |
 | `version` | 与应用包版本相同（ADR-009） |
 | `provides` / `requires` | 能力字符串的格式为 `name@major`。host 只按 major 匹配；可选依赖缺失时模块仍可启动 |
 | `routes[].auth` | `public` 只允许出现在网关冻结白名单中的路径上 |

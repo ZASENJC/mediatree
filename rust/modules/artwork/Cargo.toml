@@ -1,0 +1,13 @@
+[package]
+name = "artwork"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Covers, stills, thumbnails and backdrops"
+
+[dependencies]
+
+[lints]
+workspace = true
