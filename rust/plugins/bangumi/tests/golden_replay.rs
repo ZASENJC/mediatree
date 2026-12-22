@@ -483,7 +483,8 @@ fn candidates_match_the_golden() {
 /// explicitly synthetic bodies (the recordings only ever satisfy the first query).
 #[test]
 fn stage_one_multi_query_loop() {
-    // Recorded CPython 3.11.15 `build_search_queries` output for this folder name.
+    // Python's second query still ends in "简日双语": it lost one half of a bracket pair
+    // there (DIFF-034). Neither spelling holds the title, so the first query decides.
     let name = "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语]";
     let clean = clean_search_title(&[name]);
     assert_eq!(clean, "喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语");
@@ -492,7 +493,7 @@ fn stage_one_multi_query_loop() {
         queries,
         vec![
             "喵萌奶茶屋 ★10月新番★ 葬送的芙莉莲 简日双语".to_string(),
-            "喵萌奶茶屋 ★10月新番★ 简日双语".to_string(),
+            "喵萌奶茶屋 ★10月新番★".to_string(),
         ],
         "two queries, strongest first"
     );
