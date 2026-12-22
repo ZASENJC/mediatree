@@ -1,25 +1,10 @@
-//! Test support: a real module over a real Unix socket, and a router to drive it.
+//! A scripted module on a real Unix socket and a router to drive it.
 //!
-//! Every integration test in this crate needs the same three things, and faking any of them
-//! would weaken the test that matters:
-//!
-//! * **a real UDS**, because the card's graded behaviour (streaming, `Range`, disconnect
-//!   propagation, per-generation sockets) is socket behaviour - an in-process `oneshot`
-//!   call would prove nothing about any of it;
-//! * **a real router**, driven through `oneshot`, so the layer order under test is the
-//!   order the process uses;
-//! * **a temp `frontend/dist`**, because `/assets` and the SPA fallback read from disk and
-//!   the difference between "no index.html" and "an empty one" is a test case.
-//!
-//! The upstream module here is deliberately scripted rather than business-shaped: each test
-//! registers the answer it wants to observe and the bytes it wants streamed, so a failure
-//! points at the gateway rather than at a fixture's idea of `/api/folders`.
-//!
-//! `dead_code` is allowed because each integration test binary compiles this module
-//! separately: a binary that never inspects `Received::header_all` would otherwise warn
-//! about it, and the harness has to stay one shared file so every test drives the same
-//! gateway rather than its own copy of one.
+//! Each test binary compiles this file separately and none uses all of it.
 #![allow(dead_code)]
+
+pub mod binary;
+pub mod host;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -50,6 +35,112 @@ pub fn password_hash(password: &str) -> String {
 
 /// The internal token every test module is started with.
 pub const INTERNAL_TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+/// gzip in one go.
+pub fn gzip(bytes: &[u8]) -> Vec<u8> {
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut encoder, bytes).expect("gzip");
+    encoder.finish().expect("gzip")
+}
+
+/// Poll until `check` holds.
+pub async fn eventually<F: std::future::Future<Output = bool>>(
+    what: &str,
+    mut check: impl FnMut() -> F,
+) {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !check().await {
+        assert!(tokio::time::Instant::now() < deadline, "timed out: {what}");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
+/// One answer read from a TCP connection until the server closed it.
+#[derive(Debug)]
+pub struct Answer {
+    pub status: u16,
+    pub head: String,
+    pub body: Vec<u8>,
+}
+
+impl Answer {
+    /// Parse the head and the body framing.
+    pub fn parse(wire: &[u8]) -> Self {
+        let end = find(wire, b"\r\n\r\n").expect("a complete response head");
+        let head = String::from_utf8_lossy(&wire[..end]).to_ascii_lowercase();
+        let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+        let mut rest = &wire[end + 4..];
+        if !head.contains("transfer-encoding: chunked") {
+            return Self {
+                status,
+                head,
+                body: rest.to_vec(),
+            };
+        }
+        let mut body = Vec::new();
+        while let Some(line) = find(rest, b"\r\n") {
+            let size = std::str::from_utf8(&rest[..line]).unwrap();
+            let size = usize::from_str_radix(size, 16).unwrap();
+            body.extend_from_slice(&rest[line + 2..line + 2 + size]);
+            rest = &rest[line + 2 + size + 2..];
+        }
+        Self { status, head, body }
+    }
+
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::from_slice(&self.body).expect("a JSON body")
+    }
+
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.head
+            .lines()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix(": "))
+    }
+}
+
+/// Send one request to a loopback port on a connection of its own.
+pub async fn call(
+    port: u16,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &str,
+) -> Answer {
+    let mut request = format!("{method} {path} HTTP/1.1\r\nhost: 127.0.0.1:{port}\r\n");
+    for (name, value) in headers {
+        request.push_str(&format!("{name}: {value}\r\n"));
+    }
+    if !body.is_empty() {
+        let length = body.len();
+        request.push_str(&format!(
+            "content-type: application/json\r\ncontent-length: {length}\r\n"
+        ));
+    }
+    request.push_str("connection: close\r\n\r\n");
+    request.push_str(body);
+    let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
+        .await
+        .expect("connect");
+    stream.write_all(request.as_bytes()).await.expect("send");
+    let mut wire = Vec::new();
+    stream.read_to_end(&mut wire).await.expect("receive");
+    Answer::parse(&wire)
+}
+
+/// `GET` over a Unix socket with an internal token; the status, if there was an answer.
+pub async fn probe(socket: &Path, path: &str, token: &str) -> Option<u16> {
+    let request = gateway::proxy::UpstreamRequest {
+        method: "GET".to_owned(),
+        target: path.to_owned(),
+        headers: vec![
+            ("x-mt-internal-token".to_owned(), token.to_owned()),
+            ("connection".to_owned(), "close".to_owned()),
+        ],
+    };
+    let socket = socket.to_str().expect("a UTF-8 path");
+    let answer = gateway::proxy::forward(socket, &request, Body::empty(), None).await;
+    answer.ok().map(|(head, _)| head.status)
+}
 
 /// A temporary directory that removes itself.
 #[derive(Debug)]
@@ -462,9 +553,6 @@ impl Harness {
         let dist = match &config.index_html {
             Some(html) => {
                 let dist = dir.path().join("dist");
-                // Every mount is resolved once, in `StaticFiles::from_dist`, so all four
-                // directories must exist before the gateway is built. A test that writes an
-                // asset afterwards still works, because only the root is cached.
                 for mount in ["assets", "fonts", "modules"] {
                     std::fs::create_dir_all(dist.join(mount)).unwrap();
                 }
@@ -477,12 +565,7 @@ impl Harness {
         let gateway = Arc::new(Gateway::new(
             GatewayConfig {
                 dist_dir: dist,
-                data_dir: dir.path().join("data"),
-                internal_token: INTERNAL_TOKEN.to_string(),
-                scheme: "http".to_string(),
-                default_port: "80".to_string(),
-                storaged_socket: None,
-                trust_forwarded: false,
+                ..GatewayConfig::api_only(dir.path().join("data"), INTERNAL_TOKEN)
             },
             config.auth.clone(),
             RoutingTable::with_modules(endpoints),

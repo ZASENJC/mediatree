@@ -1,48 +1,11 @@
-//! The SPA fallback: `401` and `404` become `index.html` (spec section 8).
+//! The SPA fallback: a `401` or `404` on a page address becomes `index.html` with `200`, so
+//! a browser that opens a deep link sees the login screen instead of JSON.
 //!
-//! A browser that deep-links into `/settings/deep` carries no credentials, so Auth
-//! answers 401 JSON - and the user sees a JSON blob instead of the login screen. The
-//! fallback replaces that whole response with `index.html`, status **200**.
-//!
-//! # The six conditions
-//!
-//! All six must hold (`main.py:1125-1150`):
-//!
-//! | # | condition |
-//! |---|---|
-//! | 1 | the inner status is **401 or 404** - nothing else is rewritten |
-//! | 2 | `INDEX_HTML` is non-empty |
-//! | 3 | the path does **not** start with `/api` |
-//! | 4 | the path does **not** start with `/assets` |
-//! | 5 | the path does **not** start with `/fonts` |
-//! | 6 | the path is not `/login-logo.png` or `/site-logo.png` |
-//!
-//! Conditions 3-5 are `startswith` on the **string**, not on a path segment, which is
-//! why `/apixxx` and `/assetsfoo` are also excluded. That is not a bug to fix here:
-//! it is what keeps a missing asset from being answered with HTML, and the browser
-//! error for "JS expected, HTML received" is famously unhelpful (spec section 8.4).
-//!
-//! Which path is tested: Python tests `request.url.path`, i.e. the **raw decoded**
-//! path, *not* the normalised one. So `/api/../settings/deep` is not rewritten (it
-//! starts with `/api`) even though it resolves to a page. Reproducing that is
-//! deliberate: normalising here would widen the set of 401s that turn into a 200, and
-//! the 401-vs-200 difference is observable to anyone probing.
-//!
-//! # What the rewrite discards
-//!
-//! Everything. The replacement is a brand-new response with `content-type` and
-//! `content-length` only:
-//!
-//! * no CORS headers (DIFF-069 - this is the documented, approved consequence of SPA
-//!   being the outermost layer; see `cors.rs`),
-//! * no `Cache-Control`,
-//! * no `WWW-Authenticate` from the 401.
-//!
-//! # `HEAD`
-//!
-//! A `HEAD` request is rewritten too. Python's `Response` keeps `Content-Length` and
-//! sends no body, and axum does the same through `Body::empty()` plus the explicit
-//! length.
+//! The decision uses the decoded path as it was sent, like Python (`main.py:1125-1150`).
+//! `/api`, `/assets` and `/fonts` are plain string prefixes there, so `/apixxx` is excluded
+//! too. Module packages are excluded for the same reason as assets: HTML in place of a
+//! missing script hides the real error. The rewritten response carries no CORS headers
+//! (DIFF-069).
 
 use axum::body::Body;
 use axum::http::{header, HeaderValue, Method, StatusCode};
@@ -53,7 +16,7 @@ use crate::allowlist::PUBLIC_FRONTEND_PATHS;
 /// Statuses the fallback rewrites. `403`, `405` and `500` are deliberately absent.
 pub const REWRITTEN_STATUSES: &[u16] = &[401, 404];
 
-/// The conditions, as data, so a test can name the one that fired.
+/// The verdict with its reason, so a test can name the rule that fired.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     /// Rewrite this response.
@@ -65,14 +28,16 @@ pub enum Reason {
     NotRewrittenStatus(u16),
     /// No `index.html` is loaded: the gateway behaves like a pure backend.
     NoIndexHtml,
-    /// Condition 3.
+    /// `/api…`
     ApiPath,
-    /// Condition 4.
+    /// `/assets…`
     AssetsPath,
-    /// Condition 5.
+    /// `/fonts…`
     FontsPath,
-    /// Condition 6.
+    /// A fixed brand file.
     BrandFile,
+    /// A frontend feature package.
+    ModulePackage,
 }
 
 impl Reason {
@@ -83,9 +48,7 @@ impl Reason {
     }
 }
 
-/// Evaluate the six conditions.
-///
-/// `raw_path` is the decoded, **un-normalised** path (`request.url.path` in Python).
+/// Decide for one response. `raw_path` is the decoded, un-normalised path.
 #[must_use]
 pub fn decide(method: &Method, raw_path: &str, status: u16, index_html: Option<&str>) -> Reason {
     let _ = method;
@@ -106,6 +69,9 @@ pub fn decide(method: &Method, raw_path: &str, status: u16, index_html: Option<&
     }
     if PUBLIC_FRONTEND_PATHS.contains(&raw_path) {
         return Reason::BrandFile;
+    }
+    if raw_path.starts_with("/modules/") {
+        return Reason::ModulePackage;
     }
     Reason::Rewrite { status }
 }
@@ -214,6 +180,14 @@ mod tests {
         // Case sensitive: `/Login-logo.png` is *not* in the set, so the 401 it gets
         // from Auth becomes the login page (spec section 8.2, last row).
         assert!(decide(&Method::GET, "/Login-logo.png", 401, Some(INDEX)).rewrites());
+    }
+
+    #[test]
+    fn a_missing_module_package_stays_404() {
+        assert_eq!(
+            decide(&Method::GET, "/modules/home/1-a/index.js", 404, Some(INDEX)),
+            Reason::ModulePackage
+        );
     }
 
     #[test]

@@ -1,9 +1,36 @@
 # scan
 
-由任务卡 **E4** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
-`Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
+扫描媒体库：找出视频，合并本地信息，写入 `movies`，再清理文件已不存在的记录。
+行为以 `scanner.py` 为准，规格见 [scan.md](../../../docs/rust-refactor/specs/scan.md)。
 
-media scan, cleanup guards, per-library locking.
+目前只有核心逻辑，路由、任务和事件还没有接上。
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
+## 一次扫描
+
+`scan_library` 在阻塞线程里遍历，每 200 条一批交给 `LibraryStore` 写入，写完再判断清理。
+
+- `LibraryStore` 由外壳实现：读取走 `mt-store`，写入走 `scan.upsert_movies` 和 `scan.cleanup_missing`，写入时要持有该媒体库的租约。`ScannedItem` 序列化后就是命令里的一项。
+- 丢弃 future 即取消：已写入的批次保留，不会清理。
+- 中断后重新扫描即可，记录按路径匹配，id 不变，不需要检查点。
+- 遍历或写入出错时直接返回错误，不会进入清理。
+
+`ScanQueue` 决定下一个扫描哪个库：同一个库同时只扫一次，扫描期间的新请求合并为一次补扫，超出并发上限的排队等候。
+
+## 清理的保护
+
+删掉的记录找不回观看进度和收藏，因此按顺序检查，任何一条成立就一条也不删：
+
+1. 库里没有记录。
+2. 媒体目录不存在、不是目录，或无法读取。
+3. 这次扫描没有找到任何视频。
+4. 记录不少于 20 条，且消失的超过一半（正好一半不算）。
+
+通过之后，只删除系统明确回答“不存在”的文件；读不到不算不存在。提示文字与 Python 逐字相同。
+
+## 与 Python 的差别
+
+- DIFF-045：NFO 现在生效。文件夹里有多个视频时只认 `movie.nfo` 和 `tvshow.nfo`，否则一集的标题会套给整季。
+- DIFF-047：隐藏目录和 `__MACOSX` 一律跳过。
+- 遍历按名称排序，新记录的 id 顺序和“从文件名找番号”的结果不再取决于文件系统。
+- 失效的符号链接不再先写入、再删除。
+- 文件夹时间按 `TZ` 或 `/etc/localtime` 转成本地时间，时区数据读系统的 zoneinfo，镜像里要有 tzdata；找不到时用 UTC 并记警告。

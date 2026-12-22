@@ -9,19 +9,20 @@
 
 #![forbid(unsafe_code)]
 
+pub mod internal;
 pub mod password;
 pub mod pyhex;
 pub mod pyint;
 pub mod token;
 
+pub use internal::{keyed_mac, process_id, RootKey};
 pub use password::{
     hash_password, hash_password_with, legacy_sha256, verify_password, verify_password_with_salt,
     FixedSalt, OsSalt, PasswordCheck, SaltSource, KEY_BYTES, PBKDF2_ITERATIONS, SALT_BYTES,
 };
 pub use pyhex::{bytes_fromhex, bytes_to_hex};
 pub use pyint::{is_python_space, parse_int};
-pub use token::{now_unix, verify_at, TokenKind, TokenSigner};
+pub use token::{now_unix, token_nonce, verify_at, TokenKind, TokenSigner};
 
-/// Re-exported so callers issuing download tokens (DIFF-003) do not need their
-/// own entropy source.
+/// Re-exported so callers do not need their own entropy source.
 pub use getrandom;

@@ -79,6 +79,10 @@ pub enum EventType {
     /// `/api/events`). Degradation banners and hot-swap progress.
     #[serde(rename = "module.state_changed")]
     ModuleStateChanged,
+    /// `database.restored` — backup → every module and the frontend. A backup replaced
+    /// the whole library: movie ids, leases and anything cached from the old one are void.
+    #[serde(rename = "database.restored")]
+    DatabaseRestored,
 }
 
 impl EventType {
@@ -98,6 +102,7 @@ impl EventType {
             EventType::ConfigChanged => "config.changed",
             EventType::PluginsChanged => "plugins.changed",
             EventType::ModuleStateChanged => "module.state_changed",
+            EventType::DatabaseRestored => "database.restored",
         }
     }
 
@@ -111,7 +116,7 @@ impl EventType {
     }
 
     /// Every registered type, in 02-architecture.md §3.2 table order.
-    pub const ALL: [EventType; 11] = [
+    pub const ALL: [EventType; 12] = [
         EventType::SystemStarted,
         EventType::LibraryRegistered,
         EventType::LibrarySettingsChanged,
@@ -123,6 +128,7 @@ impl EventType {
         EventType::ConfigChanged,
         EventType::PluginsChanged,
         EventType::ModuleStateChanged,
+        EventType::DatabaseRestored,
     ];
 
     /// The payload version this build publishes and understands.
@@ -140,7 +146,10 @@ impl EventType {
     /// stays inside the backend.
     #[must_use]
     pub fn is_ui_facing(self) -> bool {
-        matches!(self, EventType::ModuleStateChanged)
+        matches!(
+            self,
+            EventType::ModuleStateChanged | EventType::DatabaseRestored
+        )
     }
 
     /// The key prefix the event's `key` must use.
@@ -151,7 +160,9 @@ impl EventType {
     #[must_use]
     pub fn key_prefix(self) -> Option<&'static str> {
         match self {
-            EventType::SystemStarted | EventType::ConfigChanged => None,
+            EventType::SystemStarted | EventType::ConfigChanged | EventType::DatabaseRestored => {
+                None
+            }
             EventType::LibraryRegistered
             | EventType::LibrarySettingsChanged
             | EventType::SetupCompleted
@@ -517,6 +528,7 @@ pub fn documented_payloads() -> BTreeMap<&'static str, &'static str> {
     map.insert("config.changed", "");
     map.insert("plugins.changed", "");
     map.insert("module.state_changed", "ModuleStateChangedData");
+    map.insert("database.restored", "");
     map
 }
 

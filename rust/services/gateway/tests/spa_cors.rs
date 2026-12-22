@@ -242,7 +242,7 @@ async fn a_preflight_is_answered_before_auth() {
                 ("access-control-request-method", "GET"),
                 (
                     "access-control-request-headers",
-                    "authorization,x-media-tree-media-token",
+                    "authorization,x-mediatree-media-token",
                 ),
             ],
             None,
@@ -262,7 +262,7 @@ async fn a_preflight_is_answered_before_auth() {
         headers
             .get("access-control-allow-headers")
             .map(String::as_str),
-        Some("authorization,x-media-tree-media-token")
+        Some("authorization,x-mediatree-media-token")
     );
     assert_eq!(
         headers.get("access-control-max-age").map(String::as_str),
@@ -569,7 +569,7 @@ async fn a_download_token_is_minted_only_for_a_download_route() {
         .await;
     assert_eq!(
         status,
-        StatusCode::UNAUTHORIZED,
+        StatusCode::BAD_REQUEST,
         "body: {:?}",
         String::from_utf8_lossy(&body)
     );
