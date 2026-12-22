@@ -471,3 +471,43 @@ fn every_registered_command_has_a_body() {
         }
     }
 }
+
+/// B06: Python's `sqlite3` refuses these values, so they must not be stored as JSON text.
+#[test]
+fn a_value_no_column_can_hold_is_refused() {
+    let scratch = Scratch::new("values");
+    let service = service(&scratch);
+    support::seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root, folder_levels, title)
+         VALUES (9999, '/a/x/1.mkv', '1', '/a', 'x', 'kept')",
+    );
+    for bad in [json!(["a"]), json!({ "a": 1 }), json!(u64::MAX)] {
+        let fields = json!({ "title": bad });
+        let movie = json!({ "movie_id": 9999, "fields": fields });
+        fails(
+            &service,
+            "catalog.movie.edit",
+            movie,
+            ErrorCode::InvalidArguments,
+        );
+        let folder = json!({ "media_root": "/a", "folder_levels": "x", "fields": fields });
+        fails(
+            &service,
+            "catalog.folder.edit",
+            folder,
+            ErrorCode::InvalidArguments,
+        );
+        let scraped = json!({ "movie_id": 9999, "media_root": "/a", "fields": fields });
+        fails(
+            &service,
+            "metadata.apply_movie",
+            scraped,
+            ErrorCode::InvalidArguments,
+        );
+    }
+    assert_eq!(
+        rows(&service, "SELECT title FROM movies WHERE id=9999"),
+        [json!(["kept"])]
+    );
+}

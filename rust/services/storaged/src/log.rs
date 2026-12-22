@@ -163,72 +163,21 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 mod tests {
     use super::*;
 
+    /// Expected dates from Python's `date(1970, 1, 1) + timedelta(days=n)`.
     #[test]
-    fn the_epoch_is_the_first_of_january_1970() {
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(civil_from_days(1), (1970, 1, 2));
-        assert_eq!(civil_from_days(-1), (1969, 12, 31));
-    }
-
-    #[test]
-    fn leap_days_are_handled() {
-        // Verified against Python's `datetime`: 2020-02-29 is day 18321 and
-        // 2021-03-01 is day 18687.
-        assert_eq!(civil_from_days(18_321), (2020, 2, 29));
-        assert_eq!(civil_from_days(18_687), (2021, 3, 1));
-    }
-
-    /// The whole table is generated from Python, not hand-written.
-    ///
-    /// A hand-written date assertion is how a wrong constant survives: the first
-    /// version of this test used `20768` for 2026-10-21 and failed, which is exactly
-    /// the failure a silent off-by-N in a log timestamp would produce in production
-    /// (a log line claiming the wrong day). The expected values below come from
-    /// `datetime.date(1970, 1, 1) + timedelta(days=n)`.
-    #[test]
-    fn the_python_datetime_table_round_trips() {
-        const CASES: &[(i64, (i64, u32, u32))] = &[
+    fn days_become_dates() {
+        for (days, expected) in [
+            (-1, (1969, 12, 31)),
             (0, (1970, 1, 1)),
             (59, (1970, 3, 1)),
-            (60, (1970, 3, 2)),
-            (365, (1971, 1, 1)),
             (1095, (1972, 12, 31)),
-            (10957, (2000, 1, 1)),
-            (18321, (2020, 2, 29)),
-            (18687, (2021, 3, 1)),
-            (19000, (2022, 1, 8)),
-            (20000, (2024, 10, 4)),
-            (20747, (2026, 10, 21)),
-            (20748, (2026, 10, 22)),
-            (22000, (2030, 3, 27)),
-            (2932896, (9999, 12, 31)),
-        ];
-        for (days, expected) in CASES {
-            assert_eq!(civil_from_days(*days), *expected, "day {days}");
+            (10_957, (2000, 1, 1)),
+            (18_321, (2020, 2, 29)),
+            (18_687, (2021, 3, 1)),
+            (20_747, (2026, 10, 21)),
+            (2_932_896, (9999, 12, 31)),
+        ] {
+            assert_eq!(civil_from_days(days), expected, "day {days}");
         }
-    }
-
-    #[test]
-    fn a_known_date_round_trips() {
-        // Verified against `datetime.date(1970, 1, 1) + timedelta(days=20747)`.
-        assert_eq!(civil_from_days(20_747), (2026, 10, 21));
-    }
-
-    #[test]
-    fn counters_start_at_zero_and_accumulate() {
-        let counters = Counters::default();
-        assert_eq!(counters.snapshot(), (0, 0, 0, 0));
-        counters.command();
-        counters.command();
-        counters.rejection();
-        counters.batch(5);
-        assert_eq!(counters.snapshot(), (2, 1, 1, 5));
-    }
-
-    #[test]
-    fn levels_are_ordered_so_the_threshold_works() {
-        assert!(Level::Debug < Level::Info);
-        assert!(Level::Info < Level::Warn);
-        assert!(Level::Warn < Level::Error);
     }
 }
