@@ -1,29 +1,7 @@
 //! Percent-decoding and normalisation of the request path.
 //!
-//! The gateway matches the allowlist on a **normalised** path (DIFF-068), which
-//! makes this module security-relevant: if normalisation is weaker than the one
-//! the static layer applies, "not public" and "not reachable" disagree, and a
-//! path could slip through the gap.
-//!
-//! Two steps, deliberately separate:
-//!
-//! 1. **Percent-decoding**, matching uvicorn's: `%XX` (case-insensitive hex) is
-//!    decoded, `%2f` **is** decoded to `/` (that is what makes
-//!    `/assets%2f..%2fapi%2ffolders` reach `/assets/../api/folders` in Python), a
-//!    malformed escape is left as a literal `%`, and the result is interpreted as
-//!    UTF-8 with invalid sequences replaced - exactly like Starlette's
-//!    `unquote(errors="replace")`.
-//! 2. **Normalisation**: `.` and `..` segments are resolved and empty segments are
-//!    collapsed, the way `posixpath.normpath` does, except that a result of `""`
-//!    becomes `/` and redundant leading slashes are collapsed.
-//!
-//! What we deliberately do **not** do:
-//!
-//! * Decode `%00` into a NUL and pass it on. A NUL cannot appear in a path the
-//!   filesystem layer will accept, so it is left as the replacement character.
-//! * Re-encode anything. The upstream module receives the *raw* request target
-//!   (see `proxy`), so its own decoding is the only one that decides what file it
-//!   opens; this module only decides what the allowlist sees.
+//! Access is decided on the normalised path, so `/assets/%2e%2e/api/folders` is judged as
+//! `/api/folders` (DIFF-068). The module still receives the target exactly as it was sent.
 
 /// Decode `%XX` escapes the way `urllib.parse.unquote(..., errors="replace")` does.
 ///
@@ -90,35 +68,25 @@ pub fn normalize(path: &str) -> String {
         out.push('/');
         out.push_str(segment);
     }
-    // A trailing slash is not meaningful for allowlist matching and Python's
-    // `normpath` drops it (`/api/subtitle-fonts/` normalises to
-    // `/api/subtitle-fonts`), which matters: it changes predicate 6 from a miss
-    // into a hit. That is the intended result - the path really is the list
-    // endpoint - and it is the one place where normalising changes the verdict in
-    // the *more permissive* direction. The route table equally resolves both
-    // spellings to the same handler, so the two layers agree.
     out
 }
 
-/// Normalized path for both request dispatch and revision-gated authentication. The URI
-/// parser has already split out the query; never parse its path as a complete target again.
+/// The path that both access and dispatch are decided on. A trailing slash is kept: it is a
+/// different path that the router redirects.
 #[must_use]
 pub fn routing_path(uri: &axum::http::Uri) -> String {
-    normalize(&percent_decode(uri.path()))
+    routing_form(uri.path())
 }
 
-/// `normalize(percent_decode(target))`, keeping `target`'s query string out of it.
-///
-/// The input may be an origin-form request target (`/a/b?x=1`); everything from
-/// the first `?` is discarded, because Python's `request.url.path` never contains
-/// it. A fragment (`#`) is dropped for the same reason - a client should not send
-/// one, and if it does it must not become part of a filename.
+/// [`routing_path`] for a path that did not arrive as the request's own target.
 #[must_use]
-pub fn normalize_request_target(target: &str) -> String {
-    // `request.url.path` never contains the query or the fragment, so cut at the
-    // first of either - *before* decoding, so an encoded `%3F` stays a path byte.
-    let end = target.find(['?', '#']).unwrap_or(target.len());
-    normalize(&percent_decode(&target[..end]))
+pub fn routing_form(raw: &str) -> String {
+    let decoded = percent_decode(raw);
+    let mut path = normalize(&decoded);
+    if path.len() > 1 && decoded.ends_with('/') {
+        path.push('/');
+    }
+    path
 }
 
 #[cfg(test)]
@@ -165,30 +133,21 @@ mod tests {
     }
 
     #[test]
-    fn trailing_slashes_are_dropped() {
-        assert_eq!(normalize("/api/subtitle-fonts/"), "/api/subtitle-fonts");
-        assert_eq!(normalize("/fonts/"), "/fonts");
-    }
-
-    #[test]
-    fn request_targets_lose_their_query() {
-        assert_eq!(normalize_request_target("/api/folders?x=1"), "/api/folders");
-        assert_eq!(normalize_request_target("/a?b#c"), "/a");
-        assert_eq!(normalize_request_target("/a#c"), "/a");
-        // The query is dropped *after* decoding, so an encoded `?` stays in the path.
-        assert_eq!(normalize_request_target("/a%3Fb"), "/a?b");
-    }
-
-    #[test]
-    fn decode_then_normalize_is_the_diff_068_order() {
-        // Normalising before decoding would leave `/assets/../api/folders`
-        // untouched (`%2f` is not a separator yet) and then decode it afterwards.
-        assert_eq!(
-            normalize_request_target("/assets%2f..%2fapi%2ffolders"),
-            "/api/folders"
-        );
-        // Double encoding is not decoded twice: `%252f` -> `%2f`, one layer only.
-        assert_eq!(normalize_request_target("/a%252fb"), "/a%2fb");
+    fn the_routing_form_decodes_once_and_keeps_a_trailing_slash() {
+        for (raw, expected) in [
+            // Normalising before decoding would miss the encoded separators.
+            ("/assets%2f..%2fapi%2ffolders", "/api/folders"),
+            ("/a%252fb", "/a%2fb"),
+            ("/api/folders/", "/api/folders/"),
+            ("/api/folders//", "/api/folders/"),
+            ("/api/folders%2f", "/api/folders/"),
+            ("/fonts/", "/fonts/"),
+            ("/", "/"),
+            ("//", "/"),
+            ("/a/..//", "/"),
+        ] {
+            assert_eq!(routing_form(raw), expected, "{raw}");
+        }
     }
 
     #[test]

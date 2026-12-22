@@ -115,6 +115,7 @@ mt-host（PID 1）：监管全部进程 · 能力注册 · 代次/热替换 · �
 | `config.changed` | host | 所有模块 | 刷新运行时配置 |
 | `plugins.changed` | metadata | metadata（其他代次） | 刷新刮削器注册表 |
 | `module.state_changed` | host | gateway、updater、前端（经 `/api/events`） | 降级提示、热替换进度 |
+| `database.restored` | backup | 所有业务模块、前端（经 `/api/events`） | 恢复备份后作废旧的影片 ID、租约和缓存，中断进行中的扫描与刮削 |
 
 事件处理器必须是**幂等**的，因为同一事件可能被投递多次。
 

@@ -267,7 +267,7 @@ async fn advance(seconds: u64) {
 }
 
 fn ordinary() -> Option<Duration> {
-    timeouts::for_route(120_000, "/api/folders")
+    timeouts::for_route(120_000)
 }
 
 #[tokio::test]
@@ -333,12 +333,7 @@ async fn deadline_for_body_includes_header_time() {
 #[tokio::test]
 async fn zero_deadline_allows_late_headers() {
     let peer = Peer::new();
-    let result = peer.forward(
-        "GET",
-        None,
-        Body::empty(),
-        timeouts::for_route(0, "/api/scan"),
-    );
+    let result = peer.forward("GET", None, Body::empty(), timeouts::for_route(0));
     let mut socket = peer.request_head().await;
     advance(301).await;
     tokio::task::yield_now().await;
@@ -354,12 +349,7 @@ async fn zero_deadline_allows_late_headers() {
 #[tokio::test]
 async fn zero_deadline_allows_late_body() {
     let peer = Peer::new();
-    let result = peer.forward(
-        "GET",
-        None,
-        Body::empty(),
-        timeouts::for_route(0, "/api/scan"),
-    );
+    let result = peer.forward("GET", None, Body::empty(), timeouts::for_route(0));
     let mut socket = peer.request_head().await;
     socket.write_all(FIXED).await.unwrap();
     let (_, body) = guarded("headers", result).await.unwrap().unwrap();

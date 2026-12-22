@@ -1,6 +1,7 @@
 //! Connection lifetime notifications for the gateway's TCP and Unix listeners.
 
 use std::io::{self, ErrorKind, IoSlice};
+use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
@@ -11,20 +12,53 @@ use tokio::sync::watch;
 
 /// Shared by requests on one accepted connection via `ConnectInfo<ConnectionClosed>`.
 #[derive(Clone, Debug)]
-pub struct ConnectionClosed(watch::Receiver<bool>);
+pub struct ConnectionClosed {
+    closed: watch::Receiver<bool>,
+    peer: Option<IpAddr>,
+}
 
 impl ConnectionClosed {
     /// Resolves when the socket is dropped or reports a terminal transport error.
     pub(crate) async fn closed(&self) {
         // The IO owns the sole sender. Its drop wakes waiters even if no error was observed.
-        let _ = self.0.clone().wait_for(|closed| *closed).await;
+        let _ = self.closed.clone().wait_for(|closed| *closed).await;
+    }
+
+    /// The other end of the TCP connection; `None` on a Unix socket.
+    pub(crate) fn peer(&self) -> Option<IpAddr> {
+        self.peer
+    }
+}
+
+/// The part of a listener address that identifies the caller.
+pub trait PeerAddress {
+    /// The IP address, when the transport has one.
+    fn peer_ip(&self) -> Option<IpAddr>;
+}
+
+impl PeerAddress for SocketAddr {
+    fn peer_ip(&self) -> Option<IpAddr> {
+        Some(self.ip())
+    }
+}
+
+impl PeerAddress for tokio::net::unix::SocketAddr {
+    fn peer_ip(&self) -> Option<IpAddr> {
+        None
     }
 }
 
 #[cfg(test)]
 pub(crate) fn channel() -> (watch::Sender<bool>, ConnectionClosed) {
-    let (sender, receiver) = watch::channel(false);
-    (sender, ConnectionClosed(receiver))
+    let (sender, closed) = watch::channel(false);
+    (sender, ConnectionClosed { closed, peer: None })
+}
+
+#[cfg(test)]
+pub(crate) fn channel_from(peer: IpAddr) -> (watch::Sender<bool>, ConnectionClosed) {
+    let (sender, mut connection) = channel();
+    connection.peer = Some(peer);
+    (sender, connection)
 }
 
 /// Wraps each accepted socket and preserves the inner listener's addresses and retry policy.
@@ -45,9 +79,16 @@ impl<L: Listener> Listener for TrackedListener<L> {
     }
 }
 
-impl<L: Listener> Connected<IncomingStream<'_, TrackedListener<L>>> for ConnectionClosed {
+impl<L> Connected<IncomingStream<'_, TrackedListener<L>>> for ConnectionClosed
+where
+    L: Listener,
+    L::Addr: PeerAddress,
+{
     fn connect_info(stream: IncomingStream<'_, TrackedListener<L>>) -> Self {
-        stream.io().connection_closed()
+        Self {
+            peer: stream.remote_addr().peer_ip(),
+            ..stream.io().connection_closed()
+        }
     }
 }
 
@@ -67,7 +108,10 @@ impl<T> TrackedIo<T> {
     }
 
     fn connection_closed(&self) -> ConnectionClosed {
-        ConnectionClosed(self.closed.subscribe())
+        ConnectionClosed {
+            closed: self.closed.subscribe(),
+            peer: None,
+        }
     }
 
     fn observe<R>(&self, result: Poll<io::Result<R>>) -> Poll<io::Result<R>> {

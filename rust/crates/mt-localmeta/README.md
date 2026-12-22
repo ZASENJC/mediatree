@@ -17,7 +17,9 @@ for name in videos {
 }
 ```
 
-单个视频用 `find_external_audio_tracks`。测试或其他存储可以自己实现 `MediaFs`。
+单个视频用 `find_external_audio_tracks`。字幕匹配复用同一套规则：`search_dirs` 给出要找的目录，
+`count_videos` 判断文件夹是否只有一个视频（扩展名比扫描入库的 `mt_naming::VIDEO_EXTS` 多），
+`RelatedName` 与 `match_score` 给文件名打分。测试或其他存储可以自己实现 `MediaFs`。
 
 ## 约束
 

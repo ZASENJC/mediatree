@@ -335,15 +335,14 @@ dependencies = [
  "http-body-util",
  "httpdate",
  "mt-auth",
- "mt-fs",
- "mt-ipc",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
  "subtle",
  "tokio",
- "tower",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -650,6 +649,7 @@ dependencies = [
 name = "mt-auth"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "getrandom 0.3.4",
  "hmac",
  "sha2",
@@ -1043,10 +1043,8 @@ dependencies = [
 name = "storage-api"
 version = "0.0.0"
 dependencies = [
- "flate2",
  "serde",
  "serde_json",
- "tar",
 ]
 
 [[package]]
@@ -1054,14 +1052,16 @@ name = "storaged"
 version = "0.0.0"
 dependencies = [
  "axum",
- "flate2",
+ "getrandom 0.3.4",
+ "hmac",
  "mt-auth",
  "mt-store",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "storage-api",
- "tar",
+ "subtle",
  "tokio",
 ]
 

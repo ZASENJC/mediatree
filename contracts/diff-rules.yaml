@@ -1535,6 +1535,34 @@ diff_rules:
     verify: "插件测试覆盖同系列相邻编号、系列页、前导零与分隔符写法。"
     reason: "Python 会接受编号相近或同系列的影片，结果直接落库且不进待审。"
 
+  - id: R-101
+    diff: DIFF-101
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: storaged, function: catalog_folder_edit_and_delete}
+    compare:
+      mode: conditional
+      when: {folder_name_contains_like_wildcard: true}
+      then: {mode: right-authoritative, require: {result: "只影响字面目录及其后代"}}
+      else: {mode: identical}
+    verify: "storaged 测试用含百分号和下划线的目录名核对受影响的行。"
+    reason: "Python 的 LIKE 没有转义，删除操作会误伤别的目录且不可恢复。"
+
+  - id: R-102
+    diff: DIFF-102
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: storaged, function: catalog_setup_save}
+    compare:
+      mode: conditional
+      when: {request_has_invalid_library: true}
+      then: {mode: right-authoritative, require: {result: "不写入任何媒体库"}}
+      else: {mode: identical}
+    verify: "storaged 测试覆盖第二项无效时第一项也不落库。"
+    reason: "逐库提交会在出错时留下只存了一半的设置。"
+
   - id: R-072
     diff: DIFF-072
     registry_status: approved

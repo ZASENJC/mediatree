@@ -1,30 +1,16 @@
-//! Shared scaffolding for the storaged acceptance tests.
-//!
-//! Every test in this directory runs against a **real on-disk database**, never
-//! `:memory:`. That is deliberate and it is the single most important property of
-//! this suite: three of the four defects D3 fixes are file-level (`-wal`/`-shm`
-//! leftovers, page-size mismatch, atomic replace), and none of them can be
-//! reproduced in memory. `specs/backup.md` §4.1's three F-06 reproductions all
-//! require a WAL file on disk, and `DIFF-067` requires a byte-identical hash of
-//! the live file before and after a failed restore.
-//!
-//! # Why the tests use several independent connections
-//!
-//! The root cause of F-06 is not "concurrent writers are hard"; it is that
-//! **Python had connections outside its pool** (`specs/backup.md` §0 Q4 lists the
-//! three real ones: a synchronous `sqlite3.connect` in `_enabled_scraper_plugin_exists_sync`,
-//! another in the core-backup route, and the migration's fresh connection). Those
-//! connections kept writing into a replaced file. A test that only used storaged's
-//! own connection would never reproduce it, so [`ExternalWriter`] opens its own
-//! `rusqlite::Connection` on the same file and holds it open across the restore,
-//! which is exactly the Python shape.
+//! Shared scaffolding. Every test runs on a real database file, because WAL and file
+//! replacement cannot be tested in memory.
 
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
+use serde_json::{json, Value as Json};
+use storage_api::{CmdRequest, Fence, Scope};
+use storaged::{ErrorCode, Service, ServiceConfig, StoragedError, Writer};
 
 /// A scratch directory that is removed when the test drops it.
 ///
@@ -271,4 +257,109 @@ pub fn fingerprint(bytes: &[u8]) -> String {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     format!("{:016x}:{}", hash, bytes.len())
+}
+
+/// A service on an empty database in `scratch`.
+pub fn service(scratch: &Scratch) -> Service {
+    let writer = Writer::open(scratch.join("browser.db"), scratch.path()).expect("writer");
+    Service::new(writer, ServiceConfig::default()).expect("service")
+}
+
+/// Runs a command without a lease.
+pub fn run(service: &Service, name: &str, args: Json) -> Json {
+    service
+        .dispatch(name, &CmdRequest::unfenced(args))
+        .unwrap_or_else(|error| panic!("`{name}` failed: {error}"))
+        .result
+}
+
+/// Runs a command that must fail with `code`.
+#[track_caller]
+pub fn fails(service: &Service, name: &str, args: Json, code: ErrorCode) -> StoragedError {
+    let error = service
+        .dispatch(name, &CmdRequest::unfenced(args))
+        .expect_err(name);
+    assert_eq!(error.code, code, "`{name}`: {error}");
+    error
+}
+
+/// A held library lease.
+#[derive(Debug, Clone)]
+pub struct Lease {
+    pub scope: Scope,
+    pub fence: Fence,
+}
+
+impl Lease {
+    /// The request that carries this lease.
+    pub fn request(&self, args: Json) -> CmdRequest {
+        CmdRequest::fenced(self.scope.clone(), self.fence, args)
+    }
+
+    /// Runs a command under this lease.
+    pub fn run(&self, service: &Service, name: &str, args: Json) -> Json {
+        service
+            .dispatch(name, &self.request(args))
+            .unwrap_or_else(|error| panic!("`{name}` failed: {error}"))
+            .result
+    }
+}
+
+/// Takes the lease of a library.
+pub fn acquire(service: &Service, media_root: &str, holder: &str) -> Lease {
+    let scope = Scope::library(media_root).expect("scope");
+    let args = json!({ "scope": scope, "holder": holder, "ttl_ms": 60_000 });
+    let granted = run(service, "lease.acquire", args);
+    Lease {
+        scope,
+        fence: Fence::new(granted["fence"].as_u64().expect("fence")),
+    }
+}
+
+/// Runs seed statements.
+pub fn seed(service: &Service, sql: &str) {
+    service
+        .writer()
+        .inspect(|conn| conn.execute_batch(sql).map_err(StoragedError::sqlite))
+        .expect("seed");
+}
+
+/// Every row of a query, each as an array of cells.
+pub fn rows(service: &Service, sql: &str) -> Vec<Json> {
+    service
+        .writer()
+        .inspect(|conn| query(conn, sql).map_err(StoragedError::sqlite))
+        .expect("query")
+}
+
+/// [`rows`] on any connection.
+pub fn query(conn: &Connection, sql: &str) -> rusqlite::Result<Vec<Json>> {
+    let mut statement = conn.prepare(sql)?;
+    let width = statement.column_count();
+    let found = statement.query_map([], |row| {
+        let cells: rusqlite::Result<Vec<Json>> = (0..width)
+            .map(|index| row.get_ref(index).map(cell))
+            .collect();
+        cells.map(Json::Array)
+    })?;
+    found.collect()
+}
+
+fn cell(value: ValueRef<'_>) -> Json {
+    match value {
+        ValueRef::Null => Json::Null,
+        ValueRef::Integer(number) => json!(number),
+        ValueRef::Real(number) => json!(number),
+        ValueRef::Text(bytes) => json!(String::from_utf8_lossy(bytes)),
+        ValueRef::Blob(bytes) => json!({ "blob": bytes.len() }),
+    }
+}
+
+/// A service on a private copy of `fixtures/<database>`.
+pub fn service_on(scratch: &Scratch, database: &str) -> Service {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures");
+    let path = scratch.join("browser.db");
+    std::fs::copy(fixtures.join(database), &path).expect("fixture database");
+    let writer = Writer::open(path, scratch.path()).expect("writer");
+    Service::new(writer, ServiceConfig::default()).expect("service")
 }
