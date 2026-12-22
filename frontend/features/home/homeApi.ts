@@ -29,6 +29,7 @@ import type {
   MediaRoot,
   Movie,
   ScrapeMediaType,
+  ScrapeSearchResponse,
   ScrapeSearchResult,
   ScraperInfo,
 } from '../../sdk/api/types'
@@ -134,7 +135,7 @@ export function createHomeApi(ctx: FeatureContext) {
       }),
 
     searchScrape: (searchQuery: string, scraper?: string, mediaRoot?: string, signal?: AbortSignal) =>
-      post<{ results: ScrapeSearchResult[] }>(
+      post<ScrapeSearchResponse>(
         '/search-scrape',
         {
           query: searchQuery,

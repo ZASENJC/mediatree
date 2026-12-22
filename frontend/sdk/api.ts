@@ -20,6 +20,7 @@ export type {
   MovieDetail,
   MovieListItem,
   ScrapeMediaType,
+  ScrapeSearchResponse,
   ScrapeSearchResult,
   ScraperInfo,
   ScraperPlugin,

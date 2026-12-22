@@ -14,7 +14,7 @@ import type {
   MediaRoot,
   Movie,
   ScrapeMediaType,
-  ScrapeSearchResult,
+  ScrapeSearchResponse,
   ScraperInfo,
   ScraperPlugin,
   SubtitleTrack,
@@ -346,7 +346,7 @@ export const api = {
     }),
 
   searchScrape: (query: string, scraper?: string, mediaRoot?: string) =>
-    request<{ results: ScrapeSearchResult[] }>('/search-scrape', {
+    request<ScrapeSearchResponse>('/search-scrape', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, scraper: scraper || 'tmdb_movie', media_root: mediaRoot || getActiveLibrary() }),

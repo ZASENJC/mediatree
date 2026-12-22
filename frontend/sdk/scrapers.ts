@@ -10,6 +10,11 @@ export const FALLBACK_SCRAPER_OPTIONS: ScraperInfo[] = [
   { name: 'none', label: '不刮削', description: '只扫描本地文件，不联网刮削元数据', supported_media_types: [], requires_api_key: false, enabled: false, builtin: true },
 ]
 
+export function scraperLabel(name: string, options: ScraperInfo[] = []): string {
+  if (name === 'tmdb') return 'TMDB'
+  return [...options, ...FALLBACK_SCRAPER_OPTIONS].find(item => item.name === name)?.label || name
+}
+
 function normalizeOptions(
   items: ScraperInfo[] | undefined,
   {

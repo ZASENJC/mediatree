@@ -102,7 +102,19 @@ E2E_PYTHON=/path/to/venv/bin/python sh e2e/serve-python.sh &   # 冻结的 Pytho
 E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e
 ```
 
-换成 Rust 后端时只改 `E2E_BASE_URL`。`E2E_CHROMIUM` 可指定浏览器路径，默认 `/usr/bin/chromium`。
+换成 Rust 后端时用 `serve-rust.sh`，`E2E_APP` 是 `scripts/build-rust-app.sh` 组装的目录（debug 构建用
+`xtask bundle` 组装也行）。页面取仓库当前的 `dist`，改了前端只需重新构建并重启，不用重新组装；
+刮削使用 `fixtures/upstream` 的录制，后端和浏览器都不访问外网。转码和字幕需要 `ffmpeg`、`ffprobe` 在 `PATH` 里。
+
+```bash
+E2E_APP=/path/to/app sh e2e/serve-rust.sh &
+E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e
+```
+
+依赖某个模块的用例带标签（如 `@backup`）。模块还没合入时用 `npm run e2e -- --grep-invert @backup` 暂时排除，
+合入后照常全跑，不要写成 `test.skip`。
+
+`E2E_CHROMIUM` 可指定浏览器路径，默认 `/usr/bin/chromium`。
 
 ## 关于 `frontend/android/`
 
