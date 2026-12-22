@@ -208,6 +208,15 @@ fn diff_111_what_a_new_name_changes() {
     for (from, to) in [
         // Only what scraping ignores.
         ("Show/[A] Show - 05x.mkv", "Show/[B] Show - 05x [1080p].mkv"),
+        (
+            "Show/[A] Show - 05 (1080p) [F02B9CEE].mkv",
+            "Show/[B] Show - 05v2 [WebRip 720p].mkv",
+        ),
+        ("Show/[A] Show - 05.mkv", "Show/Show 第5话.mkv"),
+        (
+            "Show/[A] Show S2 - 05.mkv",
+            "Show/Season 2/[A] Show - 05.mkv",
+        ),
         ("Show/S01E05.mkv", "Show/Show S01E05.mkv"),
         (
             "Show/Show S01E05.mkv",
@@ -226,6 +235,8 @@ fn diff_111_what_a_new_name_changes() {
         ("Wrong/Season 1/S01E05.mkv", "Right/Season 1/S01E05.mkv"),
         ("Films/Wrong.mkv", "Films/Right.mkv"),
         ("Show/S01E05.mkv", "Show/S01E06.mkv"),
+        ("Show/[A] Show - 12.mkv", "Show/[A] Show - 12.5.mkv"),
+        ("Show/[A] Show - 05.mkv", "Show/[A] Show S2 - 05.mkv"),
         ("Show/S01E05.mkv", "Show/Season 2/S01E05.mkv"),
         ("Show/Extra 1.mkv", "Show/sp/Extra 1.mkv"),
         ("Show/S01E05.mkv", "Show [tmdbid=12]/S01E05.mkv"),

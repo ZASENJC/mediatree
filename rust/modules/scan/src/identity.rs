@@ -23,7 +23,7 @@ pub(crate) enum Identity {
         /// The folder scraping searches for.
         folder: String,
         code: Option<String>,
-        season_and_episode: Option<(i64, i64)>,
+        season_and_episode: Option<(i64, String)>,
         tmdb: Option<(i64, Option<MediaType>)>,
         imdb: Option<String>,
     },
@@ -47,9 +47,9 @@ impl Identity {
         let info = parse_anime_filename(file);
         let folder = clean_folder_name(searched);
         let title = Some(clean_folder_name(&info.clean_title));
-        let season_and_episode = info
-            .episode
-            .map(|episode| (season_from_folder(name).unwrap_or(1), episode.into()));
+        let season = season_from_folder(name).or(info.season).unwrap_or(1);
+        let label = info.episode_label;
+        let season_and_episode = (!label.is_empty()).then_some((season, label));
         // `S01E05` passes for the code `S-01`.
         let has_code = library.uses_javdatabase || season_and_episode.is_none();
         let code = [name, stem]

@@ -3,9 +3,10 @@
 use rusqlite::Transaction;
 use serde_json::json;
 use storage_api::args::{MoveMovies, MovieMove};
-use storage_api::{ErrorCode, StoragedError, MAX_UPSERT_ITEMS};
+use storage_api::{StoragedError, MAX_UPSERT_ITEMS};
 
 use super::metadata::FORGET_SCRAPED;
+use super::scan::check_path;
 use super::{invalid, run, Audit, Context, Outcome};
 
 /// A title that came from the old name goes; the upsert that follows stores the new one.
@@ -29,7 +30,7 @@ pub fn move_movies(
     let library = format!("{}/", args.media_root.trim_end_matches('/'));
     let (mut moved, mut forgotten) = (0, 0);
     for change in &args.moves {
-        check_target(&change.to, &library)?;
+        check_path(&change.to, &args.media_root)?;
         if run(tx, MOVE, [&change.to, &change.from, &args.media_root])? == 0 {
             continue;
         }
@@ -50,17 +51,6 @@ pub fn move_movies(
         ],
     });
     Ok(outcome)
-}
-
-fn check_target(path: &str, library: &str) -> Result<(), StoragedError> {
-    let detour = |part: &str| matches!(part, "" | "." | "..");
-    match path.strip_prefix(library) {
-        Some(rest) if !rest.split('/').any(detour) => Ok(()),
-        _ => Err(StoragedError::new(
-            ErrorCode::ScopeMismatch,
-            format!("`{path}` is not inside `{library}`"),
-        )),
-    }
 }
 
 /// Removes the paths of pictures that stayed behind, because an upsert that finds none

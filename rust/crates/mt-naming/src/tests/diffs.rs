@@ -280,3 +280,186 @@ fn full_width_digits_are_digits() {
     assert_eq!(anime::parse_episode_token("０１"), Some(1));
     assert_eq!(anime::parse_episode_token("①"), None);
 }
+
+/// Title, season, number and label.
+fn parsed(name: &str) -> (String, Option<i64>, Option<u32>, String) {
+    let info = parse_anime_filename(name);
+    assert_eq!(extract_episode_number(name), info.episode, "{name}");
+    assert_eq!(clean_anime_title(name), info.clean_title, "{name}");
+    // Subtitles and the metadata module pass names without their extension.
+    let stem = py::path_stem(name);
+    assert_eq!(parse_anime_filename(stem), info, "{stem}");
+    if !info.episode_label.is_empty() {
+        assert_eq!(extract_episode_number_loose(stem), info.episode, "{stem}");
+    }
+    (
+        info.clean_title,
+        info.season,
+        info.episode,
+        info.episode_label,
+    )
+}
+
+#[test]
+fn diff_116_episodes_after_a_dash() {
+    for (name, title, season, episode) in [
+        (
+            "[SubsPlease] Sousou no Frieren - 01 (1080p) [F02B9CEE].mkv",
+            "Sousou no Frieren",
+            None,
+            1,
+        ),
+        (
+            "[Erai-raws] Sousou no Frieren - 01 [1080p][Multiple Subtitle].mkv",
+            "Sousou no Frieren",
+            None,
+            1,
+        ),
+        (
+            "[LoliHouse] Sousou no Frieren - 01 [WebRip 1080p HEVC-10bit AAC SRTx2].mkv",
+            "Sousou no Frieren",
+            None,
+            1,
+        ),
+        (
+            "[ANi] 葬送的芙莉蓮 - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mp4",
+            "葬送的芙莉蓮",
+            None,
+            1,
+        ),
+        (
+            "【喵萌奶茶】葬送的芙莉莲 - 05 [1080p].mkv",
+            "葬送的芙莉莲",
+            None,
+            5,
+        ),
+        (
+            "[Commie]_Show_-_05v2_[BD_720p_AAC]_[AB12CD34].mkv",
+            "Show",
+            None,
+            5,
+        ),
+        (
+            "[SubsPlease] One Piece - 1100 (1080p) [ABC12345].mkv",
+            "One Piece",
+            None,
+            1100,
+        ),
+        ("One Piece - 1100 [1080p].mkv", "One Piece", None, 1100),
+        ("[G] Sazae-san - 2700 [1080p].mkv", "Sazae-san", None, 2700),
+        ("[SubsPlease] 86 - 01 (1080p) [AB123456].mkv", "86", None, 1),
+        (
+            "[Eclipse] CLANNAD - 01 (848x480 h264) [AB12CD34].mkv",
+            "CLANNAD",
+            None,
+            1,
+        ),
+        ("Show (2019) - 05 [1080p].mkv", "Show", None, 5),
+        ("Show - 05 1080p WEB-DL.mkv", "Show", None, 5),
+        ("[G] Show - 05.mkv", "Show", None, 5),
+        ("[G] Show - 12 END [1080p].mkv", "Show", None, 12),
+        ("[G] Show - 01-02 [1080p].mkv", "Show", None, 1),
+        ("[G] Show - 2 - 05 [1080p].mkv", "Show - 2", None, 5),
+        ("[G] Show - 05 - 100 Percent [1080p].mkv", "Show", None, 5),
+        ("[G] Show - 05 The Beginning [1080p].mkv", "Show", None, 5),
+        // With the season.
+        (
+            "[SubsPlease] Mushoku Tensei S2 - 03 (1080p) [1234ABCD].mkv",
+            "Mushoku Tensei",
+            Some(2),
+            3,
+        ),
+        ("[G] Show Season 3 - 04 [1080p].mkv", "Show", Some(3), 4),
+        ("[G] Show 2nd Season - 04 [1080p].mkv", "Show", Some(2), 4),
+        (
+            "[G] 无职转生 第2季 - 04 [1080p].mkv",
+            "无职转生",
+            Some(2),
+            4,
+        ),
+        (
+            "[G] 无职转生 第二季 - 04 [1080p].mkv",
+            "无职转生",
+            Some(2),
+            4,
+        ),
+    ] {
+        let expected = (
+            title.to_owned(),
+            season,
+            Some(episode),
+            episode_label(Some(episode)),
+        );
+        assert_eq!(parsed(name), expected, "{name}");
+        assert_eq!(code(name), None, "{name}");
+    }
+}
+
+#[test]
+fn diff_116_episodes_that_are_no_whole_number() {
+    for (name, label) in [
+        ("[SubsPlease] Show - 12.5 (1080p) [E1234567].mkv", "EP12.5"),
+        ("[G] Show - 06.5v2 [1080p].mkv", "EP06.5"),
+        ("[G] Show - 12.5.mkv", "EP12.5"),
+        ("Show - 12.5 [1080p].mkv", "EP12.5"),
+        ("[G] Show - 00 [1080p].mkv", "EP00"),
+    ] {
+        let expected = ("Show".to_owned(), None, None, label.to_owned());
+        assert_eq!(parsed(name), expected, "{name}");
+        assert_eq!(
+            parse_anime_filename(name).display_title,
+            format!("Show - {label}")
+        );
+    }
+}
+
+#[test]
+fn diff_116_numbers_that_belong_to_the_title() {
+    for (name, title) in [
+        // Nothing tells that these are episodes.
+        ("Blade Runner - 2049.mkv", "Blade Runner - 2049"),
+        ("Apollo - 13 (1995).mkv", "Apollo - 13"),
+        ("One Piece - 1100.mkv", "One Piece - 1100"),
+        ("[1995] Apollo - 13.mkv", "Apollo - 13"),
+        ("[tmdbid=568] Apollo - 13.mkv", "Apollo - 13"),
+        // Years, with and without a release group.
+        ("Blade Runner - 2049 [1080p].mkv", "Blade Runner - 2049"),
+        ("[G] Blade Runner - 2049 [1080p].mkv", "Blade Runner - 2049"),
+        (
+            "Blade Runner - 2049 (2017) [1080p].mkv",
+            "Blade Runner - 2049",
+        ),
+        ("Death Race - 3000 [1080p].mkv", "Death Race - 3000"),
+        // A film, because its year follows.
+        ("Apollo - 13 (1995) [1080p].mkv", "Apollo - 13"),
+        ("[G] Apollo - 13 [1080p] (1995).mkv", "Apollo - 13"),
+        // Sequels.
+        ("Toy Story - 3 [1080p].mkv", "Toy Story - 3"),
+        (
+            "Star Wars - 04 - A New Hope [1080p].mkv",
+            "Star Wars - 04 - A New Hope",
+        ),
+        ("[G] Evangelion - 1.11 [1080p].mkv", "Evangelion - 1 11"),
+        // A resolution.
+        ("[G] Show - 1080p.mkv", "Show"),
+    ] {
+        let expected = (title.to_owned(), None, None, String::new());
+        assert_eq!(parsed(name), expected, "{name}");
+    }
+}
+
+#[test]
+fn diff_116_marked_and_bracketed_episodes_come_first() {
+    for (name, title, episode) in [
+        ("[G] Show - 2 [05][1080p].mkv", "Show - 2", 5),
+        ("[G] Show S01E05 - 12 [1080p].mkv", "Show - 12", 5),
+        ("[G] Show EP05 - 12 [1080p].mkv", "Show - 12", 5),
+    ] {
+        let info = parse_anime_filename(name);
+        assert_eq!(
+            (info.clean_title.as_str(), info.episode),
+            (title, Some(episode)),
+            "{name}"
+        );
+    }
+}

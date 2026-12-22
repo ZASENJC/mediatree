@@ -1,5 +1,6 @@
 //! Release-style file names (Python: `anime_naming.py`).
 
+use crate::dashed::dashed_episode;
 use crate::py::{is_space, parse_int, path_name, split_suffix, strip};
 use crate::py_regex;
 
@@ -155,15 +156,27 @@ pub fn is_technical_tag(value: &str) -> bool {
 
 /// Drops the last extension; a name without one is returned unchanged, directories included.
 ///
-/// The end of `Show.S01E05` is no extension, because the episode would go with it.
+/// The end of `Show.S01E05` and of `[G] Show - 12.5 [1080p]` is no extension, because the
+/// episode would go with it.
 #[must_use]
 pub fn strip_known_extension(name: &str) -> &str {
     let file_name = path_name(name);
     match split_suffix(file_name) {
         (_, "") => name,
-        (stem, _) if episode_in(stem).is_none() && episode_in(file_name).is_some() => file_name,
+        (stem, _) if loses_episode(stem, file_name) => file_name,
         (stem, _) => stem,
     }
+}
+
+fn loses_episode(stem: &str, file_name: &str) -> bool {
+    let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+    let is_decimal =
+        digit(stem.chars().next_back()) && digit(file_name[stem.len()..].chars().nth(1));
+    (episode_in(stem).is_none() && episode_in(file_name).is_some())
+        || (is_decimal
+            && [stem, file_name]
+                .into_iter()
+                .any(|name| dashed_episode(name).is_some()))
 }
 
 #[must_use]
@@ -179,10 +192,13 @@ pub fn strip_release_group(stem: &str) -> &str {
     strip(rest)
 }
 
-fn valid_episode(digits: &str) -> Option<u32> {
-    parse_int(digits)
-        .and_then(|number| u32::try_from(number).ok())
-        .filter(|number| (1..10_000).contains(number))
+pub(crate) fn valid_episode(number: i64) -> Option<u32> {
+    let number = u32::try_from(number).ok();
+    number.filter(|number| (1..10_000).contains(number))
+}
+
+fn parse_episode(digits: &str) -> Option<u32> {
+    parse_int(digits).and_then(valid_episode)
 }
 
 pub(crate) fn parse_episode_token(token: &str) -> Option<u32> {
@@ -190,7 +206,7 @@ pub(crate) fn parse_episode_token(token: &str) -> Option<u32> {
     if value.is_empty() || is_technical_tag(value) || is_year_token(value) {
         return None;
     }
-    TOKEN_EPISODE.first_group(value).and_then(valid_episode)
+    TOKEN_EPISODE.first_group(value).and_then(parse_episode)
 }
 
 /// The episode number in a file name, with or without its extension, 1..=9999.
@@ -201,12 +217,19 @@ pub fn extract_episode_number(name: &str) -> Option<u32> {
 
 fn episode_in(stem: &str) -> Option<u32> {
     let stem = strip_language_suffix(stem);
-    let text = strip_release_group(&stem);
+    match dashed_episode(&stem) {
+        Some(episode) => episode.number,
+        None => marked_episode(strip_release_group(&stem)),
+    }
+}
+
+/// An episode with a marker (`S01E05`, `EP05`, `第5话`) or in brackets.
+pub(crate) fn marked_episode(text: &str) -> Option<u32> {
     episode_patterns()
         .into_iter()
         .find_map(|pattern| {
             let (_, [digits]) = pattern.groups(text, ["ep"])?;
-            valid_episode(digits)
+            parse_episode(digits)
         })
         .or_else(|| bracketed_episode(text))
 }
@@ -233,7 +256,7 @@ fn bracketed_episode(text: &str) -> Option<u32> {
     best.map(|(_, episode)| episode)
 }
 
-fn bracket_body(bracket: &str) -> &str {
+pub(crate) fn bracket_body(bracket: &str) -> &str {
     let mut chars = bracket.chars();
     chars.next();
     chars.next_back();
@@ -243,6 +266,10 @@ fn bracket_body(bracket: &str) -> &str {
 /// The episode number used when matching a file stem against a TMDB season.
 #[must_use]
 pub fn extract_episode_number_loose(stem: &str) -> Option<u32> {
+    let name = strip_language_suffix(strip_known_extension(stem));
+    if let Some(episode) = dashed_episode(&name) {
+        return episode.number;
+    }
     extract_episode_number(stem).or_else(|| {
         let digits = LOOSE_EPISODE.first_group(stem)?;
         u32::try_from(parse_int(digits)?).ok()
@@ -258,7 +285,10 @@ pub fn episode_label(episode: Option<u32>) -> String {
 #[must_use]
 pub fn clean_anime_title(name: &str) -> String {
     let stem = strip_language_suffix(strip_known_extension(name));
-    let text = strip_release_group(&stem);
+    let text = match dashed_episode(&stem) {
+        Some(episode) => strip(&stem[episode.title]),
+        None => strip_release_group(&stem),
+    };
     let mut text = BRACKET.sub_with(text, |span| {
         let token = bracket_body(&text[span]);
         let droppable = parse_episode_token(token).is_some()
@@ -301,7 +331,10 @@ pub fn normalize_title_key(name: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnimeNameInfo {
     pub clean_title: String,
+    /// The season in `Show S2 - 03`. That of `S02E03` is left out, as in Python.
+    pub season: Option<i64>,
     pub episode: Option<u32>,
+    /// `EP05`. For `EP12.5` and `EP00` there is no `episode`.
     pub episode_label: String,
     pub display_title: String,
 }
@@ -309,8 +342,14 @@ pub struct AnimeNameInfo {
 #[must_use]
 pub fn parse_anime_filename(name: &str) -> AnimeNameInfo {
     let clean_title = clean_anime_title(name);
-    let episode = extract_episode_number(name);
-    let episode_label = episode_label(episode);
+    let dashed = dashed_episode(&strip_language_suffix(strip_known_extension(name)));
+    let (season, episode, episode_label) = match dashed {
+        Some(dashed) => (dashed.season, dashed.number, dashed.label),
+        None => {
+            let episode = extract_episode_number(name);
+            (None, episode, episode_label(episode))
+        }
+    };
     let display_title = if clean_title.is_empty() || episode_label.is_empty() {
         clean_title.clone()
     } else {
@@ -318,6 +357,7 @@ pub fn parse_anime_filename(name: &str) -> AnimeNameInfo {
     };
     AnimeNameInfo {
         clean_title,
+        season,
         episode,
         episode_label,
         display_title,
