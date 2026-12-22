@@ -1481,6 +1481,24 @@ dependencies = [
 [[package]]
 name = "metadata"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "contracts",
+ "futures-util",
+ "hmac",
+ "mt-fs",
+ "mt-localmeta",
+ "mt-naming",
+ "mt-store",
+ "sdk",
+ "serde",
+ "serde_json",
+ "sha2",
+ "storage-api",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "mime"

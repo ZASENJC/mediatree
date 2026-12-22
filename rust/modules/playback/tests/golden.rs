@@ -193,6 +193,65 @@ async fn without_its_dependencies_playback_still_works() {
     assert_eq!(app.get("/api/external-play/20").await.status, 404);
 }
 
+// DIFF-104：单段范围与 Python 一致（取自 Starlette 1.11.2 的 FileResponse），
+// 多段与格式错误得到完整内容，而不是 multipart 或 400。
+#[tokio::test]
+async fn media_files_follow_the_same_range_rules_as_streams() {
+    let world = world(MODULE).await;
+    let app = mount(&world).await;
+    let uri = "/api/media/media/JAV/SNIS-001/poster.jpg";
+    let whole = app.get(uri).await;
+    assert_eq!(whole.body.len(), 241);
+    for (range, first, last) in [
+        ("bytes=0-0", 0, 0),
+        ("bytes=10-19", 10, 19),
+        ("bytes=10-", 10, 240),
+        ("bytes=240-", 240, 240),
+        ("bytes=-1", 240, 240),
+        ("bytes=-10", 231, 240),
+        ("bytes=-999", 0, 240),
+        ("bytes=0-240", 0, 240),
+        ("bytes=0-9999", 0, 240),
+        ("BYTES=0-9", 0, 9),
+    ] {
+        let part = fetch(&app, uri, &[("range", range)]).await;
+        assert_eq!(part.status, 206, "{range}");
+        assert_eq!(part.body, whole.body[first..=last], "{range}");
+        let content_range = format!("bytes {first}-{last}/241");
+        let length = (last - first + 1).to_string();
+        for (name, value) in [
+            ("content-range", &*content_range),
+            ("content-length", &length),
+            ("content-type", "image/jpeg"),
+        ] {
+            assert_eq!(header(&part.headers, name), Some(value), "{range}");
+        }
+    }
+    for range in ["bytes=241-", "bytes=241-300", "bytes=-0", "bytes=20-10"] {
+        let outside = fetch(&app, uri, &[("range", range)]).await;
+        let size = header(&outside.headers, "content-range");
+        assert_eq!((outside.status.as_u16(), size), (416, Some("bytes */241")));
+        assert!(outside.body.is_empty(), "{range}");
+    }
+    for range in [
+        "bytes=0-1,5-6",
+        "bytes=0-1,999-",
+        "bytes=",
+        "bytes=-",
+        "bytes=abc",
+        "bytes=0-abc",
+        "bytes=5-5-5",
+        "items=0-5",
+        "bytes",
+        "",
+    ] {
+        let reply = fetch(&app, uri, &[("range", range)]).await;
+        assert_eq!(reply.status, 200, "{range:?}");
+        assert_eq!(reply.body, whole.body, "{range:?}");
+        assert_eq!(header(&reply.headers, "content-range"), None, "{range:?}");
+    }
+}
+
 #[tokio::test]
 async fn media_files_support_ranges_and_validators() {
     let world = world(MODULE).await;

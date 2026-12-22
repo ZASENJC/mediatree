@@ -10,7 +10,7 @@
 //! | `scrape-error` mapping | a query starting with `err:` |
 //! | `http-fetch` allowlist | `search("http:<url>")` |
 //! | `cache-get` / `cache-put` / `config-get` / `log` / `now-unix` | `search("io:<key>")` |
-//! | memory limit | `search("hog")` |
+//! | memory limit | `search("hog")`, `search("hog-hard")` |
 //! | fuel / epoch deadline | `search("spin")` |
 //! | concurrency ceiling | `search("slow")` (sleeps 1 s) |
 //! | single-flight | `search("id:<n>")` (echoes a call counter) |
@@ -456,15 +456,16 @@ fn allocate_and_report() -> ScrapeError {
     }
 }
 
-/// Ask for one allocation far beyond any limit, taking the infallible path.
+/// Ask for one allocation beyond any limit, the way a plugin that never expects
+/// allocation to fail would: the failed growth aborts the instance.
 ///
-/// `vec![0; n]` runs Rust's allocation-error handler when the growth fails, which
-/// aborts the instance — that is how a plugin written without `try_reserve`
-/// behaves, and the host must report it as a resource failure rather than as a
-/// mysterious trap.
+/// The block is filled and read back through `black_box`; otherwise the compiler
+/// removes the allocation and the call succeeds.
 fn allocate_abortive() -> ScrapeError {
-    let block: Vec<u8> = vec![0u8; 512 * 1024 * 1024];
-    ScrapeError::Upstream(format!("unexpectedly allocated {} bytes", block.len()))
+    const BYTES: usize = 512 * 1024 * 1024;
+    let block = vec![std::hint::black_box(0xABu8); BYTES];
+    let last = std::hint::black_box(&block)[BYTES - 1];
+    ScrapeError::Upstream(format!("unexpectedly allocated {BYTES} bytes of {last}"))
 }
 
 /// Burn fuel / wall clock until the host interrupts.

@@ -1,0 +1,290 @@
+//! 把目录里的视频对应到 TMDB 的分集。
+
+use futures_util::future::join;
+use futures_util::{stream, FutureExt as _, StreamExt as _};
+use mt_naming::py::{path_name, path_stem};
+use mt_naming::{
+    extract_episode_number, extract_episode_number_loose, folder_season_sort_key,
+    infer_season_number,
+};
+use mt_store::pyjson::{py_json_dumps, Value};
+use mt_store::queries::metadata::{episode_files, folders_below, matched_season, EpisodeFile};
+use sdk::DatabaseError;
+use serde_json::json;
+use storage_api::args::{EpisodeCore, EpisodeCredits, EpisodeEntry, EpisodeWrite};
+
+use crate::artwork::fetch_still;
+use crate::fields::Scraped;
+use crate::module::Metadata;
+use crate::plugin::{Context, PluginError};
+use crate::resolve::parent_of;
+
+const PARALLEL_EPISODES: usize = 4;
+
+/// 某个剧集的某一季。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Season {
+    pub series: i64,
+    pub number: i64,
+}
+
+/// 分集的读取条件。
+#[derive(Debug, Clone, Copy)]
+pub struct Source<'a> {
+    pub library: &'a str,
+    pub bypass_cache: bool,
+}
+
+impl<'a> Source<'a> {
+    fn context(self) -> Context<'a> {
+        Context {
+            scraper: "tmdb_tv",
+            library: self.library,
+            bypass_cache: self.bypass_cache,
+        }
+    }
+}
+
+/// 目录对应的季；结果不是 TMDB 剧集时返回 `None`。
+#[must_use]
+pub fn season_of(scraped: &Scraped, folder: &str, stored: Option<i64>) -> Option<Season> {
+    let series = scraped.series()?;
+    let seasons = scraped.seasons();
+    let number = infer_season_number(path_name(folder), folder, Some(&seasons), stored)?;
+    Some(Season { series, number })
+}
+
+/// 匹配的结果。
+#[derive(Debug, Default)]
+pub struct Matched {
+    pub episodes: Vec<EpisodeEntry>,
+    /// TMDB 没有这一季，可能并在前面某一季里。
+    pub merge: bool,
+}
+
+impl Metadata {
+    /// 匹配一季的分集，并补上各集自己的演职员。
+    pub async fn match_season(
+        &self,
+        source: Source<'_>,
+        season: Season,
+        files: &[EpisodeFile],
+    ) -> Result<Matched, PluginError> {
+        let listed = self.episode_list(source, season).await?;
+        if listed.is_empty() {
+            return Ok(Matched {
+                merge: season.number > 0,
+                ..Matched::default()
+            });
+        }
+        let episodes = self
+            .match_files(source, season, 0, &listed, files, true)
+            .await;
+        Ok(Matched {
+            episodes,
+            merge: false,
+        })
+    }
+
+    /// 目录里的视频。读不到时按没有处理，不影响影片本身的资料。
+    pub async fn files(&self, library: &str, folder: &str) -> Vec<EpisodeFile> {
+        let (library, name) = (library.to_owned(), folder.to_owned());
+        let read = self
+            .database
+            .read(move |store| episode_files(store.connection(), &library, &name));
+        read.await.unwrap_or_else(|error| {
+            tracing::warn!(folder, %error, "cannot list the episodes of a folder");
+            Vec::new()
+        })
+    }
+
+    /// 本地的第二季在 TMDB 上可能是第一季的后半：按前面各季已匹配的集数推算偏移。
+    pub async fn merge_season(
+        &self,
+        source: Source<'_>,
+        folder: &str,
+        season: Season,
+    ) -> Result<(), String> {
+        let plan = self.merge_plan(source.library, folder, season.number).await;
+        let Some((number, offset)) = plan.map_err(|error| error.to_string())? else {
+            return Ok(());
+        };
+        let target = Season { number, ..season };
+        let listed = self.episode_list(source, target).await;
+        let listed = listed.map_err(|error| error.to_string())?;
+        let files = self.files(source.library, folder).await;
+        let matched = self
+            .match_files(source, target, offset, &listed, &files, false)
+            .await;
+        if matched.is_empty() {
+            return Ok(());
+        }
+        let written = self.write_episodes(source.library, folder, &matched);
+        written.await.map_err(|error| error.to_string())
+    }
+
+    async fn merge_plan(
+        &self,
+        library: &str,
+        folder: &str,
+        season: i64,
+    ) -> Result<Option<(i64, i64)>, DatabaseError> {
+        let parent = parent_of(folder).to_owned();
+        if parent.is_empty() {
+            return Ok(None);
+        }
+        let library = library.to_owned();
+        self.database
+            .read(move |store| {
+                let connection = store.connection();
+                let mut siblings = folders_below(connection, &library, &parent)?;
+                siblings.retain(|sibling| parent_of(sibling) == parent);
+                if siblings.len() <= 1 {
+                    return Ok(None);
+                }
+                let number = |folder: &str| folder_season_sort_key(path_name(folder));
+                siblings.sort_by_key(|sibling| number(sibling));
+                let (mut offset, mut target) = (0, None);
+                for sibling in siblings.iter().filter(|folder| number(folder) < season) {
+                    let matched = matched_season(connection, &library, sibling)?;
+                    offset += matched.episodes;
+                    if matched.episodes > 0 {
+                        target = target.or(matched.season);
+                    }
+                }
+                Ok(target.filter(|_| offset > 0).map(|target| (target, offset)))
+            })
+            .await
+    }
+
+    /// 一季的全部分集，TMDB 没有这一季时为空。
+    async fn episode_list(
+        &self,
+        source: Source<'_>,
+        season: Season,
+    ) -> Result<Vec<Value>, PluginError> {
+        let args = json!({ "series_id": season.series, "season_num": season.number });
+        let found = self
+            .plugins
+            .extras(source.context(), "season", args)
+            .await?;
+        Ok(
+            match found.as_ref().and_then(|found| member(found, "episodes")) {
+                Some(Value::Array(episodes)) => episodes.clone(),
+                _ => Vec::new(),
+            },
+        )
+    }
+
+    async fn match_files(
+        &self,
+        source: Source<'_>,
+        season: Season,
+        offset: i64,
+        listed: &[Value],
+        files: &[EpisodeFile],
+        credits: bool,
+    ) -> Vec<EpisodeEntry> {
+        let mut matched = Vec::new();
+        for file in files {
+            let Some(number) = episode_number(&file.path) else {
+                continue;
+            };
+            let number = number + offset;
+            let is_it = |episode: &&Value| matches!(member(episode, "episode_number"), Some(Value::Int(n)) if *n == number);
+            if let Some(episode) = listed.iter().find(is_it) {
+                let entry = self.episode_entry(source, season, file.id, number, episode, credits);
+                matched.push(entry.boxed());
+            }
+        }
+        let entries = stream::iter(matched).buffered(PARALLEL_EPISODES);
+        entries.collect().await
+    }
+
+    async fn episode_entry(
+        &self,
+        source: Source<'_>,
+        season: Season,
+        movie_id: i64,
+        number: i64,
+        episode: &Value,
+        credits: bool,
+    ) -> EpisodeEntry {
+        let still = async {
+            let url = text(episode, "still_path").filter(|url| !url.is_empty())?;
+            fetch_still(&self.platform, url).await
+        };
+        let credits = async {
+            if credits {
+                self.episode_credits(source, season, number).await
+            } else {
+                None
+            }
+        };
+        let (still, credits) = join(still, credits).await;
+        let owned = |key: &str| text(episode, key).map(str::to_owned);
+        let core = EpisodeCore {
+            tmdb_id: season.series,
+            tmdb_season: season.number,
+            tmdb_episode: number,
+            episode_title: owned("name"),
+            episode_overview: owned("overview"),
+            episode_still: owned("still_path"),
+            episode_still_local: still,
+        };
+        EpisodeEntry {
+            movie_id,
+            write: EpisodeWrite {
+                core: Some(core),
+                credits,
+            },
+        }
+    }
+
+    /// 单集的演职员。没有或取不到时保留整部剧的。
+    pub async fn episode_credits(
+        &self,
+        source: Source<'_>,
+        season: Season,
+        episode: i64,
+    ) -> Option<EpisodeCredits> {
+        let args = json!({
+            "series_id": season.series,
+            "season_num": season.number,
+            "ep_num": episode,
+        });
+        let context = source.context();
+        let found = self.plugins.extras(context, "episode", args).await.ok()??;
+        let people = |key: &str| match member(&found, key) {
+            Some(list @ Value::Array(people)) if !people.is_empty() => Some(py_json_dumps(list)),
+            _ => None,
+        };
+        let (cast, crew) = (people("cast"), people("crew"));
+        if cast.is_none() && crew.is_none() {
+            return None;
+        }
+        let or_empty = |people: Option<String>| people.unwrap_or_else(|| "[]".to_owned());
+        Some(EpisodeCredits {
+            cast: or_empty(cast),
+            crew: or_empty(crew),
+        })
+    }
+}
+
+fn episode_number(path: &str) -> Option<i64> {
+    let stem = path_stem(path);
+    extract_episode_number(stem)
+        .or_else(|| extract_episode_number_loose(stem))
+        .map(i64::from)
+}
+
+fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+    match value {
+        Value::Object(pairs) => pairs.iter().find(|(name, _)| name == key).map(|(_, v)| v),
+        _ => None,
+    }
+}
+
+fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
+    member(value, key).and_then(Value::as_str)
+}

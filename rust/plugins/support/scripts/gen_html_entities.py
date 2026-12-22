@@ -15,7 +15,7 @@ sorted static table plus a binary-search lookup. The output is deterministic, so
 re-running it on the same interpreter produces a byte-identical file - which is
 what makes the generated file reviewable in a diff.
 
-Usage (from `rust/plugins/bangumi/`):
+Usage (from `rust/plugins/support/`):
 
     python3.11 scripts/gen_html_entities.py > src/html_entities.rs
 

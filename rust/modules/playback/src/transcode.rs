@@ -55,8 +55,8 @@ impl Transcode {
         Spec::ffmpeg(args)
     }
 
-    /// `duration` 为 0 表示未知。
-    pub(crate) fn respond(self, running: Running, duration: f64) -> Response {
+    /// `running` 为 `None` 时只有响应头，`duration` 为 0 表示未知。
+    pub(crate) fn respond(self, running: Option<Running>, duration: f64) -> Response {
         let mut response = Response::builder()
             .header(ACCESS_CONTROL_ALLOW_ORIGIN, "*")
             .header(CACHE_CONTROL, "no-store")
@@ -80,8 +80,8 @@ fn repr(number: f64) -> String {
 }
 
 /// 客户端断开时响应体被丢弃，`Running` 随之停止整个进程组。
-fn output(running: Running) -> impl Stream<Item = io::Result<Bytes>> {
-    stream::unfold(Some(running), |running| async {
+fn output(running: Option<Running>) -> impl Stream<Item = io::Result<Bytes>> {
+    stream::unfold(running, |running| async {
         let mut running = running?;
         match running.next().await {
             Some(Ok(chunk)) => Some((Ok(chunk), Some(running))),
