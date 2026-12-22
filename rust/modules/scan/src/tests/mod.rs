@@ -1,7 +1,8 @@
 mod cleanup;
 mod golden;
-mod queue;
+mod log;
 mod run;
+mod status;
 
 use std::fs;
 use std::path::{Path, PathBuf};

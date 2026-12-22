@@ -62,7 +62,7 @@ impl Engine {
         let reason = match instantiated {
             Ok(Ok(_)) => return Ok(()),
             Ok(Err(error)) => classify(&error, &store),
-            Err(_) => timed_out(),
+            Err(_) => timed_out(&store),
         };
         Err(PluginError::Load(format!("无法实例化插件组件：{reason}")))
     }
@@ -83,7 +83,7 @@ impl Engine {
         match timeout_at(deadline, call).await {
             Ok(Ok(result)) => result,
             Ok(Err(error)) => Err(classify(&error, &store)),
-            Err(_) => Err(timed_out()),
+            Err(_) => Err(timed_out(&store)),
         }
     }
 
@@ -179,7 +179,7 @@ async fn enter(
 
 fn classify(error: &wasmtime::Error, store: &Store<State>) -> PluginError {
     match error.downcast_ref::<Trap>() {
-        Some(Trap::Interrupt) => timed_out(),
+        Some(Trap::Interrupt) => timed_out(store),
         _ if store.data().limits.refused => {
             PluginError::ResourceExhausted(format!("插件内存超过上限：{error:#}"))
         }
@@ -187,8 +187,13 @@ fn classify(error: &wasmtime::Error, store: &Store<State>) -> PluginError {
     }
 }
 
-fn timed_out() -> PluginError {
-    PluginError::ResourceExhausted("插件执行时间超过上限".to_string())
+fn timed_out(store: &Store<State>) -> PluginError {
+    let mut message = "插件执行时间超过上限".to_string();
+    // A request that used up the time leaves the plugin none to report it.
+    if let Some(failure) = &store.data().failure {
+        message.push_str(&format!("。最近一次请求失败：{failure}"));
+    }
+    PluginError::ResourceExhausted(message)
 }
 
 impl From<ResolveInput> for types::ResolveInput {

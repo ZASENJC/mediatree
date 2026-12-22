@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
+use contracts::manifest::is_sensitive;
 use mt_net::{Client, NetError, Request};
 use tokio::time::Instant;
 use wasmtime::component::ResourceTable;
@@ -23,11 +25,26 @@ pub struct Shared {
 }
 
 /// The configuration a call started with; a change applies to later calls.
-#[derive(Debug)]
 pub struct Settings {
     pub version: u64,
-    pub config: std::collections::BTreeMap<String, String>,
+    pub config: BTreeMap<String, String>,
     pub client: Client,
+}
+
+impl std::fmt::Debug for Settings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut config = self.config.clone();
+        for (key, value) in &mut config {
+            if is_sensitive(key) {
+                *value = "<redacted>".to_string();
+            }
+        }
+        f.debug_struct("Settings")
+            .field("version", &self.version)
+            .field("config", &config)
+            .field("client", &self.client)
+            .finish()
+    }
 }
 
 /// The data of one call's store.
@@ -39,6 +56,8 @@ pub struct State {
     pub settings: Arc<Settings>,
     pub bypass_cache: bool,
     pub deadline: Instant,
+    /// How the latest request failed, if it did.
+    pub failure: Option<NetError>,
 }
 
 impl WasiView for State {
@@ -79,7 +98,9 @@ impl host::Host for State {
             body: req.body.map(Into::into),
             timeout: (req.timeout_ms > 0).then(|| Duration::from_millis(u64::from(req.timeout_ms))),
         };
-        match self.settings.client.fetch(request, self.deadline).await {
+        let response = self.settings.client.fetch(request, self.deadline).await;
+        self.failure = response.as_ref().err().cloned();
+        match response {
             Ok(response) => Ok(host::HttpResponse {
                 status: response.status,
                 headers: response.headers,
@@ -132,5 +153,42 @@ impl host::Host for State {
 
     async fn now_unix(&mut self) -> u64 {
         self.shared.clock.now()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mt_net::{Hosts, Policy, Replay, Source};
+
+    use super::*;
+
+    #[test]
+    fn debug_output_carries_no_credentials() {
+        let policy = Policy {
+            source: Source::Builtin,
+            hosts: Hosts::default(),
+            min_interval: Duration::ZERO,
+            timeout: Duration::ZERO,
+            max_body: 0,
+            max_redirects: 0,
+        };
+        let values = [
+            ("tmdb_access_token", "secret-1"),
+            ("tmdb_api_key", "secret-2"),
+            ("auth_pass", "secret-3"),
+            ("language", "zh-CN"),
+        ];
+        let settings = Settings {
+            version: 1,
+            config: BTreeMap::from(values.map(|(key, value)| (key.into(), value.into()))),
+            client: Client::new(Arc::new(Replay::default()), policy),
+        };
+        let text = format!("{settings:?}");
+        assert!(!text.contains("secret"), "{text}");
+        assert!(
+            text.contains(r#""tmdb_access_token": "<redacted>""#),
+            "{text}"
+        );
+        assert!(text.contains(r#""language": "zh-CN""#), "{text}");
     }
 }

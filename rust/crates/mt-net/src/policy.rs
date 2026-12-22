@@ -22,7 +22,25 @@ pub enum Source {
 struct Rule {
     host: String,
     port: Option<u16>,
-    subdomains: bool,
+    /// Added with [`Hosts::with_host_of`]: covers only itself, not its subdomains.
+    configured: bool,
+}
+
+impl Rule {
+    fn covers(&self, url: &Url) -> bool {
+        let Some(host) = url.host_str() else {
+            return false;
+        };
+        let subdomain = || {
+            !self.configured
+                && url.domain().is_some()
+                && host
+                    .strip_suffix(&self.host)
+                    .is_some_and(|prefix| prefix.ends_with('.'))
+        };
+        (self.port.is_none() || self.port == url.port_or_known_default())
+            && (host == self.host || subdomain())
+    }
 }
 
 /// Hosts a caller may contact. An entry covers its subdomains, and every port unless it
@@ -55,7 +73,7 @@ impl Hosts {
             self.0.push(Rule {
                 host: host.to_string(),
                 port,
-                subdomains: false,
+                configured: true,
             });
         };
         allow(url.port_or_known_default());
@@ -67,20 +85,14 @@ impl Hosts {
 
     #[must_use]
     pub fn allows(&self, url: &Url) -> bool {
-        let Some(host) = url.host_str() else {
-            return false;
-        };
-        let port = url.port_or_known_default();
-        self.0.iter().any(|rule| {
-            let subdomain = || {
-                rule.subdomains
-                    && url.domain().is_some()
-                    && host
-                        .strip_suffix(&rule.host)
-                        .is_some_and(|prefix| prefix.ends_with('.'))
-            };
-            (rule.port.is_none() || rule.port == port) && (host == rule.host || subdomain())
-        })
+        self.0.iter().any(|rule| rule.covers(url))
+    }
+
+    /// Whether `url` belongs to an address added with [`Hosts::with_host_of`].
+    pub(crate) fn configured(&self, url: &Url) -> bool {
+        self.0
+            .iter()
+            .any(|rule| rule.configured && rule.covers(url))
     }
 }
 
@@ -96,7 +108,7 @@ fn rule(entry: &str) -> Result<Rule, NetError> {
     Ok(Rule {
         host,
         port,
-        subdomains: true,
+        configured: false,
     })
 }
 

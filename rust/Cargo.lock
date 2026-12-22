@@ -1481,6 +1481,24 @@ dependencies = [
 [[package]]
 name = "metadata"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "contracts",
+ "futures-util",
+ "hmac",
+ "mt-fs",
+ "mt-localmeta",
+ "mt-naming",
+ "mt-store",
+ "sdk",
+ "serde",
+ "serde_json",
+ "sha2",
+ "storage-api",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "mime"
@@ -1573,6 +1591,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
+ "tracing",
  "url",
 ]
 
@@ -2177,12 +2196,17 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 name = "scan"
 version = "0.0.0"
 dependencies = [
+ "axum",
+ "contracts",
+ "hmac",
  "jiff",
  "mt-localmeta",
  "mt-naming",
  "mt-store",
- "serde",
+ "sdk",
  "serde_json",
+ "sha2",
+ "storage-api",
  "tempfile",
  "tokio",
  "tracing",
