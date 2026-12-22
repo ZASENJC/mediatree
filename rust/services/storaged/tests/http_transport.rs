@@ -11,6 +11,7 @@ use std::time::Duration;
 use serde_json::{json, Value as Json};
 use storaged::auth::RootKey;
 use storaged::http::{self, AppState, BODY_LIMIT_BYTES, MAX_WAITING_REQUESTS};
+use storaged::lease::MIN_TTL_MS;
 use storaged::Service;
 use support::Scratch;
 use tokio::sync::oneshot;
@@ -167,7 +168,13 @@ async fn refusals_have_one_shape_and_come_before_the_body() {
     let headers = format!("X-MT-Module: catalog@1\r\nX-MT-Internal-Token: {token}\r\n");
     let (status, body) = request(&server.socket, "POST", path, &headers, huge).await;
     assert_eq!((status, &body["code"]), (413, &json!("payload_too_large")));
-    for bad in ["", "{", "[]", r#"{"args":{},"fence":"x"}"#] {
+    for (path, bad) in [
+        (path, ""),
+        (path, "{"),
+        (path, "[]"),
+        (path, r#"{"args":{},"fence":"x"}"#),
+        ("/batch", r#"{"entries":[]}"#),
+    ] {
         let bad = bad.as_bytes().to_vec();
         let (status, body) = request(&server.socket, "POST", path, &headers, bad).await;
         assert_eq!((status, &body["code"]), (400, &json!("invalid_arguments")));
@@ -184,26 +191,39 @@ async fn refusals_have_one_shape_and_come_before_the_body() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_stale_fence_is_a_conflict_and_a_batch_reports_what_it_committed() {
+async fn a_fence_that_is_not_live_is_a_conflict() {
     let scratch = Scratch::new("http-fence");
     let server = start(&scratch).await;
-    let lease = json!({ "args": { "scope": "library:/m", "ttl_ms": 60_000 } });
-    let (_, granted) = call(&server, "scan@1", "/cmd/lease.acquire", lease).await;
+    let lease = |ttl_ms: u64| json!({ "args": { "scope": "library:/m", "ttl_ms": ttl_ms } });
+    let (_, granted) = call(&server, "scan@1", "/cmd/lease.acquire", lease(60_000)).await;
     let fence = granted["result"]["fence"].as_u64().unwrap();
     let item = json!({ "path": "/m/a.mkv", "media_root": "/m", "code": "a" });
     let body =
         |fence: u64| json!({ "scope": "library:/m", "fence": fence, "args": { "items": [item] } });
     let (status, _) = call(&server, "scan@1", "/cmd/scan.upsert_movies", body(fence)).await;
     assert_eq!(status, 200);
-    let (status, reply) = call(
-        &server,
-        "scan@1",
-        "/cmd/scan.upsert_movies",
-        body(fence - 1),
-    )
-    .await;
-    assert_eq!((status, &reply["code"]), (409, &json!("stale_fence")));
+    let refused = async |fence: u64| {
+        let path = "/cmd/scan.upsert_movies";
+        let (status, reply) = call(&server, "scan@1", path, body(fence)).await;
+        assert_eq!(status, 409, "{reply}");
+        reply["code"].clone()
+    };
+    assert_eq!(refused(fence - 1).await, "stale_fence");
+    assert_eq!(refused(fence + 1).await, "lease_not_held");
+    let (_, granted) = call(&server, "scan@1", "/cmd/lease.acquire", lease(MIN_TTL_MS)).await;
+    tokio::time::sleep(Duration::from_millis(MIN_TTL_MS + 50)).await;
+    let fence = granted["result"]["fence"].as_u64().unwrap();
+    assert_eq!(refused(fence).await, "lease_expired");
+}
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_batch_is_answered_in_order_and_everything_is_counted() {
+    let scratch = Scratch::new("http-batch");
+    let server = start(&scratch).await;
+    support::seed(
+        &server.service,
+        "INSERT INTO movies (id, path, code) VALUES (1, '/m/a.mkv', 'a')",
+    );
     let tag =
         |name: &str| json!({ "name": "catalog.tags.add", "args": { "movie_id": 1, "tag": name } });
     let (status, reply) = call(&server, "catalog@1", "/batch", json!([tag("a"), tag("b")])).await;
@@ -211,6 +231,19 @@ async fn a_stale_fence_is_a_conflict_and_a_batch_reports_what_it_committed() {
         (status, reply["responses"].as_array().unwrap().len()),
         (200, 2)
     );
+    let remove = json!({ "args": { "movie_id": 1, "tag": "a" } });
+    call(&server, "catalog@1", "/cmd/catalog.tags.remove", remove).await;
+    call(&server, "catalog@1", "/cmd/catalog.nope", json!({})).await;
+    let (status, text) = request(&server.socket, "GET", "/internal/metrics", "", Vec::new()).await;
+    let expected = "# TYPE mediatree_storaged_commands_total counter\n\
+                    mediatree_storaged_commands_total 1\n\
+                    # TYPE mediatree_storaged_rejections_total counter\n\
+                    mediatree_storaged_rejections_total 1\n\
+                    # TYPE mediatree_storaged_batches_total counter\n\
+                    mediatree_storaged_batches_total 1\n\
+                    # TYPE mediatree_storaged_batch_entries_total counter\n\
+                    mediatree_storaged_batch_entries_total 2\n";
+    assert_eq!((status, text), (200, json!(expected)));
 }
 
 /// D17: readiness does not wait for a running write, and waiting requests are bounded.
@@ -266,6 +299,58 @@ async fn a_long_write_neither_hides_readiness_nor_lets_requests_pile_up() {
     assert!(busy.iter().all(|status| *status == 503), "{statuses:?}");
     let written = support::rows(&server.service, "SELECT id FROM categories").len();
     assert_eq!(written, MAX_WAITING_REQUESTS);
+}
+
+/// A caller that hangs up used to give its place back while its command still waited, so
+/// reconnecting could queue any number of them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_caller_that_hangs_up_keeps_its_place_until_its_command_ends() {
+    let scratch = Scratch::new("http-hang-up");
+    let server = start(&scratch).await;
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let service = server.service.clone();
+    let writing = std::thread::spawn(move || {
+        service.writer().immediate(|_| {
+            let _ = held.recv();
+            Ok(())
+        })
+    });
+    let token = root().token("catalog", 1);
+    let body = json!({ "args": { "name": "late" } }).to_string();
+    let head = format!(
+        "POST /cmd/catalog.categories.create HTTP/1.1\r\nHost: storaged\r\n\
+         X-MT-Module: catalog@1\r\nX-MT-Internal-Token: {token}\r\n\
+         Content-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    for _ in 0..3 {
+        let callers: Vec<_> = (0..MAX_WAITING_REQUESTS)
+            .map(|_| {
+                let mut stream = UnixStream::connect(&server.socket).unwrap();
+                stream.write_all(head.as_bytes()).unwrap();
+                stream
+            })
+            .collect();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        drop(callers);
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    let args = json!({ "args": { "name": "refused" } });
+    let path = "/cmd/catalog.categories.create";
+    let next = tokio::time::timeout(
+        Duration::from_secs(2),
+        call(&server, "catalog@1", path, args),
+    );
+    let (status, reply) = next.await.expect("an answer without waiting");
+    assert_eq!((status, &reply["code"]), (503, &json!("busy")));
+    release.send(()).unwrap();
+    writing.join().unwrap().unwrap();
+    let written = || support::rows(&server.service, "SELECT id FROM categories").len();
+    while written() < MAX_WAITING_REQUESTS {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(written(), MAX_WAITING_REQUESTS);
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -30,7 +30,7 @@ pub fn upsert_movies(
     let mut effects = Vec::with_capacity(args.items.len());
     for item in &args.items {
         ctx.check_root(&item.media_root)?;
-        check_path(item)?;
+        check_path(&item.path, &item.media_root)?;
         let (id, effect) = upsert_movie(tx, item)?;
         ids.push(id);
         effects.push(effect);
@@ -43,20 +43,22 @@ pub fn upsert_movies(
 }
 
 /// Without this a scan of one library could rewrite another library's row by path.
-fn check_path(item: &UpsertItem) -> Result<(), StoragedError> {
-    let root = Scope::library(&item.media_root)?;
+pub(super) fn check_path(path: &str, media_root: &str) -> Result<(), StoragedError> {
+    let root = Scope::library(media_root)?;
     let root = root.media_root().unwrap_or_default().trim_end_matches('/');
-    let path = item.path.replace('\\', "/");
-    if path
+    let inside = path
+        .replace('\\', "/")
         .strip_prefix(root)
-        .is_some_and(|rest| rest.starts_with('/'))
-    {
-        return Ok(());
+        .is_some_and(|rest| rest.starts_with('/'));
+    // `/a/../b/1.mkv` starts with `/a/`. A backslash can be part of a file name.
+    let detour = |part: &str| matches!(part, "" | "." | "..");
+    if !inside || path[root.len() + 1..].split('/').any(detour) {
+        return Err(StoragedError::new(
+            ErrorCode::ScopeMismatch,
+            format!("`{path}` is not inside `{media_root}`"),
+        ));
     }
-    Err(StoragedError::new(
-        ErrorCode::ScopeMismatch,
-        format!("`{}` is not inside `{}`", item.path, item.media_root),
-    ))
+    Ok(())
 }
 
 /// `upsert_movie` (`database.py:181-279`). A path keeps its row id forever: watch
