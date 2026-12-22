@@ -44,16 +44,16 @@ function parseVttTimestamp(ts: string): number {
 }
 
 function formatVttTimestamp(totalSeconds: number): string {
-  const h = Math.floor(totalSeconds / 3600)
-  const m = Math.floor((totalSeconds % 3600) / 60)
-  const s = totalSeconds % 60
-  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toFixed(3).padStart(7, '0')}`
+  const ms = Math.round(totalSeconds * 1000)
+  const pad = (value: number, length = 2) => Math.floor(value).toString().padStart(length, '0')
+  return `${pad(ms / 3_600_000)}:${pad((ms / 60_000) % 60)}:${pad((ms / 1000) % 60)}.${pad(ms % 1000, 3)}`
 }
 
-function offsetVttTimestamps(vtt: string, offsetSeconds: number): string {
+/** 转码从 `offsetSeconds` 处开始输出，字幕要跟着提前。ffmpeg 转出的字幕不满一小时时不写小时位。 */
+export function offsetVttTimestamps(vtt: string, offsetSeconds: number): string {
   if (Math.abs(offsetSeconds) < 0.001) return vtt
   return vtt.replace(
-    /(\d{2}:\d{2}:\d{2}\.\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}\.\d{3})/g,
+    /((?:\d+:)?\d{2}:\d{2}\.\d{3})\s*-->\s*((?:\d+:)?\d{2}:\d{2}\.\d{3})/g,
     (_match, start, end) => {
       const newStart = formatVttTimestamp(Math.max(0, parseVttTimestamp(start) - offsetSeconds))
       const newEnd = formatVttTimestamp(Math.max(0, parseVttTimestamp(end) - offsetSeconds))
@@ -62,13 +62,11 @@ function offsetVttTimestamps(vtt: string, offsetSeconds: number): string {
   )
 }
 
-export async function fetchOffsetSubtitleBlob(baseUrl: string, offsetSeconds: number, signal?: AbortSignal): Promise<string> {
-  const response = await fetch(baseUrl, { signal })
+/** ArtPlayer 和 libass 都不看状态码，会把错误信息当成字幕，所以先取回来检查，再把 blob 地址交给它们。 */
+export async function loadSubtitle(url: string, signal: AbortSignal): Promise<string> {
+  const response = await fetch(url, { signal })
   if (!response.ok) throw await apiErrorFrom(response)
-  const text = await response.text()
-  const adjusted = offsetVttTimestamps(text, offsetSeconds)
-  const blob = new Blob([adjusted], { type: 'text/vtt' })
-  return URL.createObjectURL(blob)
+  return URL.createObjectURL(await response.blob())
 }
 
 function normalizeAssFontName(name: string) {
