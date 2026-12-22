@@ -152,6 +152,22 @@ fn neighbouring_numbers_are_not_the_movie() {
     assert!(host.cache.is_empty());
 }
 
+/// DIFF-108：搜索出错后，别处找到的必须是同一番号，否则仍然报错。
+#[test]
+fn a_failed_search_is_only_replaced_by_the_same_code() {
+    for (code, accepted) in [("ABP-123", true), ("ABP-124", false)] {
+        let mut host = site(&[
+            ("ABP-123", 502, String::new()),
+            ("ABP123", 200, search_page(&[("/movies/x/", "ABP-123")])),
+            ("/movies/x/", 200, movie_page(code)),
+        ]);
+        let found = Javdatabase::detail(&mut host, &context(), "ABP-123", None);
+        let failed = Err(Error::Upstream("Javdatabase 返回状态码 502".to_string()));
+        assert_eq!(found.is_ok(), accepted, "{code}");
+        assert_eq!(found == failed, !accepted, "{code}");
+    }
+}
+
 /// DIFF-071：绝对链接与相对链接等价，只有 `/movies/…` 算影片。
 #[test]
 fn absolute_links_work_like_relative_ones() {

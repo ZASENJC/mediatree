@@ -6,7 +6,8 @@ Javdatabase 刮削插件，`mediatree:scraper@1` Wasm 组件。规格见
 ## 行为
 
 - 只按番号查找，没有跨来源回退。`movie-json` 的 `local_metadata.jav_code_explicit` 为
-  `false` 时不发请求。`episodes` 总是空，`extras` 返回 `invalid-input`。
+  `false` 时不发请求；`local_metadata` 不是 JSON 对象时照常查找（DIFF-115）。`episodes` 总是空，
+  `extras` 返回 `invalid-input`。
 - 顺序：搜索页 → `/movies/<番号>/` → 番号变体（去连字符、只留字母前缀）各试一次缓存、
   直连和搜索。只留字母的变体不直连，那是系列页。直连页须超过 5000 字符。
 - 404 是没找到。出错时继续试后面的步骤，都没有结果才返回错误（DIFF-108，Python 返回空）：

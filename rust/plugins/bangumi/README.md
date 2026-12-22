@@ -59,3 +59,4 @@ cargo build --release --target wasm32-wasip2
 7. **上游出错返回错误，不当成没有结果**（DIFF-108，Python 返回空）：404 仍是没有；429 是
    `rate-limited`；其余是 `upstream`。401 与 403 也是 `upstream`，因为 Bangumi 没有令牌。
    后面的搜索词找到结果就不算失败；被拒绝或限流后不再试。
+   `resolve` 只搜标题，不看 `bangumi_id`（同 Python）；按编号查走 `detail`，出错不改用搜索。

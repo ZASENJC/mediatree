@@ -200,3 +200,48 @@ fn episode_details_may_fail() {
         assert_eq!(host.requests.len(), requests);
     }
 }
+
+/// DIFF-108：指定的编号没查成就报错，不换类型，也不改用标题搜索；404 才算没有。
+#[test]
+fn a_failed_id_is_not_replaced_by_another_result() {
+    // 标题搜索总能命中另一部，编号是 1。
+    let resolve = |scraper: &str, input: &ResolveInput, movie: u16, tv: u16| {
+        let mut host = FakeHost::new();
+        for kind in ["movie", "tv"] {
+            host.answer_search(kind, "Alpha%20Beta", &[("Alpha Beta", "")]);
+            host.answer_detail(kind, 1, 200, "搜索结果");
+        }
+        host.answer_detail("movie", 7, movie, "电影");
+        host.answer_detail("tv", 7, tv, "剧集");
+        let find = "?external_source=imdb_id&language=zh-CN";
+        let found = json!({"movie_results": [{"id": 7}]});
+        host.answer(&format!("/find/tt0000007{find}"), 200, found);
+        host.answer(&format!("/find/tt0000008{find}"), 200, json!({}));
+        host.answer(&format!("/find/tt0000009{find}"), 502, json!({}));
+        let found = Tmdb::resolve(&mut host, &context(scraper), input);
+        let title = found.map(|found| found.and_then(|found| found.fields.title));
+        (title, host.requests.len())
+    };
+    let failed = |status: u16| Err(Error::Upstream(format!("TMDB 返回状态码 {status}")));
+    let hit = |title: &str| Ok(Some(title.to_string()));
+
+    let tmdb = full("Alpha Beta [tmdbid=7]");
+    assert_eq!(resolve("auto", &tmdb, 500, 200), (failed(500), 1));
+    assert_eq!(resolve("auto", &tmdb, 200, 500), (failed(500), 2));
+    assert_eq!(resolve("auto", &tmdb, 404, 500), (failed(500), 2));
+    let limited = Err(Error::RateLimited(60));
+    assert_eq!(resolve("auto", &tmdb, 404, 429), (limited, 2));
+    assert_eq!(resolve("auto", &tmdb, 404, 200), (hit("剧集"), 2));
+    assert_eq!(resolve("auto", &tmdb, 404, 404).0, hit("搜索结果"));
+    assert_eq!(resolve("tmdb_movie", &tmdb, 500, 200), (failed(500), 1));
+    assert_eq!(resolve("tmdb_movie", &tmdb, 404, 200).0, hit("搜索结果"));
+
+    let mut stored = full("Alpha Beta");
+    stored.movie_json = Some(r#"{"tmdb_id": 7, "tmdb_type": "movie"}"#.to_string());
+    assert_eq!(resolve("tmdb_movie", &stored, 500, 200), (failed(500), 1));
+
+    let imdb = |id: u8| full(&format!("Alpha Beta tt000000{id} [tmdbid=7]"));
+    assert_eq!(resolve("auto", &imdb(7), 500, 200), (failed(500), 2));
+    assert_eq!(resolve("auto", &imdb(8), 404, 200), (hit("剧集"), 3));
+    assert_eq!(resolve("auto", &imdb(9), 200, 200), (failed(502), 1));
+}

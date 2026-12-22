@@ -121,7 +121,7 @@ fn details() {
     }
 }
 
-/// 每种 `local_metadata` 是否放行；Python 在两种坏数据上抛异常，这里按放行处理。
+/// 每种 `local_metadata` 是否放行。DIFF-115：不是 JSON 对象时 Python 抛异常，这里放行。
 #[test]
 fn explicit_code_gate() {
     let golden = golden("bangumi_javdb/applicability.json");
@@ -171,7 +171,7 @@ fn full_scrapes() {
             "gate.not_a_bool" => ("SSIS-001", Some(json!(r#"{"jav_code_explicit": "yes"}"#))),
             "gate.corrupt_json" => ("SSIS-001", Some(json!("{not-json"))),
             "gate.dict_metadata" => ("SSIS-001", Some(json!({"jav_code_explicit": false}))),
-            // Python 在这里抛异常，整个文件夹刮削失败；这里按放行处理。
+            // DIFF-115：Python 在这里抛异常，整个文件夹刮削失败；这里放行。
             "gate.non_object_json" => ("SSIS-001", Some(json!("[]"))),
             other => panic!("新增用例 {other}"),
         };

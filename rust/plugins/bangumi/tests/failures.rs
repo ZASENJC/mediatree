@@ -121,3 +121,15 @@ fn later_results_outweigh_earlier_failures() {
     assert_eq!(resolve(200, 503), (Err(status(503)), 3));
     assert_eq!(resolve(429, 200), (Err(Error::RateLimited(60)), 1));
 }
+
+/// DIFF-108：指定的条目没查成就报错，不改用搜索结果。
+#[test]
+fn a_failed_id_is_not_replaced_by_a_search() {
+    let tape = Tape::load();
+    let mut host = FakeHost::new(&tape);
+    host.add_synthetic(&detail_url("8"), 503, "{}");
+    let found = SCRAPER.detail(&mut host, &context(false), "8", None);
+    let expected = "Bangumi 返回状态码 503".to_string();
+    assert_eq!(found, Err(Error::Upstream(expected)));
+    assert_eq!(host.requests.len(), 1);
+}
