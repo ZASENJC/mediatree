@@ -9,6 +9,7 @@ pub mod episodes;
 pub mod json;
 pub mod library;
 pub mod metadata;
+pub mod moves;
 pub mod plugins;
 pub mod scan;
 pub mod user_state;
@@ -124,6 +125,7 @@ pub fn execute(
     match command {
         C::ScanUpsertMovies => scan::upsert_movies(tx, &parse(command, args)?, ctx),
         C::ScanCleanupMissing => scan::cleanup_missing(tx, &parse(command, args)?, ctx),
+        C::ScanMoveMovies => moves::move_movies(tx, &parse(command, args)?, ctx),
         C::ScanRegisterLibraries => library::register(tx, &parse(command, args)?, ctx),
         C::UserStateSaveProgressWithWatched => {
             user_state::save_progress(tx, &parse(command, args)?)

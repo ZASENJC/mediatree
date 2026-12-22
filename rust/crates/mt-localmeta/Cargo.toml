@@ -11,6 +11,7 @@ description = "Local artwork, NFO, episode stills and sidecar audio (Python: ser
 encoding_rs.workspace = true
 mt-naming.workspace = true
 roxmltree.workspace = true
+rustix = { workspace = true, features = ["fs"] }
 tracing.workspace = true
 
 [dev-dependencies]

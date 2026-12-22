@@ -94,9 +94,13 @@ impl Rig {
     }
 
     pub fn touch(&self, name: &str) {
+        self.write(name, 0);
+    }
+
+    pub fn write(&self, name: &str, size: usize) {
         let path = self.media.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, b"").unwrap();
+        fs::write(path, vec![0; size]).unwrap();
     }
 
     /// Sends a command without a lease as another module.
@@ -105,6 +109,33 @@ impl Rig {
         let body = json!({ "args": args });
         let answer = client.post_json(&format!("/cmd/{name}"), Some(body)).await;
         answer.unwrap_or_else(|error| panic!("{name}: {error}"));
+    }
+
+    /// Scans a library and returns the result of the task.
+    pub async fn scan(&self, module: &ModuleProcess, root: &str) -> Value {
+        module.get(&format!("/api/scan?media_root={root}")).await;
+        let task = self.settled().await;
+        assert_eq!(task.state, TaskState::Done, "{}", module.logs());
+        task.result
+    }
+
+    /// What the last scan has recorded about the only library.
+    fn record(&self) -> PathBuf {
+        let files = fs::read_dir(self.data.join("scan")).unwrap();
+        let files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
+        assert_eq!(files.len(), 1);
+        files[0].clone()
+    }
+
+    pub fn edit_record(&self, edit: impl FnOnce(&mut Value)) {
+        let path = self.record();
+        let mut record = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        edit(&mut record);
+        fs::write(path, record.to_string()).unwrap();
+    }
+
+    pub fn remove_record(&self) {
+        fs::remove_file(self.record()).unwrap();
     }
 
     pub async fn watch(&self, movie: &Movie, position: f64) {
@@ -140,7 +171,7 @@ impl Rig {
     }
 
     pub fn column(&self, sql: &str) -> Vec<String> {
-        let grant = ReadGrant::all_tables(["movies", "user_data"]);
+        let grant = ReadGrant::all_tables(["movies", "user_data", "tags", "categories"]);
         let store = open_readonly(&self.data.join("browser.db"), grant).unwrap();
         let mut statement = store.connection().prepare(sql).unwrap();
         let rows = statement.query_map([], |row| row.get(0)).unwrap();
