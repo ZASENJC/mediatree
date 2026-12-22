@@ -1,9 +1,12 @@
+from pydantic import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 import base64
+import errno
 import json
 import os
 import logging
+import tempfile
 from logging.handlers import RotatingFileHandler
 
 log_dir = None
@@ -36,6 +39,41 @@ def setup_file_logging(data_dir: str):
         logger.info("File logging initialized")
     except Exception as e:
         logger.warning(f"File logging setup failed: {e}")
+
+
+def _write_json_atomically(path: str, data: dict) -> None:
+    """Replace ``path`` in one step so a crash or a full disk keeps the old file."""
+    target = os.path.realpath(path)
+    try:
+        mode = os.stat(target).st_mode & 0o777
+    except FileNotFoundError:
+        mode = 0o600
+    fd, tmp_path = tempfile.mkstemp(prefix=".config-", suffix=".tmp", dir=os.path.dirname(target))
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp_path, mode)
+        try:
+            os.replace(tmp_path, target)
+        except OSError as exc:
+            # A config.json that is itself a bind mount cannot be renamed over.
+            if exc.errno != errno.EBUSY:
+                raise
+            with open(target, "w") as f:
+                json.dump(data, f, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.unlink(tmp_path)
+    except BaseException:
+        os.unlink(tmp_path)
+        raise
+    dir_fd = os.open(os.path.dirname(target), os.O_RDONLY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
 
 
 class Settings(BaseSettings):
@@ -76,6 +114,10 @@ class Settings(BaseSettings):
     auth_pass: str = ""
     auth_password_hash: str = ""
 
+    # True when config.json exists but cannot be trusted. An unreadable file must
+    # never look like "no admin account yet", or first-run setup would reopen.
+    _config_unreadable: bool = PrivateAttr(default=False)
+
     def __init__(self, **values):
         super().__init__(**values)
         self._apply_internal_scraper_policy_defaults()
@@ -103,7 +145,13 @@ class Settings(BaseSettings):
         return self.auth_configured
 
     @property
+    def config_unreadable(self) -> bool:
+        return self._config_unreadable
+
+    @property
     def auth_configured(self) -> bool:
+        if self._config_unreadable:
+            return False
         return bool(self.auth_user and (self.auth_pass or self.auth_password_hash))
 
     @property
@@ -156,10 +204,13 @@ class Settings(BaseSettings):
         return None
 
     def load_persisted_config(self):
+        self._config_unreadable = False
         try:
-            if os.path.exists(self.config_path):
+            if os.path.lexists(self.config_path):
                 with open(self.config_path, "r") as f:
                     data = json.load(f)
+                if not isinstance(data, dict):
+                    raise ValueError("config.json must contain a JSON object")
                 for key, val in data.items():
                     if key in _INTERNAL_SCRAPER_POLICY_KEYS or key in _ENV_ONLY_KEYS:
                         continue
@@ -169,9 +220,17 @@ class Settings(BaseSettings):
                         elif key not in ("auth_user", "auth_pass"):
                             setattr(self, key, val)
         except Exception:
-            logger.exception("Failed to load persisted config")
+            self._config_unreadable = True
+            logger.exception(
+                "配置文件 %s 无法读取，已锁定登录与初始化。请从备份恢复该文件；"
+                "确认要重新初始化时，请在宿主机上移走它后重启。",
+                self.config_path,
+            )
 
-    def save_config(self):
+    def save_config(self) -> bool:
+        if self._config_unreadable:
+            logger.error("配置文件无法读取，拒绝覆盖 %s", self.config_path)
+            return False
         try:
             Path(self.data_dir).mkdir(parents=True, exist_ok=True)
             data = {
@@ -186,10 +245,11 @@ class Settings(BaseSettings):
                 "auth_user": self.auth_user,
                 "auth_password_hash": self.auth_password_hash,
             }
-            with open(self.config_path, "w") as f:
-                json.dump(data, f, indent=2)
+            _write_json_atomically(self.config_path, data)
+            return True
         except Exception:
             logger.exception("Failed to save config")
+            return False
 
 
 _SAFE_IMAGE_HOSTS = {

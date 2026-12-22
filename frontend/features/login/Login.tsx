@@ -84,7 +84,7 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
         window.location.href = '/'
       }
     } catch (err) {
-      setError(err instanceof TypeError ? '无法连接服务器' : (setupMode ? '初始化失败' : '账号或密码错误'))
+      setError(err instanceof TypeError ? '无法连接服务器' : (setupMode ? ((err instanceof Error && err.message) || '初始化失败') : '账号或密码错误'))
     }
     setLoading(false)
   }

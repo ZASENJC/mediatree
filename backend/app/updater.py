@@ -1013,6 +1013,10 @@ def _safe_extract_tar(archive: Path, target: Path) -> None:
                 member_path.relative_to(target_root)
             except ValueError as exc:
                 raise ValueError(f"Archive member escapes target directory: {member.name}") from exc
+            # Release archives hold only regular files. A link checked before
+            # extraction can still redirect a later member outside the target.
+            if not (member.isreg() or member.isdir()):
+                raise ValueError(f"Archive member type is not allowed: {member.name}")
         tar.extractall(target)
 
 

@@ -24,7 +24,7 @@ from .database import (
     get_review_queue, approve_review_item, clear_review_queue,
     get_folder_specials, set_folder_specials_visibility,
 )
-from .auth import store_auth_credentials, valid_new_auth_credentials, verify_auth_credentials
+from .auth import CredentialsNotSaved, store_auth_credentials, valid_new_auth_credentials, verify_auth_credentials
 from .scanner import scan_media, scrape_for_library, run_scan_for_root, rescrape_movie, rescrape_movie_manual, rescrape_folder, rescrape_folder_manual, search_for_scrape, apply_folder_scrape_result, fetch_search_backdrops, change_folder_cover, change_folder_backdrop, edit_folder_movies, delete_folder_movies, request_cancel_scan, clear_library_scraped_data, ensure_javdatabase_allowed
 from .javdb import search_javdb
 from .routers.auth import router as auth_router
@@ -419,7 +419,10 @@ async def api_change_password(request: Request, data: dict):
     if not valid:
         raise HTTPException(status_code=400, detail=reason)
 
-    store_auth_credentials(new_user, new_pass)
+    try:
+        store_auth_credentials(new_user, new_pass)
+    except CredentialsNotSaved as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {"ok": True}
 
 

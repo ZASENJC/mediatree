@@ -47,7 +47,7 @@ import SetupWizard from '../../features/setup'
  * (`ADR-009`); it is the version of the shell that ships it, so a manifest
  * advertising the same version for an id means "this exact bundle is installed".
  */
-export const BUILTIN_BUNDLE_VERSION = '1.1.01'
+export const BUILTIN_BUNDLE_VERSION = '1.1.02'
 
 /**
  * Stand-in for the packages the playback lock pins but F6 has not created yet.

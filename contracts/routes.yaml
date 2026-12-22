@@ -585,7 +585,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:428"
+    python_handler: "backend/app/main.py:431"
     frontend_callers: [rescrapeMovie]
     request:
       path:
@@ -605,7 +605,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:436"
+    python_handler: "backend/app/main.py:439"
     frontend_callers: [manualScrapeMovie]
     request:
       path:
@@ -625,7 +625,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:452"
+    python_handler: "backend/app/main.py:455"
     frontend_callers: [rescrapeFolder]
     request:
       path: {}
@@ -645,7 +645,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:468"
+    python_handler: "backend/app/main.py:471"
     frontend_callers: [searchScrape]
     request:
       path: {}
@@ -664,7 +664,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:486"
+    python_handler: "backend/app/main.py:489"
     frontend_callers: [rescrapeFolderManual]
     request:
       path: {}
@@ -683,7 +683,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:507"
+    python_handler: "backend/app/main.py:510"
     frontend_callers: [applyFolderScrape]
     request:
       path: {}
@@ -702,7 +702,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:526"
+    python_handler: "backend/app/main.py:529"
     frontend_callers: [fetchSearchBackdrops]
     request:
       path: {}
@@ -720,7 +720,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:537"
+    python_handler: "backend/app/main.py:540"
     frontend_callers: [changeFolderBackdrop]
     request:
       path: {}
@@ -739,7 +739,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:553"
+    python_handler: "backend/app/main.py:556"
     frontend_callers: [changeFolderCover]
     request:
       path: {}
@@ -758,7 +758,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:569"
+    python_handler: "backend/app/main.py:572"
     frontend_callers: [editFolder]
     request:
       path: {}
@@ -777,7 +777,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:585"
+    python_handler: "backend/app/main.py:588"
     frontend_callers: [deleteFolder]
     request:
       path: {}
@@ -796,7 +796,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:600"
+    python_handler: "backend/app/main.py:603"
     frontend_callers: [setFolderWatched]
     request:
       path: {}
@@ -815,7 +815,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:615"
+    python_handler: "backend/app/main.py:618"
     frontend_callers: [folderSpecials]
     request:
       path: {}
@@ -849,7 +849,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:623"
+    python_handler: "backend/app/main.py:626"
     frontend_callers: [setFolderSpecials]
     request:
       path: {}
@@ -868,7 +868,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:637"
+    python_handler: "backend/app/main.py:640"
     frontend_callers: [getAlternativeCovers]
     request:
       path:
@@ -888,7 +888,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:686"
+    python_handler: "backend/app/main.py:689"
     frontend_callers: [changeCover]
     request:
       path:
@@ -909,7 +909,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:741"
+    python_handler: "backend/app/main.py:744"
     frontend_callers: [editMovie]
     request:
       path:
@@ -929,7 +929,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:766"
+    python_handler: "backend/app/main.py:769"
     frontend_callers: [mediaRoots]
     request:
       path: {}
@@ -947,7 +947,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:790"
+    python_handler: "backend/app/main.py:793"
     frontend_callers: [libraryPasswords]
     request:
       path: {}
@@ -965,7 +965,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:795"
+    python_handler: "backend/app/main.py:798"
     frontend_callers: [setLibraryPassword]
     request:
       path: {}
@@ -984,7 +984,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:804"
+    python_handler: "backend/app/main.py:807"
     frontend_callers: [verifyLibrary]
     request:
       path: {}
@@ -1003,7 +1003,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:814"
+    python_handler: "backend/app/main.py:817"
     frontend_callers: []
     request:
       path: {}
@@ -1032,7 +1032,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:825"
+    python_handler: "backend/app/main.py:828"
     frontend_callers: [categories]
     request:
       path: {}
@@ -1050,7 +1050,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:830"
+    python_handler: "backend/app/main.py:833"
     frontend_callers: [createCategory]
     request:
       path: {}
@@ -1068,7 +1068,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:835"
+    python_handler: "backend/app/main.py:838"
     frontend_callers: [updateCategory]
     request:
       path:
@@ -1087,7 +1087,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:841"
+    python_handler: "backend/app/main.py:844"
     frontend_callers: [deleteCategory]
     request:
       path:
@@ -1106,7 +1106,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:849"
+    python_handler: "backend/app/main.py:852"
     frontend_callers: [addTag]
     request:
       path:
@@ -1126,7 +1126,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:858"
+    python_handler: "backend/app/main.py:861"
     frontend_callers: [removeTag]
     request:
       path:
@@ -1146,7 +1146,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:864"
+    python_handler: "backend/app/main.py:867"
     frontend_callers: [deleteMovie]
     request:
       path:
@@ -1165,7 +1165,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:872"
+    python_handler: "backend/app/main.py:875"
     frontend_callers: []
     request:
       path: {}
@@ -1193,7 +1193,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:878"
+    python_handler: "backend/app/main.py:881"
     frontend_callers: []
     request:
       path:
@@ -1212,7 +1212,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:885"
+    python_handler: "backend/app/main.py:888"
     frontend_callers: []
     request:
       path: {}
@@ -1233,7 +1233,7 @@ routes:
     auth: media
     timeout_ms: 0
     stream: true
-    python_handler: "backend/app/main.py:911"
+    python_handler: "backend/app/main.py:914"
     frontend_callers: []
     request:
       path:
@@ -1264,7 +1264,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:941"
+    python_handler: "backend/app/main.py:944"
     frontend_callers: [folderBackdrops]
     request:
       path: {}
@@ -1293,7 +1293,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:990"
+    python_handler: "backend/app/main.py:993"
     frontend_callers: [tmdbImages]
     request:
       path:
@@ -1318,7 +1318,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1000"
+    python_handler: "backend/app/main.py:1003"
     frontend_callers: [tmdbVideos]
     request:
       path:
@@ -1343,7 +1343,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1010"
+    python_handler: "backend/app/main.py:1013"
     frontend_callers: [personDetail]
     request:
       path:
@@ -1364,7 +1364,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1022"
+    python_handler: "backend/app/main.py:1025"
     frontend_callers: [personCredits]
     request:
       path:
@@ -1384,7 +1384,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1032"
+    python_handler: "backend/app/main.py:1035"
     frontend_callers: [personImages]
     request:
       path:
@@ -1404,7 +1404,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1042"
+    python_handler: "backend/app/main.py:1045"
     frontend_callers: [tmdbReviews]
     request:
       path:
@@ -1434,7 +1434,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1052"
+    python_handler: "backend/app/main.py:1055"
     frontend_callers: [tmdbKeywords]
     request:
       path:
@@ -1459,7 +1459,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1062"
+    python_handler: "backend/app/main.py:1065"
     frontend_callers: [releaseDates]
     request:
       path:
@@ -1479,7 +1479,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1072"
+    python_handler: "backend/app/main.py:1075"
     frontend_callers: [seasonImages]
     request:
       path:
@@ -1500,7 +1500,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/main.py:1082"
+    python_handler: "backend/app/main.py:1085"
     frontend_callers: [episodeImages]
     request:
       path:
@@ -1522,7 +1522,7 @@ routes:
     auth: public
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/routers/auth.py:18"
+    python_handler: "backend/app/routers/auth.py:20"
     frontend_callers: [login]
     request:
       path: {}
@@ -1542,7 +1542,7 @@ routes:
     auth: public
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/routers/auth.py:29"
+    python_handler: "backend/app/routers/auth.py:33"
     frontend_callers: [setupAuth]
     request:
       path: {}
@@ -1562,7 +1562,7 @@ routes:
     auth: public
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/routers/auth.py:42"
+    python_handler: "backend/app/routers/auth.py:51"
     frontend_callers: [authStatus]
     request:
       path: {}
@@ -1580,7 +1580,7 @@ routes:
     auth: app
     timeout_ms: 120000
     stream: false
-    python_handler: "backend/app/routers/auth.py:47"
+    python_handler: "backend/app/routers/auth.py:56"
     frontend_callers: [ensureMediaToken]
     request:
       path: {}
