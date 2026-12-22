@@ -1668,14 +1668,14 @@ diff_rules:
     registry_status: approved
     harness: not_applicable
     enforcement: waive
-    scope: {kind: pure-function, crate: metadata, function: season_merge}
+    scope: {kind: process, components: [tmdb, bangumi, javdatabase, metadata], surface: scrape}
     compare:
       mode: conditional
       when: {upstream_error: true}
-      then: {mode: right-authoritative, require: {result: "不合并，下次重试"}}
+      then: {mode: right-authoritative, require: {result: "报告错误；不合并季，不改用别的结果，下次重试"}}
       else: {mode: identical}
     verify: "具名测试覆盖限流与恢复。"
-    reason: "出错不代表没有这一季，合并会写错集号。"
+    reason: "出错不代表没有结果，继续处理会写错集号或认错影片。"
 
   - id: R-109
     diff: DIFF-109
@@ -1760,6 +1760,20 @@ diff_rules:
       else: {mode: identical}
     verify: "metadata 测试覆盖加新集、改名后重新刮削和无变化时不发请求。"
     reason: "Python 跳过整个文件夹，新加的集一直没有资料。"
+
+  - id: R-115
+    diff: DIFF-115
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: javdatabase, function: explicit_jav_code_flag}
+    compare:
+      mode: conditional
+      when: {local_metadata_is_not_an_object: true}
+      then: {mode: right-authoritative, require: {result: "当作没有指定番号，继续刮削"}}
+      else: {mode: identical}
+    verify: "javdatabase 具名测试。"
+    reason: "Python 抛异常，整个文件夹刮削失败。"
 
   - id: R-095
     diff: DIFF-095
