@@ -1,9 +1,29 @@
 # mt-localmeta
 
-由任务卡 **E3** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
-`Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
+从磁盘上读取媒体旁边的信息：封面、NFO、单集剧照、外挂音轨、文件夹名里的年份、特典目录。
+行为以 `services/folders.py`、`covers.py`、`subtitles.py` 为准，规格见 [scan.md](../../../docs/rust-refactor/specs/scan.md)。
 
-directory skip rules, cover/NFO lookup, year, special levels, external subtitles/audio.
+## 目录只读一次
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
+所有查找都通过 `DirCache`，每个目录在一次扫描或一次请求里只 `readdir` 一次。用完即丢，不要长期持有，
+否则看不到新文件。外挂音轨按文件夹收集一次，再逐个视频取：
+
+```rust
+let mut dirs = DirCache::new(&DiskFs);
+let audio = FolderAudio::collect(&mut dirs, folder);
+for name in videos {
+    let tracks = audio.tracks_for(name);
+    let still = find_local_episode_still(&mut dirs, &join(folder, name));
+}
+```
+
+单个视频用 `find_external_audio_tracks`。测试或其他存储可以自己实现 `MediaFs`。
+
+## 约束
+
+- 封面、NFO 和剧照的候选顺序是固定的；Python 用集合遍历，每次重启结果可能不同。
+- 文件夹里有多个视频时，只认 `movie.nfo` 和 `tvshow.nfo`。其他 NFO 属于某一个视频，不能套给整个文件夹。
+- NFO 上限 4 MiB，禁用 DTD，因此没有实体展开和外部实体。解析失败返回 `None`，不影响扫描。
+- 文件名不是 UTF-8 的条目会跳过并记录警告，数据库里无法保存这种路径。
+- 失效的符号链接不算封面、剧照或音轨。
+- 路径用绝对路径，`/` 分隔，末尾不带 `/`。

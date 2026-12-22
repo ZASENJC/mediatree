@@ -8,6 +8,18 @@ publish.workspace = true
 description = "Library scanning, cleanup guards and scan status"
 
 [dependencies]
+chrono.workspace = true
+mt-localmeta.workspace = true
+mt-naming.workspace = true
+mt-store.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "time"] }
 
 [lints]
 workspace = true
