@@ -9,8 +9,8 @@
 //!
 //! 1. `ALTER TABLE movies ADD COLUMN …` (36 statements), each tolerated when it
 //!    fails with one of the messages in [`is_expected_migration_error`];
-//! 2. `ALTER TABLE tags ADD COLUMN created_at TEXT` + the `UPDATE` backfill,
-//!    both inside a single `try` in Python — see [`TAGS_COLUMNS_MIGRATION`];
+//! 2. `ALTER TABLE tags ADD COLUMN created_at TEXT`, then the `UPDATE` backfill
+//!    — see [`TAGS_COLUMNS_MIGRATION`];
 //! 3. the `CREATE TABLE/INDEX IF NOT EXISTS` script.
 //!
 //! Nothing here reads `movies` rows. The one-time `media_root = ''` cleanup that
@@ -158,9 +158,8 @@ fn is_python_operational_error(code: ErrorCode) -> bool {
 /// helper that does exactly that.
 ///
 /// The function is idempotent: running it on a database that is already at the
-/// current schema executes 36 failing `ALTER`s, one failing `ALTER` whose
-/// `UPDATE` backfill is skipped, and then 21 no-op `CREATE … IF NOT EXISTS`
-/// statements.
+/// current schema executes 37 failing `ALTER`s, a backfill that finds no rows, and
+/// then 21 no-op `CREATE … IF NOT EXISTS` statements.
 ///
 /// # Errors
 ///
@@ -185,15 +184,11 @@ pub fn migrate(conn: &Connection) -> Result<MigrationReport, MigrationError> {
         }
     }
 
-    // Step 2: migrations.py:68-75. Both statements live in one `try`, so a
-    // failing ALTER skips the backfill (see TAGS_COLUMNS_MIGRATION).
+    // Step 2: migrations.py:68-75. The backfill runs even when the column exists (DIFF-050).
     for statement in TAGS_COLUMNS_MIGRATION {
         match conn.execute_batch(statement) {
             Ok(()) => report.applied += 1,
-            Err(error) if is_expected_migration_error(&error) => {
-                report.tolerated += 1;
-                break;
-            }
+            Err(error) if is_expected_migration_error(&error) => report.tolerated += 1,
             Err(source) => {
                 return Err(MigrationError {
                     statement: (*statement).to_owned(),
@@ -313,12 +308,10 @@ pub const MOVIES_COLUMN_ALTERS: &[&str] = &[
     "ALTER TABLE scraper_plugins ADD COLUMN deleted INTEGER DEFAULT 0",
 ];
 
-/// `migrations.py:69-70` — the pair guarded by a single `try` block.
+/// `migrations.py:69-70`, each statement on its own (DIFF-050).
 ///
-/// Python semantics (read them carefully, the port depends on it): when the
-/// `ALTER` fails, the `UPDATE` backfill is **not** attempted, because both
-/// statements share one `try`. A database that already has the column
-/// therefore keeps its NULL `created_at` values forever.
+/// Python runs the pair in one `try`, so a database that already has the column
+/// never gets the backfill and keeps its NULL `created_at` values.
 pub const TAGS_COLUMNS_MIGRATION: &[&str] = &[
     "ALTER TABLE tags ADD COLUMN created_at TEXT",
     "UPDATE tags SET created_at = datetime('now') WHERE created_at IS NULL",
@@ -525,7 +518,7 @@ mod tests {
         // Python runs the ALTERs before the CREATE script, so on an empty
         // database every one of them fails with "no such table: movies"/"tags"
         // and is swallowed: 36 + 1.
-        assert_eq!(report.tolerated, 37);
+        assert_eq!(report.tolerated, 38);
         assert_eq!(report.applied, 0);
 
         let dump = schema_dump(&conn);
@@ -569,10 +562,10 @@ mod tests {
         assert_eq!(dump2, dump3);
         assert_eq!(second.tolerated, 37, "36 movie alters + tags alter");
         assert_eq!(third.tolerated, 37);
-        // The tags `ALTER` fails with "duplicate column name", which skips the
-        // `UPDATE … WHERE created_at IS NULL` backfill — same single `try` in
-        // Python, so a re-run applies nothing.
-        assert_eq!(second.applied, 0);
+        assert_eq!(
+            second.applied, 1,
+            "only the tags backfill, which finds no rows"
+        );
         assert_eq!(first.schema_script, second.schema_script);
     }
 

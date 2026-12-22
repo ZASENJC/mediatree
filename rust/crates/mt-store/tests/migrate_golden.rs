@@ -58,8 +58,8 @@ fn empty_database_matches_python_golden() {
     }
     let (conn, report) = open_and_migrate(&target).expect("migration");
     assert_eq!(
-        report.tolerated, 37,
-        "36 movies ALTERs + the tags ALTER all fail on an empty database"
+        report.tolerated, 38,
+        "36 movies ALTERs and both tags statements all fail on an empty database"
     );
 
     let golden = read_text("golden/empty.schema.txt");
@@ -91,7 +91,10 @@ fn three_runs_keep_the_schema_stable() {
     assert_eq!(second, third, "run 3 changed the schema");
     assert_eq!(second_report.tolerated, 37);
     assert_eq!(third_report.tolerated, 37);
-    assert_eq!(second_report.applied, 0, "nothing left to apply");
+    assert_eq!(
+        second_report.applied, 1,
+        "only the tags backfill, which finds no rows"
+    );
 }
 
 #[test]
@@ -134,12 +137,8 @@ fn legacy_databases_match_python_golden() {
 }
 
 #[test]
-fn legacy_migration_keeps_rows_and_backfills_nothing() {
-    // Python's `try` block around the tags migration skips the UPDATE backfill
-    // whenever the ALTER fails, so `tags.created_at` stays NULL on every
-    // database that already has the column. The Rust port must reproduce that
-    // (see TAGS_COLUMNS_MIGRATION) — a "helpful" backfill would be a silent
-    // difference from the frozen baseline.
+fn legacy_migration_keeps_rows_and_backfills_tag_dates() {
+    // DIFF-050: Python leaves these NULL because the column already exists.
     let target = scratch_copy("legacy/legacy_2_4_0.db", "rows.db");
     let (conn, _) = open_and_migrate(&target).expect("migration");
 
@@ -155,7 +154,17 @@ fn legacy_migration_keeps_rows_and_backfills_nothing() {
             |row| row.get(0),
         )
         .expect("count tags");
-    assert_eq!(nulls, 2, "the backfill is skipped because the ALTER failed");
+    assert_eq!(nulls, 0, "every tag has a date after the migration");
+
+    let dates = "SELECT group_concat(created_at) FROM tags";
+    let read = |conn: &rusqlite::Connection| -> String {
+        conn.query_row(dates, [], |row| row.get(0)).expect("dates")
+    };
+    conn.execute_batch("UPDATE tags SET created_at='2020-01-02 03:04:05'")
+        .expect("older dates");
+    let before = read(&conn);
+    migrate(&conn).expect("second run");
+    assert_eq!(read(&conn), before, "existing dates are kept");
 }
 
 #[test]

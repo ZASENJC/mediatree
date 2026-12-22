@@ -64,7 +64,7 @@ pub async fn setup_save(State(module): Module, body: JsonObject) -> Answer {
             Failure::text(503, "媒体库已保存，但 TMDB 令牌没有保存，请重新提交")
         })?;
     }
-    let media_root = module.media_root();
+    let media_root = sdk::libraries::media_root(&module.platform);
     let data = json!({ "media_root": media_root, "libraries": saved["libraries"] });
     module
         .announce(EventType::SetupCompleted, &media_root, data)
@@ -108,8 +108,7 @@ pub async fn library_settings(State(module): Module, body: JsonObject) -> Answer
         return Err(Failure::text(400, "media_root required"));
     }
     let libraries = module.libraries().await;
-    let raw = requested.clone();
-    let canonical = web::blocking(move || libraries.canonical(&raw)).await;
+    let canonical = libraries.canonical(&requested).await;
     let media_root = canonical.unwrap_or(requested);
 
     let mut args = Map::from_iter([("media_root".to_owned(), json!(media_root))]);

@@ -1,13 +1,13 @@
 //! `/api/folders`。Python 把不同库的同名目录合并成一个节点，这里按库分开（DIFF-021）。
 
+use std::path::Path;
+
 use mt_store::queries::{
     get_folder_tree_from_db, get_media_roots, FolderNode, FolderTreeOptions, QueryError,
     RandomCoverMode,
 };
 use mt_store::readonly::ReadOnlyStore;
 use mt_store::sql::python_round_to_i64;
-
-use crate::libraries::display_name;
 
 /// 目录树。指定了库，或只有一个库有内容时，与 Python 一样平铺；否则每个库一个外层节点。
 ///
@@ -91,5 +91,24 @@ fn library_node(root: &str, children: Vec<FolderNode>) -> FolderNode {
         show_specials: false,
         display_title: label,
         children,
+    }
+}
+
+/// `Path(root).name`，没有名字时用原文。
+pub fn display_name(root: &str) -> String {
+    Path::new(root).file_name().map_or_else(
+        || root.to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::display_name;
+
+    #[test]
+    fn names_follow_python_path_name() {
+        assert_eq!(display_name("/media/library/"), "library");
+        assert_eq!(display_name("/"), "/");
     }
 }

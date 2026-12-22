@@ -211,6 +211,7 @@ pub async fn internal_call(
     socket: &std::path::Path,
     method: &str,
     path: &str,
+    module: Option<&str>,
     token: &str,
     body: Option<&str>,
     timeout: Duration,
@@ -222,6 +223,9 @@ pub async fn internal_call(
         let body = body.unwrap_or("");
         let mut head = format!("{method} {path} HTTP/1.1\r\n");
         head.push_str("Host: mediatree\r\n");
+        if let Some(module) = module {
+            head.push_str(&format!("X-MT-Module: {module}\r\n"));
+        }
         head.push_str(&format!("X-MT-Internal-Token: {token}\r\n"));
         head.push_str("X-MT-Auth: app\r\n");
         if !body.is_empty() {
@@ -332,6 +336,7 @@ pub async fn probe_ready(
         socket,
         "GET",
         "/internal/ready",
+        None,
         token,
         None,
         INTERNAL_CALL_TIMEOUT,
@@ -352,6 +357,7 @@ pub async fn post_drain(
         socket,
         "POST",
         "/internal/drain",
+        None,
         token,
         Some("{}"),
         INTERNAL_CALL_TIMEOUT,
@@ -372,6 +378,7 @@ pub async fn read_state(
         socket,
         "GET",
         "/internal/state",
+        None,
         token,
         None,
         INTERNAL_CALL_TIMEOUT,
