@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "id": "gateway",
+  "kind": "core-service",
+  "version": "0.0.0",
+  "platform": [
+    "linux-amd64",
+    "linux-arm64",
+    "darwin-amd64",
+    "darwin-arm64"
+  ],
+  "entry": "bin/mt-gateway",
+  "protocol": {
+    "ipc": "http1-uds@1",
+    "contracts": ">=1.0.0, <2.0.0",
+    "sdk": "1"
+  },
+  "provides": [],
+  "requires": [
+    {
+      "cap": "config.read@1"
+    }
+  ],
+  "routes": [
+    {
+      "id": "gateway.health",
+      "method": "GET",
+      "path": "/api/health",
+      "auth": "public",
+      "timeout_ms": 120000,
+      "stream": false
+    },
+    {
+      "id": "gateway.change_password",
+      "method": "POST",
+      "path": "/api/auth/change-password",
+      "auth": "app",
+      "timeout_ms": 120000,
+      "stream": false
+    },
+    {
+      "id": "gateway.auth_login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "auth": "public",
+      "timeout_ms": 120000,
+      "stream": false
+    },
+    {
+      "id": "gateway.auth_setup",
+      "method": "POST",
+      "path": "/api/auth/setup",
+      "auth": "public",
+      "timeout_ms": 120000,
+      "stream": false
+    },
+    {
+      "id": "gateway.auth_status",
+      "method": "GET",
+      "path": "/api/auth/status",
+      "auth": "public",
+      "timeout_ms": 120000,
+      "stream": false
+    },
+    {
+      "id": "gateway.media_token",
+      "method": "POST",
+      "path": "/api/media-token",
+      "auth": "app",
+      "timeout_ms": 120000,
+      "stream": false
+    },
+    {
+      "id": "gateway.download_token",
+      "method": "POST",
+      "path": "/api/download-token",
+      "auth": "app",
+      "timeout_ms": 5000,
+      "stream": false
+    }
+  ],
+  "events": {
+    "publish": [],
+    "subscribe": [
+      "config.changed"
+    ]
+  },
+  "storage": {
+    "read": {},
+    "commands": []
+  },
+  "permissions": {
+    "fs": [
+      {
+        "path": "$DATA_DIR",
+        "mode": "rw"
+      }
+    ],
+    "net": [],
+    "exec": []
+  },
+  "config_keys": [
+    "auth_user",
+    "auth_password_hash"
+  ],
+  "state_version": 1,
+  "resources": {
+    "rss_soft_mb": 64
+  },
+  "health": {
+    "ready_timeout_ms": 10000
+  },
+  "drain": {
+    "mode": "requests",
+    "timeout_ms": 30000
+  },
+  "hot_swap": "restart-only",
+  "files": []
+}

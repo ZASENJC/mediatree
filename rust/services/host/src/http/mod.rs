@@ -16,6 +16,7 @@ use crate::capabilities::Registry;
 use crate::config::ConfigFile;
 use crate::events::EventLog;
 use crate::identity::{parse_identity, HOST_GENERATION};
+use crate::plugins::Plugins;
 use crate::runtime_db::RuntimeDb;
 use crate::supervisor::Supervisor;
 use crate::tasks::Tasks;
@@ -23,6 +24,7 @@ use crate::version::VersionState;
 
 mod events;
 mod internal;
+mod plugins;
 mod public;
 mod settings;
 mod tasks;
@@ -51,6 +53,8 @@ pub struct AppState {
     pub events: EventLog,
     /// The running modules.
     pub supervisor: Supervisor,
+    /// The scraper plugins.
+    pub plugins: Plugins,
     /// Whether this installation had an administrator or a library when the host started.
     pub had_admin: bool,
 }
@@ -87,6 +91,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/internal/capabilities/resolve", get(internal::resolve))
         .route("/internal/modules", get(internal::modules))
         .route("/internal/routes", get(internal::routes))
+        .route("/internal/plugins", get(plugins::list))
+        .route("/internal/plugins/{name}/enable", post(plugins::enable))
+        .route("/internal/plugins/{name}/disable", post(plugins::disable))
+        .route("/internal/plugins/{name}/refresh", post(plugins::refresh))
         .route("/internal/events/publish", post(events::publish))
         .route("/internal/events/subscribe", get(events::subscribe))
         .route("/internal/events/commit", post(events::commit))

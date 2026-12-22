@@ -92,13 +92,8 @@ fn exits_with(id: &str, policy: Policy, code: i32) -> ModuleSpec {
 }
 
 fn paths(dir: &tempfile::TempDir) -> HostPaths {
-    let mut paths = HostPaths::for_data_dir(dir.path());
-    // A per-test run root keeps the socket paths distinct without touching
-    // `/run/mediatree`, which the test user may not own.
-    paths.run_root = dir.path().join("run");
-    paths.host_socket = paths.run_root.join("host/internal.sock");
-    paths.storaged_socket = paths.run_root.join("storaged/1.sock");
-    paths
+    // A run root of its own: the test user may not own `/run/mediatree`.
+    HostPaths::for_data_dir(dir.path()).with_run_root(dir.path().join("run"))
 }
 
 /// Waits until `condition` holds, or panics after `limit`.

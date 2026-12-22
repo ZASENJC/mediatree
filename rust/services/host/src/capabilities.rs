@@ -382,6 +382,13 @@ impl Registry {
         Ok(())
     }
 
+    /// Forgets a module and what it provides.
+    pub fn unregister(&mut self, module: &str) {
+        self.registrations.remove(module);
+        self.providers.retain(|_, provider| provider != module);
+        self.generations.remove(module);
+    }
+
     /// Convenience: register straight from a manifest.
     ///
     /// # Errors

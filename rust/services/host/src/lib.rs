@@ -60,6 +60,7 @@
 #![deny(missing_debug_implementations)]
 #![deny(rust_2018_idioms)]
 
+pub mod application;
 pub mod bootstrap;
 pub mod capabilities;
 pub mod config;
@@ -72,8 +73,13 @@ pub mod lifecycle;
 pub mod logs;
 pub mod migration;
 pub mod modules;
+pub mod plugins;
+#[cfg(target_os = "linux")]
+mod reaper;
 pub mod reset_admin;
+pub mod run_dir;
 pub mod runtime_db;
+pub mod service;
 pub mod supervisor;
 pub mod tasks;
 pub mod version;

@@ -42,6 +42,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -80,6 +81,8 @@ pub struct ModuleSpec {
     /// environment, and a binary that needed a flag would be a second startup
     /// contract. A test uses it to run `sh -c …` as a stand-in module.
     pub args: Vec<String>,
+    /// Variables this module needs on top of the common ones.
+    pub env: Vec<(String, String)>,
     /// Whether the breaker may disable it (04 §1: core services never are).
     pub policy: Policy,
 }
@@ -92,8 +95,16 @@ impl ModuleSpec {
             manifest,
             program: program.into(),
             args: Vec::new(),
+            env: Vec::new(),
             policy,
         }
+    }
+
+    /// Sets a variable for the process.
+    #[must_use]
+    pub fn with_env(mut self, name: &str, value: impl Into<String>) -> Self {
+        self.env.push((name.to_string(), value.into()));
+        self
     }
 
     /// Adds arguments, for a test that runs `sh -c …` as a stand-in module.
@@ -117,12 +128,6 @@ impl ModuleSpec {
     /// two receive the root key.
     fn holds_root_key(&self) -> bool {
         self.policy == Policy::CoreService && matches!(self.id(), "storaged" | "gateway")
-    }
-
-    /// The module's socket for `generation` (03 §3.1).
-    #[must_use]
-    pub fn socket(&self, run_root: &Path, generation: u64) -> PathBuf {
-        socket_path(run_root, self.id(), generation)
     }
 }
 
@@ -399,7 +404,7 @@ impl SpawnPlan {
         let mut env = vec![
             ("MT_MODULE_ID", id.to_string()),
             ("MT_GEN", generation.to_string()),
-            ("MT_SOCKET", text(&spec.socket(&paths.run_root, generation))),
+            ("MT_SOCKET", text(&paths.socket_of(id, generation))),
             ("MT_HOST_SOCKET", text(&paths.host_socket)),
             ("MT_STORAGED_SOCKET", text(&paths.storaged_socket)),
             ("MT_INTERNAL_TOKEN", root.token(id, generation)),
@@ -418,6 +423,7 @@ impl SpawnPlan {
             env: env
                 .into_iter()
                 .map(|(key, value)| (key.to_string(), value))
+                .chain(spec.env.iter().cloned())
                 .collect(),
             env_remove: withheld_variables(id, std::env::vars_os().map(|(key, _)| key)),
             cwd: spec.program.parent().map(Path::to_path_buf),
@@ -488,14 +494,34 @@ pub struct HostPaths {
 }
 
 impl HostPaths {
+    /// Uses `run_root` for every socket.
+    #[must_use]
+    pub fn with_run_root(mut self, run_root: impl Into<PathBuf>) -> Self {
+        self.run_root = run_root.into();
+        self.host_socket = self.run_root.join("host/internal.sock");
+        self.storaged_socket = self.run_root.join("storaged/internal.sock");
+        self
+    }
+
+    /// Where `module`'s `generation` listens. `storaged` keeps one address, because every
+    /// other process learns it once, at start.
+    #[must_use]
+    pub fn socket_of(&self, module: &str, generation: u64) -> PathBuf {
+        if module == "storaged" {
+            self.storaged_socket.clone()
+        } else {
+            socket_path(&self.run_root, module, generation)
+        }
+    }
+
     /// The production layout under `data_dir`, with the container's defaults.
     #[must_use]
     pub fn for_data_dir(data_dir: impl Into<PathBuf>) -> Self {
         let data_dir = data_dir.into();
         Self {
-            run_root: PathBuf::from("/run/mediatree"),
-            host_socket: PathBuf::from("/run/mediatree/host/internal.sock"),
-            storaged_socket: PathBuf::from("/run/mediatree/storaged/1.sock"),
+            run_root: PathBuf::new(),
+            host_socket: PathBuf::new(),
+            storaged_socket: PathBuf::new(),
             db_path: data_dir.join("browser.db"),
             runtime_db_path: data_dir.join("runtime.db"),
             media_root: std::env::var("MT_MEDIA_ROOT")
@@ -503,6 +529,7 @@ impl HostPaths {
                 .unwrap_or_else(|_| PathBuf::from("/media")),
             data_dir,
         }
+        .with_run_root(crate::run_dir::DEFAULT)
     }
 }
 
@@ -524,11 +551,11 @@ struct Slot {
 }
 
 impl Slot {
-    fn new(spec: ModuleSpec) -> Self {
+    fn new(spec: ModuleSpec, generation: u64) -> Self {
         Self {
             spec,
             state: ModuleState::Stopped,
-            generation: 0,
+            generation,
             streak: ReadinessStreak::new(),
             failures: FailureWindow::new(),
             last_error: None,
@@ -653,6 +680,8 @@ struct Inner {
     /// Where transitions are persisted and logged. All three are optional so a unit
     /// test can exercise the state machine without a database or a file.
     recordings: Mutex<Recorder>,
+    /// Set once the host is stopping: nothing may start any more.
+    closing: AtomicBool,
     /// The clock, injected so the backoff window is testable without sleeping 60 s.
     clock: Box<dyn Clock + Send + Sync>,
 }
@@ -805,6 +834,7 @@ impl Supervisor {
                 changes,
                 revision: watch::Sender::new(1),
                 recordings: Mutex::new(Recorder::none()),
+                closing: AtomicBool::new(false),
                 clock: Box::new(SystemClock),
             }),
         }
@@ -890,10 +920,16 @@ impl Supervisor {
         slots.get(module).map(|slot| slot.spec.manifest.clone())
     }
 
+    /// What `module` was declared with.
+    pub async fn spec(&self, module: &str) -> Option<ModuleSpec> {
+        let slots = self.inner.slots.lock().await;
+        slots.get(module).map(|slot| slot.spec.clone())
+    }
+
     /// Where `module`'s `generation` listens.
     #[must_use]
     pub fn socket_of(&self, module: &str, generation: u64) -> PathBuf {
-        socket_path(&self.inner.paths.run_root, module, generation)
+        self.inner.paths.socket_of(module, generation)
     }
 
     /// The module's own start-up budget: `03 §2`'s `health.ready_timeout_ms`.
@@ -927,12 +963,46 @@ impl Supervisor {
             .and_then(ModuleProcess::try_wait)
     }
 
-    /// Registers a module without starting it. Idempotent.
+    /// Makes a module known without starting it. For a known one, `spec` applies from the
+    /// next start on.
     pub async fn declare(&self, spec: ModuleSpec) {
         let mut slots = self.inner.slots.lock().await;
-        slots
-            .entry(spec.manifest.id.clone())
-            .or_insert_with(|| Slot::new(spec));
+        if let Some(slot) = slots.get_mut(spec.id()) {
+            slot.spec = spec;
+            return;
+        }
+        // Generations go on counting across restarts of the host, so that records and
+        // tokens of an earlier process never match a later one.
+        let recordings = self.inner.recordings.lock().await;
+        let last = recordings
+            .runtime()
+            .and_then(|runtime| lock(runtime).highest_generation(spec.id()).ok()?)
+            .unwrap_or(0);
+        slots.insert(spec.id().to_string(), Slot::new(spec, last));
+    }
+
+    /// Stops a module and forgets it.
+    pub async fn remove(&self, module: &str) {
+        self.stop(module).await;
+        self.inner.slots.lock().await.remove(module);
+        self.inner.revision.send_modify(|revision| *revision += 1);
+    }
+
+    /// Waits until none of `modules` is starting any more, but no longer than `limit`.
+    pub async fn settle(&self, modules: &[String], limit: Duration) {
+        let mut revisions = self.watch_revision();
+        let settled = async {
+            loop {
+                revisions.mark_unchanged();
+                let starting = self.statuses().await.into_iter().any(|status| {
+                    status.state == ModuleState::Starting && modules.contains(&status.id)
+                });
+                if !starting || revisions.changed().await.is_err() {
+                    return;
+                }
+            }
+        };
+        let _ = tokio::time::timeout(limit, settled).await;
     }
 
     /// Every declared module's status, ordered by id (`GET /api/modules`, 03 §7).
@@ -1014,6 +1084,11 @@ impl Supervisor {
         // must never see a generation that has no pid and no record yet. `spawn` is a
         // synchronous fork/exec, so holding the lock across it costs milliseconds.
         let mut slots = self.inner.slots.lock().await;
+        if self.inner.closing.load(Ordering::SeqCst) {
+            return Err(SupervisorError::State {
+                detail: "the host is stopping".to_string(),
+            });
+        }
         let slot = slots
             .get_mut(&module)
             .ok_or_else(|| SupervisorError::State {
@@ -1026,6 +1101,9 @@ impl Supervisor {
         if matches!(event, LifecycleEvent::Enable) && slot.state == ModuleState::Disabled {
             slot.failures.reset();
             slot.consecutive_failures = 0;
+        }
+        if matches!(event, LifecycleEvent::Enable) && slot.state.is_running() {
+            return Ok(slot.generation);
         }
         // A backoff timer only ever starts a `crashloop` module; in any other state it
         // is stale.
@@ -1074,7 +1152,13 @@ impl Supervisor {
         let generation = slot.generation;
         let plan =
             SpawnPlan::for_module(&slot.spec, generation, &self.inner.paths, &self.inner.root);
-        match spawn_process(&plan) {
+        let run_root = &self.inner.paths.run_root;
+        let prepared = std::fs::create_dir_all(run_root)
+            .map_err(|error| error.to_string())
+            .and_then(|()| crate::run_dir::private(&run_root.join(slot.spec.id())));
+        let spawned =
+            prepared.and_then(|()| spawn_process(&plan).map_err(|error| error.to_string()));
+        match spawned {
             Ok(process) => {
                 slot.process = Some(process);
                 slot.state = ModuleState::Starting;
@@ -1083,8 +1167,7 @@ impl Supervisor {
                 self.record_started(slot, generation).await;
                 Ok(generation)
             }
-            Err(error) => {
-                let detail = error.to_string();
+            Err(detail) => {
                 slot.last_error = Some(detail.clone());
                 slot.failures.record(self.inner.clock.now());
                 slot.consecutive_failures = slot.consecutive_failures.saturating_add(1);
@@ -1357,43 +1440,21 @@ impl Supervisor {
         });
     }
 
-    /// Stops every module, forwarding `SIGTERM` (ADR-005: "PID 1 转发 SIGTERM").
-    ///
-    /// Sequential rather than concurrent on purpose: the gateway must go down before
-    /// storaged, so an in-flight write is not rejected by a dead writer. Declaration
-    /// order is `BTreeMap` order, which is stable and is the order
-    /// [`Supervisor::declare`] was called in only for the ids it sorts... so the
-    /// shutdown order is spelled out by the caller's ids instead.
+    /// Stops every module for good: the gateway first, so that nothing new arrives, and
+    /// `storaged` last, so that the others can still save.
     pub async fn shutdown(&self) {
-        let order = [
-            "gateway",
-            "watcher",
-            "scan",
-            "metadata",
-            "artwork",
-            "playback",
-            "subtitles",
-            "media-probe",
-            "backup",
-            "updater",
-            "plugin-runner",
-            "storaged",
-        ];
-        for module in order {
-            self.stop(module).await;
-        }
-        // Anything not in the list (a test module, a future one) still gets stopped.
-        let remaining: Vec<String> = {
+        self.inner.closing.store(true, Ordering::SeqCst);
+        self.stop("gateway").await;
+        let others: Vec<String> = {
             let slots = self.inner.slots.lock().await;
             slots
-                .values()
-                .filter(|slot| slot.state.is_running())
-                .map(|slot| slot.spec.manifest.id.clone())
+                .keys()
+                .filter(|id| *id != "storaged")
+                .cloned()
                 .collect()
         };
-        for module in remaining {
-            self.stop(&module).await;
-        }
+        futures_util::future::join_all(others.iter().map(|id| self.stop(id))).await;
+        self.stop("storaged").await;
     }
 
     /// Moves one module through `draining → stopped`, terminating its process group.
@@ -1645,7 +1706,10 @@ mod tests {
         assert_eq!(env["MT_GEN"], "4");
         assert_eq!(env["MT_SOCKET"], "/run/mediatree/catalog/4.sock");
         assert_eq!(env["MT_HOST_SOCKET"], "/run/mediatree/host/internal.sock");
-        assert_eq!(env["MT_STORAGED_SOCKET"], "/run/mediatree/storaged/1.sock");
+        assert_eq!(
+            env["MT_STORAGED_SOCKET"],
+            "/run/mediatree/storaged/internal.sock"
+        );
         assert_eq!(env["MT_INTERNAL_TOKEN"], root.token("catalog", 4));
         assert!(!env.contains_key("MT_INTERNAL_ROOT"));
         assert_eq!(env["MT_DATA_DIR"], "/srv/data");

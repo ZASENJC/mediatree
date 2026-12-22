@@ -440,25 +440,18 @@ fn parse(bytes: &[u8]) -> Result<Map<String, Value>, String> {
 
 /// Replaces `path` atomically, keeping its mode; a new file is private to its owner.
 fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::PermissionsExt;
+    use std::io::{Error, ErrorKind, Write};
 
-    let invalid = |detail: String| std::io::Error::new(std::io::ErrorKind::InvalidInput, detail);
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
-        return Err(invalid("路径没有上级目录".to_string()));
+        return Err(Error::new(ErrorKind::InvalidInput, "路径没有上级目录"));
     };
     std::fs::create_dir_all(parent)?;
     let target = mt_fs::Root::new(parent)
         .and_then(|root| root.resolve_for_create(&name.to_string_lossy()))
-        .map_err(|error| invalid(error.to_string()))?;
-    let mode = std::fs::metadata(path).map_or(0o600, |old| old.permissions().mode() & 0o777);
-    let replaced = mt_fs::write_atomic_with(&target, |file| {
-        file.set_permissions(std::fs::Permissions::from_mode(mode))?;
-        file.write_all(bytes)
-    });
-    match replaced {
+        .map_err(|error| Error::new(ErrorKind::InvalidInput, error.to_string()))?;
+    match mt_fs::write_atomic(&target, bytes) {
         // A `config.json` that is itself a bind mount cannot be renamed over.
-        Err(error) if error.kind() == std::io::ErrorKind::ResourceBusy => {
+        Err(error) if error.kind() == ErrorKind::ResourceBusy => {
             let mut file = std::fs::OpenOptions::new()
                 .write(true)
                 .truncate(true)

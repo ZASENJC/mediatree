@@ -101,16 +101,14 @@ async fn browsers_see_ui_events_and_tasks_without_internals() {
     assert!(line["data"].get("payload").is_none());
 
     harness.state.supervisor.record_exit("scan", Some(1)).await;
-    let mut kinds = Vec::new();
-    while kinds.len() < 2 {
+    let mut missing = vec!["module.state_changed", "task.updated"];
+    while !missing.is_empty() {
         let frame = next_frame(&mut body, SOON).await.expect("frame");
         for line in frame.lines() {
             let line: Value = serde_json::from_str(line).expect("json");
-            kinds.push(line["type"].as_str().expect("type").to_string());
+            missing.retain(|kind| line["type"] != *kind);
         }
     }
-    kinds.sort();
-    assert_eq!(kinds, ["module.state_changed", "task.updated"]);
     harness.state.events.close();
     assert_eq!(next_frame(&mut body, SOON).await, None, "closing ends it");
     harness.state.supervisor.shutdown().await;

@@ -400,6 +400,20 @@ impl LogFile {
     }
 }
 
+/// Writes a message of the host itself, to the file and to the container's log.
+pub fn note(log: &std::sync::Mutex<LogFile>, level: LogLevel, message: &str) {
+    eprintln!("host: {message}");
+    let now = crate::ids::now_ms();
+    let millis = u32::try_from(now.rem_euclid(1000)).unwrap_or_default();
+    let line = format_line(
+        &format_asctime(now.div_euclid(1000), millis),
+        level,
+        "host",
+        message,
+    );
+    let _ = crate::http::lock(log).write_line(&line);
+}
+
 /// A structured record the supervisor forwards from a child process.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChildLine {

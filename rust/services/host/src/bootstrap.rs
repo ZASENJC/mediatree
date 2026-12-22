@@ -3,12 +3,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::application::Application;
 use crate::capabilities::Registry;
 use crate::config::{browser_db_has_library, AuthState, ConfigError, ConfigFile, Environment};
 use crate::events::EventLog;
 use crate::http::AppState;
 use crate::identity::RootKey;
 use crate::logs::LogFile;
+use crate::plugins::Plugins;
 use crate::runtime_db::{RuntimeDb, ADMIN_CONFIGURED};
 use crate::supervisor::{HostPaths, Supervisor};
 use crate::tasks::Tasks;
@@ -21,8 +23,10 @@ pub struct BootstrapConfig {
     pub data_dir: PathBuf,
     /// Settings given as environment variables.
     pub environment: Environment,
-    /// `/run/mediatree`.
-    pub run_root: PathBuf,
+    /// The socket directory; [`crate::run_dir::DEFAULT`] unless `MT_RUN_ROOT` names one.
+    pub run_root: Option<PathBuf>,
+    /// `PORT`, where the gateway listens.
+    pub port: u16,
     /// Files whose first line is the version (see [`VersionPaths`]).
     pub version_paths: VersionPaths,
     /// `MEDIATREE_APP_SOURCE`, when the container's entrypoint set it.
@@ -43,16 +47,18 @@ impl BootstrapConfig {
         });
         let environment =
             Environment::from_variables(variables).map_err(StartupError::Environment)?;
-        let data_dir = std::env::var("MT_DATA_DIR")
-            .or_else(|_| std::env::var("DATA_DIR"))
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("data"));
-        let base_dir = std::env::var("MEDIATREE_BASE_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("/opt/mediatree/base"));
-        let app_dir = std::env::var("MEDIATREE_APP_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| base_dir.clone());
+        let data_dir = directory("MT_DATA_DIR")?
+            .or(directory("DATA_DIR")?)
+            .map_or_else(|| absolute(PathBuf::from("data")), Ok)?;
+        let base_dir = directory("MEDIATREE_BASE_DIR")?
+            .unwrap_or_else(|| PathBuf::from("/opt/mediatree/base"));
+        let app_dir = directory("MEDIATREE_APP_DIR")?.unwrap_or_else(|| base_dir.clone());
+        let port = match std::env::var("PORT") {
+            Ok(port) if !port.trim().is_empty() => port.trim().parse().map_err(|_| {
+                StartupError::Environment("环境变量 PORT 不是有效的端口。".to_string())
+            })?,
+            _ => 80,
+        };
         let version_file = std::env::var("MT_VERSION_FILE")
             .map(PathBuf::from)
             .unwrap_or_else(|_| {
@@ -70,9 +76,8 @@ impl BootstrapConfig {
                 app_dir,
                 data_dir.join("releases"),
             ),
-            run_root: std::env::var("MT_RUN_ROOT")
-                .map(PathBuf::from)
-                .unwrap_or_else(|_| PathBuf::from("/run/mediatree")),
+            run_root: directory("MT_RUN_ROOT")?,
+            port,
             app_source: std::env::var("MEDIATREE_APP_SOURCE")
                 .ok()
                 .and_then(|value| CurrentSource::parse(&value)),
@@ -91,16 +96,31 @@ impl BootstrapConfig {
     #[must_use]
     pub fn host_paths(&self) -> HostPaths {
         let mut paths = HostPaths::for_data_dir(&self.data_dir);
-        paths.run_root = self.run_root.clone();
-        paths.host_socket = self.run_root.join("host/internal.sock");
-        paths.storaged_socket = self.run_root.join("storaged/1.sock");
+        if let Some(run_root) = &self.run_root {
+            paths = paths.with_run_root(run_root);
+        }
         paths.media_root = PathBuf::from(&self.environment.media_root);
         paths
     }
 }
 
+/// A directory named by an environment variable, unless it is unset or empty.
+fn directory(name: &str) -> Result<Option<PathBuf>, StartupError> {
+    match std::env::var_os(name).filter(|value| !value.is_empty()) {
+        Some(value) => absolute(PathBuf::from(value)).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Children run in their own working directory, so no path may depend on the host's.
+fn absolute(path: PathBuf) -> Result<PathBuf, StartupError> {
+    std::path::absolute(&path).map_err(|error| {
+        StartupError::Environment(format!("无法确定 {} 的位置：{error}", path.display()))
+    })
+}
+
 /// Everything a running host owns.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Bootstrapped {
     /// The router's shared state.
     pub state: Arc<AppState>,
@@ -178,13 +198,24 @@ pub fn bootstrap(
     );
 
     let paths = config.host_paths();
-    let mut registry = Registry::new(&config.run_root);
+    let mut registry = Registry::new(&paths.run_root);
     registry.register_host(&paths.host_socket);
+    registry.pin_socket("storaged", &paths.storaged_socket);
+    let capabilities = Arc::new(std::sync::Mutex::new(registry));
     let supervisor = Supervisor::new(paths, root);
+    let plugins = Plugins::new(
+        Application::new(&config.version_paths.app_dir),
+        &config.data_dir,
+        config.environment.enable_builtin_scraper_plugins,
+        supervisor.clone(),
+        Arc::clone(&capabilities),
+        Arc::clone(&runtime),
+    );
     let state = Arc::new(AppState {
         config: std::sync::Mutex::new(config_file),
         version,
-        capabilities: Arc::new(std::sync::Mutex::new(registry)),
+        capabilities,
+        plugins,
         events: EventLog::new(Arc::clone(&runtime)),
         runtime,
         tasks,
@@ -232,7 +263,8 @@ mod tests {
                 dir.path().join("app"),
                 data_dir.join("releases"),
             ),
-            run_root: dir.path().join("run"),
+            run_root: Some(dir.path().join("run")),
+            port: 0,
             app_source: Some(CurrentSource::Base),
             data_dir: data_dir.clone(),
             environment: Environment::default(),

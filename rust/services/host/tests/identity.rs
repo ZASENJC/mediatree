@@ -180,3 +180,23 @@ async fn events_must_name_their_publisher() {
     );
     harness.state.supervisor.shutdown().await;
 }
+
+#[tokio::test]
+async fn only_metadata_controls_plugins() {
+    let harness = Harness::new().await;
+    for id in ["metadata", "catalog"] {
+        harness.run(manifest(id, "native-module", |_| {})).await;
+    }
+    let list = "/internal/plugins";
+    let (status, body) = harness.internal("metadata", Method::GET, list, None).await;
+    assert_eq!((status, body), (StatusCode::OK, json!({ "plugins": [] })));
+    let (status, _) = harness.internal("catalog", Method::GET, list, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let enable = "/internal/plugins/absent/enable";
+    let (status, body) = harness
+        .internal("metadata", Method::POST, enable, None)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["code"], "plugin_not_found");
+    harness.state.supervisor.shutdown().await;
+}

@@ -8,12 +8,14 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use contracts::manifest::ModuleKind;
 use contracts::ModuleManifest;
+use host::application::Application;
 use host::capabilities::Registry;
 use host::config::{Config, ConfigFile};
 use host::events::EventLog;
 use host::http::{router, AppState};
 use host::identity::RootKey;
 use host::lifecycle::Policy;
+use host::plugins::Plugins;
 use host::runtime_db::RuntimeDb;
 use host::supervisor::{HostPaths, ModuleSpec, Recorder, Supervisor};
 use host::tasks::Tasks;
@@ -87,18 +89,26 @@ impl Harness {
         }
         let config = ConfigFile::load(&path).expect("config");
 
-        let mut paths = HostPaths::for_data_dir(&data_dir);
-        paths.run_root = data_dir.join("run");
-        paths.host_socket = paths.run_root.join("host/internal.sock");
+        let paths = HostPaths::for_data_dir(&data_dir).with_run_root(data_dir.join("run"));
         let mut registry = Registry::new(&paths.run_root);
         registry.register_host(&paths.host_socket);
         let supervisor = Supervisor::new(paths, RootKey::from_bytes([9; 32]));
         let runtime = RuntimeDb::open(&data_dir).expect("runtime.db");
         let runtime = Arc::new(std::sync::Mutex::new(runtime));
+        let capabilities = Arc::new(std::sync::Mutex::new(registry));
+        let plugins = Plugins::new(
+            Application::new(data_dir.join("app")),
+            &data_dir,
+            true,
+            supervisor.clone(),
+            Arc::clone(&capabilities),
+            Arc::clone(&runtime),
+        );
         let state = Arc::new(AppState {
             config: std::sync::Mutex::new(config),
             version: VersionState::new("1.1.01", "1.1.01", CurrentSource::Base),
-            capabilities: Arc::new(std::sync::Mutex::new(registry)),
+            capabilities,
+            plugins,
             tasks: Tasks::open(Arc::clone(&runtime)).expect("tasks"),
             events: EventLog::new(Arc::clone(&runtime)),
             runtime,
@@ -229,4 +239,16 @@ pub async fn next_frame(body: &mut Body, wait: std::time::Duration) -> Option<St
     let frame = tokio::time::timeout(wait, body.frame()).await.ok()??;
     let data = frame.expect("frame").into_data().expect("data frame");
     Some(String::from_utf8(data.to_vec()).expect("utf8"))
+}
+
+/// Repeats `check` until it holds.
+pub async fn wait_for(what: &str, limit: std::time::Duration, check: impl AsyncFn() -> bool) {
+    let deadline = std::time::Instant::now() + limit;
+    while !check().await {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out waiting for {what}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
 }
