@@ -1314,17 +1314,17 @@ diff_rules:
     registry_status: approved
     harness: applicable
     enforcement: waive
-    scope: {kind: route, routes: [scan.status]}
+    scope: {kind: route, routes: [scan.status, metadata.search_scrape]}
     compare:
       mode: conditional
-      when: {right_extra_field: scrape_errors}
+      when: {right_extra_field: [scrape_errors, errors]}
       then:
         mode: right-authoritative
-        left_ignored_fields: ["scrape_errors"]
-        require: {scrape_errors: "整数计数", other_fields_identical: true}
+        left_ignored_fields: ["scrape_errors", "errors"]
+        require: {scrape_errors: "整数计数", errors: "只在有来源出错时出现，每项含 scraper 和 detail", other_fields_identical: true}
       else: {mode: identical}
     verify: "语料 normal.jsonl / boundary.jsonl 的 GET /api/scan/status（Python 无 scrape_errors）；计数准确性由 E10 行为测试覆盖"
-    reason: "搜索候选时 except Exception 静默返回空列表，故障与“没搜到”不可区分。放行边界只有“多出 scrape_errors 这一个计数字段”；status、done、total、success、failed、skipped、active_concurrency、各并发数与 trigger 必须逐字段相同。"
+    reason: "搜索候选时 except Exception 静默返回空列表，故障与“没搜到”不可区分。放行边界只有 scan.status 多出 scrape_errors 计数，以及 search_scrape 在来源出错时多出 errors 数组；status、done、total、success、failed、skipped、active_concurrency、各并发数与 trigger 必须逐字段相同。"
 
   - id: R-066
     diff: DIFF-066
