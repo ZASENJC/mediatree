@@ -8,7 +8,7 @@ mod params;
 mod range;
 mod scalar;
 
-pub use body::JsonObject;
+pub use body::{is_truthy, JsonObject};
 pub use failure::Failure;
 pub use file::{guess_type, OpenFile};
 pub use json::{

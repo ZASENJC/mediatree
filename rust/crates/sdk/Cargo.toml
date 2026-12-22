@@ -38,7 +38,7 @@ tracing-subscriber = { workspace = true, features = ["fmt", "json"] }
 [dev-dependencies]
 sdk = { path = ".", features = ["testkit"] }
 tempfile.workspace = true
-tokio = { workspace = true, features = ["full"] }
+tokio = { workspace = true, features = ["full", "test-util"] }
 
 [lints]
 workspace = true

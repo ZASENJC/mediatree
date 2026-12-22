@@ -227,15 +227,14 @@ name = "catalog"
 version = "0.0.0"
 dependencies = [
  "axum",
- "contracts",
  "mt-auth",
+ "mt-fs",
  "mt-store",
+ "pinyin",
  "sdk",
  "serde_json",
- "storage-api",
  "tempfile",
  "tokio",
- "tower",
  "tracing",
 ]
 
@@ -1659,6 +1658,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "pinyin"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e225f595052d9c46045755be4b8d7950b6d9f3c33e0c0b74ba58f11bbfa8c64b"
+
+[[package]]
 name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2789,6 +2794,14 @@ dependencies = [
 [[package]]
 name = "user-state"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "mt-store",
+ "sdk",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "utf8_iter"

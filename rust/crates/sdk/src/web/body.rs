@@ -77,6 +77,12 @@ impl JsonObject {
         }
     }
 
+    /// 成员 `key`，只在 [`is_truthy`] 时返回，对应 `data.get(key) or …`。
+    #[must_use]
+    pub fn truthy(&self, key: &str) -> Option<&Value> {
+        self.get(key).filter(|value| is_truthy(value))
+    }
+
     /// 是否出现了 `key`，包括值为 `null` 的情况。
     #[must_use]
     pub fn contains(&self, key: &str) -> bool {
@@ -125,6 +131,20 @@ fn inside_object(text: &str, offset: usize) -> bool {
         .rev()
         .find(|character| !character.is_whitespace())
         .is_some_and(|character| character == '{' || character == ',')
+}
+
+/// Python 的真值判断：`null`、`false`、零和空的字符串、数组、对象为假。
+#[must_use]
+pub fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(flag) => *flag,
+        Value::Int(number) => *number != 0,
+        Value::Float(number) => *number != 0.0,
+        Value::String(text) => !text.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(members) => !members.is_empty(),
+    }
 }
 
 #[cfg(test)]
@@ -238,5 +258,16 @@ mod tests {
             }
             other => panic!("expected json_invalid, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn truthiness_follows_python() {
+        let raw =
+            br#"{"a":0,"b":0.0,"c":"","d":[],"e":{},"f":false,"g":null,"h":"0","i":-1,"j":[0]}"#;
+        let body = JsonObject::parse(raw).unwrap();
+        let truthy = body.pairs().iter().filter(|(_, value)| is_truthy(value));
+        let truthy: Vec<_> = truthy.map(|(key, _)| key.as_str()).collect();
+        assert_eq!(truthy, ["h", "i", "j"]);
+        assert!(body.truthy("a").is_none() && body.truthy("h").is_some());
     }
 }

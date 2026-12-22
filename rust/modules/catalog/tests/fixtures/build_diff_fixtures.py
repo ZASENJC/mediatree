@@ -21,11 +21,14 @@ Outputs (both derived from `fixtures/golden/catalog_queries/catalog_queries.db`,
                   folder is also named `Show`, holding one main film. It exists so the
                   per-library split can be checked with three roots rather than two,
                   which is what makes "one wrapper per library" distinguishable from
-                  "two halves of a merge".
+                  "two halves of a merge". That library also has a password stored in
+                  the old unsalted sha256 format (`libpass123`), one film stored twice
+                  (folder `Dune`) and a season without episodes 3 and 4 (folder `Gap`).
 """
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import sqlite3
 from pathlib import Path
@@ -33,8 +36,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # The B6 golden database is the only copy kept in the repository; these two fixtures
 # are deltas on top of it, so a golden regeneration is a `git diff` away from telling
-# us they went stale (`fixtures_are_still_deltas_of_the_golden_database` in
-# `tests/diffs.rs` asserts the row counts).
+# us they went stale (`tests/reads.rs` asserts the row counts).
 SOURCE = HERE.parents[4] / "fixtures" / "golden" / "catalog_queries" / "catalog_queries.db"
 
 
@@ -95,6 +97,30 @@ def build_diff_021() -> None:
             '2025-03-01 00:00:00', '2025-03-01 00:00:00'
         )
         """
+    )
+    connection.executemany(
+        """
+        INSERT INTO movies (
+            id, path, code, title, clean_title, display_title, folder_levels, media_root,
+            content_role, tmdb_id, tmdb_type, tmdb_season, tmdb_episode, created_at, updated_at
+        ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?, '/media/library3', 'main', ?, ?, ?, ?,
+            '2025-03-01 00:00:00', '2025-03-01 00:00:00'
+        )
+        """,
+        [
+            (103, "/media/library3/Dune/1080p.mkv", "DUNE", *["Dune"] * 4, 438631, "movie", None, None),
+            (104, "/media/library3/Dune/2160p.mkv", "DUNE", *["Dune"] * 4, 438631, "movie", None, None),
+            *(
+                (110 + episode, f"/media/library3/Gap/e{episode}.mkv", f"GAP-{episode}",
+                 *["Gap"] * 4, 7, "tv", 1, episode)
+                for episode in (1, 2, 5)
+            ),
+        ],
+    )
+    connection.execute(
+        "INSERT INTO library_passwords (media_root, password_hash) VALUES (?, ?)",
+        ("/media/library3", hashlib.sha256(b"libpass123").hexdigest()),
     )
     connection.commit()
     per_root = connection.execute(
