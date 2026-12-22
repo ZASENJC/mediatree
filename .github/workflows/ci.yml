@@ -73,6 +73,8 @@ jobs:
           workspaces: rust
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # Release builds enable mt-net/online, which the default build leaves out.
+      - run: cargo clippy --locked --workspace --exclude xtask --bins --features mt-net/online -- -D warnings
       - run: cargo xtask check-all
 
   rust-test:
@@ -88,7 +90,12 @@ jobs:
           workspaces: rust
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
         working-directory: .
+      - run: rustup target add wasm32-wasip2
       - run: cargo test --locked --workspace --no-fail-fast
+      - name: Real programs end to end
+        run: |
+          cargo build --locked --workspace --exclude xtask --bins
+          cargo test --locked -p host --test end_to_end -- --ignored
 
   rust-standalone:
     runs-on: ubuntu-latest
@@ -98,11 +105,15 @@ jobs:
         include:
           - dir: plugins/bangumi
             run: cargo test --locked && cargo build --locked --release --target wasm32-wasip2
+          - dir: plugins/tmdb
+            run: cargo test --locked && cargo build --locked --release --target wasm32-wasip2
+          - dir: plugins/javdatabase
+            run: cargo test --locked && cargo build --locked --release --target wasm32-wasip2
+          - dir: plugins/support
+            run: cargo test --locked
           - dir: plugins/examples/hello-scraper
             run: cargo build --locked --release --target wasm32-wasip2
           - dir: tools/contract-harness
-            run: cargo test --locked
-          - dir: tools/demo-p1
             run: cargo test --locked
     defaults:
       run:
@@ -125,6 +136,6 @@ jobs:
       - run: cargo deny --manifest-path rust/Cargo.toml --locked check
       - name: Standalone workspaces
         run: |
-          for dir in plugins/bangumi plugins/examples/hello-scraper tools/contract-harness tools/demo-p1; do
+          for dir in plugins/bangumi plugins/tmdb plugins/javdatabase plugins/support plugins/examples/hello-scraper tools/contract-harness; do
             cargo deny --manifest-path "rust/$dir/Cargo.toml" --locked --config rust/deny.toml check advisories licenses sources
           done
