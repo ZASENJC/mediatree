@@ -17,12 +17,14 @@ use crate::config::ConfigFile;
 use crate::identity::{parse_identity, HOST_GENERATION};
 use crate::runtime_db::RuntimeDb;
 use crate::supervisor::Supervisor;
+use crate::tasks::Tasks;
 use crate::version::VersionState;
 
 mod events;
 mod internal;
 mod public;
 mod settings;
+mod tasks;
 
 /// The caller's token.
 pub const INTERNAL_TOKEN_HEADER: &str = "x-mt-internal-token";
@@ -42,6 +44,8 @@ pub struct AppState {
     pub capabilities: Arc<std::sync::Mutex<Registry>>,
     /// `runtime.db`. Never held across an `.await`.
     pub runtime: Arc<std::sync::Mutex<RuntimeDb>>,
+    /// Long-running work.
+    pub tasks: Tasks,
     /// The running modules.
     pub supervisor: Supervisor,
     /// Whether this installation had an administrator or a library when the host started.
@@ -55,7 +59,8 @@ impl AppState {
         config: ConfigFile,
         version: VersionState,
         registry: Registry,
-        runtime: RuntimeDb,
+        tasks: Tasks,
+        runtime: Arc<std::sync::Mutex<RuntimeDb>>,
         supervisor: Supervisor,
         had_admin: bool,
     ) -> Self {
@@ -63,7 +68,8 @@ impl AppState {
             config: std::sync::Mutex::new(config),
             version,
             capabilities: Arc::new(std::sync::Mutex::new(registry)),
-            runtime: Arc::new(std::sync::Mutex::new(runtime)),
+            runtime,
+            tasks,
             supervisor,
             had_admin,
         }
@@ -83,6 +89,12 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/modules/{id}/disable", post(public::disable_module))
         .route("/api/modules/{id}/restart", post(public::restart_module))
         .route("/api/capabilities", get(public::list_capabilities))
+        .route("/api/tasks", get(tasks::list_public))
+        .route("/api/tasks/{id}", get(tasks::get_public))
+        .route("/api/tasks/{id}/cancel", post(tasks::cancel_public))
+        .route("/internal/tasks", get(tasks::list).post(tasks::create))
+        .route("/internal/tasks/{id}", get(tasks::get).patch(tasks::patch))
+        .route("/internal/tasks/{id}/cancel", post(tasks::cancel))
         .route("/internal/health", get(internal::health))
         .route("/internal/config", get(settings::get_internal))
         .route(
@@ -99,6 +111,23 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/internal/events/publish", post(events::publish))
         .route("/internal/events/subscribe", get(events::subscribe))
         .with_state(state)
+}
+
+/// Runs work that waits for the disk without holding up the async threads.
+async fn blocking<T, F>(state: &Arc<AppState>, work: F) -> Result<T, ApiError>
+where
+    T: Send + 'static,
+    F: FnOnce(&AppState) -> Result<T, ApiError> + Send + 'static,
+{
+    let state = Arc::clone(state);
+    tokio::task::spawn_blocking(move || work(&state))
+        .await
+        .map_err(ApiError::internal)?
+}
+
+/// Parses a body that may hold a secret: the error never quotes it.
+fn parse<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, ApiError> {
+    serde_json::from_slice(body).map_err(|_| ApiError::bad_request("请求体字段缺失或类型不对"))
 }
 
 /// An error answer: `{"detail": "...", "code": "..."}`.

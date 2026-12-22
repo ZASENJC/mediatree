@@ -669,6 +669,8 @@ pub struct Recorder {
     pub log: Option<Arc<std::sync::Mutex<LogFile>>>,
     /// The capability registry, so a state change flips resolution immediately.
     pub registry: Option<Arc<std::sync::Mutex<Registry>>>,
+    /// Tasks, which a process that ends leaves interrupted.
+    pub tasks: Option<crate::tasks::Tasks>,
 }
 
 impl Recorder {
@@ -694,6 +696,17 @@ impl Recorder {
                 registry.set_generation(&change.module, change.generation);
             } else {
                 registry.clear_generation(&change.module);
+            }
+        }
+        if let Some(tasks) = &self.tasks {
+            match change.to {
+                ModuleState::Stopped | ModuleState::Crashloop | ModuleState::Disabled => {
+                    tasks.interrupt(&change.module, change.generation);
+                }
+                ModuleState::Starting => {
+                    tasks.interrupt(&change.module, change.generation.saturating_sub(1));
+                }
+                ModuleState::Ready | ModuleState::Degraded | ModuleState::Draining => {}
             }
         }
         if let Some(log) = &self.log {

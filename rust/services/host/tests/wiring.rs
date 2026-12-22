@@ -107,6 +107,7 @@ async fn install(supervisor: &Supervisor, dir: &Path) {
                 RuntimeDb::open(dir).expect("runtime.db"),
             ))),
             log: None,
+            tasks: None,
             registry: Some(Arc::new(std::sync::Mutex::new(Registry::new(
                 dir.join("run"),
             )))),

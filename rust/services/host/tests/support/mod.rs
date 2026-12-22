@@ -15,6 +15,7 @@ use host::identity::RootKey;
 use host::lifecycle::Policy;
 use host::runtime_db::RuntimeDb;
 use host::supervisor::{HostPaths, ModuleSpec, Recorder, Supervisor};
+use host::tasks::Tasks;
 use host::version::{CurrentSource, VersionState};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
@@ -91,11 +92,14 @@ impl Harness {
         let mut registry = Registry::new(&paths.run_root);
         registry.register_host(&paths.host_socket);
         let supervisor = Supervisor::new(paths, RootKey::from_bytes([9; 32]));
+        let runtime = RuntimeDb::open(&data_dir).expect("runtime.db");
+        let runtime = Arc::new(std::sync::Mutex::new(runtime));
         let state = Arc::new(AppState::new(
             config,
             VersionState::new("1.1.01", "1.1.01", CurrentSource::Base),
             registry,
-            RuntimeDb::open(&data_dir).expect("runtime.db"),
+            Tasks::open(Arc::clone(&runtime)).expect("tasks"),
+            runtime,
             supervisor.clone(),
             false,
         ));
@@ -104,6 +108,7 @@ impl Harness {
                 runtime: Some(Arc::clone(&state.runtime)),
                 log: None,
                 registry: Some(Arc::clone(&state.capabilities)),
+                tasks: Some(state.tasks.clone()),
             })
             .await;
         Self {

@@ -102,7 +102,7 @@ async fn main() {
         .install_recorder(Recorder {
             runtime: Some(runtime),
             log: Some(log),
-            registry: None,
+            ..Recorder::default()
         })
         .await;
     let spec = ModuleSpec::new(

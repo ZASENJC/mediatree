@@ -74,6 +74,7 @@ pub mod modules;
 pub mod reset_admin;
 pub mod runtime_db;
 pub mod supervisor;
+pub mod tasks;
 pub mod version;
 
 pub use capabilities::{Provider, Registration, Registry, Resolution};

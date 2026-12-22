@@ -12,7 +12,7 @@ use contracts::routes::Auth;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use super::{lock, ApiError, AppState, Caller, Forwarded};
+use super::{blocking, lock, parse, ApiError, AppState, Caller, Forwarded};
 use crate::config::{patched, AuthState, Config, ConfigFile, PatchError};
 use crate::ids::{now_iso, ulid};
 use crate::runtime_db::ADMIN_CONFIGURED;
@@ -151,10 +151,9 @@ async fn change<F>(state: &Arc<AppState>, next: F) -> Result<u64, ApiError>
 where
     F: FnOnce(&AppState, &ConfigFile) -> Result<Config, ApiError> + Send + 'static,
 {
-    let state = Arc::clone(state);
-    let written = tokio::task::spawn_blocking(move || {
+    blocking(state, move |state| {
         let mut config = lock(&state.config);
-        let next = next(&state, &config)?;
+        let next = next(state, &config)?;
         config.update(next).map_err(ApiError::internal)?;
         let revision = config.revision();
         let runtime = lock(&state.runtime);
@@ -173,13 +172,8 @@ where
             data,
         ));
         Ok(revision)
-    });
-    written.await.map_err(ApiError::internal)?
-}
-
-/// Parses a body that may hold a secret: the error never quotes it.
-fn parse<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, ApiError> {
-    serde_json::from_slice(body).map_err(|_| ApiError::bad_request("请求体字段缺失或类型不对"))
+    })
+    .await
 }
 
 fn conflict(code: &'static str, detail: &str) -> ApiError {

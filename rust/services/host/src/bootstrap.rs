@@ -10,6 +10,7 @@ use crate::identity::RootKey;
 use crate::logs::LogFile;
 use crate::runtime_db::{RuntimeDb, ADMIN_CONFIGURED};
 use crate::supervisor::{HostPaths, Supervisor};
+use crate::tasks::Tasks;
 use crate::version::{CurrentSource, DockerProbe, VersionPaths, VersionState};
 
 /// What the host learns from its environment.
@@ -164,6 +165,10 @@ pub fn bootstrap(
     let had_admin = had_admin(config, &config_file, &runtime)?;
     let root = RootKey::generate().map_err(StartupError::RootKey)?;
 
+    let runtime = Arc::new(std::sync::Mutex::new(runtime));
+    let tasks = Tasks::open(Arc::clone(&runtime))
+        .map_err(|error| StartupError::RuntimeDb(error.to_string()))?;
+
     let image_tag = probe.running_image_tag();
     let version = VersionState::resolve(
         &config.version_paths,
@@ -179,6 +184,7 @@ pub fn bootstrap(
         config_file,
         version,
         registry,
+        tasks,
         runtime,
         supervisor.clone(),
         had_admin,

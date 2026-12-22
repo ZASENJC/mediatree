@@ -69,6 +69,7 @@ async fn run(config: BootstrapConfig) -> Result<(), u8> {
             runtime: Some(runtime),
             log: Some(Arc::clone(&bootstrapped.log)),
             registry: Some(registry),
+            tasks: Some(bootstrapped.state.tasks.clone()),
         })
         .await;
 

@@ -145,6 +145,7 @@ async fn a_killed_child_is_restarted_in_a_new_generation() {
             runtime: Some(Arc::clone(&runtime)),
             log: None,
             registry: Some(Arc::clone(&registry)),
+            tasks: None,
         })
         .await;
     supervisor
@@ -231,7 +232,7 @@ async fn five_failures_disable_a_module_and_an_operator_must_enable_it() {
                 RuntimeDb::open(dir.path()).expect("runtime.db"),
             ))),
             log: None,
-            registry: None,
+            ..Recorder::default()
         })
         .await;
     // `/bin/false` exits immediately, which is a crash with no waiting.
@@ -378,7 +379,7 @@ async fn a_core_service_keeps_restarting_instead_of_disabling() {
                 RuntimeDb::open(dir.path()).expect("runtime.db"),
             ))),
             log: None,
-            registry: None,
+            ..Recorder::default()
         })
         .await;
     supervisor
@@ -482,7 +483,7 @@ async fn a_childs_output_is_aggregated_into_the_log_file() {
         .install_recorder(Recorder {
             runtime: None,
             log: Some(Arc::clone(&log)),
-            registry: None,
+            ..Recorder::default()
         })
         .await;
     supervisor

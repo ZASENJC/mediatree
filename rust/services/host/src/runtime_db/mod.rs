@@ -9,6 +9,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 mod events;
 mod swaps;
+mod tasks;
 
 pub use events::{ConsumerOffset, StoredEvent};
 pub use swaps::{BadVersion, SwapOutcome, SwapRecord};
@@ -231,6 +232,7 @@ impl RuntimeDb {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(LEDGER_DDL)?;
         conn.execute_batch(RUNTIME_SCHEMA)?;
+        conn.execute_batch(tasks::SCHEMA)?;
         Ok(Self { conn, path })
     }
 
@@ -245,6 +247,7 @@ impl RuntimeDb {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(LEDGER_DDL)?;
         conn.execute_batch(RUNTIME_SCHEMA)?;
+        conn.execute_batch(tasks::SCHEMA)?;
         Ok(Self {
             conn,
             path: PathBuf::from(":memory:"),
