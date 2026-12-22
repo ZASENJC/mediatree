@@ -1,5 +1,6 @@
 import { ScopedApiCache } from './apiCache'
 import { buildCacheKey } from './cacheKey'
+import { apiErrorFrom } from '../api/errors'
 import { tokenFingerprint } from './sha256'
 import type { ApiClient, ApiRequestOptions, ApiScope, SessionService } from './types'
 
@@ -194,21 +195,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   const handleError = async (res: Response): Promise<never> => {
-    if (res.status === 401) {
-      options.onUnauthorized?.()
-      throw new Error('Unauthorized')
-    }
-    const text = await res.text().catch(() => '')
-    let message = text || res.statusText || `HTTP ${res.status}`
-    try {
-      const parsed = JSON.parse(text) as { detail?: unknown; error?: unknown }
-      if (typeof parsed?.detail === 'string' && parsed.detail) message = parsed.detail
-      else if (typeof parsed?.error === 'string' && parsed.error) message = parsed.error
-      else if (parsed?.detail !== undefined) message = JSON.stringify(parsed.detail)
-    } catch {
-      // Plain-text body: keep it verbatim, the backend sends Chinese `detail`.
-    }
-    throw new Error(message)
+    if (res.status === 401) options.onUnauthorized?.()
+    throw await apiErrorFrom(res)
   }
 
   const request = <T>(url: string, requestOptions: ApiRequestOptions = {}): Promise<T> => {

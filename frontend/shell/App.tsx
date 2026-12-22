@@ -29,11 +29,18 @@ import {
   getMediaTokenSync,
 } from '../sdk/api'
 import { getUiPrefs, setUiPrefs, getUpdateNotification } from '../sdk/store'
+import { isActiveTask, watchTasks } from '../sdk/tasks'
+import { useTasks } from '../sdk/useTasks'
+import { startProgressOutbox } from '../sdk/progressOutbox'
+import { TaskIndicator } from './TaskIndicator'
+import { useLibrarySearch } from './useLibrarySearch'
+import { useScanToast } from './useScanToast'
 import { useToastController } from './toast'
 import { useTaskProgressController } from './taskProgress'
 import { useTheater } from './theater'
 import { useMediaGridMotion } from './useMediaGridMotion'
 import { FeatureMountPoint } from './modules/FeatureMountPoint'
+import { prefetchBuiltinPages } from './modules/builtinBundle'
 import { ModuleStatusPanel } from './modules/ModuleStatusPanel'
 import type { Shell } from './modules/shell'
 import type { MountProps } from '../sdk/context/types'
@@ -93,17 +100,18 @@ export default function App({ shell }: { shell: Shell }) {
   const navigate = useNavigate()
   useMediaGridMotion()
   const [searchOpen, setSearchOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState<any[]>([])
-  const [searchTotal, setSearchTotal] = useState(0)
-  const [searchLoading, setSearchLoading] = useState(false)
+  const search = useLibrarySearch(useCallback(() => setSearchOpen(true), []))
+  const { movies: searchResults, total: searchTotal, loading: searchLoading, error: searchError } = search.result
+  const searchQuery = search.query
   const [showLibraryModal, setShowLibraryModal] = useState(false)
   const [libraries, setLibraries] = useState<MediaRoot[]>([])
   const [activeLib, setActiveLib] = useState(getActiveLibrary())
   const [passwordTarget, setPasswordTarget] = useState<MediaRoot | null>(null)
   const [showSetup, setShowSetup] = useState(false)
   const [checkingSetup, setCheckingSetup] = useState(true)
-  const [scanToast, setScanToast] = useState<{ visible: boolean; status: string; done: number; total: number }>({ visible: false, status: '', done: 0, total: 0 })
+  const scanToast = useScanToast()
+  const { tasks } = useTasks()
+  const activeTaskCount = tasks.filter(isActiveTask).length
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [desktopSearchOpen, setDesktopSearchOpen] = useState(false)
@@ -274,7 +282,7 @@ export default function App({ shell }: { shell: Shell }) {
     if (topbarShouldCompact || topbarCompact || typeof window === 'undefined') return
     const frame = window.requestAnimationFrame(measureTopbarGlass)
     return () => window.cancelAnimationFrame(frame)
-  }, [topbarShouldCompact, topbarCompact, measureTopbarGlass, currentLibraryDisplayLabel, libraries.length, location.pathname, hasUpdate, desktopSearchOpen])
+  }, [topbarShouldCompact, topbarCompact, measureTopbarGlass, activeTaskCount > 0, currentLibraryDisplayLabel, libraries.length, location.pathname, hasUpdate, desktopSearchOpen])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -323,7 +331,10 @@ export default function App({ shell }: { shell: Shell }) {
       documentElement.style.overflowY = previousDocumentElementStyle.overflowY
       documentElement.style.setProperty('scrollbar-gutter', previousDocumentElementStyle.scrollbarGutter)
       window.history.scrollRestoration = previousScrollRestoration
+      // 抽屉关闭 80ms 内又跳到别的页面时，不能再把新页面拉回旧位置。
+      const returnPath = window.location.pathname
       const restoreScroll = () => {
+        if (window.location.pathname !== returnPath) return
         window.scrollTo(scrollLock.x, getSettingsBackgroundRestoreY(scrollLock))
       }
       window.requestAnimationFrame(() => {
@@ -403,29 +414,20 @@ export default function App({ shell }: { shell: Shell }) {
     return () => clearInterval(t)
   }, [])
 
-  // auto-search with debounce when typing
   useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([])
-      setSearchTotal(0)
-      setSearchOpen(false)
-      return
-    }
-    const timer = setTimeout(async () => {
-      setSearchLoading(true)
-      setSearchOpen(true)
-      try {
-        const data = await api.search(searchQuery.trim())
-        setSearchResults(data.movies)
-        setSearchTotal(data.total)
-      } catch {
-        setSearchResults([])
-        setSearchTotal(0)
-      }
-      setSearchLoading(false)
-    }, 300)
-    return () => clearTimeout(timer)
+    if (!searchQuery.trim()) setSearchOpen(false)
   }, [searchQuery])
+
+  useEffect(() => {
+    if (!getToken()) return
+    const stopTasks = watchTasks()
+    const stopOutbox = startProgressOutbox()
+    prefetchBuiltinPages()
+    return () => {
+      stopTasks()
+      stopOutbox()
+    }
+  }, [])
 
   useEffect(() => {
     if (!getToken()) {
@@ -445,35 +447,6 @@ export default function App({ shell }: { shell: Shell }) {
       setTheaterMode(false)
     }
   }, [location.pathname, theaterMode, setTheaterMode])
-
-  const scanTimerRef = useRef(0)
-
-  useEffect(() => {
-    if (!getToken()) return
-    let hadActive = false
-    const poll = async () => {
-      try {
-        const data = await api.scanStatusAll()
-        const roots = Object.values(data.roots || {})
-        const active = roots.filter(r => ['scanning', 'scanned', 'scraping'].includes(r.status))
-        if (active.length > 0) {
-          hadActive = true
-          const done = active.reduce((sum, r) => sum + (r.done || 0), 0)
-          const total = active.reduce((sum, r) => sum + (r.total || 0), 0)
-          const scanning = active.some(r => r.status === 'scanning' || r.status === 'scanned')
-          setScanToast({ visible: true, status: scanning ? '正在扫描媒体库...' : '正在刮削媒体信息...', done, total })
-        } else if (hadActive) {
-          hadActive = false
-          clearCache()
-          setScanToast({ visible: true, status: '媒体库刮削完成', done: 1, total: 1 })
-          window.setTimeout(() => setScanToast(t => ({ ...t, visible: false })), 4500)
-        }
-      } catch {}
-      scanTimerRef.current = window.setTimeout(poll, 2500)
-    }
-    poll()
-    return () => clearTimeout(scanTimerRef.current)
-  }, [])
 
   // Manifest: load once per session/server (04 §6.1 step 1).
   useEffect(() => {
@@ -502,20 +475,9 @@ export default function App({ shell }: { shell: Shell }) {
     doSwitch(libPath)
   }
 
-  const handleSearch = async (e: React.FormEvent) => {
+  const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!searchQuery.trim()) return
-    setSearchLoading(true)
-    setSearchOpen(true)
-    try {
-      const data = await api.search(searchQuery.trim())
-      setSearchResults(data.movies)
-      setSearchTotal(data.total)
-    } catch {
-      setSearchResults([])
-      setSearchTotal(0)
-    }
-    setSearchLoading(false)
+    search.submit()
   }
 
   const openDesktopSearch = useCallback(() => {
@@ -566,15 +528,10 @@ export default function App({ shell }: { shell: Shell }) {
     navigate('/', { replace: true })
   }
 
-  const clearSearch = () => {
-    setSearchQuery('')
-    setSearchResults([])
-  }
-
   const openMovieFromSearch = (movieId: number) => {
     navigate(`/detail/${movieId}`)
     closeSearch()
-    clearSearch()
+    search.clear()
   }
 
   const renderSearchPanel = (className: string) => (
@@ -585,7 +542,7 @@ export default function App({ shell }: { shell: Shell }) {
             <div className="border-b border-white/10 p-3 text-xs text-gray-400">
               找到 {searchTotal} 个结果
             </div>
-            {searchResults.slice(0, 15).map((movie: any) => (
+            {searchResults.slice(0, 15).map(movie => (
               <div
                 key={movie.id}
                 onClick={() => openMovieFromSearch(movie.id)}
@@ -611,7 +568,7 @@ export default function App({ shell }: { shell: Shell }) {
                 onClick={() => {
                   navigate(`/browse?code=${encodeURIComponent(searchQuery)}`)
                   closeSearch()
-                  clearSearch()
+                  search.clear()
                 }}
                 className="w-full rounded-2xl border-t border-white/10 p-2 text-center text-xs text-apple-blue transition-colors hover:bg-white/10 hover:text-white"
               >
@@ -624,7 +581,7 @@ export default function App({ shell }: { shell: Shell }) {
           <div className="p-4 text-center text-sm text-gray-400">搜索中...</div>
         )}
         {!searchLoading && searchResults.length === 0 && searchQuery && (
-          <div className="p-4 text-center text-sm text-gray-400">未找到结果</div>
+          <div className="p-4 text-center text-sm text-gray-400">{searchError || '未找到结果'}</div>
         )}
       </div>
     ) : null
@@ -824,14 +781,14 @@ export default function App({ shell }: { shell: Shell }) {
                 <span className="topbar-library-label">{currentLibraryDisplayLabel}</span>
               </span>
             )}
+            <TaskIndicator tasks={tasks} activeCount={activeTaskCount} />
             <form onSubmit={handleSearch} className={`topbar-search-form ${desktopSearchOpen ? 'is-open' : ''} hidden sm:flex`}>
               {desktopSearchOpen ? (
                 <>
                   <input
                     ref={searchInputRef}
                     type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    {...search.inputProps}
                     onFocus={() => setSearchOpen(true)}
                     onKeyDown={(event) => {
                       if (event.key === 'Escape') closeDesktopSearch()
@@ -921,8 +878,7 @@ export default function App({ shell }: { shell: Shell }) {
             <input
               ref={searchInputRef}
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              {...search.inputProps}
               onFocus={() => setSearchOpen(true)}
               placeholder="搜索..."
               className="glass-input w-full py-2 pl-9 pr-3 text-sm"

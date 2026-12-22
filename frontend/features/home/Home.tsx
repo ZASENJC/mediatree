@@ -40,6 +40,8 @@ import HomeContextMenu, { type HomeContextMenuItem, type HomeContextMenuDeps } f
 import HomeEditModal, { type HomeEditFields } from './HomeEditModal'
 import { createHomeApi, type HomeApi } from './homeApi'
 import type { HomeRuntime } from './runtime'
+import { LoadFailure } from '../../components/LoadFailure'
+import { errorText } from '../../sdk/api/errors'
 
 // ─── helpers (unchanged from the pre-F4 page) ───────────────────────────────
 
@@ -226,6 +228,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
   )
   const [recentMovies, setRecentMovies] = useState<Movie[]>([])
   const [libraryLoading, setLibraryLoading] = useState(true)
+  const [loadError, setLoadError] = useState<unknown>(null)
   const [recentLoading, setRecentLoading] = useState(true)
   const [folderMenu, setFolderMenu] = useState<{
     x: number
@@ -310,11 +313,14 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
           const ex = runtime.excluded()
           const relevant = data.tree.filter(n => getHomeFolderCount(n) > 0 && !ex.has(n.path))
           setTree(runtime.sortFolders(relevant, sort))
+          setLoadError(null)
+          setLibraryLoading(false)
         }),
       )
-      .catch(() => {})
-      .finally(() => {
-        if (!runtime.disposed) setLibraryLoading(false)
+      .catch(error => {
+        if (isAbortError(error) || runtime.disposed) return
+        setLoadError(error)
+        setLibraryLoading(false)
       })
     runtime
       .track('media-roots', signal =>
@@ -343,11 +349,11 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
       .track('recent', signal =>
         api.getRecentWatched(200, undefined, signal).then(data => {
           setRecentMovies(sortMovies(data.movies, sort))
+          setRecentLoading(false)
         }),
       )
-      .catch(() => {})
-      .finally(() => {
-        if (!runtime.disposed) setRecentLoading(false)
+      .catch(error => {
+        if (!isAbortError(error) && !runtime.disposed) setRecentLoading(false)
       })
   }, [runtime, api, sort])
 
@@ -467,7 +473,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
         ctx.ui.toast('TMDB 读访问令牌未配置，刮削可能失败，请在设置中填写令牌')
       }
       await api.rescrapeFolder(activeFolderPath, activeMediaRoot)
-      ctx.ui.toast('刮切任务已触发')
+      ctx.ui.toast('刮削任务已触发')
       setFolderMenu(null)
       load()
     } catch (err) {
@@ -588,7 +594,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
         .catch(() => {})
       setShowFolderCover(true)
     } catch {
-      console.error('Load covers failed')
+      ctx.ui.toast('读取备用封面失败')
     }
   }, [ctx, api, activeFolderPath, activeMediaRoot])
 
@@ -605,8 +611,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
         setShowFolderCover(false)
         ctx.ui.toast('封面已更新')
       } catch (err) {
-        console.error('[cover] change failed:', err)
-        ctx.ui.toast('操作失败')
+        ctx.ui.toast(errorText(err, '更换封面失败'))
       }
     },
     [ctx, runtime, api, activeFolderPath, activeMediaRoot, sort],
@@ -626,8 +631,8 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
       }
       setEditFolderMovie(data.movies[0])
       setShowFolderEdit(true)
-    } catch {
-      console.error('Load movie for edit failed')
+    } catch (error) {
+      ctx.ui.toast(errorText(error, '读取影片信息失败'))
     }
   }, [ctx, api, activeFolderPath, activeMediaRoot])
 
@@ -636,8 +641,8 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
       runtime.clearCache()
       try {
         await api.editFolder(activeFolderPath, activeMediaRoot, fields)
-      } catch {
-        throw new Error('Edit failed')
+      } catch (error) {
+        throw new Error(errorText(error, '保存失败'))
       }
     },
     [runtime, api, activeFolderPath, activeMediaRoot],
@@ -653,8 +658,8 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
       await api.deleteFolder(activeFolderPath, activeMediaRoot)
       ctx.ui.toast('已删除')
       load()
-    } catch {
-      ctx.ui.toast('删除失败')
+    } catch (error) {
+      ctx.ui.toast(errorText(error, '删除失败'))
     }
   }, [ctx, runtime, api, activeFolderName, activeFolderPath, activeMediaRoot, load])
 
@@ -667,8 +672,8 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
       setFolderMenu(null)
       ctx.ui.toast(next ? '已显示花絮' : '已隐藏花絮')
       await load()
-    } catch {
-      ctx.ui.toast('花絮显示设置失败')
+    } catch (error) {
+      ctx.ui.toast(errorText(error, '花絮显示设置失败'))
     }
   }, [ctx, api, activeFolderPath, activeMediaRoot, activeFolderShowSpecials, activeFolderSpecialCount, load])
 
@@ -796,7 +801,9 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
           <SortDropdown options={sortOptions} current={sort} onChange={handleSort} variant="menu" size="heading" />
         </div>
 
-        {tree.length === 0 ? (
+        {tree.length === 0 && loadError ? (
+          <LoadFailure error={loadError} onRetry={() => { void load(); void loadRecent() }} />
+        ) : tree.length === 0 ? (
           <div className="glass-panel py-20 text-center text-gray-500">
             <p className="mb-2 text-3xl font-light text-white/60">--</p>
             <p className="text-lg text-white/70">未找到媒体文件</p>
@@ -812,7 +819,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
               const titleText = getHomeFolderTitle(node, showSourceName)
               return (
                 <div
-                  key={node.path}
+                  key={localKey}
                   onClick={e => goFolder(e, node, coverSrc)}
                   onContextMenu={e => handleFolderContextMenu(e, node)}
                   className="home-poster-card media-grid-card group cursor-pointer"

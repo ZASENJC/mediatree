@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { api, Movie, type ManualScraperName, type ScrapeSearchResult, type ScraperInfo } from '../../sdk/api'
 import { saveScrollPos } from '../../sdk/scroll'
 import { showToast } from '../../shell/toast'
-import { showTaskProgress, hideTaskProgress } from '../../shell/taskProgress'
+import { errorText } from '../../sdk/api/errors'
+import { finishTaskProgress, showTaskProgress, hideTaskProgress } from '../../shell/taskProgress'
 import { WatchedBadge } from '../../components/WatchedBadge'
 import ContextMenu, { ContextMenuItem } from '../../components/ContextMenu'
 import EditModal from '../../components/EditModal'
@@ -87,8 +88,9 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
         await api.addTag(movie.id, 'watched')
       }
       clearCache()
-    } catch {
+    } catch (error) {
       setLocalWatched(null)
+      showToast(errorText(error))
     }
   }, [movie.id, movie.tags])
 
@@ -180,12 +182,11 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       setShowManualSearch(false)
       setSearchResults([])
       setManualQuery('')
-      showTaskProgress({ status: '刮削完成', done: 1, total: 1 })
-      window.setTimeout(() => hideTaskProgress(), 3500)
+      finishTaskProgress('刮削完成')
       onUpdated?.()
-    } catch {
+    } catch (error) {
       hideTaskProgress()
-      console.error('Failed to apply scrape result')
+      showToast(errorText(error, '应用刮削结果失败'))
     } finally {
       setApplying(false)
     }
@@ -200,8 +201,8 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       }
       setAltCovers(data.covers)
       setShowCoverPicker(true)
-    } catch {
-      console.error('Failed to load alternative covers for movie', movie.id)
+    } catch (error) {
+      showToast(errorText(error, '读取备用封面失败'))
     }
   }, [movie.id])
 
@@ -212,8 +213,8 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       setCoverVersion(String(Date.now()))
       setShowCoverPicker(false)
       onUpdated?.()
-    } catch {
-      console.error('Failed to change cover for movie', movie.id)
+    } catch (error) {
+      showToast(errorText(error, '更换封面失败'))
     }
   }, [movie.id, onUpdated])
 
@@ -229,8 +230,8 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
         clearCache()
         setCoverVersion(String(Date.now()))
         onUpdated?.()
-      } catch {
-        console.error('Failed to upload cover for movie', movie.id)
+      } catch (error) {
+        showToast(errorText(error, '上传封面失败'))
       }
     }
     input.click()
@@ -242,8 +243,8 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       await api.deleteMovie(movie.id)
       clearCache()
       onUpdated?.()
-    } catch {
-      showToast('删除失败，请检查权限')
+    } catch (error) {
+      showToast(errorText(error, '删除失败，请检查权限'))
     }
   }, [movie.id, onUpdated])
 

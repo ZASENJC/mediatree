@@ -1,5 +1,11 @@
 const apiCache = new Map<string, { data: unknown; timestamp: number }>()
 const CACHE_TTL = 120000
+let generation = 0
+
+/** 每次清缓存都会变；清除之前发出的请求不能再把旧数据写回来。 */
+export function cacheGeneration(): number {
+  return generation
+}
 
 export function getCached<T>(key: string): T | null {
   const entry = apiCache.get(key)
@@ -16,6 +22,7 @@ export function setCache(key: string, data: unknown) {
 }
 
 export function clearCache(prefix?: string) {
+  generation += 1
   if (prefix) {
     for (const k of apiCache.keys()) {
       if (k.startsWith(prefix)) apiCache.delete(k)
@@ -23,14 +30,4 @@ export function clearCache(prefix?: string) {
   } else {
     apiCache.clear()
   }
-}
-
-export function clearAllStoreData() {
-  clearCache()
-  try {
-    const keys = ['mediatree_library']
-    for (const k of keys) {
-      localStorage.removeItem(k)
-    }
-  } catch {}
 }

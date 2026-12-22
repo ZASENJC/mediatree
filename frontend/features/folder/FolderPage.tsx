@@ -11,6 +11,8 @@ import { showToast } from '../../shell/toast'
 import FolderTitle, { type FolderLogo } from './folderTitle'
 
 import { LIBRARY_SORT_OPTIONS } from '../../sdk/sortOptions'
+import { errorText } from '../../sdk/api/errors'
+import { LoadFailure } from '../../components/LoadFailure'
 
 type SortMode = 'name' | 'created_desc' | 'created_asc' | 'release_date_desc' | 'release_date_asc' | 'random'
 const FOLDER_ENTRY_TRANSITION_MS = 520
@@ -61,6 +63,10 @@ export default function FolderPage() {
   const [movies, setMovies] = useState<Movie[]>([])
   const [allMovies, setAllMovies] = useState<Movie[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<unknown>(null)
+  // 切换文件夹或离开页面后，之前发出的请求结果一律作废。
+  const loadSeqRef = useRef(0)
+  const specialsSeqRef = useRef(0)
   const [folderDisplayTitle, setFolderDisplayTitle] = useState('')
   const [folderBackdrop, setFolderBackdrop] = useState('')
   const [folderLogos, setFolderLogos] = useState<FolderLogo[]>([])
@@ -80,7 +86,6 @@ export default function FolderPage() {
   const [backdropIdx, setBackdropIdx] = useState(0)
   const [backdropHover, setBackdropHover] = useState(false)
   const backdropTimer = useRef<ReturnType<typeof setInterval> | null>(null)
-  const lastPath = useRef('')
   // Crossfade: animate-out the previous image, animate-in the new one
   const prevIdxRef = useRef(-1)
   const [fadeKey, setFadeKey] = useState(0)
@@ -88,8 +93,10 @@ export default function FolderPage() {
   useEffect(() => { backdropIdxRef.current = backdropIdx }, [backdropIdx])
 
   const load = useCallback(() => {
+    const seq = ++loadSeqRef.current
     setLoading(true)
-    const cacheKey = `movies_folder_${folderPath}_${sort}`
+    setLoadError(null)
+    const cacheKey = `movies_folder_${mediaRoot}_${folderPath}_${sort}`
     const cached = getCached<{ movies: Movie[] }>(cacheKey)
     if (cached) {
       setAllMovies(cached.movies)
@@ -98,36 +105,57 @@ export default function FolderPage() {
     }
     api.movies({ folder: folderPath, sort, limit: 2000, media_root: mediaRoot || undefined })
       .then((data) => {
-        setAllMovies(data.movies)
         setCache(cacheKey, { movies: data.movies })
+        if (seq !== loadSeqRef.current) return
+        setAllMovies(data.movies)
         setLoading(false)
       })
-      .catch(() => setLoading(false))
+      .catch((error) => {
+        if (seq !== loadSeqRef.current) return
+        setAllMovies([])
+        setLoadError(error)
+        setLoading(false)
+      })
   }, [folderPath, sort, mediaRoot])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+    return () => { loadSeqRef.current += 1 }
+  }, [load])
 
   const specialFolderPath = folderPath
   const loadSpecials = useCallback(() => {
     if (!specialFolderPath) return
+    const seq = ++specialsSeqRef.current
     setSpecialsLoading(true)
     api.folderSpecials(specialFolderPath, mediaRoot || undefined)
       .then((data) => {
+        if (seq !== specialsSeqRef.current) return
         setShowSpecials(Boolean(data.show_specials))
         setSpecialCount(data.special_count || 0)
         setSpecialMovies(data.movies || [])
       })
       .catch(() => {
+        if (seq !== specialsSeqRef.current) return
         setSpecialCount(0)
         setSpecialMovies([])
       })
-      .finally(() => setSpecialsLoading(false))
+      .finally(() => {
+        if (seq === specialsSeqRef.current) setSpecialsLoading(false)
+      })
   }, [specialFolderPath, mediaRoot])
 
-  useEffect(() => { loadSpecials() }, [loadSpecials])
+  useEffect(() => {
+    loadSpecials()
+    return () => { specialsSeqRef.current += 1 }
+  }, [loadSpecials])
 
   useEffect(() => {
+    let cancelled = false
+    setFolderDisplayTitle('')
+    setFolderBackdrop('')
     api.folders().then(data => {
+      if (cancelled) return
       const findNode = (nodes: FolderNode[]): FolderNode | undefined => {
         for (const node of nodes) {
           if (node.path === folderPath) return node
@@ -142,18 +170,19 @@ export default function FolderPage() {
         if (node.backdrop) setFolderBackdrop(node.backdrop)
       }
     }).catch(() => {})
-  }, [folderPath])
+    return () => { cancelled = true }
+  }, [folderPath, mediaRoot])
 
   // Load backdrop and title logo artwork from folder-scraped TMDB data
   useEffect(() => {
     if (!folderPath) return
-    if (lastPath.current === folderPath + mediaRoot) return
-    lastPath.current = folderPath + mediaRoot
+    let cancelled = false
     setBackdrops([])
     setFolderLogos([])
     setBackdropIdx(0)
     api.folderBackdrops(folderPath, mediaRoot)
       .then(data => {
+        if (cancelled) return
         setFolderLogos(data?.logos || [])
         if (data?.backdrops?.length) {
           setBackdrops(data.backdrops.slice(0, 10))
@@ -161,6 +190,7 @@ export default function FolderPage() {
           setFadeKey(k => k + 1)
         }
       }).catch(() => {})
+    return () => { cancelled = true }
   }, [folderPath, mediaRoot])
 
   const cycleTo = useCallback((nextIdx: number) => {
@@ -307,8 +337,8 @@ export default function FolderPage() {
       setSpecialCount(data.special_count || 0)
       setSpecialMovies(data.movies || [])
       showToast('已显示花絮')
-    } catch {
-      showToast('花絮加载失败')
+    } catch (error) {
+      showToast(errorText(error, '花絮加载失败'))
     } finally {
       setSpecialsToggling(false)
     }
@@ -513,6 +543,8 @@ export default function FolderPage() {
             <div className="mx-auto mb-3 h-6 w-6 animate-spin rounded-full border-2 border-apple-pink border-t-transparent" />
             <p>花絮加载中...</p>
           </div>
+        ) : loadError && !specialsSelected ? (
+          <LoadFailure error={loadError} onRetry={load} />
         ) : displayedMovies.length === 0 ? (
           <div className="glass-panel py-20 text-center text-gray-500">
             <p className="mb-2 text-3xl font-light text-white/60">--</p>

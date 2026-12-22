@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react'
 import Artplayer, { Option, Setting, SettingOption } from 'artplayer'
 import { api, type Movie, type SubtitleTrack, resolveMediaUrl } from '../../sdk/api'
 import { getUiPrefs, setUiPrefs } from '../../sdk/store'
+import { saveProgress } from '../../sdk/progressOutbox'
 import artplayerPluginAss from '../../extensions/ass/artplayerPluginAss'
 import VRVideoLayer, { VRMode } from '../../extensions/vr/VRVideoLayer'
 import { useTheater } from '../../shell/theater'
@@ -11,6 +12,7 @@ import { EpisodeMenu, episodeLabel } from './EpisodeMenu'
 import { bindGestureLayer, type GestureCleanup, type SeekPreviewPayload } from './gesture'
 import { useAmbientColor, usePlayerRect, useTheaterPlayerSize } from './useAmbientColor'
 import { usePlaybackTitle } from './usePlaybackTitle'
+import { copyText, playbackFailure, rememberPageLock } from './playerPage'
 import {
   buildAssFontConfig,
   fetchOffsetSubtitleBlob,
@@ -129,6 +131,10 @@ export default function VideoPlayer({
   const subtitleSwitchRequestRef = useRef(0)
   const assPluginAddPromiseRef = useRef<Promise<unknown> | null>(null)
   const subtitleBlobUrlRef = useRef<string | null>(null)
+  const subtitleFetchRef = useRef<AbortController | null>(null)
+  const progressQueuedRef = useRef(false)
+  const osdTimerRef = useRef(0)
+  const copiedTimerRef = useRef(0)
   const resumeTimerRef = useRef(0)
   const progressSaveTimerRef = useRef(0)
   const lastProgressSaveAtRef = useRef(0)
@@ -147,6 +153,8 @@ export default function VideoPlayer({
   const [transcodeStart, setTranscodeStartState] = useState(0)
   const [mediaDuration, setMediaDuration] = useState(0)
   const [videoError, setVideoError] = useState(false)
+  /** 服务器给出的失败原因；为空表示浏览器解不了这个视频。 */
+  const [serverFailure, setServerFailure] = useState('')
   const [linkCopied, setLinkCopied] = useState(false)
   const [episodeMenuOpen, setEpisodeMenuOpen] = useState(false)
   const [playerChromeVisible, setPlayerChromeVisible] = useState(true)
@@ -245,6 +253,9 @@ export default function VideoPlayer({
       el.style.removeProperty('--ambient-g')
       el.style.removeProperty('--ambient-b')
     }
+    return () => {
+      for (const channel of ['r', 'g', 'b']) el.style.removeProperty(`--ambient-${channel}`)
+    }
   }, [ambientColor, effectiveAmbient])
 
   const clearNativeSubtitle = useCallback((art: Artplayer) => {
@@ -265,7 +276,10 @@ export default function VideoPlayer({
   }, [])
 
   const clearRenderedSubtitles = useCallback((art = artRef.current, cancelPending = true) => {
-    if (cancelPending) subtitleSwitchRequestRef.current += 1
+    if (cancelPending) {
+      subtitleSwitchRequestRef.current += 1
+      subtitleFetchRef.current?.abort()
+    }
     if (!art) return
     try { getAssPlugin(art)?.clear() } catch (err) { console.warn('VideoPlayer: ASS subtitle cleanup failed', err) }
     try { art.emit('artplayer-plugin-ass:visible', false) } catch {}
@@ -290,10 +304,13 @@ export default function VideoPlayer({
       mountedRef.current = false
       subtitleTrackRequestRef.current += 1
       subtitleSwitchRequestRef.current += 1
+      window.clearTimeout(osdTimerRef.current)
+      window.clearTimeout(copiedTimerRef.current)
     }
   }, [])
 
   useEffect(() => {
+    let cancelled = false
     const saved = getSavedPos(movieId)
     setEpisodeMenuOpen(false)
     setResumePos(saved)
@@ -319,6 +336,7 @@ export default function VideoPlayer({
     window.clearTimeout(resumeTimerRef.current)
     window.clearTimeout(progressSaveTimerRef.current)
     api.getProgress(movieId).then(progress => {
+      if (cancelled) return
       const pos = Math.max(progress.position || 0, saved || 0)
       setResumePos(pos)
       const total = displayDurationRef.current || mediaDuration || 0
@@ -328,7 +346,7 @@ export default function VideoPlayer({
         resumeTimerRef.current = window.setTimeout(() => setShowResume(false), 5000)
       }
     }).catch(() => {
-      if (saved > 30) {
+      if (!cancelled && saved > 30) {
         setShowResume(true)
         resumeTimerRef.current = window.setTimeout(() => setShowResume(false), 5000)
       }
@@ -340,6 +358,7 @@ export default function VideoPlayer({
       setVrMode('off')
     }
     return () => {
+      cancelled = true
       window.clearTimeout(resumeTimerRef.current)
       window.clearTimeout(progressSaveTimerRef.current)
     }
@@ -539,10 +558,9 @@ export default function VideoPlayer({
     if (commit) {
       const wasPlaying = artRef.current?.playing
       seekToTime(payload.target)
-      window.setTimeout(() => {
-        if (wasPlaying) artRef.current?.play().catch(() => {})
-      }, 0)
-      window.setTimeout(() => setSeekOsd(null), 450)
+      if (wasPlaying) queueMicrotask(() => artRef.current?.play().catch(() => {}))
+      window.clearTimeout(osdTimerRef.current)
+      osdTimerRef.current = window.setTimeout(() => setSeekOsd(null), 450)
     }
   }, [hideResumePrompt, seekToTime])
 
@@ -567,6 +585,7 @@ export default function VideoPlayer({
       art.reset()
     }
     setVideoError(false)
+    setServerFailure('')
     setTranscodeMode(mode)
     setTranscodeStartState(enabled ? target : 0)
     setUseTranscodeState(enabled)
@@ -592,25 +611,33 @@ export default function VideoPlayer({
 
   const copyStreamUrl = useCallback(async () => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(localPlaybackUrl)
-      } else {
-        const textarea = document.createElement('textarea')
-        textarea.value = localPlaybackUrl
-        textarea.style.position = 'fixed'
-        textarea.style.opacity = '0'
-        document.body.appendChild(textarea)
-        textarea.focus()
-        textarea.select()
-        document.execCommand('copy')
-        textarea.remove()
-      }
+      await copyText(localPlaybackUrl)
+      if (!mountedRef.current) return
       setLinkCopied(true)
-      setTimeout(() => setLinkCopied(false), 2000)
+      window.clearTimeout(copiedTimerRef.current)
+      copiedTimerRef.current = window.setTimeout(() => setLinkCopied(false), 2000)
     } catch (err) {
       console.error('Copy stream url failed', err)
     }
   }, [localPlaybackUrl])
+
+  const persistProgress = useCallback((position: number, duration?: number, stopped?: boolean) => {
+    void saveProgress(movieId, position, duration, stopped).then(saved => {
+      if (!saved && !progressQueuedRef.current && mountedRef.current) {
+        notice('暂时无法保存进度，已先存在本机，恢复后自动同步')
+      }
+      progressQueuedRef.current = !saved
+    })
+  }, [movieId, notice])
+
+  const reloadSource = useCallback(() => {
+    const art = artRef.current
+    if (!art) return
+    setVideoError(false)
+    setServerFailure('')
+    loadSeekRef.current = currentTimeRef.current || null
+    art.switchUrl(streamSrcRef.current).then(() => art.play()).catch(() => setVideoError(true))
+  }, [])
 
   const openMpv = useCallback(() => {
     const ua = navigator.userAgent || ''
@@ -720,7 +747,9 @@ export default function VideoPlayer({
           URL.revokeObjectURL(subtitleBlobUrlRef.current)
           subtitleBlobUrlRef.current = null
         }
-        const blobUrl = await fetchOffsetSubtitleBlob(url, offset)
+        const request = new AbortController()
+        subtitleFetchRef.current = request
+        const blobUrl = await fetchOffsetSubtitleBlob(url, offset, request.signal)
         if (isCurrentRequest()) {
           subtitleUrl = blobUrl
           subtitleBlobUrlRef.current = blobUrl
@@ -729,6 +758,7 @@ export default function VideoPlayer({
           return label
         }
       } catch (offsetErr) {
+        if (!isCurrentRequest()) return label
         console.warn('VideoPlayer: subtitle offset fetch failed, using original timestamps', offsetErr)
       }
     }
@@ -748,7 +778,7 @@ export default function VideoPlayer({
       return label
     }
     art.subtitle.show = subtitleVisibleRef.current
-    if (import.meta.env.DEV) console.info('VideoPlayer: ArtPlayer subtitle switch complete', { movieId, index: track.index, url })
+    if (import.meta.env.DEV) console.info('VideoPlayer: ArtPlayer subtitle switch complete', { movieId, index: track.index })
     return label
   }, [availableFonts, assFallbackFont, clearNativeSubtitle, fontUrls, movieId])
 
@@ -984,6 +1014,8 @@ export default function VideoPlayer({
       },
     }
 
+    const restorePageLock = rememberPageLock()
+    let failureProbe = new AbortController()
     const art = new Artplayer(option)
     restoringDocumentTitleRef.current = false
     artRef.current = art
@@ -1047,14 +1079,12 @@ export default function VideoPlayer({
       hideResumePrompt()
       if (virtualTime > 0 && (!lastProgressSaveAtRef.current || now - lastProgressSaveAtRef.current >= 15000)) {
         lastProgressSaveAtRef.current = now
-        api.saveProgress(movieId, virtualTime, displayDurationRef.current || art.duration || undefined).catch(err => {
-          console.error('VideoPlayer: progress save failed', err)
-        })
+        persistProgress(virtualTime, displayDurationRef.current || art.duration || undefined)
       }
       const total = displayDurationRef.current || art.duration || 0
       if (!watchedRef.current && total > 0 && virtualTime / total >= WATCHED_RATIO) {
         watchedRef.current = true
-        api.saveProgress(movieId, virtualTime, total, true).catch(() => {})
+        persistProgress(virtualTime, total, true)
         onWatched?.()
       }
     })
@@ -1072,18 +1102,23 @@ export default function VideoPlayer({
       if (!restoringDocumentTitleRef.current) showPausedDocumentTitle()
       const pos = currentTimeRef.current || art.currentTime || 0
       savePos(movieId, pos)
-      api.saveProgress(movieId, pos, displayDurationRef.current || art.duration || undefined, true).catch(() => {})
+      persistProgress(pos, displayDurationRef.current || art.duration || undefined, true)
     })
     art.on('video:ended', () => {
       if (!restoringDocumentTitleRef.current) showPausedDocumentTitle()
       savePos(movieId, 0)
-      api.saveProgress(movieId, displayDurationRef.current || art.duration || currentTimeRef.current, displayDurationRef.current || art.duration || undefined, true).catch(() => {})
+      persistProgress(displayDurationRef.current || art.duration || currentTimeRef.current, displayDurationRef.current || art.duration || undefined, true)
       onWatched?.()
     })
     art.on('video:volumechange', () => {
       if (!art.muted) saveJson('mediatree_vol', art.volume)
     })
-    art.on('video:error', () => setVideoError(true))
+    art.on('video:error', () => {
+      setVideoError(true)
+      failureProbe.abort()
+      failureProbe = new AbortController()
+      void playbackFailure(src, failureProbe.signal).then(setServerFailure, () => {})
+    })
     art.on('seek', (_currentTime, requestedTime) => {
       if (!useTranscodeRef.current) return
       const virtualNow = currentTimeRef.current
@@ -1098,14 +1133,14 @@ export default function VideoPlayer({
       const pos = currentTimeRef.current || art.currentTime || 0
       const total = displayDurationRef.current || art.duration || undefined
       if (pos > 0) {
-        api.saveProgress(movieId, pos, total, true, captureContinueSnapshot).catch(err => {
-          console.error('VideoPlayer: final progress save failed', err)
-        })
+        void saveProgress(movieId, pos, total, true, captureContinueSnapshot)
       }
       if (import.meta.env.DEV) console.info('VideoPlayer cleanup: destroying ArtPlayer and subtitle resources')
       restoringDocumentTitleRef.current = true
       artReadyRef.current = false
       subtitleSwitchRequestRef.current += 1
+      switchUrlSeqRef.current += 1
+      failureProbe.abort()
       window.clearTimeout(progressSaveTimerRef.current)
       window.clearTimeout(resumeTimerRef.current)
       window.clearTimeout(keyHoldTimer.current)
@@ -1119,12 +1154,7 @@ export default function VideoPlayer({
       try {
         artContainerRef.current?.querySelectorAll('.artplayer-plugin-ass, .JASSUB, canvas[data-mediatree-subtitle="ass"]').forEach(node => node.remove())
       } catch {}
-      document.body.classList.remove('artplayer-fullscreen-web', 'art-fullscreen-web')
-      document.documentElement.classList.remove('artplayer-fullscreen-web', 'art-fullscreen-web')
-      document.body.style.overflow = ''
-      document.documentElement.style.overflow = ''
-      document.body.style.touchAction = ''
-      document.documentElement.style.touchAction = ''
+      restorePageLock()
       artRef.current = null
       setArtInstance(null)
       setPlayerChromeVisible(true)
@@ -1138,6 +1168,7 @@ export default function VideoPlayer({
     const wasPlaying = pendingAutoPlay.current || art.playing
     streamSrcRef.current = streamSrc
     setVideoError(false)
+    setServerFailure('')
     clearRenderedSubtitles(art)
     art.pause()
     art.switchUrl(streamSrc).then(() => {
@@ -1369,8 +1400,13 @@ export default function VideoPlayer({
         {videoError && (
           <div className="player-error-overlay absolute inset-0 z-30 flex items-center justify-center p-4">
             <div className="player-modal max-w-sm rounded-3xl p-5 text-center">
-              <p className="mb-2 font-semibold">该视频解码失败</p>
-              <p className="player-modal-muted mb-4 text-xs">浏览器不支持此视频的音视频编码</p>
+              <p className="mb-2 font-semibold">{serverFailure ? '暂时无法播放' : '该视频解码失败'}</p>
+              <p className="player-modal-muted mb-4 text-xs">{serverFailure || '浏览器不支持此视频的音视频编码'}</p>
+              {serverFailure ? (
+                <button onClick={reloadSource} className="player-modal-primary rounded-full px-4 py-2 text-sm font-semibold transition-all">
+                  重试
+                </button>
+              ) : (
               <div className="flex flex-col justify-center gap-2 sm:flex-row">
                 <button onClick={() => startTranscode('audio')} className="player-modal-primary rounded-full px-4 py-2 text-sm font-semibold transition-all">
                   音频转码播放
@@ -1379,6 +1415,7 @@ export default function VideoPlayer({
                   完整转码
                 </button>
               </div>
+              )}
             </div>
           </div>
         )}

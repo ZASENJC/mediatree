@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { api } from '../../sdk/api'
+import { errorText } from '../../sdk/api/errors'
 
 interface LibConfig {
   media_root: string
@@ -64,7 +65,7 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
         password: '',
       })))
       setLoaded(true)
-    }).catch(() => setLoaded(true))
+    }).catch(err => { setError(errorText(err, '读取媒体库列表失败')); setLoaded(true) })
   }, [])
 
   const updateLib = (idx: number, patch: Partial<LibConfig>) => {
@@ -83,8 +84,8 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
         password: l.password,
       })), tmdbAccessToken)
       onComplete()
-    } catch {
-      setError('保存失败')
+    } catch (err) {
+      setError(errorText(err, '保存失败'))
     }
     setSaving(false)
   }

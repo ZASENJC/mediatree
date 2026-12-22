@@ -1,0 +1,58 @@
+import { apiErrorFrom, errorText, isAbortError } from '../../sdk/api/errors'
+
+/** 记下播放器会改动的页面样式，返回恢复函数；别的功能设置的值不能被抹掉。 */
+export function rememberPageLock(): () => void {
+  const elements = [document.body, document.documentElement]
+  const saved = elements.map(element => ({
+    overflow: element.style.overflow,
+    touchAction: element.style.touchAction,
+  }))
+  return () => {
+    elements.forEach((element, index) => {
+      element.classList.remove('artplayer-fullscreen-web', 'art-fullscreen-web')
+      element.style.overflow = saved[index].overflow
+      element.style.touchAction = saved[index].touchAction
+    })
+  }
+}
+
+export async function copyText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  try {
+    textarea.focus()
+    textarea.select()
+    document.execCommand('copy')
+  } finally {
+    textarea.remove()
+  }
+}
+
+/**
+ * `<video>` 只报"播放失败"，分不清是解码问题还是服务器没给数据。
+ * 取一个字节看服务器怎么说；返回空串表示服务器正常。
+ */
+export async function playbackFailure(src: string, signal: AbortSignal): Promise<string> {
+  const request = new AbortController()
+  const abort = () => request.abort()
+  signal.addEventListener('abort', abort, { once: true })
+  try {
+    const res = await fetch(src, { headers: { Range: 'bytes=0-0' }, signal: request.signal, cache: 'no-store' })
+    if (res.ok) return ''
+    if (res.status === 404) return '找不到视频文件，可能已被移动或媒体文件夹没有挂载'
+    return errorText(await apiErrorFrom(res))
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    return errorText(error)
+  } finally {
+    signal.removeEventListener('abort', abort)
+    request.abort()
+  }
+}

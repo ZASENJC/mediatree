@@ -71,7 +71,7 @@ describe('route matching', () => {
   it('knows every built-in route', () => {
     const catalog = new FeatureCatalog({ builtin: builtinDescriptors() })
     const patterns = catalog.routePatterns()
-    for (const expected of ['/', '/browse', '/folder', '/detail/:id', '/favorites', '/settings', '/login', '/setup']) {
+    for (const expected of ['/', '/browse', '/folder', '/detail/:id', '/favorites', '/settings', '/library-health', '/login', '/setup']) {
       expect(patterns).toContain(expected)
     }
   })

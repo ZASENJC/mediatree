@@ -8,16 +8,7 @@ interface Props {
   mode: VRMode
 }
 
-let _threeCache: typeof import('three') | null = null
-let _threeLoadPromise: Promise<typeof import('three')> | null = null
-
-function loadThree(): Promise<typeof import('three')> {
-  if (_threeCache) return Promise.resolve(_threeCache)
-  if (!_threeLoadPromise) {
-    _threeLoadPromise = import('three').then(m => { _threeCache = m; return m })
-  }
-  return _threeLoadPromise
-}
+const RADIANS = Math.PI / 180
 
 function stereoConfig(mode: VRMode): { repeat: [number, number]; offset: [number, number] } {
   if (mode.startsWith('sbs')) return { repeat: [0.5, 1], offset: [0, 0] }
@@ -49,19 +40,30 @@ export default function VRVideoLayer({ art, mode }: Props) {
 
     const cleanupFns: Array<() => void> = []
 
-    loadThree().then((THREE) => {
+    // 逐个取用到的类，打包时才能去掉 three 里没用到的部分。
+    import('three').then(({
+      LinearFilter,
+      Mesh,
+      MeshBasicMaterial,
+      PerspectiveCamera,
+      SRGBColorSpace,
+      Scene,
+      SphereGeometry,
+      VideoTexture,
+      WebGLRenderer,
+    }) => {
       if (disposed || !hostRef.current) return
-      scene = new THREE.Scene()
-      camera = new THREE.PerspectiveCamera(fov, host.clientWidth / Math.max(1, host.clientHeight), 1, 1100)
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      scene = new Scene()
+      camera = new PerspectiveCamera(fov, host.clientWidth / Math.max(1, host.clientHeight), 1, 1100)
+      renderer = new WebGLRenderer({ antialias: true, alpha: true })
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
       renderer.setSize(host.clientWidth, host.clientHeight)
       host.appendChild(renderer.domElement)
 
-      texture = new THREE.VideoTexture(video)
-      texture.colorSpace = THREE.SRGBColorSpace
-      texture.minFilter = THREE.LinearFilter
-      texture.magFilter = THREE.LinearFilter
+      texture = new VideoTexture(video)
+      texture.colorSpace = SRGBColorSpace
+      texture.minFilter = LinearFilter
+      texture.magFilter = LinearFilter
 
       const sc = stereoConfig(mode)
       texture.repeat.set(...sc.repeat)
@@ -69,11 +71,11 @@ export default function VRVideoLayer({ art, mode }: Props) {
 
       const is180 = mode.includes('180')
       const geometry = is180
-        ? new THREE.SphereGeometry(500, 64, 32, 0, Math.PI)
-        : new THREE.SphereGeometry(500, 64, 32)
+        ? new SphereGeometry(500, 64, 32, 0, Math.PI)
+        : new SphereGeometry(500, 64, 32)
       geometry.scale(-1, 1, 1)
-      const material = new THREE.MeshBasicMaterial({ map: texture })
-      mesh = new THREE.Mesh(geometry, material)
+      const material = new MeshBasicMaterial({ map: texture })
+      mesh = new Mesh(geometry, material)
       scene.add(mesh)
 
       const resize = () => {
@@ -87,8 +89,8 @@ export default function VRVideoLayer({ art, mode }: Props) {
       const render = () => {
         if (disposed) return
         lat = Math.max(-85, Math.min(85, lat))
-        const phi = THREE.MathUtils.degToRad(90 - lat)
-        const theta = THREE.MathUtils.degToRad(lon)
+        const phi = (90 - lat) * RADIANS
+        const theta = lon * RADIANS
         camera.lookAt(
           500 * Math.sin(phi) * Math.cos(theta),
           500 * Math.cos(phi),
@@ -142,6 +144,11 @@ export default function VRVideoLayer({ art, mode }: Props) {
       })
       resize()
       render()
+    }).catch(err => {
+      if (disposed) return
+      console.error('VR layer failed', err)
+      video.classList.remove('mediatree-vr-video-hidden')
+      art!.notice.show = 'VR 画面加载失败，已按普通画面播放'
     })
 
     video.classList.add('mediatree-vr-video-hidden')
@@ -157,6 +164,8 @@ export default function VRVideoLayer({ art, mode }: Props) {
       }
       texture?.dispose?.()
       renderer?.dispose?.()
+      // 只 dispose 不会立刻归还 WebGL 上下文，浏览器同时只允许十几个。
+      renderer?.forceContextLoss?.()
       if (renderer?.domElement?.parentElement) renderer.domElement.parentElement.removeChild(renderer.domElement)
     }
   }, [art, mode])

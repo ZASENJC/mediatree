@@ -1,5 +1,33 @@
 import { useState, useEffect } from 'react'
 import { api, setToken, getToken, getServerUrl, setServerUrl, isNativeApp } from '../../sdk/api'
+import { ApiError, errorText } from '../../sdk/api/errors'
+
+function loginErrorText(error: unknown, setupMode: boolean): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return '账号或密码错误'
+    if (error.status === 409) return '管理员账号状态已变化，请刷新页面后重试'
+    if (error.status === 429 && !/[\u4e00-\u9fff]/.test(error.message)) return '尝试次数过多，请稍后再试'
+  }
+  return errorText(error, setupMode ? '初始化失败' : '登录失败，请稍后再试')
+}
+
+function AdminLostHelp({ detail, onBack }: { detail: string; onBack: () => void }) {
+  return (
+    <div className="glass-modal space-y-3 p-6" role="alert">
+      <h2 className="text-lg font-semibold text-apple-yellow">管理员账号信息丢失</h2>
+      <p className="text-sm text-gray-300">{detail}</p>
+      <p className="text-sm text-gray-400">为了防止别人抢先创建账号，网页上不能重新初始化。请在运行 MediaTree 的机器上选一种办法：</p>
+      <ol className="list-decimal space-y-2 pl-5 text-sm text-gray-300">
+        <li>从备份恢复数据目录里的 <code className="text-white">config.json</code>，然后重启。</li>
+        <li>
+          执行下面的命令重置管理员，媒体库和播放记录不受影响：
+          <code className="mt-1 block select-all break-all rounded-xl bg-black/30 px-3 py-2 text-xs text-white">docker exec 容器名 mt-host reset-admin</code>
+        </li>
+      </ol>
+      <button type="button" onClick={onBack} className="glass-button w-full py-2 text-sm">已处理，重新检查</button>
+    </div>
+  )
+}
 
 export default function Login({ onLogin }: { onLogin?: () => void }) {
   const nativeApp = isNativeApp()
@@ -8,6 +36,8 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [adminLost, setAdminLost] = useState('')
+  const [waitSeconds, setWaitSeconds] = useState(0)
   const [needAuth, setNeedAuth] = useState(true)
   const [authConfigured, setAuthConfigured] = useState(true)
   const [checking, setChecking] = useState(true)
@@ -42,8 +72,15 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
     }).catch(() => setChecking(false))
   }, [nativeApp])
 
+  useEffect(() => {
+    if (waitSeconds <= 0) return
+    const timer = window.setTimeout(() => setWaitSeconds(seconds => seconds - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [waitSeconds])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (waitSeconds > 0) return
     if (nativeApp) {
       const normalized = setServerUrl(serverUrlInput)
       setServerUrlInput(normalized)
@@ -84,7 +121,9 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
         window.location.href = '/'
       }
     } catch (err) {
-      setError(err instanceof TypeError ? '无法连接服务器' : (setupMode ? ((err instanceof Error && err.message) || '初始化失败') : '账号或密码错误'))
+      if (err instanceof ApiError && err.code === 'admin_lost') setAdminLost(err.message)
+      else setError(loginErrorText(err, setupMode))
+      if (err instanceof ApiError && err.status === 429) setWaitSeconds(err.retryAfter)
     }
     setLoading(false)
   }
@@ -112,6 +151,9 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
           <p className="mt-2 text-sm text-gray-500">{setupMode ? '创建管理员账号后开始使用' : '登录以访问媒体库'}</p>
         </div>
 
+        {adminLost ? (
+          <AdminLostHelp detail={adminLost} onBack={() => window.location.reload()} />
+        ) : (
         <form onSubmit={handleSubmit} className="glass-modal space-y-4 p-6">
           {nativeApp && (
             <div>
@@ -150,16 +192,17 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
             />
           </div>
           {error && (
-            <p className="text-sm text-red-400">{error}</p>
+            <p role="alert" className="text-sm text-red-400">{error}</p>
           )}
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || waitSeconds > 0}
             className="glass-button-primary w-full py-2.5 text-sm"
           >
-            {loading ? '连接中...' : (setupMode ? '创建并进入' : (nativeApp ? '连接 / 登录' : '登录'))}
+            {waitSeconds > 0 ? `请等待 ${waitSeconds} 秒` : loading ? '连接中...' : (setupMode ? '创建并进入' : (nativeApp ? '连接 / 登录' : '登录'))}
           </button>
         </form>
+        )}
       </div>
     </div>
   )

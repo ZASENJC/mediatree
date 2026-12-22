@@ -11,7 +11,6 @@ export default {
       './components/**/*.{js,ts,jsx,tsx}',
       './features/**/*.{js,ts,jsx,tsx}',
       './extensions/**/*.{js,ts,jsx,tsx}',
-      './legacy/**/*.{js,ts,jsx,tsx}',
       // `theme.test.ts` asserts on expected class names as bare strings, and the
       // pre-workspace build scanned it as part of `src/**`. Scanning only that
       // one file keeps the emitted CSS identical to the old layout without
