@@ -7,14 +7,13 @@ use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
-use contracts::events::{EventEnvelope, EventType};
+use contracts::events::EventType;
 use contracts::routes::Auth;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use super::{blocking, lock, parse, ApiError, AppState, Caller, Forwarded};
 use crate::config::{patched, AuthState, Config, ConfigFile, PatchError};
-use crate::ids::{now_iso, ulid};
 use crate::runtime_db::ADMIN_CONFIGURED;
 
 type Answer = Result<Json<Value>, ApiError>;
@@ -156,21 +155,13 @@ where
         let next = next(state, &config)?;
         config.update(next).map_err(ApiError::internal)?;
         let revision = config.revision();
-        let runtime = lock(&state.runtime);
         if AuthState::of(&config, true) == AuthState::Configured {
-            let _ = runtime.set_fact(ADMIN_CONFIGURED, "1");
+            let _ = lock(&state.runtime).set_fact(ADMIN_CONFIGURED, "1");
         }
         let mut data = Map::new();
         data.insert("version".to_string(), revision.into());
         // The change is already durable; a lost announcement must not report it as failed.
-        let _ = runtime.publish_event(&EventEnvelope::new(
-            ulid(),
-            EventType::ConfigChanged,
-            "host@1",
-            now_iso(),
-            String::new(),
-            data,
-        ));
+        let _ = state.events.publish_own(EventType::ConfigChanged, "", data);
         Ok(revision)
     })
     .await

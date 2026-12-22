@@ -1,6 +1,7 @@
-//! `/internal/events/*`.
+//! `/internal/events/*` between modules, and `/api/events` for browsers.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::{Body, Bytes};
 use axum::extract::{Query, State};
@@ -8,10 +9,18 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use contracts::events::{EventEnvelope, EventType};
+use contracts::routes::Auth;
+use futures_util::Stream;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::broadcast::Receiver;
 
-use super::{lock, ApiError, AppState, Caller};
+use super::{blocking, parse, ApiError, AppState, Caller, Forwarded};
+use crate::events::Start;
+
+/// An idle stream sends an empty line this often, so that both ends notice a dead peer.
+const HEARTBEAT: Duration = Duration::from_secs(15);
 
 pub(super) async fn publish(
     State(state): State<Arc<AppState>>,
@@ -30,9 +39,10 @@ pub(super) async fn publish(
             format!("事件来源必须是 {}", caller.source()),
         ));
     }
-    let seq = lock(&state.runtime)
-        .publish_event(&envelope)
-        .map_err(ApiError::internal)?;
+    let seq = blocking(&state, move |state| {
+        state.events.publish(&envelope).map_err(ApiError::internal)
+    })
+    .await?;
     Ok(Json(json!({ "ok": true, "seq": seq })))
 }
 
@@ -46,63 +56,160 @@ pub(super) struct SubscribeQuery {
 
 pub(super) async fn subscribe(
     State(state): State<Arc<AppState>>,
-    _caller: Caller,
+    caller: Caller,
     Query(query): Query<SubscribeQuery>,
 ) -> Result<Response, ApiError> {
-    let types = parse_types(&query.types).map_err(ApiError::bad_request)?;
-    let start_after = match query.after {
-        Some(seq) => seq,
-        None => lock(&state.runtime).latest_seq().unwrap_or(0),
+    let names = query.types.split(',').filter(|name| !name.is_empty());
+    let mut types = parse_types(names)?;
+    if types.is_empty() {
+        types = EventType::ALL.to_vec();
+    }
+    if let Some(consumer) = &query.consumer {
+        own_consumer(&caller, consumer)?;
+    }
+    let start = match (query.after, query.consumer) {
+        (Some(seq), _) => Start::After(seq),
+        (None, Some(consumer)) => Start::Committed(consumer),
+        (None, None) => Start::Now,
     };
-    let consumer = query.consumer;
-    let stream = futures_util::stream::unfold(
-        (start_after, state, types, consumer),
-        |(after, state, types, consumer)| async move {
-            loop {
-                let batch = lock(&state.runtime).events_since(after, &types, 128).ok()?;
-                if batch.is_empty() {
-                    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-                    continue;
+    let subscription = blocking(&state, move |state| {
+        let subscription = state.events.subscribe(&start, &types);
+        subscription.map_err(ApiError::internal)
+    })
+    .await?;
+    let lines = futures_util::stream::unfold(subscription, |mut subscription| async {
+        let lines = match tokio::time::timeout(HEARTBEAT, subscription.next()).await {
+            Err(_) => "\n".to_string(),
+            Ok(batch) => {
+                let mut lines = String::new();
+                for event in batch? {
+                    let mut line = json!(event.envelope);
+                    line["seq"] = json!(event.seq);
+                    push_line(&mut lines, &line);
                 }
-                let mut chunk = String::new();
-                let mut next = after;
-                for stored in batch {
-                    let Ok(text) = serde_json::to_string(&stored.envelope) else {
-                        continue;
-                    };
-                    chunk.push_str(&text);
-                    chunk.push('\n');
-                    next = stored.seq;
-                    if let Some(consumer) = consumer.as_deref() {
-                        let _ = lock(&state.runtime).ack_event(
-                            consumer,
-                            stored.envelope.kind,
-                            stored.seq,
-                        );
-                    }
-                }
-                let bytes = Bytes::from(chunk);
-                return Some((
-                    Ok::<_, std::convert::Infallible>(bytes),
-                    (next, state, types, consumer),
-                ));
+                lines
             }
-        },
-    );
-    Ok((
-        [
-            ("content-type", "application/x-ndjson"),
-            ("cache-control", "no-store"),
-        ],
-        Body::from_stream(stream),
-    )
-        .into_response())
+        };
+        Some((lines, subscription))
+    });
+    Ok(ndjson(lines))
 }
 
-pub(super) fn parse_types(raw: &str) -> Result<Vec<EventType>, String> {
-    raw.split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .map(|name| EventType::parse(name).ok_or_else(|| format!("未知的事件类型 {name}")))
+#[derive(Debug, Deserialize)]
+struct CommitBody {
+    consumer: String,
+    types: Vec<String>,
+    seq: i64,
+}
+
+pub(super) async fn commit(
+    State(state): State<Arc<AppState>>,
+    caller: Caller,
+    body: Bytes,
+) -> Result<Json<Value>, ApiError> {
+    let body: CommitBody = parse(&body)?;
+    own_consumer(&caller, &body.consumer)?;
+    let types = parse_types(body.types.iter().map(String::as_str))?;
+    blocking(&state, move |state| {
+        let committed = state.events.commit(&body.consumer, &types, body.seq);
+        committed.map_err(ApiError::internal)
+    })
+    .await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// What browsers get to see: public task objects and a few event types, from now on.
+pub(super) async fn public(
+    State(state): State<Arc<AppState>>,
+    from: Forwarded,
+) -> Result<Response, ApiError> {
+    from.require(Auth::App)?;
+    let types: Vec<EventType> = EventType::ALL.into_iter().filter(is_ui_event).collect();
+    let tasks = state.tasks.subscribe();
+    let subscription = state.events.subscribe(&Start::Now, &types);
+    let subscription = subscription.map_err(ApiError::internal)?;
+    let lines = futures_util::stream::unfold((subscription, tasks), |mut sources| async {
+        let (subscription, tasks) = &mut sources;
+        let lines = tokio::select! {
+            batch = subscription.next() => {
+                let mut lines = String::new();
+                for event in batch? {
+                    let event = event.envelope;
+                    let line = json!({ "type": event.kind, "ts": event.ts, "data": event.data });
+                    push_line(&mut lines, &line);
+                }
+                lines
+            }
+            line = next_task(tasks) => line?,
+            () = tokio::time::sleep(HEARTBEAT) => "\n".to_string(),
+        };
+        Some((lines, sources))
+    });
+    Ok(ndjson(lines))
+}
+
+async fn next_task(tasks: &mut Receiver<Value>) -> Option<String> {
+    loop {
+        match tasks.recv().await {
+            Ok(task) => {
+                let mut line = String::new();
+                let ts = &task["updated_at"];
+                push_line(
+                    &mut line,
+                    &json!({ "type": "task.updated", "ts": ts, "data": task }),
+                );
+                return Some(line);
+            }
+            // Only the newest state matters to a page that fell behind.
+            Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => return None,
+        }
+    }
+}
+
+fn is_ui_event(kind: &EventType) -> bool {
+    matches!(
+        kind,
+        EventType::ModuleStateChanged
+            | EventType::ScanCompleted
+            | EventType::MetadataApplied
+            | EventType::LibraryRegistered
+            | EventType::LibrarySettingsChanged
+    )
+}
+
+/// Offsets belong to a module, not to one of its generations.
+fn own_consumer(caller: &Caller, consumer: &str) -> Result<(), ApiError> {
+    if consumer == caller.module {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        StatusCode::FORBIDDEN,
+        "consumer_mismatch",
+        format!("consumer 必须是 {}", caller.module),
+    ))
+}
+
+fn parse_types<'a>(names: impl Iterator<Item = &'a str>) -> Result<Vec<EventType>, ApiError> {
+    names
+        .map(|name| {
+            EventType::parse(name.trim())
+                .ok_or_else(|| ApiError::bad_request(format!("未知的事件类型 {name}")))
+        })
         .collect()
+}
+
+fn push_line(lines: &mut String, line: &Value) {
+    lines.push_str(&line.to_string());
+    lines.push('\n');
+}
+
+fn ndjson(lines: impl Stream<Item = String> + Send + 'static) -> Response {
+    use futures_util::StreamExt;
+    let body = Body::from_stream(lines.map(Ok::<_, std::convert::Infallible>));
+    let headers = [
+        ("content-type", "application/x-ndjson"),
+        ("cache-control", "no-store"),
+    ];
+    (headers, body).into_response()
 }

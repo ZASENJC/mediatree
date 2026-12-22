@@ -18,6 +18,7 @@ use contracts::manifest::{
     Drain, DrainMode, Health, HotSwap, ModuleKind, ModuleManifest, ModuleRoute, Permissions,
     Platform, Protocol, Resources, StorageSpec,
 };
+use host::events::EventLog;
 use host::identity::RootKey;
 use host::lifecycle::{backoff_for, FailureWindow, ModuleState};
 use host::logs::LogFile;
@@ -100,7 +101,7 @@ async fn main() {
     let log = std::sync::Arc::new(std::sync::Mutex::new(LogFile::open(&dir).expect("log")));
     supervisor
         .install_recorder(Recorder {
-            runtime: Some(runtime),
+            events: Some(EventLog::new(runtime)),
             log: Some(log),
             ..Recorder::default()
         })

@@ -10,6 +10,7 @@ use contracts::manifest::ModuleKind;
 use contracts::ModuleManifest;
 use host::capabilities::Registry;
 use host::config::{Config, ConfigFile};
+use host::events::EventLog;
 use host::http::{router, AppState};
 use host::identity::RootKey;
 use host::lifecycle::Policy;
@@ -94,18 +95,19 @@ impl Harness {
         let supervisor = Supervisor::new(paths, RootKey::from_bytes([9; 32]));
         let runtime = RuntimeDb::open(&data_dir).expect("runtime.db");
         let runtime = Arc::new(std::sync::Mutex::new(runtime));
-        let state = Arc::new(AppState::new(
-            config,
-            VersionState::new("1.1.01", "1.1.01", CurrentSource::Base),
-            registry,
-            Tasks::open(Arc::clone(&runtime)).expect("tasks"),
+        let state = Arc::new(AppState {
+            config: std::sync::Mutex::new(config),
+            version: VersionState::new("1.1.01", "1.1.01", CurrentSource::Base),
+            capabilities: Arc::new(std::sync::Mutex::new(registry)),
+            tasks: Tasks::open(Arc::clone(&runtime)).expect("tasks"),
+            events: EventLog::new(Arc::clone(&runtime)),
             runtime,
-            supervisor.clone(),
-            false,
-        ));
+            supervisor: supervisor.clone(),
+            had_admin: false,
+        });
         supervisor
             .install_recorder(Recorder {
-                runtime: Some(Arc::clone(&state.runtime)),
+                events: Some(state.events.clone()),
                 log: None,
                 registry: Some(Arc::clone(&state.capabilities)),
                 tasks: Some(state.tasks.clone()),

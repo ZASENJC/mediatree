@@ -61,12 +61,11 @@ async fn run(config: BootstrapConfig) -> Result<(), u8> {
     })?;
 
     // 2. The recorder: transitions go to runtime.db, the log and the registry.
-    let runtime = Arc::clone(&bootstrapped.state.runtime);
     let registry = Arc::clone(&bootstrapped.state.capabilities);
     bootstrapped
         .supervisor
         .install_recorder(Recorder {
-            runtime: Some(runtime),
+            events: Some(bootstrapped.state.events.clone()),
             log: Some(Arc::clone(&bootstrapped.log)),
             registry: Some(registry),
             tasks: Some(bootstrapped.state.tasks.clone()),
@@ -159,10 +158,24 @@ async fn run(config: BootstrapConfig) -> Result<(), u8> {
         });
     }
 
+    let events = bootstrapped.state.events.clone();
+    let retention = tokio::spawn(async move {
+        let mut hourly = tokio::time::interval(std::time::Duration::from_secs(3600));
+        loop {
+            hourly.tick().await;
+            let events = events.clone();
+            let _ = tokio::task::spawn_blocking(move || events.prune()).await;
+        }
+    });
+
     // 6. Serve until a signal, then forward it to every child.
     let app = router(Arc::clone(&bootstrapped.state));
     let supervisor = bootstrapped.supervisor.clone();
-    let served = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal());
+    let events = bootstrapped.state.events.clone();
+    let served = axum::serve(listener, app).with_graceful_shutdown(async move {
+        shutdown_signal().await;
+        events.close();
+    });
     if let Err(error) = served.await {
         eprintln!("host: 服务异常退出: {error}");
         modules_handle.abort();
@@ -171,6 +184,7 @@ async fn run(config: BootstrapConfig) -> Result<(), u8> {
     }
     // `04 §1` / `ADR-005`: SIGTERM reaches every module's process group.
     eprintln!("host: 收到停止信号，正在转发 SIGTERM");
+    retention.abort();
     // Stop the loops first: the probe would otherwise keep counting failures against
     // children that are being terminated, and `shutdown` would race a `record_exit`
     // that schedules a restart of a module it is about to stop.

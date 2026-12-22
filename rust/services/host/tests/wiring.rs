@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use host::capabilities::Registry;
+use host::events::EventLog;
 use host::identity::RootKey;
 use host::lifecycle::{ModuleState, Policy};
 use host::modules::{discover, exit_watch, register_capabilities, start_all};
@@ -103,9 +104,9 @@ fn supervisor(paths: &Paths) -> Supervisor {
 async fn install(supervisor: &Supervisor, dir: &Path) {
     supervisor
         .install_recorder(Recorder {
-            runtime: Some(Arc::new(std::sync::Mutex::new(
+            events: Some(EventLog::new(Arc::new(std::sync::Mutex::new(
                 RuntimeDb::open(dir).expect("runtime.db"),
-            ))),
+            )))),
             log: None,
             tasks: None,
             registry: Some(Arc::new(std::sync::Mutex::new(Registry::new(

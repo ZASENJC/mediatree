@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::capabilities::Registry;
 use crate::config::{browser_db_has_library, AuthState, ConfigError, ConfigFile, Environment};
+use crate::events::EventLog;
 use crate::http::AppState;
 use crate::identity::RootKey;
 use crate::logs::LogFile;
@@ -180,15 +181,16 @@ pub fn bootstrap(
     let mut registry = Registry::new(&config.run_root);
     registry.register_host(&paths.host_socket);
     let supervisor = Supervisor::new(paths, root);
-    let state = Arc::new(AppState::new(
-        config_file,
+    let state = Arc::new(AppState {
+        config: std::sync::Mutex::new(config_file),
         version,
-        registry,
-        tasks,
+        capabilities: Arc::new(std::sync::Mutex::new(registry)),
+        events: EventLog::new(Arc::clone(&runtime)),
         runtime,
-        supervisor.clone(),
+        tasks,
+        supervisor: supervisor.clone(),
         had_admin,
-    ));
+    });
     Ok(Bootstrapped {
         state,
         supervisor,

@@ -50,11 +50,13 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{broadcast, watch, Mutex};
 
 use crate::capabilities::{socket_path, Registry};
+use crate::events::EventLog;
 use crate::identity::RootKey;
 use crate::lifecycle::{
     backoff_for, transition, FailureWindow, LifecycleEvent, ModuleState, Policy, ReadinessStreak,
 };
 use crate::logs::{format_asctime, format_child_line, ChildLine, ChildStream, LogFile, LogLevel};
+use crate::runtime_db::RuntimeDb;
 
 /// How often the supervisor probes `/internal/ready` (04 §1 has no number; 2 s makes
 /// three consecutive failures take ≤ 6 s, well inside a human's "is it up?" window).
@@ -658,13 +660,8 @@ struct Inner {
 /// A recording sink for transitions: `runtime.db` + the aggregated log.
 #[derive(Debug, Default)]
 pub struct Recorder {
-    /// The event/database sink.
-    ///
-    /// Wrapped in a `std::sync::Mutex` rather than used as a bare `Arc`: rusqlite's
-    /// `Connection` is `Send` but **not** `Sync`, so `Arc<RuntimeDb>` cannot be
-    /// shared across the supervisor's tasks. The guard is never held across an
-    /// `.await`, and every call is a short synchronous statement.
-    pub runtime: Option<Arc<std::sync::Mutex<crate::runtime_db::RuntimeDb>>>,
+    /// `runtime.db` and the event log.
+    pub events: Option<EventLog>,
     /// The log file.
     pub log: Option<Arc<std::sync::Mutex<LogFile>>>,
     /// The capability registry, so a state change flips resolution immediately.
@@ -680,15 +677,16 @@ impl Recorder {
         Self::default()
     }
 
+    fn runtime(&self) -> Option<&Arc<std::sync::Mutex<RuntimeDb>>> {
+        self.events.as_ref().map(EventLog::runtime)
+    }
+
     /// Records one transition everywhere that cares.
     fn record(&self, change: &StateChange) {
-        if let Some(runtime) = &self.runtime {
-            let _ = lock(runtime).record_state(
-                &change.module,
-                change.to.as_str(),
-                change.generation,
-                change.error.as_deref(),
-            );
+        if let Some(events) = &self.events {
+            if let Err(error) = events.record_transition(change) {
+                eprintln!("host: 无法记录模块 {} 的状态：{error}", change.module);
+            }
         }
         if let Some(registry) = &self.registry {
             let mut registry = lock(registry);
@@ -1110,7 +1108,7 @@ impl Supervisor {
             error: None,
         };
         let recordings = self.inner.recordings.lock().await;
-        if let Some(runtime) = &recordings.runtime {
+        if let Some(runtime) = recordings.runtime() {
             let runtime = lock(runtime);
             let _ = runtime.record_generation_started(
                 &slot.spec.manifest.id,
@@ -1167,7 +1165,7 @@ impl Supervisor {
         };
         slot.state = next;
         let recordings = self.inner.recordings.lock().await;
-        if let Some(runtime) = &recordings.runtime {
+        if let Some(runtime) = recordings.runtime() {
             let _ = lock(runtime).record_generation_stopped(
                 &slot.spec.manifest.id,
                 generation,
@@ -1295,7 +1293,7 @@ impl Supervisor {
                     error: None,
                 };
                 let recordings = self.inner.recordings.lock().await;
-                if let Some(runtime) = &recordings.runtime {
+                if let Some(runtime) = recordings.runtime() {
                     let _ = lock(runtime).record_generation_stopped(
                         module,
                         slot.generation,
@@ -1448,7 +1446,7 @@ impl Supervisor {
             error: None,
         };
         let recordings = self.inner.recordings.lock().await;
-        if let Some(runtime) = &recordings.runtime {
+        if let Some(runtime) = recordings.runtime() {
             let _ = lock(runtime).record_generation_stopped(
                 module,
                 slot.generation,

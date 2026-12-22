@@ -17,7 +17,7 @@ pub struct StoredEvent {
 /// A consumer's progress through one event type (`03 §5`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsumerOffset {
-    /// Consumer id (`<module>@<gen>`).
+    /// Consumer id: the module's id, whatever its generation.
     pub consumer: String,
     /// Event type.
     pub kind: String,
@@ -28,11 +28,7 @@ pub struct ConsumerOffset {
 impl RuntimeDb {
     /// Appends an event, returning its `seq`.
     ///
-    /// A retried publish is a no-op **and does not consume a sequence number**:
-    /// SQLite's `AUTOINCREMENT` reserves a rowid before the constraint check, so an
-    /// `INSERT OR IGNORE` that lost that check would leave a permanent gap in `seq`.
-    /// Checking first keeps the log dense, which is what lets "offset == `MAX(seq)`"
-    /// mean "caught up".
+    /// Publishing an id again returns the first `seq`.
     ///
     /// # Errors
     ///
@@ -69,77 +65,63 @@ impl RuntimeDb {
         Ok(self.conn.last_insert_rowid())
     }
 
-    /// Events after `after_seq`, optionally restricted to `types`.
+    /// Events past each type's own position, oldest first.
     ///
     /// # Errors
     ///
     /// [`RuntimeDbError`] on a rejected statement or an uninterpretable row.
-    pub fn events_since(
+    pub fn events_after(
         &self,
-        after_seq: i64,
-        types: &[EventType],
+        positions: &[(EventType, i64)],
         limit: usize,
     ) -> Result<Vec<StoredEvent>, RuntimeDbError> {
-        let limit = i64::try_from(limit.max(1)).unwrap_or(i64::MAX);
-        let mut records: Vec<StoredEvent> = Vec::new();
-        if types.is_empty() {
-            let mut statement = self.conn.prepare(
-                "SELECT seq, id, type, version, source, ts, key, data
-                 FROM events WHERE seq > ?1 ORDER BY seq LIMIT ?2",
-            )?;
-            let rows = statement.query_map(params![after_seq, limit], read_event)?;
-            for row in rows {
-                records.push(row?);
-            }
-            return Ok(records);
+        if positions.is_empty() {
+            return Ok(Vec::new());
         }
-        // A `type IN (…)` list built with placeholders, never by string
-        // concatenation: an event type is a closed enum, but the SQL is written as
-        // if it were not.
-        let placeholders: Vec<String> = (0..types.len())
-            .map(|index| format!("?{}", index + 3))
-            .collect();
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let mut values: Vec<&dyn rusqlite::ToSql> = vec![&limit];
+        let mut wanted = Vec::with_capacity(positions.len());
+        let names: Vec<&str> = positions.iter().map(|(kind, _)| kind.as_str()).collect();
+        for (name, (_, seq)) in names.iter().zip(positions) {
+            values.push(name);
+            values.push(seq);
+            let at = values.len();
+            wanted.push(format!("(type = ?{} AND seq > ?{at})", at - 1));
+        }
         let sql = format!(
             "SELECT seq, id, type, version, source, ts, key, data
-             FROM events WHERE seq > ?1 AND type IN ({}) ORDER BY seq LIMIT ?2",
-            placeholders.join(", ")
+             FROM events WHERE {} ORDER BY seq LIMIT ?1",
+            wanted.join(" OR ")
         );
-        let mut statement = self.conn.prepare(&sql)?;
-        let mut values: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(after_seq), Box::new(limit)];
-        for kind in types {
-            values.push(Box::new(kind.as_str().to_string()));
-        }
-        let borrowed: Vec<&dyn rusqlite::ToSql> = values.iter().map(AsRef::as_ref).collect();
-        let rows = statement.query_map(borrowed.as_slice(), read_event)?;
-        for row in rows {
-            records.push(row?);
-        }
-        Ok(records)
+        let mut statement = self.conn.prepare_cached(&sql)?;
+        let rows = statement.query_map(values.as_slice(), read_event)?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// The newest `seq`, i.e. how far a fresh consumer may read.
+    /// The highest `seq` ever given out, including events deleted since.
     ///
     /// # Errors
     ///
     /// [`RuntimeDbError::Sqlite`] on a rejected statement.
     pub fn latest_seq(&self) -> Result<i64, RuntimeDbError> {
-        let seq: i64 =
-            self.conn
-                .query_row("SELECT COALESCE(MAX(seq), 0) FROM events", [], |row| {
-                    row.get(0)
-                })?;
-        Ok(seq)
+        let seq = self
+            .conn
+            .query_row(
+                "SELECT seq FROM sqlite_sequence WHERE name = 'events'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(seq.unwrap_or(0))
     }
 
     /// Records that `consumer` has handled every event up to `seq` of `kind`.
-    ///
-    /// Offsets only move forward: a stale acknowledge from a slow handler must not
-    /// rewind another handler's progress.
+    /// Offsets only move forward.
     ///
     /// # Errors
     ///
     /// [`RuntimeDbError::Sqlite`] on a rejected statement.
-    pub fn ack_event(
+    pub fn commit_offset(
         &self,
         consumer: &str,
         kind: EventType,
@@ -149,10 +131,51 @@ impl RuntimeDb {
             "INSERT INTO consumer_offsets (consumer, type, seq, updated_at)
              VALUES (?1, ?2, ?3, datetime('now'))
              ON CONFLICT(consumer, type) DO UPDATE SET
-                 seq = MAX(consumer_offsets.seq, excluded.seq),
-                 updated_at = excluded.updated_at",
+                 seq = excluded.seq, updated_at = excluded.updated_at
+             WHERE excluded.seq > consumer_offsets.seq",
             params![consumer, kind.as_str(), seq],
         )?;
+        Ok(())
+    }
+
+    /// Deletes events every known consumer has handled: those older than `cutoff`, then
+    /// the oldest ones until at most `cap` events remain.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeDbError::Sqlite`] on a rejected statement.
+    pub fn prune_events(&self, cutoff: &str, cap: i64) -> Result<usize, RuntimeDbError> {
+        const CONSUMED: &str = "NOT EXISTS (SELECT 1 FROM consumer_offsets
+             WHERE consumer_offsets.type = events.type AND consumer_offsets.seq < events.seq)";
+        let old = format!("DELETE FROM events WHERE ts < ?1 AND {CONSUMED}");
+        let deleted = self.conn.execute(&old, params![cutoff])?;
+        let total: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM events", [], |row| row.get(0))?;
+        if total <= cap {
+            return Ok(deleted);
+        }
+        let excess = format!(
+            "DELETE FROM events WHERE seq IN
+             (SELECT seq FROM events WHERE {CONSUMED} ORDER BY seq LIMIT ?1)"
+        );
+        Ok(deleted + self.conn.execute(&excess, params![total - cap])?)
+    }
+
+    /// Forgets the offsets of consumers outside `known`, which nobody will advance again.
+    ///
+    /// # Errors
+    ///
+    /// [`RuntimeDbError::Sqlite`] on a rejected statement.
+    pub fn keep_consumers(&self, known: &[&str]) -> Result<(), RuntimeDbError> {
+        for offset in self.offsets()? {
+            if !known.contains(&offset.consumer.as_str()) {
+                self.conn.execute(
+                    "DELETE FROM consumer_offsets WHERE consumer = ?1",
+                    params![offset.consumer],
+                )?;
+            }
+        }
         Ok(())
     }
 

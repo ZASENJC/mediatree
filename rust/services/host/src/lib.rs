@@ -63,6 +63,7 @@
 pub mod bootstrap;
 pub mod capabilities;
 pub mod config;
+pub mod events;
 pub mod hotswap;
 pub mod http;
 pub mod identity;

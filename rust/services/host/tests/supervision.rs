@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use host::capabilities::Registry;
 use host::config::{Config, ConfigFile};
+use host::events::EventLog;
 use host::identity::RootKey;
 use host::lifecycle::{backoff_for, ModuleState, Policy};
 use host::logs::LogFile;
@@ -142,7 +143,7 @@ async fn a_killed_child_is_restarted_in_a_new_generation() {
     let registry = Arc::new(std::sync::Mutex::new(Registry::new(paths.run_root.clone())));
     supervisor
         .install_recorder(Recorder {
-            runtime: Some(Arc::clone(&runtime)),
+            events: Some(EventLog::new(Arc::clone(&runtime))),
             log: None,
             registry: Some(Arc::clone(&registry)),
             tasks: None,
@@ -228,9 +229,9 @@ async fn five_failures_disable_a_module_and_an_operator_must_enable_it() {
     let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     supervisor
         .install_recorder(Recorder {
-            runtime: Some(Arc::new(std::sync::Mutex::new(
+            events: Some(EventLog::new(Arc::new(std::sync::Mutex::new(
                 RuntimeDb::open(dir.path()).expect("runtime.db"),
-            ))),
+            )))),
             log: None,
             ..Recorder::default()
         })
@@ -375,9 +376,9 @@ async fn a_core_service_keeps_restarting_instead_of_disabling() {
     let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     supervisor
         .install_recorder(Recorder {
-            runtime: Some(Arc::new(std::sync::Mutex::new(
+            events: Some(EventLog::new(Arc::new(std::sync::Mutex::new(
                 RuntimeDb::open(dir.path()).expect("runtime.db"),
-            ))),
+            )))),
             log: None,
             ..Recorder::default()
         })
@@ -481,7 +482,7 @@ async fn a_childs_output_is_aggregated_into_the_log_file() {
     let supervisor = Supervisor::new(paths.clone(), RootKey::from_bytes([1; 32]));
     supervisor
         .install_recorder(Recorder {
-            runtime: None,
+            events: None,
             log: Some(Arc::clone(&log)),
             ..Recorder::default()
         })

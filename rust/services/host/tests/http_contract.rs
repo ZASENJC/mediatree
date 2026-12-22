@@ -144,7 +144,7 @@ async fn api_config_post_writes_atomically_and_publishes_config_changed() {
     let events = {
         let runtime = harness.state.runtime.lock().expect("runtime.db");
         runtime
-            .events_since(0, &[contracts::events::EventType::ConfigChanged], 10)
+            .events_after(&[(contracts::events::EventType::ConfigChanged, 0)], 10)
             .expect("events")
     };
     assert_eq!(events.len(), 1, "one config.changed per change");

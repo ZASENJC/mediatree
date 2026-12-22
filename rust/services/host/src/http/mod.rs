@@ -14,6 +14,7 @@ use serde_json::json;
 
 use crate::capabilities::Registry;
 use crate::config::ConfigFile;
+use crate::events::EventLog;
 use crate::identity::{parse_identity, HOST_GENERATION};
 use crate::runtime_db::RuntimeDb;
 use crate::supervisor::Supervisor;
@@ -46,34 +47,12 @@ pub struct AppState {
     pub runtime: Arc<std::sync::Mutex<RuntimeDb>>,
     /// Long-running work.
     pub tasks: Tasks,
+    /// The event log.
+    pub events: EventLog,
     /// The running modules.
     pub supervisor: Supervisor,
     /// Whether this installation had an administrator or a library when the host started.
     pub had_admin: bool,
-}
-
-impl AppState {
-    /// Assembles the state.
-    #[must_use]
-    pub fn new(
-        config: ConfigFile,
-        version: VersionState,
-        registry: Registry,
-        tasks: Tasks,
-        runtime: Arc<std::sync::Mutex<RuntimeDb>>,
-        supervisor: Supervisor,
-        had_admin: bool,
-    ) -> Self {
-        Self {
-            config: std::sync::Mutex::new(config),
-            version,
-            capabilities: Arc::new(std::sync::Mutex::new(registry)),
-            runtime,
-            tasks,
-            supervisor,
-            had_admin,
-        }
-    }
 }
 
 /// Builds the router.
@@ -110,6 +89,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/internal/routes", get(internal::routes))
         .route("/internal/events/publish", post(events::publish))
         .route("/internal/events/subscribe", get(events::subscribe))
+        .route("/internal/events/commit", post(events::commit))
+        .route("/api/events", get(events::public))
         .with_state(state)
 }
 

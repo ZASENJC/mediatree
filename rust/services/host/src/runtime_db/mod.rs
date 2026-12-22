@@ -5,7 +5,10 @@
 
 use std::path::{Path, PathBuf};
 
+use contracts::events::EventEnvelope;
 use rusqlite::{params, Connection, OptionalExtension};
+
+use crate::supervisor::StateChange;
 
 mod events;
 mod swaps;
@@ -300,24 +303,30 @@ impl RuntimeDb {
         Ok(())
     }
 
-    /// Records a state change only (the common case: the manifest did not move).
+    /// Stores a module's new state and its event, both or neither.
     ///
     /// # Errors
     ///
-    /// [`RuntimeDbError::Sqlite`] on a rejected statement.
-    pub fn record_state(
+    /// [`RuntimeDbError`] on a rejected statement.
+    pub fn record_transition(
         &self,
-        module: &str,
-        state: &str,
-        generation: u64,
-        last_error: Option<&str>,
-    ) -> Result<(), RuntimeDbError> {
+        change: &StateChange,
+        event: &EventEnvelope,
+    ) -> Result<i64, RuntimeDbError> {
+        let transaction = self.conn.unchecked_transaction()?;
         self.conn.execute(
             "UPDATE modules SET state = ?2, generation = ?3, last_error = ?4, updated_at = datetime('now')
              WHERE id = ?1",
-            params![module, state, generation_param(generation), last_error],
+            params![
+                change.module,
+                change.to.as_str(),
+                generation_param(change.generation),
+                change.error,
+            ],
         )?;
-        Ok(())
+        let seq = self.publish_event(event)?;
+        transaction.commit()?;
+        Ok(seq)
     }
 
     /// Upserts the `generations` row when a process starts.

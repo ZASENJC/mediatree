@@ -89,8 +89,17 @@ fn modules_round_trip_in_id_order() {
     assert_eq!(catalog.generation, 3);
     assert_eq!(db.modules().expect("list").len(), 2);
 
-    db.record_state("catalog", "degraded", 3, Some("probe failed 3x"))
-        .expect("record");
+    let change = StateChange {
+        module: "catalog".to_string(),
+        from: crate::lifecycle::ModuleState::Ready,
+        to: crate::lifecycle::ModuleState::Degraded,
+        generation: 3,
+        error: Some("probe failed 3x".to_string()),
+    };
+    let event = state_event("catalog", "ready", "degraded", 3);
+    let seq = db.record_transition(&change, &event).expect("record");
+    let events = db.events_after(&[(EventType::ModuleStateChanged, 0)], 10);
+    assert_eq!(events.expect("events")[0].seq, seq);
     let catalog = db.module("catalog").expect("get").expect("present");
     assert_eq!(catalog.state, "degraded");
     assert_eq!(catalog.last_error.as_deref(), Some("probe failed 3x"));
@@ -157,12 +166,12 @@ fn offsets_are_durable_and_monotone() {
     );
 
     let batch = db
-        .events_since(0, &[EventType::ModuleStateChanged], 10)
+        .events_after(&[(EventType::ModuleStateChanged, 0)], 10)
         .expect("read");
     assert_eq!(batch.len(), 3);
     assert_eq!(batch[0].seq, 1);
 
-    db.ack_event("gateway@1", EventType::ModuleStateChanged, batch[1].seq)
+    db.commit_offset("gateway@1", EventType::ModuleStateChanged, batch[1].seq)
         .expect("ack");
     assert_eq!(
         db.offset("gateway@1", EventType::ModuleStateChanged)
@@ -170,7 +179,7 @@ fn offsets_are_durable_and_monotone() {
         2
     );
 
-    db.ack_event("gateway@1", EventType::ModuleStateChanged, 1)
+    db.commit_offset("gateway@1", EventType::ModuleStateChanged, 1)
         .expect("stale ack");
     assert_eq!(
         db.offset("gateway@1", EventType::ModuleStateChanged)
@@ -180,7 +189,7 @@ fn offsets_are_durable_and_monotone() {
     );
 
     let remaining = db
-        .events_since(2, &[EventType::ModuleStateChanged], 10)
+        .events_after(&[(EventType::ModuleStateChanged, 2)], 10)
         .expect("read");
     assert_eq!(remaining.len(), 1);
     assert_eq!(remaining[0].seq, 3);
@@ -203,13 +212,13 @@ fn type_filtering_selects_only_the_requested_types() {
     db.publish_event(&config_changed).expect("publish");
 
     let only_state = db
-        .events_since(0, &[EventType::ModuleStateChanged], 10)
+        .events_after(&[(EventType::ModuleStateChanged, 0)], 10)
         .expect("read");
     assert_eq!(only_state.len(), 1);
     assert_eq!(only_state[0].envelope.kind, EventType::ModuleStateChanged);
 
     let only_config = db
-        .events_since(0, &[EventType::ConfigChanged], 10)
+        .events_after(&[(EventType::ConfigChanged, 0)], 10)
         .expect("read");
     assert_eq!(only_config.len(), 1);
     assert_eq!(only_config[0].envelope.kind, EventType::ConfigChanged);
@@ -224,7 +233,7 @@ fn the_payload_round_trips_in_order() {
     let event = state_event("catalog", "ready", "draining", 4);
     db.publish_event(&event).expect("publish");
     let stored = db
-        .events_since(0, &[EventType::ModuleStateChanged], 10)
+        .events_after(&[(EventType::ModuleStateChanged, 0)], 10)
         .expect("read");
     assert_eq!(stored[0].envelope, event);
     let keys: Vec<&str> = stored[0].envelope.data.keys().map(String::as_str).collect();

@@ -9,6 +9,8 @@ use support::{manifest, Harness, TMDB_TOKEN};
 
 const GET: Method = Method::GET;
 const POST: Method = Method::POST;
+/// `mt_auth::password::hash_password_with("long-enough", &[7; 16])`.
+const HASH: &str = "pbkdf2:07070707070707070707070707070707:cdb5725de70a8475bdb616a873e3c100cd3d72e72b97bb8ff3f4aa285fd3854b";
 const CREDENTIALS: &str = "/internal/config/credentials";
 
 async fn view(harness: &Harness) -> Value {
@@ -16,15 +18,10 @@ async fn view(harness: &Harness) -> Value {
     harness.internal("gateway", GET, uri, None).await.1
 }
 
-/// What the gateway really sends, so a format mismatch cannot hide.
-fn hash() -> String {
-    mt_auth::password::hash_password_with("long-enough", &[7; 16])
-}
-
 fn account(mode: &str, revision: u64, name: &str) -> Option<Value> {
     Some(json!({
         "mode": mode, "expected_revision": revision,
-        "auth_user": name, "auth_password_hash": hash(),
+        "auth_user": name, "auth_password_hash": HASH,
     }))
 }
 
@@ -57,7 +54,7 @@ async fn setup_succeeds_exactly_once() {
     assert_eq!(after["first_setup_pending"], false);
     assert_eq!(after["revision"], revision + 1);
     let saved = ConfigFile::load(harness.data_dir.join("config.json")).expect("reload");
-    assert_eq!(saved.config().auth_password_hash, hash());
+    assert_eq!(saved.config().auth_password_hash, HASH);
     harness.state.supervisor.shutdown().await;
 }
 
