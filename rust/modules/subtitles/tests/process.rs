@@ -60,7 +60,7 @@ async fn works_again_after_kill_9_and_keeps_uploaded_fonts() {
     let mut first = world.spawn(PROGRAM, 1);
     first.wait_ready().await;
     check(&first, 0).await;
-    let font: &[u8] = include_bytes!("data/chinese.ttf");
+    let font: &[u8] = include_bytes!("fixtures/chinese.ttf");
     let head = b"--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.ttf\"\r\n\r\n";
     let upload = Request::post("/api/subtitle-fonts/upload")
         .header(header::CONTENT_TYPE, "multipart/form-data; boundary=x")
