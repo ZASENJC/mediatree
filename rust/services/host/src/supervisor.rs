@@ -937,115 +937,94 @@ impl Supervisor {
                 return Ok(0);
             }
         };
-        // Read the current state and transition it under the lock, then spawn outside
-        // it: spawning is I/O and must not block `/api/modules` for its duration.
-        let (generation, spec, previous_state) = {
-            let mut slots = self.inner.slots.lock().await;
-            let slot = slots
-                .get_mut(&module)
-                .ok_or_else(|| SupervisorError::State {
-                    detail: format!("unknown module `{module}`"),
-                })?;
-            let previous_state = slot.state;
-
-            // An operator `enable` clears the breaker: "需要人工启用" means the human
-            // reset it, not just the process. `Restart` and `Retry` deliberately do
-            // not: an automatic retry that reset the counter would make `disabled`
-            // last only until the next timer (the P1 report's defect 4).
-            if matches!(event, LifecycleEvent::Enable) && slot.state == ModuleState::Disabled {
-                slot.failures.reset();
-                slot.consecutive_failures = 0;
-            }
-
-            // A backoff timer only ever starts a `crashloop` module. Anything else
-            // means the timer is stale (the module recovered, or the breaker took
-            // over), and restarting a healthy generation because a timer fired would
-            // be a self-inflicted outage.
-            if matches!(event, LifecycleEvent::BackoffElapsed)
-                && slot.state != ModuleState::Crashloop
-            {
-                return Ok(slot.generation);
-            }
-
-            let next = transition(slot.state, &event, &slot.streak).map_err(|refused| {
-                SupervisorError::RefusedTransition {
-                    module: module.clone(),
-                    detail: refused.to_string(),
-                }
+        // One critical section from the transition to the `generations` row: an observer
+        // must never see a generation that has no pid and no record yet. `spawn` is a
+        // synchronous fork/exec, so holding the lock across it costs milliseconds.
+        let mut slots = self.inner.slots.lock().await;
+        let slot = slots
+            .get_mut(&module)
+            .ok_or_else(|| SupervisorError::State {
+                detail: format!("unknown module `{module}`"),
             })?;
-            if next == slot.state
-                && !matches!(
-                    event,
-                    LifecycleEvent::Enable
-                        | LifecycleEvent::Restart
-                        | LifecycleEvent::BackoffElapsed
-                )
-            {
-                return Ok(slot.generation);
-            }
-            slot.state = next;
-            slot.streak.reset();
-            if matches!(event, LifecycleEvent::Disable) {
-                if let Some(mut process) = slot.process.take() {
-                    tokio::spawn(async move { process.terminate().await });
-                }
-                let change = StateChange {
-                    module: module.clone(),
-                    from: previous_state,
-                    to: ModuleState::Stopped,
-                    generation: slot.generation,
-                    error: None,
-                };
-                let recordings = self.inner.recordings.lock().await;
-                recordings.record(&change);
-                let _ = self.inner.changes.send(change);
-                return Ok(slot.generation);
-            }
-            // A restart replaces the process: terminate the old one first.
-            if let Some(mut process) = slot.process.take() {
-                tokio::spawn(async move { process.terminate().await });
-            }
-            slot.generation = slot.generation.saturating_add(1);
-            (slot.generation, slot.spec.clone(), previous_state)
-        };
+        let previous = slot.state;
 
-        let _ = previous_state;
+        // Only an operator `enable` resets the breaker; `Restart` and `Retry` must not,
+        // or `disabled` would last until the next timer.
+        if matches!(event, LifecycleEvent::Enable) && slot.state == ModuleState::Disabled {
+            slot.failures.reset();
+            slot.consecutive_failures = 0;
+        }
+        // A backoff timer only ever starts a `crashloop` module; in any other state it
+        // is stale.
+        if matches!(event, LifecycleEvent::BackoffElapsed) && slot.state != ModuleState::Crashloop {
+            return Ok(slot.generation);
+        }
+
+        let next = transition(slot.state, &event, &slot.streak).map_err(|refused| {
+            SupervisorError::RefusedTransition {
+                module: module.clone(),
+                detail: refused.to_string(),
+            }
+        })?;
+        if next == slot.state
+            && !matches!(
+                event,
+                LifecycleEvent::Enable | LifecycleEvent::Restart | LifecycleEvent::BackoffElapsed
+            )
+        {
+            return Ok(slot.generation);
+        }
+        slot.streak.reset();
+        if let Some(mut process) = slot.process.take() {
+            tokio::spawn(async move { process.terminate().await });
+        }
+        if matches!(event, LifecycleEvent::Disable) {
+            slot.state = ModuleState::Stopped;
+            let change = StateChange {
+                module: module.clone(),
+                from: previous,
+                to: ModuleState::Stopped,
+                generation: slot.generation,
+                error: None,
+            };
+            let recordings = self.inner.recordings.lock().await;
+            recordings.record(&change);
+            let _ = self.inner.changes.send(change);
+            return Ok(slot.generation);
+        }
+        self.spawn_generation(slot).await
+    }
+
+    /// Spawns the slot's next generation and publishes it, or records the failure.
+    async fn spawn_generation(&self, slot: &mut Slot) -> Result<u64, SupervisorError> {
+        slot.generation = slot.generation.saturating_add(1);
+        let generation = slot.generation;
         let plan = SpawnPlan::for_module(
-            &spec,
+            &slot.spec,
             &self.inner.paths.run_root,
             generation,
             &self.inner.paths,
             &self.inner.internal_token,
         );
-        let spawned = spawn_process(&plan);
-        match spawned {
+        match spawn_process(&plan) {
             Ok(process) => {
-                let mut slots = self.inner.slots.lock().await;
-                let Some(slot) = slots.get_mut(&module) else {
-                    return Ok(generation);
-                };
                 slot.process = Some(process);
-                // `03 §2`'s start-up budget is measured from here, not from the
-                // `declare`: a module that sat queued behind a 30 s backoff would
-                // otherwise spend its whole budget before it was ever spawned.
+                slot.state = ModuleState::Starting;
+                // `health.ready_timeout_ms` is measured from the spawn, not from `declare`.
                 slot.started_at = Some(self.inner.clock.now());
                 self.record_started(slot, generation).await;
                 Ok(generation)
             }
             Err(error) => {
-                let mut slots = self.inner.slots.lock().await;
-                let Some(slot) = slots.get_mut(&module) else {
-                    return Ok(generation);
-                };
-                slot.last_error = Some(error.to_string());
-                let now = self.inner.clock.now();
-                slot.failures.record(now);
+                let detail = error.to_string();
+                slot.last_error = Some(detail.clone());
+                slot.failures.record(self.inner.clock.now());
                 slot.consecutive_failures = slot.consecutive_failures.saturating_add(1);
-                self.escalate_or_crashloop(slot, ModuleState::Starting, Some(error.to_string()))
+                self.escalate_or_crashloop(slot, ModuleState::Starting, Some(detail.clone()))
                     .await;
                 Err(SupervisorError::Spawn {
-                    module,
-                    detail: error.to_string(),
+                    module: slot.spec.manifest.id.clone(),
+                    detail,
                 })
             }
         }
