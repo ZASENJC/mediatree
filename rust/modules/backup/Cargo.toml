@@ -5,9 +5,37 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Backup and restore"
+description = "Backup, restore and scheduled backups"
 
 [dependencies]
+axum = { workspace = true, features = ["multipart"] }
+bytes.workspace = true
+chrono.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+mt-fs.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+storage-api.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync", "time"] }
+tokio-util = { workspace = true, features = ["io"] }
+tracing.workspace = true
+
+[dev-dependencies]
+hmac.workspace = true
+http-body-util.workspace = true
+mt-store.workspace = true
+sdk = { workspace = true, features = ["testkit"] }
+sha2.workspace = true
+tokio = { workspace = true, features = ["full"] }
+
+[[bin]]
+name = "mod-backup"
+path = "src/main.rs"
 
 [lints]
 workspace = true
