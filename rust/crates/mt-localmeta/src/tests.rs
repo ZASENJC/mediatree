@@ -341,7 +341,7 @@ fn sidecar_scores_and_languages() {
     let mut scored = 0;
     for row in file["fixtures"].as_array().unwrap() {
         let video = RelatedName::new(row["video_stem"].as_str().unwrap());
-        assert_eq!(json!(video.episode), row["video_episode"], "{row}");
+        assert_eq!(json!(video.episode()), row["video_episode"], "{row}");
         assert_eq!(video.series, row["video_series_key"], "{row}");
         for candidate in row["scores"].as_array().unwrap() {
             let related = RelatedName::new(&stem(candidate["candidate"].as_str().unwrap()));
