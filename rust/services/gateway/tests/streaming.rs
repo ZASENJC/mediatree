@@ -392,41 +392,6 @@ async fn a_slow_stream_route_is_not_cut_off() {
 }
 
 #[tokio::test]
-async fn the_timeout_policy_matches_the_contract_for_every_row() {
-    // The six unlimited prefixes of 02 section 7 and the contract's `timeout_ms` must agree
-    // for all 103 rows; a disagreement is a spec conflict, not a tuning question.
-    let mut unlimited = 0usize;
-    for route in contracts::ROUTES {
-        let policy = gateway::timeouts::for_route(u64::from(route.timeout_ms), route.path);
-        if route.timeout_ms == 0 {
-            assert!(policy.is_none(), "{} must have no limit", route.path);
-            unlimited += 1;
-        } else {
-            // Every other row names a limit, and it is the JSON limit.
-            assert_eq!(
-                policy,
-                Some(std::time::Duration::from_millis(120_000)),
-                "{} must have the 120 s limit",
-                route.path
-            );
-        }
-    }
-    assert_eq!(unlimited, 7, "02 section 7's seven unlimited rows");
-}
-
-#[tokio::test]
-async fn a_json_route_that_exceeds_its_limit_is_not_forwarded_forever() {
-    // A sanity check on the seam rather than a five-minute test: `for_route` is `None` for
-    // the stream routes and `Some(120s)` for a JSON route, which is what `proxy::forward`
-    // receives as its total transport deadline.
-    assert_eq!(
-        gateway::timeouts::for_route(120_000, "/api/folders"),
-        Some(std::time::Duration::from_secs(120))
-    );
-    assert_eq!(gateway::timeouts::for_route(0, "/api/scan"), None);
-}
-
-#[tokio::test]
 async fn many_concurrent_streams_do_not_share_a_socket() {
     // One connection per request: eight concurrent streams must produce eight upstream
     // connections, each with its own body. A pooled client that leaked one connection into

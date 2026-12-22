@@ -21,7 +21,7 @@ httpdate.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 # Starlette 的 ETag 用 MD5，这里只为与它相同，不用于安全用途。
-md-5 = "0.10"
+md-5.workspace = true
 mt-ipc.workspace = true
 # JSON TEXT 列与 HTTP 响应共用同一套 Python 数值写法（`mt_store::pyjson`）。
 mt-store.workspace = true
@@ -38,7 +38,7 @@ tracing-subscriber = { workspace = true, features = ["fmt", "json"] }
 [dev-dependencies]
 sdk = { path = ".", features = ["testkit"] }
 tempfile.workspace = true
-tokio = { workspace = true, features = ["full"] }
+tokio = { workspace = true, features = ["full", "test-util"] }
 
 [lints]
 workspace = true

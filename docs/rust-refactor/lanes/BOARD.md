@@ -12,16 +12,21 @@
 
 | 车道 | 范围 | 承接的卡 | 状态 |
 |---|---|---|---|
-| host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 实现中 |
-| sdk | `crates/sdk`、`crates/mt-ipc`；随后 catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 实现中 |
-| storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 实现中 |
-| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 实现中 |
-| libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 实现中 |
-| naming | `crates/{mt-naming,mt-localmeta}`，随后 `modules/scan` | E3、E4 | 实现中 |
-| plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 实现中 |
+| host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 主体已提交，正与真实网关联调 |
+| sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | SDK、catalog 迁移、健康检查和拼音搜索已合并；user-state 与共用的媒体库检查实现中 |
+| storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 已合并，独立评审待做 |
+| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并 |
+| libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 三个共享库已合并；插件运行器已提交，最后检查中 |
+| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 命名库与扫描核心已合并；扫描外壳与监视实现中 |
+| plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 主体已提交，修改番号匹配与共用代码中 |
+| play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | media-probe 已提交，其余实现中 |
+| data | `modules/{backup,updater}` | E15、E16 | 实现中 |
+| metadata | `modules/metadata` | E10a–d | 实现中 |
+| artwork | `modules/artwork` | E11 | 实现中 |
 | frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 实现中 |
-| 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | 实现中 |
-| 待 SDK 合并后派发 | `modules/*` 其余 | E5、E10–E16 | 待开始 |
+| 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像能构建；整机启动等 host 合并 |
+
+合并约束：新的网关需要新的 host。host 合并之前，集成分支只保证测试通过，整机还不能启动。`rust/tools/demo-p1` 用的是旧接口，目前编译不过；它的场景由 host 车道改用真实二进制覆盖，覆盖齐后删除。
 
 ## 1. 已合并（W0 / W1）
 

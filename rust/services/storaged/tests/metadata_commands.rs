@@ -182,3 +182,111 @@ fn chosen_artwork_reaches_the_folder_and_nothing_else() {
     movie(5, json!(null));
     assert_eq!(changed(5)[1], json!("k2"));
 }
+
+const CACHED: &str = "SELECT code, data FROM javdb_cache";
+
+/// The bytes come from Python's `json.dumps(…, ensure_ascii=False)`.
+const PAGE: &str = r#"{"javdb_url": "http://j/1", "title": "片名", "dvd_id": "OLD-1", "director": "导演\"甲\"", "studio": "S", "series": "系列", "genre": "剧情, G", "actress": "演员一、演员二", "javdb_score": 8.0, "javdb_likes": 12, "release_date": null, "javdb_comments": ["一 / 1"]}"#;
+
+fn page(code: &str) -> Json {
+    json!({ "code": code, "data": serde_json::from_str::<Json>(PAGE).unwrap() })
+}
+
+/// The details page takes what `movies` has no column for from `javdb_cache`.
+#[test]
+fn a_scrape_stores_what_the_details_page_falls_back_to() {
+    let (_scratch, service) = seeded("javdb-cache");
+    let lease = acquire(&service, "/a", "metadata@1");
+    let scraped = |more: Json| {
+        let mut args =
+            json!({ "media_root": "/a", "folder_levels": "x", "fields": { "title": "new" } });
+        args.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        lease.run(&service, "metadata.apply_scraped", args)
+    };
+    scraped(json!({ "javdb_cache": page("1") }));
+    assert_eq!(rows(&service, CACHED), [json!(["1", PAGE])]);
+    let recent = "SELECT fetched_at = strftime('%Y-%m-%d %H:%M:%S', fetched_at)
+                         AND abs(julianday('now') - julianday(fetched_at)) < 0.01 FROM javdb_cache";
+    assert_eq!(
+        rows(&service, recent),
+        [json!([1])],
+        "UTC, as Python writes it"
+    );
+
+    let detail = |id: i64, key: &str| {
+        let found = service.writer().inspect(|conn| {
+            Ok(mt_store::queries::detail::get_movie_detail(conn, id)
+                .unwrap()
+                .unwrap())
+        });
+        found
+            .unwrap()
+            .get(key)
+            .map_or(String::new(), mt_store::py_json_dumps)
+    };
+    assert_eq!(detail(1, "title"), r#""new""#, "a stored column wins");
+    for (key, expected) in [
+        ("series", r#""系列""#),
+        ("studio", r#""S""#),
+        ("director", r#""导演\"甲\"""#),
+        ("genre", r#""剧情, G""#),
+        ("dvd_id", r#""OLD-1""#),
+        ("actress", r#""演员一、演员二""#),
+        ("javdb_score", "8.0"),
+        ("javdb_comments", r#"["一 / 1"]"#),
+        ("overview", r#""一 / 1""#),
+    ] {
+        assert_eq!(detail(1, key), expected, "{key}");
+    }
+    assert_eq!(detail(2, "series"), "", "another code");
+
+    // Python keeps the table when it clears a library, and nothing else touches it.
+    scraped(json!({}));
+    scraped(json!({ "javdb_cache": null }));
+    for reason in ["explicit_clear", "scraper_disabled"] {
+        let args = json!({ "media_root": "/a", "reason": reason });
+        lease.run(&service, "metadata.clear_scraped", args);
+    }
+    assert_eq!(rows(&service, CACHED), [json!(["1", PAGE])]);
+
+    let movie = |cache: Json| {
+        let args = json!({ "movie_id": 1, "media_root": "/a", "fields": {}, "javdb_cache": cache });
+        run(&service, "metadata.apply_movie", args)
+    };
+    movie(json!({ "code": "1", "data": { "series": "二" } }));
+    assert_eq!(
+        rows(&service, CACHED),
+        [json!(["1", r#"{"series": "二"}"#])]
+    );
+    movie(json!({ "code": "1", "data": {} }));
+    assert!(rows(&service, CACHED).is_empty(), "javdb.py:81");
+}
+
+#[test]
+fn a_failed_scrape_leaves_neither_the_movie_nor_the_cache() {
+    let (_scratch, service) = seeded("javdb-rollback");
+    let args = |id: i64, code: &str| json!({ "movie_id": id, "media_root": "/a", "fields": { "title": "new" }, "javdb_cache": page(code) });
+    let entry = |args: Json| storage_api::BatchEntry {
+        name: "metadata.apply_movie".to_owned(),
+        args,
+        scope: None,
+        fence: None,
+    };
+    let batch = storage_api::BatchRequest::new(vec![entry(args(1, "1")), entry(args(99, "2"))]);
+    assert_eq!(service.batch(&batch).unwrap_err().code, ErrorCode::NotFound);
+    fails(
+        &service,
+        "metadata.apply_movie",
+        args(1, ""),
+        ErrorCode::InvalidArguments,
+    );
+    let other = storaged::auth::Caller::new("catalog", 1);
+    let request = storage_api::CmdRequest::unfenced(args(1, "1"));
+    let refused = service.dispatch_as(Some(&other), "metadata.apply_movie", &request);
+    assert_eq!(refused.unwrap_err().code, ErrorCode::OwnerMismatch);
+
+    assert!(rows(&service, CACHED).is_empty());
+    assert!(!column(&service, "title").contains(&json!("new")));
+}

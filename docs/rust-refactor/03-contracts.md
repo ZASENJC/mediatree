@@ -160,7 +160,13 @@ host 启动每个进程时设置如下环境变量：
 - 所有带 `scope` 的命令都必须携带 `fence`。storaged 发现 fence 比当前值小就拒绝执行（`409 {"code": "stale_fence"}`）。这样旧代次或卡死的进程即使恢复过来，也写不进数据。
 - scan 和 metadata 在处理同一个媒体库时共用同一个 scope。一个媒体库同一时刻只有一个有效写者，这对应 Python 中的“每库扫描锁 + 刮削串行”。
 
-### 4.2 命令清单（v1 草案，D3 / E 车道细化，并逐条写明 Python 来源）
+### 4.2 命令清单
+
+参数和返回值以 `rust/crates/storage-api/src/args.rs` 为准，下表只说明归属和 Python 来源。
+
+- `metadata.apply_scraped` 和 `metadata.apply_movie` 可带 `javdb_cache {code, data}`，与影片行同一事务写入，供详情页补齐字段。
+- 新媒体根用 `scan.register_libraries` 登记。
+- `lease_held`、`maintenance_in_progress`、`busy` 可以重试；恢复成功后，旧租约和影片 ID 全部作废。
 
 | 命令 | 所有者 | Python 来源 | 租约 |
 |---|---|---|---|
