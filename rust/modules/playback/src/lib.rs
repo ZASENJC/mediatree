@@ -2,10 +2,8 @@
 
 #![forbid(unsafe_code)]
 
-mod file;
 mod module;
 mod playlist;
-mod range;
 mod transcode;
 
 pub use module::Playback;

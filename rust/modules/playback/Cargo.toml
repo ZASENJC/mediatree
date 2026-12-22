@@ -11,7 +11,6 @@ description = "Direct play, transcoding and external player playlists"
 axum.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
-httpdate.workspace = true
 mt-fs.workspace = true
 mt-naming.workspace = true
 mt-proc.workspace = true

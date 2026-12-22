@@ -14,12 +14,11 @@ use axum::response::{IntoResponse as _, Response};
 use mt_fs::{PathError, Root};
 use mt_proc::Pool;
 use mt_store::queries::subtitles::{subtitle_source, SubtitleSource};
-use sdk::web::{self, path_int, Failure, Params};
+use sdk::web::{self, guess_type, path_int, Failure, OpenFile, Params};
 use sdk::{Database, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
-use crate::file::{guess_type, OpenFile};
 use crate::playlist::{self, ExternalSubtitle};
 use crate::transcode::Transcode;
 
@@ -148,13 +147,13 @@ async fn media_file(
     headers: HeaderMap,
 ) -> Result<Response, Failure> {
     let Path(path) = path.map_err(|_| not_found())?;
-    let content_type = guess_type(&path);
+    let content_type = HeaderValue::from_static(guess_type(&path));
     let open = move |root: &Root| Ok(root.resolve_existing(&path)?.open()?);
     let file = module.open(open).await.map_err(|error| {
         tracing::debug!("媒体目录中没有可读取的文件: {error}");
         not_found()
     })?;
-    Ok(file.respond_cacheable(&headers, content_type))
+    Ok(file.respond_cacheable(&headers, content_type, HeaderMap::new()))
 }
 
 async fn stream(

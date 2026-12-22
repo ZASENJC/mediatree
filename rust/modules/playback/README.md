@@ -18,10 +18,7 @@
 
 - 影片路径来自数据库，必须在 `MT_MEDIA_ROOT` 之下，但其中的符号链接可以指向其他磁盘；
   `/api/media/` 的路径来自请求，解析链接后仍须在根内。
-- Range 解析（DIFF-001）在 `range.rs`，两条路由共用。多段与不合规范的写法返回完整内容，不是 400 或
-  `multipart/byteranges`。
-- 每个下载最多预读一块（256 KiB），下一块等客户端收走后才读。
+- 两条返回文件的路由都用 `sdk::web::OpenFile`（DIFF-001 的 Range 解析、流式读取、类型判断都在那里）。
 - 转码不限并发也不限时。响应体被丢弃时 `mt-proc` 停止 ffmpeg；模块被 `kill -9` 时 ffmpeg 因管道关闭而退出。
 - 转码命令行、响应头与 Python 逐项相同，改动要先登记 DIFF。
-- 不认识的扩展名按 `application/octet-stream` 返回，HTML、SVG 与脚本也在此列：媒体目录里的文件不应当在本站的源下执行。
 - `X-Forwarded-*` 由网关写入，模块据此生成播放列表里的链接。
