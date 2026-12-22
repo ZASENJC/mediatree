@@ -16,8 +16,9 @@ use tokio::net::{TcpListener, UnixListener};
 use tokio::signal::unix::{signal, Signal, SignalKind};
 use tokio::sync::watch;
 
-/// How long requests in progress may take after a stop signal.
-const DRAIN_LIMIT: Duration = Duration::from_secs(10);
+/// How long requests in progress may take after a stop signal. The modules and storaged stop
+/// after the gateway, all within the 10 seconds `docker stop` allows.
+const DRAIN_LIMIT: Duration = Duration::from_secs(5);
 
 fn main() -> ExitCode {
     let environment = match Environment::read(variable) {

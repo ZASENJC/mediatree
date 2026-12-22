@@ -168,6 +168,33 @@ async fn sigterm_finishes_open_downloads_and_refuses_new_connections() {
     assert_eq!(playback.last().await.header("range"), Some("bytes=0-99999"));
 }
 
+/// The host kills the gateway after six seconds.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_download_that_does_not_end_is_cut_off_in_time() {
+    let mut stack = Stack::start("configured", &[]).await;
+    let basic = basic_header("admin", PASSWORD);
+    let mut endless = Reply::bytes(200, "video/mp4", &[7; 1000]);
+    endless.headers = vec![("content-length".into(), "100000".into())];
+    endless.hold_open_ms = 60_000;
+    stack.module("playback", 1, endless).await;
+    // Published last, so the table that has this one has both.
+    stack.module("catalog", 1, Reply::json("[]")).await;
+    stack.wait_for("/api/folders", &basic, 200).await;
+
+    let mut player = TcpStream::connect(("127.0.0.1", stack.binary.port))
+        .await
+        .unwrap();
+    let request =
+        format!("GET /api/stream/5 HTTP/1.1\r\nhost: x\r\nauthorization: {basic}\r\n\r\n");
+    player.write_all(request.as_bytes()).await.unwrap();
+    assert!(player.read(&mut [0; 256]).await.unwrap() > 0);
+    let stopped = Instant::now();
+    stack.binary.terminate();
+    let exit = tokio::time::timeout(Duration::from_secs(6), stack.binary.child.wait());
+    assert!(exit.await.expect("exits in time").unwrap().success());
+    assert!(stopped.elapsed() > Duration::from_secs(4), "it had time");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn repeated_failed_logins_have_to_wait() {
     let stack = Stack::start("configured", &[]).await;
@@ -186,6 +213,44 @@ async fn repeated_failed_logins_have_to_wait() {
     tokio::time::sleep(Duration::from_millis(1100)).await;
     assert_eq!(stack.login(PASSWORD, "").await.status, 200);
     assert_eq!(stack.login("wrong password", "").await.status, 401);
+    let log = stack.binary.log.lock().unwrap().clone();
+    assert_eq!(log.matches("TRUSTED_PROXIES=127.0.0.1").count(), 1, "{log}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn failed_logins_never_affect_somebody_who_is_signed_in() {
+    let stack = Stack::start("configured", &[]).await;
+    stack
+        .module("playback", 1, Reply::bytes(200, "video/mp4", b"x"))
+        .await;
+    let port = stack.binary.port;
+    let token = |answer: support::Answer| answer.json()["token"].as_str().unwrap().to_owned();
+    let session = format!("Bearer {}", token(stack.login(PASSWORD, "").await));
+    let signed_in = [("authorization", session.as_str())];
+    let media = call(port, "POST", "/api/media-token", &signed_in, "").await;
+    let stream = format!("/api/stream/5?token={}", token(media));
+    stack.wait_for(&stream, "", 200).await;
+
+    // Everybody shares one address here, like behind a proxy that was not configured.
+    // Two failures beyond the fifth make the wait long enough for the checks below.
+    for pause in [0, 0, 0, 0, 0, 1100, 2100] {
+        tokio::time::sleep(Duration::from_millis(pause)).await;
+        assert_eq!(stack.login("wrong password", "").await.status, 401);
+    }
+    let change = json!({
+        "old_username": "admin", "old_password": PASSWORD,
+        "new_username": "admin", "new_password": "another password",
+    });
+    for (method, path, body) in [
+        ("GET", "/api/config", String::new()),
+        ("GET", stream.as_str(), String::new()),
+        ("POST", "/api/media-token", String::new()),
+        ("POST", "/api/auth/change-password", change.to_string()),
+    ] {
+        assert_eq!(stack.login(PASSWORD, "").await.status, 429, "still blocked");
+        let answer = call(port, method, path, &signed_in, &body).await;
+        assert_eq!(answer.status, 200, "{path}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -210,6 +275,8 @@ async fn behind_a_trusted_proxy_each_client_counts_for_itself() {
     }
     assert_eq!(stack.login(PASSWORD, "203.0.113.5").await.status, 429);
     assert_eq!(stack.login(PASSWORD, "203.0.113.6").await.status, 200);
+    let log = stack.binary.log.lock().unwrap().clone();
+    assert!(!log.contains("TRUSTED_PROXIES"), "{log}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

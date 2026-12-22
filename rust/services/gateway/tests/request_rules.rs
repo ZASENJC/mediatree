@@ -30,6 +30,9 @@ async fn wrong_methods_and_trailing_slashes_are_not_unknown_routes() {
             307,
             Some(("location", "/api/folders")),
         ),
+        ("POST", "/api/subtitle-fonts/", 405, Some(("allow", "GET"))),
+        ("DELETE", "/api/media/", 405, Some(("allow", "GET"))),
+        ("GET", "/api/media/", 404, None),
         ("GET", "/api/nope", 404, None),
         ("GET", "/api/stream/", 404, None),
     ] {
@@ -44,6 +47,22 @@ async fn wrong_methods_and_trailing_slashes_are_not_unknown_routes() {
         let public = path == "/api/auth/login" && method == "GET";
         let expected = if public { 405 } else { 401 };
         assert_eq!(actual, expected, "{method} {path} without a session");
+    }
+}
+
+#[tokio::test]
+async fn a_font_without_a_name_does_not_exist() {
+    let harness = Harness::start(HarnessConfig::configured()).await;
+    let admin = admin();
+    let signed_in = [("authorization", admin.as_str())];
+    for (method, stranger) in [("GET", 404), ("HEAD", 404), ("DELETE", 401)] {
+        for path in ["/api/subtitle-fonts/", "/api/subtitle-fonts//"] {
+            let (status, headers, _) = harness.request(method, path, &signed_in, None).await;
+            assert_eq!(status, 404, "{method} {path}");
+            assert!(!headers.contains_key("location"));
+            let (status, _, _) = harness.request(method, path, &[], None).await;
+            assert_eq!(status, stranger, "{method} {path} without a session");
+        }
     }
 }
 

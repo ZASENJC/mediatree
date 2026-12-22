@@ -148,6 +148,20 @@ pub fn lookup(method: &str, path: &str) -> Lookup {
     if let Some(route) = match_route(method, path) {
         return Lookup::Found(route);
     }
+    // Python's handlers receive an empty catch-all name, so it is never redirected. Nothing
+    // has that name.
+    let unnamed = |method: &str| {
+        routes::all().any(|route| {
+            let parent = route.path.split_once("{*").map(|(parent, _)| parent);
+            route.method == method && parent == Some(path)
+        })
+    };
+    if unnamed(method) || (method == "HEAD" && unnamed("GET")) {
+        return Lookup::Unknown;
+    }
+    if unnamed("GET") {
+        return Lookup::WrongMethod("GET");
+    }
     if let Some(route) = routes::all().find(|route| template_matches(route.path, path)) {
         // Starlette names only the first route of the path. GET and HEAD of a font are two
         // rows here and GET comes first there.
@@ -249,6 +263,8 @@ mod tests {
             ("POST", "/api/subtitle-fonts/default", "GET"),
             ("PUT", "/api/subtitle-fonts/x", "DELETE"),
             ("PUT", "/api/library-settings", "GET"),
+            ("POST", "/api/subtitle-fonts/", "GET"),
+            ("DELETE", "/api/media/", "GET"),
         ] {
             match lookup(method, path) {
                 Lookup::WrongMethod(actual) => assert_eq!(actual, allow, "{method} {path}"),
@@ -257,6 +273,10 @@ mod tests {
         }
         for path in ["/api/folders/", "/api/progress/5/", "/api/auth/login/"] {
             assert!(matches!(lookup("GET", path), Lookup::TrailingSlash));
+        }
+        for method in ["GET", "HEAD", "DELETE"] {
+            let found = lookup(method, "/api/subtitle-fonts/");
+            assert!(matches!(found, Lookup::Unknown), "{method}: {found:?}");
         }
         for path in [
             "/api/media/",

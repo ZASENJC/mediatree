@@ -114,16 +114,12 @@ impl Gateway {
         if let Some(answer) = self.settled(address, known) {
             return answer;
         }
-        let snapshot = Arc::clone(auth);
-        let check = tokio::task::spawn_blocking(move || {
-            snapshot.state.verify_credentials(&username, &password)
-        });
-        match check.await {
-            Ok(CredentialCheck::Accepted { upgrade }) => {
+        match check(auth, username, password).await {
+            CredentialCheck::Accepted { upgrade } => {
                 self.throttle.succeeded(address, digest);
                 Attempt::Accepted { upgrade }
             }
-            Ok(CredentialCheck::Rejected) | Err(_) => {
+            CredentialCheck::Rejected => {
                 self.throttle.failed(address, digest);
                 Attempt::Rejected
             }
@@ -261,17 +257,17 @@ impl Gateway {
     }
 
     /// `POST /api/auth/change-password`, after the caller's session was checked. The old
-    /// password is asked for as well, so a stolen session cannot lock the owner out.
-    pub(crate) async fn change_password(&self, body: &Value, address: Option<IpAddr>) -> Response {
+    /// password is asked for as well, so a stolen session cannot lock the owner out. Not
+    /// throttled: failed logins from the same address must not affect a signed-in user.
+    pub(crate) async fn change_password(&self, body: &Value) -> Response {
         let auth = self.auth.load_full();
         let (username, password) = (text(body, "old_username"), text(body, "old_password"));
-        match self
-            .attempt(&auth, username, password, address, false)
-            .await
-        {
-            Attempt::Accepted { .. } => {}
-            Attempt::Rejected => return AuthFailure::InvalidCredentials.response(),
-            Attempt::Throttled(wait) => return local::too_many_attempts(wait),
+        let checked = {
+            let _permit = self.password_checks.acquire().await;
+            check(&auth, username, password).await
+        };
+        if matches!(checked, CredentialCheck::Rejected) {
+            return AuthFailure::InvalidCredentials.response();
         }
         let username = text(body, "new_username");
         let (username, password) = (username.trim(), text(body, "new_password"));
@@ -295,6 +291,14 @@ impl Gateway {
             .await
             .ok()
     }
+}
+
+/// The caller holds a permit of `password_checks`.
+async fn check(auth: &Arc<AuthSnapshot>, username: String, password: String) -> CredentialCheck {
+    let auth = Arc::clone(auth);
+    tokio::task::spawn_blocking(move || auth.state.verify_credentials(&username, &password))
+        .await
+        .unwrap_or(CredentialCheck::Rejected)
 }
 
 fn unavailable_host(error: HostError) -> CommitError {
