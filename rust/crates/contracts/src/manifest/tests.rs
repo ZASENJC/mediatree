@@ -465,7 +465,7 @@ fn kind_decides_whether_routes_are_expected() {
         })
     );
 
-    // A native module with none is refused too: it would be unreachable.
+    // A module that owns routes in the contract must declare them.
     let mut manifest = catalog();
     manifest.routes.clear();
     assert_eq!(
@@ -474,6 +474,10 @@ fn kind_decides_whether_routes_are_expected() {
             kind: ModuleKind::NativeModule
         })
     );
+
+    // Unless the contract gives it none.
+    manifest.id = "watcher".into();
+    assert_eq!(manifest.validate(), Ok(()));
 }
 
 #[test]

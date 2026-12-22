@@ -1437,6 +1437,34 @@ diff_rules:
     verify: "A9c-G3。FX-5a 核对 0 与 1+2+1=4、文本 01 与数值字符串 01、保留源行原值及计数失败中止；E15 两个成功响应都须有顶层整数字段，旧响应缺字段表示未统计。错误计数、附加键、行内容变化、失败响应均不能获豁免。"
     reason: "ADR-018 / CCR-007：只新增经独立验证的孤立行计数，仍核对原 ok、message、完整键集与所有恢复行；DIFF-007/067 的结构校验和失败保全继续适用。"
 
+  - id: R-093
+    diff: DIFF-093
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-localmeta, function: find_nfo_file}
+    compare:
+      mode: conditional
+      when: {videos_in_folder: more-than-one, folder_nfo: absent}
+      then: {mode: right-authoritative, require: {result: "不使用任何 NFO"}}
+      else: {mode: identical}
+    verify: "mt-localmeta 单元测试覆盖单视频、多视频、有无 tvshow.nfo 三种情况；扫描测试断言多视频文件夹的 local_metadata 不含单集 NFO。"
+    reason: "DIFF-045 修好 NFO 解析后，单集 NFO 会被套用到同文件夹的所有影片。"
+
+  - id: R-094
+    diff: DIFF-094
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-localmeta, function: find_cover}
+    compare:
+      mode: conditional
+      when: {candidates: more-than-one}
+      then: {mode: right-authoritative, require: {result: "属于 Python 可能给出的结果之一，且重复运行相同"}}
+      else: {mode: identical}
+    verify: "fixtures/golden/scan 的多候选用例；同一输入重复运行结果相同。find_local_episode_still 与番号推导适用同一规则。"
+    reason: "Python 的结果取决于哈希种子和 readdir 顺序，不能作为基准。"
+
   - id: R-072
     diff: DIFF-072
     registry_status: approved
