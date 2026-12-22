@@ -85,6 +85,7 @@ base64 = "0.22"
 bytes = "1"
 clap = { version = "4", features = ["derive"] }
 contracts = { version = "0.0.0", path = "crates/contracts" }
+encoding_rs = "0.8"
 flate2 = "1"
 futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false }
@@ -94,6 +95,7 @@ http-body-util = "0.1"
 httpdate = "1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 libc = "0.2"
 mt-auth = { version = "0.0.0", path = "crates/mt-auth" }
 mt-localmeta = { version = "0.0.0", path = "crates/mt-localmeta" }
@@ -107,6 +109,7 @@ pinyin = { version = "0.11", default-features = false, features = ["heteronym", 
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "charset", "rustls-tls"] }
 ring = "0.17"
+roxmltree = "0.21"
 rusqlite = { version = "0.41.1", features = ["backup", "bundled", "hooks"] }
 rustix = { version = "1.1.6", features = ["process"] }
 sdk = { version = "0.0.0", path = "crates/sdk" }

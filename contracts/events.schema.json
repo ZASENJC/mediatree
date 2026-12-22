@@ -33,7 +33,8 @@
         "playback.progress_saved",
         "config.changed",
         "plugins.changed",
-        "module.state_changed"
+        "module.state_changed",
+        "database.restored"
       ],
       "description": "Registered event type (02-architecture.md section 3.2)."
     },

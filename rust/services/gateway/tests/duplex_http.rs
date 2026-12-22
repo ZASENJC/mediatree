@@ -6,6 +6,7 @@ use bytes::Bytes;
 use futures_util::{stream, StreamExt};
 use gateway::routing::ModuleEndpoint;
 use std::{convert::Infallible, process::Stdio, time::Duration};
+use support::{binary::Binary, host::StubHost};
 use tokio::{
     net::{TcpListener, UnixListener},
     process::Command,
@@ -49,20 +50,12 @@ async fn module(reply: Reply, body: Body) -> axum::response::Response {
 // http.client decodes HTTP framing and reports truncated chunked responses as IncompleteRead.
 // No package installation or secondary client build is needed.
 const CLIENT: &str = r#"
-import http.client, socket, sys
+import http.client, sys
 address, case, auth = sys.argv[1:]
-class UnixHTTPConnection(http.client.HTTPConnection):
-    def connect(self):
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(self.timeout)
-        self.sock.connect(address)
-if address.startswith('/'):
-    c = UnixHTTPConnection('localhost', timeout=3)
-else:
-    c = http.client.HTTPConnection('127.0.0.1', int(address), timeout=3)
+c = http.client.HTTPConnection('127.0.0.1', int(address), timeout=3)
 try:
     partial = case == 'partial'
-    c.putrequest('GET' if partial else 'POST', '/api/version' if partial else '/api/config')
+    c.putrequest('GET' if partial else 'POST', '/api/folders' if partial else '/api/folder/delete')
     c.putheader('Authorization', auth)
     c.putheader('Content-Length', '2')
     c.putheader('Content-Type', 'application/json')
@@ -133,7 +126,7 @@ async fn compare(reply: Reply, case: &str) {
     let socket = UnixListener::bind(&path).unwrap();
     harness
         .gateway
-        .swap_module(ModuleEndpoint::new("host", 1, path.to_str().unwrap()));
+        .swap_module(ModuleEndpoint::new("catalog", 1, path.to_str().unwrap()));
     let app = Router::new().fallback(any(move |body: Body| module(reply, body)));
     let direct = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let edge = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -145,35 +138,17 @@ async fn compare(reply: Reply, case: &str) {
     servers.spawn(async move { axum::serve(edge, harness.router).await.unwrap() });
     client(&addresses[0].port().to_string(), case, "direct").await;
     client(&addresses[1].port().to_string(), case, "gateway").await;
-    // Exercise production config and route registration as well, on an isolated UDS.
+    // The same through the shipped binary, with the module published by a host.
     let dir = support::TempDir::new("duplex-bin");
-    dir.write("config.json", &serde_json::to_vec(&serde_json::json!({"auth_user":"fixture", "auth_password_hash":mt_auth::legacy_sha256("value")})).unwrap());
-    let socket = dir.path().join("gw.sock");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mt-gateway"));
-    cmd.env_clear()
-        .env("MT_DATA_DIR", dir.path())
-        .env("MT_SOCKET", &socket)
-        .env("MT_HOST_SOCKET", &path)
-        .env("MT_INTERNAL_TOKEN", support::INTERNAL_TOKEN)
-        .env("MT_LISTEN", "")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
-    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
-        cmd.env("LLVM_PROFILE_FILE", profile);
-    }
-    let mut child = cmd.spawn().unwrap();
-    timeout(Duration::from_secs(5), async {
-        while !socket.exists() {
-            assert!(child.try_wait().unwrap().is_none());
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("binary listens");
-    client(socket.to_str().unwrap(), case, "production binary").await;
-    child.kill().await.unwrap();
+    let host = StubHost::start(dir.path(), "configured");
+    host.configure(|stored| {
+        stored.user = "fixture".into();
+        stored.hash = support::password_hash("value");
+    });
+    host.publish("catalog", 1, "ready", &path);
+    let binary = Binary::start(dir.path(), &host, &[]).await;
+    binary.ready(dir.path()).await;
+    client(&binary.port.to_string(), case, "production binary").await;
     servers.shutdown().await;
 }
 

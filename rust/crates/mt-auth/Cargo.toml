@@ -21,6 +21,8 @@ description = "MediaTree auth primitives: token signing, PBKDF2 storage, downloa
 # constant-time comparison. `subtle` is separate because `hmac` does not expose its
 # comparison primitive for arbitrary byte slices.
 hmac.workspace = true
+# `token_nonce` reproduces `secrets.token_urlsafe(18)`.
+base64.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 # OS entropy for salts: the same source `os.urandom` / `secrets` use.

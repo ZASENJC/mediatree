@@ -1,75 +1,93 @@
-use crate::local;
-use axum::{
-    body::Bytes,
-    extract::{FromRequest, Request},
-    http::StatusCode,
-    response::Response,
-};
+//! Read a JSON object body and refuse anything else the way FastAPI does for `data: dict`.
 
-/// Read the request body as JSON.
-///
-/// An **empty** body is an error, not an empty object: each auth route declares
-/// `data: dict` with no default (`routers/auth.py:18`, `:29`; `main.py:407`), so FastAPI
-/// answers `422` with `{"type": "missing", "loc": ["body"], "msg": "Field required"}` when the
-/// body is absent. Returning an empty object instead would turn that 422 into a `401` from the
-/// credential comparison - a different status for the same request, which the B8 matrix
-/// catches on all fourteen `/api/auth/login` rows.
-pub(super) async fn read_json(request: Request) -> Result<serde_json::Value, JsonBodyError> {
-    // The Bytes extractor applies Axum's 2 MiB default (or the router's explicit limit)
-    // while frames arrive. A proxy request never goes through this extractor.
-    let bytes = Bytes::from_request(request, &()).await.map_err(|err| {
-        if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
-            JsonBodyError::TooLarge
+use axum::body::{Body, Bytes};
+use axum::extract::{FromRequest, Request};
+use axum::http::{header, request::Parts, StatusCode};
+use axum::response::Response;
+use serde_json::{json, Value};
+
+use super::json_error;
+use crate::local;
+
+/// The body as an object, or the error response.
+pub(super) async fn read_object(parts: &Parts, body: Body) -> Result<Value, Box<Response>> {
+    // The extractor stops at axum's 2 MiB default while frames arrive.
+    let mut request = Request::new(body);
+    *request.extensions_mut() = parts.extensions.clone();
+    let bytes = Bytes::from_request(request, &()).await.map_err(|error| {
+        if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            let detail = json!({ "detail": "Payload Too Large" });
+            Box::new(local::json_response(StatusCode::PAYLOAD_TOO_LARGE, &detail))
         } else {
-            JsonBodyError::Missing
+            unreadable()
         }
     })?;
     if bytes.is_empty() {
-        return Err(JsonBodyError::Missing);
+        return Err(missing());
     }
-    serde_json::from_slice(&bytes).map_err(|_| JsonBodyError::Invalid)
+    let content_type = parts.headers.get(header::CONTENT_TYPE);
+    if content_type.is_some_and(|value| !is_json(value.as_bytes())) {
+        return Err(not_an_object(&String::from_utf8_lossy(&bytes).into()));
+    }
+    let text = std::str::from_utf8(&bytes).map_err(|_| unreadable())?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    match serde_json::from_str(text) {
+        Ok(Value::Null) => Err(missing()),
+        Ok(value @ Value::Object(_)) => Ok(value),
+        Ok(value) => Err(not_an_object(&value)),
+        Err(_) => Err(
+            json_error::locate(text).map_or_else(unreadable, |(position, message)| {
+                invalid(json!({
+                    "type": "json_invalid",
+                    "loc": ["body", position],
+                    "msg": "JSON decode error",
+                    "input": {},
+                    "ctx": { "error": message },
+                }))
+            }),
+        ),
+    }
 }
 
-/// Why a JSON body could not be used. Missing and invalid JSON retain the frozen 422 envelopes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum JsonBodyError {
-    TooLarge,
-    /// No body at all: `type: "missing"`, `loc: ["body"]`.
-    Missing,
-    /// A body that is not JSON: `type: "json_invalid"`, `loc: ["body", <n>]`.
-    Invalid,
+/// `application/json` or `application/*+json`. An empty value counts as absent.
+fn is_json(content_type: &[u8]) -> bool {
+    let essence = content_type.split(|byte| *byte == b';').next();
+    let essence = String::from_utf8_lossy(essence.unwrap_or_default())
+        .trim()
+        .to_ascii_lowercase();
+    essence.is_empty()
+        || essence
+            .strip_prefix("application/")
+            .is_some_and(|subtype| subtype == "json" || subtype.ends_with("+json"))
 }
 
-/// `422 {"detail": [{"type": ..., "loc": ..., "msg": ..., "input": ...}]}`.
-///
-/// The two shapes FastAPI produces for a missing versus an unparseable body, verbatim: a client
-/// that omits the body gets `missing` / `Field required`, and one that sends garbage gets
-/// `json_invalid` / `JSON decode error`. The frontend distinguishes them in its error toast, so
-/// the `type` is not cosmetic.
-pub(super) fn validation_error(error: JsonBodyError) -> Response {
-    let body = match error {
-        JsonBodyError::TooLarge => {
-            return local::json_response(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                &serde_json::json!({"detail":"Payload Too Large"}),
-            )
-        }
-        JsonBodyError::Missing => serde_json::json!({
-            "detail": [{
-                "type": "missing",
-                "loc": ["body"],
-                "msg": "Field required",
-                "input": null,
-            }],
-        }),
-        JsonBodyError::Invalid => serde_json::json!({
-            "detail": [{
-                "type": "json_invalid",
-                "loc": ["body", 0],
-                "msg": "JSON decode error",
-                "input": {},
-            }],
-        }),
-    };
-    local::json_response(StatusCode::UNPROCESSABLE_ENTITY, &body)
+fn missing() -> Box<Response> {
+    invalid(json!({
+        "type": "missing",
+        "loc": ["body"],
+        "msg": "Field required",
+        "input": null,
+    }))
+}
+
+fn not_an_object(input: &Value) -> Box<Response> {
+    invalid(json!({
+        "type": "dict_type",
+        "loc": ["body"],
+        "msg": "Input should be a valid dictionary",
+        "input": input,
+    }))
+}
+
+fn invalid(error: Value) -> Box<Response> {
+    let body = json!({ "detail": [error] });
+    Box::new(local::json_response(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        &body,
+    ))
+}
+
+fn unreadable() -> Box<Response> {
+    let body = json!({ "detail": "There was an error parsing the body" });
+    Box::new(local::json_response(StatusCode::BAD_REQUEST, &body))
 }

@@ -220,6 +220,20 @@ async fn a_scan_event_starts_one_task_that_can_be_cancelled() {
 错误返回 `Result<Response, Failure>`：`Failure::text(400, "…")` 对应 `HTTPException`；`Params`、`path_int`、`JsonObject`
 给出与 FastAPI 相同的 422；平台客户端的错误可以直接 `?`，不可用是 503，其余记日志后是 500。
 
+## 返回磁盘上的文件
+
+`OpenFile::new(file)` 只接受已打开的文件：先用 `mt_fs::Root` 打开（请求里的路径用 `resolve_existing(…)?.open()`，
+数据库里的媒体路径用 `open_library_file`），在 `web::blocking` 里进行。大小、`ETag` 与内容都取自这个句柄。
+
+- `file.respond_cacheable(&headers, content_type, extra)` 对应 Starlette 的 `FileResponse`：`ETag` 算法相同，识别 `Range`
+  （DIFF-001）与 `If-Range`，不处理 `If-None-Match`。`Cache-Control`、`Content-Disposition`、CORS 等放进 `extra`，
+  没有就传 `HeaderMap::new()`；416 不带它们。
+- `file.respond(file.requested_range(&headers), content_type)` 不带校验头，用于 `/api/stream`。
+- `guess_type(path)` 按扩展名给出类型；HTML、SVG、脚本和不认识的都是 `application/octet-stream`。
+
+每个下载只占一块内存（256 KiB），客户端收走后才读下一块，断开即停。文件中途变短时连接会中断。
+`HEAD` 路由可以用同一个处理函数，axum 会去掉响应体，不读文件。
+
 ## 约束
 
 - 收到 SIGTERM 后 1.2 秒切断未完成的请求；host 在 2 秒后发 SIGKILL。长任务靠检查点续跑，不靠拖延退出。

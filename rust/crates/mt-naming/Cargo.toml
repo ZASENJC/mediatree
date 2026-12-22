@@ -8,6 +8,9 @@ publish.workspace = true
 description = "File-name parsing, code extraction and title matching (Python: anime_naming.py, title_match.py)"
 
 [dependencies]
+regex.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
 
 [lints]
 workspace = true
