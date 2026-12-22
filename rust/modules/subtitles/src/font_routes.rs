@@ -164,6 +164,7 @@ fn bad_form(error: MultipartError) -> Failure {
 mod tests {
     use super::*;
 
+    // DIFF-112
     #[test]
     fn names_keep_only_the_last_component() {
         for (raw, expected) in [

@@ -168,7 +168,12 @@ async fn media_info(
 
 /// 扫描时没有登记外挂音轨的影片，播放时再找一次。
 fn external_audio(media_root: &FilePath, video: &str) -> Vec<Value> {
-    if !std::path::absolute(video).is_ok_and(|path| path.starts_with(media_root)) {
+    let inside = || {
+        let (root, path) = (mt_fs::Root::new(media_root)?, std::path::absolute(video)?);
+        // 媒体目录本身可以是链接，数据库里的路径两种写法都有。
+        Ok::<_, mt_fs::PathError>(path.starts_with(media_root) || path.starts_with(root.as_path()))
+    };
+    if !inside().unwrap_or(false) {
         return Vec::new();
     }
     find_external_audio_tracks(&mut DirCache::new(&DiskFs), video)

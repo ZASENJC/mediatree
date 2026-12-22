@@ -100,7 +100,7 @@ async fn as_a_process_it_probes_once_and_recovers_from_kill_9() {
     assert!(process.terminate().await.success(), "{}", process.logs());
 }
 
-/// DIFF-010：ffprobe 卡住时最多占用四个进程，其他请求照常，超时后按读不出信息答复。
+/// DIFF-010、DIFF-112：ffprobe 卡住时最多占用四个进程，其他请求照常，超时后按读不出信息答复。
 #[tokio::test]
 async fn stuck_probes_are_limited_and_time_out() {
     let world = with_fake(world(MODULE).await, "ffprobe", "exec sleep 60");
