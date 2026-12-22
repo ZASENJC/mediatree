@@ -19,9 +19,11 @@ plugin-support = { path = "../support" }
 regex = "1"
 
 [dev-dependencies]
+mt-net = { path = "../../crates/mt-net" }
 plugin-runner = { path = "../../services/plugin-runner" }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
+tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [profile.dev.package.sha2]

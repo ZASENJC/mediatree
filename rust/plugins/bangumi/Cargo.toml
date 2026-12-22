@@ -40,11 +40,13 @@ plugin-support = { path = "../support" }
 wit-bindgen = "0.41"
 
 [dev-dependencies]
+mt-net = { path = "../../crates/mt-net" }
 plugin-runner = { path = "../../services/plugin-runner" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 # sha256 of the raw payload and the recorded bodies, to compare against the golden
 # `_raw_sha256` and the tape's own `body_sha256`.
 sha2 = "0.10"
+tempfile = "3"
 # Reading the A7 tape and the B5 golden datasets. The plugin itself parses JSON with
 # its own reader (`src/json.rs`), which keeps key order and number shapes.
 serde_json = { version = "1", features = ["preserve_order"] }

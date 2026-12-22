@@ -5,7 +5,8 @@
   "version": "0.0.0",
   "entry": "plugin_javdatabase.wasm",
   "permissions": {
-    "net": ["www.javdatabase.com"]
+    "net": ["www.javdatabase.com"],
+    "net_from_config": ["javdb_base_url"]
   },
   "config_keys": ["javdb_base_url"],
   "cache": {
@@ -20,6 +21,6 @@
   "resources": {
     "memory_bytes": 67108864,
     "call_timeout_ms": 120000,
-    "max_concurrency": 4
+    "max_concurrency": 1
   }
 }

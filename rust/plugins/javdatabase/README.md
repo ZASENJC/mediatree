@@ -20,8 +20,11 @@ Javdatabase 刮削插件，`mediatree:scraper@1` Wasm 组件。规格见
 ## 宿主负责的部分
 
 - 请求间隔 3 秒（从发起到发起），由 `plugin.json` 的 `min_interval_ms` 声明。
-- 网络白名单只有 `www.javdatabase.com`。用户把 `javdb_base_url` 改到别的主机时，
-  宿主要同步更新白名单，否则请求会被拒绝。
+- 网络白名单是 `www.javdatabase.com` 加上 `javdb_base_url` 指向的主机
+  （`permissions.net_from_config`），配置改变后由宿主更新。
+- `max_concurrency` 为 1：调用时限包含等待请求间隔的时间，并行的调用会互相耗掉时限。
+  一次查找最多 8 个请求，每个最长等 10 秒，在 120 秒的时限内；120 秒也是宿主允许的上限，
+  增加请求前先算一遍。
 - 缓存有两层，都是 24 小时：`javdb_search:code:<番号>` 对应 `scraper_cache`，
   `javdb_cache:<番号>` 对应数据库表 `javdb_cache`（影片详情接口也读它）。
 
