@@ -1845,6 +1845,20 @@ diff_rules:
     verify: "mt-fs 与 metadata 具名测试，hello-scraper 全流程。"
     reason: "Wasm 插件单个约 1.8 MiB，超过 Python 的上限。"
 
+  - id: R-121
+    diff: DIFF-121
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-storaged, scan], surface: cleanup-archive}
+    compare:
+      mode: conditional
+      when: {file_reappears_within_days: "180"}
+      then: {mode: right-authoritative, require: {result: "恢复原 ID、进度、收藏、标签和资料"}}
+      else: {mode: identical}
+    verify: "storaged 与 scan 的具名测试，覆盖每个中断时间点。"
+    reason: "Python 删除后无法恢复，文件回来只会成为新影片。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
