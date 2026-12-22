@@ -118,9 +118,11 @@ subtle = "2"
 tar = "0.4"
 tempfile = "3"
 tokio = "1.54.1"
+tokio-util = "0.7"
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
 wasmtime = "50.0.5"
 wasmtime-wasi = "50.0.5"
 
