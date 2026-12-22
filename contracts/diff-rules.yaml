@@ -1465,6 +1465,62 @@ diff_rules:
     verify: "fixtures/golden/scan 的多候选用例；同一输入重复运行结果相同。find_local_episode_still 与番号推导适用同一规则。"
     reason: "Python 的结果取决于哈希种子和 readdir 顺序，不能作为基准。"
 
+  - id: R-096
+    diff: DIFF-096
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: login_throttle}
+    compare:
+      mode: conditional
+      when: {consecutive_failures_from_one_source: at-least-five}
+      then: {mode: right-authoritative, require: {result: "429，带 detail 与 Retry-After"}}
+      else: {mode: identical}
+    verify: "网关测试覆盖第 5、6 次失败、成功清零、私网与公网上限、已登录会话不受影响。"
+    reason: "Python 没有登录限速。"
+
+  - id: R-097
+    diff: DIFF-097
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: method_dispatch}
+    compare:
+      mode: conditional
+      when: {method: HEAD, get_route_exists: true}
+      then: {mode: right-authoritative, require: {result: "与同路径 GET 的状态和响应头一致，正文为空"}}
+      else: {mode: identical}
+    verify: "网关测试比较 HEAD 与 GET 的状态和响应头。"
+    reason: "FastAPI 对 GET 路由的 HEAD 返回 405，播放器常用 HEAD 查询大小。"
+
+  - id: R-098
+    diff: DIFF-098
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: trailing_slash_redirect}
+    compare:
+      mode: conditional
+      when: {status: 307}
+      then: {mode: right-authoritative, require: {result: "Location 去掉协议和主机后与 Python 相同"}}
+      else: {mode: identical}
+    verify: "网关测试断言 Location 以单个斜杠开头。"
+    reason: "绝对地址由客户端给出的 Host 拼成，可被用来跳转到外站。"
+
+  - id: R-099
+    diff: DIFF-099
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: static_cache_headers}
+    compare:
+      mode: conditional
+      when: {path_prefix: /assets, hashed_name: true}
+      then: {mode: right-authoritative, require: {result: "Cache-Control 为一年并带 immutable"}}
+      else: {mode: identical}
+    verify: "网关静态文件测试；不带哈希的文件不得长期缓存。"
+    reason: "文件名随内容变化，可以安全地长期缓存。"
+
   - id: R-072
     diff: DIFF-072
     registry_status: approved
