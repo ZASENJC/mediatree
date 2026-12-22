@@ -24,7 +24,8 @@ use crate::artwork::publish_applied;
 use crate::episodes::{season_of, Season, Source};
 use crate::gate::bounded;
 use crate::module::Metadata;
-use crate::plugin::PluginError;
+use crate::outage::Outages;
+use crate::plugin::{display_name, plugin_of, PluginError, Reason, TMDB};
 use crate::resolve::{parent_of, Found, Options, Subject};
 use crate::scrapers::{Scrapers, NONE};
 use crate::write::FolderWrite;
@@ -107,6 +108,7 @@ struct Job<'a> {
     scrapers: Scrapers,
     chain: Vec<String>,
     recovered: BTreeSet<String>,
+    outages: Outages,
     board: Board,
 }
 
@@ -261,6 +263,7 @@ impl Metadata {
             chain: scrapers.chain(Some(&settings.scraper)),
             scrapers,
             recovered,
+            outages: Outages::new(self.outage_pause),
             board: Board {
                 task,
                 limits: (parallel, global),
@@ -354,17 +357,19 @@ impl Metadata {
             library,
             bypass_cache: job.request.bypass_cache(),
             check_title: true,
+            outages: Some(&job.outages),
         };
         let attempt = self
             .run_chain(&job.scrapers, &job.chain, &subject, options)
             .await;
         job.board.report(&attempt.errors);
+        job.report_paused(&attempt.paused);
         let Some(found) = attempt.found else {
             tracing::info!(folder, failures = attempt.failures.join("; "), "没有刮削到");
             return match attempt.errors.first() {
                 Some(error) if attempt.fatal => Outcome::Fatal(error.to_string()),
-                Some(_) => Outcome::Broken,
-                None => Outcome::NotFound,
+                None if attempt.paused.is_empty() => Outcome::NotFound,
+                _ => Outcome::Broken,
             };
         };
         self.prepare(job, row, folder, subject, found).await
@@ -527,8 +532,16 @@ impl Metadata {
         let Some(merge) = target.map_err(internal)? else {
             return Ok(Ok(Vec::new()));
         };
+        if !job.outages.allows(TMDB) {
+            let (plugin, reason) = (TMDB.to_owned(), Reason::Upstream);
+            return Ok(Err(PluginError { plugin, reason }));
+        }
         let files = self.files(library, folder).await;
-        Ok(self.match_merged(job.source(), merge, &files).await)
+        let matched = self.match_merged(job.source(), merge, &files).await;
+        let unreachable = |error: &PluginError| error.reason.is_unreachable();
+        let reachable = !matched.as_ref().is_err_and(unreachable);
+        job.outages.record(TMDB, reachable);
+        Ok(matched)
     }
 
     /// 先记下要写的目录再写，中断后才认得出哪些已经写进去了。
@@ -604,6 +617,20 @@ impl Job<'_> {
         Source {
             library: &self.request.media_root,
             bypass_cache: self.request.bypass_cache(),
+        }
+    }
+
+    /// 总结里写明哪个来源连不上，次数是跳过它的影片数。
+    fn report_paused(&self, plugins: &BTreeSet<String>) {
+        for plugin in plugins {
+            let mut steps = self.chain.iter().filter(|step| plugin_of(step) == plugin);
+            let instead = if steps.any(|step| self.scrapers.falls_back(step)) {
+                "已改用 Bangumi"
+            } else {
+                "已暂停使用"
+            };
+            let message = format!("{} 无法连接，{instead}", display_name(plugin));
+            *self.board.state().reasons.entry(message).or_default() += 1;
         }
     }
 

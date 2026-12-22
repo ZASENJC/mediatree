@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::{header, Request};
@@ -20,6 +20,11 @@ const TIMEOUT: Duration = Duration::from_secs(130);
 const MAX_ANSWER_BYTES: usize = 16 * 1024 * 1024;
 /// 暂时性失败之后各等多久再试。手动操作也走这里，加起来要远小于网关的 120 秒。
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(4)];
+/// 等了这么久才失败的，多半是连不上，再试也只是再等一遍。
+const SLOW_FAILURE: Duration = Duration::from_secs(10);
+
+/// 提供全部 TMDB 刮削器的插件。
+pub const TMDB: &str = "tmdb";
 
 pub struct Plugins {
     platform: Platform,
@@ -65,6 +70,13 @@ impl Reason {
         matches!(self, Draining | RateLimited | Upstream | Exhausted)
     }
 
+    /// 来源的网站连不上。连接被丢弃时，插件会先用完自己的时间限额。
+    #[must_use]
+    pub fn is_unreachable(self) -> bool {
+        use Reason::{Exhausted, Timeout, Upstream};
+        matches!(self, Upstream | Timeout | Exhausted)
+    }
+
     /// 换一部影片再试也一样会失败。
     #[must_use]
     pub fn is_fatal(self) -> bool {
@@ -73,19 +85,28 @@ impl Reason {
     }
 }
 
+/// 给用户看的来源名。
+#[must_use]
+pub fn display_name(plugin: &str) -> &str {
+    match plugin {
+        TMDB => "TMDB",
+        "bangumi" => "Bangumi",
+        JAVDATABASE => "Javdatabase",
+        other => other,
+    }
+}
+
 impl std::fmt::Display for PluginError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let plugin = match self.plugin.as_str() {
-            "tmdb" => "TMDB",
-            "bangumi" => "Bangumi",
-            JAVDATABASE => "Javdatabase",
-            other => other,
-        };
+        let plugin = display_name(&self.plugin);
         let reason = match self.reason {
             Reason::Unavailable => "插件没有运行",
             Reason::Draining => "插件正在重启，请稍后再试",
             Reason::Timeout => "响应超时",
             Reason::RateLimited => "请求过于频繁，已被限流，请稍后再试",
+            Reason::Unauthorized if self.plugin == TMDB => {
+                "拒绝了访问凭据，请检查设置里的令牌是否正确，或清空令牌，只用 Bangumi"
+            }
             Reason::Unauthorized => "拒绝了访问凭据，请检查设置里的令牌是否正确",
             Reason::Upstream => "网站返回错误或无法连接",
             Reason::Exhausted => "插件处理超时或超出内存限额",
@@ -103,7 +124,7 @@ impl std::error::Error for PluginError {}
 #[must_use]
 pub fn plugin_of(scraper: &str) -> &str {
     match scraper {
-        "auto" | "tmdb_movie" | "tmdb_tv" | COLLECTION => "tmdb",
+        "auto" | "tmdb_movie" | "tmdb_tv" | COLLECTION => TMDB,
         other => other,
     }
 }
@@ -201,12 +222,16 @@ impl Plugins {
         let _permit = gate.enter(limit).await;
         let mut delays = RETRY_DELAYS.into_iter();
         let (reason, mut detail) = loop {
+            let asked = Instant::now();
             match self.exchange(plugin, &call).await {
                 Ok(value) => return Ok(value),
-                Err((reason, detail)) => match delays.next().filter(|_| reason.is_temporary()) {
-                    Some(delay) => tokio::time::sleep(delay).await,
-                    None => break (reason, detail),
-                },
+                Err((reason, detail)) => {
+                    let again = reason.is_temporary() && asked.elapsed() < SLOW_FAILURE;
+                    match delays.next().filter(|_| again) {
+                        Some(delay) => tokio::time::sleep(delay).await,
+                        None => break (reason, detail),
+                    }
+                }
             }
         };
         for secret in ["tmdb_access_token", "tmdb_api_key"] {

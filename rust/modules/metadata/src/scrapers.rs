@@ -98,6 +98,12 @@ impl Scrapers {
         chain
     }
 
+    /// 这一步的来源没有结果时，会不会改用 Bangumi。
+    #[must_use]
+    pub fn falls_back(&self, step: &str) -> bool {
+        matches!(step, "auto" | "tmdb_movie" | "tmdb_tv") && self.has_builtin("bangumi")
+    }
+
     /// 用户要求重刮时只用媒体库自己的刮削器。
     #[must_use]
     pub fn rescrape_chain(&self, preferred: Option<&str>) -> Vec<String> {

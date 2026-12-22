@@ -432,3 +432,47 @@ async fn a_similar_directory_does_not_shift_the_episodes() {
         assert_eq!(json!(actual), expected, "similar: {similar}, real: {real}");
     }
 }
+
+// DIFF-109：令牌失效时停下并提示，不悄悄改用 Bangumi，否则较差的结果会被当作已完成。
+// 清空令牌之后就只用 Bangumi。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rejected_token_stops_the_task() {
+    for (scraper, rejected) in [("auto", true), ("tmdb_tv", true), ("auto", false)] {
+        let seed = Seed::default()
+            .library(ROOT, scraper)
+            .movie(ROOT, "Show", "movie.mkv", &json!({}))
+            .movie(ROOT, "Other", "movie.mkv", &json!({}));
+        let rig = Rig::new(seed).await;
+        let host = rig.world.host();
+        rig.plugins.script(host, "tmdb", move |_| {
+            // 没有令牌时插件不请求，直接回答没有。
+            Some(if rejected {
+                fail("unauthorized", "401")
+            } else {
+                nothing()
+            })
+        });
+        rig.plugins.script(host, "bangumi", |call| {
+            let title = &call["input"]["search_name"];
+            let fields = json!({ "title": title, "source-id": "9", "scraper-source": "bangumi" });
+            Some(resolved(fields, true, false))
+        });
+        let task = scrape(&rig).await;
+        let sources: Vec<_> = rig
+            .movies()
+            .values()
+            .map(|movie| movie["scraper_source"].clone())
+            .collect();
+        if rejected {
+            assert_eq!(task.state, TaskState::Failed);
+            let expected =
+                "TMDB 拒绝了访问凭据，请检查设置里的令牌是否正确，或清空令牌，只用 Bangumi";
+            assert_eq!(task.error, expected);
+            assert_eq!(json!(sources), json!([null, null]));
+            assert!(rig.plugins.calls_of("bangumi", "resolve").is_empty());
+        } else {
+            assert_eq!(task.state, TaskState::Done);
+            assert_eq!(json!(sources), json!(["bangumi", "bangumi"]));
+        }
+    }
+}

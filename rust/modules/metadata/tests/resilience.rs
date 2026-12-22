@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use contracts::events::EventType;
+use metadata::Metadata;
 use sdk::testkit::eventually;
 use sdk::TaskState;
 use serde_json::{json, Value};
@@ -304,7 +305,7 @@ async fn upstream_failures_end_with_a_chinese_reason() {
         (
             "unauthorized",
             TaskState::Failed,
-            "TMDB 拒绝了访问凭据，请检查设置里的令牌是否正确",
+            "TMDB 拒绝了访问凭据，请检查设置里的令牌是否正确，或清空令牌，只用 Bangumi",
         ),
     ];
     let checks = cases.map(|(code, state, reason)| async move {
@@ -343,6 +344,56 @@ async fn upstream_failures_end_with_a_chinese_reason() {
         assert!(!json!(task.result).to_string().contains(TOKEN));
     });
     futures_util::future::join_all(checks).await;
+}
+
+/// 连续 3 部影片连不上 TMDB 之后不再请求它，直接用 Bangumi；过一会儿再试，通了就恢复使用。
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unreachable_source_is_left_alone_for_a_while() {
+    const PAUSE: Duration = Duration::from_secs(2);
+    let seed = (0..20).fold(Seed::default().library(ROOT, "auto"), |seed, n| {
+        seed.movie(ROOT, &format!("Show {n:03}"), "movie.mkv", &json!({}))
+    });
+    let rig = Rig::new(seed).await;
+    let host = rig.world.host();
+    host.set_config("scrape_concurrency_per_library", json!(1));
+    // 第 4 部影片改用 Bangumi 时，TMDB 就通了。
+    let instead = Arc::new(AtomicUsize::new(0));
+    let used = Arc::clone(&instead);
+    rig.plugins.script(host, "tmdb", move |call| {
+        Some(if used.load(Ordering::SeqCst) < 4 {
+            fail("upstream", "timed out")
+        } else {
+            exact(call)
+        })
+    });
+    rig.plugins.provide(host, "bangumi", move |call| {
+        instead.fetch_add(1, Ordering::SeqCst);
+        async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let title = &call["input"]["search_name"];
+            let fields = json!({ "title": title, "source-id": "9", "scraper-source": "bangumi" });
+            resolved(fields, true, false)
+        }
+    });
+    let build = |platform| Metadata::new(platform).unwrap().with_outage_pause(PAUSE);
+    let _app = rig.world.mount(build).await;
+    rig.scanned(ROOT, "startup");
+    let task = rig.finished(1).await;
+
+    assert_eq!(task.result["success"], 20, "{}", task.result);
+    let by_bangumi = rig.plugins.calls_of("bangumi", "resolve").len();
+    assert!((5..20).contains(&by_bangumi), "{by_bangumi}");
+    let calls = rig.plugins.calls_of("tmdb", "resolve").into_iter();
+    let mut asked: Vec<_> = calls
+        .map(|call| call["input"]["search_name"].as_str().unwrap().to_owned())
+        .collect();
+    asked.dedup();
+    let folder = |n: usize| format!("Show {n:03}");
+    let expected: Vec<_> = (0..3).chain(by_bangumi..20).map(folder).collect();
+    assert_eq!(asked, expected);
+    let summary = task.result["errors"].as_array().unwrap();
+    let told = json!({ "message": "TMDB 无法连接，已改用 Bangumi", "count": by_bangumi - 3 });
+    assert!(summary.contains(&told), "{summary:?}");
 }
 
 /// 没有插件可用时任务失败并说明，不把每个目录都记成没找到。
