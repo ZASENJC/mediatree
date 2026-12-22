@@ -73,6 +73,13 @@ fn apply_nfo(item: &mut Value) {
     item["local_metadata"] = baseline.replacen('{', nfo_text, 1).into();
 }
 
+/// Encoder names are no codes any more, so the title takes their place (DIFF-031).
+fn replace_encoder_code(item: &mut Value) {
+    if ["HEVC-10", "MA-10", "X2-64", "X2-65"].contains(&item["code"].as_str().unwrap()) {
+        item["code"] = item["clean_title"].clone();
+    }
+}
+
 /// An absent key and `null` mean the same to `scan.upsert_movies`.
 fn without_nulls(mut item: Value) -> Value {
     item.as_object_mut()
@@ -102,6 +109,7 @@ fn the_fixture_library() {
         if path.contains("The.Matrix.1999") {
             apply_nfo(&mut item);
         }
+        replace_encoder_code(&mut item);
         item["created_at"] = local_time.clone().into();
         let item = item.to_string().replace("fixtures/media", root);
         let item = without_nulls(serde_json::from_str(&item).unwrap());
@@ -232,7 +240,7 @@ fn javdatabase_libraries_record_explicit_codes() {
         codes(true),
         [
             code("ABP-123", Some(true)),
-            code("X2-64", Some(false)),
+            code("movie", Some(false)),
             code("SNIS-001", Some(true))
         ]
     );
@@ -240,12 +248,13 @@ fn javdatabase_libraries_record_explicit_codes() {
         codes(false),
         [
             code("ABP-123", None),
-            code("X2-64", None),
+            code("movie", None),
             code("SNIS-001", None)
         ]
     );
 }
 
+// DIFF-093
 #[test]
 fn one_episode_nfo_does_not_name_the_whole_season() {
     let temp = tempfile::tempdir().unwrap();

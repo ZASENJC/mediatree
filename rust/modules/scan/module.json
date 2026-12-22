@@ -26,7 +26,14 @@
     "read": { "movies": ["id", "path", "media_root"], "library_settings": ["*"], "scraper_plugins": ["*"] },
     "commands": ["scan.*", "lease.*"]
   },
-  "permissions": { "fs": [], "net": [], "exec": [] },
+  "permissions": {
+    "fs": [
+      { "path": "$MEDIA_ROOT", "mode": "ro" },
+      { "path": "$DATA_DIR/logs", "mode": "ro" }
+    ],
+    "net": [],
+    "exec": []
+  },
   "config_keys": ["media_root", "scan_on_startup", "enable_builtin_scraper_plugins"],
   "state_version": 1,
   "resources": { "rss_soft_mb": 128 },

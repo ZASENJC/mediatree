@@ -88,6 +88,39 @@ async fn a_library_survives_renames_deletions_and_a_lost_mount() {
     assert_eq!(rig.movies(), before[..29]);
 }
 
+// DIFF-031: libraries scanned by Python are full of codes such as `X2-64`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rescan_replaces_encoder_codes_and_keeps_what_users_did() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    rig.touch("anime/Show [Ma10p_1080p]/Show [01][x265_flac].mkv");
+    rig.touch("anime/ABP-123/ABP-123.x264.mkv");
+    let module = rig.spawn(1).await;
+    let scan = async || {
+        module.get(&format!("/api/scan?media_root={root}")).await;
+        assert_eq!(rig.settled().await.state, TaskState::Done);
+    };
+    scan().await;
+    for movie in rig.movies() {
+        rig.watch(&movie, 60.0).await;
+    }
+    let sql = "UPDATE movies SET code = 'MA-10', title = '剧名' WHERE path LIKE '%Show%'; \
+               UPDATE user_data SET is_favorite = 1;";
+    rig.edit(sql);
+    let before = rig.movies();
+
+    scan().await;
+    assert_eq!(rig.movies(), before);
+    let column = |sql| rig.column(sql);
+    assert_eq!(
+        column("SELECT code FROM movies ORDER BY path"),
+        ["ABP-123", "Show"]
+    );
+    assert_eq!(column("SELECT title FROM movies ORDER BY path")[1], "剧名");
+    let favorites = "SELECT CAST(count(*) AS TEXT) FROM user_data WHERE is_favorite = 1";
+    assert_eq!(column(favorites), ["2"]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_killed_scan_is_finished_by_the_next_process() {
     let rig = Rig::new().await;

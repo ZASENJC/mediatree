@@ -10,6 +10,7 @@ use sdk::{EventType, TaskState};
 use serde_json::{json, Value};
 use support::Rig;
 
+// DIFF-090
 #[tokio::test(flavor = "multi_thread")]
 async fn a_manual_scan_answers_at_once_and_reports_through_its_task() {
     let rig = Rig::new().await;
@@ -124,6 +125,44 @@ async fn requests_during_a_scan_become_one_more_scan() {
     assert_eq!(rig.settled().await.trigger, "queued");
     assert_eq!(rig.world.host().tasks().len(), 2);
     assert_eq!(rig.movies().len(), 1500);
+}
+
+// DIFF-005
+#[tokio::test(flavor = "multi_thread")]
+async fn changes_wait_while_three_scans_are_running() {
+    let rig = Rig::new().await;
+    let names = ["a", "b", "c", "d", "e"];
+    let mut roots = Vec::new();
+    for name in names {
+        roots.push(rig.library(name).await);
+        for index in 0..300 {
+            rig.touch(&format!("{name}/{index:03}/movie.mkv"));
+        }
+    }
+    let module = rig.spawn(1).await;
+    for root in &roots {
+        module.get(&format!("/api/scan?media_root={root}")).await;
+    }
+    for (name, root) in names.iter().zip(&roots) {
+        rig.touch(&format!("{name}/new.mkv"));
+        let data = json!({ "media_root": root, "paths": ["new.mkv"], "coalesced": false });
+        let key = format!("library:{root}");
+        // Two changes of one library are worth one more scan.
+        rig.world
+            .host()
+            .emit(EventType::FsChanged, &key, data.clone());
+        rig.world.host().emit(EventType::FsChanged, &key, data);
+    }
+    eventually("all new files are found", || {
+        names
+            .iter()
+            .all(|name| rig.names().contains(&format!("{name}/new.mkv")))
+    })
+    .await;
+    rig.settled().await;
+    let tasks = rig.world.host().tasks();
+    assert!(tasks.iter().all(|task| task.state == TaskState::Done));
+    assert!(tasks.len() <= 3 * names.len(), "{}", tasks.len());
 }
 
 #[tokio::test(flavor = "multi_thread")]

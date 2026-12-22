@@ -122,6 +122,20 @@ impl Rig {
         movies.unwrap().map(Result::unwrap).collect()
     }
 
+    /// Changes the database behind the back of `mt-storaged`.
+    pub fn edit(&self, sql: &str) {
+        let (db, _) = mt_store::open_and_migrate(&self.data.join("browser.db")).unwrap();
+        db.execute_batch(sql).unwrap();
+    }
+
+    pub fn column(&self, sql: &str) -> Vec<String> {
+        let grant = ReadGrant::all_tables(["movies", "user_data"]);
+        let store = open_readonly(&self.data.join("browser.db"), grant).unwrap();
+        let mut statement = store.connection().prepare(sql).unwrap();
+        let rows = statement.query_map([], |row| row.get(0)).unwrap();
+        rows.map(Result::unwrap).collect()
+    }
+
     /// The names of the files in the database, relative to the media directory.
     pub fn names(&self) -> Vec<String> {
         let prefix = self.path("");
