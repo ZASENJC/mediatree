@@ -7,7 +7,7 @@
 
 ## 依据与所有者
 
-`ConfigFile::load` 将 `NotFound` 转为默认配置。`bootstrap_with_token` 随后打开日志与 `runtime.db`，再创建 supervisor。网关启动时能看到的这些文件，在全新实例和遗失配置的旧实例上可能相同。[配置加载](../../../rust/services/host/src/config.rs#L411) · [启动顺序](../../../rust/services/host/src/bootstrap.rs#L199)
+`ConfigFile::load` 将 `NotFound` 转为默认配置。`bootstrap_with_token` 随后打开日志与 `runtime.db`，再创建 supervisor。网关启动时能看到的这些文件，在全新实例和遗失配置的旧实例上可能相同。以上是提出时的实现；现在的判断在 [`config/account.rs`](../../../rust/services/host/src/config/account.rs)。
 
 host 是账号配置的唯一写者。全新部署在首次创建实例时，由可信的本地初始化流程留下与该实例绑定的、只使用一次的首装记录。host 在创建普通运行文件前确认其来源并原子准备明确未配置的 `config.json`，重复启动不得覆盖既有配置。已挂载的空目录、缺文件或可解析的 `{}` 单独都不能证明首装。普通升级、网关重启和恢复备份都不能重新发放建号资格。无法确认来源时保全现有卷，并给出检查挂载、恢复配置的本地诊断。
 

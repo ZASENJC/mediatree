@@ -6,8 +6,7 @@
 //! of `episodes` (empty list) and `extras` (`invalid-input`), which the logic crate
 //! already answers for reasons documented there.
 //!
-//! Compiled only for `wasm32`. `tests/wasm_component.rs` checks the target gating so a
-//! host build cannot accidentally link the component plumbing.
+//! Compiled only for `wasm32`.
 
 use crate::api::Staff;
 use crate::convert::ApplyFields;
@@ -227,7 +226,6 @@ impl Guest for Component {
                 &context,
                 &resolve_input.search_name,
                 &resolve_input.code,
-                &resolve_input.candidate_names,
             )
             .map(|resolved| {
                 resolved.map(|resolved| wit::Resolved {

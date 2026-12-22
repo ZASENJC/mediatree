@@ -21,7 +21,6 @@
 
 ## 照原样保留的 Python 行为
 
-- 已有 `tags.created_at` 列的库不会回填历史 NULL。
 - `media_root` 为 NULL 的行不属于一次性清理。
 - 缺 `created_at` 且已有数据的更老的库无法迁移，两边都中止启动。
 - 目录列表的排序、`round()` 的银行家舍入、负数 `limit` 等见 `docs/rust-refactor/09-diff-registry.md`。

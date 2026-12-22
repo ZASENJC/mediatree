@@ -1,9 +1,68 @@
 # metadata
 
-由任务卡 **E10** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
-`Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
+刮削编排、手动刮削、刮削插件管理和 TMDB 透传。
 
-scrape orchestration, fallback chain, scraper plugin management, TMDB pass-through.
+## 自动刮削的约束
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
+- 每个媒体库一个 `scrape` 任务，由 `scan.completed` 启动。媒体盘掉线时扫描照样会发这个事件。
+- 有本地资料的影片，封面丢失时会重新刮削（DIFF-042）。只有影片文件还在、封面又确定不存在才算丢失；
+  掉线、没有权限、读取出错都跳过。`$DATA_DIR/covers` 只读，写入归 artwork。
+- 检查点先记下要写的目录再提交，续跑时靠它认出已经写进去的，并补发 `metadata.applied`。
+
+## 与 artwork 的约定
+
+封面与剧照由 artwork 下载和保存。任何一步失败都不影响元数据落库：metadata 只记日志，继续往下走。
+
+### 事件 `metadata.applied`
+
+元数据写入提交之后发布，key 为 `library:<media_root>`：
+
+```json
+{ "media_root": "/media/anime", "movie_ids": [1, 2], "cover_remote": "https://…", "replace": false }
+```
+
+- `movie_ids` 是这次实际写入的影片，不为空。`cover_remote` 是写入的海报地址，空字符串表示没有海报，不用下载。
+- `replace` 为 `true` 时，storaged 已在同一事务里把这些影片的 `cover_local` 清空。
+- artwork 下载并压缩后调用 `artwork.set_cover_local {media_root, movie_ids, cover_remote, cover_local}`。
+  storaged 会跳过 `cover_remote` 已经改变的影片，所以迟到或重复的事件不会盖掉新的选择。
+- 事件至少投递一次。续跑时可能对同一批影片重发。
+
+### 能力 `artwork.fetch@1`
+
+`POST /internal/artwork/fetch`：下载一张图片、压缩、存盘，返回缓存键。metadata 用它取分集剧照。
+
+```json
+{ "kind": "still", "url": "https://image.tmdb.org/t/p/w300/x.jpg" }
+```
+
+`200`：
+
+```json
+{ "key": "2d2bb6491d3ec997", "path": "/app/data/stills/2d2bb6491d3ec997.jpg" }
+```
+
+- `kind`：`cover` 存 `covers/`（宽 ≤ 500，质量 80），`still` 存 `stills/`（宽 ≤ 300，质量 75）。
+- `key` 是 `md5(url)` 十六进制的前 16 位。`path` 是 `<data_dir>/<目录>/<key>.jpg`，`data_dir` 保持配置里的写法。
+  `movies.cover_local` 存 `key`，`movies.episode_still_local` 存 `path`，与 Python 相同。
+- 幂等：文件已存在就直接返回，不联网。同一地址的并发请求只下载一次。
+- 只接受 `mt-net` 图片白名单内的地址，下载超时 30 秒。metadata 最多等 40 秒。
+- 失败返回非 2xx 和 `{"detail": "<中文原因>", "code": "…"}`：`400 invalid_arguments`、`403 url_not_allowed`、
+  `502 download_failed`、`415 not_an_image`。metadata 对它们一视同仁，按没有图片处理，不重试。
+
+### 能力 `artwork.serve@1`
+
+`POST /internal/artwork/folder-cover`：替换一个目录的封面，规则与 `POST /api/folder/cover` 相同。
+
+```json
+{ "media_root": "/media/anime", "folder_levels": "Show/Season 1", "url": "https://…" }
+```
+
+`200`：
+
+```json
+{ "updated": 12, "cover_local": "2d2bb6491d3ec997" }
+```
+
+- 目录按字面匹配，包括子目录（DIFF-085）。先确认有目标影片再下载，下载成功才写库（DIFF-080、DIFF-084）。
+- 失败：`404 no_target`、`403 url_not_allowed`、`502 download_failed`、`415 not_an_image`，信封同上。
+- metadata 目前没有流程需要它，换封面由前端直接请求 artwork 的路由。

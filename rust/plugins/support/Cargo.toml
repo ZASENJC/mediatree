@@ -1,0 +1,14 @@
+[package]
+name = "plugin-support"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97"
+license = "MIT"
+publish = false
+description = "Shared code for the MediaTree scraper plugins: WIT boundary, JSON and HTML text"
+
+# 与插件一样是独立 workspace，插件用 path 依赖引用。
+[workspace]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = "0.41"
