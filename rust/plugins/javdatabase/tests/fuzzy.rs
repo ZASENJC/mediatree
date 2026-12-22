@@ -3,6 +3,7 @@
 mod support;
 
 use plugin_javdatabase::fields::apply_fields;
+use plugin_javdatabase::page::card_for_code;
 use plugin_javdatabase::plugin::Javdatabase;
 use plugin_support::json::Json;
 use plugin_support::types::{InvalidInput, Scraper};
@@ -111,7 +112,7 @@ fn golden_decisions() {
     assert_eq!(checked, 2);
 }
 
-/// Python 会取编号最接近的卡片，这里视为没找到（DIFF-100）。
+/// DIFF-100：Python 会取编号最接近的卡片，这里视为没找到。
 #[test]
 fn neighbouring_numbers_are_not_the_movie() {
     let cards = [
@@ -141,21 +142,48 @@ fn neighbouring_numbers_are_not_the_movie() {
     assert!(host.cache.is_empty());
 }
 
-/// 站点的写法可以不同：前导零、没有连字符、大小写；链接可以是绝对地址（DIFF-071）。
+/// DIFF-071：绝对链接与相对链接等价，只有 `/movies/…` 算影片。
+#[test]
+fn absolute_links_work_like_relative_ones() {
+    for base in ["", "https://www.javdatabase.com", "http://javdatabase.com"] {
+        let link = format!("{base}/movies/some-slug/");
+        let mut host = site(&[
+            ("ABP123", 200, search_page(&[(link.as_str(), "ABP-123")])),
+            ("/movies/some-slug/", 200, movie_page("ABP-123")),
+        ]);
+        let url = javdb_url(&mut host, "ABP-123").expect("命中");
+        assert_eq!(url, "https://www.javdatabase.com/movies/some-slug/");
+    }
+    for link in [
+        "https://www.javdatabase.com/idols/abp-123/",
+        "https://x.example/?to=/movies/a/",
+    ] {
+        let mut host = site(&[("ABP123", 200, search_page(&[(link, "ABP-123")]))]);
+        assert_eq!(javdb_url(&mut host, "ABP-123"), None, "{link}");
+    }
+    let key = "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001";
+    let page = support::Tape::load().get(key).expect("录制").body;
+    let page = String::from_utf8(page).expect("UTF-8");
+    assert!(page.contains("href=\"https://www.javdatabase.com/movies/ssis-001/"));
+    let card = card_for_code(&page, "SSIS-001").expect("卡片");
+    assert_eq!(card.path.trim_end_matches('/'), "/movies/ssis-001");
+}
+
+/// DIFF-100：站点的写法可以不同，前导零、没有连字符、大小写都算同一番号。
 #[test]
 fn other_spellings_are_the_same_movie() {
     for text in ["ABP-123", "abp123", "ABP-00123", "ABP00123"] {
-        for base in ["", "https://www.javdatabase.com", "http://javdatabase.com"] {
-            for query in ["ABP-123", "ABP123", "ABP"] {
-                let link = format!("{base}/movies/some-slug/");
-                let cards = [("/movies/abp-124/", "ABP-124"), (link.as_str(), text)];
-                let mut host = site(&[
-                    (query, 200, search_page(&cards)),
-                    ("/movies/some-slug/", 200, movie_page(text)),
-                ]);
-                let url = javdb_url(&mut host, "ABP-123").expect("命中");
-                assert_eq!(url, "https://www.javdatabase.com/movies/some-slug/");
-            }
+        for query in ["ABP-123", "ABP123", "ABP"] {
+            let cards = [
+                ("/movies/abp-124/", "ABP-124"),
+                ("/movies/some-slug/", text),
+            ];
+            let mut host = site(&[
+                (query, 200, search_page(&cards)),
+                ("/movies/some-slug/", 200, movie_page(text)),
+            ]);
+            let url = javdb_url(&mut host, "ABP-123").expect("命中");
+            assert_eq!(url, "https://www.javdatabase.com/movies/some-slug/");
         }
     }
 }
@@ -194,6 +222,30 @@ fn pages_are_checked_against_the_code() {
         let mut host = site(&[("ABP-123", 200, card), ("/movies/x/", 200, page.clone())]);
         assert_eq!(javdb_url(&mut host, "ABP-123").is_some(), accepted);
     }
+}
+
+/// 每次搜索都有卡片、打开后却是别的番号，这时请求最多。即使每个都拖到超时前才回应，
+/// 加上等上一次查找的间隔，也在调用时限之内。
+#[test]
+fn the_longest_lookup_fits_the_call_timeout() {
+    let card = search_page(&[("/movies/x/", "ABP-123")]);
+    let mut host = site(&[
+        ("ABP-123", 200, card.clone()),
+        ("ABP123", 200, card.clone()),
+        ("ABP", 200, card),
+        ("/movies/x/", 200, movie_page("ABP-124")),
+    ]);
+    assert_eq!(javdb_url(&mut host, "ABP-123"), None);
+    assert_eq!(host.requests.len(), 8);
+
+    let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("清单");
+    let waiting: u32 = host.requests.iter().map(|request| request.timeout_ms).sum();
+    let interval = manifest["net"]["min_interval_ms"].as_u64().expect("间隔");
+    let limit = manifest["resources"]["call_timeout_ms"]
+        .as_u64()
+        .expect("时限");
+    assert!(interval + u64::from(waiting) < limit);
+    assert_eq!(manifest["resources"]["max_concurrency"], 1);
 }
 
 /// 录制的 `/movies/abp/` 返回 200，但它是系列页。

@@ -70,6 +70,10 @@ impl Tape {
         Tape(text.lines().map(row).collect())
     }
 
+    pub fn keys(&self) -> impl Iterator<Item = &String> {
+        self.0.keys()
+    }
+
     pub fn get(&self, key: &str) -> Option<HttpResponse> {
         let (status, path, digest) = self.0.get(key)?;
         let body = std::fs::read(repo_root().join("fixtures/upstream").join(path)).expect("录制");

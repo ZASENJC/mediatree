@@ -227,3 +227,26 @@ fn caches() {
     );
     assert_eq!(host.requests.len(), 4);
 }
+
+/// DIFF-070：评分与票数保持 Python 的旧选择器，录制的真实页面上都是空。
+#[test]
+fn ratings_keep_the_old_selectors() {
+    let tape = support::Tape::load();
+    let is_page = |key: &&String| key.contains("javdatabase.com/") && !key.contains("/covers/");
+    let mut checked = 0;
+    for key in tape.keys().filter(is_page) {
+        let html = String::from_utf8(tape.get(key).expect("录制").body).expect("UTF-8");
+        let row = parse_movie(&html, "");
+        for field in ["javdb_score", "javdb_likes"] {
+            assert_eq!(row.truthy(field), None, "{key} {field}");
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 20);
+
+    let old_page = "<img src='rating_on.png'><img src='rating_on.png'><img src='rating_half.png'>\
+        <div id=\"post-ratings-1\"><div>( 1,234 votes )</div></div>";
+    let row = value(&parse_movie(old_page, ""));
+    assert_eq!(row["javdb_score"], 2.5);
+    assert_eq!(row["javdb_likes"], 1234);
+}

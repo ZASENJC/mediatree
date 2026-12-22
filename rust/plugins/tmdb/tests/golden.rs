@@ -384,3 +384,52 @@ fn resolve_ladder() {
     }
     assert_eq!(checked, 6);
 }
+
+/// DIFF-060：`auto` 按 ID 命中时字段与详情相同。Python 的这条路径缺 13 个键，
+/// 会清空金标 `cleared_on_replace` 列出的六列。
+#[test]
+fn auto_by_id_fills_every_field() {
+    let golden = golden("tmdb/tmdb.auto_path.json");
+    let cases = golden["cases"].as_array().expect("cases");
+    assert_eq!(cases.len(), 2);
+    for (case, (kind, id)) in cases.iter().zip([("movie", "603"), ("tv", "1399")]) {
+        assert_eq!(case["case"], format!("{kind}_{id}"));
+        let mut host = FakeHost::new();
+        let input = input(&format!("片名 [tmdb-{kind}-{id}]"), "");
+        let found = Tmdb::resolve(&mut host, &context("auto"), &input).expect("命中");
+        assert!(found.exact_match);
+        let fields = found.fields;
+        let actual = json!({
+            "content_rating": fields.content_rating,
+            "genre": fields.genre,
+            "javdb_thumbnails": fields.javdb_thumbnails,
+            "status": fields.status,
+            "studios": fields.studios.join(", "),
+            "tagline": fields.tagline,
+        });
+        let cleared = case["cleared_on_replace"].as_array().expect("字段");
+        assert_eq!(
+            actual.as_object().map(serde_json::Map::len),
+            Some(cleared.len())
+        );
+        for column in cleared {
+            let name = column["field"].as_str().expect("列名");
+            assert_eq!(actual[name], column["utils_value"], "{kind} {name}");
+        }
+        let detail = Tmdb::detail(&mut host, &context("auto"), id, Some(kind));
+        assert_eq!(Some(fields), detail);
+    }
+}
+
+/// DIFF-058：与 Python 的实际输出相同，上游的关键词只留在 `scraper_raw`，
+/// 类型与制片厂取自对应列表。
+#[test]
+fn keywords_stay_out_of_the_fields() {
+    let mut host = FakeHost::new();
+    let fields = Tmdb::detail(&mut host, &context("tmdb_movie"), "603", None).expect("详情");
+    let raw = parse(fields.scraper_raw.as_deref().expect("原始数据")).expect("JSON");
+    assert!(raw.truthy("keywords").is_some());
+    assert_eq!(fields.keywords, None);
+    assert_eq!(fields.genre.as_deref(), Some("动作, 科幻"));
+    assert_eq!(fields.studios.len(), 4);
+}
