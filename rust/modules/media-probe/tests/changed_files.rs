@@ -9,7 +9,7 @@ use media_probe::MediaProbe;
 use sdk::context::ModulePaths;
 use sdk::testkit::{TestApp, TestWorld};
 use serde_json::{json, Value};
-use support::{workspace, world};
+use support::{linked_worlds, workspace, world};
 
 const MODULE: &str = "media-probe";
 
@@ -68,6 +68,7 @@ async fn a_damaged_file_has_empty_fields_and_a_new_file_is_probed_again() {
     assert_eq!(repaired["video_codec"], "h264");
 }
 
+// DIFF-112
 #[tokio::test]
 async fn a_file_outside_the_media_root_is_not_probed() {
     let world = world(MODULE).await;
@@ -82,4 +83,19 @@ async fn a_file_outside_the_media_root_is_not_probed() {
     let info: Value = app.get("/api/media-info/1").await.json();
     assert_eq!(info["duration"], 0);
     assert_eq!(info["external_audio_tracks"], json!([]));
+}
+
+// DIFF-112
+#[tokio::test]
+async fn disabled_libraries_and_linked_folders_are_still_probed() {
+    let name = "[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]";
+    let folder = workspace().join("fixtures/media/Anime").join(name);
+    fs::write(folder.join(format!("{name}.chs.mka")), "").unwrap();
+    for world in linked_worlds(MODULE).await {
+        let app = mount(&world).await;
+        let info = app.get("/api/media-info/3").await.json();
+        assert_eq!(info["video_codec"], "h264");
+        let track = &info["external_audio_tracks"][0]["name"];
+        assert_eq!(track, &json!(format!("{name}.chs.mka")));
+    }
 }

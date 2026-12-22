@@ -83,6 +83,7 @@ impl Tape {
         assert_eq!(&sha256(&body), digest, "{path}");
         Some(HttpResponse {
             status: *status,
+            headers: Vec::new(),
             body,
         })
     }
@@ -91,6 +92,8 @@ impl Tape {
 pub struct FakeHost {
     tape: Tape,
     pub synthetic: BTreeMap<String, (u16, String)>,
+    /// 设置后所有请求都得到这个结果。
+    pub outage: Option<Result<HttpResponse, String>>,
     pub config: BTreeMap<String, String>,
     pub cache: BTreeMap<String, String>,
     pub cache_reads: Vec<String>,
@@ -105,6 +108,7 @@ impl FakeHost {
         FakeHost {
             tape: Tape::load(),
             synthetic: BTreeMap::new(),
+            outage: None,
             config: BTreeMap::from([token]),
             cache: BTreeMap::new(),
             cache_reads: Vec::new(),
@@ -147,9 +151,13 @@ impl Host for FakeHost {
     fn http_get(&mut self, request: HttpRequest) -> Result<HttpResponse, String> {
         let key = replay_key(&request.url);
         self.requests.push(request);
+        if let Some(outage) = &self.outage {
+            return outage.clone();
+        }
         if let Some((status, body)) = self.synthetic.get(&key) {
             return Ok(HttpResponse {
                 status: *status,
+                headers: Vec::new(),
                 body: body.clone().into_bytes(),
             });
         }

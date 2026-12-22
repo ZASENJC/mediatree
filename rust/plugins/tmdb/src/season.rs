@@ -81,10 +81,12 @@ pub fn fetch_episode<H: Host>(
 }
 
 /// 整季列表加逐集演职员；某一集详情失败只影响那一集的演职员。
-pub fn episodes<H: Host>(api: &mut Api<'_, H>, series_id: &str, season: i32) -> Vec<Episode> {
-    let Some(listing) = fetch_season(api, series_id, season.into()) else {
-        return Vec::new();
-    };
+pub fn episodes<H: Host>(
+    api: &mut Api<'_, H>,
+    series_id: &str,
+    season: i32,
+) -> Option<Vec<Episode>> {
+    let listing = fetch_season(api, series_id, season.into())?;
     let rows = listing.get("episodes").and_then(Json::as_array);
     let mut episodes = Vec::new();
     for row in rows.unwrap_or_default() {
@@ -106,5 +108,5 @@ pub fn episodes<H: Host>(api: &mut Api<'_, H>, series_id: &str, season: i32) -> 
             crew: staff(&detail, "crew"),
         });
     }
-    episodes
+    Some(episodes)
 }

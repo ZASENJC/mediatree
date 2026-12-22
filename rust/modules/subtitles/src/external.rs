@@ -35,8 +35,14 @@ impl ExternalSubtitle {
 
 /// 影片的外挂字幕，最相符的在前。顺序决定轨道号，与 Python 相同。
 pub(crate) fn find(media_root: &Path, video: &str) -> Vec<ExternalSubtitle> {
-    let inside =
-        |path: &str| std::path::absolute(path).is_ok_and(|path| path.starts_with(media_root));
+    let Ok(root) = mt_fs::Root::new(media_root) else {
+        return Vec::new();
+    };
+    // 媒体目录本身可以是链接，数据库里的路径两种写法都有。
+    let inside = |path: &str| {
+        std::path::absolute(path)
+            .is_ok_and(|path| path.starts_with(media_root) || path.starts_with(root.as_path()))
+    };
     let (folder, video_name) = split_path(video);
     let mut dirs = DirCache::new(&DiskFs);
     if !inside(folder) || dirs.list(folder).is_none() {
@@ -220,6 +226,7 @@ mod tests {
         }
     }
 
+    // DIFF-112
     #[test]
     fn nothing_outside_the_media_root_is_offered() {
         let parent = tempfile::tempdir().unwrap();

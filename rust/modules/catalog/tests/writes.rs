@@ -83,6 +83,20 @@ async fn each_route_sends_exactly_the_documented_arguments() {
         ),
         (
             Method::POST,
+            "/api/folder/specials",
+            json!({ "folder": "Show", "media_root": ROOT, "show_specials": false }),
+            "catalog.folder_specials.set",
+            json!({ "folder_levels": "Show", "media_root": ROOT, "show_specials": false }),
+        ),
+        (
+            Method::POST,
+            "/api/folder/specials",
+            json!({ "folder": "Show", "media_root": ROOT }),
+            "catalog.folder_specials.set",
+            json!({ "folder_levels": "Show", "media_root": ROOT, "show_specials": false }),
+        ),
+        (
+            Method::POST,
             "/api/library-passwords",
             json!({ "media_root": ROOT }),
             "catalog.library_passwords.set",

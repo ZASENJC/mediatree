@@ -120,6 +120,7 @@ mod tests {
         assert!(waiting.await.is_some());
     }
 
+    // DIFF-112
     #[tokio::test(start_paused = true)]
     async fn failures_are_retried_sooner_than_results_expire() {
         let cache = ProbeCache::default();
@@ -132,6 +133,7 @@ mod tests {
         assert!(cache.get(key("a"), async { None }).await.is_some());
     }
 
+    // DIFF-112
     #[tokio::test(start_paused = true)]
     async fn the_oldest_entry_makes_room() {
         let cache = ProbeCache::default();

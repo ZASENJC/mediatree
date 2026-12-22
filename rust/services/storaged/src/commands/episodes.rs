@@ -1,11 +1,10 @@
 //! `metadata.match_episodes` (`tmdb.py:566-640`, `:786`).
 
-use mt_store::sql::folder_descendant_like;
 use rusqlite::Transaction;
 use storage_api::args::{EpisodeWrite, MatchEpisodes};
 use storage_api::StoragedError;
 
-use super::{optional, run, Context, Outcome, SUBTREE};
+use super::{main_subtree, optional, run, subtree, Context, Outcome};
 
 /// Writes each matched movie, skipping rows that left the folder since they were read.
 pub fn match_episodes(
@@ -14,18 +13,13 @@ pub fn match_episodes(
     ctx: Context<'_>,
 ) -> Result<Outcome, StoragedError> {
     ctx.check_root(&args.media_root)?;
-    let descendants = folder_descendant_like(&args.folder_levels);
-    let still_there = format!("SELECT 1 FROM movies WHERE id=? AND {SUBTREE}");
+    let [folder, lower, upper, root] = subtree(&args.folder_levels, &args.media_root);
+    let still_there = format!("SELECT 1 FROM movies WHERE id=? AND {}", main_subtree());
     let mut updated = 0;
     for entry in &args.episodes {
         let found: Option<i64> = optional(tx.query_row(
             &still_there,
-            rusqlite::params![
-                entry.movie_id,
-                args.folder_levels,
-                descendants,
-                args.media_root
-            ],
+            rusqlite::params![entry.movie_id, folder, lower, upper, root],
             |row| row.get(0),
         ))?;
         if found.is_some() {

@@ -345,6 +345,46 @@ fn a_different_schema_is_refused() {
             "column categories.must",
         ),
         (
+            rebuild(
+                "movies",
+                "path TEXT UNIQUE",
+                "x TEXT AS (json(title)), path TEXT UNIQUE",
+            ),
+            "column movies.x",
+        ),
+        (
+            "CREATE INDEX x ON movies(json(title))".to_owned(),
+            "indexes of movies",
+        ),
+        (
+            "CREATE INDEX x ON user_data(user_id) WHERE json(item_id) <> ''".to_owned(),
+            "indexes of user_data",
+        ),
+        (
+            "CREATE TABLE x (movie INTEGER REFERENCES movies(id))".to_owned(),
+            "table x refers",
+        ),
+        (
+            rebuild(
+                "movies",
+                "path TEXT UNIQUE",
+                "x TEXT NOT NULL DEFAULT NULL, path TEXT UNIQUE",
+            ),
+            "test write to movies failed: NOT NULL",
+        ),
+        (
+            rebuild(
+                "tags",
+                "created_at TEXT",
+                "x TEXT DEFAULT (json('x')), created_at TEXT",
+            ),
+            "test write to tags failed: malformed JSON",
+        ),
+        (
+            "INSERT INTO categories (id, name) VALUES (9223372036854775807, 'x')".to_owned(),
+            "ids of categories",
+        ),
+        (
             rebuild("categories", "name TEXT", "name TEXT CHECK (name <> 'x')"),
             "constraints of categories",
         ),

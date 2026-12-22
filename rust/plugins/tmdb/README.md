@@ -15,7 +15,12 @@ TMDB 刮削插件，`mediatree:scraper@1` Wasm 组件。规格见
   另有 `season` 与 `episode`：返回整季或单集的原始字典，供写库时保留 `id` 的数字类型。
 - 季合并的集号偏移在 metadata 模块里算，插件只给出每一季的分集。
 - `imdb_id` 与 `seasons` 不在 `apply-fields` 里，从 `scraper-raw` 取。
-- 上游失败与超时记日志并返回空结果，404 直接返回空结果；只有参数错误返回 `invalid-input`。
+- 404 与没有配置令牌返回空结果；其余失败返回错误（DIFF-108，Python 一律返回空）：401 与 403 是
+  `unauthorized`，429 是 `rate-limited`，状态码异常、连不上、超时和数据无法识别是 `upstream`。
+  一次调用有多个请求时，只要最后有结果就返回结果；被拒绝或限流后不再发请求。
+  指定的编号（IMDb、TMDB、影片行里已存的 `tmdb_id`）没查成时直接报错，不换类型，也不改用
+  标题搜索；404 才算没有。错误里分不出是哪一步，调用方见到指定了编号又报错，就不要换来源。
+  整季列表已得到而逐集详情失败时，那几集没有演职员。出错不写缓存，也不删旧缓存。
 
 ## 改代码时要守住的
 
@@ -33,3 +38,4 @@ cargo build --locked --release --target wasm32-wasip2
 ```
 
 上游来自 `fixtures/upstream` 的录制，不访问网络。未录制的请求会让测试失败。
+金标 `tmdb.a4_query_hitrate.json` 的 `verdict` 写着“0%”，是补录之前的说法，以 `hits` 为准。

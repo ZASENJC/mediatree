@@ -58,7 +58,7 @@ export interface ManifestManagerEvents {
 export const BUILTIN_MODE_MESSAGE = '正在使用内置版本'
 export const REMOTE_MODE_MESSAGE = '正在使用服务器版本'
 
-const REASON_DETAIL: Record<ManifestFallbackReason, string> = {
+export const REASON_DETAIL: Record<ManifestFallbackReason, string> = {
   network: '无法从服务器获取功能包清单',
   endpoint_missing: '服务器没有提供功能包清单（旧版本后端）',
   schema: '功能包清单格式不正确',

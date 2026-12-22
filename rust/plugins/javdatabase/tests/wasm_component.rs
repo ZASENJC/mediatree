@@ -56,6 +56,31 @@ impl Transport for Mirrors {
     }
 }
 
+/// 每个请求都得到同一个回答，由测试更换。
+#[derive(Debug)]
+struct Always(Mutex<Result<Response, NetError>>);
+
+impl Always {
+    fn status(status: u16) -> Result<Response, NetError> {
+        Ok(Response {
+            status,
+            headers: vec![("retry-after".to_string(), "7".to_string())],
+            body: Vec::new().into(),
+        })
+    }
+
+    fn answer(&self, answer: Result<Response, NetError>) {
+        *self.0.lock().expect("lock") = answer;
+    }
+}
+
+impl Transport for Always {
+    fn send(&self, _: Hop) -> SendFuture<'_> {
+        let answer = self.0.lock().expect("lock").clone();
+        Box::pin(async move { answer })
+    }
+}
+
 /// 由测试拨动的 UTC 秒数。
 #[derive(Debug)]
 struct Utc(AtomicU64);
@@ -182,9 +207,41 @@ async fn the_allowlist_follows_the_configured_site() {
 
     // 新地址把请求转回旧地址：第一跳发出，第二跳被拒绝。
     configure(new);
-    let refused = runner.call(&context(), detail()).await.expect("detail");
-    assert!(refused.is_null());
-    assert_eq!(transport.hosts(), [new]);
+    let refused = runner.call(&context(), detail()).await;
+    assert_eq!(refused.expect_err("被拒绝").code(), "upstream");
+    assert!(transport.hosts().iter().all(|host| host == new));
+}
+
+/// DIFF-108：错误种类和秒数能传出组件。
+#[tokio::test(flavor = "multi_thread")]
+async fn failures_keep_their_kind() {
+    let transport = Arc::new(Always(Mutex::new(Always::status(503))));
+    let mut config = config(transport.clone());
+    config.manifest.net.min_interval_ms = 0;
+    let runner = PluginRunner::load(config).await.expect("加载组件");
+    let refused = "Javdatabase 拒绝了访问，可能要求人机验证或限制了当前网络（upstream）";
+    for (answer, expected) in [
+        (Always::status(403), refused),
+        (
+            Always::status(429),
+            "上游限流，建议 7 秒后重试（rate-limited）",
+        ),
+        (
+            Always::status(503),
+            "Javdatabase 返回状态码 503（upstream）",
+        ),
+        (
+            Err(NetError::Timeout),
+            "无法连接 Javdatabase，或响应超时（upstream）",
+        ),
+    ] {
+        transport.answer(answer);
+        let error = runner.call(&context(), detail()).await;
+        assert_eq!(error.expect_err("失败").to_string(), expected);
+    }
+    transport.answer(Always::status(404));
+    let missing = runner.call(&context(), detail()).await;
+    assert!(missing.expect("没有这一部").is_null());
 }
 
 /// DIFF-059：缓存按 UTC 秒计时，正好 24 小时仍有效，超过才重新请求。

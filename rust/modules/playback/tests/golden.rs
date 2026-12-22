@@ -13,7 +13,9 @@ use axum::Router;
 use playback::Playback;
 use sdk::testkit::{Reply, TestApp, TestWorld};
 use serde_json::{json, Value};
-use support::{corpus, golden, sha256, workspace, world};
+use support::{
+    assert_contract, assert_row, corpus, golden, linked_worlds, matrix, sha256, workspace, world,
+};
 
 const MODULE: &str = "playback";
 
@@ -83,6 +85,21 @@ async fn replays_the_http_corpus() {
             row("range-inverted", 416, "bytes */16124"),
         ]
     );
+}
+
+#[test]
+fn the_manifest_matches_the_route_contract() {
+    assert_contract(include_str!("../module.json"));
+}
+
+#[tokio::test]
+async fn replays_the_route_matrix() {
+    let world = world(MODULE).await;
+    provide_dependencies(&world);
+    let app = mount(&world).await;
+    for row in matrix("playback") {
+        assert_row(&row, &app.get(row["request"].as_str().unwrap()).await);
+    }
 }
 
 /// Python 出错或不合规范的写法，按 DIFF-001 应得的状态与范围。
@@ -293,5 +310,21 @@ async fn media_files_support_ranges_and_validators() {
         let reply = app.get(&format!("/api/media/{path}")).await;
         assert_eq!(reply.status, 404, "{path}");
         assert_eq!(reply.json(), json!({ "detail": "Not Found" }) as Value);
+    }
+}
+
+// DIFF-112
+#[tokio::test]
+async fn disabled_libraries_and_linked_folders_still_play() {
+    let video = fs::read(workspace().join("fixtures/media/JAV/ABP123/ABP123.mp4")).unwrap();
+    for world in linked_worlds(MODULE).await {
+        provide_dependencies(&world);
+        let app = mount(&world).await;
+        let whole = app.get("/api/stream/17").await;
+        assert_eq!(whole.status, 200);
+        assert_eq!(whole.body, video);
+        let transcoded = app.get("/api/stream/17?transcode=full").await;
+        assert_eq!(transcoded.status, 200);
+        assert_eq!(transcoded.body.get(4..8), Some(&b"ftyp"[..]));
     }
 }

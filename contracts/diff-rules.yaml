@@ -1643,10 +1643,10 @@ diff_rules:
     scope: {kind: pure-function, crate: mt-store, function: build_title_map}
     compare:
       mode: conditional
-      when: {title_equals_code: true, code_is_catalog_number: false, folder_titles_identical: true}
+      when: {folder_has_release_tags: true, code_is_catalog_number: false, folder_titles_identical: true}
       then: {mode: right-authoritative, require: {result: "显示整理后的片名"}}
       else: {mode: identical}
-    verify: "catalog 测试覆盖发布组命名、整季、混放、番号与部分已刮削。"
+    verify: "catalog 测试覆盖发布组命名、单集、整季、混放、番号、部分已刮削与分类目录中的散片。"
     reason: "修好 DIFF-031 后，未刮削的文件夹会退回显示原始名称。"
 
   - id: R-107
@@ -1668,14 +1668,14 @@ diff_rules:
     registry_status: approved
     harness: not_applicable
     enforcement: waive
-    scope: {kind: pure-function, crate: metadata, function: season_merge}
+    scope: {kind: process, components: [tmdb, bangumi, javdatabase, metadata], surface: scrape}
     compare:
       mode: conditional
       when: {upstream_error: true}
-      then: {mode: right-authoritative, require: {result: "不合并，下次重试"}}
+      then: {mode: right-authoritative, require: {result: "报告错误；不合并季，不改用别的结果，下次重试"}}
       else: {mode: identical}
     verify: "具名测试覆盖限流与恢复。"
-    reason: "出错不代表没有这一季，合并会写错集号。"
+    reason: "出错不代表没有结果，继续处理会写错集号或认错影片。"
 
   - id: R-109
     diff: DIFF-109
@@ -1690,6 +1690,104 @@ diff_rules:
       else: {mode: identical}
     verify: "metadata 测试覆盖令牌失效、未配置和连不上三种情况。"
     reason: "悄悄换来源会把较差的结果作为已完成保存。"
+
+  - id: R-110
+    diff: DIFF-110
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [scan], surface: cleanup}
+    compare:
+      mode: conditional
+      when: {storage_unavailable_or_replaced: true}
+      then: {mode: right-authoritative, require: {result: "保留记录，并说明是哪个目录"}}
+      else: {mode: identical}
+    verify: "scan 测试与真实安装流程覆盖目录改名、换盘、子挂载与链接掉线、小库和检查途中掉盘。"
+    reason: "误删记录会让进度和收藏永久失联。"
+
+  - id: R-111
+    diff: DIFF-111
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [scan, mt-storaged], surface: rename-detection}
+    compare:
+      mode: conditional
+      when: {file_renamed_or_moved: true, match_is_unique: true}
+      then: {mode: right-authoritative, require: {result: "影片 ID 不变；识别结果变了才重新刮削"}}
+      else: {mode: identical}
+    verify: "scan 测试与真实安装流程覆盖单个改名、移动、整季改名和有歧义的情况。"
+    reason: "Python 把改名后的文件当成新影片，进度和收藏失联。"
+
+  - id: R-112
+    diff: DIFF-112
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [playback, media-probe, subtitles], surface: limits-and-edge-cases}
+    compare:
+      mode: conditional
+      when: {request_hits_documented_limit: true}
+      then: {mode: right-authoritative, require: {result: "按登记表的上限与边界处理"}}
+      else: {mode: identical}
+    verify: "三个模块的具名测试。"
+    reason: "Python 没有上限，或会返回目录之外的文件。"
+
+  - id: R-113
+    diff: DIFF-113
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [artwork], surface: cover-compression}
+    compare:
+      mode: conditional
+      when: {source_color_space: cmyk}
+      then: {mode: right-authoritative, require: {result: "输出 RGB 的 JPEG"}}
+      else: {mode: identical}
+    verify: "artwork 图片对照，单独统计。"
+    reason: "部分浏览器和电视不能正确显示 CMYK 的 JPEG。"
+
+  - id: R-114
+    diff: DIFF-114
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata, mt-store], surface: automatic-scrape}
+    compare:
+      mode: conditional
+      when: {folder_has_scraped_movie: true, folder_has_unscraped_movie: true}
+      then: {mode: right-authoritative, require: {result: "沿用文件夹已有的匹配，只补空缺"}}
+      else: {mode: identical}
+    verify: "metadata 测试覆盖加新集、改名后重新刮削和无变化时不发请求。"
+    reason: "Python 跳过整个文件夹，新加的集一直没有资料。"
+
+  - id: R-115
+    diff: DIFF-115
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: javdatabase, function: explicit_jav_code_flag}
+    compare:
+      mode: conditional
+      when: {local_metadata_is_not_an_object: true}
+      then: {mode: right-authoritative, require: {result: "当作没有指定番号，继续刮削"}}
+      else: {mode: identical}
+    verify: "javdatabase 具名测试。"
+    reason: "Python 抛异常，整个文件夹刮削失败。"
+
+  - id: R-116
+    diff: DIFF-116
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: parse_anime_filename}
+    compare:
+      mode: conditional
+      when: {has_release_tags: true, has_dash_episode_number: true}
+      then: {mode: right-authoritative, require: {result: "识别集号，片名不含集号、校验码和标签"}}
+      else: {mode: identical}
+    verify: "mt-naming 逐条测试与 5 万对文件名对照。"
+    reason: "Python 认不出最常见的动画发布组写法。"
 
   - id: R-095
     diff: DIFF-095

@@ -47,12 +47,10 @@ pub fn get_folder_specials(
         })?;
 
     let where_sql = "WHERE media_root=? AND COALESCE(content_role, 'main') = 'special' \
-         AND (special_parent_levels=? OR special_parent_levels LIKE ? ESCAPE '\\')";
-    let params = vec![
-        Param::text(media_root),
-        Param::text(folder_levels),
-        Param::text(crate::sql::folder_descendant_like(folder_levels)),
-    ];
+         AND (special_parent_levels=? \
+              OR (special_parent_levels>=? AND special_parent_levels<?))";
+    let [lower, upper] = crate::sql::below(folder_levels);
+    let params = [media_root, folder_levels, &lower, &upper].map(Param::text);
     let special_count: i64 = query_scalar(
         conn,
         &format!("SELECT COUNT(*) FROM movies {where_sql}"),

@@ -20,17 +20,25 @@
 | `context/session.ts` / `sessionBridge.ts` | 纯测试替身 / 真实的会话只读视图 |
 | `api/staff.ts` | DIFF-061：`staffList()` 显式归一化，传输层不解码 |
 
-**旧模块一行未改**：`api.ts`、`api/*`、`cache.ts`、`store.ts`、`scroll.ts`、`theme.ts` 等继续按原样
-工作，所以现有页面零改动、`dist` 产物与 F1 基线逐字节一致。迁移到 `ctx` 是 F4/F5/F6 的事。
+## 新旧后端都要能用
 
-测试：`cd frontend && npm test`（Vitest，`test/sdk/**`，123 个用例）。
+新增的接口（任务、服务状态、健康检查、自动备份、下载令牌）在 Python 后端上返回 404。相关模块：
+
+- `api/platform.ts`：新增接口。只用来探测功能是否存在的请求带 `keepSession`，401 不会清掉登录。
+- `api/errors.ts`：两套客户端共用的 `ApiError`。`isUnsupported` 为真时隐藏入口，`isUnavailable`
+  为真表示服务暂停，会自己恢复。
+- `live.ts` / `tasks.ts`：`/api/events` 事件流，断开时改为轮询 `/api/tasks`。页面在后台时关闭连接，
+  因为 HTTP/1.1 下浏览器对同一服务器只有 6 个连接，不能一直占着影响播放。
+- `progressOutbox.ts`：没存上的播放进度放在本机（`mediatree:player:progress_outbox`），恢复后补传；
+  服务器上已有更新的进度时放弃本机的。
+
+测试：`cd frontend && npm test`（Vitest，`test/sdk/**`）。
 
 ## F1 做了什么
 
 - 把旧 `src/` 中"跨功能包共享"的模块搬进来：`api.ts`、`api/*`、`cache.ts`、`store.ts`、
   `scroll.ts`、`theme.ts`、`movieTitle.ts`、`scrapers.ts`、`sortOptions.ts`。
 - 新增 `index.ts` 作为包入口（**纯 re-export，等价于旧的 `sdk/api.ts`**）。
-- 每个模块内部逻辑**一行都没改**，只改了相对 import 路径。
 
 ## 目录
 

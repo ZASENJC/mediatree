@@ -33,7 +33,7 @@ impl Kind {
     }
 }
 
-/// 失败时保留已得到的结果；空结果写入缓存等于删除该行。
+/// 失败时返回已得到的结果，不写缓存；空结果写入缓存等于删除该行。
 pub fn search<H: Host>(api: &mut Api<'_, H>, kind: Kind, query: &str) -> Vec<Json> {
     let query = query.trim();
     if !api.has_auth() || query.is_empty() {
@@ -57,7 +57,8 @@ pub fn search<H: Host>(api: &mut Api<'_, H>, kind: Kind, query: &str) -> Vec<Jso
             Ok::<(), Failure>(())
         });
     if let Err(failure) = outcome {
-        api.log_failure(&path, &failure);
+        api.fail(&path, failure);
+        return rows;
     }
     let rows = Json::Array(rows);
     api.store(&key, &rows);
@@ -187,12 +188,14 @@ pub fn fetch_by_imdb<H: Host>(api: &mut Api<'_, H>, imdb_id: &str) -> Option<Jso
     let detail = match first {
         Ok(found) => found.and_then(|(kind, id)| fetch(api, kind, &id)),
         Err(failure) => {
-            api.log_failure(&path, &failure);
+            api.fail(&path, failure);
             return None;
         }
     };
     let detail = detail.filter(|detail| detail.truthy("title").is_some());
-    api.store(&key, detail.as_ref().unwrap_or(&Json::Null));
+    if detail.is_some() || !api.failures.any() {
+        api.store(&key, detail.as_ref().unwrap_or(&Json::Null));
+    }
     detail
 }
 

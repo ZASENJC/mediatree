@@ -6,11 +6,12 @@
  *
  * §6.1 says the built-in version comes from `dist/modules/`. That directory is
  * produced by the **build**, and F3 cannot change `vite.config.ts` (owned by F1,
- * `06 §3` red line 1). The bundle is therefore expressed as static imports: Vite
- * emits them as ordinary chunks the shell loads with no network round-trip, and
- * they ship inside the APK by construction. Nothing in the contract depends on the
- * file path — only on "the shell always has a working copy of every feature"; F8
- * lands `dist/modules/` together with the server's static route.
+ * `06 §3` red line 1). The bundle is therefore expressed as dynamic imports: Vite
+ * emits one chunk per page, and they ship inside the APK by construction. The shell
+ * fetches the current page first and the rest when idle ({@link prefetchBuiltinPages}).
+ * Nothing in the contract depends on the file path — only on "the shell always has a
+ * working copy of every feature"; F8 lands `dist/modules/` together with the server's
+ * static route.
  *
  * ## Two kinds of entry
  *
@@ -31,16 +32,6 @@ import type { FeatureDescriptor, RawFeatureModule } from './descriptor'
 import { createBuiltinModule } from './builtinFeature'
 import type { ShellHistory } from './history'
 import { BUILTIN_ROUTES } from './builtinRoutes'
-import { createHomeFeature } from '../../features/home'
-import { createBrowseFeature } from '../../features/browse'
-
-import type { ReactElement } from 'react'
-import FolderPage from '../../features/folder'
-import Detail from '../../features/detail'
-import Favorites from '../../features/favorites'
-import Settings from '../../features/settings'
-import Login from '../../features/login'
-import SetupWizard from '../../features/setup'
 
 /**
  * Version of the built-in bundle. A built-in package has no version of its own
@@ -60,7 +51,7 @@ export const BUILTIN_BUNDLE_VERSION = '1.1.02'
  * these three entries with the real bundles; the shell's side of the contract
  * (mount, dispose, pin) does not change.
  */
-function PlaybackPlaceholder(): ReactElement | null {
+function PlaybackPlaceholder(): null {
   return null
 }
 
@@ -68,16 +59,22 @@ function PlaybackPlaceholder(): ReactElement | null {
  * The not-yet-migrated pages, keyed by feature id. Kept separate from
  * {@link BUILTIN_ROUTES} so the route table stays importable in a plain unit test.
  */
-export const BUILTIN_COMPONENTS: Record<string, ComponentType<Record<string, unknown>>> = {
-  folder: FolderPage as unknown as ComponentType<Record<string, unknown>>,
-  detail: Detail as unknown as ComponentType<Record<string, unknown>>,
-  favorites: Favorites as unknown as ComponentType<Record<string, unknown>>,
-  settings: Settings as unknown as ComponentType<Record<string, unknown>>,
-  login: Login as unknown as ComponentType<Record<string, unknown>>,
-  setup: SetupWizard as unknown as ComponentType<Record<string, unknown>>,
-  player: PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
-  'extension-ass': PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
-  'extension-vr': PlaybackPlaceholder as unknown as ComponentType<Record<string, unknown>>,
+type PageComponent = ComponentType<Record<string, unknown>>
+
+const page = (load: () => Promise<{ default: unknown }>) => () =>
+  load().then(module => module.default as PageComponent)
+
+export const BUILTIN_COMPONENTS: Record<string, () => Promise<PageComponent>> = {
+  folder: page(() => import('../../features/folder')),
+  detail: page(() => import('../../features/detail')),
+  favorites: page(() => import('../../features/favorites')),
+  settings: page(() => import('../../features/settings')),
+  health: page(() => import('../../features/health')),
+  login: page(() => import('../../features/login')),
+  setup: page(() => import('../../features/setup')),
+  player: async () => PlaybackPlaceholder,
+  'extension-ass': async () => PlaybackPlaceholder,
+  'extension-vr': async () => PlaybackPlaceholder,
 }
 
 /**
@@ -145,10 +142,32 @@ export function builtinPropsFor(
 }
 
 /** Real packages, one factory call per mount (two roots of one page must coexist). */
-function createPackageModule(id: string): RawFeatureModule | null {
-  if (id === 'home') return createHomeFeature(BUILTIN_BUNDLE_VERSION) as RawFeatureModule
-  if (id === 'browse') return createBrowseFeature(BUILTIN_BUNDLE_VERSION) as RawFeatureModule
+async function createPackageModule(id: string): Promise<RawFeatureModule | null> {
+  if (id === 'home') {
+    const { createHomeFeature } = await import('../../features/home')
+    return createHomeFeature(BUILTIN_BUNDLE_VERSION) as RawFeatureModule
+  }
+  if (id === 'browse') {
+    const { createBrowseFeature } = await import('../../features/browse')
+    return createBrowseFeature(BUILTIN_BUNDLE_VERSION) as RawFeatureModule
+  }
   return null
+}
+
+/** 登录后常用的页面趁空闲先取好，之后切换页面不用等网络。 */
+export function prefetchBuiltinPages(): void {
+  const load = () => {
+    void Promise.allSettled([
+      import('../../features/home'),
+      import('../../features/folder'),
+      import('../../features/detail'),
+      import('../../features/browse'),
+      import('../../features/favorites'),
+      import('../../features/settings'),
+    ])
+  }
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(load, { timeout: 5000 })
+  else window.setTimeout(load, 2000)
 }
 
 /**
@@ -167,18 +186,19 @@ export function createBuiltinRegistry(options: {
 }): Record<string, () => Promise<RawFeatureModule>> {
   const registry: Record<string, () => Promise<RawFeatureModule>> = {}
   for (const route of BUILTIN_ROUTES) {
-    const component = BUILTIN_COMPONENTS[route.id]
+    const loadComponent = BUILTIN_COMPONENTS[route.id]
     const isPackage = isBuiltinPackage(route.id)
-    if (!component && !isPackage) continue
+    if (!loadComponent && !isPackage) continue
     registry[route.id] = async () => {
-      const asPackage = createPackageModule(route.id)
+      const asPackage = await createPackageModule(route.id)
       if (asPackage) return asPackage
+      const component = await loadComponent!()
       const module = createBuiltinModule(
         {
           id: route.id,
           version: BUILTIN_BUNDLE_VERSION,
           routes: route.routes,
-          component: component!,
+          component,
         },
         { history: options.history },
       )

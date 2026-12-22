@@ -242,6 +242,8 @@ fn rank(name: &str) -> (usize, String) {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn sample(name: &str) -> PathBuf {
@@ -260,6 +262,75 @@ mod tests {
     fn names(fonts: &Fonts) -> Vec<(String, bool)> {
         let listed = fonts.list().into_iter();
         listed.map(|font| (font.name, font.default)).collect()
+    }
+
+    fn golden(name: &str) -> serde_json::Value {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../fixtures/golden/playback_subtitles")
+            .join(name);
+        serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn rules_match_the_golden() {
+        let constants = golden("constants.json")["subtitles"].take();
+        assert_eq!(constants["system_font_roots"], json!(SYSTEM_ROOTS));
+        assert_eq!(constants["system_font_cap"], MAX_SYSTEM_FONTS);
+        let preferred = constants["SYSTEM_FONT_PRIORITY"].as_array().unwrap().iter();
+        let preferred = preferred.map(|name| name.as_str().unwrap().to_lowercase());
+        assert_eq!(preferred.collect::<Vec<_>>(), PREFERRED);
+        let pattern = constants["CJK_FONT_RE"].as_str().unwrap();
+        assert_eq!(format!("({})", &CJK.as_str()["(?i)".len()..]), pattern);
+        let mut suffixes = FONT_TYPES.map(|(suffix, _)| suffix);
+        suffixes.sort_unstable();
+        assert_eq!(constants["FONT_EXTS_sorted"], json!(suffixes));
+    }
+
+    #[test]
+    fn listing_and_lookup_match_the_golden() {
+        let golden = golden("font_management.json");
+        let data = tempfile::tempdir().unwrap();
+        let (system, uploaded) = (data.path().join("system"), data.path().join("fonts"));
+        fs::create_dir(&system).unwrap();
+        fs::create_dir(&uploaded).unwrap();
+        for entry in golden["system_fonts"]["entries"].as_array().unwrap() {
+            let name = entry["name"].as_str().unwrap();
+            assert_eq!(json!(rank(name)), entry["rank"]);
+            fs::write(system.join(name), "x").unwrap();
+        }
+        let fonts = fonts(data.path());
+        let expected = golden["list_fonts"].as_array().unwrap().iter();
+        let expected = expected.map(|font| {
+            let name = font["name"].as_str().unwrap().to_owned();
+            (name, font["default"] == true)
+        });
+        assert_eq!(names(&fonts), expected.collect::<Vec<_>>());
+        assert!(fonts.list().iter().all(|font| font.source == "system"));
+
+        for row in golden["resolve_font_path"].as_array().unwrap() {
+            let name = row["name"].as_str().unwrap();
+            // DIFF-048：Python 解析到目录的名字当作找不到。
+            let found = row["exists"] == true && row["is_dir"] == false;
+            assert_eq!(fonts.open(name).is_some(), found, "{name}");
+            if row["exists"] == false {
+                // 只看最后一段文件名。
+                let target = uploaded.join(row["basename_only"].as_str().unwrap());
+                fs::write(&target, name).unwrap();
+                let (file, _) = fonts.open(name).unwrap();
+                assert_eq!(io::read_to_string(file).unwrap(), name);
+                fs::remove_file(target).unwrap();
+            }
+        }
+
+        // 读不出族名时用文件名。
+        for case in ["original_name_case", "temp_name_case"] {
+            let case = &golden["upload"][case];
+            let name = case["installed_name"].as_str().unwrap();
+            fs::write(uploaded.join(name), "not a font").unwrap();
+            let listed = fonts.list().into_iter().find(|font| font.name == name);
+            assert_eq!(json!(listed.unwrap().family), case["family"]);
+            assert!(fonts.remove(name).unwrap());
+        }
     }
 
     #[test]
@@ -306,6 +377,7 @@ mod tests {
         assert_eq!(fonts(data.path()).list().len(), MAX_SYSTEM_FONTS);
     }
 
+    // DIFF-112
     #[test]
     fn an_uploaded_cjk_font_becomes_the_default() {
         let data = tempfile::tempdir().unwrap();

@@ -3,7 +3,7 @@
 #![allow(dead_code)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{symlink, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -52,6 +52,53 @@ pub async fn world(module: &str) -> TestWorld {
     })
 }
 
+/// 库已停用、媒体目录用到符号链接的三种情形：媒体目录本身是链接，数据库里写的是链接或
+/// 实际位置；媒体目录里的各个库是链接。
+pub async fn linked_worlds(module: &str) -> [TestWorld; 3] {
+    let real = workspace().join("fixtures/media").canonicalize().unwrap();
+    let link = |world: &TestWorld| {
+        let link = world.dir().join("media");
+        symlink(&real, &link).unwrap();
+        link
+    };
+    let by_link = world(module).await;
+    let media = link(&by_link);
+    let by_link = move_library(by_link, &media, &media);
+    let by_target = world(module).await;
+    let media = link(&by_target);
+    let by_target = move_library(by_target, &media, &real);
+    let inner = world(module).await;
+    let media = inner.dir().join("media");
+    fs::create_dir(&media).unwrap();
+    for library in fs::read_dir(&real).unwrap() {
+        let library = library.unwrap();
+        symlink(library.path(), media.join(library.file_name())).unwrap();
+    }
+    [by_link, by_target, move_library(inner, &media, &media)]
+}
+
+fn move_library(world: TestWorld, media_root: &Path, stored: &Path) -> TestWorld {
+    let context = world.context(1);
+    let (db, _) = mt_store::open_and_migrate(context.db_path.as_ref().unwrap()).unwrap();
+    let stored = stored.to_str().unwrap();
+    db.execute(
+        "UPDATE movies SET path = ?1 || substr(path, length(media_root) + 1), media_root = ?1",
+        [stored],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE library_settings SET media_root = ?1, enabled = 0",
+        [stored],
+    )
+    .unwrap();
+    world.with_paths(ModulePaths {
+        db_path: context.db_path,
+        data_dir: context.data_dir,
+        media_root: Some(media_root.to_owned()),
+        ..ModulePaths::default()
+    })
+}
+
 pub fn run(program: &str, args: &[&str]) {
     let spec = Spec::new(program, args.iter().copied()).with_timeout(None);
     let output = mt_proc::run(spec).unwrap();
@@ -85,6 +132,63 @@ pub fn started(world: &TestWorld) -> Vec<u32> {
 pub fn golden(name: &str) -> Value {
     let path = fixtures().join("golden/playback_subtitles").join(name);
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+/// 清单声明的路由与金标 `route_contract.json` 相同。`check-all` 不核对 `stream`。
+pub fn assert_contract(manifest: &str) {
+    let manifest: Value = serde_json::from_str(manifest).unwrap();
+    let contract = golden("route_contract.json");
+    let rows = contract["rows"].as_array().unwrap().iter();
+    let wanted: Vec<_> = rows.filter(|row| row["owner"] == manifest["id"]).collect();
+    let declared = manifest["routes"].as_array().unwrap();
+    assert_eq!(declared.len(), wanted.len());
+    for row in wanted {
+        let route = declared.iter().find(|route| route["id"] == row["id"]);
+        let route = route.unwrap_or_else(|| panic!("{} is not declared", row["id"]));
+        for key in ["method", "auth", "stream"] {
+            assert_eq!(route[key], row[key], "{}: {key}", row["id"]);
+        }
+        // matchit 不允许 `{name}` 与 `{*name}` 并存，删除字体的路由因此写成通配。
+        let path = route["path"].as_str().unwrap().replace("{*", "{");
+        let recorded = row["path"].as_str().unwrap().replace("{*", "{");
+        assert_eq!(path, recorded);
+    }
+}
+
+/// 金标 `route_matrix.json` 里 `module.` 开头的行：处理函数给出的状态、响应头与响应体。
+pub fn matrix(module: &str) -> Vec<Value> {
+    let rows = golden("route_matrix.json")["rows"].take();
+    let Value::Array(mut rows) = rows else {
+        panic!("route_matrix.json has no rows");
+    };
+    rows.retain(|row| row["route_id"].as_str().unwrap().split('.').next() == Some(module));
+    assert!(!rows.is_empty(), "no rows for {module}");
+    rows
+}
+
+pub fn assert_row_headers(row: &Value, reply: &Reply) {
+    let request = &row["request"];
+    assert_eq!(reply.status.as_u16(), row["status"], "{request}");
+    let recorded = row["headers"].as_object().unwrap();
+    for (name, value) in recorded {
+        let actual = reply.headers.get(name).map(|v| v.to_str().unwrap());
+        assert_eq!(actual, value.as_str(), "{request}: {name}");
+    }
+    let origin = header::ACCESS_CONTROL_ALLOW_ORIGIN;
+    let sent = reply.headers.contains_key(&origin);
+    assert_eq!(sent, recorded.contains_key(origin.as_str()), "{request}");
+}
+
+pub fn assert_row(row: &Value, reply: &Reply) {
+    assert_row_headers(row, reply);
+    let request = &row["request"];
+    if let Some(detail) = row.get("detail") {
+        assert_eq!(reply.json()["detail"], *detail, "{request}");
+    } else if let Some(body) = row.get("json") {
+        assert_eq!(reply.json(), *body, "{request}");
+    } else {
+        assert_eq!(sha256(&reply.body), row["body_sha256"], "{request}");
+    }
 }
 
 /// 语料里的一条请求与 Python 的响应。

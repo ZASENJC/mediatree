@@ -12,6 +12,8 @@ description = "MediaTree storage layer: schema migration (D1) and typed read acc
 # features here keeps the dependency declaration identical to the ADR instead of
 # quietly drifting when D2/D3 add them.
 [dependencies]
+mt-localmeta.workspace = true
+mt-naming.workspace = true
 rusqlite.workspace = true
 
 [dev-dependencies]
