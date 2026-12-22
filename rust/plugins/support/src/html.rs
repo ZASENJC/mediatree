@@ -1,38 +1,7 @@
-//! `html.unescape` and `re.sub(r"<[^>]+>", " ", ...)` - the two halves of
-//! `bangumi.py:_clean_html` (bangumi.py:31-37).
+//! CPython 3.11 的 `html.unescape`，以及去标签、合并空白。
 //!
-//! # Why this is a faithful port instead of a quick regex
-//!
-//! `apply-fields.overview` lands in `movies.overview` and is rendered verbatim,
-//! so "approximately the same decoding" is a visible defect. The frozen Python is:
-//!
-//! ```python
-//! def _clean_html(text: str) -> str:
-//!     if not text:
-//!         return ""
-//!     text = unescape(text)
-//!     text = re.sub(r"<[^>]+>", " ", text)
-//!     text = re.sub(r"\s+", " ", text).strip()
-//!     return text
-//! ```
-//!
-//! Three details are easy to get wrong, and each has a test below:
-//!
-//! 1. **`unescape` runs before tag stripping.** `&lt;b&gt;` therefore becomes
-//!    `<b>` *after* the tags were already removed, so it stays visible text.
-//!    Stripping-then-unescaping would delete it.
-//! 2. **`unescape` is a regex substitution, not a name table.** CPython 3.11's
-//!    `_charref` pattern is
-//!    `&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)`, and an
-//!    unmatched name is re-scanned for its longest table prefix
-//!    (`&notareal;` → `¬areal;`, `&ampx` → `&x`). Both behaviours are observable
-//!    in real Bangumi summaries, so this module reproduces the pattern and the
-//!    prefix walk instead of looking up whole names.
-//! 3. **The tag regex uses `[^>]+`**, so `<>` (empty) is not a tag and stays.
-//!
-//! The three entity tables are generated from CPython itself
-//! (`scripts/gen_html_entities.py`), so they cannot drift from the interpreter
-//! that produced the goldens.
+//! `unescape` 是正则替换而不是查表：查不到的名字会退到最长的已知前缀，
+//! 例如 `&notareal;` → `¬areal;`。三张表由 `scripts/gen_html_entities.py` 从 CPython 生成。
 
 use crate::html_entities::{HTML5_ENTITIES, INVALID_CHARREFS, INVALID_CODEPOINT_RANGES};
 
@@ -264,7 +233,7 @@ fn is_python_whitespace(ch: char) -> bool {
     ch.is_whitespace() || matches!(ch, '\u{1c}'..='\u{1f}')
 }
 
-/// `bangumi.py:_clean_html` (bangumi.py:31-37), byte for byte.
+/// `bangumi.py:_clean_html`：先反转义再去标签，`&lt;b&gt;` 因此会被去掉。
 #[must_use]
 pub fn clean_html(text: &str) -> String {
     if text.is_empty() {

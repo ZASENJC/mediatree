@@ -44,8 +44,14 @@ use crate::api::{
 };
 use crate::convert::{apply_fields_from_detail, ApplyFields};
 use crate::json;
-use crate::naming::{candidate_title_matches, is_specific_search_query};
 use crate::pyjson::Json;
+use mt_naming::{
+    build_search_queries, candidate_title_matches, clean_search_title, is_specific_search_query,
+};
+
+/// Levels of [`Host::log`], matching Python's `logger.info` and `logger.warning`.
+const INFO: u8 = 2;
+const WARN: u8 = 3;
 
 /// `scraper_api_concurrency` is not modelled: the host owns connection limits, and
 /// WIT `http-fetch` is a blocking call from the plugin's point of view.
@@ -326,6 +332,7 @@ impl BangumiScraper {
     /// `resolve` - the three-stage within-source fallback
     /// (`bangumi_scraper.py:46-209`).
     ///
+    /// `input.candidate_names` is not used, as in Python (`full_scrape` accepts and drops it).
     /// `input.clean_title` is ignored on purpose: the frozen Python **recomputes**
     /// it with `clean_search_title(search_name, [code])` (`:62`) and never reads the
     /// orchestrator's copy, so using the caller's value would silently change which
@@ -340,9 +347,8 @@ impl BangumiScraper {
         ctx: &ScrapeContext,
         search_name: &str,
         code: &str,
-        candidate_names: &[String],
     ) -> Result<Option<Resolved>, ScrapeError> {
-        resolve_with(host, ctx, search_name, code, candidate_names)
+        resolve_with(host, ctx, search_name, code)
     }
 
     /// `episodes` - always empty; Bangumi has no episode data
@@ -414,13 +420,13 @@ impl BangumiScraper {
     ) -> Result<Vec<SearchRow>, ScrapeError> {
         let key = search_cache_key(query, bangumi_type);
         if let Some(Json::Array(items)) = read_cache(host, ctx, &key) {
-            host.log(1, &format!("Bangumi cache hit: {key}"));
+            host.log(INFO, &format!("Bangumi cache hit: {key}"));
             return Ok(items.iter().map(row_from_cache).collect());
         }
 
         let url = search_url(query, bangumi_type);
         host.log(
-            1,
+            INFO,
             &format!(
                 "Bangumi search endpoint: /search/subject query='{query}' type={}",
                 bangumi_type.unwrap_or("all")
@@ -441,12 +447,19 @@ impl BangumiScraper {
             Ok(None) => {
                 // Non-2xx: `raise_for_status()` raises, the handler logs and the
                 // function falls through to the cache write with the empty list.
+                host.log(
+                    WARN,
+                    &format!("Bangumi search HTTP error for '{query}': non-2xx status"),
+                );
                 Vec::new()
             }
             Err(message) => {
                 // `except Exception` around the whole body: transport and JSON
                 // failures both degrade to an empty list (`bangumi.py:121-122`).
-                host.log(2, &format!("Bangumi search error for '{query}': {message}"));
+                host.log(
+                    WARN,
+                    &format!("Bangumi search error for '{query}': {message}"),
+                );
                 Vec::new()
             }
         };
@@ -471,13 +484,13 @@ impl BangumiScraper {
     ) -> Result<Option<DetailRow>, ScrapeError> {
         let key = detail_cache_key(source_id);
         if let Some(cached) = read_cache(host, ctx, &key) {
-            host.log(1, &format!("Bangumi cache hit: {key}"));
+            host.log(INFO, &format!("Bangumi cache hit: {key}"));
             return Ok(Some(detail_from_cache(&cached, source_id)));
         }
 
         let url = detail_url(source_id);
         host.log(
-            1,
+            INFO,
             &format!("Bangumi detail endpoint: /v0/subjects/{source_id}"),
         );
         match http_get_json(host, &url) {
@@ -490,14 +503,14 @@ impl BangumiScraper {
             }
             Ok(None) => {
                 host.log(
-                    2,
+                    WARN,
                     &format!("Bangumi detail HTTP error for {source_id}: non-2xx status"),
                 );
                 Ok(None)
             }
             Err(message) => {
                 host.log(
-                    2,
+                    WARN,
                     &format!("Bangumi detail error for {source_id}: {message}"),
                 );
                 Ok(None)
@@ -543,25 +556,22 @@ fn resolve_with(
     ctx: &ScrapeContext,
     search_name: &str,
     code: &str,
-    candidate_names: &[String],
 ) -> Result<Option<Resolved>, ScrapeError> {
     let scraper = BangumiScraper;
     let raw_title = search_name;
     // `clean_search_title(search_name, [code])` (`bangumi_scraper.py:62`).
-    let fallback = vec![raw_title.to_string(), code.to_string()];
-    let clean_title = crate::naming::clean_search_title(raw_title, &fallback);
+    let clean_title = clean_search_title(&[raw_title, code]);
     if clean_title.is_empty() {
         // `:63-65` - not a single request is made.
         host.log(
-            1,
+            INFO,
             &format!("  Bangumi: no clean title for raw_title='{raw_title}', skipping search"),
         );
         return Ok(None);
     }
 
-    let mut fallback_names: Vec<String> = vec![raw_title.to_string(), code.to_string()];
-    fallback_names.extend(candidate_names.iter().cloned());
-    let queries = crate::naming::build_search_queries(&clean_title, &fallback_names, &[]);
+    let mut names = vec![clean_title.as_str(), raw_title, code];
+    let queries = build_search_queries(&names);
     let primary_query = queries
         .first()
         .cloned()
@@ -576,14 +586,14 @@ fn resolve_with(
             continue;
         }
         host.log(
-            1,
+            INFO,
             &format!(
                 "  fallback step=bangumi_search raw_title='{raw_title}' clean_title='{clean_title}' query='{query}'"
             ),
         );
         let results = scraper.search_rows(host, ctx, query, None)?;
         host.log(
-            1,
+            INFO,
             &format!(
                 "  bangumi_search: candidates={} query='{query}'",
                 results.len()
@@ -613,7 +623,7 @@ fn resolve_with(
     // ---- stage 2: type=6 (bangumi_scraper.py:114-149) ---------------------
     if best.is_none() {
         host.log(
-            1,
+            INFO,
             &format!(
                 "  Bangumi: anime/all search no match for '{clean_title}', trying live-action type=6"
             ),
@@ -624,7 +634,7 @@ fn resolve_with(
             }
             let results = scraper.search_rows(host, ctx, query, Some(LIVE_ACTION_TYPE))?;
             host.log(
-                1,
+                INFO,
                 &format!(
                     "  bangumi_search type=6: candidates={} query='{query}'",
                     results.len()
@@ -659,14 +669,14 @@ fn resolve_with(
             .collect();
         if !aliases.is_empty() {
             host.log(
-                1,
+                INFO,
                 &format!(
                     "  Bangumi: all searches failed, trying alias fallback with aliases={:?}",
                     &aliases[..aliases.len().min(ALIAS_QUERY_CAP)]
                 ),
             );
-            let alias_queries =
-                crate::naming::build_search_queries(&clean_title, &fallback_names, &aliases);
+            names.extend(aliases.iter().map(String::as_str));
+            let alias_queries = build_search_queries(&names);
             let new_alias_queries: Vec<String> = alias_queries
                 .iter()
                 .filter(|query| !existing.contains(&query.to_lowercase()))
@@ -678,14 +688,14 @@ fn resolve_with(
                     continue;
                 }
                 host.log(
-                    1,
+                    INFO,
                     &format!(
                         "  fallback step=bangumi_search_alias clean_title='{clean_title}' query='{query}'"
                     ),
                 );
                 let results = scraper.search_rows(host, ctx, query, None)?;
                 host.log(
-                    1,
+                    INFO,
                     &format!(
                         "  bangumi_search alias: candidates={} query='{query}'",
                         results.len()
@@ -711,7 +721,7 @@ fn resolve_with(
 
     let Some(best) = best else {
         host.log(
-            1,
+            INFO,
             &format!("  Bangumi: no match for clean_title='{clean_title}'"),
         );
         return Ok(None);

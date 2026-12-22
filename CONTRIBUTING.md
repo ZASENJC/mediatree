@@ -41,10 +41,11 @@ cargo deny check
 cargo xtask check-all
 ```
 
-主工作区的命令不覆盖四个独立 workspace，改到它们时单独跑：
+主工作区的命令不覆盖下面这些独立 workspace，改到它们时单独跑。插件测试要用到
+`rustup target add wasm32-wasip2`；改 `plugins/support` 时三个插件都要跑。
 
 ```bash
-cd rust/plugins/bangumi          && cargo test --locked   # tools/contract-harness、tools/demo-p1 同样
+cd rust/plugins/bangumi          && cargo test --locked   # plugins/{support,tmdb,javdatabase}、tools/{contract-harness,demo-p1} 同样
 cd rust/plugins/examples/hello-scraper && cargo build --locked --release --target wasm32-wasip2
 ```
 

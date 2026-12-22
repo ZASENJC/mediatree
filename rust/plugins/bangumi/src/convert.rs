@@ -32,7 +32,6 @@
 //! a test asserts it.
 
 use crate::api::{DetailRow, SearchRow, Staff};
-use crate::naming::clean_folder_name;
 use crate::pyjson::{py_json_dumps, Json};
 
 /// The 31 `apply-fields` names, in the WIT order
@@ -469,20 +468,6 @@ pub fn compact_staff(items: &[Staff]) -> Vec<Staff> {
             source: "bangumi",
         })
         .collect()
-}
-
-/// The `clean_title` a folder contributes, used by `resolve` to run
-/// `candidate_title_matches` (`bangumi_scraper.py:89`).
-#[must_use]
-pub fn clean_title_of(search_name: &str, code: &str) -> String {
-    let fallback = vec![search_name.to_string(), code.to_string()];
-    crate::naming::clean_search_title(search_name, &fallback)
-}
-
-/// Exposed for the replay tests: the folder-name normalisation the matcher uses.
-#[must_use]
-pub fn normalized_folder_name(name: &str) -> String {
-    clean_folder_name(name)
 }
 
 #[cfg(test)]
