@@ -31,6 +31,7 @@
 
 - DIFF-090：`/api/scan` 立即返回，`total` 是 0；结果看任务或状态接口。
 - DIFF-045：NFO 现在生效。文件夹里有多个视频时只认 `movie.nfo` 和 `tvshow.nfo`，否则一集的标题会套给整季。
+- DIFF-031：编码器名不再写进 `code`。旧记录里的假番号（`X2-64`）在下一次扫描时改掉，id、进度和收藏不变。
 - DIFF-047：隐藏目录和 `__MACOSX` 一律跳过。
 - 遍历按名称排序，新记录的 id 顺序和“从文件名找番号”的结果不再取决于文件系统。
 - 失效的符号链接不再先写入、再删除。
@@ -39,3 +40,7 @@
 ## 测试
 
 `tests/` 里的测试拉起真实的 `mod-scan` 与 `mt-storaged` 进程，host 用 `sdk::testkit` 的内存版。
+`tests/recorded.rs` 把扫描写进数据库的行与 Python 的记录逐列比较。
+`tests/installation.rs` 用真实的 host 和各模块走完整流程，默认不跑，命令写在文件开头。
+金标 `walk_order.json`、`raw_readdir_order.json` 不对照：它们记录的是某个文件系统的目录顺序，这里改为按名称排序；扫到哪些文件由 `scan_items.json` 核对。
+性能用 `tests/perf.rs` 量，命令写在文件开头。1 万个文件的首次扫描连写库 2.1 秒，同一台机器上 Python 要 107 秒（2026-12-22，机器负载约 40）。

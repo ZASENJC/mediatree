@@ -1,16 +1,15 @@
 //! The module: its routes and what starts with it.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::extract::State;
 use axum::response::Response;
-use mt_localmeta::{canonical_library, library_roots};
 use mt_store::queries::watcher::registered_libraries;
 use mt_store::queries::{get_library_settings, ScraperAvailability};
 use sdk::web::{self, Failure, Params};
 use sdk::{
-    ClientError, Database, DatabaseError, Module, ModuleManifest, ModuleRoutes, Platform, Routes,
+    ClientError, Database, DatabaseError, Libraries, Module, ModuleManifest, ModuleRoutes,
+    Platform, Routes,
 };
 use serde_json::json;
 
@@ -45,15 +44,9 @@ impl Scan {
         })
     }
 
-    /// The libraries on disk; Python looks them up again on every request, too.
+    /// The libraries on disk, looked up again every time.
     pub(crate) async fn library_roots(&self) -> Vec<String> {
-        let config = self.platform.config().snapshot();
-        let configured = config.string("media_root").filter(|dir| !dir.is_empty());
-        let media_dir = configured
-            .map(PathBuf::from)
-            .or_else(|| self.platform.context().media_root.clone())
-            .unwrap_or_default();
-        web::blocking(move || library_roots(&media_dir)).await
+        Libraries::discover(&self.platform).await.roots().to_vec()
     }
 
     /// `None` for a library without settings.
@@ -81,23 +74,6 @@ impl Scan {
             .database
             .read(|store| registered_libraries(store.connection()));
         Ok(!libraries.await?.is_empty())
-    }
-
-    /// The library a manual scan is for (Python: `_require_enabled_media_root`).
-    async fn requested_library(&self, requested: String) -> Result<String, Failure> {
-        let roots = self.library_roots().await;
-        let name = requested.clone();
-        let found = web::blocking(move || canonical_library(&name, &roots)).await;
-        let Some(media_root) = found else {
-            tracing::warn!("media_root validation failed: unknown media_root='{requested}'");
-            return Err(Failure::text(404, "media_root not found"));
-        };
-        let settings = self.settings(&media_root).await?;
-        if settings.is_some_and(|settings| !settings.enabled) {
-            tracing::warn!("media_root validation failed: disabled media_root='{media_root}'");
-            return Err(Failure::text(400, "media_root disabled"));
-        }
-        Ok(media_root)
     }
 }
 
@@ -127,7 +103,7 @@ async fn run(State(scan): State<Arc<Scan>>, params: Params) -> Result<Response, 
     let media_roots = if requested.is_empty() {
         scan.library_roots().await
     } else {
-        vec![scan.requested_library(requested).await?]
+        vec![sdk::enabled_library(&scan.platform, &scan.database, &requested).await?]
     };
     let mut roots = Vec::new();
     for media_root in media_roots {

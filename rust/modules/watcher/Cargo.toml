@@ -5,9 +5,29 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "File watching and automatic scan scheduling"
+description = "Watches media libraries and reports what changed"
+
+[[bin]]
+name = "mod-watcher"
+path = "src/main.rs"
 
 [dependencies]
+contracts.workspace = true
+mt-localmeta.workspace = true
+mt-store.workspace = true
+sdk.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+mt-store.workspace = true
+sdk = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 
 [lints]
 workspace = true

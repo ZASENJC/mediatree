@@ -10,8 +10,8 @@ use mt_store::queries::scan::KnownFile;
 
 use crate::walk::normalize;
 
-const RATIO_GUARD_MIN_ROWS: usize = 20;
-const MAX_REMOVAL_PERCENT: usize = 50;
+pub(crate) const RATIO_GUARD_MIN_ROWS: usize = 20;
+pub(crate) const MAX_REMOVAL_PERCENT: usize = 50;
 
 /// The numbers a removal was based on, for the audit log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
