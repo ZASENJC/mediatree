@@ -115,3 +115,24 @@ async fn new_folders_and_a_changed_media_root_show_up_at_once() {
         [second.path().join("films").to_str().unwrap()]
     );
 }
+
+/// macOS 的文件系统不接受这种目录名。
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_name_that_is_not_utf8_is_not_a_library() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let media = tempfile::tempdir().unwrap();
+    let broken = OsStr::from_bytes(b"films-\xff");
+    for name in [OsStr::new("anime"), broken, OsStr::new("tv")] {
+        std::fs::create_dir(media.path().join(name)).unwrap();
+    }
+    let world = world(media.path()).await;
+    let found = Libraries::discover(&world.platform()).await;
+    let expected = ["anime", "tv"].map(|name| media.path().join(name));
+    assert_eq!(
+        found.roots(),
+        expected.map(|path| path.to_str().unwrap().to_owned())
+    );
+}

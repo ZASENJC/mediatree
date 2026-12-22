@@ -47,7 +47,14 @@ impl Libraries {
         let mut roots: Vec<String> = entries
             .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
             .filter(|entry| entry.path().is_dir())
-            .map(|entry| entry.path().to_string_lossy().into_owned())
+            .filter_map(|entry| match entry.path().into_os_string().into_string() {
+                Ok(path) => Some(path),
+                Err(path) => {
+                    // 转换后的路径在磁盘上不存在，也存不进数据库。
+                    tracing::warn!(?path, "目录名不是 UTF-8，不当作媒体库");
+                    None
+                }
+            })
             .collect();
         roots.sort();
         Self { base, roots }
