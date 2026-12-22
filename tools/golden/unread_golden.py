@@ -2,9 +2,9 @@
 """List golden files that no Rust source names.
 
 A recorded behaviour nobody compares against proves nothing. A file counts as
-read when its name, or its name without the extension or the group prefix,
-appears as a string in a Rust source. Tests that load a whole directory are not
-recognised, so check a listed file before calling it unread.
+read when one crate names both its group and the file itself, with or without the
+extension and prefix. Tests that load a whole directory are not recognised, so
+check a listed file before calling it unread.
 
 Usage: unread_golden.py [GROUP ...]    e.g. unread_golden.py scan tmdb
 """
@@ -17,19 +17,23 @@ ROOT = Path(__file__).resolve().parents[2]
 STRING = re.compile(r'"([^"\\\n]{1,200})"')
 
 
-def named_in_rust() -> set[str]:
-    names = set()
-    for source in (ROOT / "rust").rglob("*.rs"):
-        if "target" in source.parts:
+def crates() -> list[tuple[set[str], str]]:
+    """The last path part of every string in each crate, and all its strings joined."""
+    found = []
+    for manifest in (ROOT / "rust").rglob("Cargo.toml"):
+        if "target" in manifest.parts:
             continue
-        for text in STRING.findall(source.read_text(encoding="utf-8")):
-            names.add(text.rsplit("/", 1)[-1])
-    return names
+        strings = []
+        for folder in ("src", "tests", "examples"):
+            for source in (manifest.parent / folder).rglob("*.rs"):
+                strings += STRING.findall(source.read_text(encoding="utf-8"))
+        found.append(({text.rsplit("/", 1)[-1] for text in strings}, "\n".join(strings)))
+    return found
 
 
 def main() -> int:
     wanted = set(sys.argv[1:])
-    names = named_in_rust()
+    sources = crates()
     unread = 0
     for path in sorted((ROOT / "fixtures/golden").glob("*/*")):
         group = path.parent.name
@@ -37,7 +41,8 @@ def main() -> int:
             continue
         stem = path.stem
         short = stem.split(".", 1)[-1]
-        if names.isdisjoint({path.name, stem, short, f"{short}{path.suffix}"}):
+        spellings = {path.name, stem, short, f"{short}{path.suffix}"}
+        if not any(group in text and spellings & names for names, text in sources):
             print(f"{group}/{path.name}")
             unread += 1
     print(f"{unread} not named in any Rust source")

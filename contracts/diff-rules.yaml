@@ -1691,6 +1691,48 @@ diff_rules:
     verify: "metadata 测试覆盖令牌失效、未配置和连不上三种情况。"
     reason: "悄悄换来源会把较差的结果作为已完成保存。"
 
+  - id: R-110
+    diff: DIFF-110
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [scan], surface: cleanup}
+    compare:
+      mode: conditional
+      when: {nearest_existing_folder_is_empty: true, missing_rows: ">=20"}
+      then: {mode: right-authoritative, require: {result: "跳过这部分的删除，并说明是哪个目录"}}
+      else: {mode: identical}
+    verify: "scan 测试与真实安装流程覆盖子挂载掉线再恢复。"
+    reason: "误删记录会让进度和收藏永久失联。"
+
+  - id: R-111
+    diff: DIFF-111
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [scan, mt-storaged], surface: rename-detection}
+    compare:
+      mode: conditional
+      when: {file_renamed_or_moved: true, match_is_unique: true}
+      then: {mode: right-authoritative, require: {result: "影片 ID 不变；识别结果变了才重新刮削"}}
+      else: {mode: identical}
+    verify: "scan 测试与真实安装流程覆盖单个改名、移动、整季改名和有歧义的情况。"
+    reason: "Python 把改名后的文件当成新影片，进度和收藏失联。"
+
+  - id: R-112
+    diff: DIFF-112
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [playback, media-probe, subtitles], surface: limits-and-edge-cases}
+    compare:
+      mode: conditional
+      when: {request_hits_documented_limit: true}
+      then: {mode: right-authoritative, require: {result: "按登记表的上限与边界处理"}}
+      else: {mode: identical}
+    verify: "三个模块的具名测试。"
+    reason: "Python 没有上限，或会返回目录之外的文件。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
