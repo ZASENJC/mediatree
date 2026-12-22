@@ -13,7 +13,7 @@ use bytes::Bytes;
 use sdk::testkit::{eventually, Reply, TestApp, TestWorld};
 use serde_json::{json, Value};
 use subtitles::Subtitles;
-use support::{workspace, world};
+use support::{golden, workspace, world};
 
 const MODULE: &str = "subtitles";
 
@@ -176,6 +176,34 @@ async fn names_that_are_not_fonts_are_not_found() {
         assert_eq!(reply.json(), json!({ "detail": "Not Found" }), "{name}");
     }
     assert_eq!(stored(&world), ["a.ttf"]);
+}
+
+#[tokio::test]
+async fn upload_and_delete_match_the_golden() {
+    let world = world(MODULE).await;
+    let app = mount(&world).await;
+    let golden = golden("font_management.json")["upload"].take();
+    let rules = &golden["route_validation"];
+    for suffix in rules["allowed_suffixes"].as_array().unwrap() {
+        let name = format!("a{}", suffix.as_str().unwrap());
+        assert_eq!(upload(&app, &name, TTF).await.json()["name"], name);
+    }
+    let refused = upload(&app, "a.zip", TTF).await;
+    assert_eq!(refused.status.as_u16(), rules["error_status"]);
+    assert_eq!(refused.json(), json!({ "detail": rules["error_detail"] }));
+
+    // DIFF-016：Python 的接口存成临时文件名，这里与它的 `install_font` 一样保留原名；
+    // 按原名删除因此能成功。内容读不出族名时用文件名。
+    let case = &golden["original_name_case"];
+    let name = case["source_name"].as_str().unwrap();
+    let saved = upload(&app, name, &b"OTTO and nothing else"[..]).await;
+    let expected = json!({ "ok": true, "name": case["installed_name"], "family": case["family"] });
+    assert_eq!(saved.json(), expected);
+    let uri = format!("/api/subtitle-fonts/{name}");
+    assert_eq!(golden["delete_by_original_name_returns"], true);
+    let deleted = app.request(Method::DELETE, &uri, None).await;
+    assert_eq!(deleted.json(), json!({ "ok": true }));
+    assert_eq!(app.get(&uri).await.status, 404);
 }
 
 /// DIFF-016。

@@ -263,3 +263,27 @@ fn video_type(path: &str) -> &'static str {
         _ => "video/mp4",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn video_types_match_the_golden() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../fixtures/golden/playback_subtitles/constants.json"
+        );
+        let golden: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        for (suffix, content_type) in golden["stream"]["MIME_MAP"].as_object().unwrap() {
+            for path in [
+                format!("/media/a{suffix}"),
+                format!("a.x{}", suffix.to_uppercase()),
+            ] {
+                assert_eq!(super::video_type(&path), content_type, "{path}");
+            }
+        }
+        for path in ["a.m2ts", "a", ".mkv"] {
+            assert_eq!(super::video_type(path), "video/mp4", "{path}");
+        }
+    }
+}

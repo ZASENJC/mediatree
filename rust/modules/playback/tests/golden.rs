@@ -13,7 +13,7 @@ use axum::Router;
 use playback::Playback;
 use sdk::testkit::{Reply, TestApp, TestWorld};
 use serde_json::{json, Value};
-use support::{corpus, golden, sha256, workspace, world};
+use support::{assert_contract, assert_row, corpus, golden, matrix, sha256, workspace, world};
 
 const MODULE: &str = "playback";
 
@@ -83,6 +83,21 @@ async fn replays_the_http_corpus() {
             row("range-inverted", 416, "bytes */16124"),
         ]
     );
+}
+
+#[test]
+fn the_manifest_matches_the_route_contract() {
+    assert_contract(include_str!("../module.json"));
+}
+
+#[tokio::test]
+async fn replays_the_route_matrix() {
+    let world = world(MODULE).await;
+    provide_dependencies(&world);
+    let app = mount(&world).await;
+    for row in matrix("playback") {
+        assert_row(&row, &app.get(row["request"].as_str().unwrap()).await);
+    }
 }
 
 /// Python 出错或不合规范的写法，按 DIFF-001 应得的状态与范围。

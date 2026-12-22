@@ -87,6 +87,63 @@ pub fn golden(name: &str) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
 
+/// 清单声明的路由与金标 `route_contract.json` 相同。`check-all` 不核对 `stream`。
+pub fn assert_contract(manifest: &str) {
+    let manifest: Value = serde_json::from_str(manifest).unwrap();
+    let contract = golden("route_contract.json");
+    let rows = contract["rows"].as_array().unwrap().iter();
+    let wanted: Vec<_> = rows.filter(|row| row["owner"] == manifest["id"]).collect();
+    let declared = manifest["routes"].as_array().unwrap();
+    assert_eq!(declared.len(), wanted.len());
+    for row in wanted {
+        let route = declared.iter().find(|route| route["id"] == row["id"]);
+        let route = route.unwrap_or_else(|| panic!("{} is not declared", row["id"]));
+        for key in ["method", "auth", "stream"] {
+            assert_eq!(route[key], row[key], "{}: {key}", row["id"]);
+        }
+        // matchit 不允许 `{name}` 与 `{*name}` 并存，删除字体的路由因此写成通配。
+        let path = route["path"].as_str().unwrap().replace("{*", "{");
+        let recorded = row["path"].as_str().unwrap().replace("{*", "{");
+        assert_eq!(path, recorded);
+    }
+}
+
+/// 金标 `route_matrix.json` 里 `module.` 开头的行：处理函数给出的状态、响应头与响应体。
+pub fn matrix(module: &str) -> Vec<Value> {
+    let rows = golden("route_matrix.json")["rows"].take();
+    let Value::Array(mut rows) = rows else {
+        panic!("route_matrix.json has no rows");
+    };
+    rows.retain(|row| row["route_id"].as_str().unwrap().split('.').next() == Some(module));
+    assert!(!rows.is_empty(), "no rows for {module}");
+    rows
+}
+
+pub fn assert_row_headers(row: &Value, reply: &Reply) {
+    let request = &row["request"];
+    assert_eq!(reply.status.as_u16(), row["status"], "{request}");
+    let recorded = row["headers"].as_object().unwrap();
+    for (name, value) in recorded {
+        let actual = reply.headers.get(name).map(|v| v.to_str().unwrap());
+        assert_eq!(actual, value.as_str(), "{request}: {name}");
+    }
+    let origin = header::ACCESS_CONTROL_ALLOW_ORIGIN;
+    let sent = reply.headers.contains_key(&origin);
+    assert_eq!(sent, recorded.contains_key(origin.as_str()), "{request}");
+}
+
+pub fn assert_row(row: &Value, reply: &Reply) {
+    assert_row_headers(row, reply);
+    let request = &row["request"];
+    if let Some(detail) = row.get("detail") {
+        assert_eq!(reply.json()["detail"], *detail, "{request}");
+    } else if let Some(body) = row.get("json") {
+        assert_eq!(reply.json(), *body, "{request}");
+    } else {
+        assert_eq!(sha256(&reply.body), row["body_sha256"], "{request}");
+    }
+}
+
 /// 语料里的一条请求与 Python 的响应。
 pub struct Case(Value);
 

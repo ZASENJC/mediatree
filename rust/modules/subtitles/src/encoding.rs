@@ -66,31 +66,111 @@ mod tests {
         format!("1\n00:00:00,100 --> 00:00:01,900\n{text}\n")
     }
 
+    fn golden() -> serde_json::Value {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../fixtures/golden/playback_subtitles/encoding_detection.json"
+        );
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    }
+
+    /// 金标探针的原文，与 `tools/golden/playback_subtitles.py` 相同。
+    fn probe(name: &str) -> (String, Vec<u8>) {
+        let encoded = |text: String, encoding: &'static Encoding| {
+            let (bytes, _, lossy) = encoding.encode(&text);
+            assert!(!lossy, "{text}");
+            let bytes = bytes.into_owned();
+            (text, bytes)
+        };
+        let utf16 = |bom: &[u8], unit: fn(u16) -> [u8; 2]| {
+            let text = cue("UTF-16 BOM 字幕");
+            let bytes = [bom, &text.encode_utf16().flat_map(unit).collect::<Vec<_>>()].concat();
+            (text, bytes)
+        };
+        match name {
+            "gbk_even" => encoded(cue("简体中文字幕 GBK 偶数长度"), GBK),
+            "gbk_odd" => encoded(cue("简体中文字幕 GBK 奇数长度结尾X"), GBK),
+            "gb18030" => encoded(cue("简体中文字幕 GB18030 扩展字符 𠀋"), GB18030),
+            "big5" => encoded(cue("繁體中文字幕 Big5 外掛"), BIG5),
+            "gbk_big5_ambiguous" => encoded("繁體中文字幕".to_owned(), BIG5),
+            "utf8" => encoded(cue("UTF-8 无 BOM 字幕"), UTF_8),
+            "utf8_bom" => {
+                let text = cue("UTF-8 BOM 字幕");
+                let bytes = [b"\xef\xbb\xbf", text.as_bytes()].concat();
+                (text, bytes)
+            }
+            "ascii" => encoded(cue("pure ascii subtitle"), UTF_8),
+            "latin1" => encoded(cue("café latin-1 subtitle"), WINDOWS_1252),
+            "shift_jis" => encoded(cue("日本語字幕 テスト"), SHIFT_JIS),
+            "euc_jp" => encoded(cue("日本語字幕 テスト"), EUC_JP),
+            "cp949" => encoded(cue("한국어 자막"), EUC_KR),
+            "utf16_bom_le" => utf16(b"\xff\xfe", u16::to_le_bytes),
+            "utf16_bom_be" => utf16(b"\xfe\xff", u16::to_be_bytes),
+            "utf16le_nobom" => utf16(b"", u16::to_le_bytes),
+            "utf16be_nobom" => utf16(b"", u16::to_be_bytes),
+            _ => panic!("unknown probe {name}"),
+        }
+    }
+
+    /// DIFF-046：Python 只读对其中七份；现在除了没有 BOM 的 UTF-16，都得到原文。
     #[test]
-    fn legacy_encodings_are_recognised_whatever_their_length() {
+    fn every_golden_probe_is_decoded_to_its_source() {
+        let golden = golden();
+        let rows = golden["probes"].as_array().unwrap();
+        for row in rows {
+            let name = row["probe"].as_str().unwrap();
+            let (text, bytes) = probe(name);
+            assert_eq!(bytes.len(), row["size"], "{name}");
+            let (decoded, _) = decode(&bytes, "und");
+            if name.ends_with("_nobom") {
+                // 内容恰好也是合法的 UTF-8，与 Python 一样原样读出。
+                assert_eq!(row["detected_encoding"], "utf-8-sig");
+                assert_eq!(decoded.as_bytes(), bytes, "{name}");
+            } else {
+                assert_eq!(decoded, text, "{name}");
+            }
+        }
+        let correct = rows
+            .iter()
+            .filter(|row| row["content_matches_source"] == true);
+        assert_eq!((rows.len(), correct.count()), (16, 7));
+    }
+
+    /// 夹具里的外挂字幕：Python 读对的逐字相同，读错的（DIFF-046）得到原文。
+    #[test]
+    fn golden_fixture_files_are_decoded() {
+        use sha2::{Digest as _, Sha256};
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        for row in golden()["fixtures"].as_array().unwrap() {
+            let path = row["path"].as_str().unwrap();
+            let bytes = std::fs::read(root.join(path)).unwrap();
+            let (text, encoding) = decode(&bytes, "und");
+            if path.ends_with("S01E01.chs.srt") {
+                assert_eq!((encoding, row["content_is_none"] == true), (GBK, true));
+                assert!(text.contains("\n简体中文 GBK 外挂字幕\n"), "{text}");
+            } else if path.ends_with(".cht.srt") {
+                assert_eq!(encoding, BIG5);
+                assert!(text.contains("\n繁體中文 Big5 外掛字幕\n"), "{text}");
+            } else {
+                let digest = Sha256::digest(text.as_bytes());
+                let digest: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+                assert_eq!(digest, row["content_sha256"], "{path}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_wrong_language_in_the_file_name_does_not_mislead() {
         for (text, encoding) in [
             ("简体中文字幕 GBK 偶数长度", GBK),
-            ("简体中文字幕 GBK 奇数长度结尾X", GBK),
             ("简体中文字幕 GB18030 扩展字符 𠀋", GB18030),
             ("繁體中文字幕 Big5 外掛", BIG5),
             ("繁體中文字幕，以 GBK 保存", GBK),
-            ("UTF-8 无 BOM 字幕", UTF_8),
-            ("pure ascii subtitle", UTF_8),
-            ("café latin-1 subtitle", WINDOWS_1252),
-            ("日本語字幕 テスト", SHIFT_JIS),
-            ("日本語字幕 テスト", EUC_JP),
-            ("한국어 자막", EUC_KR),
         ] {
             let text = cue(text);
-            let (bytes, _, lossy) = encoding.encode(&text);
-            assert!(!lossy, "{text}");
-            for language in ["und", "zh-tw"] {
-                // 语言标错时，非中文编码无从分辨。
-                if language == "zh-tw" && ![GBK, GB18030, BIG5, UTF_8].contains(&encoding) {
-                    continue;
-                }
-                let (decoded, _) = decode(&bytes, language);
-                assert_eq!(decoded, text, "{} {language}", encoding.name());
+            let bytes = encoding.encode(&text).0;
+            for language in ["und", "zh-cn", "zh-tw"] {
+                assert_eq!(decode(&bytes, language).0, text, "{language}");
             }
         }
     }
