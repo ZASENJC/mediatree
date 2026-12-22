@@ -85,6 +85,7 @@ base64 = "0.22"
 bytes = "1"
 clap = { version = "4", features = ["derive"] }
 contracts = { version = "0.0.0", path = "crates/contracts" }
+encoding_rs = "0.8"
 flate2 = "1"
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
@@ -105,6 +106,7 @@ mt-store = { version = "0.0.0", path = "crates/mt-store" }
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "charset", "rustls-tls"] }
 ring = "0.17"
+roxmltree = "0.21"
 rusqlite = { version = "0.41.1", features = ["backup", "bundled", "hooks"] }
 rustix = { version = "1.1.6", features = ["process"] }
 sdk = { version = "0.0.0", path = "crates/sdk" }
