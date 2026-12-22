@@ -73,7 +73,7 @@ fn searches() {
     for case in golden["scenarios"].as_array().expect("scenarios") {
         let mut host = FakeHost::new();
         let code = code(case);
-        let found = Javdatabase::search(&mut host, &context(), code, None, 10);
+        let found = Javdatabase::search(&mut host, &context(), code, None, 10).expect("上游正常");
         assert_eq!(host.keys(), requests(case), "{code}");
         assert_eq!(found.is_empty(), case["result"].is_null(), "{code}");
         if let Some(found) = found.first() {
@@ -89,7 +89,7 @@ fn candidates() {
     let golden = golden("bangumi_javdb/javdb.apply_fields.json");
     let case = &golden["candidate_case"];
     let mut host = FakeHost::new();
-    let found = Javdatabase::search(&mut host, &context(), code(case), None, 10);
+    let found = Javdatabase::search(&mut host, &context(), code(case), None, 10).expect("上游正常");
     assert_eq!(host.keys(), requests(case));
     let row = |found: &plugin_support::types::Candidate| {
         let raw: Value = serde_json::from_str(found.raw_json.as_deref().unwrap()).unwrap();
@@ -104,7 +104,8 @@ fn candidates() {
         })
     };
     assert_eq!(found.iter().map(row).collect::<Value>(), case["result"]);
-    assert!(Javdatabase::search(&mut host, &context(), code(case), None, 0).is_empty());
+    let none = Javdatabase::search(&mut host, &context(), code(case), None, 0);
+    assert_eq!(none, Ok(Vec::new()));
 }
 
 #[test]
@@ -112,7 +113,8 @@ fn details() {
     let golden = golden("bangumi_javdb/javdb.apply_fields.json");
     for case in golden["detail_cases"].as_array().expect("detail_cases") {
         let mut host = FakeHost::new();
-        let fields = Javdatabase::detail(&mut host, &context(), code(case), None);
+        let fields =
+            Javdatabase::detail(&mut host, &context(), code(case), None).expect("上游正常");
         assert_eq!(host.keys(), requests(case));
         let fields = fields.as_ref().map_or(Value::Null, wit_fields);
         assert_eq!(fields, case["apply_fields"]);
@@ -127,7 +129,8 @@ fn explicit_code_gate() {
     for case in gate.as_array().expect("matrix") {
         let mut host = FakeHost::new();
         let movie = Some(case["movie"].clone()).filter(|movie| !movie.is_null());
-        let resolved = Javdatabase::resolve(&mut host, &context(), &input("SSIS-001", movie));
+        let resolved = Javdatabase::resolve(&mut host, &context(), &input("SSIS-001", movie))
+            .expect("上游正常");
         let runs = case["full_scrape_would_run"] == true;
         assert_eq!(resolved.is_some(), runs, "{}", case["label"]);
         assert_eq!(host.requests.len(), if runs { 2 } else { 0 });
@@ -147,8 +150,8 @@ fn metadata_ladder() {
         let mut host = FakeHost::new();
         let movie = json!({"local_metadata": rung["local_metadata"]});
         let input = input(rung["code"].as_str().expect("code"), Some(movie));
-        let fields =
-            Javdatabase::resolve(&mut host, &context(), &input).map(|resolved| resolved.fields);
+        let resolved = Javdatabase::resolve(&mut host, &context(), &input).expect("上游正常");
+        let fields = resolved.map(|resolved| resolved.fields);
         let observed = &rung["observed"];
         let get = |pick: fn(&ApplyFields) -> &Option<String>| json!(fields.as_ref().map(pick));
         assert_eq!(get(|fields| &fields.title), observed["title"]);

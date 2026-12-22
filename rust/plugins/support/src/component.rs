@@ -4,9 +4,10 @@ use crate::bindings::exports::mediatree::scraper::scraper::{
     Guest, ResolveInput as WitResolveInput,
 };
 use crate::bindings::mediatree::scraper::{host as wit_host, types as wit};
+use crate::error::Error;
 use crate::types::{
-    ApplyFields, Candidate, Episode, Host, HttpRequest, HttpResponse, InvalidInput, Level,
-    ResolveInput, ResolveMode, Resolved, ScrapeContext, Scraper, Staff,
+    ApplyFields, Candidate, Episode, Host, HttpRequest, HttpResponse, Level, ResolveInput,
+    ResolveMode, Resolved, ScrapeContext, Scraper, Staff,
 };
 use std::marker::PhantomData;
 
@@ -23,6 +24,7 @@ impl Host for WasmHost {
         })?;
         Ok(HttpResponse {
             status: response.status,
+            headers: response.headers,
             body: response.body,
         })
     }
@@ -44,9 +46,16 @@ impl Host for WasmHost {
     }
 }
 
-impl From<InvalidInput> for wit::ScrapeError {
-    fn from(error: InvalidInput) -> Self {
-        wit::ScrapeError::InvalidInput(error.0)
+impl From<Error> for wit::ScrapeError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::RateLimited(seconds) => wit::ScrapeError::RateLimited(seconds),
+            Error::Unauthorized => wit::ScrapeError::Unauthorized,
+            Error::Blocked(message) | Error::Upstream(message) => {
+                wit::ScrapeError::Upstream(message)
+            }
+            Error::InvalidInput(message) => wit::ScrapeError::InvalidInput(message),
+        }
     }
 }
 
@@ -190,7 +199,7 @@ impl<S: Scraper> Guest for Component<S> {
             &query,
             media_type.as_deref(),
             limit,
-        );
+        )?;
         Ok(found.into_iter().map(Into::into).collect())
     }
 
@@ -204,7 +213,7 @@ impl<S: Scraper> Guest for Component<S> {
             &ctx.into(),
             &source_id,
             media_type.as_deref(),
-        );
+        )?;
         Ok(found.map(Into::into))
     }
 
@@ -212,7 +221,7 @@ impl<S: Scraper> Guest for Component<S> {
         ctx: wit::ScrapeContext,
         input: WitResolveInput,
     ) -> Result<Option<wit::Resolved>, wit::ScrapeError> {
-        let found = S::resolve(&mut WasmHost, &ctx.into(), &input.into());
+        let found = S::resolve(&mut WasmHost, &ctx.into(), &input.into())?;
         Ok(found.map(Into::into))
     }
 
@@ -221,7 +230,7 @@ impl<S: Scraper> Guest for Component<S> {
         source_id: String,
         season: i32,
     ) -> Result<Vec<wit::Episode>, wit::ScrapeError> {
-        let found = S::episodes(&mut WasmHost, &ctx.into(), &source_id, season);
+        let found = S::episodes(&mut WasmHost, &ctx.into(), &source_id, season)?;
         Ok(found.into_iter().map(Into::into).collect())
     }
 

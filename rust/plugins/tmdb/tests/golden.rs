@@ -75,7 +75,7 @@ fn details() {
             other => panic!("新增用例 {other}"),
         };
         let mut host = FakeHost::new();
-        let fields = Tmdb::detail(&mut host, &context(kind), id, None);
+        let fields = Tmdb::detail(&mut host, &context(kind), id, None).expect("上游正常");
         if kind == "tmdb_movie" && id == "999999999" {
             assert_eq!(fields, None);
             assert!(host.logs.is_empty(), "404 不算异常");
@@ -92,7 +92,8 @@ fn collection() {
     let golden = golden("tmdb/tmdb.collection.json");
     let mut host = FakeHost::new();
     let ctx = context("tmdb_collection");
-    let fields = Tmdb::detail(&mut host, &ctx, "2344", None).expect("合集");
+    let fields = Tmdb::detail(&mut host, &ctx, "2344", None).expect("上游正常");
+    let fields = fields.expect("合集");
     assert_eq!(
         legacy(&fields, &golden["apply_fields"]),
         golden["apply_fields"]
@@ -106,7 +107,7 @@ fn collection() {
             assert_eq!(&value(&part.field(key)), expected, "{key}");
         }
     }
-    let found = Tmdb::search(&mut host, &ctx, "The Matrix", None, 10);
+    let found = Tmdb::search(&mut host, &ctx, "The Matrix", None, 10).expect("上游正常");
     assert_eq!(found[0].source, "tmdb_collection");
     assert_eq!(found[0].source_id, "2344");
 }
@@ -124,7 +125,8 @@ fn searches() {
             &format!(" {query} "),
             None,
             10,
-        );
+        )
+        .expect("上游正常");
         let expected = case["results"].as_array().expect("results");
         assert_eq!(found.len(), expected.len());
         for (candidate, expected) in found.iter().zip(expected) {
@@ -136,13 +138,15 @@ fn searches() {
             assert_eq!(json!(candidate.title), expected["title"]);
             assert_eq!(json!(candidate.score), expected["score"]);
         }
-        let limited = Tmdb::search(&mut host, &context(&scraper), query, None, 1);
+        let limited =
+            Tmdb::search(&mut host, &context(&scraper), query, None, 1).expect("上游正常");
         assert_eq!(limited.len(), 1);
         assert_eq!(host.requests.len(), 1, "第二次命中缓存");
     }
     let mut host = FakeHost::new();
     for query in ["", "  "] {
-        assert!(Tmdb::search(&mut host, &context("tmdb_movie"), query, None, 10).is_empty());
+        let found = Tmdb::search(&mut host, &context("tmdb_movie"), query, None, 10);
+        assert_eq!(found, Ok(Vec::new()));
     }
     assert!(host.requests.is_empty());
 }
@@ -323,6 +327,7 @@ fn seasons_and_episodes() {
     assert_eq!(call("episode", args), golden["episode_1_1"]);
 
     let listing = Tmdb::episodes(&mut FakeHost::new(), &context("tmdb_tv"), "1399", 1);
+    let listing = listing.expect("上游正常");
     assert_eq!(listing.len(), 10);
     assert_eq!(listing[0].title.as_deref(), Some("凛冬将至"));
     let cast = golden["episode_1_1"]["cast"].as_array().expect("cast");
@@ -369,6 +374,7 @@ fn resolve_ladder() {
                 &context(step.trim_end_matches("_search")),
                 &input,
             )
+            .expect("上游正常")
         });
         let source_id = found
             .as_ref()
@@ -396,7 +402,8 @@ fn auto_by_id_fills_every_field() {
         assert_eq!(case["case"], format!("{kind}_{id}"));
         let mut host = FakeHost::new();
         let input = input(&format!("片名 [tmdb-{kind}-{id}]"), "");
-        let found = Tmdb::resolve(&mut host, &context("auto"), &input).expect("命中");
+        let found = Tmdb::resolve(&mut host, &context("auto"), &input).expect("上游正常");
+        let found = found.expect("命中");
         assert!(found.exact_match);
         let fields = found.fields;
         let actual = json!({
@@ -417,7 +424,7 @@ fn auto_by_id_fills_every_field() {
             assert_eq!(actual[name], column["utils_value"], "{kind} {name}");
         }
         let detail = Tmdb::detail(&mut host, &context("auto"), id, Some(kind));
-        assert_eq!(Some(fields), detail);
+        assert_eq!(detail, Ok(Some(fields)));
     }
 }
 
@@ -426,7 +433,8 @@ fn auto_by_id_fills_every_field() {
 #[test]
 fn keywords_stay_out_of_the_fields() {
     let mut host = FakeHost::new();
-    let fields = Tmdb::detail(&mut host, &context("tmdb_movie"), "603", None).expect("详情");
+    let fields = Tmdb::detail(&mut host, &context("tmdb_movie"), "603", None).expect("上游正常");
+    let fields = fields.expect("详情");
     let raw = parse(fields.scraper_raw.as_deref().expect("原始数据")).expect("JSON");
     assert!(raw.truthy("keywords").is_some());
     assert_eq!(fields.keywords, None);

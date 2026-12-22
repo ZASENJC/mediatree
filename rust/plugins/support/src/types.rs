@@ -1,5 +1,6 @@
 //! WIT 记录的本机对应类型与宿主能力，使刮削逻辑可以脱离 Wasm 测试。
 
+use crate::error::Error;
 use crate::json::Json;
 
 #[derive(Debug, Clone)]
@@ -105,10 +106,6 @@ pub struct Episode {
     pub crew: Vec<Staff>,
 }
 
-/// 上游失败按 Python 的做法记日志后返回空结果，因此这里只剩调用方传错参数一种。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InvalidInput(pub String);
-
 #[derive(Debug, Clone)]
 pub struct HttpRequest {
     pub url: String,
@@ -119,6 +116,7 @@ pub struct HttpRequest {
 #[derive(Debug, Clone)]
 pub struct HttpResponse {
     pub status: u16,
+    pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
 }
 
@@ -146,7 +144,7 @@ pub fn cache_read(host: &mut impl Host, bypass: bool, key: &str) -> Option<Json>
     (!value.is_empty_payload()).then_some(value)
 }
 
-/// 一个插件的五个导出函数，方法含义见 WIT。
+/// 一个插件的五个导出函数，方法含义见 WIT。上游没有结果时返回空值，上游失败才返回错误。
 pub trait Scraper: 'static {
     fn search(
         host: &mut impl Host,
@@ -154,29 +152,32 @@ pub trait Scraper: 'static {
         query: &str,
         media_type: Option<&str>,
         limit: u32,
-    ) -> Vec<Candidate>;
+    ) -> Result<Vec<Candidate>, Error>;
 
     fn detail(
         host: &mut impl Host,
         ctx: &ScrapeContext,
         source_id: &str,
         media_type: Option<&str>,
-    ) -> Option<ApplyFields>;
+    ) -> Result<Option<ApplyFields>, Error>;
 
-    fn resolve(host: &mut impl Host, ctx: &ScrapeContext, input: &ResolveInput)
-        -> Option<Resolved>;
+    fn resolve(
+        host: &mut impl Host,
+        ctx: &ScrapeContext,
+        input: &ResolveInput,
+    ) -> Result<Option<Resolved>, Error>;
 
     fn episodes(
         host: &mut impl Host,
         ctx: &ScrapeContext,
         source_id: &str,
         season: i32,
-    ) -> Vec<Episode>;
+    ) -> Result<Vec<Episode>, Error>;
 
     fn extras(
         host: &mut impl Host,
         ctx: &ScrapeContext,
         kind: &str,
         args_json: &str,
-    ) -> Result<String, InvalidInput>;
+    ) -> Result<String, Error>;
 }
