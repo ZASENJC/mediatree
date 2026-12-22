@@ -195,7 +195,11 @@ impl References {
         artwork_references(store.connection(), |movie| {
             used.covers
                 .extend(movie.cover_local.and_then(keys::stored).map(str::to_owned));
-            let images = [movie.fanart_local, movie.episode_still_local];
+            let images = [
+                movie.fanart_local,
+                movie.episode_still,
+                movie.episode_still_local,
+            ];
             used.keys.extend(
                 images
                     .into_iter()

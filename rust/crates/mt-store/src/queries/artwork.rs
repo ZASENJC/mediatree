@@ -86,6 +86,8 @@ pub struct ArtworkReference<'row> {
     pub cover_local: Option<&'row str>,
     pub cover_remote: Option<&'row str>,
     pub fanart_local: Option<&'row str>,
+    /// An address, or the path of a local picture.
+    pub episode_still: Option<&'row str>,
     pub episode_still_local: Option<&'row str>,
 }
 
@@ -99,7 +101,8 @@ pub fn artwork_references(
     mut visit: impl FnMut(ArtworkReference<'_>),
 ) -> Result<(), QueryError> {
     let mut statement = conn.prepare(
-        "SELECT path, cover_local, cover_remote, fanart_local, episode_still_local FROM movies",
+        "SELECT path, cover_local, cover_remote, fanart_local, episode_still, episode_still_local
+         FROM movies",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
@@ -112,7 +115,8 @@ pub fn artwork_references(
             cover_local: text(1)?,
             cover_remote: text(2)?,
             fanart_local: text(3)?,
-            episode_still_local: text(4)?,
+            episode_still: text(4)?,
+            episode_still_local: text(5)?,
         });
     }
     Ok(())

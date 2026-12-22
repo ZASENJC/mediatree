@@ -78,6 +78,21 @@ pub fn movie_columns(row: &Row) -> Map<String, Value> {
         .collect()
 }
 
+/// 影片行，加上插件判断电影还是剧集要看的目录情况。插件不能读文件系统。
+async fn movie_facts(row: &Row) -> Map<String, Value> {
+    let mut movie = movie_columns(row);
+    let folder = split_path(row.text("path").unwrap_or("")).0.to_owned();
+    let videos = sdk::web::blocking(move || {
+        let listing = DirCache::new(&DiskFs).list(&folder);
+        listing.map(|listing| dir_videos(listing.files()))
+    });
+    let videos = videos.await.unwrap_or_default();
+    movie.insert("directory_video_count".to_owned(), json!(videos.count));
+    let has_episodes = json!(videos.has_episode_pattern);
+    movie.insert("directory_has_episodes".to_owned(), has_episodes);
+    movie
+}
+
 impl Subject {
     /// 自动刮削和按 ID 重刮：线索全部来自影片行。
     pub async fn of_movie(row: &Row) -> Self {
@@ -95,23 +110,44 @@ impl Subject {
             code.clone(),
             search_name.clone(),
         ];
-        let mut movie = movie_columns(row);
-        let folder = split_path(&text("path")).0.to_owned();
-        let videos = sdk::web::blocking(move || {
-            let listing = DirCache::new(&DiskFs).list(&folder);
-            listing.map(|listing| dir_videos(listing.files()))
-        });
-        // 插件不能读文件系统，靠这两项判断是电影还是剧集。
-        let videos = videos.await.unwrap_or_default();
-        movie.insert("directory_video_count".to_owned(), json!(videos.count));
-        let has_episodes = json!(videos.has_episode_pattern);
-        movie.insert("directory_has_episodes".to_owned(), has_episodes);
         Self {
             search_name,
             code,
             names,
-            movie,
+            movie: movie_facts(row).await,
         }
+    }
+
+    /// 用户自己输入了搜索词。
+    pub async fn searched(row: &Row, query: &str) -> Self {
+        let text = |name: &str| row.text(name).unwrap_or("").to_owned();
+        Self {
+            search_name: query.to_owned(),
+            code: text("code"),
+            names: vec![query.to_owned(), text("title"), text("code")],
+            movie: movie_facts(row).await,
+        }
+    }
+
+    /// 用户给整个目录输入了搜索词。`row` 是代表影片，只用到它的番号和本地资料。
+    #[must_use]
+    pub fn folder(folder: &str, row: &Row, query: &str, scraper: &str) -> Self {
+        let code = row.text("code").unwrap_or("");
+        let mut subject = Self {
+            search_name: query.to_owned(),
+            code: if code.is_empty() { query } else { code }.to_owned(),
+            names: Vec::new(),
+            movie: Map::new(),
+        };
+        if scraper == JAVDATABASE {
+            let local = row.get("local_metadata").map(sdk::web::to_json);
+            let local = local.unwrap_or_default();
+            subject.movie.insert("local_metadata".to_owned(), local);
+        } else {
+            let names = [path_name(folder), search_name(folder), query, code];
+            subject.names = names.map(str::to_owned).to_vec();
+        }
+        subject
     }
 
     fn clean_title(&self) -> String {

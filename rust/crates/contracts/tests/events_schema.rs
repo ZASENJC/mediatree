@@ -99,6 +99,27 @@ fn module_state_changed_payload_validates() {
 }
 
 #[test]
+fn the_metadata_applied_type_and_schema_agree() {
+    let data = contracts::events::MetadataAppliedData {
+        media_root: "/media/anime".to_owned(),
+        movie_ids: vec![1, 2],
+        cover_remote: String::new(),
+        replace: false,
+    };
+    let expected = serde_json::json!({
+        "media_root": "/media/anime", "movie_ids": [1, 2], "cover_remote": "", "replace": false
+    });
+    assert_eq!(serde_json::to_value(&data).unwrap(), expected);
+
+    let mut document: Value = serde_json::from_str(EXAMPLE).unwrap();
+    document["type"] = Value::from("metadata.applied");
+    document["data"] = expected;
+    accepts(&document).expect("metadata.applied must validate");
+    document["data"]["movie_ids"] = serde_json::json!([]);
+    accepts(&document).expect_err("an empty list of movies must be rejected");
+}
+
+#[test]
 fn every_registered_event_type_is_accepted_by_the_schema() {
     // A minimal envelope per type, using each type's documented key prefix.
     let validator = validator();
@@ -123,7 +144,7 @@ fn every_registered_event_type_is_accepted_by_the_schema() {
             .into_iter()
             .map(|error| error.to_string())
             .collect();
-        // The five types with a registered payload reject `{}`; that is asserted
+        // The six types with a registered payload reject `{}`; that is asserted
         // below. The rest must accept it.
         let has_payload = matches!(
             kind,
@@ -131,6 +152,7 @@ fn every_registered_event_type_is_accepted_by_the_schema() {
                 | contracts::events::EventType::ModuleStateChanged
                 | contracts::events::EventType::LibrarySettingsChanged
                 | contracts::events::EventType::FsChanged
+                | contracts::events::EventType::MetadataApplied
                 | contracts::events::EventType::PlaybackProgressSaved
         );
         if has_payload {

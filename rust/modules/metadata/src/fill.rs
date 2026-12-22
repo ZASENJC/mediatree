@@ -5,17 +5,17 @@
 use mt_localmeta::extract_year_from_name;
 use mt_naming::py::{path_name, path_stem};
 use mt_naming::{extract_jav_code, normalize_title_key};
-use mt_store::queries::metadata::{stored_movie, EpisodeFile};
+use mt_store::queries::metadata::stored_movie;
 use mt_store::Row;
 use serde_json::{json, Map, Value};
 
-use crate::episodes::{episode_number, season_of};
+use crate::episodes::{episode_file, episode_number, season_of};
 use crate::fields::Scraped;
 use crate::library::{internal, Job, Outcome};
 use crate::module::Metadata;
 use crate::plugin::{plugin_of, Context};
 use crate::scrapers::{COLLECTION, JAVDATABASE};
-use crate::write::FolderWrite;
+use crate::write::{seen, FolderWrite};
 
 /// 来源已经查不到时，从匹配过的影片照抄的列。
 const COPIED: [&str; 13] = [
@@ -254,6 +254,7 @@ impl Metadata {
         let mut write = FolderWrite {
             folder: folder.to_owned(),
             movies: movies.collect(),
+            seen: seen(missing.iter().copied()),
             ..FolderWrite::default()
         };
         let season = season_of(&scraped, folder, source.integer("tmdb_season"));
@@ -268,7 +269,7 @@ impl Metadata {
         let Some(season) = season.filter(|_| is_fetched) else {
             return Outcome::Write(Box::new(write));
         };
-        let files: Vec<_> = missing.iter().map(|row| file(row)).collect();
+        let files: Vec<_> = missing.iter().map(|row| episode_file(row)).collect();
         match self.match_season(job.source(), season, &files).await {
             Ok(Some(episodes)) => {
                 write.episodes = episodes;
@@ -296,13 +297,5 @@ impl Metadata {
         };
         let detail = self.plugins.detail(context, &found.id, found.media_type());
         job.ask(plugin_of(scraper), detail).await
-    }
-}
-
-fn file(row: &Row) -> EpisodeFile {
-    EpisodeFile {
-        id: row.id().unwrap_or_default(),
-        path: path(row).to_owned(),
-        code: row.text("code").map(str::to_owned),
     }
 }

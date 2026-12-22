@@ -161,7 +161,16 @@ impl Files {
     }
 
     fn visit(&self, shelf: Shelf, mut visit: impl FnMut(&str, PathBuf, fs::Metadata)) {
-        let entries = fs::read_dir(self.directory(shelf)).into_iter().flatten();
+        let directory = self.directory(shelf);
+        // 只用来找可以删除的文件。目录换成了链接时，里面的文件不一定是缓存。
+        let real = self
+            .data_dir
+            .canonicalize()
+            .map(|data| data.join(shelf.directory()));
+        if !matches!((real, directory.canonicalize()), (Ok(real), Ok(found)) if real == found) {
+            return;
+        }
+        let entries = fs::read_dir(directory).into_iter().flatten();
         for entry in entries.flatten() {
             let Ok(metadata) = entry.metadata() else {
                 continue;
