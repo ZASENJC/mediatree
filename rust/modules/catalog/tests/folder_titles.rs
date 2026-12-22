@@ -238,27 +238,24 @@ async fn seasons_and_extras_take_the_title_above() {
             unscraped("Frieren/Season 1", "Frieren"),
             unscraped("Frieren/第2季", "Frieren"),
             unscraped("Frieren/SP", "Frieren"),
-            // 上级的匹配是剧集，或者只从文件名认出了集号；上级自己有普通子目录，显示目录名。
+            // 其他子目录即使在剧集下面也用自己的名字。
             ("Hyouka", "冰菓", "Hyouka"),
+            unscraped("Hyouka/Season 1", "Hyouka"),
             unscraped("Hyouka/其他", "Hyouka"),
-            ("Bocchi", "孤独摇滚！", "Bocchi"),
-            unscraped("Bocchi/其他", "Bocchi"),
         ],
-        "UPDATE movies SET tmdb_type = 'tv' WHERE title = '冰菓';
-         UPDATE movies SET episode_number = 3 WHERE title = '孤独摇滚！';",
+        "UPDATE movies SET tmdb_type = 'tv', episode_number = 3 WHERE title = '冰菓';",
     )
     .await;
     assert_names(
         &names,
         &[
-            ("Bocchi", "Bocchi"),
-            ("Bocchi/其他", "孤独摇滚！"),
             ("Frieren", "葬送的芙莉莲"),
             ("Frieren/SP", "葬送的芙莉莲"),
             ("Frieren/Season 1", "葬送的芙莉莲"),
             ("Frieren/第2季", "葬送的芙莉莲"),
             ("Hyouka", "Hyouka"),
-            ("Hyouka/其他", "冰菓"),
+            ("Hyouka/Season 1", "冰菓"),
+            ("Hyouka/其他", "其他"),
         ],
     );
 }
@@ -305,10 +302,10 @@ async fn different_movies_in_one_folder_do_not_name_it() {
             unscraped("Frieren", "Sousou no Frieren - 03"),
             // 上级的片名不会盖过自己的影片。
             ("Show", "冰菓", "Hyouka"),
-            ("Show/Movies", "沙丘", "Dune"),
-            ("Show/Movies", "信条", "Tenet"),
+            ("Show/SP", "沙丘", "Dune"),
+            ("Show/SP", "信条", "Tenet"),
         ],
-        "UPDATE movies SET tmdb_type = 'tv' WHERE title = '冰菓';",
+        "",
     )
     .await;
     assert_names(
@@ -316,8 +313,8 @@ async fn different_movies_in_one_folder_do_not_name_it() {
         &[
             ("Frieren", "葬送的芙莉莲"),
             ("Half", "Half"),
-            ("Show", "Show"),
-            ("Show/Movies", "Movies"),
+            ("Show", "冰菓"),
+            ("Show/SP", "SP"),
             ("Two", "Two"),
         ],
     );
@@ -351,6 +348,33 @@ async fn a_folder_without_movies_uses_the_title_its_folders_agree_on() {
             ("Mouban", "某番"),
             ("Mouban/Season 1", "某番"),
             ("Mouban/Season 2", "某番 第二季"),
+        ],
+    );
+}
+
+// DIFF-106
+#[tokio::test]
+async fn a_category_with_a_single_folder_keeps_its_name() {
+    let names = shown(
+        &[
+            ("Movies/Dune", "沙丘", "Dune"),
+            // 发布目录里只有一层子目录时，它不是分类。
+            ("New/Tenet.2020.1080p.x265-GRP/Tenet", "信条", "Tenet"),
+            unscraped("New/[G] Heat/CD1", "Heat"),
+        ],
+        "",
+    )
+    .await;
+    assert_names(
+        &names,
+        &[
+            ("Movies", "Movies"),
+            ("Movies/Dune", "沙丘"),
+            ("New", "New"),
+            ("New/Tenet.2020.1080p.x265-GRP", "信条"),
+            ("New/Tenet.2020.1080p.x265-GRP/Tenet", "信条"),
+            ("New/[G] Heat", "Heat"),
+            ("New/[G] Heat/CD1", "CD1"),
         ],
     );
 }

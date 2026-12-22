@@ -85,7 +85,7 @@ async fn every_golden_dataset_matches() {
 }
 
 /// DIFF-106 改变的标题：路径、录制的、现在的。
-const NEW_TITLES: [(&str, &str, &str); 7] = [
+const NEW_TITLES: [(&str, &str, &str); 8] = [
     // 没刮削，显示去掉集号的片名。
     (
         "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
@@ -101,6 +101,8 @@ const NEW_TITLES: [(&str, &str, &str); 7] = [
     ("Anime", "黑客帝国", "Anime"),
     ("JAV", "ABP123", "JAV"),
     ("Movies", "The Matrix 1999", "Movies"),
+    // 分类目录，只有一个普通子目录。
+    ("Movies/2019", "The Matrix 1999", "2019"),
     // 直接放着标题不同的影片。
     ("Pct", "100% Real", "Pct"),
     ("Under", "Under Score", "Under"),
