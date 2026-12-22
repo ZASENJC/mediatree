@@ -89,6 +89,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/internal/config", get(internal::config))
         .route("/internal/capabilities/resolve", get(internal::resolve))
         .route("/internal/modules", get(internal::modules))
+        .route("/internal/routes", get(internal::routes))
         .route("/internal/events/publish", post(events::publish))
         .route("/internal/events/subscribe", get(events::subscribe))
         .with_state(state)

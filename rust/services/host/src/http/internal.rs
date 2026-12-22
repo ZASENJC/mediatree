@@ -1,6 +1,7 @@
 //! `/internal/*`: configuration, capabilities and the module list.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -50,6 +51,43 @@ fn describe(state: &AppState, status: &ModuleStatus) -> Value {
         "generation": status.generation,
         "socket": state.supervisor.socket_of(&status.id, status.generation),
     })
+}
+
+/// The longest a routes request may be held open.
+const MAX_WAIT_MS: u64 = 25_000;
+
+#[derive(Debug, Deserialize)]
+pub(super) struct RoutesQuery {
+    #[serde(default)]
+    after: u64,
+    #[serde(default)]
+    wait_ms: u64,
+}
+
+/// The gateway's routing table, held back until it differs from revision `after`.
+pub(super) async fn routes(
+    State(state): State<Arc<AppState>>,
+    caller: Caller,
+    Query(query): Query<RoutesQuery>,
+) -> Result<Json<Value>, ApiError> {
+    caller.only(&["gateway"])?;
+    let mut revisions = state.supervisor.watch_revision();
+    let wait = Duration::from_millis(query.wait_ms.min(MAX_WAIT_MS));
+    let _ = tokio::time::timeout(wait, revisions.wait_for(|now| *now != query.after)).await;
+    // Read before the content: a change in between is then reported again, not missed.
+    let revision = *revisions.borrow();
+    let modules: Vec<Value> = state
+        .supervisor
+        .statuses()
+        .await
+        .iter()
+        .map(|status| {
+            let mut module = describe(&state, status);
+            module["routes"] = json!(status.routes);
+            module
+        })
+        .collect();
+    Ok(Json(json!({ "revision": revision, "modules": modules })))
 }
 
 #[derive(Debug, Deserialize)]

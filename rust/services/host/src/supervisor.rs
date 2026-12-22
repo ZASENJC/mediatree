@@ -47,7 +47,7 @@ use std::time::{Duration, Instant};
 
 use contracts::manifest::ModuleManifest;
 use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::sync::{broadcast, Mutex};
+use tokio::sync::{broadcast, watch, Mutex};
 
 use crate::capabilities::{socket_path, Registry};
 use crate::identity::RootKey;
@@ -156,6 +156,8 @@ pub struct ModuleStatus {
     pub last_error: Option<String>,
     /// Whether the breaker disabled it (an operator must `enable`).
     pub needs_operator: bool,
+    /// Contract ids of the routes its manifest declares.
+    pub routes: Vec<String>,
 }
 
 /// Why a module could not be started.
@@ -562,6 +564,13 @@ impl Slot {
             generation: self.generation,
             last_error: self.last_error.clone(),
             needs_operator: self.state.needs_operator(),
+            routes: self
+                .spec
+                .manifest
+                .routes
+                .iter()
+                .map(|route| route.id.clone())
+                .collect(),
         }
     }
 }
@@ -637,6 +646,8 @@ struct Inner {
     paths: HostPaths,
     root: RootKey,
     changes: broadcast::Sender<StateChange>,
+    /// Counts state and generation changes; the gateway long-polls on it.
+    revision: watch::Sender<u64>,
     /// Where transitions are persisted and logged. All three are optional so a unit
     /// test can exercise the state machine without a database or a file.
     recordings: Mutex<Recorder>,
@@ -781,6 +792,7 @@ impl Supervisor {
                 paths,
                 root,
                 changes,
+                revision: watch::Sender::new(1),
                 recordings: Mutex::new(Recorder::none()),
                 clock: Box::new(SystemClock),
             }),
@@ -832,6 +844,17 @@ impl Supervisor {
     #[must_use]
     pub fn paths(&self) -> &HostPaths {
         &self.inner.paths
+    }
+
+    fn announce(&self, change: StateChange) {
+        self.inner.revision.send_modify(|revision| *revision += 1);
+        let _ = self.inner.changes.send(change);
+    }
+
+    /// Follows the change counter, starting at 1.
+    #[must_use]
+    pub fn watch_revision(&self) -> watch::Receiver<u64> {
+        self.inner.revision.subscribe()
     }
 
     /// The key every internal token derives from.
@@ -1028,7 +1051,7 @@ impl Supervisor {
             };
             let recordings = self.inner.recordings.lock().await;
             recordings.record(&change);
-            let _ = self.inner.changes.send(change);
+            self.announce(change);
             return Ok(slot.generation);
         }
         self.spawn_generation(slot).await
@@ -1094,7 +1117,7 @@ impl Supervisor {
         }
         recordings.record(&change);
         drop(recordings);
-        let _ = self.inner.changes.send(change);
+        self.announce(change);
     }
 
     /// The failure path: `crashloop` with backoff, or `disabled` when the breaker
@@ -1141,7 +1164,7 @@ impl Supervisor {
         }
         recordings.record(&change);
         drop(recordings);
-        let _ = self.inner.changes.send(change);
+        self.announce(change);
         next
     }
 
@@ -1205,7 +1228,7 @@ impl Supervisor {
             let recordings = self.inner.recordings.lock().await;
             recordings.record(&change);
             drop(recordings);
-            let _ = self.inner.changes.send(change);
+            self.announce(change);
         }
         if let Some(delay) = backoff {
             self.schedule_restart(module.to_string(), delay);
@@ -1269,7 +1292,7 @@ impl Supervisor {
                 }
                 recordings.record(&change);
                 drop(recordings);
-                let _ = self.inner.changes.send(change);
+                self.announce(change);
             }
             (Some((delay, error)), previous) => {
                 let next = {
@@ -1386,7 +1409,7 @@ impl Supervisor {
                 let recordings = self.inner.recordings.lock().await;
                 recordings.record(&change);
             }
-            let _ = self.inner.changes.send(change);
+            self.announce(change);
             slot.process.take()
         };
         let code = match process {
@@ -1421,6 +1444,7 @@ impl Supervisor {
             );
         }
         recordings.record(&change);
+        self.announce(change);
     }
 }
 
