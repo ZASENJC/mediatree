@@ -9,7 +9,7 @@ use axum::http::header::{
     ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_EXPOSE_HEADERS,
     CONTENT_DISPOSITION, CONTENT_TYPE,
 };
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Request, StatusCode};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use mt_fs::{PathError, Root};
 use mt_proc::Pool;
@@ -158,6 +158,7 @@ async fn media_file(
 
 async fn stream(
     State(module): State<Arc<Playback>>,
+    method: Method,
     Path(movie_id): Path<String>,
     query: Params,
     headers: HeaderMap,
@@ -176,6 +177,10 @@ async fn stream(
         }
     };
     if let Some(transcode) = Transcode::from_query(&query) {
+        // DIFF-097：HEAD 只要响应头，不启动 ffmpeg。
+        if method == Method::HEAD {
+            return Ok(transcode.respond(None, module.duration(movie_id).await));
+        }
         // 同时进行，探测慢也不推迟转码开始。
         let command = transcode.command(&path);
         let (running, duration) = tokio::join!(
@@ -186,7 +191,7 @@ async fn stream(
             tracing::error!("无法启动 ffmpeg: {error}");
             Failure::internal()
         })?;
-        return Ok(transcode.respond(running, duration));
+        return Ok(transcode.respond(Some(running), duration));
     }
     let range = file.requested_range(&headers);
     let mut response = file.respond(range, HeaderValue::from_static(video_type(&path)));

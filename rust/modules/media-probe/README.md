@@ -19,6 +19,7 @@
 
 - 全模块最多同时运行 4 个 ffprobe，同一文件的并发请求只探测一次。
 - 缓存键含路径、修改时间和大小。成功的结果保留 10 分钟，失败的保留 30 秒，最多 256 条。
+- `HEAD /api/media-info` 没有缓存时也会运行一次 ffprobe（10 秒内），结果留给随后的 `GET`。
 - 文件缺失时 `/api/media-info` 只有 `duration`（整数 0）、`video_codec`、`audio_codec`、`external_audio_tracks`，
   没有 `audio_channels` 和 `container`，与 Python 相同。
 - 测试把 `fixtures/media` 复制到 cargo 的临时目录，需要 `PATH` 里有真实的 ffprobe。
