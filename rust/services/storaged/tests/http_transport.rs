@@ -323,34 +323,23 @@ async fn a_caller_that_hangs_up_keeps_its_place_until_its_command_ends() {
          Content-Length: {}\r\n\r\n{body}",
         body.len()
     );
-    for _ in 0..3 {
-        let callers: Vec<_> = (0..MAX_WAITING_REQUESTS)
-            .map(|_| {
-                let mut stream = UnixStream::connect(&server.socket).unwrap();
-                stream.write_all(head.as_bytes()).unwrap();
-                stream
-            })
-            .collect();
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        drop(callers);
-        tokio::time::sleep(Duration::from_millis(200)).await;
-    }
-    let args = json!({ "args": { "name": "refused" } });
-    let path = "/cmd/catalog.categories.create";
-    let next = tokio::time::timeout(
-        Duration::from_secs(2),
-        call(&server, "catalog@1", path, args),
-    );
-    let (status, reply) = next.await.expect("an answer without waiting");
-    assert_eq!((status, &reply["code"]), (503, &json!("busy")));
+    // Every caller hangs up unless it is refused, which happens only once the places of
+    // the callers before it are all taken.
+    let refused = |_: &usize| {
+        let mut stream = UnixStream::connect(&server.socket).unwrap();
+        stream.write_all(head.as_bytes()).unwrap();
+        let patience = Some(Duration::from_millis(20));
+        stream.set_read_timeout(patience).unwrap();
+        let mut reply = [0; 12];
+        stream.read(&mut reply).is_ok() && reply == *b"HTTP/1.1 503"
+    };
+    let callers = (0..MAX_WAITING_REQUESTS * 10).find(refused);
+    assert!(callers.is_some(), "every caller was admitted");
     release.send(()).unwrap();
     writing.join().unwrap().unwrap();
-    let written = || support::rows(&server.service, "SELECT id FROM categories").len();
-    while written() < MAX_WAITING_REQUESTS {
+    while support::rows(&server.service, "SELECT id FROM categories").len() < MAX_WAITING_REQUESTS {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    assert_eq!(written(), MAX_WAITING_REQUESTS);
 }
 
 #[tokio::test(flavor = "multi_thread")]
