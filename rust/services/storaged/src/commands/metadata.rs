@@ -357,6 +357,16 @@ pub fn mark_pending_review(
     Ok(Outcome::updated(updated))
 }
 
+/// Everything a source supplied, except the pictures: some of those the user has chosen.
+pub(super) const FORGET_SCRAPED: &str = "title=NULL, actress=NULL, release_date=NULL, \
+     duration=NULL, javdb_url=NULL, javdb_score=NULL, javdb_likes=NULL, javdb_thumbnails=NULL, \
+     tmdb_id=NULL, tmdb_type=NULL, tmdb_season=NULL, tmdb_episode=NULL, \
+     scraper_source=NULL, source_id=NULL, bangumi_id=NULL, javdb_id=NULL, \
+     original_title=NULL, overview=NULL, scraper_raw=NULL, \
+     episode_title=NULL, episode_overview=NULL, episode_still=NULL, episode_still_local=NULL, \
+     genre=NULL, keywords=NULL, studios=NULL, tagline=NULL, status=NULL, content_rating=NULL, \
+     \"cast\"='[]', crew='[]'";
+
 /// `metadata.clear_scraped`: watch progress and tags live in other tables and stay.
 pub fn clear_scraped(
     tx: &Transaction<'_>,
@@ -371,15 +381,8 @@ pub fn clear_scraped(
     let updated = run(
         tx,
         &format!(
-            "UPDATE movies SET title=NULL, actress=NULL, release_date=NULL, \
-             duration=NULL, cover_local=NULL, cover_remote=NULL, fanart_local=NULL, \
-             javdb_url=NULL, javdb_score=NULL, javdb_likes=NULL, javdb_thumbnails=NULL, \
-             tmdb_id=NULL, tmdb_type=NULL, tmdb_season=NULL, tmdb_episode=NULL, \
-             scraper_source=NULL, source_id=NULL, bangumi_id=NULL, javdb_id=NULL, \
-             original_title=NULL, overview=NULL, scraper_raw=NULL, \
-             episode_title=NULL, episode_overview=NULL, episode_still=NULL, episode_still_local=NULL, \
-             genre=NULL, keywords=NULL, studios=NULL, tagline=NULL, status=NULL, content_rating=NULL, \
-             \"cast\"='[]', crew='[]', {review}updated_at=datetime('now') \
+            "UPDATE movies SET cover_local=NULL, cover_remote=NULL, fanart_local=NULL, \
+             {FORGET_SCRAPED}, {review}updated_at=datetime('now') \
              WHERE media_root=? AND {MAIN_ONLY}"
         ),
         [&args.media_root],

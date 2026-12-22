@@ -66,6 +66,7 @@ registry! {
 
     ScanUpsertMovies = "scan.upsert_movies", "scan", Scope;
     ScanCleanupMissing = "scan.cleanup_missing", "scan", Scope;
+    ScanMoveMovies = "scan.move_movies", "scan", Scope;
     ScanRegisterLibraries = "scan.register_libraries", "scan", None;
 
     MetadataApplyScraped = "metadata.apply_scraped", "metadata", Scope;
