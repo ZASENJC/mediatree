@@ -215,6 +215,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
+ "tower",
  "tracing",
 ]
 
@@ -2872,6 +2873,30 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 [[package]]
 name = "updater"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "chrono",
+ "contracts",
+ "flate2",
+ "futures-util",
+ "mt-fs",
+ "mt-net",
+ "mt-proc",
+ "regex",
+ "ring",
+ "rustix",
+ "sdk",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+]
 
 [[package]]
 name = "url"

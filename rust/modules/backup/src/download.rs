@@ -1,10 +1,12 @@
+use std::io;
 use std::sync::Arc;
 
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::State;
-use axum::http::header;
+use axum::http::{header, HeaderName, Method};
 use axum::response::{IntoResponse, Response};
-use sdk::web::{self, blocking, Failure, Params};
+use futures_util::stream;
+use sdk::web::{blocking, Failure, Params};
 use tokio_util::io::ReaderStream;
 
 use crate::refusal::Refusal;
@@ -12,37 +14,67 @@ use crate::{archive, snapshot, Backup};
 
 pub async fn create(
     State(module): State<Arc<Backup>>,
+    method: Method,
     params: Params,
 ) -> Result<Response, Failure> {
     if !module.paths.database.exists() {
         return Err(Failure::text(404, "Database not found"));
     }
-    if params.string("backup_type", "core") == "full" {
+    let is_full = params.string("backup_type", "core") == "full";
+    if method == Method::HEAD {
+        // 大小要生成快照才知道，所以不给 `Content-Length`；空流的长度未知，axum 也就不会补上 0。
+        let body = Body::from_stream(stream::empty::<io::Result<Bytes>>());
+        let stamp = snapshot::stamp();
+        let headers = if is_full {
+            full_headers(&stamp)
+        } else {
+            core_headers(&format!("{CORE}_{stamp}.db"))
+        };
+        return Ok((headers, body).into_response());
+    }
+    if is_full {
         full(&module).await
     } else {
         core(&module).await
     }
 }
 
-/// 与 Python 相同，下载的同时在 `data/backups/` 留一份。
-async fn core(module: &Backup) -> Result<Response, Failure> {
-    let failed = |error| Refusal::io("备份", &error);
-    let snapshot = module.snapshot().await?;
-    let path = blocking(move || snapshot.publish("mediatree_backup", &snapshot::stamp()))
-        .await
-        .map_err(failed)?;
-    let file = tokio::fs::File::open(&path).await.map_err(failed)?;
-    let length = file.metadata().await.map_err(failed)?.len();
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let headers = [
+const CORE: &str = "mediatree_backup";
+type Headers = [(HeaderName, String); 2];
+
+fn core_headers(name: &str) -> Headers {
+    [
         (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
-        (header::CONTENT_LENGTH, length.to_string()),
         (
             header::CONTENT_DISPOSITION,
             format!("attachment; filename=\"{name}\""),
         ),
-    ];
-    Ok((headers, Body::from_stream(ReaderStream::new(file))).into_response())
+    ]
+}
+
+fn full_headers(stamp: &str) -> Headers {
+    [
+        (header::CONTENT_TYPE, "application/gzip".to_owned()),
+        (
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=mediatree_full_{stamp}.tar.gz"),
+        ),
+    ]
+}
+
+/// 与 Python 相同，下载的同时在 `data/backups/` 留一份。
+async fn core(module: &Backup) -> Result<Response, Failure> {
+    let failed = |error| Refusal::io("备份", &error);
+    let snapshot = module.snapshot().await?;
+    let path = blocking(move || snapshot.publish(CORE, &snapshot::stamp()))
+        .await
+        .map_err(failed)?;
+    let file = tokio::fs::File::open(&path).await.map_err(failed)?;
+    let length = file.metadata().await.map_err(failed)?.len();
+    let headers = core_headers(&path.file_name().unwrap_or_default().to_string_lossy());
+    let length = [(header::CONTENT_LENGTH, length.to_string())];
+    let body = Body::from_stream(ReaderStream::new(file));
+    Ok((headers, length, body).into_response())
 }
 
 async fn full(module: &Backup) -> Result<Response, Failure> {
@@ -50,13 +82,79 @@ async fn full(module: &Backup) -> Result<Response, Failure> {
     std::fs::create_dir_all(module.paths.data.join("covers"))
         .map_err(|error| Refusal::io("备份", &error))?;
     let snapshot = module.snapshot().await?;
-    let name = format!("mediatree_full_{}.tar.gz", snapshot::stamp());
+    let headers = full_headers(&snapshot::stamp());
     let archive = archive::stream(snapshot, module.paths.data.clone());
-    let mut response = web::stream("application/gzip", archive);
-    let disposition = format!("attachment; filename={name}");
-    response.headers_mut().insert(
-        header::CONTENT_DISPOSITION,
-        disposition.parse().expect("an ASCII file name"),
-    );
-    Ok(response)
+    Ok((headers, Body::from_stream(archive)).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::Request;
+    use axum::routing::get;
+    use axum::Router;
+    use sdk::context::ModulePaths;
+    use sdk::testkit::TestWorld;
+    use tower::ServiceExt as _;
+
+    use super::*;
+
+    // DIFF-097
+    #[tokio::test]
+    async fn head_answers_without_making_a_backup() {
+        let world = TestWorld::new("backup").await;
+        let data = world.dir().join("data");
+        std::fs::create_dir_all(data.join("backups")).unwrap();
+        std::fs::write(data.join("backups/mediatree_backup_1.db"), "kept").unwrap();
+        let world = world.with_paths(ModulePaths {
+            data_dir: Some(data.clone()),
+            ..ModulePaths::default()
+        });
+        let module = Arc::new(Backup::new(world.platform()).unwrap());
+        let head = async |uri: &str| {
+            let app = Router::new().route("/api/backup", get(create));
+            let request = Request::head(uri).body(Body::empty()).unwrap();
+            let app = app.with_state(Arc::clone(&module));
+            app.oneshot(request).await.unwrap()
+        };
+        let missing = head("/api/backup").await;
+        assert_eq!(missing.status(), 404);
+
+        std::fs::write(data.join("browser.db"), "").unwrap();
+        let before = files(&data);
+        for (uri, content_type, start, end) in [
+            (
+                "/api/backup",
+                "application/octet-stream",
+                "attachment; filename=\"mediatree_backup_",
+                ".db\"",
+            ),
+            (
+                "/api/backup?backup_type=full",
+                "application/gzip",
+                "attachment; filename=mediatree_full_",
+                ".tar.gz",
+            ),
+        ] {
+            let reply = head(uri).await;
+            assert_eq!(reply.status(), 200, "{uri}");
+            assert_eq!(reply.headers()["content-type"], content_type);
+            let disposition = reply.headers()["content-disposition"].to_str().unwrap();
+            assert!(disposition.starts_with(start) && disposition.ends_with(end));
+            assert!(!reply.headers().contains_key("content-length"), "{uri}");
+        }
+        assert_eq!(files(&data), before, "nothing was written");
+        assert!(world.storaged().commands().is_empty());
+    }
+
+    fn files(directory: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let entries = std::fs::read_dir(directory).unwrap().flatten();
+        let mut found: Vec<_> = entries
+            .flat_map(|entry| match entry.path() {
+                path if path.is_dir() => [files(&path), vec![path]].concat(),
+                path => vec![path],
+            })
+            .collect();
+        found.sort();
+        found
+    }
 }

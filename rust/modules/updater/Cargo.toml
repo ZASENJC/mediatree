@@ -8,6 +8,37 @@ publish.workspace = true
 description = "Update checks, app packages and Docker image updates"
 
 [dependencies]
+axum.workspace = true
+base64.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+contracts.workspace = true
+futures-util.workspace = true
+mt-fs.workspace = true
+mt-net.workspace = true
+mt-proc.workspace = true
+regex.workspace = true
+ring.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["io-util", "rt", "sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+flate2.workspace = true
+rustix = { workspace = true, features = ["process"] }
+sdk = { workspace = true, features = ["testkit"] }
+tar.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full"] }
+tower.workspace = true
+
+[[bin]]
+name = "mod-updater"
+path = "src/main.rs"
 
 [lints]
 workspace = true

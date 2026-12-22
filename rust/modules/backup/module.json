@@ -21,7 +21,19 @@
   ],
   "events": { "publish": ["database.restored"], "subscribe": [] },
   "storage": { "read": {}, "commands": ["admin.*"] },
-  "permissions": { "fs": [], "net": [], "exec": [] },
+  "permissions": {
+    "fs": [
+      { "path": "$DATA_DIR/backups", "mode": "rw" },
+      { "path": "$DATA_DIR/.restore", "mode": "rw" },
+      { "path": "$DATA_DIR/covers", "mode": "rw" },
+      { "path": "$DATA_DIR/stills", "mode": "rw" },
+      { "path": "$DATA_DIR/browser.db*", "mode": "ro" },
+      { "path": "$DATA_DIR/**/*.db", "mode": "ro" },
+      { "path": "$DATA_DIR/**/*.gz", "mode": "ro" }
+    ],
+    "net": [],
+    "exec": []
+  },
   "config_keys": [],
   "state_version": 1,
   "resources": { "rss_soft_mb": 64 },

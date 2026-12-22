@@ -1,0 +1,219 @@
+//! `data/releases/` 与 `data/updates/`：已安装的应用包、指针和清理。
+//!
+//! `current` 决定下次启动用哪个版本，改写它是一次更新唯一的提交点。
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+
+use mt_fs::Root;
+use regex::Regex;
+use rustix::fs::{renameat_with, RenameFlags, CWD};
+use serde_json::Value;
+
+use crate::version::{self, bare};
+
+/// 本程序的镜像提供的运行环境版本。
+pub const BASE_API: u64 = 2;
+/// `previous` 指向镜像内置版本时的值。
+pub const BASE: &str = "__base__";
+const STAGING: &str = ".staging";
+
+static NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^v?[0-9]+(?:\.[0-9]+){1,3}(?:[-_][A-Za-z0-9][A-Za-z0-9._-]*)?$")
+        .expect("a valid pattern")
+});
+
+#[derive(Debug, Clone)]
+pub struct Packages {
+    pub releases: PathBuf,
+    pub updates: PathBuf,
+    pub base: PathBuf,
+}
+
+/// 清理掉的目录和压缩包。
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Removed {
+    pub release_dirs: Vec<String>,
+    pub archives: Vec<String>,
+}
+
+impl Packages {
+    pub fn new(data: &Path, base: PathBuf) -> Self {
+        Self {
+            releases: data.join("releases"),
+            updates: data.join("updates"),
+            base,
+        }
+    }
+
+    pub fn prepare(&self) -> io::Result<()> {
+        fs::create_dir_all(&self.releases)?;
+        fs::create_dir_all(&self.updates)
+    }
+
+    pub fn staging(&self, version: &str) -> PathBuf {
+        self.releases.join(format!("{version}{STAGING}"))
+    }
+
+    pub fn archive(&self, version: &str) -> PathBuf {
+        self.updates.join(format!("mediatree-app-{version}.tar.gz"))
+    }
+
+    /// `current` 或 `previous` 的内容，没有时为空。
+    pub fn pointer(&self, name: &str) -> String {
+        version::read(&self.releases.join(name)).unwrap_or_default()
+    }
+
+    /// 写临时文件再改名：断电后要么是旧值，要么是新值。
+    pub fn point(&self, name: &str, value: &str) -> io::Result<()> {
+        let root = Root::new(&self.releases).map_err(io::Error::other)?;
+        let target = root.resolve_for_create(name).map_err(io::Error::other)?;
+        mt_fs::write_atomic_with(&target, 0o644, |file| {
+            io::Write::write_all(file, format!("{}\n", value.trim()).as_bytes())
+        })
+    }
+
+    fn installed(&self, version: &str) -> bool {
+        is_name(version) && is_usable(&self.releases.join(version))
+    }
+
+    /// 能回滚到的版本：[`BASE`] 或一个已安装的版本。
+    pub fn rollback_target(&self) -> Option<String> {
+        let previous = self.pointer("previous");
+        let usable = if previous == BASE {
+            is_usable(&self.base)
+        } else {
+            self.installed(&previous)
+        };
+        usable.then_some(previous)
+    }
+
+    /// 回滚目标的版本号，不能回滚时为空。
+    pub fn rollback_version(&self) -> String {
+        match self.rollback_target() {
+            Some(target) if target == BASE => self.base_version(),
+            target => target.unwrap_or_default(),
+        }
+    }
+
+    pub fn base_version(&self) -> String {
+        version::read(&self.base.join("VERSION"))
+            .map_or_else(String::new, |version| bare(&version).to_owned())
+    }
+
+    /// 启用已经解包到暂存目录的版本。`runtime` 是正在运行的版本，`from_base` 表示它来自镜像。
+    pub fn activate(&self, version: &str, runtime: &str, from_base: bool) -> io::Result<()> {
+        let staging = self.staging(version);
+        // 先落盘再改名和改指针，否则断电后指针可能指向空文件。
+        rustix::fs::syncfs(fs::File::open(&staging)?)?;
+        self.move_in(&staging, &self.releases.join(version))?;
+        rustix::fs::syncfs(fs::File::open(&self.releases)?)?;
+        let current = self.pointer("current");
+        if current != version && self.installed(&current) {
+            self.point("previous", &current)?;
+        } else if from_base && runtime != version {
+            self.point("previous", BASE)?;
+        }
+        self.point("current", version)
+    }
+
+    /// 同一版本重装时新旧目录原子地互换，中断后 `current` 指向的始终是完整的一份。
+    fn move_in(&self, staging: &Path, target: &Path) -> io::Result<()> {
+        if !target.exists() {
+            return fs::rename(staging, target);
+        }
+        if renameat_with(CWD, staging, CWD, target, RenameFlags::EXCHANGE).is_err() {
+            // 个别文件系统不支持互换。
+            fs::remove_dir_all(target)?;
+            return fs::rename(staging, target);
+        }
+        fs::remove_dir_all(staging)
+    }
+
+    /// 切回上一个版本，返回它的指针值。
+    pub fn switch_back(&self, target: &str) -> io::Result<()> {
+        let current = self.pointer("current");
+        if !current.is_empty() {
+            self.point("previous", &current)?;
+        }
+        if target != BASE {
+            return self.point("current", target);
+        }
+        match fs::remove_file(self.releases.join("current")) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
+    /// 更新成功后只留下正在运行、当前和上一个版本。
+    pub fn clean(&self, running: &str) -> Removed {
+        let previous = self.pointer("previous");
+        let mut kept = vec![
+            bare(running.trim()).to_owned(),
+            bare(&self.pointer("current")).to_owned(),
+        ];
+        if self.installed(&previous) {
+            kept.push(bare(&previous).to_owned());
+        }
+        let is_kept = |version: &str| kept.iter().any(|it| it == bare(version));
+        let mut removed = Removed::default();
+        for (name, path) in entries(&self.releases) {
+            let staged = name.strip_suffix(STAGING);
+            let stale = staged.is_some() || !is_kept(&name);
+            if path.is_dir() && is_name(staged.unwrap_or(&name)) && stale {
+                removed
+                    .release_dirs
+                    .extend(fs::remove_dir_all(&path).is_ok().then_some(name));
+            }
+        }
+        for (name, path) in entries(&self.updates) {
+            let version = name
+                .strip_prefix("mediatree-app-")
+                .and_then(|rest| rest.strip_suffix(".tar.gz"));
+            if version.is_some_and(|version| !is_kept(version)) {
+                removed
+                    .archives
+                    .extend(fs::remove_file(&path).is_ok().then_some(name));
+            }
+        }
+        removed.release_dirs.sort();
+        removed.archives.sort();
+        removed
+    }
+
+    /// 删除中断的安装留下的暂存目录。
+    pub fn discard_staging(&self) {
+        for (name, path) in entries(&self.releases) {
+            if name.strip_suffix(STAGING).is_some_and(is_name) {
+                let _ = fs::remove_dir_all(path);
+            }
+        }
+    }
+}
+
+fn entries(directory: &Path) -> Vec<(String, PathBuf)> {
+    let entries = fs::read_dir(directory).into_iter().flatten().flatten();
+    entries
+        .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
+        .collect()
+}
+
+/// 应用包目录名只能是版本号，因此不会与指针文件或其他目录混淆。
+pub fn is_name(name: &str) -> bool {
+    NAME.is_match(name)
+}
+
+/// 能启动的应用目录，规则见 `05-data-compat.md` §7。旧的 Python 应用包不算。
+pub fn is_usable(directory: &Path) -> bool {
+    let present = |name: &str| directory.join(name).is_file();
+    let manifest = fs::read(directory.join("manifest.json")).unwrap_or_default();
+    let manifest: Value = serde_json::from_slice(&manifest).unwrap_or_default();
+    present("bin/mt-host")
+        && present("frontend/dist/index.html")
+        && present("VERSION")
+        && manifest["base_api"]
+            .as_u64()
+            .is_some_and(|it| it <= BASE_API)
+}
