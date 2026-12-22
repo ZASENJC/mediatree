@@ -192,6 +192,66 @@ impl Default for ScraperAvailability {
     }
 }
 
+impl ScraperAvailability {
+    /// Reads the plugin table. `builtin_enabled` is the deployment switch
+    /// `ENABLE_BUILTIN_SCRAPER_PLUGINS`.
+    ///
+    /// # Errors
+    ///
+    /// Propagates SQLite failures.
+    pub fn load(conn: &Connection, builtin_enabled: bool) -> Result<Self, QueryError> {
+        let rows: Vec<(String, bool, bool)> = query_map(
+            conn,
+            "SELECT name, COALESCE(builtin, 0)!=0, \
+             COALESCE(enabled, 0)!=0 AND COALESCE(deleted, 0)=0 \
+             FROM scraper_plugins ORDER BY name",
+            &[],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+        let mut availability = Self {
+            builtin_enabled,
+            ..Self::default()
+        };
+        for (name, builtin, live) in rows {
+            match (builtin, live) {
+                (true, false) => availability.disabled_builtins.push(name),
+                (false, true) => availability.enabled_plugins.push(name),
+                _ => {}
+            }
+        }
+        availability.default_scraper = availability.default_excluding(None);
+        Ok(availability)
+    }
+
+    /// `scraper_plugins.py:122-140` — `default_scraper_name_sync(exclude)`.
+    #[must_use]
+    pub fn default_excluding(&self, excluded: Option<&str>) -> String {
+        const PREFERRED: [&str; 7] = [
+            "auto",
+            "tmdb_movie",
+            "tmdb_tv",
+            "tmdb_collection",
+            "bangumi",
+            "javdatabase",
+            "none",
+        ];
+        let allowed = |name: &str| excluded != Some(name);
+        let builtin = |name: &&str| {
+            self.builtin_enabled
+                && !self.disabled_builtins.iter().any(|blocked| blocked == name)
+                && allowed(name)
+        };
+        if let Some(name) = PREFERRED.iter().copied().find(builtin) {
+            return name.to_owned();
+        }
+        self.enabled_plugins
+            .iter()
+            .find(|name| allowed(name.as_str()))
+            .or(self.enabled_plugins.first())
+            .map_or_else(|| "none".to_owned(), Clone::clone)
+    }
+}
+
 /// `database.py:99-106` — `_valid_scraper`.
 ///
 /// The normalisations, in order: a `None`/empty value becomes `"auto"`; the
