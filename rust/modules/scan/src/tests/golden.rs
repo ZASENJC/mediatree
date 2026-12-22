@@ -4,12 +4,12 @@ use std::ops::ControlFlow;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use chrono::{DateTime, FixedOffset, Local};
+use jiff::tz::TimeZone;
 use mt_localmeta::DiskFs;
 use serde_json::{json, Value};
 
 use super::{golden_file, repo, text, touch};
-use crate::item::format_time;
+use crate::time::{folder_time, local_zone};
 use crate::{walk_library, Library, ScannedItem};
 
 fn scan(root: &str, uses_javdatabase: bool) -> Vec<ScannedItem> {
@@ -77,7 +77,7 @@ fn the_fixture_library() {
     let temp = tempfile::tempdir().unwrap();
     copy_library(&repo().join("fixtures/media"), temp.path());
     let root = text(temp.path());
-    let local_time = format_time(&DateTime::<Local>::from(fixture_time())).unwrap();
+    let local_time = folder_time(fixture_time(), &local_zone()).unwrap();
 
     let mut expected = BTreeMap::new();
     for item in golden_file("scan_items.json")["items"].as_array().unwrap() {
@@ -163,17 +163,38 @@ fn awkward_layouts() {
 #[test]
 fn folder_times_are_local() {
     let file = golden_file("created_at_timezone.json");
-    let time = DateTime::from_timestamp(file["folder_mtime_epoch"].as_i64().unwrap(), 0).unwrap();
+    assert_eq!(file["folder_mtime_epoch"], 1_577_836_800);
     for probe in file["tz_probes"].as_array().unwrap() {
-        let seconds = i32::try_from(probe["utc_offset_seconds"].as_i64().unwrap()).unwrap();
-        let time = time.with_timezone(&FixedOffset::east_opt(seconds).unwrap());
-        assert_eq!(
-            json!(format_time(&time)),
-            probe["localtime_rendering"],
-            "{probe}"
-        );
+        let zone = TimeZone::posix(probe["posix_tz"].as_str().unwrap()).unwrap();
+        let time = folder_time(fixture_time(), &zone);
+        assert_eq!(json!(time), probe["localtime_rendering"], "{probe}");
     }
-    assert_eq!(format_time(&DateTime::UNIX_EPOCH), None);
+}
+
+#[test]
+fn folder_times_match_python_at_the_edges() {
+    let zone = TimeZone::posix("CET-1CEST,M3.5.0,M10.5.0/3").unwrap();
+    // datetime.fromtimestamp(os.path.getmtime(path)) under the same TZ.
+    for (seconds, nanos, expected) in [
+        (1_711_846_799, 0, "2024-03-31 01:59:59"),
+        (1_711_846_800, 0, "2024-03-31 03:00:00"),
+        (1_729_990_799, 0, "2024-10-27 02:59:59"),
+        (1_729_990_800, 0, "2024-10-27 02:00:00"),
+        (1_700_000_000, 999_999_000, "2023-11-14 23:13:20"),
+        (1_700_000_000, 999_999_999, "2023-11-14 23:13:21"),
+        (0, 1, "1970-01-01 01:00:00"),
+        (-1, 500_000_000, "1970-01-01 00:59:59"),
+        (-1, 999_999_999, "1970-01-01 01:00:00"),
+        (-1_009_000_000, 0, "1938-01-10 19:13:20"),
+    ] {
+        let time = match u64::try_from(seconds) {
+            Ok(after) => SystemTime::UNIX_EPOCH + Duration::from_secs(after),
+            Err(_) => SystemTime::UNIX_EPOCH - Duration::from_secs(i64::unsigned_abs(seconds)),
+        };
+        let time = folder_time(time + Duration::from_nanos(nanos), &zone);
+        assert_eq!(time.as_deref(), Some(expected), "{seconds}.{nanos:09}");
+    }
+    assert_eq!(folder_time(SystemTime::UNIX_EPOCH, &zone), None);
 }
 
 #[test]
