@@ -260,6 +260,7 @@ fn sensitive_config_keys_are_not_reachable_through_a_wildcard() {
     assert!(manifest.may_read_config("javdb_base_url"));
     // `03 section 2`: tmdb_access_token and auth_* must be listed explicitly.
     assert!(!manifest.may_read_config("tmdb_access_token"));
+    assert!(!manifest.may_read_config("tmdb_api_key"));
     assert!(!manifest.may_read_config("auth_user"));
     assert!(!manifest.may_read_config("auth_pass"));
 
@@ -277,8 +278,17 @@ fn sensitive_config_keys_are_not_reachable_through_a_wildcard() {
     assert!(manifest.may_read_config("tmdb_access_token"));
     assert!(!manifest.may_read_config("javdb_base_url"));
 
-    assert!(ConfigKey::new("auth_user").is_sensitive());
-    assert!(!ConfigKey::new("media_root").is_sensitive());
+    for key in [
+        "tmdb_access_token",
+        "tmdb_api_key",
+        "auth_user",
+        "auth_password_hash",
+    ] {
+        assert!(ConfigKey::new(key).is_sensitive(), "{key}");
+    }
+    for key in ["media_root", "auth", "javdb_base_url"] {
+        assert!(!ConfigKey::new(key).is_sensitive(), "{key}");
+    }
 }
 
 #[test]

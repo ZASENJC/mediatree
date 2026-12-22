@@ -619,12 +619,20 @@ impl ConfigKey {
         &self.0
     }
 
-    /// Keys `03 §2` calls sensitive: they must be listed explicitly in
-    /// `config_keys`, never granted by a wildcard.
+    /// See [`is_sensitive`].
     #[must_use]
     pub fn is_sensitive(&self) -> bool {
-        self.0 == "tmdb_access_token" || self.0.starts_with("auth_")
+        is_sensitive(&self.0)
     }
+}
+
+/// Whether `key` holds a credential (`03 §2`): it must be listed explicitly in `config_keys`,
+/// never granted by a wildcard, and its value never appears in logs.
+///
+/// `tmdb_api_key` is the legacy environment-only counterpart of `tmdb_access_token`.
+#[must_use]
+pub fn is_sensitive(key: &str) -> bool {
+    matches!(key, "tmdb_access_token" | "tmdb_api_key") || key.starts_with("auth_")
 }
 
 /// The whole `module.json` document (`03-contracts.md` §2).

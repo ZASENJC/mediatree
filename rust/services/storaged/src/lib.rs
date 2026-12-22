@@ -7,7 +7,7 @@
 #![deny(missing_debug_implementations)]
 #![deny(rust_2018_idioms)]
 
-pub mod admin;
+mod admin;
 pub mod auth;
 pub mod commands;
 pub mod error;

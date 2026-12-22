@@ -1563,6 +1563,20 @@ diff_rules:
     verify: "storaged 测试覆盖第二项无效时第一项也不落库。"
     reason: "逐库提交会在出错时留下只存了一半的设置。"
 
+  - id: R-095
+    diff: DIFF-095
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: catalog, function: search}
+    compare:
+      mode: conditional
+      when: {extra_movies_after_like_matches: true}
+      then: {mode: right-authoritative, require: {result: "多出的影片都由拼音命中，且排在原有命中之后"}}
+      else: {mode: identical}
+    verify: "catalog 搜索测试覆盖全拼、首字母、多音字、不命中的反例，以及原有命中的顺序。"
+    reason: "Python 没有拼音搜索。"
+
   - id: R-072
     diff: DIFF-072
     registry_status: approved

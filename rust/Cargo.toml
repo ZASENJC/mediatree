@@ -96,6 +96,7 @@ httpdate = "1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+md-5 = "0.10"
 mt-auth = { version = "0.0.0", path = "crates/mt-auth" }
 mt-localmeta = { version = "0.0.0", path = "crates/mt-localmeta" }
 mt-naming = { version = "0.0.0", path = "crates/mt-naming" }
@@ -104,6 +105,7 @@ mt-fs = { version = "0.0.0", path = "crates/mt-fs" }
 mt-ipc = { version = "0.0.0", path = "crates/mt-ipc" }
 mt-proc = { version = "0.0.0", path = "crates/mt-proc" }
 mt-store = { version = "0.0.0", path = "crates/mt-store" }
+pinyin = { version = "0.11", default-features = false, features = ["heteronym", "plain"] }
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["http2", "rustls-tls"] }
 ring = "0.17"

@@ -35,7 +35,8 @@ fn run() -> Result<(), String> {
         ..ServiceConfig::default()
     };
     let service = Service::new(writer, config).map_err(|error| format!("无法启动：{error}"))?;
-    let state = AppState::new(Arc::new(service), env.root);
+    let service = Arc::new(service);
+    let state = AppState::new(Arc::clone(&service), env.root);
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -54,8 +55,15 @@ fn run() -> Result<(), String> {
                 Err(_) => std::future::pending().await,
             }
         };
+        // Only the next start can settle a restore that stopped halfway.
+        let closed = async move {
+            while service.writer().is_open() {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+        };
         tokio::select! {
             result = serving => result.map_err(|error| format!("监听 {} 失败：{error}", socket.display())),
+            () = closed => Err("恢复没有完成，重启后自动还原到恢复之前的数据".to_string()),
             () = overdue => Err("停止时仍有请求未完成，未提交的写入会回滚".to_string()),
         }
     });

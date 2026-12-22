@@ -12,7 +12,7 @@ use axum::Router;
 use sdk::testkit::{eventually, TestWorld};
 use sdk::{
     CapabilityError, EventType, NewTask, Platform, Scope, Started, StorageClient, StorageError,
-    TaskHandle, TaskState,
+    TaskHandle, TaskQuery, TaskState,
 };
 use serde_json::{json, Value};
 
@@ -123,7 +123,7 @@ async fn losing_the_lease_drops_the_work() {
 }
 
 #[tokio::test]
-async fn a_leased_write_waits_out_a_backup() {
+async fn writes_wait_out_a_restore() {
     let world = TestWorld::new("scan").await;
     let storage = world.platform().storage().clone().with_lease_ttl(SECOND);
     let calls = AtomicU32::new(0);
@@ -148,13 +148,23 @@ async fn a_leased_write_waits_out_a_backup() {
         Ok::<_, StorageError>(())
     };
     let result = storage.with_lease(&library(), SECOND, work).await;
-    result.expect("the write waits for the backup to finish");
+    result.expect("the write waits for the restore to finish");
 
-    // 没有租约的写入立即返回，由路由回答 503。
-    world.storaged().reject("catalog.tags.add", 503, "busy");
-    let error = storage.command("catalog.tags.add", json!({})).await;
-    let failure = sdk::web::Failure::from(error.unwrap_err());
-    assert_eq!(failure.status(), 503);
+    let calls = AtomicU32::new(0);
+    let paused = refuse_first("maintenance_in_progress", 409);
+    world
+        .storaged()
+        .on("catalog.tags.add", move |_| paused(&calls));
+    let plain = storage.command("catalog.tags.add", json!({})).await;
+    plain.expect("a write without a lease waits as well");
+
+    // 一直等不到时由路由回答 503。
+    let busy = StorageError::Rejected {
+        status: 503,
+        code: "busy".to_owned(),
+        message: String::new(),
+    };
+    assert_eq!(sdk::web::Failure::from(busy).status(), 503);
 }
 
 #[tokio::test]
@@ -280,6 +290,36 @@ async fn run_records_every_outcome() {
     platform.handle().mark_draining();
     task.run(forever).await;
     assert_eq!(state(&id).0, TaskState::Interrupted);
+}
+
+#[tokio::test]
+async fn the_task_list_covers_this_module_unless_another_is_named() {
+    let world = TestWorld::new("scan").await;
+    let platform = world.platform();
+    let own = started(&platform, library().as_str()).await;
+    let scrape = |scope: &str, result: Value| {
+        world.host().add_task(json!({
+            "owner": "metadata", "kind": "scrape", "scope": scope, "state": "done",
+            "result": result,
+        }))
+    };
+    scrape(library().as_str(), json!({ "updated": 1 }));
+    let latest = scrape(library().as_str(), json!({ "updated": 2 }));
+    scrape("library:/media/other", json!({ "updated": 3 }));
+
+    let mine = platform.tasks().list(&TaskQuery::default()).await.unwrap();
+    let ids: Vec<_> = mine.iter().map(|task| task.id.as_str()).collect();
+    assert_eq!(ids, [own.id()]);
+
+    let query = TaskQuery {
+        owner: Some("metadata".to_owned()),
+        kind: Some("scrape".to_owned()),
+        scope: Some(library().as_str().to_owned()),
+        state: Some(TaskState::Done),
+        limit: Some(1),
+        ..TaskQuery::default()
+    };
+    assert_eq!(platform.tasks().list(&query).await.unwrap(), [latest]);
 }
 
 #[tokio::test]
