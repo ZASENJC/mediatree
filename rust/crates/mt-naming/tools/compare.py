@@ -6,14 +6,15 @@
     python3 rust/crates/mt-naming/tools/compare.py --every-character
 
 Needs the backend requirements. Characters unknown to the running Python are left out:
-the Rust tables may be newer. Exits 1 when a difference is not covered by DIFF-033 or
-DIFF-035.
+the Rust tables may be newer. Counts the differences by DIFF number and exits 1 when Rust
+differs from Python with the approved changes of `approved.py` as well.
 """
 
 from __future__ import annotations
 
 import argparse
 import collections
+import functools
 import json
 import logging
 import os
@@ -29,6 +30,8 @@ sys.path.insert(0, str(REPO / "backend"))
 
 from app import anime_naming as an  # noqa: E402
 from app import title_match as tm  # noqa: E402
+
+import approved  # noqa: E402
 
 # A frozenset's order, and with it this pattern's alternation order, changes per process.
 _GROUPS = sorted(tm.RELEASE_GROUP_TOKENS, key=lambda token: (-len(token), token))
@@ -151,18 +154,49 @@ def has_title_number(name: str) -> bool:
     )
 
 
-def approved(field: str, name: str, other: str, python: object, rust: object) -> str | None:
-    if field == "jav_code" and python is None and re.search(r"\s", name):
-        return "DIFF-033"
+def may_be_title_number(field: str, name: str, other: str, python: object, rust: object) -> bool:
     if field in {"clean_folder", "specific"} and has_title_number(name):
-        return "DIFF-035"
+        return True
     if has_title_number(name) or has_title_number(other):
         if field == "matches" and rust is True:
-            return "DIFF-035"
+            return True
         # Extra queries are allowed; every Python query must survive.
         if field == "queries" and set(python) <= set(rust):
-            return "DIFF-035"
-    return None
+            return True
+    return False
+
+
+def patched_probe(numbers: set[str], name: str, other: str) -> dict:
+    with approved.applied(numbers):
+        return json.loads(json.dumps(probe(name, other)))
+
+
+class Case:
+    """One name pair, and Python's answers with the approved changes, computed once."""
+
+    def __init__(self, name: str, other: str) -> None:
+        self.name, self.other = name, other
+        self.python = patched_probe(set(), name, other)
+
+    @functools.cached_property
+    def with_all(self) -> dict:
+        return patched_probe(set(approved.NUMBERS), self.name, self.other)
+
+    @functools.cached_property
+    def with_one(self) -> dict[str, dict]:
+        return {number: patched_probe({number}, self.name, self.other) for number in approved.NUMBERS}
+
+    def reasons(self, field: str, rust: object) -> list[str] | None:
+        """The DIFF numbers behind a difference; `None` when they do not explain it."""
+        after = self.with_all[field]
+        found = [number for number, answers in self.with_one.items() if answers[field] != self.python[field]]
+        if after != rust:
+            # DIFF-035 looks at a name whose markers and brackets are already cleaned.
+            with approved.applied(set(approved.NUMBERS)):
+                if not may_be_title_number(field, self.name, self.other, after, rust):
+                    return None
+            found.append("035")
+        return found or ["combined"]
 
 
 def main() -> int:
@@ -187,20 +221,23 @@ def main() -> int:
     rust_results = json.loads(done.stdout)
 
     counts: collections.Counter[str] = collections.Counter()
-    shown = 0
+    total = unexplained = 0
     for (name, other), rust in zip(cases, rust_results, strict=True):
-        python = json.loads(json.dumps(probe(name, other)))
-        assert python.keys() == rust.keys()
-        for field, expected in python.items():
+        case = Case(name, other)
+        assert case.python.keys() == rust.keys()
+        for field, expected in case.python.items():
             if rust[field] == expected:
                 continue
-            reason = approved(field, name, other, expected, rust[field])
-            counts[reason or f"UNAPPROVED {field}"] += 1
-            if reason is None and shown < args.show:
-                shown += 1
-                print(f"{field}: {name!r} | {other!r}\n  python {expected!r}\n  rust   {rust[field]!r}")
-    print(f"{len(cases)} name pairs, {len(cases) * len(rust_results[0])} values, differences: {dict(counts)}")
-    return int(any(key.startswith("UNAPPROVED") for key in counts))
+            total += 1
+            numbers = case.reasons(field, rust[field])
+            counts.update(f"DIFF-{number}" for number in numbers or [])
+            if numbers is None:
+                unexplained += 1
+                if unexplained <= args.show:
+                    print(f"{field}: {name!r} | {other!r}\n  python {expected!r}\n  rust   {rust[field]!r}")
+    print(f"{len(cases)} name pairs, {len(cases) * len(rust_results[0])} values, {total} differ, {unexplained} unexplained")
+    print("by number, some count twice:", dict(sorted(counts.items())))
+    return int(unexplained > 0)
 
 
 if __name__ == "__main__":

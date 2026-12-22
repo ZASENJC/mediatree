@@ -152,7 +152,7 @@ mt-host（PID 1）：监管全部进程 · 能力注册 · 代次/热替换 · �
 | `data/runtime.db` | `mt-host` | host（模块通过 host API 访问） | 模块注册、代次、任务、检查点、事件及消费偏移、更新记录 |
 | `data/plugins/cache/<name>.db` | 对应的 `plugin-runner` | 同一个进程 | 刮削缓存（可以随时丢弃） |
 | `data/config.json` | `mt-host`（原子写入，DIFF-006） | host → 推送给各模块 | 与 Python 字段相同 |
-| `data/covers/`、`data/stills/` | artwork | artwork、backup | 缓存键与 Python 完全相同 |
+| `data/covers/`、`data/stills/` | artwork | artwork、backup；metadata 只读 `covers/`，判断封面是否还在（DIFF-042） | 缓存键与 Python 完全相同 |
 | `data/fonts/` | subtitles | subtitles | 上传的字体 |
 | `data/logs/mediatree.log` | host（聚合各进程 stdout/stderr） | scan（`/api/scan/log`） | 保留按大小轮转（2 MB × 3） |
 | `data/releases/`、`data/updates/` | updater | updater、entrypoint | 布局见 [05-data-compat.md](05-data-compat.md#6-data-目录布局) |

@@ -16,11 +16,18 @@
 
 | 编号 | 现在的行为 |
 |---|---|
+| DIFF-031 | `extract_code` 跳过编码器和分辨率名：`x264`、`H-264`、`HEVC-10bit`、`Ma10p`、`BluRay-1080p`。只看带数字的标签和真实存在的分辨率，`CR-123`、`H-123`、`SSNI-456p` 照旧算番号 |
+| DIFF-032 | 音频标签可以带声道和 Atmos：`DDP5.1`、`DTS-HD.MA.5.1`、`AAC2.0`。声道前没有音频编码名就不算（`Area 5.1`） |
 | DIFF-033 | 番号前是空白时，继续尝试无分隔符的写法 |
+| DIFF-034 | `remove_tmdb_id_token` 保留成对的括号，只去掉落单的。开头的括号仍会剥掉，因为里面可能就是片名；`(2019)` 除外 |
 | DIFF-035 | 保留属于片名的四位数字：后面还有发行年份、位于开头且像年份、或在 2031–2099 之间。`title_matches` 和 `build_search_queries` 同时保留旧的清洗结果，不会漏掉原来能匹配的 |
+| DIFF-036 | 相邻的数字方括号一起去掉：`[01][02]`。`[01][片名]` 只去掉 `[01]` |
+| DIFF-037 | `tmdb` 后面紧跟 `: = . _ -` 之一，或写成 `tmdbid`，才当作缺了编号的标记清理；单独的 `tmdb` 是片名的一部分 |
+| DIFF-038 | 去掉“扩展名”会丢集号时，它就不是扩展名：`Show.S01E05` |
 | DIFF-042 | `has_local_data` 要求封面文件真实存在，由调用方传入检查函数 |
 
-`extract_code` 会把 `x264` 识别成 `X2-64`，与 Python 相同；需要可靠番号时用 `extract_jav_code`。
+每条在 `src/tests/diffs.rs` 有具名测试；因此与金标不同的值全部列在 `src/tests/approved.txt`。
+`extract_code` 仍会把 `S01E05` 识别成 `S-01`，与 Python 相同；需要可靠番号时用 `extract_jav_code`。
 
 ## 与 Python 对照
 
@@ -30,4 +37,4 @@ python3 crates/mt-naming/tools/compare.py --count 20000 --seed 1
 python3 crates/mt-naming/tools/compare.py --every-character
 ```
 
-出现上表以外的差别时退出码为 1。
+`tools/approved.py` 用 Python 另写了一遍上表的改动（DIFF-035 除外，只判断是否可能适用）。对照按编号统计差别，有解释不了的就以 1 退出。

@@ -18,8 +18,6 @@ description = "MediaTree host: PID 1 supervisor, capability registry, generation
 #     tmp + fsync + rename, which is `mt_fs::write_atomic`.
 #   * `mt-auth`   - `MT_INTERNAL_TOKEN` needs 32 bytes from the OS CSPRNG; the crate
 #     re-exports `getrandom` so the host does not add its own entropy source.
-#   * `mt-ipc`    - the `/internal/*` wire: the token check and the blocking UDS client
-#     the readiness probe uses (C7's hand-off note names both).
 #   * `rusqlite`  - `runtime.db` only. Red line 3 explicitly allows SQL in
 #     `services/host` for that one file; `check-sql` enforces the boundary.
 #   * `axum`      - host serves three public routes and `/internal/*` over the same
@@ -37,7 +35,6 @@ mt-store.workspace = true
 mt-proc.workspace = true
 mt-fs.workspace = true
 mt-auth.workspace = true
-mt-ipc.workspace = true
 # `preserve_order` is load-bearing: `/api/version`'s eight keys are contractually
 # ordered (B9 Q5), and `serde_json`'s default `BTreeMap` would sort them into
 # alphabetical order the first time one passed through a `Value`.
@@ -60,7 +57,7 @@ rusqlite.workspace = true
 # `kill_process_group` as *safe* Rust, so the crate root keeps
 # `#![forbid(unsafe_code)]` (red line 6). License MIT/Apache-2.0: allowed by
 # rust/deny.toml, and already in the lock graph through `tempfile`/`mio`.
-rustix.workspace = true
+rustix = { workspace = true, features = ["termios"] }
 # Hot swap (C8) verifies an ed25519 signature over the JCS-canonical `module.json`
 # (03 §2). `ring` is ADR-004's crypto stack: it is already in the dependency graph
 # through `reqwest`'s rustls backend, its licence is `Apache-2.0 AND ISC` (both on
@@ -94,12 +91,6 @@ path = "src/lib.rs"
 [[bin]]
 name = "mt-host"
 path = "src/main.rs"
-
-# The C4a acceptance reader: prints the observed backoff ladder and the breaker trip
-# from real child processes (`cargo run -p host --example observe_backoff`).
-[[example]]
-name = "observe_backoff"
-path = "examples/observe_backoff.rs"
 
 # The C4b acceptance reader for the `hot_swaps` wiring: runs the production
 # `swap_and_record` against a real `runtime.db` and prints the row it wrote, so the

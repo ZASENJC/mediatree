@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "id": "playback",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-playback",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["playback@1"],
+  "requires": [
+    { "cap": "media.probe@1", "optional": true },
+    { "cap": "subtitles.external@1", "optional": true }
+  ],
+  "routes": [
+    { "id": "playback.media_file", "method": "GET", "path": "/api/media/{*file_path}", "auth": "media", "timeout_ms": 0, "stream": true },
+    { "id": "playback.stream", "method": "GET", "path": "/api/stream/{movie_id}", "auth": "media", "timeout_ms": 0, "stream": true },
+    { "id": "playback.external_playlist", "method": "GET", "path": "/api/external-play/{filename}", "auth": "media", "timeout_ms": 120000, "stream": true }
+  ],
+  "events": { "publish": [], "subscribe": [] },
+  "storage": {
+    "read": { "movies": ["*"], "tags": ["*"], "user_data": ["*"], "javdb_cache": ["*"] },
+    "commands": []
+  },
+  "permissions": {
+    "fs": [{ "path": "$MEDIA_ROOT", "mode": "ro" }],
+    "net": [],
+    "exec": ["ffmpeg"]
+  },
+  "config_keys": [],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "requests", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

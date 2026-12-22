@@ -7,12 +7,13 @@ use std::time::{Duration, SystemTime};
 use jiff::tz::TimeZone;
 use mt_localmeta::DiskFs;
 use serde_json::{json, Value};
+use storage_api::args::UpsertItem;
 
 use super::{golden_file, repo, text, touch};
 use crate::time::{folder_time, local_zone};
-use crate::{walk_library, Library, ScannedItem};
+use crate::walk::{walk_library, Library};
 
-fn scan(root: &str, uses_javdatabase: bool) -> Vec<ScannedItem> {
+fn scan(root: &str, uses_javdatabase: bool) -> Vec<UpsertItem> {
     let library = Library {
         media_root: root.to_owned(),
         uses_javdatabase,
@@ -72,6 +73,21 @@ fn apply_nfo(item: &mut Value) {
     item["local_metadata"] = baseline.replacen('{', nfo_text, 1).into();
 }
 
+/// Encoder names are no codes any more, so the title takes their place (DIFF-031).
+fn replace_encoder_code(item: &mut Value) {
+    if ["HEVC-10", "MA-10", "X2-64", "X2-65"].contains(&item["code"].as_str().unwrap()) {
+        item["code"] = item["clean_title"].clone();
+    }
+}
+
+/// An absent key and `null` mean the same to `scan.upsert_movies`.
+fn without_nulls(mut item: Value) -> Value {
+    item.as_object_mut()
+        .unwrap()
+        .retain(|_, value| !value.is_null());
+    item
+}
+
 #[test]
 fn the_fixture_library() {
     let temp = tempfile::tempdir().unwrap();
@@ -93,9 +109,10 @@ fn the_fixture_library() {
         if path.contains("The.Matrix.1999") {
             apply_nfo(&mut item);
         }
+        replace_encoder_code(&mut item);
         item["created_at"] = local_time.clone().into();
         let item = item.to_string().replace("fixtures/media", root);
-        let item: Value = serde_json::from_str(&item).unwrap();
+        let item = without_nulls(serde_json::from_str(&item).unwrap());
         expected.insert(item["path"].as_str().unwrap().to_owned(), item);
     }
     assert_eq!(expected.len(), 22);
@@ -107,7 +124,12 @@ fn the_fixture_library() {
     }));
     let items: BTreeMap<_, _> = items
         .into_iter()
-        .map(|item| (item.path.clone(), serde_json::to_value(item).unwrap()))
+        .map(|item| {
+            (
+                item.path.clone(),
+                without_nulls(serde_json::to_value(item).unwrap()),
+            )
+        })
         .collect();
     assert_eq!(
         items.keys().collect::<Vec<_>>(),
@@ -207,7 +229,8 @@ fn javdatabase_libraries_record_explicit_codes() {
         scan(text(temp.path()), javdatabase)
             .into_iter()
             .map(|item| {
-                let metadata: Value = serde_json::from_str(&item.local_metadata).unwrap();
+                let metadata = item.local_metadata.flatten().unwrap();
+                let metadata: Value = serde_json::from_str(&metadata).unwrap();
                 (item.code, metadata["jav_code_explicit"].as_bool())
             })
             .collect()
@@ -217,7 +240,7 @@ fn javdatabase_libraries_record_explicit_codes() {
         codes(true),
         [
             code("ABP-123", Some(true)),
-            code("X2-64", Some(false)),
+            code("movie", Some(false)),
             code("SNIS-001", Some(true))
         ]
     );
@@ -225,12 +248,13 @@ fn javdatabase_libraries_record_explicit_codes() {
         codes(false),
         [
             code("ABP-123", None),
-            code("X2-64", None),
+            code("movie", None),
             code("SNIS-001", None)
         ]
     );
 }
 
+// DIFF-093
 #[test]
 fn one_episode_nfo_does_not_name_the_whole_season() {
     let temp = tempfile::tempdir().unwrap();
@@ -289,7 +313,7 @@ fn a_backslash_in_a_folder_name_separates_levels() {
         .iter()
         .map(|item| {
             (
-                item.folder_levels.as_str(),
+                item.folder_levels.as_deref().unwrap(),
                 item.special_parent_levels.as_deref(),
             )
         })

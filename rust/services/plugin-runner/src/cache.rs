@@ -271,6 +271,7 @@ mod tests {
         cache.put(key, value.to_string(), 60, now).unwrap()
     }
 
+    // DIFF-059: the boundary itself. `tests/processes.rs` covers time zones.
     #[test]
     fn values_live_through_their_last_second_and_then_leave_the_disk() {
         let directory = tempfile::tempdir().unwrap();

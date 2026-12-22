@@ -1,0 +1,310 @@
+//! 对一部影片依次尝试回退链上的刮削器，并判断结果能不能用。
+
+use mt_localmeta::{split_path, DirCache, DiskFs};
+use mt_naming::py::{path_name, path_stem, strip};
+use mt_naming::{clean_search_title, dir_videos, is_season_folder, title_matches};
+use mt_store::pyjson::{py_json_dumps, Value as PyValue};
+use mt_store::Row;
+use serde_json::{json, Map, Value};
+
+use crate::fields::Scraped;
+use crate::module::Metadata;
+use crate::plugin::{plugin_of, Context, PluginError};
+use crate::scrapers::{Scrapers, JAVDATABASE, MOVIE_SEARCH, TV_SEARCH};
+
+/// 交给插件的影片列。
+const MOVIE_COLUMNS: [&str; 19] = [
+    "id",
+    "code",
+    "folder_levels",
+    "path",
+    "title",
+    "cover_local",
+    "cover_remote",
+    "javdb_url",
+    "local_metadata",
+    "tmdb_id",
+    "tmdb_type",
+    "tmdb_season",
+    "tmdb_episode",
+    "clean_title",
+    "episode_number",
+    "display_title",
+    "source_id",
+    "bangumi_id",
+    "javdb_id",
+];
+
+/// 要刮削的对象，以及认出它用的线索。
+#[derive(Debug, Clone)]
+pub struct Subject {
+    pub search_name: String,
+    /// 影片自己的番号。
+    pub code: String,
+    /// 其他候选名，顺序影响搜索词。
+    pub names: Vec<String>,
+    pub movie: Map<String, Value>,
+}
+
+/// 目录的上级，没有时为空字符串。
+#[must_use]
+pub fn parent_of(folder: &str) -> &str {
+    folder.rsplit_once('/').map_or("", |(parent, _)| parent)
+}
+
+/// 搜索用的名字：季目录用上级目录的名字。
+#[must_use]
+pub fn search_name(folder: &str) -> &str {
+    let (name, parent) = (path_name(folder), path_name(parent_of(folder)));
+    if is_season_folder(name) && !parent.is_empty() {
+        parent
+    } else {
+        name
+    }
+}
+
+/// 影片行里插件会用到的列。
+#[must_use]
+pub fn movie_columns(row: &Row) -> Map<String, Value> {
+    MOVIE_COLUMNS
+        .into_iter()
+        .filter_map(|name| Some((name.to_owned(), sdk::web::to_json(row.get(name)?))))
+        .collect()
+}
+
+impl Subject {
+    /// 自动刮削和按 ID 重刮：线索全部来自影片行。
+    pub async fn of_movie(row: &Row) -> Self {
+        let text = |name: &str| row.text(name).unwrap_or("").to_owned();
+        let folder = text("folder_levels");
+        let search_name = search_name(&folder).to_owned();
+        let code = text("code");
+        let names = vec![
+            strip(&text("clean_title")).to_owned(),
+            path_name(&folder).to_owned(),
+            path_name(parent_of(&folder)).to_owned(),
+            path_stem(&text("path")).to_owned(),
+            text("title"),
+            text("display_title"),
+            code.clone(),
+            search_name.clone(),
+        ];
+        let mut movie = movie_columns(row);
+        let folder = split_path(&text("path")).0.to_owned();
+        let videos = sdk::web::blocking(move || {
+            let listing = DirCache::new(&DiskFs).list(&folder);
+            listing.map(|listing| dir_videos(listing.files()))
+        });
+        // 插件不能读文件系统，靠这两项判断是电影还是剧集。
+        let videos = videos.await.unwrap_or_default();
+        movie.insert("directory_video_count".to_owned(), json!(videos.count));
+        let has_episodes = json!(videos.has_episode_pattern);
+        movie.insert("directory_has_episodes".to_owned(), has_episodes);
+        Self {
+            search_name,
+            code,
+            names,
+            movie,
+        }
+    }
+
+    fn clean_title(&self) -> String {
+        let mut names = vec![self.search_name.as_str()];
+        names.extend(self.names.iter().map(String::as_str));
+        clean_search_title(&names)
+    }
+
+    fn matches(&self, title: &str) -> bool {
+        title_matches(title, &self.search_name, Some(&self.code))
+    }
+}
+
+/// 回退链走完的结果。
+#[derive(Debug, Default)]
+pub struct Attempt {
+    pub found: Option<Found>,
+    /// 每一步没有成功的原因。
+    pub failures: Vec<String>,
+    /// 插件的故障，“没找到”不算。
+    pub errors: Vec<PluginError>,
+    /// 首选来源用不了，换一部影片再试也一样。
+    pub fatal: bool,
+}
+
+/// 可以写入的结果。
+#[derive(Debug)]
+pub struct Found {
+    /// 给出结果的那一步。
+    pub step: String,
+    pub scraped: Scraped,
+    /// 标题对不上、只是搜索命中时，留给用户确认的内容。
+    pub review: Option<String>,
+}
+
+/// 回退链的执行条件。
+#[derive(Debug, Clone, Copy)]
+pub struct Options<'a> {
+    pub library: &'a str,
+    pub bypass_cache: bool,
+    /// 核对标题。用户自己给出搜索词时不核对。
+    pub check_title: bool,
+}
+
+impl Metadata {
+    pub async fn run_chain(
+        &self,
+        scrapers: &Scrapers,
+        chain: &[String],
+        subject: &Subject,
+        options: Options<'_>,
+    ) -> Attempt {
+        let mut attempt = Attempt::default();
+        for (index, step) in chain.iter().enumerate() {
+            let known = attempt.errors.len();
+            let scraped = self
+                .run_step(scrapers, step, subject, options, &mut attempt.errors)
+                .await;
+            let Some(scraped) = scraped else {
+                let reasons: Vec<_> = attempt.errors[known..]
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect();
+                attempt.failures.push(match reasons.as_slice() {
+                    [] => format!("{step}: no result"),
+                    _ => format!("{step}: {}", reasons.join("，")),
+                });
+                let first = attempt.errors.first().filter(|_| index == 0);
+                attempt.fatal = first.is_some_and(|error| {
+                    error.reason.is_fatal() && error.plugin == plugin_of(step)
+                });
+                if attempt.fatal {
+                    break;
+                }
+                continue;
+            };
+            let titled =
+                subject.matches(scraped.title()) || subject.matches(scraped.text("original_title"));
+            let accepted = !options.check_title
+                || step == JAVDATABASE
+                || scraped.exact
+                || scraped.matched
+                || titled;
+            if !accepted {
+                let title = scraped.title();
+                attempt
+                    .failures
+                    .push(format!("{step}: title mismatch '{title}'"));
+                continue;
+            }
+            let relaxed = options.check_title && !scraped.exact && scraped.matched && !titled;
+            attempt.found = Some(Found {
+                review: relaxed.then(|| review(step, subject, &scraped)),
+                step: step.clone(),
+                scraped,
+            });
+            break;
+        }
+        attempt
+    }
+
+    async fn run_step(
+        &self,
+        scrapers: &Scrapers,
+        step: &str,
+        subject: &Subject,
+        options: Options<'_>,
+        errors: &mut Vec<PluginError>,
+    ) -> Option<Scraped> {
+        let (scraper, title_only) = match step {
+            TV_SEARCH => ("tmdb_tv", true),
+            MOVIE_SEARCH => ("tmdb_movie", true),
+            // 只剩一种 TMDB 刮削器可用时，`auto` 只查这一种。
+            "auto" => match (
+                scrapers.has_builtin("tmdb_movie"),
+                scrapers.has_builtin("tmdb_tv"),
+            ) {
+                (true, true) => ("auto", false),
+                (true, false) => ("tmdb_movie", false),
+                (false, true) => ("tmdb_tv", false),
+                (false, false) => ("bangumi", false),
+            },
+            other => (other, false),
+        };
+        let clean_title = subject.clean_title();
+        let mut input = json!({
+            "mode": if title_only { "title-search" } else { "full" },
+            "search_name": subject.search_name,
+            "code": subject.code,
+            "candidate_names": subject.names,
+            "movie_json": Value::Object(subject.movie.clone()).to_string(),
+        });
+        if title_only {
+            input["clean_title"] = json!(clean_title);
+            input["candidate_names"] = json!([]);
+        }
+        if scraper == "bangumi" && step != "auto" {
+            return self.resolve(scraper, input, options, errors).await;
+        }
+        if scraper != "bangumi" {
+            let known = errors.len();
+            let found = self.resolve(scraper, input, options, errors).await;
+            let falls_back = matches!(step, "auto" | "tmdb_movie" | "tmdb_tv");
+            // 令牌失效时改用 Bangumi，会把较差的结果当作已完成保存下来。
+            let fatal = errors[known..].iter().any(|error| error.reason.is_fatal());
+            if found.is_some() || !falls_back || fatal {
+                return found;
+            }
+        }
+        if clean_title.is_empty() || !scrapers.has_builtin("bangumi") {
+            return None;
+        }
+        let input = json!({
+            "mode": "full",
+            "search_name": clean_title,
+            "code": subject.code,
+            "candidate_names": [],
+        });
+        self.resolve("bangumi", input, options, errors).await
+    }
+
+    async fn resolve(
+        &self,
+        scraper: &str,
+        input: Value,
+        options: Options<'_>,
+        errors: &mut Vec<PluginError>,
+    ) -> Option<Scraped> {
+        let context = Context {
+            scraper,
+            library: options.library,
+            bypass_cache: options.bypass_cache,
+        };
+        match self.plugins.resolve(context, input).await {
+            Ok(found) => found,
+            Err(error) => {
+                errors.push(error);
+                None
+            }
+        }
+    }
+}
+
+/// `movies.review_candidates` 的内容。
+fn review(step: &str, subject: &Subject, scraped: &Scraped) -> String {
+    let source = match scraped.source() {
+        "" => step,
+        source => source,
+    };
+    py_json_dumps(&PyValue::object([
+        ("search_name", PyValue::from(subject.search_name.as_str())),
+        ("code", PyValue::from(subject.code.as_str())),
+        ("matched_title", PyValue::from(scraped.title())),
+        (
+            "matched_original_title",
+            PyValue::from(scraped.text("original_title")),
+        ),
+        ("scraper", PyValue::from(step)),
+        ("source_id", PyValue::from(scraped.source_id())),
+        ("source", PyValue::from(source)),
+    ]))
+}
