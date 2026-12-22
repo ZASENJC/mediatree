@@ -136,6 +136,8 @@ pub struct ModuleContext {
     pub socket: Option<PathBuf>,
     /// `MT_HOST_SOCKET`, where the module calls `/internal/*` (03 §3.4).
     pub host_socket: Option<PathBuf>,
+    /// `MT_STORAGED_SOCKET`：唯一写者 storaged 的 socket。
+    pub storaged_socket: Option<PathBuf>,
     /// `MT_INTERNAL_TOKEN` (03 §3.2).
     pub internal_token: InternalToken,
     /// `MT_DATA_DIR`.
@@ -151,8 +153,7 @@ pub struct ModuleContext {
     /// Per-call timeout for the host's `/internal/*` API.
     ///
     /// Not an environment variable in 03 §3.1: it is a module-side client policy,
-    /// kept on the context so a test can shorten it and C4 can lengthen it without
-    /// every module learning a new variable.
+    /// kept on the context so a test can shorten it.
     pub internal_timeout: Option<Duration>,
 }
 
@@ -193,6 +194,7 @@ impl ModuleContext {
             generation,
             socket: path(&lookup, "MT_SOCKET")?,
             host_socket: path(&lookup, "MT_HOST_SOCKET")?,
+            storaged_socket: path(&lookup, "MT_STORAGED_SOCKET")?,
             internal_token,
             data_dir: path(&lookup, "MT_DATA_DIR")?,
             media_root: path(&lookup, "MT_MEDIA_ROOT")?,
@@ -216,6 +218,7 @@ impl ModuleContext {
             generation,
             socket: None,
             host_socket: None,
+            storaged_socket: None,
             internal_token,
             data_dir: None,
             media_root: None,
@@ -237,6 +240,13 @@ impl ModuleContext {
     #[must_use]
     pub fn with_host_socket(mut self, socket: impl Into<PathBuf>) -> Self {
         self.host_socket = Some(socket.into());
+        self
+    }
+
+    /// 设置 storaged 的 socket。
+    #[must_use]
+    pub fn with_storaged_socket(mut self, socket: impl Into<PathBuf>) -> Self {
+        self.storaged_socket = Some(socket.into());
         self
     }
 

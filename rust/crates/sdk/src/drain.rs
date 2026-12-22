@@ -1,29 +1,13 @@
-//! Drain bookkeeping (03-contracts.md §3.3, 04-hot-swap.md §2 step 6).
-//!
-//! `POST /internal/drain` puts the generation into `draining` and returns
-//! `{"inflight": n, "tasks": [...]}`; the host may call it repeatedly to watch
-//! progress, then stops the process at `drain.timeout_ms` (03 §2, `drain`).
-//!
-//! # Two modes, one registry
-//!
-//! * `drain.mode = requests` — the host waits for in-flight **requests** to finish.
-//!   A long Range read or a transcoded stream may run until the client
-//!   disconnects (04 §2 step 6), so the counter must follow the response body, not
-//!   the handler's future: [`InflightGuard`] is held by a body wrapper as well.
-//! * `drain.mode = tasks` — the module hands over at a checkpoint. In-flight
-//!   requests still count, and the module's own [`crate::TaskSummary`] list is what
-//!   the host reads to decide whether it may stop early.
-//!
-//! The registry is a plain struct behind an `Arc`, never a process global: 06 red
-//! line 4, and it is what lets two modules (or two generations in a test) coexist
-//! in one process.
+//! 在途请求计数与排空状态。
 
 use std::fmt;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
+use std::task::{Context, Poll};
 
+use hyper::body::{Frame, SizeHint};
 use serde::{Deserialize, Serialize};
-use tokio::sync::watch;
 
 use crate::module::{ModuleHandle, TaskSummary};
 
@@ -111,15 +95,6 @@ struct RegistryInner {
     draining: AtomicU64,
     /// Highest in-flight count ever seen, for `/internal/metrics`.
     peak: AtomicU64,
-    /// Tasks the module reported at the last drain request.
-    last_tasks: Mutex<Vec<TaskSummary>>,
-    /// Fires `true` the moment a draining generation reaches zero in-flight
-    /// requests, so a watcher can log "handover point reached" without polling.
-    ///
-    /// It is a *signal*, not an exit condition: 04 §2 step 7 makes the host end the
-    /// old process, and 03 §3.3 requires `/internal/drain` to stay queryable, so the
-    /// module keeps serving until it is told to stop.
-    drained: watch::Sender<bool>,
 }
 
 impl Default for DrainRegistry {
@@ -137,8 +112,6 @@ impl DrainRegistry {
                 inflight: AtomicU64::new(0),
                 draining: AtomicU64::new(0),
                 peak: AtomicU64::new(0),
-                last_tasks: Mutex::new(Vec::new()),
-                drained: watch::channel(false).0,
             }),
         }
     }
@@ -150,22 +123,7 @@ impl DrainRegistry {
     /// return value to log "drain started" exactly once.
     #[must_use]
     pub fn begin_drain(&self) -> bool {
-        let first = self.inner.draining.swap(1, Ordering::SeqCst) == 0;
-        if self.inflight() == 0 {
-            // Nothing to wait for: the handover point is already reached.
-            self.inner.drained.send_replace(true);
-        }
-        first
-    }
-
-    /// A receiver that becomes `true` once a draining generation has no in-flight
-    /// requests left.
-    ///
-    /// Used by the standalone runner to log the handover point; deliberately *not*
-    /// used to stop serving (see [`RegistryInner::drained`]).
-    #[must_use]
-    pub fn drained_signal(&self) -> watch::Receiver<bool> {
-        self.inner.drained.subscribe()
+        self.inner.draining.swap(1, Ordering::SeqCst) == 0
     }
 
     /// Whether drain was requested.
@@ -213,31 +171,6 @@ impl DrainRegistry {
             registry: self.clone(),
         }
     }
-
-    /// Snapshots the body `POST /internal/drain` returns, and adopts `tasks`.
-    ///
-    /// The snapshot carries whatever the module last reported; [`Self::remember_tasks`]
-    /// is how the internal endpoint replaces it, so a module does not have to be
-    /// consulted twice in one call.
-    #[must_use]
-    pub fn snapshot(&self) -> DrainSnapshot {
-        DrainSnapshot {
-            inflight: self.inflight(),
-            tasks: self.lock_tasks().clone(),
-        }
-    }
-
-    /// Replaces the task list reported by the next drain snapshot.
-    pub fn remember_tasks(&self, tasks: Vec<TaskSummary>) {
-        *self.lock_tasks() = tasks;
-    }
-
-    fn lock_tasks(&self) -> MutexGuard<'_, Vec<TaskSummary>> {
-        self.inner
-            .last_tasks
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
 }
 
 /// Holds one in-flight slot for as long as it lives.
@@ -258,42 +191,43 @@ impl InflightGuard {
 
 impl Drop for InflightGuard {
     fn drop(&mut self) {
-        let remaining = self
-            .registry
-            .inner
-            .inflight
-            .fetch_sub(1, Ordering::SeqCst)
-            .saturating_sub(1);
-        if remaining == 0 && self.registry.is_draining() {
-            self.registry.inner.drained.send_replace(true);
+        self.registry.inner.inflight.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// 响应体，发送完或被丢弃之前一直占用一个在途名额。
+#[derive(Debug)]
+pub(crate) struct TrackedBody {
+    inner: axum::body::Body,
+    _guard: InflightGuard,
+}
+
+impl TrackedBody {
+    pub(crate) fn new(inner: axum::body::Body, guard: InflightGuard) -> Self {
+        Self {
+            inner,
+            _guard: guard,
         }
     }
 }
 
-/// Runs one request body to completion while holding an in-flight slot.
-///
-/// The guard lives in the wrapper's state, so it is released when the body is
-/// dropped — which for a streaming response is when the client disconnects (04 §2
-/// step 6: "长 Range 读取、转码流可以持续到客户端断开").
-#[derive(Debug)]
-pub struct TrackedBody {
-    /// The inner body.
-    pub inner: axum::body::Body,
-    /// The slot. Field order matters: the guard drops after the body.
-    pub guard: InflightGuard,
-}
+impl hyper::body::Body for TrackedBody {
+    type Data = axum::body::Bytes;
+    type Error = axum::Error;
 
-impl TrackedBody {
-    /// Wraps `body`, taking another in-flight slot.
-    ///
-    /// Used when the response outlives the handler's own guard (the streaming
-    /// case). A non-streaming handler simply keeps its single slot.
-    #[must_use]
-    pub fn wrap(registry: &DrainRegistry, body: axum::body::Body) -> Self {
-        Self {
-            inner: body,
-            guard: registry.enter(),
-        }
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
+        Pin::new(&mut self.get_mut().inner).poll_frame(context)
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.inner.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.inner.size_hint()
     }
 }
 
@@ -358,9 +292,6 @@ mod tests {
             DrainStatus::Draining { inflight: 1 },
             "an in-flight request keeps the generation alive"
         );
-        let snapshot = registry.snapshot();
-        assert_eq!(snapshot.inflight, 1);
-        assert!(snapshot.tasks.is_empty());
 
         drop(guard);
         assert_eq!(registry.status(), DrainStatus::Complete { inflight: 0 });
@@ -369,42 +300,16 @@ mod tests {
     }
 
     #[test]
-    fn tasks_are_remembered_verbatim() {
-        let registry = DrainRegistry::new();
-        registry.remember_tasks(vec![TaskSummary::new("01J", "scan", "running")
-            .with_checkpoint(serde_json::json!({"cursor": 7}))]);
-        let snapshot = registry.snapshot();
-        assert_eq!(snapshot.tasks.len(), 1);
-        assert_eq!(snapshot.tasks[0].id, "01J");
+    fn the_snapshot_has_the_contract_shape() {
+        let snapshot = DrainSnapshot {
+            inflight: 0,
+            tasks: vec![TaskSummary::new("01J", "scan", "running")
+                .with_checkpoint(serde_json::json!({"cursor": 7}))],
+        };
         assert_eq!(
-            snapshot.tasks[0].checkpoint,
-            Some(serde_json::json!({"cursor": 7}))
+            serde_json::to_string(&snapshot).expect("serialisable"),
+            r#"{"inflight":0,"tasks":[{"id":"01J","kind":"scan","state":"running","checkpoint":{"cursor":7}}]}"#
         );
-        // The wire shape is exactly 03 §3.3's `{"inflight": n, "tasks": [...]}`.
-        let json = serde_json::to_string(&snapshot).expect("serialisable");
-        assert!(json.starts_with(r#"{"inflight":0,"tasks":[{"#), "{json}");
-    }
-
-    #[tokio::test]
-    async fn the_drained_signal_fires_once_the_last_request_leaves() {
-        let registry = DrainRegistry::new();
-        let mut signal = registry.drained_signal();
-        assert!(!*signal.borrow());
-
-        let guard = registry.enter();
-        assert!(registry.begin_drain());
-        assert!(!*signal.borrow(), "one request is still in flight");
-        drop(guard);
-        // `send_replace` wakes the receiver; `borrow` is already the new value.
-        assert!(*signal.borrow());
-        signal.changed().await.expect("the sender is alive");
-        assert!(*signal.borrow());
-
-        // Draining with nothing in flight fires immediately.
-        let registry = DrainRegistry::new();
-        let signal = registry.drained_signal();
-        assert!(registry.begin_drain());
-        assert!(*signal.borrow());
     }
 
     #[test]
@@ -420,9 +325,8 @@ mod tests {
     #[tokio::test]
     async fn a_tracked_body_holds_its_slot_until_dropped() {
         let registry = DrainRegistry::new();
-        let body = TrackedBody::wrap(&registry, axum::body::Body::from("hello"));
+        let body = TrackedBody::new(axum::body::Body::from("hello"), registry.enter());
         assert_eq!(registry.inflight(), 1);
-        assert_eq!(body.guard.registry.inflight(), 1);
         drop(body);
         assert_eq!(registry.inflight(), 0);
     }

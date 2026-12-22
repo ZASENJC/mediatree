@@ -1,41 +1,40 @@
 # mt-net
 
-由任务卡 **C7** 实现。outbound HTTP: host allowlist, manual redirects, response size
-cap, `MT_NET_OFFLINE`.
+所有出网请求的唯一入口。模块和插件不直接使用 `reqwest`。
 
-行为来自 [03-contracts.md](../../../docs/rust-refactor/03-contracts.md) 第 8 节（宿主执行的网络规则）
-与 [02-architecture.md](../../../docs/rust-refactor/02-architecture.md) 第 2.3 / 7 节。
+## 构建
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
+- 默认构建没有任何能建立连接的代码，只能回放录制。发布构建须加 `online` 特性：
+  `cargo build --release --workspace --features mt-net/online`。
+- `online` 构建里设 `MT_NET_OFFLINE=1` 同样只回放。
+- 录制目录由 `MT_NET_REPLAY_DIR` 指定，格式同 `fixtures/upstream/`。没有录制的请求返回
+  `NetError::NotRecorded`，不会改走网络。
+- TLS 用 rustls 和内置根证书，不读系统证书。
 
-## API
+## 用法
 
-| 项 | 内容 |
-|---|---|
-| `Allowlist` | 精确主机匹配（无后缀、无通配符），空表**拒绝一切** |
-| `Url` | 只解析 scheme / host / port / path；拒绝 userinfo 与百分号编码主机 |
-| `Client::fetch` / `fetch_allowing_status` | 手动跟随重定向，**每一跳重新检查白名单** |
-| `Transport` | 注入点：生产用 `HttpTransport`（reqwest + rustls），测试用 `FakeTransport` |
-| `MAX_RESPONSE_BYTES` | 8 MiB，`with_max_bytes` 只能下调 |
-| `MT_NET_OFFLINE` | 打开后**不建立任何连接**（红线 13） |
+```rust
+let transport = mt_net::transport_from_env()?;          // 每个进程一份
+let client = Client::new(transport.clone(), policy);    // 每个调用方一份，克隆共享请求间隔
+let response = client.fetch(Request::get(url), deadline).await?;
+let cover = fetch_image(transport.as_ref(), url, &headers, IMAGE_TIMEOUT).await?;
+```
 
-## 为什么自己跟重定向
+- `Blocking::new(client, handle).fetch(request, deadline, &cancelled)` 给必须同步等待的代码用
+  （wasmtime 宿主函数），只能在阻塞线程里调用。
+- `Client::with_hosts` 换主机名单，请求间隔不重置。
+- 丢弃 `fetch` 的 future 就会放弃请求。
 
-reqwest 的 `redirect::Policy` 是整次请求的决策：它能限制跳数，但无法在跳之间问"这一跳的主机
-允许吗"，而返回 `stop()` 的回调会把所有重定向都终止。所以客户端用
-`.redirect(Policy::none())`，由 `Client` 自己走链。这样"每一跳都检查"才是真话。
+## 规则
 
-挡住的形态：白名单主机返回 `302 Location: http://169.254.169.254/latest/meta-data/`。
-自动跟随会连元数据服务并把内容交给调用方；逐跳检查在第二跳直接拒绝，连接不会建立。
-
-## 离线模式
-
-`MT_NET_OFFLINE=1` 时 `fetch` 在解析后、任何 socket 之前返回 `NetError::Offline`。
-红线 13 要求测试环境如此，证据是测试自己起的 loopback listener 记录 **0 次 accept**。
-
-## 与限流的关系
-
-Javdatabase 的 3 秒间隔不在本 crate：B5 查明它是**宿主级**规则（single Mutex + monotonic，
-start-to-start），由 `mt-proc::MinInterval` 实现并在宿主执行，这样多个 `plugin-runner` 进程
-共享同一个节流器。本 crate 只负责单次请求的合规。
+- 每一跳都先核对主机名单，再等请求间隔，再发送。名单条目包含子域名；写了端口就只认该端口。
+- `deadline` 覆盖等待间隔和全部跳转，过期后不再发起新的一跳。`Policy::timeout` 是等待上游
+  响应的最长静默时间，与 httpx 的超时含义一致。
+- 响应体上限 8 MiB，策略只能调低。
+- 跳转规则同 httpx，只有一处更严：换源时只保留 `Accept`、`Accept-Language`、`Content-Type`
+  和 `User-Agent`。
+- `Source::ThirdParty`（默认值，来源不明也按此处理）：域名解析出的地址只要有一个属于本机、
+  局域网、链路本地或保留网段就拒绝，连接只用检查过的地址，并且不走系统代理。
+  `198.18.0.0/15` 放行，因为透明代理会把所有域名解析到这个网段。
+- `Source::Builtin` 不检查地址，hosts 文件和局域网代理照常可用（ADR-018）。
+- 错误信息只写主机名，不写完整地址，避免带出密钥。

@@ -25,7 +25,9 @@
 /// `contracts::routes::ROUTES` rather than reaching into the generated module.
 pub mod generated;
 
-pub use generated::{BASELINE_COMMIT, CONTRACT_VERSION, ROUTES, STATIC_PUBLIC_PATHS};
+pub use generated::{
+    BASELINE_COMMIT, CONTRACT_VERSION, NATIVE_ROUTES, ROUTES, STATIC_PUBLIC_PATHS,
+};
 
 /// Who may call a route, as declared by `routes[].auth` (03 §1).
 ///
@@ -199,10 +201,15 @@ impl Route {
     }
 }
 
+/// The Python-compatible routes followed by the ones only the Rust server has.
+pub fn all() -> impl Iterator<Item = &'static Route> {
+    ROUTES.iter().chain(NATIVE_ROUTES)
+}
+
 /// The route with `id`, if any.
 #[must_use]
 pub fn by_id(id: &str) -> Option<&'static Route> {
-    ROUTES.iter().find(|route| route.id == id)
+    all().find(|route| route.id == id)
 }
 
 /// The route for `(method, path)` in axum syntax, if any.
@@ -212,15 +219,13 @@ pub fn by_id(id: &str) -> Option<&'static Route> {
 /// also used against `routes.yaml`.
 #[must_use]
 pub fn by_method_path(method: &str, path: &str) -> Option<&'static Route> {
-    ROUTES
-        .iter()
-        .find(|route| route.method.eq_ignore_ascii_case(method) && route.path == path)
+    all().find(|route| route.method.eq_ignore_ascii_case(method) && route.path == path)
 }
 
-/// Every row owned by `owner`, in table order.
+/// Every row owned by `owner`, in table order: what its `module.json` must declare.
 #[must_use]
 pub fn by_owner(owner: &str) -> Vec<&'static Route> {
-    ROUTES.iter().filter(|route| route.owner == owner).collect()
+    all().filter(|route| route.owner == owner).collect()
 }
 
 /// Every `auth: public` row, in table order.
@@ -348,7 +353,8 @@ mod tests {
         ];
         let mut total = 0;
         for (owner, rows) in expected {
-            assert_eq!(by_owner(owner).len(), rows, "{owner} row count");
+            let actual = ROUTES.iter().filter(|route| route.owner == owner).count();
+            assert_eq!(actual, rows, "{owner} row count");
             total += rows;
         }
         assert_eq!(total, 103);

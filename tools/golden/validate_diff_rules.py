@@ -867,22 +867,21 @@ def negative_test(document: dict, registry: dict[str, dict], routes: dict[str, d
     """
     import copy
 
-    # Resolved from the registry instead of hardcoded: when a DIFF gets approved
-    # the mutation has to move to one that is still pending, otherwise the test
-    # mutates an approved rule and asserts an error that can no longer happen.
-    pending = _first_pending_routed(Ruleset(document, registry), registry)
-    pending_unrouted = _first_pending(Ruleset(document, registry), registry)
-
+    try:
+        document, registry = _with_pending_sample(document, registry, routes)
+    except ValueError as exc:
+        print(f"FAIL {exc}")
+        return 1
     mutations = [
         (
-            f"pending DIFF promoted to a waiver ({pending_unrouted})",
-            lambda doc: _force(doc, pending_unrouted, {"enforcement": "waive", "harness": "applicable"}),
-            "refuse-pass",
+            f"pending DIFF promoted to a waiver ({_TEST_PENDING_DIFF})",
+            lambda doc: _force(doc, _TEST_PENDING_DIFF, {"enforcement": "waive"}),
+            f"R-998: {_TEST_PENDING_DIFF} is 待批准 but enforcement is 'waive'",
         ),
         (
-            f"pending DIFF promoted to a waiver, harness also changed ({pending})",
-            lambda doc: _force(doc, pending, {"enforcement": "waive", "harness": "applicable"}),
-            "refuse-pass",
+            f"pending DIFF promoted to a waiver, harness also changed ({_TEST_PENDING_DIFF})",
+            lambda doc: _force(doc, _TEST_PENDING_DIFF, {"enforcement": "waive", "harness": "applicable"}),
+            f"R-998: {_TEST_PENDING_DIFF} is 待批准 but harness is 'applicable'",
         ),
         (
             "declared status drifts from the registry (DIFF-019 says pending)",
@@ -1150,19 +1149,53 @@ def print_coverage(document: dict, registry: dict[str, dict]) -> None:
 # --------------------------------------------------------------------------- #
 # Self test
 # --------------------------------------------------------------------------- #
-def self_test(document: dict, registry: dict[str, dict]) -> int:
+_TEST_PENDING_DIFF = "DIFF-998"
+_TEST_PENDING_ROUTE = "catalog.detail"
+
+
+def _with_pending_sample(
+    document: dict, registry: dict[str, dict], routes: dict[str, dict],
+) -> tuple[dict, dict[str, dict]]:
+    """Extend only the test inputs, even when the live registry has no pending DIFF."""
+    if _TEST_PENDING_DIFF in registry or any(
+        rule["diff"] == _TEST_PENDING_DIFF or rule["id"] == "R-998" for rule in document["diff_rules"]
+    ):
+        raise ValueError("self-test sample DIFF-998 / R-998 collides with the input contract")
+    rule = {
+        "id": "R-998",
+        "diff": _TEST_PENDING_DIFF,
+        "registry_status": "pending",
+        "harness": "pending",
+        "enforcement": "refuse-pass",
+        "scope": {"kind": "route", "routes": [_TEST_PENDING_ROUTE]},
+        "would_compare": {"mode": "identical"},
+        "reason": "Self-test fixture for pending DIFFs",
+    }
+    for route_id in rule["scope"]["routes"]:
+        if route_id not in routes:
+            raise ValueError(f"self-test sample R-998 must target existing route {route_id}")
+    entry = {"title": "Self-test fixture", "comparison": "identical", "status": PENDING_STATUS}
+    return {**document, "diff_rules": [*document["diff_rules"], rule]}, {**registry, _TEST_PENDING_DIFF: entry}
+
+
+def self_test(document: dict, registry: dict[str, dict], routes: dict[str, dict] | None = None) -> int:
+    if routes is None:
+        routes = parse_routes(DEFAULT_ROUTES)
+    try:
+        document, registry = _with_pending_sample(document, registry, routes)
+    except ValueError as exc:
+        print(f"FAIL {exc}")
+        return 1
     ruleset = Ruleset(document, registry)
+    if _TEST_PENDING_DIFF not in registry or _TEST_PENDING_DIFF not in ruleset.rules_by_diff:
+        print(f"FAIL missing pending sample {_TEST_PENDING_DIFF}")
+        return 1
     cases = [
         ("approved DIFF that grants a waiver", "DIFF-001", "playback.stream", "waived"),
         ("approved DIFF with do-not-waive", "DIFF-015", "host.version", "fail"),
-        # Pending samples are resolved from the registry, not hardcoded: a DIFF
-        # that gets approved must stop being used as the "pending" fixture, or
-        # this self-test starts asserting the wrong thing.
-        (f"pending DIFF ({_first_pending(ruleset, registry)})",
-         _first_pending(ruleset, registry), None, "fail"),
-        (f"pending DIFF on its own route ({_first_pending_routed(ruleset, registry)})",
-         _first_pending_routed(ruleset, registry),
-         _first_pending_route(ruleset, registry), "fail"),
+        (f"pending DIFF ({_TEST_PENDING_DIFF})", _TEST_PENDING_DIFF, None, "fail"),
+        (f"pending DIFF on its own route ({_TEST_PENDING_DIFF})",
+         _TEST_PENDING_DIFF, _TEST_PENDING_ROUTE, "fail"),
         ("approved DIFF on a route outside its scope", "DIFF-001", "catalog.movies", "fail"),
         ("no DIFF at all", None, None, "fail"),
         ("DIFF that does not exist", "DIFF-999", None, "fail"),
@@ -1171,6 +1204,8 @@ def self_test(document: dict, registry: dict[str, dict]) -> int:
     for label, diff, route_id, expected in cases:
         verdict = ruleset.verdict_for(diff, route_id=route_id)
         ok = verdict.verdict == expected
+        if diff == _TEST_PENDING_DIFF:
+            ok = ok and verdict.diff == diff and "a pending DIFF never waives" in verdict.reason
         failures += 0 if ok else 1
         print(
             f"{'ok  ' if ok else 'FAIL'} {label:45} diff={str(diff):9} "
@@ -1179,38 +1214,13 @@ def self_test(document: dict, registry: dict[str, dict]) -> int:
         if not ok:
             print(f"     reason: {verdict.reason}")
     # A difference with no difference observed is always a pass.
-    pending_any = _first_pending(ruleset, registry)
-    verdict = ruleset.verdict_for(pending_any, difference=False)
+    verdict = ruleset.verdict_for(_TEST_PENDING_DIFF, difference=False)
     ok = verdict.verdict == "pass"
     failures += 0 if ok else 1
     print(f"{'ok  ' if ok else 'FAIL'} {'identical responses':45} expected=pass    got={verdict.verdict}")
     print()
     print(f"self-test: {len(cases) + 1 - failures}/{len(cases) + 1} passed")
     return 0 if failures == 0 else 1
-
-
-def _first_pending(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
-    """A DIFF the registry still marks 待批准, resolved from the registry itself."""
-    for diff in sorted(registry):
-        if status_kind(registry[diff]["status"]) == "pending":
-            return diff
-    return None
-
-
-def _first_pending_routed(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
-    """A pending DIFF that also has a rule, so the scope check is exercised."""
-    for diff in sorted(registry):
-        if status_kind(registry[diff]["status"]) == "pending" and diff in ruleset.rules_by_diff:
-            return diff
-    return _first_pending(ruleset, registry)
-
-
-def _first_pending_route(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
-    diff = _first_pending_routed(ruleset, registry)
-    if diff is None:
-        return None
-    routes = ruleset._scope_routes(ruleset.rules_by_diff[diff])
-    return routes[0] if routes else None
 
 
 # --------------------------------------------------------------------------- #
@@ -1263,7 +1273,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.self_test:
         print("== self-test ==")
-        code = self_test(document, registry)
+        code = self_test(document, registry, routes)
         print()
         if code != 0:
             return code

@@ -36,13 +36,15 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use contracts::error::ErrorEnvelope;
-use tracing::{debug, info, warn};
+use futures_util::FutureExt as _;
+use tracing::{debug, error, info, warn};
 
-use crate::drain::DrainRegistry;
+use crate::drain::{DrainRegistry, TrackedBody};
 use crate::headers::{self, RouteTable};
 use crate::metrics::Metrics;
 use crate::module::ModulePhase;
 use crate::token::InternalToken;
+use crate::web::Failure;
 use crate::ModuleManifest;
 
 /// Everything the middleware and the `/internal/*` endpoints need, as one
@@ -218,30 +220,29 @@ pub async fn drain(State(state): State<GuardState>, request: Request, next: Next
     next.run(request).await
 }
 
-/// Records duration, status and in-flight count for `/internal/metrics`.
+/// 计时、计数，并把处理函数的 panic 变成 500。
 ///
-/// The in-flight slot is taken *before* the handler and released when the returned
-/// future completes — which, for a streamed body, is when the handler returned, not
-/// when the body finished. That is deliberate: 04 §2 step 6 says a long Range read
-/// may keep the generation alive, and the body half of that is
-/// [`crate::drain::TrackedBody`], which the streaming module opts into. A
-/// non-streaming response has no body to wait for.
+/// 在途数一直算到响应体发完，否则排空会切断还在传输的视频流。
 pub async fn observe(State(state): State<GuardState>, request: Request, next: Next) -> Response {
     let method = request.method().as_str().to_owned();
+    let path = request.uri().path().to_owned();
     let started = Instant::now();
     let guard = state.drain.enter();
-    state.metrics.set_inflight(state.drain.inflight(), &method);
 
-    let response = next.run(request).await;
+    let outcome = std::panic::AssertUnwindSafe(next.run(request))
+        .catch_unwind()
+        .await;
+    let response = outcome.unwrap_or_else(|_| {
+        // panic 的位置和原因已由 panic hook 写到 stderr。
+        error!(%method, %path, "a request handler panicked");
+        Failure::internal().into_response()
+    });
 
     let elapsed = started.elapsed().as_secs_f64();
     let status = response.status().as_u16();
-    drop(guard);
-    state.metrics.set_inflight(state.drain.inflight(), &method);
     state.metrics.observe_request(&method, status, elapsed);
-
     debug!(method = %method, status, elapsed_seconds = elapsed, "served a request");
-    response
+    response.map(|body| Body::new(TrackedBody::new(body, guard)))
 }
 
 /// Logs one request with the correlating headers the gateway injected.

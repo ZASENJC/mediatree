@@ -1,29 +1,4 @@
-//! The example module the C3 acceptance criteria are proven against.
-//!
-//! 07-workstreams.md, card C3: "示例模块在两种运行方式下的测试都通过". This module is
-//! that example, and it is deliberately small but *not* trivial — it exercises
-//! everything the SDK promises to hide:
-//!
-//! | what | how |
-//! |---|---|
-//! | a `public` route and an `app` route | `GET /api/demo/ping` (public), `GET /api/demo/items` (app) |
-//! | a parametrised route | `GET /api/demo/items/{item_id}` (app) |
-//! | a `media` route | `GET /api/demo/stream/{item_id}` (media) |
-//! | business state in the module struct | an `AtomicU64` hit counter and a `Mutex<Vec<String>>` item list |
-//! | config subscription | `on_config_changed` records the greeting it was granted |
-//! | a checkpoint | `state_summary` reports the hit count so a new generation can log the handover |
-//!
-//! It is a **real module**, shipped in the crate (`pub mod demo`) rather than only in
-//! `tests/`, for two reasons: the same code is used by the unit tests, by the
-//! UDS integration test and by `examples/example_module.rs`, so "the same module runs
-//! both ways" is proven by construction; and a future module author has a worked
-//! example of the trait's contract in the crate docs.
-//!
-//! # State rules it demonstrates (06 red line 4)
-//!
-//! The counter and the item list live in `DemoModule`'s fields, behind the `Arc` the
-//! runner owns. Nothing here is a `static`, so two `DemoModule`s in one process have
-//! independent state — which is what lets the tests run in parallel.
+//! 走遍各鉴权级别的小模块，供进程内与 socket 两套测试共用。
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -34,10 +9,10 @@ use axum::routing::get;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 
-use crate::config::ConfigSnapshot;
-use crate::module::{Module, Readiness, StateSummary, TaskSummary};
-use crate::routes::ModuleRoutes;
-use crate::ModuleManifest;
+use sdk::config::ConfigSnapshot;
+use sdk::module::{Module, Readiness, StateSummary, TaskSummary};
+use sdk::routes::ModuleRoutes;
+use sdk::ModuleManifest;
 
 /// The route ids this module declares. Kept as constants so a test can name a route
 /// without a string literal that could silently drift from the manifest.
@@ -67,35 +42,7 @@ pub mod route_ids {
 /// is a test failure rather than a runtime condition.
 #[must_use]
 pub fn example_manifest() -> ModuleManifest {
-    let json = r#"
-{
-  "schema": 1,
-  "id": "demo",
-  "kind": "native-module",
-  "version": "1.2.00",
-  "platform": ["linux-amd64", "linux-arm64"],
-  "entry": "bin/mod-demo",
-  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
-  "provides": ["demo.read@1"],
-  "requires": [{ "cap": "config.read@1" }],
-  "routes": [
-    { "id": "demo.ping",   "method": "GET", "path": "/api/demo/ping",                "auth": "public", "timeout_ms": 0, "stream": false },
-    { "id": "demo.items",  "method": "GET", "path": "/api/demo/items",               "auth": "app",    "timeout_ms": 120000, "stream": false },
-    { "id": "demo.item",   "method": "GET", "path": "/api/demo/items/{item_id}",     "auth": "app",    "timeout_ms": 120000, "stream": false },
-    { "id": "demo.stream", "method": "GET", "path": "/api/demo/stream/{item_id}",    "auth": "media",  "timeout_ms": 0, "stream": true }
-  ],
-  "events": { "publish": [], "subscribe": ["config.changed"] },
-  "storage": { "read": {}, "commands": [] },
-  "permissions": { "fs": [], "net": [], "exec": [] },
-  "config_keys": ["demo_greeting"],
-  "state_version": 1,
-  "resources": { "rss_soft_mb": 64 },
-  "health": { "ready_timeout_ms": 10000 },
-  "drain": { "mode": "requests", "timeout_ms": 30000 },
-  "hot_swap": "allowed",
-  "files": []
-}
-"#;
+    let json = include_str!("demo.json");
     ModuleManifest::from_json(json).expect("the SDK's example manifest is valid (03 section 2)")
 }
 

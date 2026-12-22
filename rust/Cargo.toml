@@ -88,6 +88,7 @@ clap = { version = "4", features = ["derive"] }
 contracts = { version = "0.0.0", path = "crates/contracts" }
 encoding_rs = "0.8"
 flate2 = "1"
+futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
 hmac = "0.12"
@@ -120,14 +121,16 @@ subtle = "2"
 tar = "0.4"
 tempfile = "3"
 tokio = "1.54.1"
+tokio-util = "0.7"
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
 wasmtime = "50.0.5"
 wasmtime-wasi = "50.0.5"
 
 [workspace.lints.rust]
-# mt-proc permits two documented process-group calls. Other libraries forbid unsafe at the crate root.
+# Crate roots forbid unsafe; this also covers tests and examples.
 unsafe_code = "deny"
 
 [profile.dev]

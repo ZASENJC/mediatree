@@ -138,13 +138,13 @@ impl CatalogDb {
 ///
 /// # Errors
 ///
-/// [`crate::failure::Failure::Internal`] for any storage error, after logging it.
-pub fn query_or_500(result: Result<Value, QueryError>) -> Result<Value, crate::failure::Failure> {
+/// [`sdk::web::Failure::Internal`] for any storage error, after logging it.
+pub fn query_or_500(result: Result<Value, QueryError>) -> Result<Value, sdk::web::Failure> {
     result.map_err(|error| {
         // The log keeps the diagnostic; the response is the frozen
         // `500 {"detail": "Internal Server Error"}` (03 §1.1 forbids a stack).
         tracing::error!(error = %error, "catalog read query failed");
-        crate::failure::Failure::internal()
+        sdk::web::Failure::internal()
     })
 }
 

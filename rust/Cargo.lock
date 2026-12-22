@@ -1510,6 +1510,7 @@ name = "mt-fs"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "rustix",
  "tar",
  "tempfile",
 ]
@@ -1549,16 +1550,28 @@ dependencies = [
 name = "mt-net"
 version = "0.0.0"
 dependencies = [
+ "bytes",
  "reqwest",
+ "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
 ]
 
 [[package]]
 name = "mt-proc"
 version = "0.0.0"
 dependencies = [
- "libc",
+ "bytes",
+ "futures-core",
+ "futures-util",
+ "rustix",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -2129,11 +2142,19 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "contracts",
+ "futures-util",
+ "getrandom 0.3.4",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "mt-ipc",
+ "mt-store",
+ "rustix",
+ "sdk",
  "serde",
  "serde_json",
+ "storage-api",
+ "tempfile",
  "tokio",
  "tower",
  "tracing",
@@ -3601,7 +3622,13 @@ dependencies = [
 name = "xtask"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "ring",
  "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
 ]
 
 [[package]]

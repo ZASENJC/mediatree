@@ -1,50 +1,4 @@
-//! The `Module` trait: what a business module implements, and what it may assume.
-//!
-//! # The shape of the contract
-//!
-//! A module supplies exactly three things — a manifest, its routes and its
-//! readiness — and may additionally describe the state it wants to hand to its
-//! successor. Everything else (transport, internal token, `X-MT-Auth`, drain
-//! bookkeeping, metrics, logs) belongs to the SDK. This is the split 03 §3.2 asks
-//! for: "模块只实现业务逻辑，**不做鉴权**".
-//!
-//! ```
-//! use std::sync::Arc;
-//! use sdk::{Module, ModuleManifest, ModuleRoutes};
-//!
-//! struct Hello { manifest: ModuleManifest }
-//!
-//! impl Module for Hello {
-//!     fn manifest(&self) -> &ModuleManifest { &self.manifest }
-//!
-//!     fn routes(self: Arc<Self>) -> ModuleRoutes {
-//!         ModuleRoutes::new()
-//!     }
-//! }
-//! # let _ = Hello { manifest: sdk::demo::example_manifest() };
-//! ```
-//!
-//! # `routes(self: Arc<Self>)`, and why not `&self`
-//!
-//! Handlers outlive the call that builds the router: each one captures whatever it
-//! needs to do its work, and a module's state is behind the `Arc` the SDK already
-//! owns. An `Arc<Self>` receiver lets a module clone that handle into every closure
-//! without a second layer of interior mutability, and without the module having to
-//! keep a `Weak<Self>` field of its own type. It also keeps the trait honest about
-//! lifetimes: nothing borrowed from `self` can escape into a route.
-//!
-//! The trait is therefore **not object safe** and is not meant to be: the host
-//! builds each module concretely ([`crate::Sdk::new`] is generic over `M`), so a
-//! `dyn Module` would buy nothing and cost the `Arc<Self>` receiver.
-//!
-//! # Where business state lives
-//!
-//! In the module's own fields (06 red line 4). This crate declares no `static mut`
-//! and no `Lazy<Mutex<…>>`; a cache in a module struct is fine because a restart
-//! losing it is fine. Anything that must survive a restart goes through the host
-//! tasks API (03 §6, C6) — which is also why [`Module::state_summary`] returns an
-//! *opaque* checkpoint rather than making the SDK interpret it: the format belongs
-//! to the module and is versioned by the manifest's `state_version` (03 §2).
+//! 模块要实现的 trait，以及它与 SDK 共享的生命周期状态。
 
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -158,7 +112,7 @@ impl fmt::Display for ModulePhase {
 ///
 /// The SDK carries it verbatim: `id`/`kind`/`state` are the task contract's fields
 /// and `checkpoint` is the module's opaque JSON, constrained only by the
-/// manifest's `state_version` (03 §2). C6 owns the full registry; this type is the
+/// manifest's `state_version` (03 §2). This is the
 /// module-side projection `/internal/drain` and `/internal/state` report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskSummary {
@@ -234,6 +188,7 @@ struct HandleInner {
     degraded_reason: Mutex<Option<String>>,
     ready_at_ms: AtomicU64,
     shutdown: watch::Sender<bool>,
+    stopping: watch::Sender<bool>,
 }
 
 impl ModuleHandle {
@@ -248,6 +203,7 @@ impl ModuleHandle {
                 degraded_reason: Mutex::new(None),
                 ready_at_ms: AtomicU64::new(0),
                 shutdown,
+                stopping: watch::channel(false).0,
             }),
         }
     }
@@ -276,7 +232,10 @@ impl ModuleHandle {
     /// `/internal/state` can report a stable `ready_at_ms`.
     pub fn mark_ready(&self) {
         let mut phase = self.lock(&self.inner.phase);
-        if *phase == ModulePhase::Ready {
+        if matches!(
+            *phase,
+            ModulePhase::Ready | ModulePhase::Draining | ModulePhase::Stopped
+        ) {
             return;
         }
         *phase = ModulePhase::Ready;
@@ -306,6 +265,8 @@ impl ModuleHandle {
         if *phase != ModulePhase::Stopped {
             *phase = ModulePhase::Draining;
         }
+        drop(phase);
+        self.inner.stopping.send_replace(true);
     }
 
     /// Moves the phase to `stopped`; serve loops stop accepting new connections.
@@ -313,6 +274,20 @@ impl ModuleHandle {
     /// This is what `SIGTERM` and [`ModuleHandle::request_shutdown`] lead to.
     pub fn mark_stopped(&self) {
         *self.lock(&self.inner.phase) = ModulePhase::Stopped;
+        self.inner.stopping.send_replace(true);
+    }
+
+    /// 开始排空或收到停机信号后返回。后台循环和长任务用它决定何时收尾。
+    pub async fn stopping(&self) {
+        let mut signal = self.inner.stopping.subscribe();
+        // 发送端由 `self` 持有，不会先于这里消失。
+        let _ = signal.wait_for(|stopping| *stopping).await;
+    }
+
+    /// 是否已开始排空或停机。
+    #[must_use]
+    pub fn is_stopping(&self) -> bool {
+        *self.inner.stopping.borrow()
     }
 
     /// Whether `/internal/ready` should answer 200.
@@ -334,9 +309,7 @@ impl ModuleHandle {
     /// loop after the requests already accepted have finished.
     pub fn request_shutdown(&self) {
         self.mark_stopped();
-        // A `watch` send only fails when every receiver is gone, which means no
-        // loop is listening; that is not an error.
-        let _ = self.inner.shutdown.send(true);
+        self.inner.shutdown.send_replace(true);
     }
 
     /// A receiver for the shutdown signal, for a serve loop.
@@ -411,10 +384,17 @@ impl ModuleHandle {
         let handle = self.clone();
         tokio::spawn(async move {
             use tokio::signal::unix::{signal, SignalKind};
-            let mut terminate =
-                signal(SignalKind::terminate()).expect("SIGTERM can be subscribed to");
-            let mut interrupt =
-                signal(SignalKind::interrupt()).expect("SIGINT can be subscribed to");
+            // 注册失败时保留系统默认处理：进程仍会被信号结束，只是没有排空。
+            let (mut terminate, mut interrupt) = match (
+                signal(SignalKind::terminate()),
+                signal(SignalKind::interrupt()),
+            ) {
+                (Ok(terminate), Ok(interrupt)) => (terminate, interrupt),
+                (Err(error), _) | (_, Err(error)) => {
+                    tracing::error!(%error, "cannot subscribe to shutdown signals");
+                    return std::future::pending().await;
+                }
+            };
             let exit = tokio::select! {
                 _ = terminate.recv() => SignalExit::Terminated,
                 _ = interrupt.recv() => SignalExit::Interrupted,
@@ -494,6 +474,11 @@ pub trait Module: Send + Sync + 'static {
     /// [`crate::ConfigFilter`]. The callback must be cheap and must not block: it
     /// runs on the config watcher's task.
     fn on_config_changed(&self, _config: &ConfigSnapshot) {}
+
+    /// 就绪前调用一次，此时配置已读到。在这里订阅事件、续跑中断的任务、启动后台循环。
+    ///
+    /// 不要在里面等待耗时工作，用 `tokio::spawn` 放到后台。
+    fn start(self: Arc<Self>) {}
 }
 
 #[cfg(test)]
