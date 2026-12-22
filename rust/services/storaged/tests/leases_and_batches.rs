@@ -8,7 +8,7 @@ use serde_json::{json, Value as Json};
 use storage_api::{BatchEntry, BatchRequest, CmdRequest, Fence, Scope};
 use storaged::auth::Caller;
 use storaged::{ErrorCode, Service, ServiceConfig, Writer};
-use support::{acquire, fails, integrity_of, rows, run, service, Lease, Scratch};
+use support::{acquire, fails, rows, run, service, Lease, Scratch};
 
 const ROOT: &str = "/media/fence";
 
@@ -206,7 +206,7 @@ fn concurrent_writers_lose_nothing() {
         rows(&service, "SELECT item_id FROM user_data WHERE played=1").len(),
         WRITERS * EACH
     );
-    assert_eq!(integrity_of(&path).unwrap(), "ok");
+    assert_eq!(rows(&service, "PRAGMA integrity_check"), [json!(["ok"])]);
 }
 
 #[test]

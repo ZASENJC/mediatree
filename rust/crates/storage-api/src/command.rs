@@ -14,8 +14,7 @@ pub enum LeaseRequirement {
     None,
     /// The request carries `scope` and `fence`.
     Scope,
-    /// storaged takes the global maintenance lease itself. The caller never holds it,
-    /// so no module can pause every writer indefinitely.
+    /// No lease, and not allowed in a batch: the command works on the whole file.
     Internal,
 }
 
@@ -128,12 +127,6 @@ impl CommandName {
     #[must_use]
     pub fn requires_lease(self) -> bool {
         self.spec().lease == LeaseRequirement::Scope
-    }
-
-    /// Whether storaged takes the global maintenance lease for this command.
-    #[must_use]
-    pub fn takes_maintenance_lease(self) -> bool {
-        self.spec().lease == LeaseRequirement::Internal
     }
 
     /// Looks a command up by its wire name.

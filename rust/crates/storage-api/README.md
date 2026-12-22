@@ -48,5 +48,6 @@
 | `catalog.categories.delete` | `id` | `deleted` | 否 |
 | `catalog.review.approve` / `.clear` | `movie_id` / 空 | `updated` | 否 |
 | `user_state.save_progress_with_watched` | `movie_id, position, duration` | 与 Python 响应相同 | 否 |
-| `admin.snapshot` / `admin.restore`（backup） | `src/restore.rs` | `src/restore.rs` | 内部 |
+| `admin.snapshot`（backup） | `dest`（`data/backups/` 内）, `overwrite=false` | `path, bytes, pages, page_size, integrity_check, counts` | 否 |
+| `admin.restore`（backup） | `src`（数据目录内）, `keep_backup=true` | `path, verify, bytes, backup_path?, orphan_count` | 否 |
 | `admin.migrate`（host） | 空 | `applied, tolerated, schema_script, media_root_cleanup{ran,removed}` | 否 |
