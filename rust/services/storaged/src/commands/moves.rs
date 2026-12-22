@@ -1,87 +1,216 @@
 //! `scan.move_movies` (DIFF-111): Python stored a renamed file as a new movie.
 
+use std::collections::{HashMap, HashSet};
+
 use rusqlite::Transaction;
-use serde_json::json;
+use serde_json::{json, Value as Json};
 use storage_api::args::{MoveMovies, MovieMove};
-use storage_api::{StoragedError, MAX_UPSERT_ITEMS};
+use storage_api::{StoragedError, MAX_MOVES};
 
 use super::metadata::FORGET_SCRAPED;
 use super::scan::check_path;
-use super::{invalid, run, Audit, Context, Outcome};
+use super::user_state::has_user_data;
+use super::{invalid, optional, run, Audit, Context, Outcome};
 
-/// A title that came from the old name goes; the upsert that follows stores the new one.
-const MOVE: &str = "UPDATE movies SET path=?1, \
-     title=CASE WHEN scraper_source IS NULL AND title=clean_title THEN NULL ELSE title END \
-     WHERE path=?2 AND media_root=?3 AND NOT EXISTS (SELECT 1 FROM movies WHERE path=?1)";
-
-/// `scan.move_movies`. A target that already has a row is skipped, and both rows stay as
-/// they are: either may have progress and favorites.
+/// `scan.move_movies`. Files may have swapped their names, so every row first gives up its
+/// path and then takes the new one.
 pub fn move_movies(
     tx: &Transaction<'_>,
     args: &MoveMovies,
     ctx: Context<'_>,
 ) -> Result<Outcome, StoragedError> {
     ctx.check_root(&args.media_root)?;
-    if args.moves.len() > MAX_UPSERT_ITEMS {
-        return Err(invalid(format!(
-            "at most {MAX_UPSERT_ITEMS} moves per request"
-        )));
+    if args.moves.len() > MAX_MOVES {
+        return Err(invalid(format!("at most {MAX_MOVES} moves per request")));
     }
-    let library = format!("{}/", args.media_root.trim_end_matches('/'));
-    let (mut moved, mut forgotten) = (0, 0);
     for change in &args.moves {
         check_path(&change.to, &args.media_root)?;
-        if run(tx, MOVE, [&change.to, &change.from, &args.media_root])? == 0 {
-            continue;
-        }
-        moved += 1;
-        forget_local_pictures(tx, change, &library)?;
-        if change.forget_scraped {
-            forgotten += forget_scraped(tx, &change.to)?;
-        }
     }
-    let mut outcome = Outcome::new(json!({ "moved": moved }), moved);
+    let plan = plan(tx, args)?;
+    for id in &plan.replaced {
+        run(tx, "DELETE FROM movies WHERE id=?", [id])?;
+    }
+    for id in &plan.vacated {
+        // No library path looks like this.
+        run(
+            tx,
+            "UPDATE movies SET path='moving:' || id WHERE id=?",
+            [id],
+        )?;
+    }
+    let library = format!("{}/", args.media_root.trim_end_matches('/'));
+    let mut forgotten = 0;
+    for change in &plan.moves {
+        run(
+            tx,
+            "UPDATE movies SET path=? WHERE id=?",
+            rusqlite::params![change.to, change.id],
+        )?;
+        let forget = change.forget_scraped;
+        forgotten += after_rename(tx, &change.from, &change.to, &library, forget)?;
+    }
+    let moved = plan.moves.len() as u64;
+    let mut outcome = Outcome::new(json!({ "moved": moved, "skipped": plan.skipped }), moved);
     outcome.audit = Some(Audit {
         message: "scan.move_movies executed",
         fields: vec![
             ("media_root", json!(args.media_root)),
             ("requested", json!(args.moves.len())),
             ("moved", json!(moved)),
+            ("skipped", json!(plan.skipped.len())),
+            ("replaced", json!(plan.replaced)),
             ("forgotten", json!(forgotten)),
         ],
     });
     Ok(outcome)
 }
 
+struct Plan<'a> {
+    moves: Vec<&'a MovieMove>,
+    /// Rows at a target that hold nothing of the user's.
+    replaced: Vec<i64>,
+    /// Movers whose path another one takes.
+    vacated: Vec<i64>,
+    skipped: Vec<Json>,
+}
+
+/// A move that cannot happen leaves its row where it is, which may stop the one that was to
+/// take its place.
+fn plan<'a>(tx: &Transaction<'_>, args: &'a MoveMovies) -> Result<Plan<'a>, StoragedError> {
+    let mut skipped = Vec::new();
+    let mut skip = |id: i64, reason: &str| skipped.push(json!({ "id": id, "reason": reason }));
+    let mut moves = Vec::new();
+    for change in &args.moves {
+        let row = "SELECT 1 FROM movies WHERE id=? AND path=? AND media_root=?";
+        let row = tx.query_row(
+            row,
+            rusqlite::params![change.id, change.from, args.media_root],
+            |_| Ok(()),
+        );
+        match optional(row)? {
+            Some(()) => moves.push(change),
+            // Sent twice, or the database was replaced meanwhile.
+            None => skip(change.id, "changed"),
+        }
+    }
+    let mut occupants = Vec::with_capacity(moves.len());
+    for change in &moves {
+        let occupant: Option<(i64, Option<String>)> = optional(tx.query_row(
+            "SELECT id, media_root FROM movies WHERE path=?",
+            [&change.to],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        ))?;
+        occupants.push(occupant);
+    }
+    let mut movers: HashSet<i64> = moves.iter().map(|change| change.id).collect();
+    let followers: HashMap<i64, usize> = occupants
+        .iter()
+        .enumerate()
+        .filter_map(|(index, occupant)| Some((occupant.as_ref()?.0, index)))
+        .collect();
+    let mut pending: Vec<usize> = (0..moves.len()).collect();
+    while let Some(index) = pending.pop() {
+        let id = moves[index].id;
+        let Some((occupant, library)) = &occupants[index] else {
+            continue;
+        };
+        if movers.contains(occupant) || !movers.contains(&id) {
+            continue;
+        }
+        if library.as_deref() != Some(&args.media_root) {
+            skip(id, "taken");
+        } else if has_user_data(tx, *occupant)? {
+            skip(id, "in_use");
+        } else {
+            continue;
+        }
+        movers.remove(&id);
+        pending.extend(followers.get(&id));
+    }
+    let kept = moves.into_iter().zip(occupants);
+    let (moves, occupants): (Vec<_>, Vec<_>) = kept
+        .filter(|(change, _)| movers.contains(&change.id))
+        .unzip();
+    let occupants = occupants.into_iter().flatten().map(|(id, _)| id);
+    let (vacated, replaced) = occupants.partition(|id| movers.contains(id));
+    Ok(Plan {
+        moves,
+        replaced,
+        vacated,
+        skipped,
+    })
+}
+
+/// Clears what no longer fits a row that now has the path `to`, and with `forget` also what
+/// was scraped for the old name. Returns how many rows were forgotten.
+pub(super) fn after_rename(
+    tx: &Transaction<'_>,
+    from: &str,
+    to: &str,
+    library: &str,
+    forget: bool,
+) -> Result<u64, StoragedError> {
+    // A title from the old name or its NFO goes; the upsert that follows stores the new one.
+    run(
+        tx,
+        "UPDATE movies SET title=NULL WHERE path=? AND scraper_source IS NULL AND (title=clean_title \
+         OR title=CASE WHEN json_valid(local_metadata) \
+           THEN json_extract(local_metadata, '$.nfo.title') END)",
+        [to],
+    )?;
+    forget_local_pictures(tx, from, to, library)?;
+    if forget {
+        forget_scraped(tx, to)
+    } else {
+        Ok(0)
+    }
+}
+
 /// Removes the paths of pictures that stayed behind, because an upsert that finds none
 /// keeps the stored path. Stills are named after the video, covers belong to its folder.
 fn forget_local_pictures(
     tx: &Transaction<'_>,
-    change: &MovieMove,
+    from: &str,
+    to: &str,
     library: &str,
 ) -> Result<(), StoragedError> {
     let folder = |path: &str| path.rsplit_once('/').map(|(folder, _)| folder.to_owned());
     let mut columns = vec!["episode_still", "episode_still_local"];
-    if folder(&change.from) != folder(&change.to) {
+    if folder(from) != folder(to) {
         columns.extend(["cover_local", "fanart_local"]);
     }
     for column in columns {
         let sql =
             format!("UPDATE movies SET {column}=NULL WHERE path=?1 AND instr({column}, ?2)=1");
-        run(tx, &sql, [change.to.as_str(), library])?;
+        run(tx, &sql, [to, library])?;
     }
     Ok(())
 }
 
+/// What a scan reads from the name of a file.
+const FORGET_NAME: &str = "clean_title=NULL, display_title=NULL, episode_number=NULL, \
+     tmdb_type=NULL, tmdb_season=NULL, tmdb_episode=NULL, episode_title=NULL, \
+     pending_review=0, review_candidates=NULL";
+const IS_SCRAPED: &str = "(tmdb_id IS NOT NULL OR COALESCE(scraper_source, '')<>'' \
+     OR COALESCE(source_id, '')<>'' OR COALESCE(bangumi_id, '')<>'' \
+     OR COALESCE(javdb_id, '')<>'' OR COALESCE(javdb_url, '')<>'')";
+
 /// Removes what `metadata.clear_scraped` removes and what the scan read from the old name,
 /// but keeps pictures the user uploaded or picked from the library: those have no address.
+/// Whatever a movie without a source has was entered by the user.
 fn forget_scraped(tx: &Transaction<'_>, path: &str) -> Result<u64, StoragedError> {
-    let sql = format!(
-        "UPDATE movies SET {FORGET_SCRAPED}, pending_review=0, review_candidates=NULL, \
+    let scraped = format!(
+        "UPDATE movies SET {FORGET_SCRAPED}, \
          cover_local=CASE WHEN COALESCE(cover_remote, '')='' THEN cover_local END, \
          cover_remote=NULL, \
-         fanart_local=CASE WHEN instr(fanart_local, '://')=0 THEN fanart_local END, \
-         clean_title=NULL, display_title=NULL, episode_number=NULL WHERE path=?"
+         fanart_local=CASE WHEN instr(fanart_local, '://')=0 THEN fanart_local END \
+         WHERE path=? AND {IS_SCRAPED}"
     );
-    run(tx, &sql, [path])
+    let forgotten = run(tx, &scraped, [path])?;
+    run(
+        tx,
+        &format!("UPDATE movies SET {FORGET_NAME} WHERE path=?"),
+        [path],
+    )?;
+    Ok(forgotten)
 }
