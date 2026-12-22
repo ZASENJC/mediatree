@@ -19,6 +19,7 @@ use serde_json::Value;
 const ALIKE: f64 = 0.98;
 const THREADS: usize = 4;
 
+// DIFF-118
 /// Python 版明显更差、有意不照做的情形：黑白二值图缩小时不插值，文字和线条断裂；
 /// 16 位灰度图上传后只截断不换算，几乎全白。
 fn python_is_worse(entry: &Value) -> bool {

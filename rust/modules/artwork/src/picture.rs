@@ -162,7 +162,7 @@ fn reader(raw: &[u8]) -> Result<ImageReader<Cursor<&[u8]>>, PictureError> {
 
 #[cfg(test)]
 mod tests {
-    use image::{ImageFormat, Rgb, RgbImage};
+    use image::{ImageBuffer, ImageFormat, Luma, LumaA, Rgb, RgbImage};
 
     use super::*;
 
@@ -208,6 +208,7 @@ mod tests {
         }
     }
 
+    // DIFF-118
     #[test]
     fn a_picture_with_too_many_pixels_is_refused_from_its_header() {
         let mut raw = Cursor::new(Vec::new());
@@ -224,6 +225,7 @@ mod tests {
         assert_eq!(to_jpeg(&raw, Recipe::COVER), Err(refused));
     }
 
+    // DIFF-118
     #[test]
     fn a_refusal_says_what_would_be_accepted() {
         let mut raw = Cursor::new(Vec::new());
@@ -255,6 +257,33 @@ mod tests {
         assert!(red > 240 && green < 15 && blue < 15, "{red} {green} {blue}");
     }
 
+    // DIFF-118
+    #[test]
+    fn unusual_greys_keep_their_brightness() {
+        let middle = |raw: &[u8], recipe| {
+            let saved = to_jpeg(raw, recipe).unwrap();
+            let saved = image::load_from_memory(&saved).unwrap().into_luma8();
+            saved[(saved.width() / 2, saved.height() / 2)].0[0]
+        };
+        // 黑白相间的竖线，缩到一半应是灰色，而不是只剩一种颜色。
+        let mut lines = b"P4\n1000 80\n".to_vec();
+        lines.resize(lines.len() + 125 * 80, 0xAA);
+        assert!((118..138).contains(&middle(&lines, Recipe::COVER)));
+
+        let mut deep = Cursor::new(Vec::new());
+        ImageBuffer::from_pixel(16, 16, Luma([0x8000_u16]))
+            .write_to(&mut deep, ImageFormat::Png)
+            .unwrap();
+        assert!((126..131).contains(&middle(deep.get_ref(), Recipe::UPLOAD)));
+
+        let mut clear = Cursor::new(Vec::new());
+        ImageBuffer::from_pixel(16, 16, LumaA([90_u8, 0]))
+            .write_to(&mut clear, ImageFormat::Png)
+            .unwrap();
+        assert!((88..93).contains(&middle(clear.get_ref(), Recipe::COVER)));
+    }
+
+    // DIFF-118
     #[test]
     fn a_very_flat_picture_keeps_at_least_one_row() {
         let mut raw = Cursor::new(Vec::new());

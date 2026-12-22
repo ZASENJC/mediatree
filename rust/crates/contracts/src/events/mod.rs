@@ -482,6 +482,20 @@ pub struct LibrarySettingsChangedData {
     pub scraper: String,
 }
 
+/// The `data` payload for `metadata.applied`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MetadataAppliedData {
+    /// Library root.
+    pub media_root: String,
+    /// The movies this write actually changed; never empty.
+    pub movie_ids: Vec<i64>,
+    /// Poster address that was written; empty when there is no poster to download.
+    pub cover_remote: String,
+    /// Whether the same transaction cleared the movies' `cover_local`.
+    pub replace: bool,
+}
+
 /// The `data` payload for `playback.progress_saved`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -523,7 +537,7 @@ pub fn documented_payloads() -> BTreeMap<&'static str, &'static str> {
     map.insert("setup.completed", "");
     map.insert("fs.changed", "FsChangedData");
     map.insert("scan.completed", "ScanCompletedData");
-    map.insert("metadata.applied", "");
+    map.insert("metadata.applied", "MetadataAppliedData");
     map.insert("playback.progress_saved", "PlaybackProgressSavedData");
     map.insert("config.changed", "");
     map.insert("plugins.changed", "");
