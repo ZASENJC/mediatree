@@ -92,6 +92,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/internal/modules", get(internal::modules))
         .route("/internal/routes", get(internal::routes))
         .route("/internal/plugins", get(plugins::list))
+        .route("/internal/plugins/{name}/install", post(plugins::install))
         .route("/internal/plugins/{name}/enable", post(plugins::enable))
         .route("/internal/plugins/{name}/disable", post(plugins::disable))
         .route("/internal/plugins/{name}/refresh", post(plugins::refresh))

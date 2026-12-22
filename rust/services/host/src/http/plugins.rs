@@ -67,6 +67,25 @@ pub(super) async fn disable(
     Ok(Json(state.plugins.disable(&name).await?))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Upload {
+    staged: String,
+}
+
+pub(super) async fn install(
+    State(state): State<Arc<AppState>>,
+    Path(name): Path<String>,
+    caller: Caller,
+    body: Bytes,
+) -> Result<Json<PluginStatus>, ApiError> {
+    caller.only(&["metadata"])?;
+    let Upload { staged } = parse(&body)?;
+    // To the end, even if the caller hangs up in between.
+    let installation = tokio::spawn(async move { state.plugins.install(&name, &staged).await });
+    Ok(Json(installation.await.map_err(ApiError::internal)??))
+}
+
 /// `null` when the plugin is no longer installed.
 pub(super) async fn refresh(
     State(state): State<Arc<AppState>>,
