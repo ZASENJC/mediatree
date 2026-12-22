@@ -93,6 +93,9 @@ fn a_folder_delete_takes_extras_and_tags_but_keeps_history() {
     assert_eq!(count(&service, "SELECT * FROM user_data"), history);
     assert_eq!(rows(&service, OTHER_LIBRARY), before);
 
+    let nameless = lease.request(folder("", json!({})));
+    let refused = service.dispatch("catalog.folder.delete", &nameless);
+    assert_eq!(refused.unwrap_err().code, ErrorCode::InvalidArguments);
     let mut other = folder("Show", json!({}));
     other["media_root"] = json!("/media/library2");
     let refused = service.dispatch("catalog.folder.delete", &lease.request(other));
@@ -137,6 +140,80 @@ fn a_wildcard_in_a_folder_name_is_literal() {
     lease.run(&service, "catalog.folder.delete", args(json!({})));
     let left = ids("SELECT id FROM movies WHERE id>9000 ORDER BY id");
     assert_eq!(left, [json!([9003]), json!([9004])]);
+}
+
+// DIFF-101
+/// `LIKE` ignores the case of ASCII letters, so deleting `Anime` took `anime/S1` with it.
+#[test]
+fn a_folder_that_differs_only_in_case_is_another_folder() {
+    let scratch = Scratch::new("case");
+    let service = support::service(&scratch);
+    seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root, folder_levels) VALUES
+           (1, '/m/Anime/S1/1.mkv', '1', '/m', 'Anime/S1'),
+           (2, '/m/anime/S1/1.mkv', '1', '/m', 'anime/S1'), (3, '/m/anime/2.mkv', '2', '/m', 'anime');
+         INSERT INTO tags (movie_id, tag) VALUES (2, 'watched');",
+    );
+    let other = "SELECT m.*, t.tag FROM movies m LEFT JOIN tags t ON t.movie_id=m.id
+                 WHERE m.id > 1 ORDER BY m.id";
+    let before = rows(&service, other);
+    let lease = acquire(&service, "/m", "scan@1");
+    let fields = json!({ "title": "new" });
+    let episode = |id: i64| {
+        let core = json!({ "tmdb_id": 7, "tmdb_season": 1, "tmdb_episode": id });
+        json!({ "movie_id": id, "core": core })
+    };
+    for (name, leased, more, changed) in [
+        (
+            "catalog.folder.edit",
+            false,
+            json!({ "fields": fields }),
+            "updated",
+        ),
+        ("catalog.folder.set_watched", false, json!({}), "updated"),
+        (
+            "catalog.folder.set_watched",
+            false,
+            json!({ "add": false }),
+            "updated",
+        ),
+        (
+            "artwork.set_folder_cover",
+            false,
+            json!({ "cover_remote": "u", "cover_local": "k" }),
+            "updated",
+        ),
+        (
+            "artwork.set_folder_backdrop",
+            false,
+            json!({ "fanart_local": "f" }),
+            "updated",
+        ),
+        (
+            "metadata.apply_scraped",
+            true,
+            json!({ "fields": fields, "replace": true }),
+            "updated",
+        ),
+        (
+            "metadata.match_episodes",
+            true,
+            json!({ "episodes": [episode(1), episode(2)] }),
+            "updated",
+        ),
+        ("catalog.folder.delete", true, json!({}), "deleted"),
+    ] {
+        let mut args = folder("Anime", more);
+        args["media_root"] = json!("/m");
+        let done = match leased {
+            true => lease.run(&service, name, args),
+            false => run(&service, name, args),
+        };
+        assert_eq!(done[changed], 1, "{name}: {done}");
+        assert_eq!(rows(&service, other), before, "{name}");
+    }
+    assert_eq!(count(&service, "SELECT id FROM movies"), 2);
 }
 
 #[test]

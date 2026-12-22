@@ -120,6 +120,14 @@ fn a_lease_command_needs_scope_and_fence_and_others_refuse_them() {
     let tag = lease.request(json!({ "movie_id": 1, "tag": "x" }));
     let error = service.dispatch("catalog.tags.add", &tag).unwrap_err();
     assert_eq!(error.code, ErrorCode::UnexpectedFence);
+    for (name, args) in [
+        ("admin.snapshot", json!({ "dest": "backups/a.db" })),
+        ("admin.restore", json!({ "src": "backups/a.db" })),
+        ("admin.migrate", json!({})),
+    ] {
+        let error = service.dispatch(name, &lease.request(args)).unwrap_err();
+        assert_eq!(error.code, ErrorCode::UnexpectedFence, "{name}");
+    }
     fails(
         &service,
         "does.not.exist",
@@ -255,6 +263,29 @@ fn a_failed_batch_reports_the_entries_that_were_committed() {
     let error = service.batch(&BatchRequest::new(entries)).unwrap_err();
     assert_eq!(error.committed, Some(8));
     assert_eq!(count(&service), 8);
+}
+
+#[test]
+fn a_transaction_takes_two_hundred_entries_unless_configured() {
+    let scratch = Scratch::new("default-chunk");
+    let service = service(&scratch);
+    let mut entries: Vec<_> = (0..401)
+        .map(|index| BatchEntry {
+            name: "catalog.categories.create".to_owned(),
+            scope: None,
+            fence: None,
+            args: json!({ "name": format!("c{index}") }),
+        })
+        .collect();
+    entries[400].args = json!({ "name": "" });
+    let error = service
+        .batch(&BatchRequest::new(entries.clone()))
+        .unwrap_err();
+    assert_eq!(error.committed, Some(400));
+    entries[399].args = json!({ "name": "" });
+    let error = service.batch(&BatchRequest::new(entries)).unwrap_err();
+    assert_eq!(error.committed, Some(200));
+    assert_eq!(rows(&service, "SELECT id FROM categories").len(), 600);
 }
 
 #[test]

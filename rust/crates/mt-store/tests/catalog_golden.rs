@@ -325,40 +325,17 @@ fn pure(kind: &str) -> Value {
                 Value::from(sql::MOVIE_RESPONSE_COLUMNS_M),
             ),
         ]),
-        "like_escape" => Value::object([
-            (
-                "escape_like",
-                Value::object([
-                    ("plain", Value::String(sql::escape_like("abc"))),
-                    ("percent", Value::String(sql::escape_like("100%"))),
-                    ("underscore", Value::String(sql::escape_like("a_b"))),
-                    ("backslash", Value::String(sql::escape_like("a\\b"))),
-                    ("mixed", Value::String(sql::escape_like("50%_a\\b"))),
-                    ("empty", Value::String(sql::escape_like(""))),
-                ]),
-            ),
-            (
-                "folder_descendant_like",
-                Value::object([
-                    (
-                        "plain",
-                        Value::String(sql::folder_descendant_like("Show/S01")),
-                    ),
-                    (
-                        "percent",
-                        Value::String(sql::folder_descendant_like("100%")),
-                    ),
-                    (
-                        "underscore",
-                        Value::String(sql::folder_descendant_like("Likeness_Extra")),
-                    ),
-                    (
-                        "backslash",
-                        Value::String(sql::folder_descendant_like("a\\b")),
-                    ),
-                ]),
-            ),
-        ]),
+        "like_escape" => Value::object([(
+            "escape_like",
+            Value::object([
+                ("plain", Value::String(sql::escape_like("abc"))),
+                ("percent", Value::String(sql::escape_like("100%"))),
+                ("underscore", Value::String(sql::escape_like("a_b"))),
+                ("backslash", Value::String(sql::escape_like("a\\b"))),
+                ("mixed", Value::String(sql::escape_like("50%_a\\b"))),
+                ("empty", Value::String(sql::escape_like(""))),
+            ]),
+        )]),
         "file_title_from_path" => Value::object([
             (
                 "simple",
@@ -524,6 +501,16 @@ fn every_golden_dataset_matches() {
         } else {
             call(conn, &case.kind, &case.args)
         };
+        if case.kind == "like_escape" {
+            // DIFF-101: descendants are a range here, so Python's patterns for them have
+            // no counterpart.
+            assert_eq!(
+                lookup(expected, "escape_like").map(canonical_text),
+                lookup(&actual, "escape_like").map(canonical_text)
+            );
+            compared.push(case.name.clone());
+            continue;
+        }
         // DIFF-012 (approved) makes `random_cover` a normalise-before-compare
         // field; `folder_tree_matches_except_random_cover` and
         // `random_cover_only_appears_on_parents_without_covers` cover it.

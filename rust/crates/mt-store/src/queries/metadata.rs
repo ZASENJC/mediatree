@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use crate::queries::{query_map, query_scalar, Param, QueryError};
 use crate::row::Row;
-use crate::sql::{folder_descendant_like, MAIN_CONTENT_WHERE};
+use crate::sql::{below, IN_FOLDER, MAIN_CONTENT_WHERE};
 
 /// Which rows a folder stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,18 +24,18 @@ impl FolderReach {
     fn condition(self) -> &'static str {
         match self {
             Self::Exact => "folder_levels=?",
-            Self::Below => "folder_levels LIKE ? ESCAPE '\\'",
-            Self::Subtree => "(folder_levels=? OR folder_levels LIKE ? ESCAPE '\\')",
+            Self::Below => "folder_levels>=? AND folder_levels<?",
+            Self::Subtree => IN_FOLDER,
         }
     }
 
     fn params(self, folder: &str) -> Vec<Param> {
         let exact = Param::text(folder);
-        let below = Param::text(folder_descendant_like(folder));
+        let [lower, upper] = below(folder).map(Param::text);
         match self {
             Self::Exact => vec![exact],
-            Self::Below => vec![below],
-            Self::Subtree => vec![exact, below],
+            Self::Below => vec![lower, upper],
+            Self::Subtree => vec![exact, lower, upper],
         }
     }
 }

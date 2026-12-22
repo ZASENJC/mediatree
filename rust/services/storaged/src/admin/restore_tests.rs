@@ -238,7 +238,9 @@ fn no_write_is_confirmed_while_a_restore_runs() {
             .dispatch("admin.snapshot", &CmdRequest::unfenced(snapshot));
         let second = library.service.restore_report(&request(true)).map(|_| ());
         for refused in [save().map(|_| ()), snapshot.map(|_| ()), second] {
-            assert_eq!(refused.unwrap_err().code, ErrorCode::MaintenanceInProgress);
+            let refused = refused.unwrap_err();
+            assert_eq!(refused.code, ErrorCode::MaintenanceInProgress);
+            assert_eq!(refused.status(), 409);
         }
         checked.set(checked.get() + 1);
         Ok(())
