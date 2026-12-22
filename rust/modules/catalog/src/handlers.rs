@@ -40,11 +40,10 @@ use mt_store::queries::{
     has_any_library_setting, search_movies, MovieQuery, QueryError, ScraperAvailability,
 };
 
-use crate::body::parse_dict_body;
-use crate::failure::Failure;
-use crate::http::QueryParams;
-use crate::query::{path_int, Params};
 use crate::state::Catalog;
+use sdk::web::Failure;
+use sdk::web::JsonObject;
+use sdk::web::{path_int, Params};
 
 /// Turns any query failure into the frozen 500, logging the diagnostic.
 ///
@@ -108,7 +107,7 @@ pub fn library_settings_list(state: &Catalog) -> Result<Value, Failure> {
 /// A storage failure, or a missing database handle.
 pub fn folders(state: &Catalog, raw_query: Option<&str>) -> Result<Value, Failure> {
     // `media_root: str = Query("")`
-    let media_root = QueryParams::parse(raw_query.unwrap_or("")).string("media_root", "");
+    let media_root = Params::new(raw_query).string("media_root", "");
     let db = state.require_db()?;
     let (nodes, shape) =
         db.with(|store| crate::tree::folder_tree(store, &media_root, &state.library_roots))?;
@@ -372,7 +371,7 @@ pub fn library_passwords(state: &Catalog) -> Result<Value, Failure> {
 /// A 422 for a body that is not a JSON object, `400 {"detail":"Bad Request"}` when
 /// `media_root` is missing, a storage failure, or a missing database handle.
 pub fn library_verify(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let media_root = body.exact_string("media_root").unwrap_or("");
     if media_root.is_empty() {
         // `if not mr: raise HTTPException(status_code=400)` — no detail, so
@@ -512,7 +511,7 @@ pub fn empty_page() -> Value {
 #[must_use]
 pub fn respond(result: Result<Value, Failure>) -> axum::response::Response {
     match result {
-        Ok(value) => crate::http::json_response(&value),
+        Ok(value) => sdk::web::value(&value),
         Err(failure) => axum::response::IntoResponse::into_response(failure),
     }
 }
@@ -546,10 +545,7 @@ mod tests {
     #[test]
     fn empty_page_shape() {
         let page = empty_page();
-        assert_eq!(
-            crate::http::compact_json(&page),
-            "{\"movies\":[],\"total\":0}"
-        );
+        assert_eq!(sdk::web::value_string(&page), "{\"movies\":[],\"total\":0}");
     }
 
     #[test]
@@ -567,10 +563,7 @@ mod tests {
             failure.status(),
             axum::http::StatusCode::INTERNAL_SERVER_ERROR
         );
-        assert_eq!(
-            crate::http::compact_error(&failure.envelope()),
-            "{\"detail\":\"Internal Server Error\"}"
-        );
+        assert_eq!(failure.body(), "{\"detail\":\"Internal Server Error\"}");
     }
 
     #[test]
@@ -579,10 +572,7 @@ mod tests {
         // 500 rather than the empty page.
         let state = Catalog::empty();
         let page = search(&state, Some("q=")).expect("empty q is a 200");
-        assert_eq!(
-            crate::http::compact_json(&page),
-            "{\"movies\":[],\"total\":0}"
-        );
+        assert_eq!(sdk::web::value_string(&page), "{\"movies\":[],\"total\":0}");
     }
 
     #[test]
@@ -630,10 +620,7 @@ mod tests {
         match library_verify(&state, b"{}") {
             Err(failure) => {
                 assert_eq!(failure.status(), axum::http::StatusCode::BAD_REQUEST);
-                assert_eq!(
-                    crate::http::compact_error(&failure.envelope()),
-                    "{\"detail\":\"Bad Request\"}"
-                );
+                assert_eq!(failure.body(), "{\"detail\":\"Bad Request\"}");
             }
             other => panic!("expected 400 Bad Request, got {other:?}"),
         }

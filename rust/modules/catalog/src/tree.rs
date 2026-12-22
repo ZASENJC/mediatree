@@ -52,7 +52,7 @@ use mt_store::pyjson::Value;
 use mt_store::queries::{get_folder_tree_from_db, FolderNode, FolderTreeOptions, RandomCoverMode};
 use mt_store::readonly::ReadOnlyStore;
 
-use crate::failure::Failure;
+use sdk::web::Failure;
 
 /// How the folder tree handles multiple libraries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

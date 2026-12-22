@@ -53,7 +53,7 @@ use std::path::{Path, PathBuf};
 use mt_store::pyjson::Value;
 use storage_api::{CmdRequest, CmdResponse, CommandName, Fence, Scope, StoragedError};
 
-use crate::failure::Failure;
+use sdk::web::Failure;
 
 /// One catalog command: the name §4.2 assigns it and whether it takes a fence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -934,7 +934,7 @@ mod tests {
         assert_eq!(error.code(), "storage_unavailable");
         let failure = write_failure(&error);
         assert_eq!(
-            crate::http::compact_error(&failure.envelope()),
+            failure.body(),
             "{\"detail\":\"存储服务暂不可用\",\"code\":\"storage_unavailable\"}"
         );
     }
@@ -1029,10 +1029,7 @@ mod tests {
         assert_eq!(error.code(), "invalid_arguments");
         let failure = write_failure(&error);
         assert_eq!(failure.status().as_u16(), 500);
-        assert_eq!(
-            crate::http::compact_error(&failure.envelope()),
-            "{\"detail\":\"Internal Server Error\"}"
-        );
+        assert_eq!(failure.body(), "{\"detail\":\"Internal Server Error\"}");
     }
 
     #[test]

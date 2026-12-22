@@ -116,25 +116,6 @@ fn fmt_value(value: f64) -> String {
     }
 }
 
-/// One counter/gauge family keyed by `method`.
-#[derive(Debug, Default)]
-struct PerMethod {
-    by_method: Mutex<BTreeMap<String, Arc<AtomicU64>>>,
-}
-
-impl PerMethod {
-    fn slot(&self, method: &str) -> Arc<AtomicU64> {
-        let mut map = self.lock();
-        Arc::clone(map.entry(method.to_string()).or_default())
-    }
-
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Arc<AtomicU64>>> {
-        self.by_method
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-}
-
 /// One histogram bucket set per method, created on first observation.
 #[derive(Debug, Default)]
 struct HistogramState {
@@ -184,7 +165,7 @@ struct MetricsInner {
     /// `status|method` → count. Keyed as one string so one mutex covers all.
     requests_total: Mutex<BTreeMap<(String, String), Arc<AtomicU64>>>,
     duration: Mutex<BTreeMap<String, Arc<HistogramState>>>,
-    inflight: PerMethod,
+    inflight: AtomicU64,
     generation: AtomicU64,
     ready: AtomicU64,
 }
@@ -222,11 +203,8 @@ impl Metrics {
     }
 
     /// Sets the in-flight gauge.
-    pub fn set_inflight(&self, count: u64, method: &str) {
-        self.inner
-            .inflight
-            .slot(method)
-            .store(count, Ordering::Relaxed);
+    pub fn set_inflight(&self, count: u64) {
+        self.inner.inflight.store(count, Ordering::Relaxed);
     }
 
     /// Sets the readiness gauge.
@@ -335,16 +313,11 @@ impl Metrics {
 
         out.push_str("# HELP mt_module_inflight_requests Requests currently being served.\n");
         out.push_str("# TYPE mt_module_inflight_requests gauge\n");
-        {
-            let map = self.inner.inflight.lock();
-            for (method, slot) in map.iter() {
-                let _ = writeln!(
-                    out,
-                    "mt_module_inflight_requests{{method=\"{method}\"}} {}",
-                    slot.load(Ordering::Relaxed)
-                );
-            }
-        }
+        let _ = writeln!(
+            out,
+            "mt_module_inflight_requests {}",
+            self.inner.inflight.load(Ordering::Relaxed)
+        );
 
         out.push_str(
             "# HELP mt_module_ready 1 when /internal/ready answers 200 (03 section 3.3).\n",
@@ -422,7 +395,7 @@ mod tests {
         let metrics = Metrics::new();
         metrics.set_generation(7);
         metrics.set_ready(true);
-        metrics.set_inflight(2, "GET");
+        metrics.set_inflight(2);
         metrics.observe_request("GET", 200, 0.004);
 
         let first = metrics.render();
@@ -439,7 +412,7 @@ mod tests {
             .contains("mt_module_request_duration_seconds_bucket{method=\"GET\",le=\"+Inf\"} 1"));
         assert!(first.contains("mt_module_request_duration_seconds_count{method=\"GET\"} 1"));
         assert!(first.contains("mt_module_request_duration_seconds_sum{method=\"GET\"} 0.004"));
-        assert!(first.contains("mt_module_inflight_requests{method=\"GET\"} 2"));
+        assert!(first.contains("mt_module_inflight_requests 2"));
         assert!(first.contains("mt_module_ready 1"));
         assert!(first.contains("mt_module_generation 7"));
         assert_eq!(metrics.generation(), 7);

@@ -19,12 +19,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use catalog::db::CatalogDb;
-use catalog::failure::Failure;
 use catalog::handlers;
 use catalog::state::Catalog;
 use catalog::tree::TreeShape;
 use mt_store::pyjson::Value;
 use mt_store::pyjson_parse::parse_json;
+use sdk::web::Failure;
 
 /// A fresh temp copy of every fixture database, per test.
 fn fixtures() -> common::Fixtures {
@@ -442,7 +442,7 @@ fn unknown_root_is_an_empty_tree() {
     let fixtures = fixtures();
     let state = state(&fixtures, "catalog_queries.db", &["/media/library"]);
     let tree = handlers::folders(&state, Some("media_root=/media/none")).expect("200 with []");
-    assert_eq!(catalog::http::compact_json(&tree), "{\"tree\":[]}");
+    assert_eq!(sdk::web::value_string(&tree), "{\"tree\":[]}");
 }
 
 /// `/api/folder/specials` **does** gate on the library, and says so.

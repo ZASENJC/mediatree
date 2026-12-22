@@ -1,51 +1,11 @@
-//! Route declaration and verification (03-contracts.md §1).
-//!
-//! 03 §1: "host 启动模块时，校验模块清单里的 `routes` 与 `routes.yaml` 中该 owner
-//! 的路由**完全一致**，不一致就拒绝激活。这一条保证模块无法私自新增路由，也无法
-//! 私自把路由改成公开。"
-//!
-//! The host enforces that against the *contract*. This crate enforces the same rule
-//! from the module's side: [`verify_routes`] compares what the module registered
-//! with what its [`crate::ModuleManifest`] declares, and refuses the mount on **any**
-//! difference:
-//!
-//! | registered | declared | result |
-//! |---|---|---|
-//! | same ids, same methods, same paths | — | mounted, in manifest order |
-//! | an id the manifest does not have | — | [`crate::MountError::RouteSetMismatch`] |
-//! | an id with a different method or path | — | [`crate::MountError::RouteSetMismatch`] |
-//! | an id the manifest declares, but no handler | — | [`crate::MountError::RouteSetMismatch`] |
-//! | the same id twice | — | [`crate::MountError::DuplicateRouteId`] |
-//!
-//! "Refuse" means [`crate::Sdk::new`] returns an error and the process does not
-//! start — not a warning, not a partial mount. 03 §1's guarantee is only worth
-//! anything if the mismatched module is not reachable at all.
-//!
-//! # Why the auth level is never part of the comparison
-//!
-//! A module registers a *handler*; the level comes from the manifest and from
-//! nowhere else ([`crate::RouteTable`]). There is no second place to declare
-//! `public`, which is precisely the property 03 §1 wants ("模块无法私自把路由改成
-//! 公开"). A module that wanted the level raised or lowered would have to edit
-//! `module.json`, which `cargo xtask check-routes` already cross-checks against
-//! `contracts/routes.yaml`.
-//!
-//! # Which path form is compared
-//!
-//! The axum form (`/api/detail/{movie_id}`), because that is what both
-//! `contracts/routes.yaml` and `module.json` store and what
-//! `axum::extract::MatchedPath` reports at request time.
-//!
-//! # Re-registering one path twice
-//!
-//! `contracts/routes.yaml` has two GET+HEAD pairs (ADR-013 item 1): one *path*, two
-//! rows, two ids. Each id is registered separately and the router merges the two
-//! method routers onto that path, which is exactly what axum's
-//! `Router::route` does for a repeated path.
+//! 模块的路由声明，以及与清单的核对：id、方法、路径必须完全一致，否则拒绝启动。
+//! 鉴权级别只从清单读取，注册时没有地方可以改。
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use axum::routing::MethodRouter;
+use axum::handler::Handler;
+use axum::http::Method;
+use axum::routing::{on, MethodFilter, MethodRouter};
 
 use crate::error::MountError;
 use crate::ModuleManifest;
@@ -114,6 +74,7 @@ struct Registration {
 #[derive(Clone)]
 pub struct ModuleRoutes {
     registrations: Vec<(String, Registration)>,
+    internal: Vec<(String, MethodRouter)>,
 }
 
 impl std::fmt::Debug for ModuleRoutes {
@@ -147,6 +108,7 @@ impl ModuleRoutes {
     pub fn new() -> Self {
         Self {
             registrations: Vec::new(),
+            internal: Vec::new(),
         }
     }
 
@@ -173,6 +135,20 @@ impl ModuleRoutes {
         self
     }
 
+    /// 登记给其他模块调用的内部接口，路径形如 `/internal/<模块>/…`。
+    ///
+    /// 不进清单，网关不会转发；调用方要先通过 host 解析能力拿到令牌。
+    /// `/internal/health` 等五个端点由 SDK 提供，不能占用。
+    #[must_use]
+    pub fn internal(mut self, path: impl Into<String>, handler: MethodRouter) -> Self {
+        self.internal.push((path.into(), handler));
+        self
+    }
+
+    pub(crate) fn internal_routes(&self) -> &[(String, MethodRouter)] {
+        &self.internal
+    }
+
     /// Number of registered routes.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -188,6 +164,91 @@ impl ModuleRoutes {
     /// The registered route ids, in registration order.
     pub fn ids(&self) -> impl Iterator<Item = &str> {
         self.registrations.iter().map(|(id, _)| id.as_str())
+    }
+}
+
+/// 按路由 id 登记处理函数，方法和路径从清单里取。
+///
+/// ```
+/// # use sdk::{ModuleManifest, ModuleRoutes, Routes};
+/// # async fn list() -> &'static str { "[]" }
+/// # fn routes(manifest: &ModuleManifest) -> ModuleRoutes {
+/// Routes::new(manifest, ())
+///     .add("catalog.categories", list)
+///     .finish()
+/// # }
+/// ```
+pub struct Routes<'a, S> {
+    manifest: &'a ModuleManifest,
+    state: S,
+    routes: ModuleRoutes,
+}
+
+impl<S> std::fmt::Debug for Routes<'_, S> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.routes.fmt(formatter)
+    }
+}
+
+impl<'a, S: Clone + Send + Sync + 'static> Routes<'a, S> {
+    /// `state` 会交给每个处理函数的 `State` 参数，通常是模块自己的 `Arc`。
+    #[must_use]
+    pub fn new(manifest: &'a ModuleManifest, state: S) -> Self {
+        Self {
+            manifest,
+            state,
+            routes: ModuleRoutes::new(),
+        }
+    }
+
+    /// 登记清单里 id 为 `id` 的路由。清单没有这个 id 时，挂载会报错并指出它。
+    #[must_use]
+    pub fn add<H, T>(self, id: &str, handler: H) -> Self
+    where
+        H: Handler<T, S>,
+        T: 'static,
+    {
+        self.add_with(id, handler, |route| route)
+    }
+
+    /// 同 [`Routes::add`]，另外给这条路由加层，例如放宽请求体上限的 `DefaultBodyLimit`。
+    #[must_use]
+    pub fn add_with<H, T>(
+        mut self,
+        id: &str,
+        handler: H,
+        layers: impl FnOnce(MethodRouter) -> MethodRouter,
+    ) -> Self
+    where
+        H: Handler<T, S>,
+        T: 'static,
+    {
+        let declared = self.manifest.routes.iter().find(|route| route.id == id);
+        let (method, path) = declared.map_or(("", ""), |route| {
+            (route.method.as_str(), route.path.as_str())
+        });
+        let filter = Method::from_bytes(method.to_uppercase().as_bytes())
+            .ok()
+            .and_then(|method| MethodFilter::try_from(method).ok())
+            .unwrap_or(MethodFilter::GET);
+        let route = layers(on(filter, handler).with_state(self.state.clone()));
+        self.routes = self.routes.route(id, method, path, route);
+        self
+    }
+
+    /// 登记给其他模块调用的内部接口，见 [`ModuleRoutes::internal`]。
+    #[must_use]
+    pub fn internal(mut self, path: &str, route: MethodRouter<S>) -> Self {
+        self.routes = self
+            .routes
+            .internal(path, route.with_state(self.state.clone()));
+        self
+    }
+
+    /// 交给 [`crate::Module::routes`]。
+    #[must_use]
+    pub fn finish(self) -> ModuleRoutes {
+        self.routes
     }
 }
 
@@ -329,7 +390,7 @@ mod tests {
 
     #[test]
     fn matching_sets_are_accepted_and_returned_in_manifest_order() {
-        let manifest = crate::demo::example_manifest();
+        let manifest = crate::example_manifest();
         // Register in reverse: the mounted order must still be manifest order.
         let mut routes = ModuleRoutes::new();
         for route in manifest.routes.iter().rev() {
@@ -351,7 +412,7 @@ mod tests {
 
     #[test]
     fn an_extra_registered_route_is_refused() {
-        let manifest = crate::demo::example_manifest();
+        let manifest = crate::example_manifest();
         let routes =
             registers(&manifest).route("demo.secret", "GET", "/api/internal-only", handler());
         let error = verify_routes("demo", &manifest, &routes).expect_err("extra route");
@@ -363,7 +424,7 @@ mod tests {
 
     #[test]
     fn a_missing_handler_is_refused() {
-        let manifest = crate::demo::example_manifest();
+        let manifest = crate::example_manifest();
         let truncated = ModuleManifest {
             routes: manifest.routes[1..].to_vec(),
             ..manifest.clone()
@@ -392,7 +453,7 @@ mod tests {
 
     #[test]
     fn a_different_path_for_the_same_id_is_refused() {
-        let manifest = crate::demo::example_manifest();
+        let manifest = crate::example_manifest();
         let first = &manifest.routes[0];
         let mut routes = ModuleRoutes::new();
         for route in manifest.routes.iter().skip(1) {
@@ -418,7 +479,7 @@ mod tests {
 
     #[test]
     fn a_different_method_for_the_same_id_is_refused() {
-        let manifest = crate::demo::example_manifest();
+        let manifest = crate::example_manifest();
         let first = &manifest.routes[0];
         let mut routes = ModuleRoutes::new();
         for route in manifest.routes.iter().skip(1) {
@@ -437,7 +498,7 @@ mod tests {
 
     #[test]
     fn a_duplicate_id_is_refused_before_anything_else() {
-        let manifest = crate::demo::example_manifest();
+        let manifest = crate::example_manifest();
         let first = &manifest.routes[0];
         let mut routes = ModuleRoutes::new();
         for route in manifest.routes.iter().skip(1) {
@@ -467,7 +528,7 @@ mod tests {
 
     #[test]
     fn an_unimplemented_route_owner_is_refused_entirely() {
-        let manifest = crate::demo::example_manifest();
+        let manifest = crate::example_manifest();
         let error = verify_routes("demo", &manifest, &ModuleRoutes::new())
             .expect_err("an empty registration cannot satisfy a manifest with routes");
         assert_eq!(error.code(), "route_set_mismatch");
@@ -493,7 +554,7 @@ mod tests {
     #[test]
     fn two_rows_on_one_path_each_verify_independently() {
         // The GET+HEAD pairs of ADR-013 item 1 are two ids on one path.
-        let mut manifest = crate::demo::example_manifest();
+        let mut manifest = crate::example_manifest();
         let get_row = manifest.routes[0].clone();
         let mut head_row = get_row.clone();
         head_row.id = format!("{}.head", get_row.id);

@@ -7,41 +7,34 @@ license.workspace = true
 publish.workspace = true
 description = "MediaTree module SDK: Module trait, in-process and UDS runners, internal token, /internal/* endpoints"
 
-# C3 owns this crate (`rust/Cargo.toml` comment block, 07-workstreams.md section 1).
-#
-# The dependency set is exactly ADR-004's HTTP stack: tokio + axum + tower (+
-# hyper for the module-side internal client). Nothing here reaches SQLite (red
-# line 3), spawns a process (red line 5) or makes an outbound network request:
-# a module talks to host over a UDS socket and nothing else. `check-deps`,
-# `check-sql` and `check-globals` all run against this file and `src/`.
-#
-# Feature choices worth recording:
-#   * `axum` keeps its default features (json / http1 / query / tracing). The
-#     `json` feature is what makes `axum::Json` available for /internal/* replies.
-#   * `hyper` is `http1` + `client` only: the SDK's *client* is the module-side
-#     internal API caller (03 section 3.4). The server side is axum.
-#   * `tower` is `util` + `make` + `timeout`: `ServiceExt::oneshot` is how an
-#     in-process mount is invoked (no socket involved) and `MakeService` is what
-#     an embedding host needs to build one service per connection.
-#   * `tracing-subscriber` pulls `json` for MT_LOG_FORMAT=json (03 section 3.1)
-#     and `env-filter` so `RUST_LOG` keeps working next to it.
+[features]
+# 测试专用：内存版 host / storaged 与独立进程工具。只在 [dev-dependencies] 里打开。
+testkit = ["dep:rustix", "dep:tempfile"]
+
 [dependencies]
-contracts.workspace = true
-# `preserve_order` must match the contract crate: /internal/state and the config
-# snapshot round-trip JSON a module received, and reordering keys there would
-# silently break the byte-level promises of 03 section 1.2.
-serde.workspace = true
-serde_json.workspace = true
 axum.workspace = true
+contracts.workspace = true
+futures-util = { workspace = true, features = ["std"] }
+getrandom.workspace = true
+http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
-http-body-util.workspace = true
+mt-ipc.workspace = true
+# JSON TEXT 列与 HTTP 响应共用同一套 Python 数值写法（`mt_store::pyjson`）。
+mt-store.workspace = true
+rustix = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+storage-api.workspace = true
+tempfile = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 tower = { workspace = true, features = ["make", "timeout"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt", "json"] }
 
 [dev-dependencies]
+sdk = { path = ".", features = ["testkit"] }
+tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
 
 [lints]

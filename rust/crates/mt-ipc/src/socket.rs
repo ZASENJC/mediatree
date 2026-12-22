@@ -198,8 +198,9 @@ pub fn connect(endpoint: &Endpoint) -> Result<IpcStream, IpcError> {
     }
 }
 
+/// Connects from a Tokio task, retrying only a full accept queue. The caller owns the deadline.
 #[cfg(unix)]
-pub(crate) async fn connect_async(endpoint: &Endpoint) -> Result<tokio::net::UnixStream, IpcError> {
+pub async fn connect_async(endpoint: &Endpoint) -> Result<tokio::net::UnixStream, IpcError> {
     retry_connect(|| tokio::net::UnixStream::connect(endpoint.as_path())).await
 }
 
