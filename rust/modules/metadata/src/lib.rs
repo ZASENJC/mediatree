@@ -14,6 +14,7 @@ mod plugin;
 mod resolve;
 mod scrapers;
 mod settled;
+mod targets;
 mod write;
 
 pub use module::Metadata;

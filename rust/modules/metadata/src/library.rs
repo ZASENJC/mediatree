@@ -1,6 +1,6 @@
 //! 整个媒体库的刮削任务：扫描完成后启动，可以取消，中断后从检查点继续。
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 use std::future::Future;
 use std::pin::Pin;
@@ -13,7 +13,6 @@ use mt_naming::py::path_name;
 use mt_store::queries::metadata::{
     episode_files, folder_representative, stored_movie, FolderReach,
 };
-use mt_store::queries::scan::known_files;
 use mt_store::queries::QueryError;
 use mt_store::{ReadOnlyStore, Row};
 use sdk::{ClientError, NewTask, Started, StorageError, TaskHandle};
@@ -30,6 +29,7 @@ use crate::outage::Outages;
 use crate::plugin::{display_name, plugin_of, PluginError, Reason, TMDB};
 use crate::resolve::{parent_of, Attempt, Found, Options, Subject};
 use crate::scrapers::{Scrapers, NONE};
+use crate::targets::{folders, Folder};
 use crate::write::FolderWrite;
 
 pub const KIND: &str = "scrape";
@@ -261,13 +261,10 @@ impl Metadata {
         let parallel = bounded(config.get("scrape_concurrency_per_library"), 4);
         let global = bounded(config.get("scrape_global_concurrency"), 8);
         let root = library.to_owned();
-        let read = self
-            .database
-            .read(move |store| Ok(by_folder(main_movies(store, &root)?)));
+        let read = self.database.read(move |store| folders(store, &root));
         let mut targets = read.await.map_err(internal)?;
-        targets.retain(|rows| {
-            let folder = rows[0].text("folder_levels").unwrap_or("");
-            rows[0].id() > Some(checkpoint.after) || checkpoint.waiting.contains(folder)
+        targets.retain(|folder| {
+            folder.id() > checkpoint.after || checkpoint.waiting.contains(&folder.name)
         });
         // 必须在读目录之后：被中断的提交可能刚刚才落库，反过来读会漏掉它的通知。
         let recovered = self.recover(library, &mut checkpoint).await?;
@@ -287,7 +284,7 @@ impl Metadata {
         let remaining = targets.len()
             - targets
                 .iter()
-                .filter(|rows| job.is_recovered(&rows[0]))
+                .filter(|folder| job.recovered.contains(&folder.name))
                 .count();
         job.board.update(|state| {
             let counts = checkpoint.counts;
@@ -298,7 +295,8 @@ impl Metadata {
 
         let (sender, mut receiver) = mpsc::channel(COMMIT_FOLDERS);
         let scraping = async move {
-            let outcomes = stream::iter(targets).map(|rows| self.scrape_target(job, rows).boxed());
+            let outcomes =
+                stream::iter(targets).map(|folder| self.scrape_target(job, folder).boxed());
             let mut outcomes = std::pin::pin!(outcomes.buffered(parallel));
             while let Some(outcome) = outcomes.next().await {
                 let _ = sender.send(outcome).await;
@@ -348,25 +346,31 @@ impl Metadata {
         Ok(recovered)
     }
 
-    async fn scrape_target(&self, job: &Job<'_>, rows: Vec<Row>) -> Scraped {
+    async fn scrape_target(&self, job: &Job<'_>, folder: Folder) -> Scraped {
         Scraped {
-            id: rows[0].id().unwrap_or_default(),
-            folder: rows[0].text("folder_levels").unwrap_or("").to_owned(),
-            outcome: self.scrape_folder(job, &rows).await,
+            id: folder.id(),
+            outcome: self.scrape_folder(job, &folder).await,
+            folder: folder.name,
         }
     }
 
-    /// 处理一个目录。`rows` 是直接在里面的正片，第一部代表整个目录。
-    async fn scrape_folder(&self, job: &Job<'_>, rows: &[Row]) -> Outcome {
-        let row = &rows[0];
-        let folder = row.text("folder_levels").unwrap_or("");
-        if job.is_recovered(row) {
+    async fn scrape_folder(&self, job: &Job<'_>, folder: &Folder) -> Outcome {
+        if job.recovered.contains(&folder.name) {
             return Outcome::Recovered;
         }
-        if path_name(folder).is_empty() {
+        if folder.is_complete || path_name(&folder.name).is_empty() {
             return Outcome::Skipped;
         }
-        if let Some(outcome) = self.fill(job, folder, rows).await {
+        let target = folder.clone();
+        let rows = match self.database.read(move |store| target.read(store)).await {
+            Ok(rows) => rows,
+            Err(error) => return Outcome::Fatal(internal(error)),
+        };
+        let folder = folder.name.as_str();
+        let Some(row) = rows.first() else {
+            return Outcome::Skipped;
+        };
+        if let Some(outcome) = self.fill(job, folder, &rows).await {
             return outcome;
         }
         let library = job.library();
@@ -680,11 +684,6 @@ impl Job<'_> {
         }
     }
 
-    fn is_recovered(&self, row: &Row) -> bool {
-        row.text("folder_levels")
-            .is_some_and(|folder| self.recovered.contains(folder))
-    }
-
     fn saved(&self, checkpoint: &Checkpoint) -> Value {
         let state = self.board.state();
         let saved = Checkpoint {
@@ -752,39 +751,6 @@ impl Planned {
             && stored("scraper_source") == self.source
             && stored("source_id") == self.source_id
     }
-}
-
-/// 媒体库的全部正片，按 id 排序。
-fn main_movies(store: &ReadOnlyStore, library: &str) -> Result<Vec<Row>, QueryError> {
-    let mut movies = Vec::new();
-    for file in known_files(store.connection(), library)? {
-        let Some(mut row) = stored_movie(store.connection(), file.id)? else {
-            continue;
-        };
-        let is_special = row.text("content_role") == Some("special");
-        if !is_special && !row.text("folder_levels").unwrap_or("").is_empty() {
-            for large in ["scraper_raw", "overview", "cast", "crew"] {
-                row.take(large);
-            }
-            movies.push(row);
-        }
-    }
-    Ok(movies)
-}
-
-/// 按目录分组，目录按第一部影片的 id 排序。
-fn by_folder(movies: Vec<Row>) -> Vec<Vec<Row>> {
-    let mut positions = HashMap::new();
-    let mut folders: Vec<Vec<Row>> = Vec::new();
-    for row in movies {
-        let folder = row.text("folder_levels").unwrap_or("").to_owned();
-        let position = *positions.entry(folder).or_insert(folders.len());
-        if position == folders.len() {
-            folders.push(Vec::new());
-        }
-        folders[position].push(row);
-    }
-    folders
 }
 
 /// 任务失败时给用户看的话，细节进日志。

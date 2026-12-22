@@ -156,7 +156,7 @@ async fn a_new_episode_uses_the_match_of_its_folder() {
     // 详情、这一季、这一集的演职员；补上之后不再请求。
     assert_eq!(counts, [3, 0]);
     let new = path(SEASON, 3);
-    assert_eq!(changed(&before, &rig), [new.clone()]);
+    assert_eq!(changed(&before, &rig), [new.as_str()]);
     let movies = rig.movies();
     assert_eq!(columns(&movies[&new], &EPISODE), filled(3));
     assert_eq!(movies[&new]["episode_still_local"], "/stills/3.jpg");
@@ -430,7 +430,7 @@ async fn a_new_version_finds_its_own_film() {
     let _app = rig.app().await;
     assert_eq!(requests(&rig, 2).await, [1, 0]);
     let path = format!("{ROOT}/电影/Heat (1995) 4K.mkv");
-    assert_eq!(changed(&before, &rig), [path.clone()]);
+    assert_eq!(changed(&before, &rig), [path.as_str()]);
     assert_eq!(rig.movies()[&path]["tmdb_id"], 949);
 }
 
@@ -455,7 +455,7 @@ async fn a_release_code_decides_for_javdatabase() {
     let _app = rig.app().await;
     assert_eq!(requests(&rig, 2).await, [1, 0]);
     let path = format!("{ROOT}/合集/ABC-001 4K.mp4");
-    assert_eq!(changed(&before, &rig), [path.clone()]);
+    assert_eq!(changed(&before, &rig), [path.as_str()]);
     assert_eq!(rig.movies()[&path]["source_id"], "ABC-001");
 }
 
@@ -495,4 +495,60 @@ async fn a_killed_process_resumes_the_missing_episode() {
         assert_eq!(applied.len(), 1, "{lands}");
         assert_eq!(applied[0]["movie_ids"], json!([movie["id"]]));
     }
+}
+
+// DIFF-114：大媒体库分页读入，同一目录的影片可能隔着很多页。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_may_span_pages() {
+    let seed = season(library(), SEASON, 2, 0).statement(
+        "INSERT INTO movies (path, code, folder_levels, media_root, title, cover_remote, tmdb_id) \
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2500) \
+         SELECT ? || '/其他/' || i || '.mkv', 'X', '其他 ' || (i % 50), ?, '片', 'u', i FROM n",
+        &[json!(ROOT), json!(ROOT)],
+    );
+    let seed = seed.movie(ROOT, SEASON, &file(3), &scanned(3));
+    let rig = rig(seed, 28).await;
+    let before = rig.movies();
+    let _app = rig.app().await;
+    let task = scan(&rig, 1).await;
+    assert_eq!(changed(&before, &rig), [path(SEASON, 3)]);
+    let counts = columns(
+        task.result.as_object().unwrap(),
+        &["total", "success", "skipped"],
+    );
+    assert_eq!(counts, json!([51, 1, 50]));
+}
+
+// DIFF-114：任务进行中被移到别处的影片，不再沿用原来目录的匹配。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_movie_moved_meanwhile_is_left_alone() {
+    let seed = season(season(library(), "甲", 1, 1), "乙", 1, 1);
+    let rig = rig(seed, 28).await;
+    let host = rig.world.host();
+    host.set_config("scrape_concurrency_per_library", json!(1));
+    let held = Arc::new(AtomicBool::new(true));
+    let is_held = Arc::clone(&held);
+    answer(&rig, move |call| {
+        tokio::task::block_in_place(|| {
+            while is_held.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        tmdb(call, 28)
+    });
+    let _app = rig.app().await;
+    rig.scanned(ROOT, "watcher");
+    eventually("the first folder is on its way", || {
+        !rig.plugins.calls().is_empty()
+    })
+    .await;
+    rig.edit(&format!(
+        "UPDATE movies SET folder_levels='丙' WHERE path='{}'",
+        path("乙", 2)
+    ));
+    held.store(false, Ordering::SeqCst);
+    rig.finished(1).await;
+    let movies = rig.movies();
+    assert_eq!(movies[&path("甲", 2)]["tmdb_id"], 209_867);
+    assert_eq!(movies[&path("乙", 2)]["tmdb_id"], Value::Null);
 }

@@ -11,20 +11,25 @@ use crate::module::Metadata;
 /// artwork 存封面的目录，在数据目录下。
 const COVERS: &str = "covers";
 
+/// 标题、封面和来源编号都有了。
+#[must_use]
+pub fn is_complete(row: &Row) -> bool {
+    has_complete_scraped_data(&ScrapedColumns {
+        title: row.text("title"),
+        cover_local: row.text("cover_local"),
+        cover_remote: row.text("cover_remote"),
+        tmdb_id: row.integer("tmdb_id"),
+        source_id: row.text("source_id"),
+        bangumi_id: row.text("bangumi_id"),
+        javdb_id: row.text("javdb_id"),
+        javdb_url: row.text("javdb_url"),
+    })
+}
+
 impl Metadata {
     /// 已经刮削完整，或者本地资料齐全。
     pub(crate) async fn is_settled(&self, library: &str, row: &Row) -> bool {
-        let columns = ScrapedColumns {
-            title: row.text("title"),
-            cover_local: row.text("cover_local"),
-            cover_remote: row.text("cover_remote"),
-            tmdb_id: row.integer("tmdb_id"),
-            source_id: row.text("source_id"),
-            bangumi_id: row.text("bangumi_id"),
-            javdb_id: row.text("javdb_id"),
-            javdb_url: row.text("javdb_url"),
-        };
-        if has_complete_scraped_data(&columns) {
+        if is_complete(row) {
             return true;
         }
         let owned = |name: &str| row.text(name).map(str::to_owned);
