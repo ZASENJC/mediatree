@@ -84,6 +84,39 @@ async fn every_golden_dataset_matches() {
     assert_eq!(compared, 63);
 }
 
+/// DIFF-106：录制时显示目录名，现在显示扫描得到的片名。
+const SCANNED_TITLES: [(&str, &str); 9] = [
+    (
+        "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+        "Sousou no Frieren - 01",
+    ),
+    (
+        "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+        "Sousou no Frieren - 02",
+    ),
+    ("Edge Cases/.hidden", "隐藏目录里的视频"),
+    ("Edge Cases/__MACOSX", "资源分支视频"),
+    ("Edge Cases/单视频目录", "单视频"),
+    ("Edge Cases/损坏NFO", "损坏NFO视频"),
+    ("Edge Cases/跳过目录/正常子目录", "正常子目录视频"),
+    ("Movies/2021", "沙丘 Dune"),
+    ("Movies/2021/沙丘 Dune (2021)", "沙丘 Dune"),
+];
+
+fn with_scanned_titles(mut nodes: Value) -> Value {
+    for node in nodes.as_array_mut().unwrap() {
+        let title = SCANNED_TITLES
+            .iter()
+            .find(|(path, _)| node["path"] == *path);
+        if let Some((path, title)) = title {
+            assert_eq!(node["display_title"], node["name"], "{path}");
+            node["display_title"] = json!(title);
+        }
+        node["children"] = with_scanned_titles(node["children"].take());
+    }
+    nodes
+}
+
 #[tokio::test]
 async fn every_recorded_read_matches_byte_for_byte() {
     let (_world, app) = corpus().await;
@@ -112,7 +145,8 @@ async fn every_recorded_read_matches_byte_for_byte() {
             let expected: Value = serde_json::from_str(expected).unwrap();
             assert_eq!(sorted(reply.json()), sorted(expected), "{id}");
         } else if case["volatile"].to_string().contains("random_cover") {
-            let expected: Value = serde_json::from_str(expected).unwrap();
+            let mut expected: Value = serde_json::from_str(expected).unwrap();
+            expected["tree"] = with_scanned_titles(expected["tree"].take());
             assert_eq!(
                 without_random_cover(reply.json()).to_string(),
                 without_random_cover(expected).to_string(),

@@ -17,7 +17,7 @@
 //!    `release_date_max` and `backdrop` up and computing `folder_watched` /
 //!    `progress_percent`;
 //! 6. `title_map` resolves `display_title`, exact path first, then parent, then
-//!    any descendant prefix.
+//!    any descendant prefix; DIFF-106 adds the title shared by the whole subtree.
 //!
 //! Two behaviours are reproduced although they look like bugs, because DIFF-021
 //! is **not** approved for this card's scope (the folder tree is E1's route):
@@ -37,7 +37,7 @@
 //! [`FolderTreeOptions::random_cover_choice`], and the default keeps Python's
 //! nondeterminism contract ("the value is not part of the stable output", DIFF-012).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use rusqlite::Connection;
@@ -400,9 +400,9 @@ fn get_folder_tree_from_db_with_labels(
     let tree = flatten(root, &mut rng);
 
     // Pass 6: display titles.
-    let title_map = build_title_map(conn, media_root)?;
+    let titles = build_title_map(conn, media_root)?;
     let mut tree = tree;
-    assign_display_titles(&mut tree, &title_map);
+    assign_display_titles(&mut tree, &titles);
 
     Ok(tree)
 }
@@ -517,86 +517,102 @@ fn round_percent(watched: i64, total: i64) -> i64 {
     crate::sql::python_round_to_i64(ratio * 100.0)
 }
 
-/// `database.py:940-957` — the `folder_levels → title` map used for
-/// `display_title`.
-fn build_title_map(
-    conn: &Connection,
-    media_root: &str,
-) -> Result<HashMap<String, String>, QueryError> {
-    let (sql, params) = if media_root.is_empty() {
-        (
-            "SELECT folder_levels, title FROM movies \
-             WHERE title IS NOT NULL AND title != '' AND title != code \
-               AND COALESCE(content_role, 'main') != 'special' \
-               AND (tmdb_episode IS NULL OR episode_title IS NULL OR title != episode_title) \
-             ORDER BY folder_levels"
-                .to_owned(),
-            Vec::new(),
-        )
-    } else {
-        (
-            "SELECT folder_levels, title FROM movies \
-             WHERE media_root=? AND title IS NOT NULL AND title != '' AND title != code \
-               AND COALESCE(content_role, 'main') != 'special' \
-               AND (tmdb_episode IS NULL OR episode_title IS NULL OR title != episode_title) \
-             ORDER BY folder_levels"
-                .to_owned(),
-            vec![Param::text(media_root)],
-        )
-    };
-    let mut title_map = HashMap::new();
-    for (folder_levels, title) in query_map(conn, &sql, &params, |row| {
-        Ok((
-            row.get::<_, Option<String>>(0)?.unwrap_or_default(),
-            row.get::<_, Option<String>>(1)?.unwrap_or_default(),
-        ))
-    })? {
-        if !folder_levels.is_empty() {
-            title_map.entry(folder_levels).or_insert(title);
-        }
-    }
-    Ok(title_map)
+/// Where a node's `display_title` comes from.
+#[derive(Debug, Default)]
+struct FolderTitles {
+    /// `database.py:940-957`: the first title in each folder that differs from the code.
+    given: BTreeMap<String, String>,
+    /// DIFF-106, for every folder that holds main movies: the title the scan took from the
+    /// file names, or `None` when the movies differ or it is a real code like `ABP-123`.
+    scanned: HashMap<String, Option<String>>,
 }
 
-/// `database.py:959-983` — `assign_display_titles`.
-///
-/// Resolution order: exact `path` → parent directory → **any** key starting with
-/// `path + "/"` → the node's own `name`. The prefix scan walks the map in
-/// insertion (i.e. `ORDER BY folder_levels`) order, which is why a folder whose
-/// children have different titles picks the alphabetically first child's.
-fn assign_display_titles(nodes: &mut [FolderNode], title_map: &HashMap<String, String>) {
-    // A `HashMap` has no order, so the prefix scan needs the keys sorted to match
-    // Python's `ORDER BY folder_levels` iteration.
-    let mut ordered_keys: Vec<&String> = title_map.keys().collect();
-    ordered_keys.sort();
-    for node in nodes.iter_mut() {
-        let mut title = title_map.get(&node.path).cloned();
-        if title.is_none() {
-            // `str(Path(path).parent)` is `"."` for a single-segment relative
-            // path, and Python's guard excludes exactly that.
-            let parent = Path::new(&node.path)
-                .parent()
-                .map(|parent| parent.to_string_lossy().into_owned())
-                .filter(|parent| !parent.is_empty() && parent != ".");
-            if let Some(parent) = parent {
-                title = title_map.get(&parent).cloned();
-            }
-            // Python falls back to the descendant scan when the parent is absent
-            // *or* uninteresting, which is how `Show` picks up `Show/S01`'s
-            // title even though its own folder has no row of its own.
-            if title.is_none() {
-                let prefix = format!("{}/", node.path);
-                for key in &ordered_keys {
-                    if key.starts_with(&prefix) {
-                        title = title_map.get(*key).cloned();
-                        break;
-                    }
-                }
-            }
+fn build_title_map(conn: &Connection, media_root: &str) -> Result<FolderTitles, QueryError> {
+    let (library, params) = if media_root.is_empty() {
+        ("", Vec::new())
+    } else {
+        ("media_root=? AND ", vec![Param::text(media_root)])
+    };
+    // Without a code the scan stores the title in `code` as well.
+    let sql = format!(
+        "SELECT folder_levels, COALESCE(title, ''), \
+                COALESCE(title != '' AND title != code \
+                  AND (tmdb_episode IS NULL OR episode_title IS NULL OR title != episode_title), 0), \
+                COALESCE(title != '' AND title = code, 0) \
+         FROM movies \
+         WHERE {library}folder_levels != '' AND COALESCE(content_role, 'main') != 'special' \
+         ORDER BY folder_levels"
+    );
+    let rows = query_map(conn, &sql, &params, |row| {
+        let (folder, title): (String, String) = (row.get(0)?, row.get(1)?);
+        let (is_given, is_scanned): (bool, bool) = (row.get(2)?, row.get(3)?);
+        Ok((folder, title, is_given, is_scanned))
+    })?;
+    let mut titles = FolderTitles::default();
+    for (folder, title, is_given, is_scanned) in rows {
+        if is_given && !titles.given.contains_key(&folder) {
+            titles.given.insert(folder.clone(), title.clone());
         }
-        node.display_title = title.unwrap_or_else(|| node.name.clone());
-        assign_display_titles(&mut node.children, title_map);
+        let title = is_scanned.then_some(title);
+        let shared = titles
+            .scanned
+            .entry(folder)
+            .or_insert_with(|| title.clone());
+        if *shared != title {
+            *shared = None;
+        }
     }
+    for shared in titles.scanned.values_mut() {
+        let is_code = |title: &str| mt_naming::extract_code(title, false).as_deref() == Some(title);
+        if shared.as_deref().is_some_and(is_code) {
+            *shared = None;
+        }
+    }
+    Ok(titles)
+}
+
+/// `database.py:959-983` — `assign_display_titles`, then DIFF-106.
+///
+/// Python's order: exact `path` → parent directory → the first folder below, in
+/// `ORDER BY folder_levels` order. A folder that is still without a title takes the scanned
+/// one when all movies in and below it share it, and its own `name` otherwise.
+///
+/// Returns the scanned title shared by the whole subtree of each node.
+fn assign_display_titles<'a>(
+    nodes: &mut [FolderNode],
+    titles: &'a FolderTitles,
+) -> Vec<Option<&'a str>> {
+    let assign = |node: &mut FolderNode| {
+        let below = assign_display_titles(&mut node.children, titles);
+        let own = titles.scanned.get(&node.path).map(Option::as_deref);
+        let mut parts = own.into_iter().chain(below);
+        let shared = parts
+            .next()
+            .flatten()
+            .filter(|title| parts.all(|part| part == Some(*title)));
+        node.display_title = given_title(&node.path, &titles.given)
+            .or(shared)
+            .unwrap_or(&node.name)
+            .to_owned();
+        shared
+    };
+    nodes.iter_mut().map(assign).collect()
+}
+
+fn given_title<'a>(path: &str, given: &'a BTreeMap<String, String>) -> Option<&'a str> {
+    // The parent of a top-level folder is empty, which is never a key. `.` holds the movies
+    // directly under the media root and is not a parent either, as in Python.
+    let parent = || {
+        let parent = Path::new(path).parent()?.to_string_lossy();
+        given.get(parent.as_ref())
+    };
+    let below = || {
+        let prefix = format!("{path}/");
+        let (folder, title) = given.range(prefix.clone()..).next()?;
+        folder.starts_with(&prefix).then_some(title)
+    };
+    let title = given.get(path).or_else(parent).or_else(below)?;
+    Some(title)
 }
 
 /// A tiny deterministic generator, only used for `random_cover` with a seed.
@@ -682,7 +698,8 @@ mod tests {
 
     #[test]
     fn display_titles_prefer_exact_then_parent_then_descendant() {
-        let mut title_map = HashMap::new();
+        let mut titles = FolderTitles::default();
+        let title_map = &mut titles.given;
         title_map.insert("Alpha".to_owned(), "Alpha Title".to_owned());
         title_map.insert("Show/S01".to_owned(), "Show".to_owned());
         title_map.insert("Show/S02".to_owned(), "Show".to_owned());
@@ -715,7 +732,7 @@ mod tests {
                 ..empty_node()
             },
         ];
-        assign_display_titles(&mut nodes, &title_map);
+        assign_display_titles(&mut nodes, &titles);
         assert_eq!(nodes[0].display_title, "Alpha Title");
         // `Show` itself has no title, so the descendant prefix scan picks it up.
         assert_eq!(nodes[1].display_title, "Show");
