@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "media-probe",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-media-probe",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["media.probe@1"],
+  "requires": [],
+  "routes": [
+    { "id": "media_probe.media_info", "method": "GET", "path": "/api/media-info/{movie_id}", "auth": "media", "timeout_ms": 120000, "stream": false }
+  ],
+  "events": { "publish": [], "subscribe": [] },
+  "storage": {
+    "read": { "movies": ["*"], "tags": ["*"], "user_data": ["*"], "javdb_cache": ["*"] },
+    "commands": []
+  },
+  "permissions": {
+    "fs": [{ "path": "$MEDIA_ROOT", "mode": "ro" }],
+    "net": [],
+    "exec": ["ffprobe"]
+  },
+  "config_keys": [],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "requests", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}
