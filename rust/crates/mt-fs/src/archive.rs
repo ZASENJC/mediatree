@@ -1,11 +1,13 @@
-//! tar / tar.gz 解包（DIFF-055、DIFF-066）。
+//! tar / tar.gz 解包（DIFF-055、DIFF-066）。zip 见 [`zip`]。
 //!
 //! 归档内容不可信。解包分两遍：第一遍只检查，全部通过后第二遍才写入，
 //! 并核对每个成员与第一遍看到的一致。链接和设备一律拒绝，磁盘上没有链接，后面的成员就无从穿越。
 
+pub(crate) mod zip;
+
 use std::cell::Cell;
 use std::fs::File;
-use std::io::{self, Read, Seek};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -50,6 +52,13 @@ pub enum ArchiveError {
     },
     /// 头部或扩展元数据过多。
     MetadataTooLarge,
+    /// 两个成员同名，或只有大小写不同。
+    Duplicate,
+    Encrypted {
+        name: String,
+    },
+    /// 不是完整、前后一致的 zip。
+    InvalidZip(String),
     /// 两遍读到的内容不同。已写入的文件不能使用。
     Changed,
     Io(io::Error),
@@ -84,6 +93,9 @@ impl std::fmt::Display for ArchiveError {
                 "archive exceeds the {limit} byte limit at member {name:?} ({total} bytes)"
             ),
             Self::MetadataTooLarge => write!(formatter, "archive has too much member metadata"),
+            Self::Duplicate => write!(formatter, "archive has two members with the same name"),
+            Self::Encrypted { name } => write!(formatter, "archive member {name:?} is encrypted"),
+            Self::InvalidZip(reason) => write!(formatter, "not a valid zip archive: {reason}"),
             Self::Changed => write!(
                 formatter,
                 "the archive changed while it was being extracted"
@@ -358,6 +370,12 @@ impl<R: Read> Read for Metered<R> {
 struct Counted<R> {
     inner: R,
     read: u64,
+}
+
+impl<R: Seek> Seek for Metered<R> {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        self.inner.seek(position)
+    }
 }
 
 impl<R: Read> Read for Counted<R> {
