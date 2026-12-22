@@ -1378,7 +1378,7 @@ diff_rules:
       then: {mode: right-authoritative, require: {candidate: "同一录制页将该链接写成相对路径时得到的候选"}}
       else: {mode: identical}
     verify: "E9：离线对照 javdb.fuzzy.json、javdb.search.json，分别回放相对、等价绝对、无影片链接的卡片，核对候选与降级顺序；追加真实录制须先获用户授权。"
-    reason: "仅扩展卡片 href 的 URL 形式，继续使用原有候选选择与降级策略。"
+    reason: "仅扩展卡片 href 的 URL 形式，降级顺序不变；候选能否接受另见 R-100。"
 
   - id: R-090
     diff: DIFF-090
@@ -1520,6 +1520,20 @@ diff_rules:
       else: {mode: identical}
     verify: "网关静态文件测试；不带哈希的文件不得长期缓存。"
     reason: "文件名随内容变化，可以安全地长期缓存。"
+
+  - id: R-100
+    diff: DIFF-100
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: plugin-javdatabase, function: find_movie}
+    compare:
+      mode: conditional
+      when: {result_code_equals_requested_code: false}
+      then: {mode: right-authoritative, require: {result: "无结果"}}
+      else: {mode: identical}
+    verify: "插件测试覆盖同系列相邻编号、系列页、前导零与分隔符写法。"
+    reason: "Python 会接受编号相近或同系列的影片，结果直接落库且不进待审。"
 
   - id: R-072
     diff: DIFF-072
