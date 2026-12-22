@@ -1,0 +1,213 @@
+//! 真实 ffmpeg 与磁盘：图形和旧格式字幕、超大文件、字体上传。会改动媒体目录，与金标测试分开。
+
+#[path = "../../media-probe/tests/support/mod.rs"]
+mod support;
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::http::{header, Request};
+use bytes::Bytes;
+use sdk::testkit::{eventually, Reply, TestApp, TestWorld};
+use serde_json::{json, Value};
+use subtitles::Subtitles;
+use support::{workspace, world};
+
+const MODULE: &str = "subtitles";
+
+async fn mount(world: &TestWorld) -> TestApp<Subtitles> {
+    world
+        .mount(|platform| Subtitles::new(platform).unwrap())
+        .await
+}
+
+/// 影片 1 的目录，只有一部影片。
+fn folder() -> PathBuf {
+    workspace().join("fixtures/media/Anime/Movie [tmdbid=603]")
+}
+
+#[tokio::test]
+async fn formats_that_need_ffmpeg_or_are_too_large() {
+    let world = world(MODULE).await;
+    let app = mount(&world).await;
+    let subtitle = |ext: &str| folder().join(format!("Movie [tmdbid=603].{ext}"));
+
+    // MicroDVD，按 GBK 保存；ffmpeg 至少要看到三行才认得。
+    let micro_dvd = |first: &str| {
+        let text = format!("{{0}}{{25}}{first}\r\n{{50}}{{75}}第二行\r\n{{100}}{{125}}第三行\r\n");
+        fs::write(subtitle("sub"), encoding_rs::GBK.encode(&text).0).unwrap();
+    };
+    micro_dvd("简体中文的旧格式字幕");
+    let tracks = app.get("/api/subtitle-tracks/1").await.json();
+    assert_eq!(tracks[0]["web_supported"], false);
+    let converted = app.get("/api/subtitle/1/1000").await;
+    assert_eq!(converted.status, 200);
+    assert!(converted.text().starts_with("WEBVTT\n\n00:00.000 --> "));
+    assert!(converted.text().contains("\n简体中文的旧格式字幕\n"));
+
+    // 内容改变后不用旧结果。
+    micro_dvd("修改之后的字幕内容");
+    let changed = app.get("/api/subtitle/1/1000").await;
+    assert!(changed.text().contains("\n修改之后的字幕内容\n"));
+
+    // 无法转换的图形字幕与空文件。
+    for content in [&b"\0\0\x01\xba not a subtitle"[..], b""] {
+        fs::write(subtitle("sub"), content).unwrap();
+        assert_eq!(app.get("/api/subtitle/1/1000").await.status, 404);
+    }
+    fs::remove_file(subtitle("sub")).unwrap();
+}
+
+#[tokio::test]
+async fn a_huge_file_is_refused_but_can_be_downloaded() {
+    let world = world(MODULE).await;
+    let app = mount(&world).await;
+    let path = workspace().join("fixtures/media/Edge Cases/单视频目录/单视频.chs.ass");
+    let file = fs::File::options().write(true).open(&path).unwrap();
+    file.set_len(33 * 1024 * 1024).unwrap();
+    assert_eq!(app.get("/api/subtitle/11/1000").await.status, 404);
+    let raw = app.get("/api/subtitle-file/11/1000/a.ass").await;
+    assert_eq!(raw.body.len(), 33 * 1024 * 1024);
+    // 列表里还有，文件已经删除。
+    fs::remove_file(&path).unwrap();
+    for route in ["subtitle/11/1000", "subtitle-file/11/1000/a.ass"] {
+        assert_eq!(app.get(&format!("/api/{route}")).await.status, 404);
+    }
+}
+
+const TTF: &[u8] = include_bytes!("data/typographic.ttf");
+const CHINESE: &[u8] = include_bytes!("data/chinese.ttf");
+
+fn form(disposition: &str, content: Body) -> Request<Body> {
+    use futures_util::StreamExt as _;
+    let head = format!("--x\r\nContent-Disposition: form-data; {disposition}\r\n\r\n");
+    let head = futures_util::stream::iter([Ok(Bytes::from(head))]);
+    let tail = futures_util::stream::iter([Ok(Bytes::from_static(b"\r\n--x--\r\n"))]);
+    let body = head.chain(content.into_data_stream()).chain(tail);
+    Request::post("/api/subtitle-fonts/upload")
+        .header(header::CONTENT_TYPE, "multipart/form-data; boundary=x")
+        .body(Body::from_stream(body))
+        .unwrap()
+}
+
+async fn upload(app: &TestApp<Subtitles>, name: &str, content: impl Into<Body>) -> Reply {
+    let disposition = format!("name=\"file\"; filename=\"{name}\"");
+    app.send(form(&disposition, content.into())).await
+}
+
+/// 上传的字体：名字、族名、大小、是否默认。
+async fn uploaded(app: &TestApp<Subtitles>) -> Vec<Value> {
+    let fonts = app.get("/api/subtitle-fonts").await.json();
+    let fonts = fonts["fonts"].as_array().unwrap().iter();
+    let uploaded = fonts.filter(|font| font["source"] == "uploaded");
+    let row = |f: &Value| json!([f["name"], f["family"], f["size"], f["default"]]);
+    uploaded.map(row).collect()
+}
+
+fn stored(world: &TestWorld) -> Vec<String> {
+    let entries = fs::read_dir(world.dir().join("data/fonts"));
+    let names = entries.into_iter().flatten();
+    let mut names: Vec<_> = names
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[tokio::test]
+async fn fonts_keep_their_name_and_replace_older_uploads() {
+    let world = world(MODULE).await;
+    let app = mount(&world).await;
+    assert_eq!(uploaded(&app).await, Vec::<Value>::new());
+    let reply = upload(&app, "../字体/我的 字体.TTF", TTF).await;
+    let saved = "{\"ok\":true,\"name\":\"我的 字体.TTF\",\"family\":\"Sample Han\"}";
+    assert_eq!((reply.status.as_u16(), reply.text()), (200, saved));
+    let reply = upload(&app, "我的 字体.TTF", CHINESE).await;
+    assert_eq!(reply.json()["family"], "示例黑体");
+    // 族名是黑体，因此成为默认字体。
+    let expected = json!(["我的 字体.TTF", "示例黑体", CHINESE.len(), true]);
+    assert_eq!(uploaded(&app).await, [expected]);
+
+    let uri = "/api/subtitle-fonts/%E6%88%91%E7%9A%84%20%E5%AD%97%E4%BD%93.TTF";
+    for uri in [uri, "/api/subtitle-fonts/default"] {
+        let font = app.get(uri).await;
+        assert_eq!(font.body, CHINESE);
+        assert_eq!(font.headers[header::CONTENT_TYPE], "font/ttf");
+        assert_eq!(font.headers[header::CACHE_CONTROL], "public, max-age=86400");
+        let head = app.request(axum::http::Method::HEAD, uri, None).await;
+        assert!(head.body.is_empty());
+        assert_eq!(head.headers[header::ETAG], font.headers[header::ETAG]);
+        let length = CHINESE.len().to_string();
+        assert_eq!(head.headers[header::CONTENT_LENGTH], length);
+    }
+    let delete = |uri: String| app.request(axum::http::Method::DELETE, uri.leak(), None);
+    for name in ["x%2Fa.ttf", "x/a.ttf", "..", "system/a.ttf"] {
+        let reply = delete(format!("/api/subtitle-fonts/{name}")).await;
+        assert_eq!(reply.status, 404, "{name}");
+    }
+    assert_eq!(delete(uri.to_owned()).await.json(), json!({ "ok": true }));
+    assert_eq!(delete(uri.to_owned()).await.status, 404);
+    assert_eq!(app.get(uri).await.status, 404);
+    for name in ["system/NoSuchFont.ttc", "%FF.ttf", "..%2F..%2Fmediatree.db"] {
+        let reply = app.get(&format!("/api/subtitle-fonts/{name}")).await;
+        assert_eq!(reply.status, 404, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn invalid_uploads_are_refused_and_leave_nothing() {
+    let world = world(MODULE).await;
+    let app = mount(&world).await;
+    upload(&app, "keep.ttf", TTF).await;
+    for (name, content, detail) in [
+        (
+            "a.jpg",
+            TTF,
+            "Only font files allowed (.ttf, .otf, .ttc, .woff, .woff2)",
+        ),
+        ("keep.ttf", b"<html></html>", "文件内容不是有效的字体"),
+        ("keep.ttf", b"", "文件内容不是有效的字体"),
+    ] {
+        let reply = upload(&app, name, content).await;
+        assert_eq!(reply.status, 400);
+        assert_eq!(reply.json(), json!({ "detail": detail }));
+    }
+    let missing = json!({ "detail": [{
+        "type": "missing", "loc": ["body", "file"], "msg": "Field required", "input": null,
+    }]});
+    for request in [
+        form("name=\"other\"; filename=\"a.ttf\"", TTF.into()),
+        Request::post("/api/subtitle-fonts/upload")
+            .body(Body::empty())
+            .unwrap(),
+    ] {
+        let reply = app.send(request).await;
+        assert_eq!(
+            (reply.status.as_u16(), reply.json()),
+            (422, missing.clone())
+        );
+    }
+
+    // 超过上限。
+    let chunk = Bytes::from([TTF, &[0; 1024 * 1024]].concat());
+    let chunks = (0..130).map(move |_| Ok::<_, std::io::Error>(chunk.clone()));
+    let body = Body::from_stream(futures_util::stream::iter(chunks));
+    let reply = upload(&app, "keep.ttf", body).await;
+    assert_eq!(reply.status, 413);
+    assert_eq!(reply.json(), json!({ "detail": "字体文件不能超过 128 MB" }));
+
+    // 传到一半断开。
+    let start = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from_static(TTF))]);
+    let stuck = futures_util::StreamExt::chain(start, futures_util::stream::pending());
+    let sending = upload(&app, "keep.ttf", Body::from_stream(stuck));
+    let sending = tokio::time::timeout(Duration::from_millis(300), sending);
+    assert!(sending.await.is_err());
+    eventually("the partial file is removed", || {
+        stored(&world) == ["keep.ttf"]
+    })
+    .await;
+    let kept = fs::read(world.dir().join("data/fonts/keep.ttf")).unwrap();
+    assert_eq!(kept, TTF);
+}
