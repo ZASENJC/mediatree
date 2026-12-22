@@ -20,7 +20,7 @@ use crate::version::ProcDockerProbe;
 /// How long the public port may stay closed while modules are still starting.
 const MODULES_READY: Duration = Duration::from_secs(10);
 /// How long open connections may take once every child is gone.
-const CONNECTIONS_CLOSE: Duration = Duration::from_secs(1);
+const CONNECTIONS_CLOSE: Duration = Duration::from_millis(200);
 const PRUNE_EVENTS: Duration = Duration::from_secs(3600);
 
 type Log = Arc<std::sync::Mutex<LogFile>>;
@@ -109,6 +109,7 @@ async fn start(host: Bootstrapped, application: Application, port: u16) {
     let discovery = application.modules();
     let Admission { start, refused } = admit(&mut lock(&state.capabilities), discovery.modules);
     let mut known = vec!["storaged".to_string(), "gateway".to_string()];
+    let modules: Vec<String> = start.iter().map(|module| module.id().to_string()).collect();
     for (id, reason) in discovery.skipped.into_iter().chain(refused) {
         note(
             &log,
@@ -118,14 +119,13 @@ async fn start(host: Bootstrapped, application: Application, port: u16) {
         known.push(id);
     }
     for module in start {
-        known.push(module.id().to_string());
         begin(&supervisor, &log, module).await;
     }
     let (plugins, problems) = state.plugins.start_enabled().await;
     for problem in problems {
         note(&log, LogLevel::Error, &problem);
     }
-    known.extend(plugins);
+    known.extend(modules.iter().cloned().chain(plugins));
 
     let consumers: Vec<&str> = known.iter().map(String::as_str).collect();
     let forgotten = lock(&state.runtime).keep_consumers(&consumers);
@@ -141,7 +141,8 @@ async fn start(host: Bootstrapped, application: Application, port: u16) {
         );
     }
 
-    supervisor.settle(&known, MODULES_READY).await;
+    // Not the plugins: compiling one can take seconds, and nothing on screen needs it.
+    supervisor.settle(&modules, MODULES_READY).await;
     match application.gateway(port) {
         Ok(gateway) => {
             register(&state, &gateway, &log);

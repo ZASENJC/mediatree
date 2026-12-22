@@ -55,6 +55,7 @@ use crate::events::EventLog;
 use crate::identity::RootKey;
 use crate::lifecycle::{
     backoff_for, transition, FailureWindow, LifecycleEvent, ModuleState, Policy, ReadinessStreak,
+    DRAIN_KILL_GRACE,
 };
 use crate::logs::{format_asctime, format_child_line, ChildLine, ChildStream, LogFile, LogLevel};
 use crate::runtime_db::RuntimeDb;
@@ -67,6 +68,11 @@ pub const READY_PROBE_INTERVAL: Duration = Duration::from_secs(2);
 /// `health.ready_timeout_ms` is the manifest's own start-up budget (10 s here); a
 /// *running* module answering slowly is a failure, not a slow start.
 pub const READY_PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// `docker stop` kills the container after ten seconds. Everything must be gone before.
+const SHUTDOWN_LIMIT: Duration = Duration::from_millis(8_800);
+/// The gateway finishes the responses it is sending, for five seconds at most.
+const GATEWAY_GRACE: Duration = Duration::from_secs(6);
 
 /// What the supervisor needs to know about one module before it starts it.
 #[derive(Debug, Clone)]
@@ -264,16 +270,14 @@ impl ModuleProcess {
         self.started_at.elapsed()
     }
 
-    /// Sends `SIGTERM` to the process group, then `SIGKILL` after
-    /// [`crate::lifecycle::DRAIN_KILL_GRACE`] — `04 §1`'s "超时：SIGTERM，2 秒后
-    /// SIGKILL", and the same sequence `mt-proc` runs for a transcode.
+    /// Sends `SIGTERM` to the process group, then `SIGKILL` after `grace`.
     ///
     /// The group signal matters: a module that spawned a helper would otherwise
     /// leave it running, and since the host is PID 1 the orphan is adopted and lives
     /// until the container stops.
-    pub async fn terminate(&mut self) {
+    pub async fn terminate(&mut self, grace: Duration) {
         signal_group(self.group, Signal::Term);
-        match tokio::time::timeout(crate::lifecycle::DRAIN_KILL_GRACE, self.child.wait()).await {
+        match tokio::time::timeout(grace, self.child.wait()).await {
             Ok(Ok(_status)) => {}
             _ => {
                 // Either the grace period elapsed or `wait` failed; a group SIGKILL
@@ -377,7 +381,7 @@ fn signal_group(group: Option<u32>, signal: Signal) {
 /// A separate value so a test can run a real process (`/bin/sh`, `/bin/sleep`)
 /// without inventing a `module.json`, and so the production path is one place that
 /// applies `03 §3.1`'s environment.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SpawnPlan {
     /// The executable.
     pub program: PathBuf,
@@ -389,6 +393,17 @@ pub struct SpawnPlan {
     pub env_remove: Vec<std::ffi::OsString>,
     /// Working directory.
     pub cwd: Option<PathBuf>,
+}
+
+/// Without the environment, which carries tokens and the administrator's password.
+impl std::fmt::Debug for SpawnPlan {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SpawnPlan")
+            .field("program", &self.program)
+            .field("args", &self.args)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SpawnPlan {
@@ -416,6 +431,9 @@ impl SpawnPlan {
         ];
         if spec.holds_root_key() {
             env.push(("MT_INTERNAL_ROOT", root.to_hex().to_string()));
+        }
+        if id == "gateway" && spec.policy == Policy::CoreService {
+            env.extend(gateway_settings(std::env::vars_os()));
         }
         Self {
             program: spec.program.clone(),
@@ -452,6 +470,22 @@ impl SpawnPlan {
 
 fn text(path: &Path) -> String {
     path.display().to_string()
+}
+
+/// The variables only the gateway reads, under the exact names it looks for: the host
+/// accepts them in any case, as Python did.
+fn gateway_settings(
+    inherited: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> Vec<(&'static str, String)> {
+    inherited
+        .filter_map(|(name, value)| {
+            let name = name.to_str()?.to_ascii_uppercase();
+            let canonical = ["AUTH_USER", "AUTH_PASS", "TRUSTED_PROXIES"]
+                .into_iter()
+                .find(|canonical| *canonical == name)?;
+            Some((canonical, value.into_string().ok()?))
+        })
+        .collect()
 }
 
 /// The names among `inherited` that `module` must not see.
@@ -1127,7 +1161,7 @@ impl Supervisor {
         }
         slot.streak.reset();
         if let Some(mut process) = slot.process.take() {
-            tokio::spawn(async move { process.terminate().await });
+            tokio::spawn(async move { process.terminate(DRAIN_KILL_GRACE).await });
         }
         if matches!(event, LifecycleEvent::Disable) {
             slot.state = ModuleState::Stopped;
@@ -1444,7 +1478,8 @@ impl Supervisor {
     /// `storaged` last, so that the others can still save.
     pub async fn shutdown(&self) {
         self.inner.closing.store(true, Ordering::SeqCst);
-        self.stop("gateway").await;
+        let deadline = Instant::now() + SHUTDOWN_LIMIT;
+        self.stop_within("gateway", GATEWAY_GRACE).await;
         let others: Vec<String> = {
             let slots = self.inner.slots.lock().await;
             slots
@@ -1454,11 +1489,16 @@ impl Supervisor {
                 .collect()
         };
         futures_util::future::join_all(others.iter().map(|id| self.stop(id))).await;
-        self.stop("storaged").await;
+        let rest = deadline.saturating_duration_since(Instant::now());
+        self.stop_within("storaged", rest).await;
     }
 
     /// Moves one module through `draining → stopped`, terminating its process group.
     pub async fn stop(&self, module: &str) {
+        self.stop_within(module, DRAIN_KILL_GRACE).await;
+    }
+
+    async fn stop_within(&self, module: &str, grace: Duration) {
         let process = {
             let mut slots = self.inner.slots.lock().await;
             let Some(slot) = slots.get_mut(module) else {
@@ -1486,7 +1526,7 @@ impl Supervisor {
         };
         let code = match process {
             Some(mut process) => {
-                process.terminate().await;
+                process.terminate(grace).await;
                 None
             }
             None => None,
@@ -1769,6 +1809,23 @@ mod tests {
         assert_eq!(
             names("catalog"),
             ["auth_pass", "AUTH_USER", "TMDB_API_KEY", "MT_INTERNAL_ROOT"]
+        );
+    }
+
+    #[test]
+    fn the_gateway_finds_its_settings_whatever_their_case() {
+        let inherited = [
+            ("auth_user", "admin"),
+            ("Trusted_Proxies", "10.0.0.1"),
+            ("PATH", "x"),
+        ];
+        let inherited = inherited.map(|(name, value)| (name.into(), value.into()));
+        assert_eq!(
+            gateway_settings(inherited.into_iter()),
+            [
+                ("AUTH_USER", "admin".to_string()),
+                ("TRUSTED_PROXIES", "10.0.0.1".to_string())
+            ]
         );
     }
 

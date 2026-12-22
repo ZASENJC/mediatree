@@ -9,7 +9,7 @@ use crate::supervisor::ModuleSpec;
 
 /// Core services have no `module.json` on disk; theirs is part of this binary.
 const STORAGED: &str = include_str!("../../storaged/module.json");
-const GATEWAY: &str = include_str!("../manifests/gateway.json");
+const GATEWAY: &str = include_str!("../../gateway/module.json");
 
 /// `/opt/mediatree/base`, or an unpacked application package with the same layout.
 #[derive(Debug, Clone)]
