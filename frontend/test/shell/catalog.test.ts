@@ -275,6 +275,19 @@ describe('playback monitor — what the playback lock pins (§6.2)', () => {
     monitor.stop()
   })
 
+  it('离开页面时视频先被移出文档，锁也要放开', () => {
+    const lock = new PlaybackLock()
+    const monitor = createPlaybackMonitor({ playbackLock: lock })
+    const element = video()
+
+    element.dispatchEvent(new Event('playing'))
+    element.remove()
+    element.dispatchEvent(new Event('pause'))
+    expect(lock.active).toBe(false)
+
+    monitor.stop()
+  })
+
   it('stays locked while one of two videos is still playing', () => {
     const lock = new PlaybackLock()
     const monitor = createPlaybackMonitor({ playbackLock: lock })

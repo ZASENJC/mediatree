@@ -12,7 +12,7 @@ import { EpisodeMenu, episodeLabel } from './EpisodeMenu'
 import { bindGestureLayer, type GestureCleanup, type SeekPreviewPayload } from './gesture'
 import { useAmbientColor, usePlayerRect, useTheaterPlayerSize } from './useAmbientColor'
 import { usePlaybackTitle } from './usePlaybackTitle'
-import { copyText, playbackFailure, rememberPageLock } from './playerPage'
+import { copyText, playbackFailure, rememberPageLock, trackFullscreenListeners } from './playerPage'
 import {
   buildAssFontConfig,
   fetchOffsetSubtitleBlob,
@@ -56,6 +56,18 @@ Artplayer.REMOVE_SRC_WHEN_DESTROY = true
 function getSavedPos(movieId: number): number {
   try { return parseFloat(localStorage.getItem(POS_KEY + movieId) || '0') } catch { return 0 }
 }
+
+const VR_MODES: Array<[VRMode, string]> = [
+  ['off', '关闭'],
+  ['360', '360°'],
+  ['180', '180°'],
+  ['sbs360', 'SBS 360°'],
+  ['tb360', 'TB 360°'],
+  ['sbs180', 'SBS 180°'],
+  ['tb180', 'TB 180°'],
+]
+
+const vrLabel = (mode: VRMode) => VR_MODES.find(([value]) => value === mode)?.[1] ?? '关闭'
 
 function savePos(movieId: number, pos: number) {
   try { localStorage.setItem(POS_KEY + movieId, String(pos)) } catch {}
@@ -678,6 +690,8 @@ export default function VideoPlayer({
       && subtitleSwitchRequestRef.current === requestId
       && activeTrackRef.current === track.index
     )
+    // 已有更新的一次切换时，画面上的字幕归它管，过期的这次不能去清。
+    const superseded = () => subtitleSwitchRequestRef.current !== requestId
     if (import.meta.env.DEV) console.info('VideoPlayer: switching subtitle', {
       movieId,
       index: track.index,
@@ -716,7 +730,7 @@ export default function VideoPlayer({
           timeOffset: useTranscodeRef.current ? transcodeStartRef.current : 0,
         })
         if (!isCurrentRequest()) {
-          plugin.clear()
+          if (!superseded()) plugin.clear()
           return label
         }
         currentAssModeRef.current = true
@@ -726,6 +740,7 @@ export default function VideoPlayer({
         if (import.meta.env.DEV) console.info('VideoPlayer: ASS subtitle switch complete', { movieId, index: track.index })
         return label
       } catch (assError) {
+        if (!isCurrentRequest()) return label
         if (import.meta.env.DEV) console.warn('VideoPlayer: ASS plugin failed, falling back to native subtitle', {
           movieId, index: track.index, error: assError,
         })
@@ -774,7 +789,7 @@ export default function VideoPlayer({
       },
     })
     if (!isCurrentRequest()) {
-      clearNativeSubtitle(art)
+      if (!superseded()) clearNativeSubtitle(art)
       return label
     }
     art.subtitle.show = subtitleVisibleRef.current
@@ -962,49 +977,29 @@ export default function VideoPlayer({
         {
           html: '转码',
           name: 'setting_transcode',
-          tooltip: '关',
+          tooltip: '关闭',
           selector: [
-            {
-              html: '关闭',
-              name: 'transcode-off',
-              default: true,
-              onSelect: function () {
-                setTranscode(false)
-                return '关'
-              },
-            },
-            {
-              html: '音频转码',
-              name: 'transcode-audio',
-              onSelect: function () {
-                startTranscode('audio')
-                return '音频'
-              },
-            },
-            {
-              html: '完整转码',
-              name: 'transcode-full',
-              onSelect: function () {
-                startTranscode('full')
-                return '完整'
-              },
-            },
+            { html: '关闭', name: 'transcode-off', default: true },
+            { html: '音频转码', name: 'transcode-audio' },
+            { html: '完整转码', name: 'transcode-full' },
           ],
+          // ArtPlayer 只调用菜单这一级的 onSelect，写在选项上的不会执行。
+          onSelect: function (item) {
+            if (item.name === 'transcode-off') setTranscode(false)
+            else startTranscode(item.name === 'transcode-full' ? 'full' : 'audio')
+            return String(item.html)
+          },
         },
         buildSubtitleSetting(tracksRef.current, activeTrackRef.current),
         {
           html: 'VR',
           name: 'setting_vr',
-          tooltip: vrMode === 'off' ? '关' : vrMode,
-          selector: [
-            { html: '关闭', name: 'vr-off', default: vrMode === 'off', onSelect: function () { setVr('off'); return '关' } },
-            { html: '360°', name: 'vr-360', default: vrMode === '360', onSelect: function () { setVr('360'); return '360°' } },
-            { html: '180°', name: 'vr-180', default: vrMode === '180', onSelect: function () { setVr('180'); return '180°' } },
-            { html: 'SBS 360°', name: 'vr-sbs360', default: vrMode === 'sbs360', onSelect: function () { setVr('sbs360'); return 'SBS 360°' } },
-            { html: 'TB 360°', name: 'vr-tb360', default: vrMode === 'tb360', onSelect: function () { setVr('tb360'); return 'TB 360°' } },
-            { html: 'SBS 180°', name: 'vr-sbs180', default: vrMode === 'sbs180', onSelect: function () { setVr('sbs180'); return 'SBS 180°' } },
-            { html: 'TB 180°', name: 'vr-tb180', default: vrMode === 'tb180', onSelect: function () { setVr('tb180'); return 'TB 180°' } },
-          ],
+          tooltip: vrLabel(vrMode),
+          selector: VR_MODES.map(([value, html]) => ({ html, name: `vr-${value}`, value, default: value === vrMode })),
+          onSelect: function (item) {
+            setVr(item.value)
+            return vrLabel(item.value)
+          },
         },
       ],
       moreVideoAttr: {
@@ -1017,6 +1012,7 @@ export default function VideoPlayer({
     const restorePageLock = rememberPageLock()
     let failureProbe = new AbortController()
     const art = new Artplayer(option)
+    const removeFullscreenListeners = trackFullscreenListeners(art)
     restoringDocumentTitleRef.current = false
     artRef.current = art
     setArtInstance(art)
@@ -1151,6 +1147,7 @@ export default function VideoPlayer({
       try { art.pause() } catch {}
       restoreDocumentTitle()
       try { art.destroy() } catch (err) { console.warn('VideoPlayer: ArtPlayer destroy failed', err) }
+      removeFullscreenListeners()
       try {
         artContainerRef.current?.querySelectorAll('.artplayer-plugin-ass, .JASSUB, canvas[data-mediatree-subtitle="ass"]').forEach(node => node.remove())
       } catch {}
@@ -1199,7 +1196,7 @@ export default function VideoPlayer({
     if (!art) return
     const item = art.setting.find('setting_vr')
     if (item) {
-      item.tooltip = vrMode === 'off' ? '关' : vrMode
+      item.tooltip = vrLabel(vrMode)
       art.setting.update(item)
     }
   }, [vrMode])

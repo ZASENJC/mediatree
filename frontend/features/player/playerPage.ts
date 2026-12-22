@@ -1,3 +1,4 @@
+import type Artplayer from 'artplayer'
 import { apiErrorFrom, errorText, isAbortError } from '../../sdk/api/errors'
 
 /** 记下播放器会改动的页面样式，返回恢复函数；别的功能设置的值不能被抹掉。 */
@@ -55,4 +56,21 @@ export async function playbackFailure(src: string, signal: AbortSignal): Promise
     signal.removeEventListener('abort', abort)
     request.abort()
   }
+}
+
+/**
+ * ArtPlayer 5.4 在首次 loadedmetadata 时给 document 挂全屏监听，销毁时不移除，
+ * 整个播放器会因此留在内存里。在它注册的那一刻记下来，返回的函数负责移除。
+ */
+export function trackFullscreenListeners(art: Artplayer): () => void {
+  const added: Array<[string, EventListenerOrEventListenerObject]> = []
+  art.template.$player.addEventListener('loadedmetadata', () => {
+    const original = document.addEventListener
+    document.addEventListener = (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      if (/fullscreen(change|error)$/i.test(type)) added.push([type, listener])
+      original.call(document, type, listener, options)
+    }
+    window.setTimeout(() => { document.addEventListener = original }, 0)
+  }, { capture: true, once: true })
+  return () => added.forEach(([type, listener]) => document.removeEventListener(type, listener))
 }

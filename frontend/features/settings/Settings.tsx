@@ -43,7 +43,8 @@ const SETTINGS_DRAWER_CLOSE_MS = 420
 const SCAN_RESULTS: Record<string, string> = {
   done: '刮削完成',
   cancelled: '扫描已取消',
-  disabled: '媒体库已停用',
+  // 后端用 disabled 表示"刮削器选了不刮削"，扫描本身已完成。
+  disabled: '扫描完成（未启用刮削）',
   not_found: '找不到这个媒体库',
 }
 

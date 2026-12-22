@@ -113,6 +113,7 @@ export default function App({ shell }: { shell: Shell }) {
   const { tasks } = useTasks()
   const activeTaskCount = tasks.filter(isActiveTask).length
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [taskPanelOpen, setTaskPanelOpen] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [desktopSearchOpen, setDesktopSearchOpen] = useState(false)
   const [hasUpdate, setHasUpdate] = useState(() => getUpdateNotification().available)
@@ -730,9 +731,12 @@ export default function App({ shell }: { shell: Shell }) {
                 ref={moreBtnRef}
                 onClick={() => setMobileNavOpen(v => !v)}
                 className="rounded-full px-1.5 py-1.5 text-xs text-white transition-colors hover:bg-white/10 sm:px-2"
-                aria-label="更多导航"
+                aria-label={activeTaskCount > 0 ? '更多导航，有任务进行中' : '更多导航'}
               >
-                ···
+                <span className="relative">
+                  ···
+                  {activeTaskCount > 0 && <span className="absolute -right-1.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-apple-blue" />}
+                </span>
               </button>
             </div>
             </nav>
@@ -755,6 +759,18 @@ export default function App({ shell }: { shell: Shell }) {
                     </span>
                   </Link>
                 ))}
+                {activeTaskCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileNavOpen(false)
+                      setTaskPanelOpen(true)
+                    }}
+                    className="block w-full rounded-3xl px-3 py-2 text-left text-sm text-white transition-colors hover:bg-white/10"
+                  >
+                    任务 ({activeTaskCount})
+                  </button>
+                )}
               </div>
               <div className="fixed inset-0 z-[60]" onClick={() => setMobileNavOpen(false)} />
             </>
@@ -781,7 +797,7 @@ export default function App({ shell }: { shell: Shell }) {
                 <span className="topbar-library-label">{currentLibraryDisplayLabel}</span>
               </span>
             )}
-            <TaskIndicator tasks={tasks} activeCount={activeTaskCount} />
+            <TaskIndicator tasks={tasks} activeCount={activeTaskCount} open={taskPanelOpen} onOpenChange={setTaskPanelOpen} />
             <form onSubmit={handleSearch} className={`topbar-search-form ${desktopSearchOpen ? 'is-open' : ''} hidden sm:flex`}>
               {desktopSearchOpen ? (
                 <>
@@ -932,7 +948,8 @@ export default function App({ shell }: { shell: Shell }) {
         )}
       </main>
 
-      {settingsDrawerOpen && <ModuleStatusPanel status={manifestStatus} shell={shell} />}
+      {/* 旧后端没有功能包清单，这不是需要用户知道的问题。 */}
+      {settingsDrawerOpen && manifestStatus.reason !== 'endpoint_missing' && <ModuleStatusPanel status={manifestStatus} shell={shell} />}
 
       {showLibraryModal && (
         <LibraryModal
