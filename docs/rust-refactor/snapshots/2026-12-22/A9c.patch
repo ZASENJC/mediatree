@@ -1,0 +1,2231 @@
+diff --git a/contracts/diff-rules.yaml b/contracts/diff-rules.yaml
+index f59f25fbdaa8b707391adeb85e2fcf3ca0c91e1e..1b78e124668081328be8451ab14285baa292aa37 100644
+--- a/contracts/diff-rules.yaml
++++ b/contracts/diff-rules.yaml
+@@ -636,25 +636,39 @@ diff_rules:
+
+   - id: R-017
+     diff: DIFF-017
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
+     scope: {kind: db, tables: [user_data], column: is_favorite}
+-    would_compare:
++    compare:
+       mode: identical
+-      require: {is_favorite: 0}
+-    reason: "死列，Python 与 Rust 都恒为 0，本不需要放行；登记为 pending 表示“如果出现非 0 值，不得用这条规则解释”。"
++    reason: "收藏语义来自 tags；保存播放进度继续写 0，查询不读取 is_favorite。"
+
+   - id: R-018
+     diff: DIFF-018
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
+-    scope: {kind: route, routes: [catalog.movie_tags.remove, catalog.folder_watched], tables: [tags, user_data]}
+-    would_compare:
+-      mode: identical
+-      require: {played-remains: unchanged, watched-tag-refilled: true}
+-    reason: "Rust 完全复现 Python 的收藏/已看分裂行为，理论上零差异；pending 表示不得用这条规则解释任何真实差异。"
++    registry_status: approved
++    harness: not_applicable
++    enforcement: waive
++    scope: {kind: mixed, routes: [catalog.movie_tags.remove, catalog.folder_watched, catalog.detail, user_state.progress.get], tables: [user_data], columns: [played, playback_position_ticks]}
++    compare:
++      mode: conditional-db
++      snapshot: before-request
++      when: "成功删除单片 watched 标签或对文件夹设置 watched:false；从操作前快照选出该请求命中的已有 Web 用户记录"
++      align: [user_id, item_path]
++      require:
++        played: 0
++        playback_position_ticks: "操作前有效时长大于零且进度 ≥90% 时为 0，否则精确等于原值"
++        other_columns_identical: true
++        other_rows_identical: true
++        write_response_identical: true
++      readback:
++        when: "同一成功请求命中同一影片与 Web 用户，且已分别验证左侧符合冻结 Python 后态、右侧符合本条的清零规则；仅核对此后对该影片和用户的读取"
++        catalog.detail: [tags, playback_position, progress_percent]
++        user_state.progress.get: [played, position, progress_percent]
++        require: "tags 仅可失去 Python 由 played 补回的 watched，其他标签及顺序一致；位置、百分比依照各读路由原有时长换算与舍入计算；其他字段和 HTTP 状态精确相同"
++      else: {mode: identical}
++    verify: "A9c-G2。E1c/E2 对单片和文件夹覆盖低于、等于、超过 90% 及无有效时长，核对原响应、其他用户/影片/列；重读详情和进度。A10 接线前，库导出或回读的真实差异一律判失败。"
++    reason: "ADR-017 只允许可追溯到成功取消已看的变化。E1c 参照 CCR-003 补齐跨列组写入。"
+
+   # ---- specials filtering / folder tree --------------------------------------
+   - id: R-019
+@@ -703,109 +717,89 @@ diff_rules:
+
+   - id: R-022
+     diff: DIFF-022
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
+     scope: {kind: route, routes: [user_state.progress.save]}
+-    would_compare:
++    compare:
+       mode: identical
+-      ignored_request_fields: [stopped]
+-    reason: "stopped 是死参数，两侧行为相同；pending 表示不得用它解释响应差异。"
++    reason: "stopped 可传入，保存结果与持久化行为均不受其值影响。"
+
+   - id: R-023
+     diff: DIFF-023
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
+-    scope: {kind: route, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.folders, user_state.progress.get, user_state.progress.save]}
+-    would_compare:
+-      mode: right-authoritative
+-      fields: ["movies[*].progress_percent", "tree[*].progress_percent", "progress_percent", "children[*].progress_percent"]
+-      require: {rounding: "round_ties_even"}
+-      max_abs_delta: 1
+-      note: "max_abs_delta 是整数舍入差，不是百分比容错；08-verification.md section 2 禁止的是“按比例放行”，不是整数边界差"
+-    reason: "Python 的 round() 是 banker's rounding，Rust 必须用 round_ties_even()，在 .5 边界上差 1。未批准前按 Python 结果判定。"
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
++    scope: {kind: route, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail, catalog.folders, catalog.folder_specials.get, user_state.recent_watched]}
++    compare:
++      mode: identical
++    reason: "仅 Python 调用 round 的百分比按 ties-to-even 精确取整，.5 也不得差 1。"
+
+   - id: R-024
+     diff: DIFF-024
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
+-    scope: {kind: route, routes: [catalog.movies, user_state.recent_watched]}
+-    would_compare:
+-      mode: right-authoritative
+-      when: {query: {limit: "<0"}}
+-      note: "get_movies 宽松（SQLite 视为无限制），get_recent_watched 夹到 0；两者行为不同，必须逐字复现"
+-    reason: "金标 movies_negative_limit / movies_negative_offset / recent_negative_limit 已记录 Python 行为，未批准前以它为准。"
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
++    scope: {kind: route, routes: [catalog.movies, catalog.favorites, user_state.recent_watched]}
++    compare: {mode: identical}
++    verify: "E1c/E2：B6 夹具上收藏 limit=-1、offset=-3 与 limit=50、offset=0 的结果逐项相同；limit=0 时列表为空、total 不变。"
++    reason: "movies 与 favorites 同用 get_movies，沿用 SQLite 的负 limit / offset 语义；recent_watched 将两者夹到 0。"
+
+   - id: R-025
+     diff: DIFF-025
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
++    registry_status: approved
++    harness: not_applicable
++    enforcement: waive
+     scope: {kind: route, routes: [catalog.movies]}
+-    would_compare:
+-      mode: right-authoritative
+-      when: {query: {category_id: "missing-or-empty"}}
+-    reason: "金标 movies_category_missing / movies_category_empty_ids 各 20 行；未批准前按 Python 的“过滤器失效返回全量”比较。"
++    compare:
++      mode: conditional
++      when: {query: {category_id: nonzero}, category_row: "不存在或 movie_ids 为空数组"}
++      then:
++        mode: right-authoritative
++        require: {status: 200, body: {movies: [], total: 0}, other_fields_identical: true}
++      else: {mode: identical}
++    verify: "A9c-G1。E1c 用 movies_category_missing / movies_category_empty_ids 验证批准结果；A10 接线前应观察到两个正确空列表也被严格拒绝。用有成员分类、错误 total、额外键做反例。"
++    reason: "启用分类筛选后，缺失的分类和空分类都没有成员。"
+
+   - id: R-026
+     diff: DIFF-026
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
+     scope: {kind: route, routes: [catalog.search]}
+-    would_compare:
+-      mode: right-authoritative
+-      when: {query: {q: ""}}
+-      require: {movies: [], total: 0}
+-      note: "函数层不过滤空 q（金标 search_empty_q 20 行），路由层返回空；两层语义不同，harness 只看路由层"
+-    reason: "未批准前按 Python 路由层行为比较。"
++    compare:
++      mode: identical
++    reason: "路由层空 q 返回 movies=[]、total=0；底层 search_movies 空串保留 Python 查询行为。"
+
+   - id: R-027
+     diff: DIFF-027
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
+     scope: {kind: route, routes: [catalog.detail]}
+-    would_compare:
+-      mode: key-aligned
+-      absent_field_treated_as: null
+-      contradicts: comparison.json.null_vs_missing
+-    reason: "详情响应键集是动态的（命中 javdb_cache 会补键）。若批准，需要在本文件里为这条路由单独关闭“null 与缺省字段必须区分”。见 known_gaps。"
++    compare:
++      mode: identical
++    reason: "按缓存命中与字段补全规则精确比较键集和值，缺省与 null 仍有区别。"
+
+   - id: R-028
+     diff: DIFF-028
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
+     scope: {kind: route, routes: [user_state.recent_watched]}
+-    would_compare:
++    compare:
+       mode: identical
+-      fixture: "recent_watched_matrix 的 OLD-S01E02 不出现"
+-    reason: "Rust 严格复现现有查询结构（季兄弟查询不带 14 天窗口），预期零差异；pending 表示不得用它解释差异。"
++    reason: "继续观看的主查询保留 14 天窗口，同季兄弟查询保留原有范围。"
+
+   - id: R-029
+     diff: DIFF-029
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
+-    scope: {kind: route, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail, catalog.review_queue.list, user_state.recent_watched, catalog.library_settings.list], tables: [tags, library_settings]}
+-    would_compare:
+-      mode: key-aligned
+-      collections:
+-        - path: "$.movies[*].tags[*]"
+-          mode: set-equal
+-          note: "tags 数组按集合比较（字符串数组，元素不可对齐，用集合语义）"
+-        - path: "$.tags[*]"
+-          mode: set-equal
+-          routes: [catalog.detail]
+-        - path: "$"
+-          mode: key-aligned
+-          key: media_root
+-          routes: [catalog.library_settings.list]
+-          note: "顶层数组按 media_root 对齐，不是集合：同一 media_root 只应出现一次"
+-    reason: "SELECT 没有 ORDER BY，结果顺序依赖表内物理顺序。这是比较方式（集合 / 对齐键），不是字段路径，所以单独用 collections 表达。未批准前仍按顺序比较。"
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
++    scope: {kind: mixed, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail, catalog.folder_specials.get, user_state.recent_watched, catalog.library_settings.list], tables: [tags, library_settings]}
++    compare:
++      mode: identical
++    reason: "读取 tags 和 library_settings 沿用 Python 查询顺序。HTTP 和 DB 导出沿用各自原有比较方式。"
+
+   - id: R-030
+     diff: DIFF-030
+@@ -843,12 +837,17 @@ diff_rules:
+
+   - id: R-033
+     diff: DIFF-033
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
++    enforcement: waive
+     scope: {kind: pure-function, crate: mt-naming, function: extract_jav_code}
+-    verify: "金标 title_match.code.json 的 extract_jav_code 逐条比较"
+-    reason: "纯函数。"
++    compare:
++      mode: conditional
++      when: {explicit_match: preceded-by-whitespace}
++      then: {mode: right-authoritative, require: {result: "同一输入上既有紧凑模式的匹配结果，未命中为 None"}}
++      else: {mode: identical}
++    verify: "E3 的 mt-naming 测试对照 title_match.code.json；输入 hello ABP-123 ABC456 应继续匹配 ABC-456，只有 hello ABP-123 时紧凑模式仍未命中。"
++    reason: "仅放行原本因显式番号前有空白而提前返回的分支。"
+
+   - id: R-034
+     diff: DIFF-034
+@@ -861,12 +860,17 @@ diff_rules:
+
+   - id: R-035
+     diff: DIFF-035
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
++    enforcement: waive
+     scope: {kind: pure-function, crate: mt-naming, function: clean_folder_name}
+-    verify: "金标 title_match.matching.json 的 clean_* 与 title_matches 逐条比较"
+-    reason: "纯函数。"
++    compare:
++      mode: conditional
++      when: {removed_four_digits: part-of-title}
++      then: {mode: right-authoritative, require: {result: "按 E3 的用例期望保留属于片名的数字，其他清洗步骤照旧"}}
++      else: {mode: identical}
++    verify: "E3 的 mt-naming 金标测试分别对 1917、2001.A.Space.Odyssey、Blade.Runner.2049 断言保留数字及正确匹配，其他命名金标除已登记项外相同。"
++    reason: "保留数字片名中的数字；具体清洗规则与案例期望由 E3 设计。"
+
+   - id: R-036
+     diff: DIFF-036
+@@ -897,57 +901,73 @@ diff_rules:
+
+   - id: R-039
+     diff: DIFF-039
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
++    enforcement: do-not-waive
+     scope: {kind: pure-function, crate: mt-naming, function: strip_language_suffix}
+-    verify: "金标 anime_naming.parse.json 与 title_match.cleaning.json"
+-    reason: "纯函数；Rust 正则的 $ 语义与 Python 不同，必须用 \\z 或手工裁剪。"
++    compare:
++      mode: identical
++    verify: "E3：用 anime_naming.parse.json 和 title_match.cleaning.json 对照 LF、CRLF 的清洗结果。"
++    reason: "保留 Python 对末尾单个换行的匹配与保留行为。"
+
+   - id: R-040
+     diff: DIFF-040
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
++    enforcement: do-not-waive
+     scope: {kind: pure-function, crate: mt-naming, function: MEDIA_NOISE_PATTERN}
+-    verify: "金标 + 单测（09 的对比规则栏写的是“无”）"
+-    reason: "纯实现约束（re.VERBOSE 语义），对外不可观察。"
++    compare:
++      mode: identical
++    verify: "E3：用 title_match.cleaning.json 检查连续技术标签、分隔符与两次替换后的清洗结果。"
++    reason: "保留 verbose 模式及两次替换顺序。"
+
+   - id: R-041
+     diff: DIFF-041
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
++    enforcement: do-not-waive
+     scope: {kind: pure-function, crate: mt-naming, function: title_matches}
+-    verify: "金标 title_match.matching.json"
+-    reason: "纯函数。"
++    compare:
++      mode: identical
++    verify: "E3：title_match.matching.json 逐项比较，包含 Aliens 与 Alien 仍互认。"
++    reason: "ADR-017 暂缓修改；复现 Python 的 romaji 子串匹配。"
+
+   - id: R-042
+     diff: DIFF-042
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
++    enforcement: waive
+     scope: {kind: pure-function, crate: mt-naming, function: has_local_data}
+-    verify: "金标 title_match.predicates.json"
+-    reason: "纯函数。"
++    compare:
++      mode: conditional
++      when: {meaningful_local_metadata: true, cover_local: nonempty, stored_length: "<= 64", resolved_file: missing}
++      resolve: "裸缓存键指向配置的 covers_dir/<key>.jpg；本地文件路径指向其实际文件。检查解析目标是否为现有文件。"
++      then: {mode: right-authoritative, require: {result: false}}
++      else: {mode: identical}
++    verify: "E3：同一 16 字符裸键在 covers_dir 中有 JPG / 移走 JPG 时分别为真 / 假；另测普通长短本地路径存在 / 缺失、空路径，以及有文件但无有效元数据（假）。"
++    reason: "仅取消短路径自动算作已有封面的判断。有效的本地元数据仍是必要条件。"
+
+   - id: R-043
+     diff: DIFF-043
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
++    enforcement: do-not-waive
+     scope: {kind: pure-function, crate: mt-naming, function: generate_keyword_queries}
+-    verify: "金标 title_match.search.json"
+-    reason: "纯函数。"
++    compare:
++      mode: identical
++    verify: "E3：title_match.search.json 逐项对照 generate_keyword_queries 的返回列表。"
++    reason: "已干净的名字不额外生成关键词。"
+
+   - id: R-044
+     diff: DIFF-044
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
++    enforcement: do-not-waive
+     scope: {kind: pure-function, crate: mt-naming, function: extract_episode_number}
+-    verify: "金标 anime_naming.parse.json 与 anime_naming.tokens.json"
+-    reason: "纯函数。"
++    compare:
++      mode: identical
++    verify: "E3：anime_naming.parse.json 与 anime_naming.tokens.json 按值比较全角和半角集号。"
++    reason: "复现 Python 对全角数字集号的识别。"
+
+   # ---- NFO / subtitles / scanner / routes -----------------------------------
+   - id: R-045
+@@ -1172,50 +1192,51 @@ diff_rules:
+
+   - id: R-058
+     diff: DIFF-058
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
+-    scope: {kind: pure-function, component: mod-metadata, function: scrape_result_to_legacy}
+-    would_compare:
+-      mode: conditional-db
+-      surface: db-export
+-      tables:
+-        - table: movies
+-          align: path
+-          columns: [keywords, genre, studios]
+-          left_condition: "raw 里的 keywords/genre/studios 被字典的重复键覆盖，恒等于 result.tags/genres/studios 的 join 结果"
+-          right_condition: "删掉先写的那三个键，只保留 result.* 这一组"
+-          require: {keywords_from_raw: never}
+-      note: "未批准前按 Python 的实际输出比较：raw 里的同名值从不生效；如果右侧开始读 raw，必须判失败"
+-    reason: "scrape_result_to_legacy 的返回字典里 keywords/genre/studios 各写两次，后者静默覆盖前者。注意这不是 mt-naming 的函数（任务卡的建议归类有误），它属于 mod-metadata 的 ScrapeResult 到 apply-fields 的纯映射，因此 scope 用 mod-metadata。"
++    registry_status: approved
++    harness: applicable
++    enforcement: do-not-waive
++    scope: {kind: db, tables: [movies], columns: [keywords, genre, studios]}
++    compare:
++      mode: identical
++    reason: "三个字段只来自 ScrapeResult 的对应列表；raw 中的同名值被覆盖。"
+
+   - id: R-059
+     diff: DIFF-059
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
+-    scope: {kind: process, component: mod-metadata, field: scraper_cache.fetched_at}
+-    verify: "缓存行为测试（E7/E8/E9）：在 TZ=UTC+8 下写入一个 fetched_at，断言 160h 时 Python 已过期、Rust 未过期；金标 metadata_orchestration 的 cache_reuse.json"
+-    reason: "Python 用本地时区比较 datetime('now') 写入的 UTC 时间戳，UTC+8 上缓存提前 8 小时过期。待批准，未批准前按 Python 的有效期比较。"
++    enforcement: waive
++    scope: {kind: process, component: mod-metadata, tables: [scraper_cache, javdb_cache], column: fetched_at}
++    compare:
++      mode: conditional
++      when: {check: cache-ttl}
++      then: {mode: right-authoritative, require: {expired: "当前 UTC 时刻减去 UTC fetched_at 严格大于该缓存现有 TTL"}}
++      else: {mode: identical}
++    verify: "E7/E8/E9：固定时钟，对同一 UTC fetched_at 在 UTC 与 Asia/Shanghai 下检查 TTL 前、等于及刚超过 TTL；scraper_cache 与 javdb_cache 均沿用各自时限与旁路语义。"
++    reason: "修正 UTC 存储时间与本地时间直接相减导致的过期偏移。"
+
+   - id: R-060
+     diff: DIFF-060
+-    registry_status: pending
+-    harness: pending
+-    enforcement: refuse-pass
+-    scope: {kind: pure-function, component: mod-metadata, function: _tmdb_scrape_data}
+-    would_compare:
++    registry_status: approved
++    harness: not_applicable
++    enforcement: waive
++    scope: {kind: mixed, routes: [catalog.detail], tables: [movies], columns: [content_rating, genre, javdb_thumbnails, status, studios, tagline]}
++    compare:
+       mode: conditional-db
+-      surface: db-export
+-      tables:
+-        - table: movies
+-          align: path
+-          columns: [content_rating, genre, status, studios, tagline, javdb_thumbnails]
+-          left_condition: "auto 的 ID 路径少 13 个键，replace=true 时这 6 列被写成 NULL/空"
+-          right_condition: "两条路径产出同一套 apply-fields，6 列保留非空值"
+-          require: {auto_path_clears_no_non_empty_column: true}
+-      note: "未批准前按 Python 的“auto 路径清空 6 列”比较；只放行这 6 列由空变非空，其余列仍逐列相同"
+-    reason: "auto 的 ID 路径（_tmdb_scrape_data）比 scrape_result_to_legacy 少 13 个键。待批准，金标 tmdb.auto_path.json 已记录 missing_key_count=13 / cleared_field_count=6。"
++      snapshot: before-request
++      when: {scraper: auto, match: exact-tmdb-id, replace: true}
++      align: path
++      require:
++        columns: [content_rating, genre, javdb_thumbnails, status, studios, tagline]
++        value: "仅本次操作的目标影片、且原路径因缺键写空的列可变；以同一录制源记录的标题路径 apply-fields 独立算出每列期望值，按存储序列化逐列比较"
++        other_columns_identical: true
++        other_rows_identical: true
++      readback:
++        when: "已核实上述来源、操作与后态，且随后读取同一影片"
++        catalog.detail: [content_rating, genre, javdb_thumbnails, status, studios, tagline]
++        require: "只比较已验证的变列按冻结 detail 投影后的确切值，包括缩略图 JSON 解码与适用的原有缓存补全；其余字段、键集、状态精确相同"
++      else: {mode: identical}
++    verify: "A9c-G2。E7/E10 用 tmdb.auto_path.json 的 movie_603 核对同一源值、错误值、其他行列、无先行操作的回读；标题路径和空源值作对照。当前 A10 未实现该豁免。"
++    reason: "ADR-017 只补齐 auto 精确 ID 路径缺失的六列。"
+
+   - id: R-061
+     diff: DIFF-061
+@@ -1345,21 +1366,85 @@ diff_rules:
+ # --------------------------------------------------------------------------- #
+   - id: R-070
+     diff: DIFF-070
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
+-    scope: {kind: global, area: javdatabase}
+-    verify: "javdb_score/javdb_likes 选择器与真实页面不符（20 份录制页 0 次命中），修则改变用户可见评分"
+-    reason: "待批准：修复会改变用户可见数据（评分/模糊搜索命中）。批准前按 Python 现状实现（恒 None / 恒定失败）。"
++    enforcement: do-not-waive
++    scope: {kind: process, component: plugin-javdatabase, fields: [javdb_score, javdb_likes]}
++    compare:
++      mode: identical
++    verify: "E9：离线回放 fixtures/golden/bangumi_javdb/javdb.parse.json 的评分和点赞，两者均按原样比较。"
++    reason: "ADR-017 暂缓修改，保留 Python 在录制页面上的空值。"
+
+   - id: R-071
+     diff: DIFF-071
+-    registry_status: pending
++    registry_status: approved
+     harness: not_applicable
+-    enforcement: refuse-pass
+-    scope: {kind: global, area: javdatabase}
+-    verify: "模糊链卡片正则只认相对 /movies/，93 个真实卡片块中 0 相对 / 64 绝对 → 恒不可用"
+-    reason: "待批准：修复会改变用户可见数据（评分/模糊搜索命中）。批准前按 Python 现状实现（恒 None / 恒定失败）。"
++    enforcement: waive
++    scope: {kind: process, component: plugin-javdatabase, function: search_javdb}
++    compare:
++      mode: conditional
++      when: {element: search-result-card, href: "绝对 HTTP(S) URL 且路径匹配既有 /movies/ 规则"}
++      then: {mode: right-authoritative, require: {candidate: "同一录制页将该链接写成相对路径时得到的候选"}}
++      else: {mode: identical}
++    verify: "E9：离线对照 javdb.fuzzy.json、javdb.search.json，分别回放相对、等价绝对、无影片链接的卡片，核对候选与降级顺序；追加真实录制须先获用户授权。"
++    reason: "仅扩展卡片 href 的 URL 形式，继续使用原有候选选择与降级策略。"
++
++  - id: R-090
++    diff: DIFF-090
++    registry_status: approved
++    harness: not_applicable
++    enforcement: waive
++    scope: {kind: route, routes: [scan.run]}
++    compare:
++      mode: conditional
++      when: {request: accepted-scan, response_contract: approved-E4-CCR}
++      then:
++        mode: right-authoritative
++        require: {status: 200, body: "严格按 E4 通过 CCR 补齐的成功响应比较，每个受理媒体库对应可查询的任务 id"}
++      else: {mode: identical}
++    verify: "E4：用受控扫描任务验证扫描尚未完成时已返回，按每库任务 id 查询 /api/tasks/{id} 和 /api/scan/status 直至完成；非法参数保持同步错误。CCR 定稿前不放行任意成功响应。"
++    reason: "ADR-017 允许受理后先返回；A10 现阶段对新增字段严格拒绝，E4 的响应 CCR 与时序测试就绪后再接入比较。回退 Python 后客户端仍可轮询 /api/scan/status。"
++
++  - id: R-091
++    diff: DIFF-091
++    registry_status: approved
++    harness: not_applicable
++    enforcement: waive
++    scope: {kind: process, components: [mt-net, plugin-runner], surface: outbound-connect}
++    compare:
++      mode: conditional
++      when: {plugin_origin: third-party-upload, check: outbound-connection}
++      then:
++        mode: right-authoritative
++        require: {destination: "白名单域名解析到受限地址时拒绝；每次连接及重定向都复核目标，只连接已审核的地址"}
++      else: {mode: identical}
++    verify: "C7b/E6b：离线假解析器与传输层分别验证首跳及各次重定向拒绝回环、局域网和链路本地地址，连接使用审核地址；三个内置源通过本地代理仍按 Python 行为。"
++    reason: "ADR-018 将出网目标地址检查限定为第三方上传插件，内置刮削器保留 hosts 和局域网代理兼容性。"
++
++  - id: R-092
++    diff: DIFF-092
++    registry_status: approved
++    harness: not_applicable
++    enforcement: waive
++    scope: {kind: route, routes: [backup.restore, backup.restore_upload]}
++    compare:
++      mode: conditional
++      when: {restore: succeeded, left_status: 200, right_status: 200, left_field_missing: "$.orphan_count"}
++      then:
++        mode: right-authoritative
++        require:
++          added_field: "$.orphan_count"
++          type: nonnegative-integer
++          value: "按 CCR-007 对兼容迁移后、切换前的同一候选库视图独立计数，精确等于以下三类源表行数之和（含 0）"
++          tags: "每条 movie_id 找不到 movies.id 的标签计一行，不重复计外键错误"
++          user_data: "所有用户逐行比较 item_id 与 CAST(movies.id AS TEXT) 的精确文本；未命中各计一行"
++          categories: "movie_ids 数组只要有一个可无损解释为整数的成员按 SQLite 数值语义找不到影片，该分类计一行；重复成员不重复计。坏 JSON、非数组、非 ID 自身不计，混合数组中有效 ID 照查"
++          existing_body: "按入口与备份类型保留原有 ok=true 与 message 原文；仅允许该顶层新增键，其他键、类型、值及状态不变"
++          other_fields_identical: true
++          restored_rows_identical: true
++      else: {mode: identical}
++    verify: "A9c-G3。FX-5a 核对 0 与 1+2+1=4、文本 01 与数值字符串 01、保留源行原值及计数失败中止；E15 两个成功响应都须有顶层整数字段，旧响应缺字段表示未统计。错误计数、附加键、行内容变化、失败响应均不能获豁免。"
++    reason: "ADR-018 / CCR-007：只新增经独立验证的孤立行计数，仍核对原 ok、message、完整键集与所有恢复行；DIFF-007/067 的结构校验和失败保全继续适用。"
+
+   - id: R-072
+     diff: DIFF-072
+@@ -1580,9 +1665,8 @@ report:
+ known_gaps:
+   - id: A9-G1
+     about: DIFF-027
+-    issue: "09 的对比规则写“缺省字段视为 null”，与 08-verification.md section 2 的“区分 null 和缺省字段”直接冲突。"
+-    status: pending
+-    proposal: "若批准，只对 catalog.detail 关闭 null_vs_missing，并同步回写 08 section 2；未批准前保持严格。"
++    status: resolved
++    action: "ADR-017：catalog.detail 复现缓存命中与补字段行为，键集和值精确比较，区分 null 与缺省。"
+   - id: A9-G2
+     about: contracts/routes.yaml
+     issue: "A9-G2 已消解：DIFF-016 已批准，routes.yaml 里 subtitles.fonts.upload / metadata.scraper_plugins.install 的 diffs 引用不再指向待批准项。保留本条目作为记录。"
+@@ -1606,8 +1690,8 @@ known_gaps:
+     action: "以 DIFF-046 为准；建议 A10 出报告时把该句标注为“切换后成立，切换前不成立”。"
+   - id: A9-G7
+     about: DIFF-023
+-    issue: "progress_percent 的整数舍入差被写成 max_abs_delta 1，容易被误读为“容错”。"
+-    action: "该字段在 DIFF-023 批准前一律不放行；批准后也只允许这一个字段、且只允许 1 的整数差。"
++    status: resolved
++    action: "ADR-017：DIFF-023 复现 Python 的 round-half-to-even，结果精确相等。"
+   - id: A9b-G1
+     about: tools/golden/validate_diff_rules.py
+     issue: "A9 的 parse_registry 用裸 str.split('|') 切 GFM 表格行，把合法的转义管道 \\| 当成分隔符。09 的 DIFF-061 行含 `string \\| StaffMember[]`，被切成 10 列，状态列因此读成单元格 8（‘F2、F5、C2’），status_kind 返回 unknown，于是“已批准”的 DIFF 被判成不可放行。"
+@@ -1617,14 +1701,30 @@ known_gaps:
+     about: tools/golden/validate_diff_rules.py
+     issue: "A9 的 self_test 与 negative_test 把 DIFF-013 / 016 / 050 硬编码成“待批准”样本。这三条现在都已批准，硬编码会让自测断言一个不再成立的判定。"
+     owner: contract-owner
+-    action: "已修：改为从登记表解析出第一条仍待批准的 DIFF 作为样本（_first_pending / _first_pending_routed / _first_pending_route），批准状态变化时自测自动跟着走。"
++    action: "A9c：在内存副本中注入 DIFF-998 / R-998，检查样本路由存在；两项负测分别断言 enforcement 与 harness 的错误。正式规则和登记文件不含样本。"
+   - id: A9b-G3
+     about: DIFF-058
+     issue: "任务卡的建议归类把 DIFF-058 写成“纯函数 mt-naming”，但 scrape_result_to_legacy 属于 scrapers/utils.py，是 mod-metadata 的 ScrapeResult→apply-fields 映射，与 mt-naming（anime_naming/title_match）无关。"
+     owner: contract-owner
+-    action: "R-058 的 scope 用 mod-metadata + pure-function；如果 E7/E10 的实现把该映射放进别的 crate，只需改 scope.component，判定语义不变。"
++    action: "ADR-017：按 movies 中 keywords、genre、studios 三列精确比较映射结果，E7/E10 同时核对映射函数。"
+   - id: A9b-G4
+     about: DIFF-053
+     issue: "语料里 updater.perform 有三条用例：missing-version（400）、unsupported-mode（500）、no-release（500）。R-053 只放行“无可用版本 → 409 / 上游不可达 → 502-503”，unsupported-mode 的 500 不在放行集合内。"
+     owner: contract-owner
+     action: "若 E16 决定把 unsupported-mode 也改成 400，必须另立 DIFF，不能借用 R-053；否则 unsupported-mode 仍按 Python 的 500 判定。"
++  - id: A9c-G1
++    about: DIFF-025
++    owner: A10 / E1c
++    issue: "候选选择与裁决尚不能证明指定分类为空或缺失，正确的空列表也会失败。"
++    action: "E1c 验证产品，A10 后续经授权用请求与库前态证明非零分类的成员条件，严格检查 200、空列表、整型 total=0 与整份响应键集；此前只作严格比较。"
++  - id: A9c-G2
++    about: [DIFF-018, DIFF-060]
++    owner: A10 / E1c / E2 / E7 / E10
++    issue: "DB 对比只能报告逐列差异；读取器未关联先行操作、前态、行自然键或刮削来源，合法后态和派生回读当前均会失败。"
++    action: "业务卡校验写入与回读，A10 后续经授权串联请求序号、操作前后快照及同一源记录，逐列/字段验证。缺少关联、错值、无关行列、任意其他列表或聚合变化均不得借本条放行。"
++  - id: A9c-G3
++    about: DIFF-092
++    owner: A10 / FX-5a / E15
++    issue: "两个入口新增 orphan_count 仍触发 HTTP 差异。DB 导出将 categories.movie_ids 替换为已匹配影片的有序路径；仅影片 1 存在时，[1,90,90,91] 改成 [1] 或 [1,999] 都可得到 DB 零差异。HTTP 两侧相同时两种损坏均可 pass、waived=0。"
++    action: "FX-5a 对迁移后、切换前同一候选视图独立计数；E15 分别用独立备份验证路径恢复和上传恢复。两者都须把候选与已恢复库中的 tags、user_data、categories 按主键对齐全列，并逐字节比较 categories.movie_ids 原始 TEXT。A10 负责将这两份原始快照与相应恢复操作绑定；只有原值保全、计数准确、原有成功字段相同才可放行精确计数键，缺证据仍拒绝豁免。"
++    cases: "原样恢复并正确报告 0 或 4 应通过专用验收，旧报告缺键仍为未统计。四行样本在两入口分别改写分类为 [1]（实际 4→3）或 [1,999]（4→4），无论两侧 HTTP 报告相同还是新增计数，都必须判原始行保全失败；普通回放的 pass 或独立计数相等均不足以证明保全。"
+diff --git a/contracts/routes.yaml b/contracts/routes.yaml
+index 8d829ec523424cb015b6df15708b314ee2af1cc6..caf9f798fcce89c7c1c1f03f10e5898ff243d14f 100644
+--- a/contracts/routes.yaml
++++ b/contracts/routes.yaml
+@@ -113,7 +113,7 @@ routes:
+       200: "{total: int, roots: [ScanRootResult], all_codes_count: int}"
+       400: "{detail: 'media_root disabled'}"
+       404: "{detail: 'media_root not found'}"
+-    diffs: []
++    diffs: [DIFF-090]
+     notes: "Blocks until scan+scrape finishes (F-10); timeout 0 per 02-architecture.md section 7. Per-root result keys: media_root, queued, trigger, runs, total, removed, cleanup_skipped."
+   - id: scan.status
+     method: GET
+@@ -238,7 +238,7 @@ routes:
+       body_fields: []
+     responses:
+       200: "[{media_root, scraper, tmdb_key, password_hash, enabled}]"
+-    diffs: [DIFF-064]
++    diffs: [DIFF-029, DIFF-064]
+     notes: "Array at the top level, not an envelope."
+   - id: catalog.library_settings.save
+     method: POST
+@@ -280,7 +280,7 @@ routes:
+       body_fields: []
+     responses:
+       200: "{tree: [FolderNode]}"
+-    diffs: [DIFF-021]
++    diffs: [DIFF-021, DIFF-023]
+     notes: FolderNode includes random_cover chosen with random.choice (non-deterministic; DIFF-012 normalization).
+   - id: catalog.search
+     method: GET
+@@ -323,7 +323,7 @@ routes:
+       body_fields: []
+     responses:
+       200: "{movies: [Movie], total: int}"
+-    diffs: [DIFF-061]
++    diffs: [DIFF-023, DIFF-026, DIFF-029, DIFF-061]
+     notes: "Empty q returns {movies: [], total: 0} without touching the DB. field='staff' searches actress/cast/crew."
+   - id: catalog.movies
+     method: GET
+@@ -391,7 +391,7 @@ routes:
+       body_fields: []
+     responses:
+       200: "{movies: [Movie], total: int}"
+-    diffs: [DIFF-061]
++    diffs: [DIFF-023, DIFF-024, DIFF-025, DIFF-029, DIFF-061]
+     notes: "sort='random' maps to ORDER BY RANDOM() (database.py:336); compare as a set (DIFF-012)."
+   - id: catalog.favorites
+     method: GET
+@@ -429,7 +429,7 @@ routes:
+       body_fields: []
+     responses:
+       200: "{movies: [Movie], total: int}"
+-    diffs: [DIFF-061]
++    diffs: [DIFF-023, DIFF-024, DIFF-029, DIFF-061]
+     notes: "Thin wrapper over get_movies(tag='favorite')."
+   - id: catalog.detail
+     method: GET
+@@ -449,7 +449,7 @@ routes:
+     responses:
+       200: Movie
+       404: "{detail: 'Movie not found'}"
+-    diffs: [DIFF-061]
++    diffs: [DIFF-018, DIFF-023, DIFF-027, DIFF-029, DIFF-060, DIFF-061]
+     notes: "Movie row as returned by get_movie_detail (SELECT *)."
+   - id: user_state.progress.get
+     method: GET
+@@ -468,7 +468,7 @@ routes:
+       body_fields: []
+     responses:
+       200: "{position: float, played: bool, progress_percent: float}"
+-    diffs: []
++    diffs: [DIFF-018]
+     notes: Specials always return zeros; played forces progress_percent=100.
+   - id: user_state.progress.save
+     method: POST
+@@ -487,7 +487,7 @@ routes:
+       body_fields: [position, duration, stopped, snapshot]
+     responses:
+       200: "{ok: true, played: bool, position: float, duration: float, progress_percent: float}; for content_role='special' the zeros-and-ignored variant {ok: true, ignored: true, played: false, position: 0, duration: float, progress_percent: 0} (database.py:1322-1338)"
+-    diffs: [DIFF-052]
++    diffs: [DIFF-022, DIFF-052]
+     notes: Watched threshold 0.9; continue-watching min 60s. snapshot=true schedules generate_continue_snapshot via BackgroundTasks (event playback.progress_saved in Rust).
+   - id: host.config.get
+     method: GET
+@@ -556,7 +556,7 @@ routes:
+       body_fields: []
+     responses:
+       200: "{movies: [Movie], total: int}"
+-    diffs: []
++    diffs: [DIFF-023, DIFF-024, DIFF-028, DIFF-029]
+     notes: Continue-watching window is 14 days (CONTINUE_WATCHING_MAX_AGE_DAYS).
+   - id: gateway.change_password
+     method: POST
+@@ -806,7 +806,7 @@ routes:
+     responses:
+       200: "{ok: true}"
+       400: "{detail: 'folder required'}"
+-    diffs: []
++    diffs: [DIFF-018]
+     notes: "watched defaults to true and is stored as the 'watched' tag."
+   - id: catalog.folder_specials.get
+     method: GET
+@@ -840,7 +840,7 @@ routes:
+     responses:
+       200: "{show_specials: bool, special_count: int, movies: [Movie]}"
+       400: "{detail: 'folder required' | 'media_root required'}"
+-    diffs: []
++    diffs: [DIFF-023, DIFF-029]
+     notes: include_movies=1 returns the movie rows even when show_specials is off.
+   - id: catalog.folder_specials.save
+     method: POST
+@@ -1137,7 +1137,7 @@ routes:
+       body_fields: []
+     responses:
+       200: "{ok: true}"
+-    diffs: []
++    diffs: [DIFF-018]
+     notes: The frontend percent-encodes the tag; the path segment is single-segment in both stacks.
+   - id: catalog.movie_delete
+     method: DELETE
+@@ -1638,7 +1638,7 @@ routes:
+     responses:
+       200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully'}"
+       400: "{detail: 'Backup file path required' | 'Invalid backup file type: <suffix>' | 'Backup file not found' | 'Backup file path is outside data directory' | 'Invalid backup archive path' | 'Unsupported backup member type' | 'Invalid backup file'}"
+-    diffs: [DIFF-007, DIFF-066]
++    diffs: [DIFF-007, DIFF-066, DIFF-092]
+     notes: No frontend caller (Settings restores via the upload route). Restore must pause writers and clear -wal/-shm (DIFF-007).
+   - id: backup.restore_upload
+     method: POST
+@@ -1657,7 +1657,7 @@ routes:
+     responses:
+       200: "{ok: true, message: 'Backup restored successfully'}"
+       400: "{detail: 'No file uploaded' | 'Invalid file type, expected .db or .tar.gz'}"
+-    diffs: [DIFF-007, DIFF-066]
++    diffs: [DIFF-007, DIFF-066, DIFF-092]
+     notes: "Called by a direct fetch() in Settings.tsx:1015 (no endpoints.ts method, hence empty frontend_callers). Same DIFF-007 requirements."
+   - id: playback.stream
+     method: GET
+diff --git a/docs/rust-refactor/09-diff-registry.md b/docs/rust-refactor/09-diff-registry.md
+index 01a45da639e7e80f55471a655ce8b6d1110e8a9b..e336cffb8cf1daf0a7b63e2461c2382669634523 100644
+--- a/docs/rust-refactor/09-diff-registry.md
++++ b/docs/rust-refactor/09-diff-registry.md
+@@ -24,34 +24,34 @@
+ | DIFF-014 | 旧 Python 插件显示为“需要迁移” | ADR-008 | 动态加载 `plugin.py` | 不再加载；`/api/scraper-plugins` 中这些插件的 `error` 字段为中文的“需要迁移到 Wasm 插件”，且不能启用；正在使用它们的媒体库回退到默认刮削器 | 第三方插件需要按新规范重写 | 插件相关接口按规则判定 | E10 | 已批准 |
+ | DIFF-015 | `/api/version` 改由 host 提供 | F-12 | 由 updater 提供 | 由 host 提供，字段完全相同 | 无 | 响应相同 | C4 | 已批准 |
+ | DIFF-016 | 字体上传保留原始文件名并校验内容 | F-13 | 保存为临时文件名 `tmpXXXXXXXX.ttf`（B7 实测：按原名删返回 404）；内容不校验，25 字节非字体文件也被接受 | 使用经过清理的原始文件名（basename，拒绝路径分隔符），**同名冲突时覆盖**（加后缀会让同一字体出现多条记录）；校验 magic bytes（`\x00\x01\x00\x00` / `OTTO` / `true` / `ttcf`），非字体文件返回 400 | 字体列表显示真实文件名；非法文件不再被接受 | 行为测试；字体名不再机器相关 | E14 | 已批准 |
+-| DIFF-017 | `user_data.is_favorite` 是死列，Rust 保留列但永不写非零、永不读 | B6 Q1 | 建表有该列（`db/migrations.py:224`），`save_progress` 的 INSERT 把 `is_favorite` 硬编码为 `0`（`database.py:1349,1358-1360`），全仓无任何读取点（`grep -rn is_favorite backend/ frontend/` 只命中这两行） | 列保留（05-data-compat 禁止改表结构），`save_progress` 继续显式写 `0`，任何查询都不读该列；收藏语义只走 `tags('favorite')` | 无（现状即如此） | 逐列比较导出时该列恒为 0 | E1、E2、D2 | 待批准 |
+-| DIFF-018 | 收藏与已看分裂在 `tags` 与 `user_data` 两处，且 `played` 不可撤销 | B6 Q1 | `tags` 有 `favorite`/`watched` 两种 tag（`database.py:1161-1213`）；`user_data.played` 由 `save_progress` 在 `pos/total>=0.9` 时置 1（`:1345,1354`）且永不清零；读取时 `played` 会补回 `watched` tag（`:394-395`）。因此 `DELETE /api/movies/{id}/tags/watched` 与 `POST /api/folder/watched {watched:false}` 都无法真正取消已看 | 完全复现 Python 行为：`catalog.tags.remove` 不联动 `user_data`；已看判定为 `played OR watched_tag OR (pos/duration>=0.9)` 的 OR 关系（`:494-499`、`:788-790`）。是否提供真正的"取消已看"由 OPEN-B6-1 决定 | 用户点了"取消已看"后徽标仍显示已看（现状） | 响应与导出逐字段相同 | E1、E2 | 待批准 |
++| DIFF-017 | `user_data.is_favorite` 是死列，Rust 保留列但永不写非零、永不读 | B6 Q1 | 建表有该列（`db/migrations.py:224`），`save_progress` 的 INSERT 把 `is_favorite` 硬编码为 `0`（`database.py:1349,1358-1360`），全仓无任何读取点（`grep -rn is_favorite backend/ frontend/` 只命中这两行） | 列保留（05-data-compat 禁止改表结构），`save_progress` 继续显式写 `0`，任何查询都不读该列；收藏语义只走 `tags('favorite')` | 无（现状即如此） | 逐列比较导出时该列恒为 0 | E1、E2、D2 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-018 | 收藏与已看分裂在 `tags` 与 `user_data` 两处，且 `played` 不可撤销 | B6 Q1 | `tags` 有 `favorite`/`watched` 两种 tag（`database.py:1161-1213`）；`user_data.played` 由 `save_progress` 在 `pos/total>=0.9` 时置 1（`:1345,1354`）且永不清零；读取时 `played` 会补回 `watched` tag（`:394-395`）。因此 `DELETE /api/movies/{id}/tags/watched` 与 `POST /api/folder/watched {watched:false}` 都无法真正取消已看 | 移除 `watched` 或对文件夹设置 `watched:false` 时，对受影响影片同时将 `user_data.played` 置 0；若操作前有效时长大于零且进度 ≥90%，将 `playback_position_ticks` 清零，否则保留续播位置。由 E1c 参照 CCR-003 通过 CCR 补齐跨列组写入 | 取消已看后徽标消失，低于 90% 的续播位置保留；回退 Python 仍可读 | 按操作前快照和用户/影片核对两列的确切后态；写响应保持一致，只有同一已验证变更引出的详情徽标、位置及进度回读可不同。A10 尚未接线，差异仍失败 | E1c、E2 | 已批准（见 ADR-017） |
+ | DIFF-019 | `/api/review-queue` 缺特殊集过滤 | B6 §6.5 | `SELECT COUNT(*) FROM movies WHERE pending_review=1`（`database.py:1474`）与对应 SELECT（`:1486`）都没有 `content_role` 条件；上游 `scanner.py:731,1145` 的 `pending_review` UPDATE 按 `folder_levels` 全量打标，也不过滤 | Rust 在两处查询都加 `COALESCE(content_role,'main') != 'special'`，并在 approve/clear 时同样跳过特殊集。**B3a 补充**：写侧 `pending_review=1` 的 UPDATE（`scanner.py:731,1145`）同样缺过滤，一并加 | 特殊集不再出现在待审队列 | 只比较非特殊集行；`total` 相应变小 | E1、E10 | 已批准 |
+ | DIFF-020 | `/api/folder-backdrops` 缺特殊集过滤 | B6 §6.5 | 三段查询 `WHERE folder_levels=?` / `LIKE ?` / `(folder_levels=? OR folder_levels LIKE ?)` 都没有 `content_role` 条件（`main.py:956,962,969`）。只有特殊集的目录会命中特殊集的 `tmdb_id`（实测命中 `tmdb_id=999`） | Rust 加 `COALESCE(content_role,'main') != 'special'`；只有特殊集的目录返回 `{"backdrops":[],"logos":[]}` | 特殊集目录不再借用错误的 TMDB 背景 | 该路由按 DIFF 后的响应判定 | E1 | 已批准 |
+ | DIFF-021 | 目录树按 `folder_levels` 单键聚合，跨媒体库串味 | B6 Q3 | `GROUP BY folder_levels` 且 `media_root` 取 `MAX(media_root)`（`database.py:783-791`），不同库的同名目录被合并；父子节点可能标着不同的库名（金标 `folder_tree_all.json`：`Show/S01.media_root=/media/library2`，父节点 `/media/library`），`Show.movie_count` 因此是 4 而非同库的 3 | Rust 按 `(media_root, folder_levels)` 聚合；`/api/folders` 不带 `media_root` 时改为按库分组或以库为根节点 | 多库用户不再看到合并后的错误计数和错标库名 | 单库场景（harness 主要语料）结果相同；多库场景按 DIFF 判定 | E1 | 已批准 |
+-| DIFF-022 | `save_progress` 的 `stopped` 参数是死参数 | B6 Q2 | `stopped` 只在签名里出现（`database.py:1316`），函数体无任何引用；路由层读取后原样传入（`main.py:334`） | Rust 保留请求字段以兼容前端（`api.saveProgress` 会发 `stopped`），但忽略其值 | 无 | 响应与导出相同 | E2 | 待批准 |
+-| DIFF-023 | `round()` 语义差异（banker's rounding） | B6 §3.1.2 | `_attach_progress` 用 Python `round((pos/duration)*100)`（`database.py:391`），是 round-half-to-even：`round(2.5)=2`、`round(0.5)=0`。另 `get_folder_tree_from_db` 的 `round(watched/item*100)`（`:918`）同理 | Rust 用 `f64::round_ties_even()`，不用默认的 `round()`（away-from-zero） | `progress_percent` 在 .5 边界上差 1 | 逐字段比较 `progress_percent` | E2、D2 | 待批准 |
+-| DIFF-024 | `limit`/`offset` 负值的宽松语义 | B6 Q3.6 | `get_movies` 把 `limit=-1` 直接拼进 SQL，SQLite 视为无限制（返回全部）；`offset=-3` 视为 0（`database.py:343`）。`get_recent_watched` 则用 `max(0,int(...))` 把负数夹到 0，`limit=-5` 返回空数组（`:655-656`）。两者行为不同 | Rust 逐字复现两者差异（`/api/movies` 宽松、`/api/recent-watched` 夹紧），或在 CLI 层登记收紧 | 无（负值不是正常输入） | 金标 `movies_negative_limit` / `movies_negative_offset` / `recent_negative_limit` | E1、E2 | 待批准 |
+-| DIFF-025 | `category_id` 指向不存在或空分类时静默返回全部 | B6 §3.1.1 | `category_id` 真值时先查 `categories`；`row` 不存在或 `movie_ids=[]` 时**不加任何条件**（`database.py:311-319`），等于过滤器失效，返回全量 | Rust 复现 Python 行为（不加条件）；是否改为返回空集或其他错误码由 OPEN-B6-5 决定 | 无（异常输入） | 金标 `movies_category_missing` / `movies_category_empty_ids` 各 20 行 | E1 | 待批准 |
+-| DIFF-026 | `search_movies("")` 与 `/api/search?q=` 语义不一致 | B6 §3.1.4 | 函数层不过滤空 `q`，返回全部（金标 `search_empty_q.json` 20 行）；路由层 `if not q: return {"movies": [], "total": 0}`（`main.py:295-296`） | Rust 在 catalog 模块的路由层保留"空 q → 空结果"，`mt-store` 的查询函数照抄函数层语义 | 无 | 金标两套都记录 | E1、D2 | 待批准 |
+-| DIFF-027 | `GET /api/detail/{id}` 的响应字段集是动态的 | B6 §2.5 | 命中 `javdb_cache` 时会把缓存里的 `director`/`studio`/`javdb_comments` 等键"补"进响应（`database.py:1094-1120`），因此同一接口的键数不固定（金标：`detail_alpha.json` 56 键、`detail_special.json` 52 键） | Rust 用可选字段 + `skip_serializing_if = "Option::is_none"` 复现，不能定义成固定 DTO；只有缓存命中且库中为空时才补 | 无 | 按字段路径比较，缺省字段视为 null | E1 | 待批准 |
+-| DIFF-028 | 继续观看的"季兄弟"查询不带 14 天窗口 | B6 §3.1.3 | 主 activity 查询带 `>= datetime('now','-14 days')`（`database.py:571`），但为"看下一集"展开的同季兄弟查询（`:589-608`）**只带特殊集过滤**，不带到期窗口。若某季有一集是 15 天前看完的，主行被过滤后该季不会进入 `season_keys`，因此当前**不会**误推荐；但一旦同一季还有别的近期活动，兄弟行会被全量拉入 | Rust 严格复现现有查询结构（同样不带窗口），不擅自收紧 | 无 | 金标 `recent_watched_matrix` 的 `OLD-S01E02` 不出现 | E2 | 待批准 |
+-| DIFF-029 | `tags` 与 `library_settings` 的读取没有 `ORDER BY` | B6 §6 | `SELECT movie_id, tag FROM tags WHERE movie_id IN (...)`（`database.py:353-356,995-1005`）、`SELECT tag FROM tags`（`:1065`）、`SELECT * FROM library_settings`（`:1293`）都没有排序，结果顺序依赖表内物理顺序 | Rust 保持无序（不引入额外排序，避免与 Python 顺序不同）；金标比较时 `tags` 按集合、`library_settings` 按 `media_root` 对齐 | 无 | `tags` 数组按集合比较；`library_settings` 按 `media_root` 对齐 | E1、D2、A10 | 待批准 |
++| DIFF-022 | `save_progress` 的 `stopped` 参数是死参数 | B6 Q2 | `stopped` 只在签名里出现（`database.py:1316`），函数体无任何引用；路由层读取后原样传入（`main.py:334`） | Rust 保留请求字段以兼容前端（`api.saveProgress` 会发 `stopped`），但忽略其值 | 无 | 响应与导出相同 | E2 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-023 | `round()` 语义差异（banker's rounding） | B6 §3.1.2 | `_attach_progress` 用 Python `round((pos/duration)*100)`（`database.py:391`），是 round-half-to-even：`round(2.5)=2`、`round(0.5)=0`。另 `get_folder_tree_from_db` 的 `round(watched/item*100)`（`:918`）同理 | Rust 用 `f64::round_ties_even()`，不用默认的 `round()`（away-from-zero） | 无；.5 边界与 Python 同样取偶 | 需要取整的百分比精确比较，不允许相差 1 | E2、D2 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-024 | `limit`/`offset` 负值的宽松语义 | B6 Q3.6 | `get_movies` 把 `limit=-1` 直接拼进 SQL，SQLite 视为无限制（返回全部）；`offset=-3` 视为 0（`database.py:343`）。`get_recent_watched` 则用 `max(0,int(...))` 把负数夹到 0，`limit=-5` 返回空数组（`:655-656`）。两者行为不同 | 复现 Python：`/api/movies` 和 `/api/favorites` 共用 get_movies，负 limit 不限量、负 offset 当作 0；`/api/recent-watched` 将负值夹到 0 | 无（负值不是正常输入） | 现有负分页金标；收藏 limit=-1 / offset=-3 与 50 / 0 对照，limit=0 的 total 保留 | E1、E2 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-025 | `category_id` 指向不存在或空分类时静默返回全部 | B6 §3.1.1 | `category_id` 真值时先查 `categories`；`row` 不存在或 `movie_ids=[]` 时**不加任何条件**（`database.py:311-319`），等于过滤器失效，返回全量 | 指定非零 `category_id` 且分类不存在或 `movie_ids=[]` 时返回空列表和总数 0；未指定分类及已有成员的分类仍按 Python 查询 | 空分类不再显示其他影片 | 仅该分类分支要求 200、`movies=[]`、整型 `total=0` 且键集精确。E1c 校验；A10 尚未接线路由与分类前态，差异仍失败 | E1c | 已批准（见 ADR-017） |
++| DIFF-026 | `search_movies("")` 与 `/api/search?q=` 语义不一致 | B6 §3.1.4 | 函数层不过滤空 `q`，返回全部（金标 `search_empty_q.json` 20 行）；路由层 `if not q: return {"movies": [], "total": 0}`（`main.py:295-296`） | Rust 在 catalog 模块的路由层保留"空 q → 空结果"，`mt-store` 的查询函数照抄函数层语义 | 无 | 金标两套都记录 | E1、D2 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-027 | `GET /api/detail/{id}` 的响应字段集是动态的 | B6 §2.5 | 命中 `javdb_cache` 时会把缓存里的 `director`/`studio`/`javdb_comments` 等键"补"进响应（`database.py:1094-1120`），因此同一接口的键数不固定（金标：`detail_alpha.json` 56 键、`detail_special.json` 52 键） | Rust 用可选字段 + `skip_serializing_if = "Option::is_none"` 复现，不能定义成固定 DTO；只有缓存命中且库中为空时才补 | 无 | 响应键集和各值精确比较，区分 `null` 与缺省字段 | E1 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-028 | 继续观看的"季兄弟"查询不带 14 天窗口 | B6 §3.1.3 | 主 activity 查询带 `>= datetime('now','-14 days')`（`database.py:571`），但为"看下一集"展开的同季兄弟查询（`:589-608`）**只带特殊集过滤**，不带到期窗口。若某季有一集是 15 天前看完的，主行被过滤后该季不会进入 `season_keys`，因此当前**不会**误推荐；但一旦同一季还有别的近期活动，兄弟行会被全量拉入 | Rust 严格复现现有查询结构（同样不带窗口），不擅自收紧 | 无 | 金标 `recent_watched_matrix` 的 `OLD-S01E02` 不出现 | E2 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-029 | `tags` 与 `library_settings` 的读取没有 `ORDER BY` | B6 §6 | `SELECT movie_id, tag FROM tags WHERE movie_id IN (...)`（`database.py:353-356,995-1005`）、`SELECT tag FROM tags`（`:1065`）、`SELECT * FROM library_settings`（`:1293`）都没有排序，结果顺序依赖表内物理顺序 | 复现 Python 查询顺序，不增加排序；按既有响应和数据库导出规则比较 | 无 | HTTP 数组沿用既有比较顺序；DB 导出按既有自然键对齐，本条不授予放行 | E1、D2、A10 | 已批准（保持 Python 行为，见 ADR-017） |
+ | DIFF-030 | 文件夹级封面/背景/编辑会误伤特殊集 | B6 §6.5.3 | `change_folder_backdrop`（`scanner.py:1535`）、`change_folder_cover`（`:1722`）、`edit_folder_movies`（`:1751`）都按 `(folder_levels=? OR folder_levels LIKE ?) AND media_root=?` 全量 UPDATE，**没有** `content_role` 过滤。对 `Show` 执行"换封面/改标题"会把 `Show/sp` 与 `Show/S01/Extras` 下的特殊集一起改掉 | Rust 三处都加 `COALESCE(content_role,'main') != 'special'`；`delete_folder_movies`（`:1766`）保持不过滤（用户显式删除整个目录，含特殊集是正确的） | 特殊集不再被文件夹级编辑波及 | 特殊集行的字段在文件夹编辑后应保持不变 | E1、E10 | 已批准 |
+ | DIFF-031 | `extract_code` 把编码器名当番号 | B1 §6 D-01 | `CODE_PATTERN`（`title_match.py:18`）无词边界，`x264` → `"X2-64"`、`h264` → `"H2-64"`、`Movie.2020.1080p.x265-GROUP` → `"X2-65"`；同文件的 `extract_jav_code` 不会这样 | 待定：保留现状，或先排除 `_TECH_EXACT` 词表再匹配 | 番号字段可能被编码器名污染，进而影响 Javdatabase 命中与 `code` 展示 | 按 `specs/naming.md` §3 与金标 `title_match.code.json` 逐条比较；改动需重生成金标 | E3（与 E10/E11 共同确认） | 已批准 |
+ | DIFF-032 | 组合技术标签被当作标题保留 | B1 §6 D-02 | `is_technical_tag`（`anime_naming.py:56-75`）只认纯音频 token，`[DDP5.1]`/`TrueHD7.1`/`DTS-HD.MA.5.1` 不进词表，`clean_anime_title("[G] Show [01][DDP5.1].mkv")` → `"Show DDP5 1"` | 待定：保留现状，或把 `ddp\d?(?:[\s_]*\d+)?` 等组合补进技术词表（与 `MEDIA_NOISE_PATTERN` 对齐） | `clean_title` 里残留技术标签，影响展示与标题匹配 | 金标 `anime_naming.parse.json` 的 `clean_title` 逐条比较 | E3 | 已批准 |
+-| DIFF-033 | 番号紧跟空白时被放弃 | B1 §6 D-03 | `_extract_explicit_jav_code_raw`（`title_match.py:185-194`）对第一个模式命中后检查前一字符是否 `isspace()`，是则直接 `return None` 而**不再尝试紧凑模式**：`extract_jav_code("hello ABP-123")` → `None`，而 `"hello ABP123"` → `"ABP-123"` | 待定：保留现状，或改为继续尝试紧凑模式 | 含空格前缀的文件夹名可能识别不出番号 | 金标 `title_match.code.json` 的 `extract_jav_code` 逐条比较 | E3 | 待批准 |
++| DIFF-033 | 番号紧跟空白时被放弃 | B1 §6 D-03 | `_extract_explicit_jav_code_raw`（`title_match.py:185-194`）对第一个模式命中后检查前一字符是否 `isspace()`，是则直接 `return None` 而**不再尝试紧凑模式**：`extract_jav_code("hello ABP-123")` → `None`，而 `"hello ABP123"` → `"ABP-123"` | 显式番号前一个字符为空白而放弃该次命中时，继续对输入尝试紧凑模式；采用紧凑模式匹配结果（未命中仍为空） | 带空白前缀的显式候选不再阻断后续紧凑番号 | E3 对比仅这一分支的紧凑模式命中与未命中，其余 `title_match.code.json` 按原样 | E3 | 已批准（见 ADR-017） |
+ | DIFF-034 | `remove_tmdb_id_token` 丢右括号 | B1 §6 D-04 | `TMDB_BRACKET_PATTERN` 连方括号一起吃掉（`title_match.py:30-32,234`），`"Inception [tmdbid=27205][1080p]"` → `"Inception [1080p"`，随后 `clean_folder_name` 得 `"inception [p"` | 待定：保留现状，或在 `remove_tmdb_id_token` 末尾补一次孤立括号清理 | 搜索查询里可能出现残缺括号 | 金标 `title_match.cleaning.json` + `title_match.search.json` | E3 | 已批准 |
+-| DIFF-035 | 片名里的 4 位数字被删 | B1 §6 D-05 | `clean_folder_name` 的 `re.sub(r'\(?\d{4}\)?', '', name)`（`title_match.py:247`）删掉任意 4 位连续数字：`"2001.A.Space.Odyssey"` → `"a space odyssey"`、`"1917.2019.1080p"` → `"p"`、`"Blade.Runner.2049"` → `"blade runner"`；导致 `title_matches("1917", "1917 (2019)")` → `False` | 待定：保留现状，或只删 1888..2099 的年份 | 数字片名（1917 / 2001 / 2049）匹配失败，可能误配到别的作品 | 金标 `title_match.matching.json` 的 `clean_*` 与 `title_matches` 逐条比较 | E3 | 待批准 |
++| DIFF-035 | 片名里的 4 位数字被删 | B1 §6 D-05 | `clean_folder_name` 的 `re.sub(r'\(?\d{4}\)?', '', name)`（`title_match.py:247`）删掉任意 4 位连续数字：`"2001.A.Space.Odyssey"` → `"a space odyssey"`、`"1917.2019.1080p"` → `"p"`、`"Blade.Runner.2049"` → `"blade runner"`；导致 `title_matches("1917", "1917 (2019)")` → `False` | 保留属于片名的四位数字；具体判定由 E3 设计并覆盖《1917》《2001 太空漫游》《银翼杀手 2049》 | 数字片名保留可供搜索、匹配的数字 | E3 精确断言 1917 / 2001 / 2049 的清洗与匹配结果；其余命名金标除已登记项外相同 | E3 | 已批准（见 ADR-017） |
+ | DIFF-036 | 集号括号替换残留右侧括号 | B1 §6 D-06 | `EPISODE_HINT_PATTERN`（`title_match.py:37-41`）的 `\[\s*\d{1,4}\s*\](?=\[[^\]]+\])` 分支用 `sub(' ')` 只替换左侧括号：`"[01][02]"` → `" [02]"`、`"[1][2][3][4]"` → `"   [4]"`、`clean_folder_name("[01][02]")` → `"02"` | 待定：保留现状（**必须逐字复现**，见 spec §7.4），或连同括号体整段替换 | 清洗后的查询/标题残留 `[02]` 片段 | 金标 `title_match.matching.json` / `title_match.search.json` / `title_match.hint_patterns.json` | E3 | 已批准 |
+ | DIFF-037 | `TMDB_MALFORMED_PATTERN` 误删正常词 | B1 §6 D-07 | `title_match.py:33,237`：`"The tmdb Show"` → `"The Show"`、`"Show tmdbm"` → `"Show"`；`"tmdb=abc"` 反而保持原样 | 待定：保留现状，或要求 `tmdb` 后必须跟分隔符 | 含 `tmdb` 字样的真实片名会被削掉一个词 | 金标 `title_match.tmdb.json` 的 `remove_tmdb_id_token` | E3 | 已批准 |
+ | DIFF-038 | 无扩展名文件名丢集号 | B1 §6 D-08 | `strip_known_extension`（`anime_naming.py:78-82`）只剥最后一段后缀：`"Show.S01E05"` → `"Show"`，于是 `extract_episode_number("Show.S01E05")` → `None`（带 `.mkv` 时为 5） | 待定：保留现状（生产路径传 `mf.name`，带扩展名），或在调用方保证带扩展名 | 字幕 sidecar 的 stem 传入时（`subtitles.py:578`）可能丢集号 | 金标 `anime_naming.parse.json` 的 `stages.strip_known_extension` | E3（B7 需知悉） | 已批准 |
+-| DIFF-039 | `$` 在末尾单个 `\n` 前也匹配 | B1 §6 D-09 | `_LANGUAGE_SUFFIX_RE`（`anime_naming.py:13-15`）用 Python `$` 语义：`strip_language_suffix("Show.zh\n")` → `"Show\n"`（保留换行），`"Show.zh\r\n"` → 原样；Rust `regex` 的 `$` 只在末尾匹配 | 保留 Python 语义（Rust 用 `\z` 或手工裁剪尾部 `\n` 复现） | 文件名含换行时清洗结果不同（极罕见） | 金标 `anime_naming.parse.json` / `title_match.cleaning.json` | E3 | 待批准 |
+-| DIFF-040 | `MEDIA_NOISE_PATTERN` 依赖 `re.VERBOSE` | B1 §6 D-10 | 模式以 `(?ix)` 开头（`title_match.py:54`），空白与 `#` 后注释被忽略；两次 `sub`（`:366`/`:369`）中间夹一次分隔符替换，才清得掉 `Show.1080p.x265-GROUP` 这种组合 | 保留 `(?x)` 语义（`RegexBuilder::verbose(true)` 或摊平模式） | 无（纯实现约束） | 无（金标 + 单测） | E3 | 待批准 |
+-| DIFF-041 | romaji 子串策略让续集互认 | B1 §6 D-11 | `extract_romaji`（`title_match.py:280-282`）用 `[a-zA-Z'']{2,}` 且不要求词边界；`title_matches("Aliens", "Alien")` → `True` | 待定：保留现状，或改为按 token 精确比较 | 续集可能被当成同一部作品 | 金标 `title_match.matching.json` | E3 | 待批准 |
+-| DIFF-042 | `has_local_data` 的封面长度启发式 | B1 §6 D-12 | `title_match.py:504-508`：`len(str(cover)) <= 64 or Path(str(cover)).exists()`，≤64 字符的封面路径即使文件不存在也算有封面 | 待定：保留现状（路径形态启发式），或统一改为存在性检查 | 可能把缺失封面的行当成"已有本地数据"，跳过重新刮削 | 金标 `title_match.predicates.json` | E3 | 待批准 |
+-| DIFF-043 | 已干净的名字不产生搜索查询 | B1 §6 D-13 | `generate_keyword_queries`（`title_match.py:390-394`）在 `clean == name` 时返回 `[]`，靠 `build_search_queries` 的另两个分支兜底（`:429-431`） | 待定：保留现状 | 无直接用户可见影响 | 金标 `title_match.search.json` | E3 | 待批准 |
+-| DIFF-044 | 全角数字被当作集号 | B1 §6 D-14 | `\d` 是 Unicode 的：`extract_episode_number("Show ＃０１.mkv")` → 1、`_parse_episode_token("０１")` → 1；`\b` 也是 Unicode 的 | 保留现状（Rust `\d` 同为 Unicode，但码点集合更大，见 spec §7.7） | 全角数字命名的文件能被正确识别 | 金标 `anime_naming.parse.json` / `anime_naming.tokens.json` | E3 | 待批准 |
++| DIFF-039 | `$` 在末尾单个 `\n` 前也匹配 | B1 §6 D-09 | `_LANGUAGE_SUFFIX_RE`（`anime_naming.py:13-15`）用 Python `$` 语义：`strip_language_suffix("Show.zh\n")` → `"Show\n"`（保留换行），`"Show.zh\r\n"` → 原样；Rust `regex` 的 `$` 只在末尾匹配 | 复现 Python 在末尾单个 `\n` 前可匹配 `$` 的行为，保留换行 | 无，含末尾换行的文件名仍按 Python 清洗 | 金标 `anime_naming.parse.json` / `title_match.cleaning.json` | E3 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-040 | `MEDIA_NOISE_PATTERN` 依赖 `re.VERBOSE` | B1 §6 D-10 | 模式以 `(?ix)` 开头（`title_match.py:54`），空白与 `#` 后注释被忽略；两次 `sub`（`:366`/`:369`）中间夹一次分隔符替换，才清得掉 `Show.1080p.x265-GROUP` 这种组合 | 保留 `(?x)` 语义（`RegexBuilder::verbose(true)` 或摊平模式） | 无（纯实现约束） | 无（金标 + 单测） | E3 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-041 | romaji 子串策略让续集互认 | B1 §6 D-11 | `extract_romaji`（`title_match.py:280-282`）用 `[a-zA-Z'']{2,}` 且不要求词边界；`title_matches("Aliens", "Alien")` → `True` | 复现 Python 的 romaji 子串匹配，包括 `title_matches("Aliens", "Alien") == True` | 保留当前匹配结果，E3 合并后再用真实媒体库评估 | 金标 `title_match.matching.json` | E3 | 已批准（保持 Python 行为，暂缓，见 ADR-017） |
++| DIFF-042 | `has_local_data` 的封面长度启发式 | B1 §6 D-12 | `title_match.py:504-508`：`len(str(cover)) <= 64 or Path(str(cover)).exists()`，≤64 字符的封面路径即使文件不存在也算有封面 | 仍要求有效本地元数据。无路径分隔符的裸缓存键检查配置的 `covers_dir/<key>.jpg`，普通本地路径检查其实际文件；移除按存储字符串长度推定存在的逻辑 | 短路径指向的封面丢失后可重新刮削 | E3 对同一 16 字符裸键验证 JPG 存在/缺失，另测普通长短路径、空路径和无有效元数据 | E3 | 已批准（见 ADR-017） |
++| DIFF-043 | 已干净的名字不产生搜索查询 | B1 §6 D-13 | `generate_keyword_queries`（`title_match.py:390-394`）在 `clean == name` 时返回 `[]`，靠 `build_search_queries` 的另两个分支兜底（`:429-431`） | 复现 Python：清洗后与输入相同时 `generate_keyword_queries` 返回 `[]` | 无直接用户可见影响 | 金标 `title_match.search.json` | E3 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-044 | 全角数字被当作集号 | B1 §6 D-14 | `\d` 是 Unicode 的：`extract_episode_number("Show ＃０１.mkv")` → 1、`_parse_episode_token("０１")` → 1；`\b` 也是 Unicode 的 | 保留现状（Rust `\d` 同为 Unicode，但码点集合更大，见 spec §7.7） | 全角数字命名的文件能被正确识别 | 金标 `anime_naming.parse.json` / `anime_naming.tokens.json` | E3 | 已批准（保持 Python 行为，见 ADR-017） |
+
+ | DIFF-045 | `parse_nfo` 恒抛 TypeError，NFO 元数据永远为空 | A4 §4-1（总协调复核） | `services/folders.py:78` 调用 `ET.XMLParser(resolve_entities=False)`，`resolve_entities` 是 lxml 的参数，标准库 `xml.etree.ElementTree` 不接受，实测抛 `TypeError: 'resolve_entities' is an invalid keyword argument for XMLParser()`（Python 3.11.15 / 3.12.13 相同）。异常被 `except Exception: return {}` 吞掉，所以**任何合法 NFO 都解析为空**。实测：`parse_nfo('<movie><title>X</title></movie>')` → `{}`，而同一文件用标准 `ET.parse` 能正确读出 `title`/`year` | 用标准库解析并**移除** `resolve_entities` 参数；`nfo_type`、`title`、`original_title`、`plot`、`year`、`premiered`、`runtime`、`tagline` 等字段与 Python 意图一致（即“能解析出内容”）。XXE 防护改用 `defusedxml` 等价策略或显式禁用实体（`ET` 默认不解析外部实体，需在 spec 中确认） | **用户可见的修复**：NFO 里的标题、年份、上映日期、时长终于生效，不再被丢弃 | NFO 相关金标按“Python 意图”而非当前空结果判定；A4 夹具里的 `movie.nfo` / `tvshow.nfo` 用于覆盖 | B2、E3、E4 | 已批准 |
+ | DIFF-046 | 字幕编码探测把偶数长度 GBK / 全部 Big5 误判为 utf-16 | A4 §4-2（总协调复核） | `subtitles.py:43-56` 的 `ENCODING_GUESS` 把 `utf-16` / `utf-16-le` / `utf-16-be` 排在 `gb18030` / `gbk` / `big5` 之前，而 Python 的 utf-16 解码器**只要求字节数为偶数、不校验 BOM**。实测：42 字节与 840 字节（20 行规模）的 GBK 字幕均被判为 `utf-16`（满屏乱码），43 字节奇数长度则正确判为 `gb18030`；Big5 因字节全部是合法 gb18030（遍历全部 2 字节组合 0 例外），双重误判。**结论：`08-verification.md` §4.4 “GBK / Big5 / UTF-16 都能正确识别编码”在 Python 基线里做不到** | 判序修正为：先按 BOM 精确识别（UTF-8-BOM / UTF-16-BOM 优先，这是唯一可靠信号）；无 BOM 时 utf-16 必须**排除**（无 BOM 的 UTF-16 不可可靠探测）；再做 utf-8 → gb18030/gbk → big5 的严格解码尝试；Big5 与 GB18030 的歧义用字符频次或 `charset_normalizer` 二次判定 | **用户可见的修复**：GBK 与 Big5 外挂字幕不再乱码 | 字幕编码金标按 DIFF 后行为判定；A4 夹具的 4 种外挂字幕编码逐项覆盖 | B7、E14 | 已批准 |
+@@ -71,9 +71,9 @@
+ | DIFF-056 | `entrypoint.sh` 的 `version_weight()` 把补丁号当八进制 | B9 D-02（总协调复核） | `docker/entrypoint.sh:42` 用 `printf '%d%03d%03d'`，POSIX shell 的 `%d` 按 **C 常量**解析，前导 0 视为八进制。补丁号 `08` / `09` 不是合法八进制 → dash 与 bash 都报错，`version_weight` 退化为空/`1`，`version_gt` 随之判错 → "镜像内置版本是否更高"判断错误，可能误用旧版本 | 用 Rust `u32` 解析版本段（十进制），或 `printf '%d%03d%03d' 10#$major ...`（bash）——Rust 侧自然没有这个问题 | 极端情况下选错要启动的应用版本 | 行为测试 | E16、G2 | 已批准 |
+ | DIFF-057 | 新增 A/B/C 更新分档 | B9 D-03 | Python **没有**分档：只有"应用包重启"（≈B 档）与显式 `mode=docker-image`（≈C 档），外加 `requires_image_update` / `base_api` 的拒绝式闸门。`manifest.json` 没有 `state_version` 与模块 sha256，**A 档在现有数据上不可判定** | 按 [04-hot-swap.md](04-hot-swap.md#5-更新分档) 实现三档判定；`manifest.json` 增加 `state_version` 与逐模块 sha256；`/api/update/status` 的 `update_type` 取值集合扩展（新增 `hot-swap`），**保留原有两个取值不变** | 更新时用户可能完全无感（A 档），而不是每次都重启 | 新增能力，旧语料无对应条目 | E16 | 已批准 |
+
+-| DIFF-058 | `scrape_result_to_legacy` 的字典字面量里 `keywords`/`genre`/`studios` 各写两次，后者覆盖前者 | B4 D-B4-01（总协调修正根因） | `scrapers/utils.py:53` 的返回字典中：`keywords` 先写 `raw.get("keywords") or ""`（`:99`）再写 `", ".join(result.tags)`（`:104`）；`genre` 先 `raw.get("genre")`（`:96`）再 `", ".join(result.genres)`（`:103`）；`studios` 同病。**Python 字典字面量允许重复键，后者静默覆盖前者**，所以 `raw` 里的值永远不生效。**总协调实测**：`raw={'keywords':'Action, Science Fiction'}` 且 `tags=[]` → `keywords == ''`；`tags=['Action','Sci-Fi']` → `'Action, Sci-Fi'`。B4 原判为"归一化只接受 list"，实际根因是重复键 | 删除先写的那三个键，只保留 `result.tags` / `result.genres` / `result.studios` 这一组（与 Python 的**实际输出**等价）；并在 spec 中显式记录「`raw` 里的同名值**从不生效**」，避免实现者以为要读 raw | `keywords` 恒为空串、`genre`/`studios` 只来自 ScrapeResult（现状即如此，Rust 行为不变） | 逐字段比较导出 | B4、E7、E10 | 待批准 |
+-| DIFF-059 | 刮削缓存 TTL 用本地时区比较 SQLite 的 UTC 时间戳 | B4 D-B4-03 | `scraper_cache.fetched_at` 由 `datetime('now')` 写入（UTC），但过期判断在 Python 侧用本地时间比较 → UTC+8 机器上条目**提前 8 小时过期**（缓存实际有效 160h 而非 168h） | 统一用 UTC 比较（数据库里存的就是 UTC），或把 `fetched_at` 读出来用 `chrono` 按 UTC 解析。TTL 仍是 168h 内部策略 | 缓存命中率提升，上游请求减少（用户不可见，但影响刮削速度） | 缓存行为测试（不进 HTTP harness） | E7、E8、E9 | 待批准 |
+-| DIFF-060 | auto 的 ID 路径比 `scrape_result_to_legacy` 少 13 个键，`replace=True` 时会清空 6 个非空列 | B4 D-B4-09 | `_tmdb_scrape_data`（auto 的精确 ID 路径）产出的字段集比 `scrape_result_to_legacy` 少 13 个键，其中 `content_rating`、`genre`、`javdb_thumbnails`、`status`、`studios`、`tagline` 在原路径里**有非空值**。`replace=True` 应用时这些列会被写成 NULL/空 | Rust 让两条路径产出**同一套** `apply-fields`（补齐这 6 个字段），使 auto 路径不再丢字段 | auto 刮削器的结果更完整（用户可见：类型、制片厂、tagline 不再丢失） | 逐字段比较导出；auto 路径的 6 个字段按 Rust 的完整值判定 | E10、E7 | 待批准 |
++| DIFF-058 | `scrape_result_to_legacy` 的字典字面量里 `keywords`/`genre`/`studios` 各写两次，后者覆盖前者 | B4 D-B4-01（总协调修正根因） | `scrapers/utils.py:53` 的返回字典中：`keywords` 先写 `raw.get("keywords") or ""`（`:99`）再写 `", ".join(result.tags)`（`:104`）；`genre` 先 `raw.get("genre")`（`:96`）再 `", ".join(result.genres)`（`:103`）；`studios` 同病。**Python 字典字面量允许重复键，后者静默覆盖前者**，所以 `raw` 里的值永远不生效。**总协调实测**：`raw={'keywords':'Action, Science Fiction'}` 且 `tags=[]` → `keywords == ''`；`tags=['Action','Sci-Fi']` → `'Action, Sci-Fi'`。B4 原判为"归一化只接受 list"，实际根因是重复键 | 删除先写的那三个键，只保留 `result.tags` / `result.genres` / `result.studios` 这一组（与 Python 的**实际输出**等价）；并在 spec 中显式记录「`raw` 里的同名值**从不生效**」，避免实现者以为要读 raw | 无；关键词、类型、制片厂沿用对应列表的拼接结果，空列表产出空串 | 逐字段比较导出 | B4、E7、E10 | 已批准（保持 Python 行为，见 ADR-017） |
++| DIFF-059 | 刮削缓存 TTL 用本地时区比较 SQLite 的 UTC 时间戳 | B4 D-B4-03 | `scraper_cache.fetched_at` 由 `datetime('now')` 写入（UTC），但过期判断在 Python 侧用本地时间比较 → UTC+8 机器上条目**提前 8 小时过期**（缓存实际有效 160h 而非 168h） | 将 `fetched_at` 与当前时刻都按 UTC 比较；沿用各刮削器原有 TTL 和过期边界 | 缓存命中率提升，上游请求减少（用户不可见，但影响刮削速度） | E7/E8/E9 的受控时钟测试覆盖不同时区与 TTL 前、等于、超过边界 | E7、E8、E9 | 已批准（见 ADR-017） |
++| DIFF-060 | auto 的 ID 路径比 `scrape_result_to_legacy` 少 13 个键，`replace=True` 时会清空 6 个非空列 | B4 D-B4-09 | `_tmdb_scrape_data`（auto 的精确 ID 路径）产出的字段集比 `scrape_result_to_legacy` 少 13 个键，其中 `content_rating`、`genre`、`javdb_thumbnails`、`status`、`studios`、`tagline` 在原路径里**有非空值**。`replace=True` 应用时这些列会被写成 NULL/空 | auto 精确 ID 路径与标题路径使用相同 apply-fields，补齐 `content_rating`、`genre`、`javdb_thumbnails`、`status`、`studios`、`tagline` | auto 刮削器的结果更完整（用户可见：类型、制片厂、tagline 不再丢失） | 按影片 path 和同一录制源核对六列的精确值，回读同一影片时按详情原有序列化核对这些字段；无先行操作或无关行列照常失败。A10 尚未接线 | E10、E7 | 已批准（见 ADR-017） |
+
+ | DIFF-061 | 前端 `Movie.cast`/`crew` 声明为数组，但列表接口返回字符串 → 列表页 `.map()` 会 TypeError | A3 §4（总协调实证） | `frontend/sdk/api/types.ts:153` 声明 `cast?: {...}[]`（数组）。实际：`/api/movies` 的 `movies[0].cast` 是**字符串** `'[{"name": "基努·里维斯", ...}]'`（实测 A6 语料）；`/api/detail/{id}` 是**已解析数组**；`/api/folder/specials` 被 `_decorate_special_movie_fields` 覆盖成 `[]`。前端若在列表页对 `cast` 调 `.map()` 会抛 TypeError | SDK 层**按端点区分类型**：`MovieListItem.cast` 为「字符串或 StaffMember 数组」的联合类型（列表接口不解析），`MovieDetail.cast: StaffMember[]`。**不要**在后端统一解码——那会让所有列表接口偏离 Python，A6 语料立刻抓到 | 列表页不再可能因 cast 崩溃；行为与现状一致（现状是字符串） | 逐字段比较响应 | F2、F5、C2 | 已批准 |
+
+@@ -89,8 +89,11 @@
+
+ | DIFF-069 | SPA 改写的响应丢掉 CORS 头 | B8 OPEN-B8-2（总协调复核） | 中间件顺序是 SPA → CORS → Auth（B8 用 Starlette 源码 `insert(0)` + `reversed()` 证明了这条链），所以 SPA 在**最外层**。SPA 把 401/404 改写成 `index.html` 时返回的是**新 Response**，不经过内层 CORS → 实测 `GET /nonexistent-page` + `Origin` → `200` 且**没有 `Access-Control-Allow-Origin`**。同源浏览器不受影响 | 严格复现（保持 SPA 在最外层、改写后无 CORS 头）。理由：修复需要调整中间件顺序，而 SPA 必须在最外层才能把 401 改写成登录页（这是既有产品的核心行为）。**F8（Android 跨源）实测若因此失败，再立新 DIFF** | 同源浏览器无影响；跨源 SPA 深链拿不到 CORS 头（现状） | 响应头白名单里 ACAO 按 DIFF 判定 | C5、F8 | 已批准 |
+
+-| DIFF-070 | `javdb_score` / `javdb_likes` 的选择器与真实页面不符，恒为 None | B5 D-03（总协调实测） | `javdb.py:152-158` 用 `rating_on\.png` / `rating_half\.png` 计数与 `div#post-ratings` 匹配。A7 录的 20 份真实页面里 `rating_on.png` 出现 **0 次**、`#post-ratings` **不存在** → 两个字段恒 `None` | 按真实页面结构重写选择器（需先确认真实标记，B5 OPEN-B5-2）。**在此之前按现状实现**（恒 None），因为改动会改变用户可见的评分 | 评分与点赞数从"永远空白"变成真实值 | 该字段按 Rust 新行为判定；旧语料无值 | E9 | 待批准 |
+-| DIFF-071 | Javdatabase 模糊链在真实站点恒不可用：卡片正则只认相对 `/movies/`，真实页面是绝对 URL | B5 D-04（总协调实测） | `javdb.py:258` 的正则 `<a[^>]+href="(/movies/[^"]+)"` 只匹配**相对**路径。**总协调实测 A7 的 20 份真实页面**：93 个 `div.card.borderlesscard` 块中，块内**相对链接 0 个、绝对链接 64 个** → 卡片查找永远失败 → `ZZZZ-999` 的模糊链在真实站点上恒不可用（6 次请求全白费） | 正则同时接受绝对 URL（`href="(?:https?://[^"]*)?(/movies/[^"]+)"` 或先归一化再匹配）。注意 A7 录制里该链路的 6 次请求**必须全部保留**，因为 Rust 修复后行为会变，但"修复前"的降级行为仍是基线 | 模糊搜索从"永远失败"变成真正可用 | 该链路按 Rust 新行为判定；旧语料保留降级样本 | E9 | 待批准 |
++| DIFF-070 | `javdb_score` / `javdb_likes` 的选择器与真实页面不符，恒为 None | B5 D-03（总协调实测） | `javdb.py:152-158` 用 `rating_on\.png` / `rating_half\.png` 计数与 `div#post-ratings` 匹配。A7 录的 20 份真实页面里 `rating_on.png` 出现 **0 次**、`#post-ratings` **不存在** → 两个字段恒 `None` | 复现 Python 的评分和点赞解析，现有录制页中两者均为 `None` | 评分与点赞保持原样；E9 合并后单独评估 | E9 离线回放逐字段比较 `javdb_score`、`javdb_likes`，不放行差异 | E9 | 已批准（保持 Python 行为，暂缓，见 ADR-017） |
++| DIFF-071 | Javdatabase 模糊链在真实站点恒不可用：卡片正则只认相对 `/movies/`，真实页面是绝对 URL | B5 D-04（总协调实测） | `javdb.py:258` 的正则 `<a[^>]+href="(/movies/[^"]+)"` 只匹配**相对**路径。**总协调实测 A7 的 20 份真实页面**：93 个 `div.card.borderlesscard` 块中，块内**相对链接 0 个、绝对链接 64 个** → 卡片查找永远失败 → `ZZZZ-999` 的模糊链在真实站点上恒不可用（6 次请求全白费） | 卡片匹配同时接受相对 `/movies/…` 和指向同一影片路径的绝对 HTTP(S) URL；沿用原有标题与番号筛选、降级顺序 | 模糊搜索从"永远失败"变成真正可用 | E9 离线回放，等价相对／绝对 href 产出相同候选；非影片链接及未命中时保持 Python 降级链，新增真实录制须先获授权 | E9 | 已批准（见 ADR-017） |
++| DIFF-090 | 手动扫描受理后立即返回 | F-10、OPEN-3、ADR-017 | `main.py:179–186` 等待所有媒体库的扫描和刮削完成，再返回汇总结果 | `GET /api/scan` 校验参数并受理后立即返回 200，为每个受理的库返回任务 id；由 E4 通过 CCR 补齐响应字段。通过 `/api/scan/status`、`/api/tasks/{id}` 查看进度与结果 | 外部脚本需轮询完成状态；新前端须支持回退到 Python 时无任务 id 的旧响应 | 只允许已受理请求的完成时序与 CCR 规定的成功响应差异，逐库核对任务；校验失败仍同步、按原错误逐项比较 | E4 | 已批准 |
++| DIFF-091 | 按插件来源检查出网目标地址 | D-9、ADR-018 | `scraper_plugins.py:552–556` 在宿主内加载上传的 Python 插件；内置刮削器可经 hosts 或局域网代理访问上游 | 仅对第三方上传插件检查白名单域名的解析目标，拒绝回环、局域网、链路本地等地址，每跳重定向重新审核并绑定已审核地址；内置 TMDB、Bangumi、Javdatabase 保持 Python 行为 | 第三方插件的受限连接被拒绝，内置刮削器可继续使用本地代理 | C7b/E6b 用离线解析与传输替身检查插件来源、拒绝时零连接、每跳审核与连接地址一致；HTTP 响应无通用豁免 | C7b、E6b | 已批准 |
++| DIFF-092 | 恢复备份后报告孤立记录数量 | D-10、ADR-018 | `routers/backup.py:101–136,142–182` 恢复孤立记录，成功响应只给出 `ok` 与 `message` | 按 DIFF-007/067 校验后保留孤立行，依 CCR-007 在两条恢复成功响应顶层返回非负整数 `orphan_count`（含 0）。旧响应缺字段表示未统计 | 用户能得知恢复了多少条孤立记录，数据保留 | 在迁移后、切换前的候选库独立计数，并与恢复库按主键核对 `tags`、`user_data`、`categories` 的原始行及 `movie_ids` 原始 TEXT 字节。仅影片 1 存在时，`[1,90,90,91]` 被改为 `[1]` 或 `[1,999]`，A10 的路径投影相同，普通回放可误判通过；两种改写均须判保全失败，即使计数相同。两入口仅允许经核实的成功计数字段差异 | FX-5a、E15 | 已批准 |
+
+ | DIFF-072 | 按单片 ID 重刮会替换同目录和子目录的其他影片 | B3b M6 | `scanner.py:1024-1035,1111-1113,1234-1236,1277-1280,422-427` 以 id 找目录，再递归覆盖所有普通行 | 建议显式单片操作只替换选中的行，目录重刮保留整目录语义 | 合放的不同影片可分别刮削 | `movie_review` 对照同目录另一片及子目录的标题和扩展字段；审批前按原范围 | D3c、E10b | 待批准 |
+ | DIFF-073 | 目录名中的 LIKE 通配符扩大元数据写入范围 | B3b M2 | `scanner.py:422-435,443-460`、`tmdb.py:566-571` 绑定原目录拼 `/%`；`%`、`_` 在后代条件中仍是通配符，精确目录条件仍为等值 | 建议对字面目录转义后再追加 `/%`，同步季传播与逐集选择 | 避免改到相似目录 | `scope` 对照 `节目_1%` 与 `节目A12/子` | D3c、E10 | 待批准 |
+diff --git a/docs/rust-refactor/lanes/A/A9c.md b/docs/rust-refactor/lanes/A/A9c.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..c6ee7b23a7c0a524dde6ba4acf5d95f8c5f0bb04
+--- /dev/null
++++ b/docs/rust-refactor/lanes/A/A9c.md
+@@ -0,0 +1,761 @@
++# A9c · 将 ADR-017 与 ADR-018 同步到比较契约
++
++> 车道 A（契约）　角色 实现　规模 S　子会话 `a9c-diff`
++> `git branch --show-current` 输出 `claude/rr-a9c-diff-b872f5`
++> `pwd` 输出 `/Volumes/STU/Code/mediatree/.claude/worktrees/rr-a9c-diff-b872f5`
++> 派发起点 `rust-refactor@4eaaadc`，首轮修订已在原分支同步 `rust-refactor@ed644d7`，含 CCR-007 (`1dcbd23`)。输入为 ADR-002、017、018、W2-0a 决策答复及 A9/A9b/A10 契约。第二轮以 `rust-refactor@1d990f8` 为集成基线，`c792f38` 已关闭首轮 8 项。R2-01 修订与单独的 `wiring` 集成项见 §2.4、§4、§5。
++
++## 0. 计划
++
++### 0.1 规则与测试
++
++| 决定 | 规则覆盖 | 验证 |
++|---|---|---|
++| 原样 | 017、022–024、026–029、039、040、043、044、058 | 状态一致，`do-not-waive`，HTTP / DB 仍严格比较，命名函数用各自金标 |
++| 暂缓 | 041、070 | 同上，保留原金标的续集互认与空评分 |
++| 修复 | 018、025、060 | 按操作前状态、请求参数、数据来源限定可变的列或响应字段，其余逐项比较 |
++| 修复 | 033、035、042、059、071 | E3 命名单测、缓存时钟测试、E9 离线卡片回放，逐条对照规则中的 `verify` |
++| 新增 | 090、091、092 | E4 受理时序、C7b/E6b 插件来源策略、FX-5a 与 E15 按 CCR-007 独立核对候选库计数与恢复库原始行（含原始 TEXT）。扫描成功响应字段由 E4 的 CCR 定义 |
++| 全部 | 登记表、规则、路由互引 | 两个 validator、规则自测与覆盖表、A10 双 Python 基线及注入检测 |
++
++### 0.2 冻结规格抽查
++
++以下位置均相对 `backend/app/`。一致指与登记表的 Python 栏一致。
++
++| DIFF | 抽查行为 | 源码 | 结果 |
++|---|---|---|---|
++| 017 | 写播放进度时 `is_favorite=0` | `database.py:1358` | 一致 |
++| 018 | 读取又补回 `watched`；保存进度保留原 `played` | `database.py:394`、`:1354` | 一致 |
++| 022 | 保存进度签名接受 `stopped` | `database.py:1316` | 一致 |
++| 023 | `_attach_progress` 对百分比调用 `round` | `database.py:391` | 一致 |
++| 025 | `category_id` 先取分类的 `movie_ids` | `database.py:311` | 一致 |
++| 033 | 前一字符为空白时提前返回，未执行第二次匹配 | `title_match.py:188` | 一致 |
++| 042 | 需要本地元数据，封面长度不超过 64 或路径存在即可 | `title_match.py:505` | 一致 |
++| 043 | 清洗后相同不生成关键词 | `title_match.py:392` | 一致 |
++| 059 | 使用 `datetime.now()` 比较 UTC 存储值 | `database.py:1417`、`:1437` | 一致 |
++| 071 | 卡片链接只接受以 `/movies/` 开头的 href | `javdb.py:258`、`:313` | 一致 |
++| 090 | 同步等待各根扫描结束后汇总 | `main.py:184` | 一致 |
++| 092 | 两个恢复入口成功后返回 `ok` 与 `message` | `routers/backup.py:130`、`:136`、`:182` | 一致 |
++
++### 0.3 契约缺口
++
++018 的跨列组写入由 E1c 参照 CCR-003 提交 CCR。090 的受理响应字段由 E4 通过 CCR 补齐。092 按已批准的 CCR-007，两个恢复入口都在成功响应顶层报告 `orphan_count`。A10 尚未接入独立计数与逐行校验，不能据 HTTP 200 或新键放行。
++
++### 0.4 规格勘误
++
++OPEN-3 的最终答复以 ADR-017 为准。旧 Web 与 APK 都已轮询扫描状态。DIFF-033 按 ADR-017 继续尝试既有紧凑模式。产品说明里的 `hello ABP-123` 单独输入不会命中该模式，因为 `title_match.py:23` 的紧凑正则不接受连字符；`hello ABP-123 ABC456` 才能区分「提前返回」与「继续尝试」。
++
++### 0.5 共享文件与路径
++
++初次同步仅涉及两份契约、09 的指定条目和本卡。2026-11-28 追加授权 `tools/golden/validate_diff_rules.py` 的自测与负测取样部分；首轮退改另授权既有生成器的 `generated.rs`。生产检查函数和 `Ruleset` 沿用原实现。
++
++### 0.6 文件计划
++
++09 修改 23 行并追加 3 行。`contracts/diff-rules.yaml` 更新 23 条、追加 3 条。`contracts/routes.yaml` 仅补路由的 `diffs`。本卡含原始输出；追加三组自测后，记录预算调为 750 行。
++
++### 0.7 风险与估算
++
++风险为作用域过宽、暂缓项误获放行、未定稿字段被当作任意 JSON。用反向引用、覆盖清单与注入自测核对。规模 S。
++
++## 1. 进展
++
++- 初次同步 23 项既有决定并新增 090–092。修复了零待批准项时的取样，三组真实契约均通过；首次失败与修复前后命令原文保存在 `git show da45c50:docs/rust-refactor/lanes/A/A9c.md`。
++- 2026-11-28 首轮退改依据 `5db2243:docs/rust-refactor/lanes/A/A9c.review.md` 和 CCR-007。开工可用 178 GiB。旧生成表的 `routes_parity` 复现 14 处漂移；无效样本路由在两个 Python 测试入口均错误地返回 0。修订后两处均能检出，见 §2、§4。
++
++- 2026-11-28 二评指出，分类原始 JSON 改写可能在两侧计数仍为 4 时漏检；另有改写会令实际计数从 4 减为 3，普通 DB 比较仍看不到。二评把 `wiring` 与 `supervision` 分别处置，见 §5。
++
++## 2. 验收证据
++
++本节开头四项命令为第二轮实测。§2.1 和 §2.3 是首轮历史证据。§2.2 保留两种 host 测试的原始结果，§2.4 单列第二轮恢复反例。测试均使用 `MT_NET_OFFLINE=1`，Rust 使用 `PATH="$HOME/.cargo/bin:$PATH"` 与 `CARGO_NET_OFFLINE=true`；构建保留 crate 默认 target。覆盖报告仅裁去每行末尾的空格以通过完整 diff 检查。
++
++```text
++$ python3.11 -I tools/golden/validate_diff_rules.py
++note: registry: 09-diff-registry.md (82 DIFFs)
++note: routes: routes.yaml (103 routes)
++note: schema: fixtures/db/golden.db (12 tables)
++note: rules: 82
++note: registry entries: 82, covered: 82
++note: route scopes: 61 routes referenced
++note: identifiers.paths[$.token]: route gateway.download_token is a new route (see A9-G4)
++note: identifiers.paths[$.expires_at]: route gateway.download_token is a new route (see A9-G4)
++note: reader verdicts: 82 rules checked
++warn: R-003: new route gateway.download_token is documented here but not in contracts/routes.yaml yet (A9-G4)
++OK contracts/diff-rules.yaml: 82 DIFF rules, 1 warning(s), 0 error(s)
++```
++
++```text
++$ python3.11 -I tools/golden/validate_diff_rules.py --self-test
++== self-test ==
++ok   approved DIFF that grants a waiver            diff=DIFF-001  expected=waived  got=waived  rule=R-001
++ok   approved DIFF with do-not-waive               diff=DIFF-015  expected=fail    got=fail    rule=R-015
++ok   pending DIFF (DIFF-998)                       diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   pending DIFF on its own route (DIFF-998)      diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   approved DIFF on a route outside its scope    diff=DIFF-001  expected=fail    got=fail    rule=R-001
++ok   no DIFF at all                                diff=None      expected=fail    got=fail    rule=None
++ok   DIFF that does not exist                      diff=DIFF-999  expected=fail    got=fail    rule=None
++ok   identical responses                           expected=pass    got=pass
++
++self-test: 8/8 passed
++
++== negative tests ==
++ok   pending DIFF promoted to a waiver (DIFF-998)                   -> 2 error(s)
++     R-998: DIFF-998 is 待批准 but enforcement is 'waive'; a not-yet-approved DIFF must use refuse-pass
++ok   pending DIFF promoted to a waiver, harness also changed (DIFF-998) -> 3 error(s)
++     R-998: DIFF-998 is 待批准 but harness is 'applicable'; it must be 'pending' (or 'not_applicable' when the harness never observes it)
++ok   declared status drifts from the registry (DIFF-019 says pending) -> 2 error(s)
++     R-019: registry_status='pending' but 09-diff-registry.md says '已批准' (approved)
++ok   waiver without a compare block (DIFF-020)                      -> 1 error(s)
++     R-020: a waiver rule must declare compare
++ok   right-authoritative with no requirement (DIFF-048)             -> 1 error(s)
++     R-048: right-authoritative needs require or cases, otherwise it waives everything
++ok   unknown compare mode (DIFF-014)                                -> 1 error(s)
++     R-014: unknown compare mode 'close-enough'
++ok   percentage tolerance reintroduced                              -> 1 error(s)
++     root.normalization.percent_tolerance: percentage-based tolerances are forbidden (value 2)
++ok   DIFF dropped from coverage                                     -> 1 error(s)
++     coverage: DIFF-045 (`parse_nfo` 恒抛 TypeError，NFO 元数据永远为空) has no rule
++ok   rule references a DIFF that is not registered                  -> 4 error(s)
++     R-020: DIFF-999 does not exist in 09-diff-registry.md
++ok   route scope points at a route that does not exist              -> 1 error(s)
++     R-019: route catalog.nope does not exist in contracts/routes.yaml
++ok   db alignment key changed away from path                        -> 1 error(s)
++     db_export.movies: align must be ['path'] per 08-verification.md section 2, got ['id']
++ok   subset-by-key without a key                                    -> 1 error(s)
++     R-019: subset-by-key needs collections (the paths and their alignment key), otherwise it waives whole documents
++ok   waiving rule switched to a non-waiving mode                    -> 1 error(s)
++     R-002: enforcement=waive but compare.mode='identical' grants 'nothing'; use do-not-waive instead
++ok   do-not-waive rule switched to a waiving mode                   -> 1 error(s)
++     R-015: enforcement=do-not-waive but compare.mode='right-authoritative' grants a waiver; pick a non-waiving mode or set enforcement=waive
++ok   numeric slack added to an approved waiver                      -> 1 error(s)
++     R-014.max_delta: numeric slack is forbidden on a waiving rule (08-verification.md section 2 forbids tolerance); got 2
++ok   response header whitelist shortened                            -> 1 error(s)
++     response header whitelist must be exactly the 9 headers of 08-verification.md section 2; got ['Content-Type', 'Content-Range', 'Content-Length', 'Accept-Ranges', 'Cache-Control', 'Content-Disposition', 'X-Content-Duration', 'X-Transcode-*']
++ok   ORDER BY RANDOM() endpoint compared as an ordered array        -> 1 error(s)
++     unordered.routes[catalog.movies]: mode must be set-equal
++
++negative tests: 17/17 caught
++ok   escaped pipe in a registry row is not a cell break             -> escaped pipe
++
++negative tests: 18/18 caught
++
++note: registry: 09-diff-registry.md (82 DIFFs)
++note: routes: routes.yaml (103 routes)
++note: schema: fixtures/db/golden.db (12 tables)
++note: rules: 82
++note: registry entries: 82, covered: 82
++note: route scopes: 61 routes referenced
++note: identifiers.paths[$.token]: route gateway.download_token is a new route (see A9-G4)
++note: identifiers.paths[$.expires_at]: route gateway.download_token is a new route (see A9-G4)
++note: reader verdicts: 82 rules checked
++warn: R-003: new route gateway.download_token is documented here but not in contracts/routes.yaml yet (A9-G4)
++OK contracts/diff-rules.yaml: 82 DIFF rules, 1 warning(s), 0 error(s)
++```
++
++```text
++$ python3.11 -I tools/golden/validate_diff_rules.py --coverage
++DIFF coverage: 82 entries
++  harness=applicable     : 37
++  harness=partial        : 7
++  harness=not_applicable : 30
++  harness=pending        : 8
++  rules granting a waiver: 37
++
++harness         waive          do-not-waive   refuse-pass    subtotal
++applicable      22             15             0              37
++partial         4              3              0              7
++not_applicable  11             19             0              30
++pending         0              0              8              8
++subtotal        37             37             8              82
++
++DIFF      status     rule   harness         enforcement   handling
++------------------------------------------------------------------
++DIFF-001  已批准        R-001  applicable      waive         right-authoritative
++DIFF-002  已批准        R-002  applicable      waive         archive-content
++DIFF-003  已批准        R-003  partial         waive         right-only
++DIFF-004  已批准        R-004  applicable      waive         right-authoritative
++DIFF-005  已批准        R-005  not_applicable  do-not-waive  not_applicable: 行为测试：连续制造 >3 个媒体库的变化事件，断言排队被合并补扫、无事件丢失（E5）
++DIFF-006  已批准        R-006  partial         waive         right-authoritative
++DIFF-007  已批准        R-007  partial         do-not-waive  identical（不授予放行）
++DIFF-008  已批准        R-008  partial         do-not-waive  identical（不授予放行）
++DIFF-009  已批准        R-009  applicable      do-not-waive  identical（不授予放行）
++DIFF-010  已批准        R-010  applicable      do-not-waive  identical（不授予放行）
++DIFF-011  已批准（临时）    R-011  applicable      do-not-waive  identical（不授予放行）
++DIFF-012  已批准        R-012  applicable      do-not-waive  identical（不授予放行）
++DIFF-013  已批准        R-013  applicable      waive         conditional
++DIFF-014  已批准        R-014  applicable      waive         right-authoritative
++DIFF-015  已批准        R-015  applicable      do-not-waive  identical（不授予放行）
++DIFF-016  已批准        R-016  applicable      waive         right-authoritative
++DIFF-017  已批准（保持 Python 行为，见 ADR-017） R-017  applicable      do-not-waive  identical（不授予放行）
++DIFF-018  已批准（见 ADR-017） R-018  not_applicable  waive         not_applicable: A9c-G2。E1c/E2 对单片和文件夹覆盖低于、等于、超过 90% 及无有效时长，核对原响应、其他用户/影片/列；重
++DIFF-019  已批准        R-019  applicable      waive         subset-by-key
++DIFF-020  已批准        R-020  applicable      waive         right-authoritative
++DIFF-021  已批准        R-021  applicable      waive         conditional
++DIFF-022  已批准（保持 Python 行为，见 ADR-017） R-022  applicable      do-not-waive  identical（不授予放行）
++DIFF-023  已批准（保持 Python 行为，见 ADR-017） R-023  applicable      do-not-waive  identical（不授予放行）
++DIFF-024  已批准（保持 Python 行为，见 ADR-017） R-024  applicable      do-not-waive  identical（不授予放行）
++DIFF-025  已批准（见 ADR-017） R-025  not_applicable  waive         not_applicable: A9c-G1。E1c 用 movies_category_missing / movies_category_empty
++DIFF-026  已批准（保持 Python 行为，见 ADR-017） R-026  applicable      do-not-waive  identical（不授予放行）
++DIFF-027  已批准（保持 Python 行为，见 ADR-017） R-027  applicable      do-not-waive  identical（不授予放行）
++DIFF-028  已批准（保持 Python 行为，见 ADR-017） R-028  applicable      do-not-waive  identical（不授予放行）
++DIFF-029  已批准（保持 Python 行为，见 ADR-017） R-029  applicable      do-not-waive  identical（不授予放行）
++DIFF-030  已批准        R-030  applicable      waive         state-invariant
++DIFF-031  已批准        R-031  not_applicable  do-not-waive  not_applicable: 金标 fixtures/golden/naming + tools/golden/naming.py，按 specs/n
++DIFF-032  已批准        R-032  not_applicable  do-not-waive  not_applicable: 金标 anime_naming.parse.json 的 clean_title 逐条比较
++DIFF-033  已批准（见 ADR-017） R-033  not_applicable  waive         not_applicable: E3 的 mt-naming 测试对照 title_match.code.json；输入 hello ABP-123 A
++DIFF-034  已批准        R-034  not_applicable  do-not-waive  not_applicable: 金标 title_match.cleaning.json 与 title_match.search.json
++DIFF-035  已批准（见 ADR-017） R-035  not_applicable  waive         not_applicable: E3 的 mt-naming 金标测试分别对 1917、2001.A.Space.Odyssey、Blade.Runne
++DIFF-036  已批准        R-036  not_applicable  do-not-waive  not_applicable: 金标 title_match.matching.json / title_match.search.json / tit
++DIFF-037  已批准        R-037  not_applicable  do-not-waive  not_applicable: 金标 title_match.tmdb.json
++DIFF-038  已批准        R-038  not_applicable  do-not-waive  not_applicable: 金标 anime_naming.parse.json 的 stages.strip_known_extension
++DIFF-039  已批准（保持 Python 行为，见 ADR-017） R-039  not_applicable  do-not-waive  not_applicable: E3：用 anime_naming.parse.json 和 title_match.cleaning.json 对照
++DIFF-040  已批准（保持 Python 行为，见 ADR-017） R-040  not_applicable  do-not-waive  not_applicable: E3：用 title_match.cleaning.json 检查连续技术标签、分隔符与两次替换后的清洗结果。
++DIFF-041  已批准（保持 Python 行为，暂缓，见 ADR-017） R-041  not_applicable  do-not-waive  not_applicable: E3：title_match.matching.json 逐项比较，包含 Aliens 与 Alien 仍互认。
++DIFF-042  已批准（见 ADR-017） R-042  not_applicable  waive         not_applicable: E3：同一 16 字符裸键在 covers_dir 中有 JPG / 移走 JPG 时分别为真 / 假；另测普通长短本地
++DIFF-043  已批准（保持 Python 行为，见 ADR-017） R-043  not_applicable  do-not-waive  not_applicable: E3：title_match.search.json 逐项对照 generate_keyword_queries 的返回
++DIFF-044  已批准（保持 Python 行为，见 ADR-017） R-044  not_applicable  do-not-waive  not_applicable: E3：anime_naming.parse.json 与 anime_naming.tokens.json 按值比较全角
++DIFF-045  已批准        R-045  partial         waive         conditional-db
++DIFF-046  已批准        R-046  applicable      waive         right-authoritative
++DIFF-047  已批准        R-047  partial         waive         conditional-db
++DIFF-048  已批准        R-048  applicable      waive         right-authoritative
++DIFF-049  已批准        R-049  applicable      waive         right-authoritative
++DIFF-050  已批准        R-050  applicable      waive         conditional-db
++DIFF-051  已批准        R-051  applicable      waive         conditional
++DIFF-052  已批准        R-052  applicable      waive         conditional
++DIFF-053  已批准        R-053  applicable      waive         conditional
++DIFF-054  已批准        R-054  applicable      waive         conditional
++DIFF-055  已批准        R-055  not_applicable  do-not-waive  not_applicable: 行为测试（E16）：归档含 link -> 外部目录 与 link/escaped.txt，断言解包被拒绝、目标外落地
++DIFF-056  已批准        R-056  not_applicable  do-not-waive  not_applicable: 金标 fixtures/golden/updater_delivery/entrypoint.selection.jso
++DIFF-057  已批准        R-057  applicable      waive         conditional
++DIFF-058  已批准（保持 Python 行为，见 ADR-017） R-058  applicable      do-not-waive  identical（不授予放行）
++DIFF-059  已批准（见 ADR-017） R-059  not_applicable  waive         not_applicable: E7/E8/E9：固定时钟，对同一 UTC fetched_at 在 UTC 与 Asia/Shanghai 下检查 T
++DIFF-060  已批准（见 ADR-017） R-060  not_applicable  waive         not_applicable: A9c-G2。E7/E10 用 tmdb.auto_path.json 的 movie_603 核对同一源值、错误值、其
++DIFF-061  已批准        R-061  applicable      do-not-waive  identical（不授予放行）
++DIFF-062  已批准        R-062  partial         do-not-waive  identical（不授予放行）
++DIFF-063  已批准        R-063  not_applicable  do-not-waive  not_applicable: 行为测试（C4/E10）：进程启动后把 scraper_api_concurrency 从 8 改成 2，断言在飞请求的
++DIFF-064  已批准        R-064  applicable      waive         conditional
++DIFF-065  已批准        R-065  applicable      waive         conditional
++DIFF-066  已批准        R-066  applicable      waive         conditional
++DIFF-067  已批准        R-067  not_applicable  do-not-waive  not_applicable: 行为测试（E15，反向断言）：上传 2100 字节垃圾 .db 与 0 字节 .db，断言返回错误且 data/brow
++DIFF-068  已批准        R-068  not_applicable  do-not-waive  not_applicable: 行为测试（C5）：GET /assetsfoo/api/folders 断言 401（Python 是 404）；GET
++DIFF-069  已批准        R-069  not_applicable  do-not-waive  not_applicable: 行为测试（C5/F8）：GET /nonexistent-page 带 Origin 头，断言 200 且响应头中没有
++DIFF-070  已批准（保持 Python 行为，暂缓，见 ADR-017） R-070  not_applicable  do-not-waive  not_applicable: E9：离线回放 fixtures/golden/bangumi_javdb/javdb.parse.json 的评分和点
++DIFF-071  已批准（见 ADR-017） R-071  not_applicable  waive         not_applicable: E9：离线对照 javdb.fuzzy.json、javdb.search.json，分别回放相对、等价绝对、无影片链接
++DIFF-090  已批准        R-090  not_applicable  waive         not_applicable: E4：用受控扫描任务验证扫描尚未完成时已返回，按每库任务 id 查询 /api/tasks/{id} 和 /api/sc
++DIFF-091  已批准        R-091  not_applicable  waive         not_applicable: C7b/E6b：离线假解析器与传输层分别验证首跳及各次重定向拒绝回环、局域网和链路本地地址，连接使用审核地址；三个内置源
++DIFF-092  已批准        R-092  not_applicable  waive         not_applicable: A9c-G3。FX-5a 核对 0 与 1+2+1=4、文本 01 与数值字符串 01、保留源行原值及计数失败中止；E1
++DIFF-072  待批准        R-072  pending         refuse-pass   pending: 不放行，按 Python 行为比较
++DIFF-073  待批准        R-073  pending         refuse-pass   pending: 不放行，按 Python 行为比较
++DIFF-074  待批准        R-074  pending         refuse-pass   pending: 不放行，按 Python 行为比较
++DIFF-075  待批准        R-075  pending         refuse-pass   pending: 不放行，按 Python 行为比较
++DIFF-076  待批准        R-076  pending         refuse-pass   pending: 不放行，按 Python 行为比较
++DIFF-077  待批准        R-077  pending         refuse-pass   pending: 不放行，按 Python 行为比较
++DIFF-078  待批准        R-078  pending         refuse-pass   pending: 不放行，按 Python 行为比较
++DIFF-079  待批准        R-079  pending         refuse-pass   pending: 不放行，按 Python 行为比较
++
++note: registry: 09-diff-registry.md (82 DIFFs)
++note: routes: routes.yaml (103 routes)
++note: schema: fixtures/db/golden.db (12 tables)
++note: rules: 82
++note: registry entries: 82, covered: 82
++note: route scopes: 61 routes referenced
++note: identifiers.paths[$.token]: route gateway.download_token is a new route (see A9-G4)
++note: identifiers.paths[$.expires_at]: route gateway.download_token is a new route (see A9-G4)
++note: reader verdicts: 82 rules checked
++warn: R-003: new route gateway.download_token is documented here but not in contracts/routes.yaml yet (A9-G4)
++OK contracts/diff-rules.yaml: 82 DIFF rules, 1 warning(s), 0 error(s)
++```
++
++```text
++$ python3.11 tools/golden/validate_routes.py
++contract: contracts/routes.yaml
++schema:   1   contract_version: 1.0.0
++baseline: 7975fff6be395f3505728a189ac67b1c86ff1b74
++
++routes in contract: 103
++distinct decorator refs: 103
++code decorators:    103   code handlers: 101
++public routes:      11
++
++notes:
++  - request shapes: 44 declared query params, 15 implicit, 1 new (DIFF)
++  - frontend: 94/94 endpoints.ts request methods mapped to a route; 3 local-only members skipped
++  - static public paths: /assets (prefix), /fonts (prefix), /login-logo.png (exact), /site-logo.png (exact)
++  - GET+HEAD handlers: backend/app/routers/subtitles.py:204 api_default_subtitle_font, backend/app/routers/subtitles.py:238 api_serve_font
++  - distinct handler functions covered: 101
++  - public: GET /api/auth/status, GET /api/cached-cover/{cache_key}, GET /api/health, GET /api/subtitle-fonts, GET /api/subtitle-fonts/default, GET /api/subtitle-fonts/{*name}, GET /api/version, HEAD /api/subtitle-fonts/default, HEAD /api/subtitle-fonts/{*name}, POST /api/auth/login, POST /api/auth/setup
++  - media prefixes covered: 12/12
++  - owner rows: gateway=6 host=3 catalog=29 user-state=3 scan=3 metadata=27 artwork=9 media-probe=1 playback=3 subtitles=11 backup=3 updater=5
++  - owner handler functions: gateway=6 host=3 catalog=29 user-state=3 scan=3 metadata=27 artwork=9 media-probe=1 playback=3 subtitles=9 backup=3 updater=5  (sum 101)
++
++OK: routes.yaml matches the code (103 decorators / 101 handlers), the public allowlist, the 12 media prefixes and the 02-architecture.md ownership table
++```
++
++### 2.1 首轮三组契约
++
++以同版本 `--routes` 配对导出的登记和规则。三个临时目录位于 `/Volumes/STU` 的同一短期目录内，运行完已删除。各组真实待批准项分别为 0、23、31。三组都有 A9-G4 既有 `gateway.download_token` 警告，后两组另有旧 R-023 的 `max_abs_delta` 待批准警告，当前 A9c 已移除这一容差。
++
++```text
++A9c 本轮工作树
++$ python3.11 -I tools/golden/validate_diff_rules.py --self-test --registry /Volumes/STU/a9c-r1-final-pfo9w72a/A9c/09-diff-registry.md --rules /Volumes/STU/a9c-r1-final-pfo9w72a/A9c/diff-rules.yaml --routes /Volumes/STU/a9c-r1-final-pfo9w72a/A9c/routes.yaml
++== self-test ==
++ok   approved DIFF that grants a waiver            diff=DIFF-001  expected=waived  got=waived  rule=R-001
++ok   approved DIFF with do-not-waive               diff=DIFF-015  expected=fail    got=fail    rule=R-015
++ok   pending DIFF (DIFF-998)                       diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   pending DIFF on its own route (DIFF-998)      diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   approved DIFF on a route outside its scope    diff=DIFF-001  expected=fail    got=fail    rule=R-001
++ok   no DIFF at all                                diff=None      expected=fail    got=fail    rule=None
++ok   DIFF that does not exist                      diff=DIFF-999  expected=fail    got=fail    rule=None
++ok   identical responses                           expected=pass    got=pass
++
++self-test: 8/8 passed
++
++== negative tests ==
++ok   pending DIFF promoted to a waiver (DIFF-998)                   -> 2 error(s)
++     R-998: DIFF-998 is 待批准 but enforcement is 'waive'; a not-yet-approved DIFF must use refuse-pass
++ok   pending DIFF promoted to a waiver, harness also changed (DIFF-998) -> 3 error(s)
++     R-998: DIFF-998 is 待批准 but harness is 'applicable'; it must be 'pending' (or 'not_applicable' when the harness never observes it)
++ok   declared status drifts from the registry (DIFF-019 says pending) -> 2 error(s)
++     R-019: registry_status='pending' but 09-diff-registry.md says '已批准' (approved)
++ok   waiver without a compare block (DIFF-020)                      -> 1 error(s)
++     R-020: a waiver rule must declare compare
++ok   right-authoritative with no requirement (DIFF-048)             -> 1 error(s)
++     R-048: right-authoritative needs require or cases, otherwise it waives everything
++ok   unknown compare mode (DIFF-014)                                -> 1 error(s)
++     R-014: unknown compare mode 'close-enough'
++ok   percentage tolerance reintroduced                              -> 1 error(s)
++     root.normalization.percent_tolerance: percentage-based tolerances are forbidden (value 2)
++ok   DIFF dropped from coverage                                     -> 1 error(s)
++     coverage: DIFF-045 (`parse_nfo` 恒抛 TypeError，NFO 元数据永远为空) has no rule
++ok   rule references a DIFF that is not registered                  -> 4 error(s)
++     R-020: DIFF-999 does not exist in 09-diff-registry.md
++ok   route scope points at a route that does not exist              -> 1 error(s)
++     R-019: route catalog.nope does not exist in contracts/routes.yaml
++ok   db alignment key changed away from path                        -> 1 error(s)
++     db_export.movies: align must be ['path'] per 08-verification.md section 2, got ['id']
++ok   subset-by-key without a key                                    -> 1 error(s)
++     R-019: subset-by-key needs collections (the paths and their alignment key), otherwise it waives whole documents
++ok   waiving rule switched to a non-waiving mode                    -> 1 error(s)
++     R-002: enforcement=waive but compare.mode='identical' grants 'nothing'; use do-not-waive instead
++ok   do-not-waive rule switched to a waiving mode                   -> 1 error(s)
++     R-015: enforcement=do-not-waive but compare.mode='right-authoritative' grants a waiver; pick a non-waiving mode or set enforcement=waive
++ok   numeric slack added to an approved waiver                      -> 1 error(s)
++     R-014.max_delta: numeric slack is forbidden on a waiving rule (08-verification.md section 2 forbids tolerance); got 2
++ok   response header whitelist shortened                            -> 1 error(s)
++     response header whitelist must be exactly the 9 headers of 08-verification.md section 2; got ['Content-Type', 'Content-Range', 'Content-Length', 'Accept-Ranges', 'Cache-Control', 'Content-Disposition', 'X-Content-Duration', 'X-Transcode-*']
++ok   ORDER BY RANDOM() endpoint compared as an ordered array        -> 1 error(s)
++     unordered.routes[catalog.movies]: mode must be set-equal
++
++negative tests: 17/17 caught
++ok   escaped pipe in a registry row is not a cell break             -> escaped pipe
++
++negative tests: 18/18 caught
++
++note: registry: 09-diff-registry.md (74 DIFFs)
++note: routes: routes.yaml (103 routes)
++note: schema: fixtures/db/golden.db (12 tables)
++note: rules: 74
++note: registry entries: 74, covered: 74
++note: route scopes: 57 routes referenced
++note: identifiers.paths[$.token]: route gateway.download_token is a new route (see A9-G4)
++note: identifiers.paths[$.expires_at]: route gateway.download_token is a new route (see A9-G4)
++note: reader verdicts: 74 rules checked
++warn: R-003: new route gateway.download_token is documented here but not in contracts/routes.yaml yet (A9-G4)
++OK /Volumes/STU/a9c-r1-final-pfo9w72a/A9c/diff-rules.yaml: 74 DIFF rules, 1 warning(s), 0 error(s)
++
++integration ed644d7b9fbffe4ef890ae786b64285c4993d7d3
++$ python3.11 -I tools/golden/validate_diff_rules.py --self-test --registry /Volumes/STU/a9c-r1-final-pfo9w72a/integration/09-diff-registry.md --rules /Volumes/STU/a9c-r1-final-pfo9w72a/integration/diff-rules.yaml --routes /Volumes/STU/a9c-r1-final-pfo9w72a/integration/routes.yaml
++== self-test ==
++ok   approved DIFF that grants a waiver            diff=DIFF-001  expected=waived  got=waived  rule=R-001
++ok   approved DIFF with do-not-waive               diff=DIFF-015  expected=fail    got=fail    rule=R-015
++ok   pending DIFF (DIFF-998)                       diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   pending DIFF on its own route (DIFF-998)      diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   approved DIFF on a route outside its scope    diff=DIFF-001  expected=fail    got=fail    rule=R-001
++ok   no DIFF at all                                diff=None      expected=fail    got=fail    rule=None
++ok   DIFF that does not exist                      diff=DIFF-999  expected=fail    got=fail    rule=None
++ok   identical responses                           expected=pass    got=pass
++
++self-test: 8/8 passed
++
++== negative tests ==
++ok   pending DIFF promoted to a waiver (DIFF-998)                   -> 2 error(s)
++     R-998: DIFF-998 is 待批准 but enforcement is 'waive'; a not-yet-approved DIFF must use refuse-pass
++ok   pending DIFF promoted to a waiver, harness also changed (DIFF-998) -> 3 error(s)
++     R-998: DIFF-998 is 待批准 but harness is 'applicable'; it must be 'pending' (or 'not_applicable' when the harness never observes it)
++ok   declared status drifts from the registry (DIFF-019 says pending) -> 2 error(s)
++     R-019: registry_status='pending' but 09-diff-registry.md says '已批准' (approved)
++ok   waiver without a compare block (DIFF-020)                      -> 1 error(s)
++     R-020: a waiver rule must declare compare
++ok   right-authoritative with no requirement (DIFF-048)             -> 1 error(s)
++     R-048: right-authoritative needs require or cases, otherwise it waives everything
++ok   unknown compare mode (DIFF-014)                                -> 1 error(s)
++     R-014: unknown compare mode 'close-enough'
++ok   percentage tolerance reintroduced                              -> 1 error(s)
++     root.normalization.percent_tolerance: percentage-based tolerances are forbidden (value 2)
++ok   DIFF dropped from coverage                                     -> 1 error(s)
++     coverage: DIFF-045 (`parse_nfo` 恒抛 TypeError，NFO 元数据永远为空) has no rule
++ok   rule references a DIFF that is not registered                  -> 4 error(s)
++     R-020: DIFF-999 does not exist in 09-diff-registry.md
++ok   route scope points at a route that does not exist              -> 1 error(s)
++     R-019: route catalog.nope does not exist in contracts/routes.yaml
++ok   db alignment key changed away from path                        -> 1 error(s)
++     db_export.movies: align must be ['path'] per 08-verification.md section 2, got ['id']
++ok   subset-by-key without a key                                    -> 1 error(s)
++     R-019: subset-by-key needs collections (the paths and their alignment key), otherwise it waives whole documents
++ok   waiving rule switched to a non-waiving mode                    -> 1 error(s)
++     R-002: enforcement=waive but compare.mode='identical' grants 'nothing'; use do-not-waive instead
++ok   do-not-waive rule switched to a waiving mode                   -> 1 error(s)
++     R-015: enforcement=do-not-waive but compare.mode='right-authoritative' grants a waiver; pick a non-waiving mode or set enforcement=waive
++ok   numeric slack added to an approved waiver                      -> 1 error(s)
++     R-014.max_delta: numeric slack is forbidden on a waiving rule (08-verification.md section 2 forbids tolerance); got 2
++ok   response header whitelist shortened                            -> 1 error(s)
++     response header whitelist must be exactly the 9 headers of 08-verification.md section 2; got ['Content-Type', 'Content-Range', 'Content-Length', 'Accept-Ranges', 'Cache-Control', 'Content-Disposition', 'X-Content-Duration', 'X-Transcode-*']
++ok   ORDER BY RANDOM() endpoint compared as an ordered array        -> 1 error(s)
++     unordered.routes[catalog.movies]: mode must be set-equal
++
++negative tests: 17/17 caught
++ok   escaped pipe in a registry row is not a cell break             -> escaped pipe
++
++negative tests: 18/18 caught
++
++note: registry: 09-diff-registry.md (71 DIFFs)
++note: routes: routes.yaml (103 routes)
++note: schema: fixtures/db/golden.db (12 tables)
++note: rules: 71
++note: registry entries: 71, covered: 71
++note: route scopes: 55 routes referenced
++note: identifiers.paths[$.token]: route gateway.download_token is a new route (see A9-G4)
++note: identifiers.paths[$.expires_at]: route gateway.download_token is a new route (see A9-G4)
++note: reader verdicts: 71 rules checked
++warn: R-003: new route gateway.download_token is documented here but not in contracts/routes.yaml yet (A9-G4)
++warn: R-023.max_abs_delta: numeric slack 1 is only acceptable while the DIFF is pending (see A9-G7)
++OK /Volumes/STU/a9c-r1-final-pfo9w72a/integration/diff-rules.yaml: 71 DIFF rules, 2 warning(s), 0 error(s)
++
++B3b ebd159840076c96258761ec264f41aef75579ba9
++$ python3.11 -I tools/golden/validate_diff_rules.py --self-test --registry /Volumes/STU/a9c-r1-final-pfo9w72a/B3b/09-diff-registry.md --rules /Volumes/STU/a9c-r1-final-pfo9w72a/B3b/diff-rules.yaml --routes /Volumes/STU/a9c-r1-final-pfo9w72a/B3b/routes.yaml
++== self-test ==
++ok   approved DIFF that grants a waiver            diff=DIFF-001  expected=waived  got=waived  rule=R-001
++ok   approved DIFF with do-not-waive               diff=DIFF-015  expected=fail    got=fail    rule=R-015
++ok   pending DIFF (DIFF-998)                       diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   pending DIFF on its own route (DIFF-998)      diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   approved DIFF on a route outside its scope    diff=DIFF-001  expected=fail    got=fail    rule=R-001
++ok   no DIFF at all                                diff=None      expected=fail    got=fail    rule=None
++ok   DIFF that does not exist                      diff=DIFF-999  expected=fail    got=fail    rule=None
++ok   identical responses                           expected=pass    got=pass
++
++self-test: 8/8 passed
++
++== negative tests ==
++ok   pending DIFF promoted to a waiver (DIFF-998)                   -> 2 error(s)
++     R-998: DIFF-998 is 待批准 but enforcement is 'waive'; a not-yet-approved DIFF must use refuse-pass
++ok   pending DIFF promoted to a waiver, harness also changed (DIFF-998) -> 3 error(s)
++     R-998: DIFF-998 is 待批准 but harness is 'applicable'; it must be 'pending' (or 'not_applicable' when the harness never observes it)
++ok   declared status drifts from the registry (DIFF-019 says pending) -> 2 error(s)
++     R-019: registry_status='pending' but 09-diff-registry.md says '已批准' (approved)
++ok   waiver without a compare block (DIFF-020)                      -> 1 error(s)
++     R-020: a waiver rule must declare compare
++ok   right-authoritative with no requirement (DIFF-048)             -> 1 error(s)
++     R-048: right-authoritative needs require or cases, otherwise it waives everything
++ok   unknown compare mode (DIFF-014)                                -> 1 error(s)
++     R-014: unknown compare mode 'close-enough'
++ok   percentage tolerance reintroduced                              -> 1 error(s)
++     root.normalization.percent_tolerance: percentage-based tolerances are forbidden (value 2)
++ok   DIFF dropped from coverage                                     -> 1 error(s)
++     coverage: DIFF-045 (`parse_nfo` 恒抛 TypeError，NFO 元数据永远为空) has no rule
++ok   rule references a DIFF that is not registered                  -> 4 error(s)
++     R-020: DIFF-999 does not exist in 09-diff-registry.md
++ok   route scope points at a route that does not exist              -> 1 error(s)
++     R-019: route catalog.nope does not exist in contracts/routes.yaml
++ok   db alignment key changed away from path                        -> 1 error(s)
++     db_export.movies: align must be ['path'] per 08-verification.md section 2, got ['id']
++ok   subset-by-key without a key                                    -> 1 error(s)
++     R-019: subset-by-key needs collections (the paths and their alignment key), otherwise it waives whole documents
++ok   waiving rule switched to a non-waiving mode                    -> 1 error(s)
++     R-002: enforcement=waive but compare.mode='identical' grants 'nothing'; use do-not-waive instead
++ok   do-not-waive rule switched to a waiving mode                   -> 1 error(s)
++     R-015: enforcement=do-not-waive but compare.mode='right-authoritative' grants a waiver; pick a non-waiving mode or set enforcement=waive
++ok   numeric slack added to an approved waiver                      -> 1 error(s)
++     R-014.max_delta: numeric slack is forbidden on a waiving rule (08-verification.md section 2 forbids tolerance); got 2
++ok   response header whitelist shortened                            -> 1 error(s)
++     response header whitelist must be exactly the 9 headers of 08-verification.md section 2; got ['Content-Type', 'Content-Range', 'Content-Length', 'Accept-Ranges', 'Cache-Control', 'Content-Disposition', 'X-Content-Duration', 'X-Transcode-*']
++ok   ORDER BY RANDOM() endpoint compared as an ordered array        -> 1 error(s)
++     unordered.routes[catalog.movies]: mode must be set-equal
++
++negative tests: 17/17 caught
++ok   escaped pipe in a registry row is not a cell break             -> escaped pipe
++
++negative tests: 18/18 caught
++
++note: registry: 09-diff-registry.md (79 DIFFs)
++note: routes: routes.yaml (103 routes)
++note: schema: fixtures/db/golden.db (12 tables)
++note: rules: 79
++note: registry entries: 79, covered: 79
++note: route scopes: 59 routes referenced
++note: identifiers.paths[$.token]: route gateway.download_token is a new route (see A9-G4)
++note: identifiers.paths[$.expires_at]: route gateway.download_token is a new route (see A9-G4)
++note: reader verdicts: 79 rules checked
++warn: R-003: new route gateway.download_token is documented here but not in contracts/routes.yaml yet (A9-G4)
++warn: R-023.max_abs_delta: numeric slack 1 is only acceptable while the DIFF is pending (see A9-G7)
++OK /Volumes/STU/a9c-r1-final-pfo9w72a/B3b/diff-rules.yaml: 79 DIFF rules, 2 warning(s), 0 error(s)
++```
++
++### 2.2 双 Python 离线回放和工作区闸门
++
++路由生成前对照退出 101，14 个 `diffs` 不一致。按现有命令生成两次，与最终 Rust 工作区单测的原文如下：
++
++```text
++$ python3.11 -IB rust/crates/contracts/tools/generate_routes.py
++wrote rust/crates/contracts/src/routes/generated.rs (2129 lines, 103 routes)
++$ cargo test --locked --offline -p contracts --test routes_parity
++running 6 tests
++test python_handlers_are_decorator_references ... ok
++test get_head_pairs_are_two_file_path_pairs ... ok
++test constants_match_the_contract_header ... ok
++test static_public_paths_match ... ok
++test the_generated_table_covers_every_contract_row ... ok
++test every_generated_field_matches_the_contract ... ok
++test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++```
++
++其余 Rust 闸门均从 `rust/` 运行。`cargo fmt --all --check` 退出 0，无输出；以下是 clippy、离线依赖检查及架构检查的末行原文：
++
++```text
++$ cargo clippy --locked --offline --workspace --all-targets -- -D warnings
++    Finished `dev` profile [unoptimized + debuginfo] target(s) in 25.54s
++$ cargo deny --offline check bans licenses sources
++bans ok, licenses ok, sources ok
++$ cargo xtask check-all
++all 6 checks passed. Red lines 1-4 are clean; the public allowlist and the route counts match contracts/routes.yaml.
++```
++
++全工作区默认并行命令 `cargo test --locked --offline --workspace --no-fail-fast` 首次为 1348 通过、2 失败、1 忽略，退出 101；同参数重跑为 1349 通过、1 失败、1 忽略，`wiring` 已通过。以下为失败原文（节选）：
++
++```text
++thread 'a_killed_child_is_restarted_in_a_new_generation' (48616381) panicked at services/host/tests/supervision.rs:211:5:
++generations: [GenerationRecord { module: "catalog", generation: 1, state: "crashloop", started_at: "2026-11-27 18:09:43", stopped_at: Some("2026-11-27 18:09:43"), exit_code: None }]
++thread 'the_exit_watcher_reports_a_killed_child_and_the_backoff_restarts_it' (48616529) panicked at services/host/tests/wiring.rs:311:58:
++new pid
++error: 2 targets failed:
++    `-p host --test supervision`
++    `-p host --test wiring`
++```
++
++定向重复 `cargo test --locked --offline -p host --test supervision --test wiring` 在 `supervision` 处停止。另将未含 A9c 的 `ed644d7` 的 `rust/` 和 `contracts/` 归档到独立源树，在其默认 target 上实际运行 `cargo test --locked --offline -p host --test supervision a_killed_child_is_restarted_in_a_new_generation`，前两次分别通过、失败；`wiring` 的同名单例连续三次通过。本卡未改 `host`。`11-w2-plan.md` 的 C13 已收录同一 `supervision.rs:211` 失败。基线复现原文：
++
++```text
++thread 'a_killed_child_is_restarted_in_a_new_generation' (48686206) panicked at services/host/tests/supervision.rs:211:5:
++generations: [GenerationRecord { module: "catalog", generation: 1, state: "crashloop", started_at: "2026-11-27 18:13:18", stopped_at: Some("2026-11-27 18:13:18"), exit_code: None }]
++test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.01s
++error: test failed, to rerun pass `-p host --test supervision`
++```
++
++随后从 `rust/` 运行 `cargo test --locked --offline --workspace --no-fail-fast -- --test-threads=1`，退出 0。按所有 `test result` 汇总为 1350 通过、0 失败、1 忽略；默认并行模式两次出现的失败仍列在上方。
++
++首轮同参数九轮回放的命令与完整输出保存在 `a5459fd:docs/rust-refactor/lanes/A/A9c.md` §2.2。该轮 250 个基线请求和 DB 导出均零差异；本轮输出见 §2.4。
++
++### 2.3 首轮定向行为对照
++
++使用本地回环正常响应和独立 SQLite 副本测试当前 Rust 对比器的裁决。脚本只写本工作树的独立 crate target。产品端运行时由后续业务卡验收。命令与分组输出如下：
++
++```text
++$ MT_NET_OFFLINE=1 CARGO_NET_OFFLINE=true python3 -I -B rust/tools/contract-harness/target/a9c-r1-probes/probe.py
++025 {(1, 'fail'): 5, (0, 'pass'): 1}
++018 {(1, 'pass'): 6, (1, 'pass,fail,fail'): 1, (1, 'fail,fail'): 1}
++060 {(1, 'pass'): 3, (1, 'pass,fail'): 1, (1, 'fail'): 1}
++092 {(1, 'fail'): 20, (0, 'pass'): 4, (1, 'pass'): 6}
++49/49 assertions matched; mismatches=[]
++```
++
++| DIFF | 组数 | 实际判定 |
++|---|---:|---|
++| 025 | 6 | 正确空分类和不存在分类均因数组/总数差异失败。错误总数、有效分类错返空、未知键均失败；两侧相同金标通过。 |
++| 018 | 8 | 正确取消单片、文件夹在 90% 以下/等于/以上的后态，以及清错值、改动无关行，均因数据库差异失败。详情和进度的派生差异在有/无先行操作时均被拒绝。 |
++| 060 | 5 | 六列采用 `movie_603` 对应源值时，写响应相同，DB 差异使整例失败；错源值、无关影片、写后详情、无前序详情也失败。 |
++| 092 | 30 | 两条恢复入口各 15 例。真实 0 和 4 的正确新增值均只差 `$.orphan_count`，整体仍失败。原字段改变、错计数、负数、字符串、小数、布尔、未知键均失败。两端旧报告相同且保留所有行的四例通过；单独丢失各类孤立行时，HTTP 通过、DB 检出。 |
++
++49 份 `report.json` 均为零放行。四行样本为 1 条标签、2 位用户的 2 条进度及 1 个含 `[1,90,90,91]` 的分类；两种恢复入口的原始行及全部列值都与候选副本一致。9 组独立计数对照包含分类字符串 `"01"` 命中影片 1、用户记录 `item_id='01'` 按精确文本不命中、坏 JSON 和混合数组。复评工作树如需逐例核对，最终报告目录为 `rust/tools/contract-harness/target/a9c-r1-probes/run-pv2hjavn`。文件在忽略的 target 中，产物随工作树保留。
++
++冻结端点 `api_favorites` 在 `browser.db` 副本上按三个分页输入比较了完整响应。首次断言误把两个夹具库都预期为 4，失败后逐库确认原始样本数，再分别核对：
++
++```text
++fixtures/golden/catalog_queries/catalog_queries.db: (-1,-3) == (50,0), items=2 total=2; (0,0) items=0 total=2
++fixtures/db/user-state.db: (-1,-3) == (50,0), items=4 total=4; (0,0) items=0 total=4
++裸键 JPG 存在：字面键路径 False，缓存文件 True，冻结谓词 True
++裸键 JPG 缺失：字面键路径 False，缓存文件 False，冻结谓词 True；无有效元数据时冻结谓词 False
++```
++
++R1-05 的两个入口在修复前分别返回 `0`、`0`。将样本路由拼错、从实参路由表删除正确目标，再直接调用 `self_test` 和 `negative_test`，修复后得到：
++
++```text
++FAIL self-test sample R-998 must target existing route catalog.not_a_route
++FAIL self-test sample R-998 must target existing route catalog.not_a_route
++typo (1, 1)
++FAIL self-test sample R-998 must target existing route catalog.detail
++FAIL self-test sample R-998 must target existing route catalog.detail
++missing actual route (1, 1)
++```
++
++### 2.4 二评 R2-01 · 恢复原始行与普通导出
++
++`dbexport.rs:375` 移除 `categories.movie_ids` 原列，`:455` 从当前 `movies` 中选择能匹配到的影片路径。含缺失 ID 或其重复值的原始 TEXT 可以不同而路径列表完全一致。本组使用的影片 ID 中只有 1 存在，90、91、999 均缺失。下面两种反例适用于 `POST /api/restore` 和 `POST /api/restore/upload`：
++
++| 候选原文 | 恢复库原文 | 候选 → 恢复库的孤立行数 | 专用保全验收 |
++|---|---|---:|---|
++| `[1,90,90,91]` | `[1,90,90,91]` | 4 → 4 | 三表所有原始行、各列及 TEXT 字节一致才通过 |
++| `[1,90,90,91]` | `[1]` | 4 → 3 | 失败；该分类仍在，但丢失原成员，计数也改变 |
++| `[1,90,90,91]` | `[1,999]` | 4 → 4 | 失败；该分类仍有一个或多个缺失成员，计数相同，但原成员与重复值均未保全 |
++
++**判定顺序。** 对每条入口使用独立临时备份，在兼容迁移后的候选视图先计算 `orphan_count` 并记录三张源表的主键、原始全列和 `movie_ids` 的字节。恢复后直接查询目标库，逐行、逐列、逐字节核对，再校验新生产者的顶层非负整数、原 `ok` / `message` 及其余键。旧报告缺计数表示未统计。读取失败、少行、改值或错计数均应使专用验证失败；仅 `pass`、`waived=0` 或 DB 零差异不能替代这些断言。
++
++**作者本轮实测。** 在隔离 FastAPI `TestClient` 中挂载冻结的 `backup.router`。每一侧分别创建旧版 `.db` 备份与目标文件，以路径 JSON 或 multipart 文件执行真实 POST；28 次均为 200。冻结处理器执行兼容迁移，补回 `scraper_plugins.deleted`。每次恢复后、故障注入前，三表均保持原始全列及 TEXT 字节。仅在右侧恢复副本修改 `categories.id=4` 的一个单元格，其他 19 条源表记录及另外 9 张表均相同。
++
++A10 回放实际 POST 观察到的两条成功消息；在指定组将独立计数添加到相同或单侧响应。由此分别观察 HTTP 字段比较和真实 SQLite 副本的 DB 比较。这些新增字段属于实验输入，未来的 FX-5a/E15 产品尚待各卡验收。
++
++```text
++$ MT_NET_OFFLINE=1 CARGO_NET_OFFLINE=true ~/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/bin/python3.11 -IB rust/tools/contract-harness/target/a9c-r2-raw/probe.py
++情景                         左→右计数  原始行    A10 HTTP   A10 DB差异  退出码
++path-preserved-old            4→4      pass      pass       0        0
++path-drop-old                 4→3      reject    pass       0        0
++path-substitute-old           4→4      reject    pass       0        0
++path-substitute-matching-count 4→4      reject    pass       0        0
++path-preserved-added-count    4→4      pass      fail       0        1
++path-drop-added-count         4→3      reject    fail       0        1
++path-substitute-added-count   4→4      reject    fail       0        1
++upload-preserved-old          4→4      pass      pass       0        0
++upload-drop-old               4→3      reject    pass       0        0
++upload-substitute-old         4→4      reject    pass       0        0
++upload-substitute-matching-count 4→4      reject    pass       0        0
++upload-preserved-added-count  4→4      pass      fail       0        1
++upload-drop-added-count       4→3      reject    fail       0        1
++upload-substitute-added-count 4→4      reject    fail       0        1
++```
++
++14 份报告均 `waived=0`、`db_differences=0`。两侧冻结响应相同的删减与替换两组，以及两侧都带相同计数 4 的替换组，在每个入口均为假通过，共 6 例。仅右侧带计数时，6 例只报 `$.orphan_count` HTTP 差异，仍未检出 DB 改写。正例保全判断来自原始行核验。
++
++用每次测试的源备份在另一独立临时库执行冻结的 `init_db()`，重建迁移后的候选视图。逐库在只读事务中按声明主键对齐三表 `SELECT *`，使用 `text_factory=bytes` 对照恢复库；另核对每个 TEXT 格的 `hex(CAST(column AS BLOB))` 和三类源行数。9 条 `tags`、7 条 `user_data`、4 条 `categories` 全量参与。候选分类列的原始十六进制为 `5B312C39302C39302C39315D`；两种改写分别为 `5B315D` 与 `5B312C3939395D`。本组分类只有 JSON 整数，计数查询还断言该前提；混合历史输入沿用 CCR-007 口径。
++
++```text
++POST 28 migrated candidate comparisons 28 A10 false pass 6 HTTP-only fail 6
++```
++
++工作树内证据目录为 `rust/tools/contract-harness/target/a9c-r2-raw/run-fciohut2`。`method.json` 给出命令、冻结输入指纹与选择器；`migrated-witness.json` 逐侧记录候选计数、恢复计数、原值是否一致；各用例的 `raw.json` 和 `report/report.json` 可对读。当前规则文件的 SHA-256 为 `f7adac83c3aa03348acf8ca5a91fab9e169bd109f773c6aafce987f18c274eb0`。本次只改 `known_gaps.A9c-G3` 说明；R-092 可执行规则、数据库导出与放行逻辑完全相同。
++
++复评可分别连接示例 `upload-substitute-matching-count` 的 `left/backups/probe.db` 和 `right/browser.db`，用同一只读查询看到投影前的差异：
++
++```sql
++SELECT id, movie_ids, hex(CAST(movie_ids AS BLOB)) FROM categories WHERE id = 4;
++```
++
++```text
++left/backups/probe.db (4, '[1,90,90,91]', '5B312C39302C39302C39315D')
++right/browser.db (4, '[1,999]', '5B312C3939395D')
++```
++
++**本轮卡级验收 5/5。** 82 条规则，1 条既有 `gateway.download_token` 告警（A9-G4），0 错误。另验 `cargo test --locked --offline --manifest-path rust/Cargo.toml -p contracts --test routes_parity`，6/6。普通双 Python 回放完整输出如下：
++
++```bash
++export PATH="$HOME/.cargo/bin:$PATH" MT_NET_OFFLINE=1 CARGO_NET_OFFLINE=true PYTHONDONTWRITEBYTECODE=1 PYTHON="$HOME/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/bin/python3.11" MEDIATREE_A9C_TEST=1
++A9C_WORK=$(mktemp -d "$PWD/rust/tools/contract-harness/target/a9c-r2-replay.XXXXXX")
++mkdir -p "$A9C_WORK/tmp"
++export TMPDIR="$A9C_WORK/tmp"
++cargo build --release --locked --offline --manifest-path rust/tools/contract-harness/Cargo.toml && rust/tools/contract-harness/scripts/selftest.sh --skip-build --report "$A9C_WORK/reports" 2>&1 | tee "$A9C_WORK/selftest.log"
++```
++
++```text
++工作目录：/Volumes/STU/Code/mediatree/.claude/worktrees/rr-a9c-diff-b872f5/rust/tools/contract-harness/target/a9c-r2-replay.HzAJjv/reports
++
++===== A1 · 状态码 =====
++注入轮：requests=250 fail=1 waived=0 unregistered=1
++  检测到 状态码：200 -> 404 = status -> 404（锚点 `GET /api/detail/1`）
++结果：1/1 条注入被检测并拒绝
++
++===== A2 · 字段值（字符串/布尔） =====
++注入轮：requests=250 fail=2 waived=0 unregistered=2
++  检测到 字段值：字符串 / 布尔 = text "\"need_auth\":true" -> "\"need_auth\":false"（锚点 `GET /api/auth/status`）
++结果：1/1 条注入被检测并拒绝
++
++===== A3 · 字段值（数字） =====
++注入轮：requests=250 fail=1 waived=0 unregistered=1
++  检测到 字段值：数字 22 -> 23 = text "\"total\":22" -> "\"total\":23"（锚点 `GET /api/movies?limit=5`）
++结果：1/1 条注入被检测并拒绝
++
++===== A4 · int vs float =====
++注入轮：requests=250 fail=1 waived=0 unregistered=1
++  检测到 类型：int 22 -> float 22.0 = total: int -> float（锚点 `GET /api/movies?limit=5`）
++结果：1/1 条注入被检测并拒绝
++
++===== A5 · null vs 缺省字段 =====
++注入轮：requests=250 fail=1 waived=0 unregistered=1
++  检测到 缺省字段：删掉 total（null vs 缺省） = drop key total（锚点 `GET /api/scan/log?lines=5`）
++结果：1/1 条注入被检测并拒绝
++
++===== A6 · null 值 =====
++注入轮：requests=250 fail=1 waived=0 unregistered=1
++  检测到 null：total -> null = total -> null（锚点 `GET /api/scan/log?lines=5`）
++结果：1/1 条注入被检测并拒绝
++
++===== A7 · 数组多一个元素 =====
++注入轮：requests=250 fail=1 waived=0 unregistered=1
++  检测到 数组：多一个元素 = append 1 x {"id":999999,"name":"injected","movie_ids":"[]"} to $[]（锚点 `GET /api/categories`）
++结果：1/1 条注入被检测并拒绝
++
++===== B · 数据库某行某列变化 =====
++数据库注入轮：requests=250 fail=2 db_differences=6
++  scraper_plugins.label at corpus_probe @ 209-metadata.scraper_plugins.install.normal (value): left=Corpus Probe right=Corpus Probe (injected)
++  scraper_plugins.label at corpus_probe @ 210-metadata.scraper_plugins.install.bad-suffix (value): left=Corpus Probe right=Corpus Probe (injected)
++  scraper_plugins.label at corpus_probe @ 211-metadata.scraper_plugins.enable.normal (value): left=Corpus Probe right=Corpus Probe (injected)
++  scraper_plugins.label at corpus_probe @ 212-metadata.scraper_plugins.enable.unknown (value): left=Corpus Probe right=Corpus Probe (injected)
++  scraper_plugins.label at corpus_probe @ 213-metadata.scraper_plugins.disable.normal (value): left=Corpus Probe right=Corpus Probe (injected)
++  scraper_plugins.label at corpus_probe @ 214-metadata.scraper_plugins.disable.unknown (value): left=Corpus Probe right=Corpus Probe (injected)
++  检测到 数据库列变化（scraper_plugins.label）
++
++===== C · 不做任何注入（基线） =====
++基线轮：requests=250 fail=0 waived=0 unregistered=0（右侧经代理转发到 http://127.0.0.1:27582）
++结果：零差异（代理本身没有引入差异）
++
++selftest 全部通过；证据在 /Volumes/STU/Code/mediatree/.claude/worktrees/rr-a9c-diff-b872f5/rust/tools/contract-harness/target/a9c-r2-replay.HzAJjv/reports
++```
++
++## 3. DIFF / CCR
++
++本卡共 26 项，15 项 `do-not-waive`，11 项限定 `waive`。首轮同步已批准的 CCR-007，未新提 CCR。E1c 承接 018 跨列组写入，E4 承接 090 响应字段。
++
++## 4. 评审回复
++
++### 第一轮（`c792f38` 已复核关闭）
++
++| 编号 | 处理与证据 |
++|---|---|
++| R1-01 | R-025 的可执行覆盖改为 `not_applicable`。A9c-G1 分别指定 E1c 的空/缺分类产品测试和 A10 的请求参数、分类前态与完整响应比对。两类合法结果、错误总数、有成员分类、额外键均在 §2.3 实测。 |
++| R1-02 | 018 关联两种取消操作、Web 用户的自然键、操作前后两列、同一影片的详情和进度回读。060 关联 auto 精确 ID、同一源、目标影片六列及详情投影。两项均标 `not_applicable`；合法后态、无前序读取、错值与无关行当前都不能豁免。产品测试归 E1c/E2、E7/E10，比较器归 A10，见 A9c-G2。 |
++| R1-03 | 042 明确裸键查 `covers_dir/<key>.jpg`，普通路径查实际文件，均须有有效本地元数据。§2.3 验证同一裸键下 JPG 在场/缺失；E3 负责 Rust 行为回归。 |
++| R1-04 | R-024 和 `catalog.favorites` 补双向引用，保持 `do-not-waive`。两个冻结数据库各自验证负分页与正常分页响应完全相同，并核对 limit=0 的总数。 |
++| R1-05 | CLI 在 `--self-test` 分支将实际解析的 `--routes` 传给两个入口。准备 R-998 时检查其 scope 路由；单独删除 `catalog.detail` 或把样本改为拼错的路由，两个入口均返回 1，正常自测仍为 8/8 和 18/18。所有 `check_*` 与 `Ruleset` 逐字相同。 |
++| R1-06 | `known_gaps.A9b-G2.action` 已记录 DIFF-998/R-998 内存副本、路由存在性与两种变异诊断。 |
++| R1-07 | 清除了复制的覆盖输出行末空格；验收检查包含完整作者差异。 |
++| R1-08 | 仅通过现有生成器生成 `rust/crates/contracts/src/routes/generated.rs`。两次生成 SHA-256 均为 `91b5e629a42c7eaccfe42e44ae0d993892efc6e311903f0e38ba08d680840d20`。103 个路由的 diff 顺序与清单一致，生成表只变动 15 个 `diffs`，`routes_parity` 从 5/6 到 6/6。 |
++| CCR-007 | 092 仅在 `backup.restore`、`backup.restore_upload` 的成功响应声明顶层非负整数 `orphan_count`，原 `ok`、`message`、其他键和恢复原始行逐项核对。新生产者必须报告零，旧报告缺字段表示未统计。FX-5a/E15 验证产品；A9c-G3 登记 A10 计数证明缺口。 |
++
++### 第二轮（`c792f38`）
++
++R2-01 已修订登记表和 `known_gaps.A9c-G3`。FX-5a 独立计算同一候选视图的行数；E15 分别走两条公开入口核对成功信封、计数以及原始数据。候选与恢复库以主键对齐三张源表的全部行与列，包括 `categories.movie_ids` 的原始 TEXT 字节。任一行缺失或原值改变，应使专用验收失败。A10 负责建立该操作与这两份原始快照的关联，验证成功前继续拒绝新增字段的豁免。两个盲区及其对照见 §2.4。
++
++## 5. 卡外承接
++
++`host --test supervision` 中 `a_killed_child_is_restarted_in_a_new_generation` 的单独失败按 ADR-016 暂缓至 C13，作者在 `ed644d7` 复现过 `supervision.rs:211`。`host --test wiring` 中 `the_exit_watcher_reports_a_killed_child_and_the_backoff_restarts_it` 是独立的、**无豁免的合并前红项**。作者首次并行全量在 `wiring.rs:311:58` 报 `new pid`，第二次通过，基线单例三次均通过。二评 `c792f38` §6.4 在受审 `a5459fd` 再现该失败，在 `ed644d7` 三次组合运行均通过；同次二评的受审默认并行全量另有 1350 通过、1 忽略。未确定 `wiring` 的根因或基线复现，交总协调单列处置。集成计划 `379c25d` 要求 C13 分别记录两个重启测试，仍只对前述 `supervision` 单例有现行豁免。
++
++二评 `c792f38` §6.4 的亲测数据另列（每次组合运行 12 例）：
++
++| 版本/方式 | 二评实测 |
++|---|---|
++| `ed644d7`，`supervision` 和 `wiring` 组合运行三次 | 12/12、12/12、12/12 |
++| `a5459fd`，同一组合运行三次 | 12/12；11/12，仅 `supervision.rs:211`；11/12，仅 `wiring.rs:311:58`，`new pid` |
++| `a5459fd`，默认并行全工作区 | 1350 通过、0 失败、1 忽略 |
++| `a5459fd`，串行全工作区两次 | 首次 1349 通过、仅 `supervision` 失败、1 忽略；复跑 1350 通过、0 失败、1 忽略 |
++
++若实施 A10 条件豁免，需另行授权 `rust/tools/contract-harness/src/compare.rs`、`waive.rs`（按路由和精确 JSON 路径路由到条件裁决）、`run.rs`（关联已验证写入与回读）、`dbexport.rs`（按自然键校验前后态与实际源行）、相应测试。018/060 还需要可信的操作和同一刮削源证据，R-090 仍等 E4 的 CCR。092 由 A10 另行接入恢复专用的候选库原值、独立计数和正式库原始行比对；接线前，新增计数字段仍不能获豁免。同样的 HTTP 响应加归一化 DB 零差异会漏掉分类孤立成员被改写，保全须有独立原值校验结果。
++
++## 自查
++
++| 轮次 | 量 | 质 | 关联 | 方式 | 下一轮怎么改 |
++|---|---|---|---|---|---|
+diff --git a/docs/rust-refactor/lanes/A/A9c.review.md b/docs/rust-refactor/lanes/A/A9c.review.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a38fecbcb264b8b1e7eab1575874c6be1117acde
+--- /dev/null
++++ b/docs/rust-refactor/lanes/A/A9c.review.md
+@@ -0,0 +1,329 @@
++# A9c 独立评审
++
++> 评审子会话 `rv-a9c`　被评审分支 `refs/heads/claude/rr-a9c-diff-b872f5` @ `da45c50`　共同基线 `rust-refactor` @ `f8bf4de`
++>
++> 第 1 轮，2026-11-28。结论 **需修改**（CRITICAL 0 · HIGH 3 · MEDIUM 2 · LOW 3）。
++>
++> 专项评审 `python-reviewer`。主评审亲测契约与 Rust 回放，专项独立检查 Python 变异测试。采用 ADR-017/018 和 W2-0a 决策表 §5 的最终答复。
++
++**Rust 工作区测试检出 14 条路由的 `diffs` 与编译用生成表不一致。** A9c 五项卡级验收全部通过，其中 Python 对比 Python 的 250 个请求与数据库导出均零差异。另测已批准的修复结果时，Rust 工具把正确的空分类、取消已看与精确 ID 刮削结果判为失败。三个未定字段探针均安全失败。作者卡片 §5 提到了条件豁免的实现缺口，当前机器覆盖表仍将空分类列为 `applicable`。三项 HIGH 见 §4。
++
++## 1. 十步检查
++
++| 步骤 | 结果 | 证据 |
++|---|---|---|
++| 1 越界 | 通过 | `git diff --name-only rust-refactor...da45c50` 只有两份契约、09、A9c 卡片及校验器。开始时集成在 `a61a8e8`，以其 `lanes/_orchestrator/LOG.md` 2026-11-28 A9c 扩权记录核对，实际评审作者原提交。 |
++| 2 冻结区、金标、契约、提交 | 通过 | `git diff f8bf4de..da45c50 -- fixtures/ backend/ rust/ docs/rust-refactor/specs` 空。`7975fff:backend/app` 与 `da45c50:backend/app` 树均为 `d0e66a2b24975b96771eb80c567968fb248774f5`。两条作者提交的完整消息无工具署名。 |
++| 3 测试削弱 | 通过 | 8 个 `check_*`、`Ruleset`、`main`、`parse_registry`、`schema_tables` 的 Python AST 在两端完全相同。变更限于 `self_test`、`negative_test` 与取样助手。专项结果见 §2。 |
++| 4 自跑验收与本地闸门 | 见 §2 | 三套真实输入均 0 error。五项卡级验收与定向正例分别记录。 |
++| 5 规格覆盖 | 部分 | 26 项逐条检查编号、状态、策略和路由反向引用。新增规则的 Rust 行为与覆盖分类有差距，见 §3–4。 |
++| 6 行为等价 | 需修改 | 冻结查询实测了收藏负分页、已看回读以及刮削六列中的详情字段。字段比较仍能拒绝无关变化，两个获批分支也被当成未登记。 |
++| 7 隔离与热替换 | 无运行时改动 | 作者差异未涉及模块、写者、检查点或进程生命周期。 |
++| 8 资源与安全 | 通过本卡范围 | R-091 仅涉及上传插件及离线替身验收，三个内置源保留原策略。R-092 保留结构校验与孤立行，未发现端点级放行。未运行真实上游、真实插件或生产恢复。 |
++| 9 代码质量 | 需修改 | 作者卡片 746 行。完整作者差异 `git diff --check` 有三行尾随空格。Python 取样和历史说明各一项 LOW。 |
++| 10 结论 | **需修改** | 先处理 R1-08 的生成表漂移和 R1-01、R1-02 的比较器覆盖缺口，再独立复评。 |
++
++## 2. 主评审亲测
++
++本轮在 `/Volumes/STU/Code/mediatree-targets/rv-a9c.s8p4s8`（以下记 `$V`）创建 `git archive da45c50` 的临时源树 `src/`。服务使用各自的 `browser.db` 副本，设置 `MT_NET_OFFLINE=1`，构建设置 `CARGO_NET_OFFLINE=true`。对工作树一份金标库进行数据形状查看时，SQLite 的 `mode=ro` 产生了空 WAL 和共享内存旁文件，已移至临时目录。金标库与提交副本的 SHA-256 相同，后续测试均读取临时副本。
++
++### 2.1 校验器与互引
++
++以下为命令及关键输出节选。以 `git show <sha>:<path>` 提取每套自己的 registry、rules、routes，分别在 `da45c50` 的校验器上运行。主表每行分别执行默认、`--self-test`、`--coverage` 三次。
++
++```bash
++python3.11 -IB "$V/src/tools/golden/validate_diff_rules.py" --registry "$V/$REF/09-diff-registry.md" --rules "$V/$REF/diff-rules.yaml" --routes "$V/$REF/routes.yaml" $MODE
++```
++
++| 三件套来源 | 真实待批准 | 规则 | 自测 | 负测（含解析测试） | 警告 / 错误 | 三次退出码 |
++|---|---:|---:|---:|---:|---:|---|
++| `da45c50` 作者 | 0 | 74 | 8/8 | 18/18 | 1 / 0 | 0、0、0 |
++| `f8bf4de` 派发基线 | 23 | 71 | 8/8 | 18/18 | 2 / 0 | 0、0、0 |
++| `48449bd` B3b 已加对应规则 | 31 | 79 | 8/8 | 18/18 | 2 / 0 | 0、0、0 |
++
++另在临时源树用隐式路径各跑一次，默认、自测、覆盖全部退出 0。作者版仅有既有 `gateway.download_token` 警告。
++
++```text
++$ python3.11 -IB tools/golden/validate_diff_rules.py
++OK contracts/diff-rules.yaml: 74 DIFF rules, 1 warning(s), 0 error(s)
++$ python3.11 -IB tools/golden/validate_diff_rules.py --self-test
++ok   pending DIFF (DIFF-998)                       diff=DIFF-998  expected=fail    got=fail    rule=None
++ok   pending DIFF on its own route (DIFF-998)      diff=DIFF-998  expected=fail    got=fail    rule=None
++self-test: 8/8 passed
++     R-998: DIFF-998 is 待批准 but enforcement is 'waive'; a not-yet-approved DIFF must use refuse-pass
++     R-998: DIFF-998 is 待批准 but harness is 'applicable'; it must be 'pending' (or 'not_applicable' when the harness never observes it)
++negative tests: 18/18 caught
++$ python3.11 -IB tools/golden/validate_diff_rules.py --coverage
++OK contracts/diff-rules.yaml: 74 DIFF rules, 1 warning(s), 0 error(s)
++$ python3.11 -B tools/golden/validate_routes.py
++OK: routes.yaml matches the code (103 decorators / 101 handlers), the public allowlist, the 12 media prefixes and the 02-architecture.md ownership table
++```
++
++亲测 `Ruleset.verdict_for` 的真实取样：作者 `DIFF-025/catalog.movies` 得 `waived`（这一层只判编号及路由）、暂缓的 `DIFF-041` 得 `fail`、生产输入中的 `DIFF-998` 得 `fail / not in 09-diff-registry.md`。派发基线的 `DIFF-025/catalog.movies` 和 B3b 的 `DIFF-072` 均返回 `fail / a pending DIFF never waives`。
++
++用仓库的 `yaml_subset.loads` 解析新旧契约，逐条断言：登记行和规则对象各恰有 26 项变动；13 条原样、2 条暂缓均 `approved/do-not-waive`，8 条修复、3 条新增均 `approved/waive`；每条 `R-xxx` 与 `DIFF-xxx` 同号；每条规则列举的路由集合等于 `routes[*].diffs` 反查集合。103 条路由中 14 条变化，去掉 `diffs` 后所有路由与基线相等。这项互引检查无法发现两张表同时遗漏的路由，R1-04 由冻结实现检出。
++
++**专项评审的执行结果（引用）**：固定作者三件套，新旧脚本 `--json` 逐字节相同。分别停用 enforcement / harness 检查，各自对应负测单独失败；分别让无路由 / 自身路由调用绕过 pending 拒绝，即便最终仍为 `fail`，对应自测也失败。对四份输入深比较、三种固定编号碰撞均符合预期。专项还把样本路由替换成不存在的路由，两个测试入口依然退出 0，见 R1-05。主评审独立核实了上表、生产 AST 及正常样本路由的登记。
++
++### 2.2 Rust 原始回放与定向差异
++
++```bash
++cargo build --offline --locked --release --manifest-path "$V/src/rust/tools/contract-harness/Cargo.toml"
++```
++
++```bash
++rust/tools/contract-harness/scripts/selftest.sh --skip-build --report "$V/reports"
++```
++
++九轮均在两侧启动冻结 Python，使用既有后端依赖的 Python 3.11.15。七种 HTTP 注入全部检出（`fail` 依次为 1、2、1、1、1、1、1），每轮 250 个请求。DB 注入轮输出 `requests=250 fail=2 db_differences=6`。直通轮输出 `requests=250 fail=0 waived=0 unregistered=0`，JSON 报告计 7,513 个跨快照行、0 条数据库差异。九轮 `waived` 全为 0，脚本退出 0；与作者卡片 §2.3 一致。独立工具单测另用 `cargo test --release --locked --offline --manifest-path "$V/src/rust/tools/contract-harness/Cargo.toml"`，结果为 `128 passed; 0 failed; 0 ignored`。
++
++定向回放使用同一 Rust 二进制，输入为独立临时语料、本机回环响应替身和 SQLite 数据副本。两侧固定 HTTP 200、Content-Type 一致，只有探针指明的 JSON 或数据库列不同。释放测试替身前保存每次的 `report.json`。这些实验验证比较器，不代表运行了 E1c、E4、E7 或 FX-5a 的 Rust 产品实现。
++
++```bash
++contract-harness run --corpus "$D/corpus" --report "$D/report" --baseline-commit 7975fff --verbose --left "$LEFT" --db-left "$D/left/browser.db" --left-data-dir "$D/left" --right "$RIGHT" --db-right "$D/right/browser.db" --right-data-dir "$D/right"
++```
++
++| 探针 | 左右输入 | 亲测结果 |
++|---|---|---|
++| R-025 正例 × 2 | `catalog_queries.db` 中 2 号分类为空，999999 不存在；左侧分别取冻结 `movies_category_empty_ids.json`、`movies_category_missing.json`（均 20），右侧为 `{"movies":[],"total":0}` | 两例均 `exit 1, fail, waived=0`，`$.movies` 和 `$.total` 都检出，`matched_rules=[]` |
++| R-025 反例 × 3 | 空分类却返回 `total=1`；有成员的 1 号分类却返回空列表；空分类返回空列表同时多出 `unapproved:1` | 三例均 `exit 1, fail, waived=0`，最后一例也报告 `$.unapproved` |
++| 保持原状反例 × 4 | R-027 的 `null` 变缺键、R-023 进度整数 2 变 3、R-029 详情标签倒序、R-026 空查询的 `total=0` 变 1 | 四例均 `exit 1, fail, waived=0`，分别报告 `$.field`、`$.movies[0].progress_percent`、`$.tags[0/1]`、`$.total` |
++| R-025 对照 | 空分类两侧同一个 Python 金标 | `exit 0, pass, waived=0` |
++| R-090、R-092 × 3 | `scan.run`、`backup.restore`、`backup.restore_upload` 成功 JSON 仅右侧新增 `unapproved:42` | 三例均 `exit 1, fail, waived=0`，仅 `$.unapproved` 不同 |
++| R-018 | 两侧取消样本 22 的 `watched` 标签并同回 `{"ok":true}`；原 `web/22` 为 `played=1`、位置 0、时长 0，右侧按 ADR 仅清 `played` | HTTP `pass`；唯一 DB 差异 `user_data.played`，整体 `exit 1` |
++| R-060 | 对 `movie_603` 的同一行模拟 `replace=true` 后态；左侧六列为空串，右侧精确取自 `tmdb.auto_path.json` 中该例的 `cleared_on_replace[*].utils_value`；响应一样 | HTTP `pass`；数据库仅报告 `content_rating, genre, javdb_thumbnails, status, studios, tagline`，整体 `exit 1` |
++
++R-025 的拒绝原文为 `unregistered difference: array-length at $.movies: left=20 right=0 has no approved DIFF rule (policy.unregistered_difference: fail)`。R-018 和 R-060 还使用两侧的事后库调用冻结 `get_movie_detail` / `get_progress`。样本 22 的 `detail.tags` 从 `['watched']` 变 `[]`、`progress.played` 从 `True` 变 `False`；样本 1 的 `detail.genre` 从 `''` 变 `'动作, 科幻'`，`detail.tagline` 从 `''` 变 `'欢迎来到现实世界'`。这是前次合法状态差异的可观测后果，不能只在写请求的 HTTP 响应上检查。
++
++### 2.3 工作区闸门与格式
++
++Rust 工作区从临时提交副本运行。`PATH` 优先使用 rustup，`CARGO_TARGET_DIR=$V/gate-target`。离线依赖检查按 ADR-016 运行 `bans licenses sources`。
++
++```text
++$ cargo fmt --all --check
++(exit 0，无输出)
++$ cargo clippy --locked --workspace --all-targets -- -D warnings
++    Finished `dev` profile [unoptimized + debuginfo] target(s) in 45.39s
++$ cargo deny --offline check bans licenses sources
++bans ok, licenses ok, sources ok
++$ cargo xtask check-all
++all 6 checks passed. Red lines 1-4 are clean; the public allowlist and the route counts match contracts/routes.yaml.
++$ cargo test --locked --workspace --no-fail-fast
++14 field(s) drifted from routes.yaml; re-run tools/generate_routes.py:
++scan.run: diffs is `[]` but routes.yaml says `["DIFF-090"]`
++catalog.movies: diffs is `["DIFF-061"]` but routes.yaml says `["DIFF-023", "DIFF-024", "DIFF-025", "DIFF-029", "DIFF-061"]`
++backup.restore_upload: diffs is `["DIFF-007", "DIFF-066"]` but routes.yaml says `["DIFF-007", "DIFF-066", "DIFF-092"]`
++```
++
++`routes_parity.rs:546` 比较目录中的 YAML 与编译表的 `diffs`。同一失败清单还包括库设置、文件夹树、搜索、收藏、详情、进度保存、继续观看、文件夹已看、特殊集、删除标签及文件路径恢复，共 14 项。首次全量测试还有三个网关用例报 `bind: Error { kind: InvalidInput, message: "path must be shorter than SUN_LEN" }`；它们使用了过长的临时套接字路径。
++
++换成 `TMPDIR=$(mktemp -d /tmp/a9cr.XXXXXX)` 后重跑同一全量命令。三个网关用例均通过，汇总为 **1348 passed、1 failed、1 ignored**，退出 101，唯一失败目标为 `-p contracts --test routes_parity`。单独做前后对照时，首次共用同一构建目录，第二次复用了带旧 `CARGO_MANIFEST_DIR` 的测试产物（parity 测试第 25 行从编译期路径读 YAML），得到了无效的 6/6。改用每个源树独占的 `CARGO_TARGET_DIR` 后复验如下。
++
++```text
++$ cargo test --locked --offline -p contracts --test routes_parity
++f8bf4de  (exit 0)   test result: ok. 6 passed; 0 failed; 0 ignored
++da45c50  (exit 101) 14 field(s) drifted from routes.yaml; re-run tools/generate_routes.py:
++                    test result: FAILED. 5 passed; 1 failed; 0 ignored
++```
++
++与集成 `a61a8e8` 对照，C10 对回放器 `src/` 的唯一变更是 `dbexport.rs` 用新的 `column_names()` 迭代器取列名。HTTP 候选和数据库裁决路径仍相同。此处仅做源码对照。
++
++```text
++$ git diff --check f8bf4de..da45c50
++(exit 2)
++docs/rust-refactor/lanes/A/A9c.md:208: trailing whitespace.
++docs/rust-refactor/lanes/A/A9c.md:224: trailing whitespace.
++docs/rust-refactor/lanes/A/A9c.md:238: trailing whitespace.
++```
++
++## 3. 规格覆盖抽查
++
++| 决定 | 比较或所属用例 | 冻结 Python（相对 `backend/app/`） | 结论 |
++|---|---|---|---|
++| 018 取消已看 | §2.2 单行、详情及进度 | `database.py:394`、`:1170`、`:1391` | 写操作真实后态和读回可区分，见 R1-02 |
++| 023 偶数舍入 | B6 的 `_attach_progress`、目录树；`do-not-waive` | `database.py:391`、`:918` | 注册范围与冻结取整点相符，进度读写接口中的浮点值未纳入此规则 |
++| 024 负分页 | `movies_negative_limit`、`recent_negative_limit`、收藏直接查询 | `main.py:310`、`database.py:343`、`:655` | 收藏负 limit 实测返回 4 项；R1-04 |
++| 025 空分类 | §2.2 使用两个 B6 金标、非空对照、错误总数 | `database.py:311` | 两个批准正例均拒绝；R1-01 |
++| 033 显式失败后尝试紧凑模式 | `title_match.code.json`，分开验证 `hello ABP-123` 和 `hello ABP-123 ABC456` | `title_match.py:23`、`:185`、`:218` | 比较条件符合 ADR；E3 承担行为测试 |
++| 035 保留数字片名 | 命名金标对照 1917、2001、2049 | `title_match.py:245` | 保留三例，具体判定归 E3 |
++| 041、070 暂缓 | `title_match.matching.json`、`javdb.parse.json` | `title_match.py` 的 `title_matches`；`javdb.py:152` | `do-not-waive`，未引入续集、评分豁免 |
++| 042 只在封面确实丢失时改变结果 | 短键有 / 无 JPG，路径样本另有 `title_match.predicates.json` | `scanner.py:480`、`routers/media.py:79`、`title_match.py:504` | R1-03 |
++| 059 UTC TTL | `scraper_cache`、`javdb_cache`；固定时钟分 TTL 前、等于、超过 | `database.py:1417`、`javdb.py:66` | 两处原逻辑均为严格大于，声明保留边界 |
++| 060 精确 ID 的六列 | §2.2 冻结 `movie_603` 六个字段的真实期望值 | `scanner.py` 的 `_apply_scraped_data`；`scrapers/utils.py:53` | DB 无条件比较；R1-02 |
++| 090–092 | §2.2 扫描与恢复增加未知键；插件按来源单列 | `main.py:179`、`scraper_plugins.py:552`、`routers/backup.py:101`、`:142` | 090 保留 GET/200、同步错误和回退轮询。091 限第三方。092 保留孤立行和 DIFF-007。E4、FX-5a 的字段 CCR 尚未定稿 |
++
++OPEN-4 的 SSIM ≥ 0.98 与缓存键全等已记于 ADR-017、`05-data-compat.md` §4。本卡未改编码器或键算法。
++
++## 4. 问题表
++
++| 编号 | 严重级别 | `file:line` | 问题与依据 | 建议改法 |
++|---|---|---|---|---|
++| R1-08 | HIGH | `contracts/routes.yaml:116`、`rust/crates/contracts/src/routes/generated.rs:44` | A9c 对 14 个路由的 `diffs` 已生效于 YAML，但 Rust 编译时使用的 `ROUTES` 仍是旧编号。`routes_parity` 逐字段检查并列出 14 处漂移，使工作区闸门失败。`validate_routes.py` 的 OK 无法覆盖这一层。 | 由总协调授权生成文件所属路径或由契约负责人代生成。最终路由引用确认后运行 `python3.11 rust/crates/contracts/tools/generate_routes.py`，提交唯一相应的生成表改动，再跑 `cargo test -p contracts --test routes_parity` 和工作区闸门。保留现有逐字段断言。 |
++| R1-01 | HIGH | `contracts/diff-rules.yaml:746` | R-025 声明 `harness: applicable`。实际 Rust `compare.rs:88` 只给少数种类预选 DIFF，普通 JSON 差异根本到不了 R-025；`waive.rs:340` 也没有执行这份嵌套 `when/then` 或读取分类成员的路径。合法空列表和错误空列表都被拒，见 §2.2。 | 在 A9c 权限内将可执行覆盖如实登记，列明承接者、运行正反例的验收点、获批前的严格拒绝。若以当前即可放行为完成条件，须经总协调另行授权 Rust 工具变更；以空／缺失分类、非空分类、错误总数及额外字段分别测试，只匹配批准的形状。 |
++| R1-02 | HIGH | `contracts/diff-rules.yaml:652`、`:1216` | R-018、R-060 的 `conditional-db` 只能声明，`dbexport.rs:510` 逐列比较，`report.rs:133` 令任一 DB 差异失败。写入后的读取也产生已批准的派生结果：只有两个写路由的 R-018 不含 `catalog.detail`/`user_state.progress.get`，R-060 只有 DB 范围。§2.2 的两个正例都使闸门失败。 | 在契约与已知缺口中指定操作前态、目标行、来源值、受影响的回读字段与承接卡，并标清目前可做严格比较、尚不能有条件放行。把“相同源值 / 错值 / 无关行列 / 无关联先前操作”列为对照。补回读互引时只承认由已验证的状态变化引出的字段，避免把整个详情或进度端点加入通用豁免。 |
++| R1-03 | MEDIUM | `contracts/diff-rules.yaml:938`、`docs/rust-refactor/09-diff-registry.md:52` | R-042 的条件与测试只说封面路径及其长度。实际 `cover_local` 可存 16 字符裸键，文件在配置的 `covers_dir/<key>.jpg`。临时目录中建立该 JPG 后，裸键作为字面路径依然不存在；按现有例子直接 `exists(cover_local)` 会把有效缓存判断为丢失。 | 明确裸缓存键和本地路径各自的解析方式；E3 验收加同一裸键 JPG 存在 / 丢失及普通路径对照，保留“有有效本地元数据”的先决条件。 |
++| R1-04 | MEDIUM | `contracts/diff-rules.yaml:738`、`contracts/routes.yaml:432` | R-024 与路由反查都漏掉 `catalog.favorites`。冻结 `main.py:309–312` 原样把 `limit`、`offset` 传给同一个 `get_movies`。实际冻结库 `limit=-1,offset=-3` 返回 4 条，与 `50,0` 一致；`0,0` 返回 0 条、总数仍为 4。 | 在 R-024 和收藏路由补双向引用，补一条负分页收藏用例，保留 `do-not-waive`。 |
++| R1-05 | LOW | `tools/golden/validate_diff_rules.py:1153`、`:1190` | 当前 `catalog.detail` 有效。专项在内存副本把合成样本的路由名改成不存在的值，两个测试入口仍返回 0。读取器按 pending 提前拒绝，负测只查预期诊断，所以“自身路由”以后被删或拼错时用例会空转。 | 在自测的样本准备阶段校验样本路由存在，或先验证未变异样本自身无错；保留有、无路由两个 pending 裁决和两项针对性诊断。 |
++| R1-06 | LOW | `contracts/diff-rules.yaml:1579` | `known_gaps.A9b-G2.action` 仍称现行做法是 `_first_pending*` 动态取样，三个函数已在作者第二次提交删除。卡片 §5 已指出，机器契约仍引用旧入口。 | 更新行动记录，说明旧实现已由只用于内存自测的 `DIFF-998/R-998` 取代。 |
++| R1-07 | LOW | `docs/rust-refactor/lanes/A/A9c.md:208`、`:224`、`:238` | 三行复制的覆盖摘要末尾带空格，导致整个卡片的 `git diff --check` 退出 2。 | 去掉三处行尾空白，针对完整作者改动重跑 `git diff --check`。 |
++
++## 5. 复评记录
++
++首轮评审。待作者处理并固定新提交后复评。
++
++## 自查
++
++| 轮次 | 量 | 质 | 关联 | 方式 | 下一轮怎么改 |
++|---|---|---|---|---|---|
++| 首轮 | 保留能区分正确与错误的样本 | 主评亲测、专项引用、后续实现分别标注 | 聚焦 A9c 登记与实际比较 | 给出文件行号、命令和返回码 | 用相同正反例复核作者的新提交 |
++
++## 6. 第二轮独立复评 · 2026-11-28
++
++> 受审提交 `refs/heads/claude/rr-a9c-diff-b872f5` @ `a5459fda0cfd643955e6b3cf69c41926cde69ee4`。作者重放到集成基线 `ed644d7` 后，以 `a5459fd` 处理首轮意见。恢复契约按指定集成快照 `910fa9f` 的 CCR-007 核对。
++>
++> **结论：需修改。首轮 R1-01 至 R1-08 全部关闭；新增 HIGH 1（R2-01）。** 在两条实际恢复路由的比较中，仅删除分类 JSON 中原有的孤立成员，A10 会报告 `pass`、0 条 DB 差异。规则已经准确限定 `orphan_count`，但登记表和 A9c-G3 对“当前严格比较”的描述漏掉这个假通过。A9c 可写范围内的处理是修正能力描述、登记反例并写明原始行验收；修改通用 Rust 比较器另属 A10。
++
++### 6.1 首轮逐项复核
++
++| 编号 | 结果 | 本轮依据 |
++|---|---|---|
++| R1-01 | 关闭 | R-025 现为 `not_applicable`。A9c-G1 指定 E1c 验产品、A10 验请求及分类前态。亲测缺失/空分类的合规空结果仍 `fail`；错误总数、非空分类清空、额外键也 `fail`；同一冻结结果两侧相等时 `pass`。 |
++| R1-02 | 关闭 | R-018、060 均为 `not_applicable`。A9c-G2 与各自 `readback` 限定上一次已验证操作、目标用户/影片、六列源值与冻结投影。亲测取消单片后的唯一 `played` 差异、精确 ID 后的正确六列差异均为 HTTP `pass`、DB 导致 `exit 1`。错源值和无关用户记录变动也失败。另以时长 100 的同一影片测试文件夹取消操作，89% 保留位置、90% 和 91% 清零的三个正确后态，以及 89% 错清、90% 错留的两个反例，全部只能报告 DB 差异。对两侧事后库分别调用冻结查询，将得到的详情 / 进度输入 Rust，实际检出 `$.tags`、`$.played`、`$.progress_percent` 以及详情刮削字段。范围内缺口已显式交接，当前生产工具仍不会放行这些差异。 |
++| R1-03 | 关闭 | R-042 明确裸键解析为 `covers_dir/<key>.jpg`，普通路径查实际文件；E3 的有/无文件和元数据用例齐全。亲测同一裸键，JPG 有/无时冻结谓词均真，元数据缺失为假。修后谓词的行为留给 E3；A9c 未改运行时。 |
++| R1-04 | 关闭 | R-024 和 `catalog.favorites` 已互引，仍为 `do-not-waive`。冻结查询 `get_movies(tag="favorite")` 在两份临时数据库上 `(-1,-3)` 完整响应均等于 `(50,0)`；`(0,0)` 的数组均空，`total` 分别为 4 和 2。 |
++| R1-05 | 关闭 | 专项独立复评：删除实际路由或把样本拼作 `catalog.detial`，正常自测入口及负测入口四次均退出 1。样本仅在内存中，针对 enforcement/harness 的诊断各自有效；`Ruleset` 与 `check_*` 代码一致。主评另跑三套同版输入及默认 CLI，见 §6.2。 |
++| R1-06 | 关闭 | `known_gaps.A9b-G2.action` 现写明 DIFF-998/R-998、路由存在检查、两种变异及与正式文件隔离。 |
++| R1-07 | 关闭 | `git diff --check ed644d7 a5459fd` 与 `git diff --check 910fa9f...a5459fd` 退出 0，均无输出。 |
++| R1-08 | 关闭 | 在独立生成目录用仓库生成器连续生成两次，两次输出与受审文件的 SHA-256 都是 `91b5e629a42c7eaccfe42e44ae0d993892efc6e311903f0e38ba08d680840d20`。103 个路由中 15 个 `diffs` 变化，其余字段相同。`routes_parity` 与全量命令按 §6.4 单列。 |
++
++### 6.2 运行范围和卡级命令
++
++主评将 `git archive a5459fd` 解到本机独立临时树，将 `ed644d7` 解到另一源码树。两个 Rust 工作区独占不同 `CARGO_TARGET_DIR`。本轮 `$V=/Volumes/STU/Code/mediatree-targets/rv-a9c-r2.lLhphI`，设置 `MT_NET_OFFLINE=1`、`CARGO_NET_OFFLINE=true`，Unix 套接字使用短临时路径。数据库读写全部使用副本。对 `git show 910fa9f:docs/rust-refactor/ccr/CCR-007-restore-orphans-snapshot-destination.md` 的核对显示，后续增加的是正式库原子发布小节，计数的类型、时点、三类源行、零和缺省的含义与受审基线一致。
++
++在受审临时树实际执行的命令如下，Python 的 `-B` 防止产生字节码。
++
++```text
++$ python3.11 -IB tools/golden/validate_diff_rules.py
++$ python3.11 -IB tools/golden/validate_diff_rules.py --self-test
++$ python3.11 -IB tools/golden/validate_diff_rules.py --coverage
++OK contracts/diff-rules.yaml: 74 DIFF rules, 1 warning(s), 0 error(s)
++$ python3.11 -IB tools/golden/validate_routes.py
++OK: routes.yaml matches the code (103 decorators / 101 handlers), the public allowlist, the 12 media prefixes and the 02-architecture.md ownership table
++$ python3.11 -IB rust/crates/contracts/tools/generate_routes.py
++```
++
++两个生成结果、源对象的哈希见 R1-08。再用 `git show <sha>:<path>` 准备同版的 registry/rules/routes 三件套，传 `--registry`、`--rules`、`--routes` 重跑默认、自测、覆盖。三套分别为 `a5459fd`（74 条，0 待批，1 warning）、`ed644d7`（71 条，23 待批，2 warnings）、`48449bd`（79 条，31 待批，2 warnings）。九次退出 0，三组自测均 8/8，变异及解析负测均 18/18。比较基线与受审提交，只有指定的 26 个登记行、26 个规则对象改变；15 条 `do-not-waive`、11 条 `waive`，后者均注明 `harness: not_applicable`。按路由反查，上述每个规则声明的集合与 `routes[*].diffs` 相等。
++
++主评用受审源码运行 `cargo build --release --offline --locked --manifest-path rust/tools/contract-harness/Cargo.toml`，再以 `rust/tools/contract-harness/scripts/selftest.sh --skip-build --report "$V/reports"` 跑九轮双 Python 离线回放。每轮 250 个请求，七种 HTTP 注入全部检出，DB 注入为 `requests=250 fail=2 db_differences=6`；基线 `requests=250 fail=0 waived=0 unregistered=0`，113 个快照、7,513 个累计比较行，0 条 DB 差异。卡级五项验收 5/5。
++
++### 6.3 CCR-007 的正反例与比较器边界
++
++CCR-007 要求新生产者在迁移后、切换前的同一候选视图计数。两条公开入口的成功响应都必须带顶层非负整数（含 0），原 `ok` 与各入口/备份类型自己的 `message` 保留。旧响应缺键表示未统计；已有结构校验、失败返回和源行原值继续有效。R-092 的 `when/require/verify` 与这些要求一致。以下为主评亲测，使用未修改的 Rust 二进制、临时回环响应替身及两份独立 SQLite 库；实验未执行未来的 FX-5a 或 E15 实现。
++
++```text
++$ contract-harness run --corpus "$D/corpus" --report "$D/report" --baseline-commit 7975fff --left "$LEFT" --db-left "$D/left/browser.db" --left-data-dir "$D/left" --right "$RIGHT" --db-right "$D/right/browser.db" --right-data-dir "$D/right"
++```
++
++| 合成输入 | 实际 Rust 裁决 |
++|---|---|
++| 两个恢复入口，冻结响应缺计数，另一侧增加独立算出的 0 或 4；路径入口另核 `.gz` 成功文案、上传入口核冻结 `Backup restored successfully` | 均 HTTP `fail`、DB 0 差异。A10 尚不能证明合规的新字段，应继续严拒。 |
++| 错计数、负数、字符串、布尔、浮点、null、额外键、旧文案改变、错误响应增加计数 | 均 `exit 1`、0 次豁免。 |
++| 两侧相同的冻结成功报告，原始记录也一致；单独删掉含孤立成员的分类整行、孤立标签、一名用户的孤立记录，或仅修改另一名用户的 `played` | 记录一致时 `pass`。四种变更在两个入口均为 HTTP `pass`、DB 检出，整体 `exit 1`。 |
++| 两侧响应相同，分类行保留，仅将 `movie_ids` 从 `[1,90,90,91]` 写成 `[1]` 或 `[1,999]` | 两个入口均 `exit 0, pass`，`rules_applied=0, waived=0, db_differences=0`。同样的改写伴随新增计数字段时，整体失败只来自 HTTP，DB 差异仍为零。 |
++| 已接线的对照：R-048 自身空字体名路由，左 500、右 404，其他内容一致；右改 403，或改到 `catalog.movies` | 前者 `exit 0, waived, matched_rules=[R-048]`；两个反例均 `exit 1`。扫描接口新增未定键也 `exit 1`。 |
++
++主评本轮共生成 76 份单案 Rust 报告，整体裁决为 `pass` 15、`waived` 1、`fail` 60；其中有些 `pass` 正是下述原值丢失反例。另逐个读取作者保留的 49 份 `report.json`，5 份整体通过、0 次豁免、17 份有 DB 差异。两套用例及输出分别计数。
++
++独立查询真实测试库，`[1,90,90,91]` 样本中有 1 条孤立 tag、2 个不同用户分别指向 90、1 个分类含多个缺失成员，计 `1+2+1=4`。改成 `[1]` 后分类不再计数，总数为 3；改成 `[1,999]` 后仍为 4，但原始内容已变。另测 `user_data.item_id='01'` 与影片 1 精确文本不相等，分类中的 `"01"` 和影片 1 数值匹配。坏 JSON、非数组、纯无效成员与非整数 90.1 贡献零；混合数组中有效缺失 ID 仍使该行贡献一次。这里只验证计数口径和观察到的回放结果。
++
++复核可读 `$V/r2-restore-raw-change-count/{left,right}/browser.db`、`$V/r2-restore-raw-change-samecount/report/report.json` 和 `$V/r2-upload-actual-raw-change/report/report.json`；二进制报告记录的规则 SHA-256 为 `9d55ee19993be0d96c12d182f01a842880934e574db81d0be6561cd1a8e574ea`。
++
++**未关闭 R2-01 · HIGH** — `docs/rust-refactor/09-diff-registry.md:96`、`contracts/diff-rules.yaml:1624`。CCR-007 要求保留分类的原始列值。现有 DB 导出在 `dbexport.rs:375` 删除原始 `movie_ids`，在 `:455` 只投影匹配到的影片路径。三个数组 `[1,90,90,91]`、`[1]`、`[1,999]` 的投影相同。`A9c-G3` 已承认不能关联候选库，但“目前严格拒绝差异”及登记表的“当前 A10 严格比较”仍会让验收者将 DB 零差异当作保全证据。请在现有授权内将这两个具体假通过加入缺口与卡级证据；把“两个 HTTP 报告相同、计数相同或改变、分类原 JSON 不同”列为 FX-5a/E15/A10 验收反例，明确须另读原始行比对。比较器正式接线可由后续卡处理。
++
++### 6.4 Rust 闸门与 host 两种时序失败
++
++主评在 `a5459fd` 新建的独立目录运行 `cargo fmt --all --check`、`cargo clippy --locked --offline --workspace --all-targets -- -D warnings`，两者退出 0。`cargo test --locked --offline -p contracts --test routes_parity` 得到 `6 passed; 0 failed`。独立 `contract-harness` 单测 `128 passed; 0 failed`。
++
++**主评亲测默认并行全量**：`cargo test --locked --offline --workspace --no-fail-fast` 在 `a5459fd` 本轮退出 0，1350 通过、0 失败、1 忽略。这个结果与作者跑到的失败并列保留。
++
++**作者执行、主评复核原始日志**：从作者保留的 `rust/tools/contract-harness/target/a9c-r1-gates/` 逐个解析 `workspace.log`、`workspace-repeat.log`、`workspace-serial.log` 和 5 份 `baseline-*.log`。同一受审提交默认并行两次，第一次 1348 通过、2 失败、1 忽略；第二次 1349 通过、1 失败、1 忽略。作者串行全量另为 1350 / 0 / 1。这与卡片 §2.2 一致。两种失败不能合并记为同一豁免。
++
++| 测试 | 作者观察 | 已有豁免及其界限 |
++|---|---|---|
++| `host --test supervision` 的 `a_killed_child_is_restarted_in_a_new_generation` | `supervision.rs:211` 出现只有 generation 1 的 `crashloop`。作者在未含 A9c 的 `ed644d7` 定向运行先成功后失败。 | ADR-016 明确仅此用例单独失败豁免至 C13 合并；`11-w2-plan.md` 的 C13 验收点也是此用例。 |
++| `host --test wiring` 的 `the_exit_watcher_reports_a_killed_child_and_the_backoff_restarts_it` | 首次并行 `wiring.rs:311:58: new pid`，第二次全量通过。作者在 `ed644d7` 跑同名单例三次全过。 | **无现行豁免**。作者的三次基线成功不能证明该失败已在基线复现；即使另外的基线实验复现，相同现象也不自动获得豁免。 |
++
++`git rev-parse ed644d7:rust/services/host a5459fd:rust/services/host` 两个结果均为 `d8cfbbbc7a348420fbf6664723596bccf7b13176`，只说明这两个提交的 host 文件一致。
++
++**主评亲测两版 host**：从两棵不同源码树、使用独立构建目录，分别三次运行 `cargo test --locked --offline -p host --no-fail-fast --test supervision --test wiring`。每次共 12 例。下表中的每个失败均有实际进程退出码 101。
++
++| 版本 | 第一次 | 第二次 | 第三次 |
++|---|---|---|---|
++| `ed644d7`，未含 A9c | 12/12 | 12/12 | 12/12 |
++| `a5459fd` | 12/12 | 11/12，仅 `supervision.rs:211` | 11/12，仅 `wiring.rs:311:58`，`new pid` |
++
++**主评亲测串行全量，单列**：第一次 `cargo test --locked --offline --workspace --no-fail-fast -- --test-threads=1` 退出 101。1349 通过、1 失败、1 忽略。仅 `a_killed_child_is_restarted_in_a_new_generation`，属 ADR-016 豁免项，日志为 `generations: [GenerationRecord { module: "catalog", generation: 1, state: "crashloop", ... }]`。串行参数只约束测试用例间并发；两条 host 测试仍各自使用多线程运行时和进程。
++
++**串行全量通过的一轮（主评亲测）**：第二次同命令退出 0，**1350 通过、0 失败、1 忽略**（`$V/serial-recheck.log`）。第一次串行失败与第二次串行通过均计入结论。
++
++**独立闸门处置**：受审提交的非豁免 `wiring` 失败已由主评复现。当前证据尚不能确认它在未含 A9c 的基线同样失败，也不能归因为本卡。将其作为合并前的单独红项交总协调，不并入 R2-01，不借 C13 的 `supervision` 豁免放行。`cargo deny --offline check bans licenses sources` 退出 0（`bans ok, licenses ok, sources ok`）；`cargo xtask check-all` 退出 0（`all 6 checks passed`）。
++
++## 7. 第三轮独立签署 · 2026-11-28
++
++> **受审提交** `refs/heads/claude/rr-a9c-diff-b872f5` @ `1ca36c44a4c8e3403312bb67505d943352ba934c`，集成基线 `a47109a`。前两轮评审报告以原内容接到受审提交之上。
++>
++> **卡内容通过，R2-01 关闭。** 首轮 8 项维持关闭，A9c 无未关闭评审项。**合并闸门仍阻断**：二评复现的 `host --test wiring` 失败没有豁免，处置见 §7.3。
++
++### 7.1 R2-01 的关闭依据
++
++`1ca36c4` 相对其父 `eb790b5` 只改了登记表 DIFF-092、规则文件的 `known_gaps.A9c-G3` 和本卡证据。独立解析 YAML，剔除 `known_gaps` 后整个对象与父提交相等；其中唯一变动的是 `A9c-G3`。`09-diff-registry.md:96` 和 `contracts/diff-rules.yaml:1728–1730` 现在明确列出两个误判，也将专用验收的责任和时点写清：FX-5a 在迁移完成、切换前的同一候选视图计数，E15 分别走路径和上传恢复，按主键比较候选与恢复后的三张源表全列，A10 后续绑定对应操作和两份原值快照。批准的成功响应差异只限核验过的顶层非负整数 `orphan_count`，包含 0；旧报告缺失仍表示未统计。通用比较器当前仍会漏报原值改写；本轮签署的是该限制及验收契约，专用运行时验收留给上述承接卡。
++
++**主评亲测**：从 `git archive 1ca36c4` 构建真实 Rust `contract-harness`，使用新建本机临时目录 `$V=/Volumes/STU/Code/mediatree-targets/rv-a9c-r3.PAmJVa`。每个场景、每侧都独立创建源备份、候选数据库与恢复目标。Rust 通过回环发送实际 JSON 路径或 multipart 文件，测试适配层把原请求体和 Content-Type 交给独立进程内的冻结 FastAPI `backup.router`。两种入口合计 28 次 POST 均返回 200；成功消息分别为 `Database restored successfully` 和 `Backup restored successfully`。计数字段和分类改写由实验层在成功后依场景注入。Python 产品处理器本身没有生成该字段。
++
++每份源库都缺旧版 `scraper_plugins.deleted` 列。冻结 `init_db()` 在单独的候选副本上执行迁移；真实恢复也补回该列。比较前在只读事务中以主键对齐全部 `tags`（9 行）、`user_data`（7 行）、`categories`（4 行），`text_factory=bytes` 读取 `SELECT *`。额外用 `hex(CAST(movie_ids AS BLOB))` 核对分类 4 的原始 TEXT。28 份恢复结果在注入前都与各自候选库的三表原始行逐列一致；注入后重读 28 份目标库，以（表名、主键、列名）比较：18 份全部相同，其余 10 份均只有右侧 `categories[4].movie_ids` 一个单元格改变。样本中影片 1 存在，90、91、999 均缺失；孤立数为一条标签、两名用户的两条记录、一个含缺失成员的分类。本组 ID 均为 JSON 整数，历史混合输入的口径见 §6.3。
++
++下表每行在 `POST /api/restore`、`POST /api/restore/upload` 各执行一次，两个入口结果相同。每格的原始行结论来自单独 SQLite 查询，HTTP 和 DB 裁决来自 Rust `report.json`。14 例均 `waived=0`、DB 差异数为 0。
++
++| 分类原文从 `[1,90,90,91]` 变为 | 左右报告的计数字段 | 候选 → 右库实数 | 原始行 | Rust HTTP / 退出码 |
++|---|---|---:|---|---|
++| 原样 | 均缺失 | 4 → 4 | 一致 | `pass` / 0 |
++| `[1]` | 均缺失 | 4 → 3 | 不一致 | `pass` / 0，误通过 |
++| `[1,999]` | 均缺失 | 4 → 4 | 不一致 | `pass` / 0，误通过 |
++| `[1,999]` | 两侧均为 4 | 4 → 4 | 不一致 | `pass` / 0，误通过 |
++| 原样 | 仅右侧为 4 | 4 → 4 | 一致 | `fail` / 1，仅 `$.orphan_count` |
++| `[1]` | 仅右侧为 4 | 4 → 3 | 不一致 | `fail` / 1，仅 `$.orphan_count` |
++| `[1,999]` | 仅右侧为 4 | 4 → 4 | 不一致 | `fail` / 1，仅 `$.orphan_count` |
++
++```text
++$ python3.11 -IB "$V/third.py"
++false_pass HTTP_only_fail clean_pass: 6 6 2
++```
++
++原文、删减、替换的 TEXT 字节分别为 `5B312C39302C39302C39315D`、`5B315D`、`5B312C3939395D`。三个值均只投影出影片 1 的路径。另在一份额外数据库副本中仅将原文改为 `[1, 90, 90, 91]`；JSON 数组值及计数均相等，独立原值检查仍精确检出分类 4 的 TEXT 字节差异。此控制例只校验取证方法，不计入 14 份回放。两入口各三例误通过，合计六例；仅右侧新增字段的六例全部只报 HTTP 差异。两例原样旧报告通过。以上是主评独立运行。另按场景对读作者留存的 14 份 `report.json`，规则 SHA、HTTP 裁决、差异字段、豁免数和 DB 差异数 14/14 一致。每例均有 `$V/<场景>/witness.json`、`report/report.json` 及独立数据库，其中 `upload-replace-equal4` 可复核计数相同且原值丢失。
++
++### 7.2 离线契约检查
++
++主评设置 `MT_NET_OFFLINE=1`、`CARGO_NET_OFFLINE=true`，在本轮源码副本及独立构建目录执行。受审版 82 条规则中的 8 条待批项均来自已集成 B3b，保持 `refuse-pass`；A9c 变动的 26 项均通过规则与路由双向引用断言。
++
++```text
++$ python3.11 -IB tools/golden/validate_diff_rules.py
++$ python3.11 -IB tools/golden/validate_diff_rules.py --self-test
++$ python3.11 -IB tools/golden/validate_diff_rules.py --coverage
++OK contracts/diff-rules.yaml: 82 DIFF rules, 1 warning(s), 0 error(s)
++self-test: 8/8 passed
++negative tests: 18/18 caught
++$ python3.11 -IB tools/golden/validate_routes.py
++OK: routes.yaml matches the code (103 decorators / 101 handlers), the public allowlist, the 12 media prefixes and the 02-architecture.md ownership table
++$ cargo test --locked --offline -p contracts --test routes_parity
++test result: ok. 6 passed; 0 failed; 0 ignored
++```
++
++分别传入 `a5459fd`（74 项，0 待批）与 `a47109a`（79 项，31 待批）同版的 registry、rules、routes 复验自测，均 8/8、18/18、0 error。受审规则 SHA-256 为 `f7adac83c3aa03348acf8ca5a91fab9e169bd109f773c6aafce987f18c274eb0`，14 份定向报告均记录此值。`git diff --check a47109a 1ca36c4` 退出 0。
++
++### 7.3 合并闸门独立裁定
++
++标准卡级命令 `rust/tools/contract-harness/scripts/selftest.sh --skip-build --report "$V/reports"` 退出 0。九轮全部复查 `report.json`，各 250 个请求，七种 HTTP 注入都检出；DB 注入 `requests=250 fail=2 db_differences=6`。直通基线 `requests=250 fail=0 waived=0 unregistered=0`，7,513 个累计比较行、0 条 DB 差异。A9c 的五项卡级验收 5/5。
++
++**暂缓合并。** `the_exit_watcher_reports_a_killed_child_and_the_backoff_restarts_it` 在二评的受审树实际报过 `services/host/tests/wiring.rs:311:58: new pid`。作者与主评在基线 `ed644d7` 的既有运行都未复现这个用例失败，根因和归属仍待核实。对 `a5459fd` 与本轮 `1ca36c4` 核对，`rust/services/host` 的 Git 树均为 `d8cfbbbc7a348420fbf6664723596bccf7b13176`。本轮未再运行 host 或包含它的全工作区套件。二评的串行全量通过记录保存在 §6.4。
++
++ADR-016 只豁免 `a_killed_child_is_restarted_in_a_new_generation` 的单独失败至 C13 合并。现行 `11-w2-plan.md` 要求 C13 对 `supervision`、`wiring` 分别留证，`wiring` 仍是独立非豁免红项。需真实修复并按合并规则验证后，由总协调解除闸门。
+diff --git a/rust/crates/contracts/src/routes/generated.rs b/rust/crates/contracts/src/routes/generated.rs
+index fffc5b68768c0c2003d7abce513de526a5e05dd1..687d69ba2553708b9645e9558f22d655fd3ccb51 100644
+--- a/rust/crates/contracts/src/routes/generated.rs
++++ b/rust/crates/contracts/src/routes/generated.rs
+@@ -60,7 +60,7 @@ pub const ROUTES: &[Route] = &[
+         }],
+         body_fields: &[],
+         frontend_callers: &["scan"],
+-        diffs: &[],
++        diffs: &["DIFF-090"],
+     },
+     Route {
+         id: "scan.status",
+@@ -177,7 +177,7 @@ pub const ROUTES: &[Route] = &[
+         query_params: &[],
+         body_fields: &[],
+         frontend_callers: &["librarySettings"],
+-        diffs: &["DIFF-064"],
++        diffs: &["DIFF-029", "DIFF-064"],
+     },
+     Route {
+         id: "catalog.library_settings.save",
+@@ -221,7 +221,7 @@ pub const ROUTES: &[Route] = &[
+         }],
+         body_fields: &[],
+         frontend_callers: &["folders"],
+-        diffs: &["DIFF-021"],
++        diffs: &["DIFF-021", "DIFF-023"],
+     },
+     Route {
+         id: "catalog.search",
+@@ -273,7 +273,7 @@ pub const ROUTES: &[Route] = &[
+         ],
+         body_fields: &[],
+         frontend_callers: &["search"],
+-        diffs: &["DIFF-061"],
++        diffs: &["DIFF-023", "DIFF-026", "DIFF-029", "DIFF-061"],
+     },
+     Route {
+         id: "catalog.movies",
+@@ -360,7 +360,7 @@ pub const ROUTES: &[Route] = &[
+         ],
+         body_fields: &[],
+         frontend_callers: &["movies"],
+-        diffs: &["DIFF-061"],
++        diffs: &["DIFF-023", "DIFF-024", "DIFF-025", "DIFF-029", "DIFF-061"],
+     },
+     Route {
+         id: "catalog.favorites",
+@@ -405,7 +405,7 @@ pub const ROUTES: &[Route] = &[
+         ],
+         body_fields: &[],
+         frontend_callers: &["favorites"],
+-        diffs: &["DIFF-061"],
++        diffs: &["DIFF-023", "DIFF-024", "DIFF-029", "DIFF-061"],
+     },
+     Route {
+         id: "catalog.detail",
+@@ -421,7 +421,9 @@ pub const ROUTES: &[Route] = &[
+         query_params: &[],
+         body_fields: &[],
+         frontend_callers: &["detail"],
+-        diffs: &["DIFF-061"],
++        diffs: &[
++            "DIFF-018", "DIFF-023", "DIFF-027", "DIFF-029", "DIFF-060", "DIFF-061",
++        ],
+     },
+     Route {
+         id: "user_state.progress.get",
+@@ -437,7 +439,7 @@ pub const ROUTES: &[Route] = &[
+         query_params: &[],
+         body_fields: &[],
+         frontend_callers: &["getProgress"],
+-        diffs: &[],
++        diffs: &["DIFF-018"],
+     },
+     Route {
+         id: "user_state.progress.save",
+@@ -453,7 +455,7 @@ pub const ROUTES: &[Route] = &[
+         query_params: &[],
+         body_fields: &["position", "duration", "stopped", "snapshot"],
+         frontend_callers: &["saveProgress"],
+-        diffs: &["DIFF-052"],
++        diffs: &["DIFF-022", "DIFF-052"],
+     },
+     Route {
+         id: "host.config.get",
+@@ -532,7 +534,7 @@ pub const ROUTES: &[Route] = &[
+         ],
+         body_fields: &[],
+         frontend_callers: &["getRecentWatched"],
+-        diffs: &[],
++        diffs: &["DIFF-023", "DIFF-024", "DIFF-028", "DIFF-029"],
+     },
+     Route {
+         id: "gateway.change_password",
+@@ -745,7 +747,7 @@ pub const ROUTES: &[Route] = &[
+         query_params: &[],
+         body_fields: &["folder", "media_root", "watched"],
+         frontend_callers: &["setFolderWatched"],
+-        diffs: &[],
++        diffs: &["DIFF-018"],
+     },
+     Route {
+         id: "catalog.folder_specials.get",
+@@ -783,7 +785,7 @@ pub const ROUTES: &[Route] = &[
+         ],
+         body_fields: &[],
+         frontend_callers: &["folderSpecials"],
+-        diffs: &[],
++        diffs: &["DIFF-023", "DIFF-029"],
+     },
+     Route {
+         id: "catalog.folder_specials.save",
+@@ -1038,7 +1040,7 @@ pub const ROUTES: &[Route] = &[
+         query_params: &[],
+         body_fields: &[],
+         frontend_callers: &["removeTag"],
+-        diffs: &[],
++        diffs: &["DIFF-018"],
+     },
+     Route {
+         id: "catalog.movie_delete",
+@@ -1487,7 +1489,7 @@ pub const ROUTES: &[Route] = &[
+         query_params: &[],
+         body_fields: &["path"],
+         frontend_callers: &[],
+-        diffs: &["DIFF-007", "DIFF-066"],
++        diffs: &["DIFF-007", "DIFF-066", "DIFF-092"],
+     },
+     Route {
+         id: "backup.restore_upload",
+@@ -1503,7 +1505,7 @@ pub const ROUTES: &[Route] = &[
+         query_params: &[],
+         body_fields: &["file"],
+         frontend_callers: &[],
+-        diffs: &["DIFF-007", "DIFF-066"],
++        diffs: &["DIFF-007", "DIFF-066", "DIFF-092"],
+     },
+     Route {
+         id: "playback.stream",
+diff --git a/tools/golden/validate_diff_rules.py b/tools/golden/validate_diff_rules.py
+index 4b8153914c8f79c6928055cecfd1bde614981520..3a4a3bdfc1fb3d9d080f9a602be71869fd3ea07c 100644
+--- a/tools/golden/validate_diff_rules.py
++++ b/tools/golden/validate_diff_rules.py
+@@ -867,22 +867,21 @@ def negative_test(document: dict, registry: dict[str, dict], routes: dict[str, d
+     """
+     import copy
+
+-    # Resolved from the registry instead of hardcoded: when a DIFF gets approved
+-    # the mutation has to move to one that is still pending, otherwise the test
+-    # mutates an approved rule and asserts an error that can no longer happen.
+-    pending = _first_pending_routed(Ruleset(document, registry), registry)
+-    pending_unrouted = _first_pending(Ruleset(document, registry), registry)
+-
++    try:
++        document, registry = _with_pending_sample(document, registry, routes)
++    except ValueError as exc:
++        print(f"FAIL {exc}")
++        return 1
+     mutations = [
+         (
+-            f"pending DIFF promoted to a waiver ({pending_unrouted})",
+-            lambda doc: _force(doc, pending_unrouted, {"enforcement": "waive", "harness": "applicable"}),
+-            "refuse-pass",
++            f"pending DIFF promoted to a waiver ({_TEST_PENDING_DIFF})",
++            lambda doc: _force(doc, _TEST_PENDING_DIFF, {"enforcement": "waive"}),
++            f"R-998: {_TEST_PENDING_DIFF} is 待批准 but enforcement is 'waive'",
+         ),
+         (
+-            f"pending DIFF promoted to a waiver, harness also changed ({pending})",
+-            lambda doc: _force(doc, pending, {"enforcement": "waive", "harness": "applicable"}),
+-            "refuse-pass",
++            f"pending DIFF promoted to a waiver, harness also changed ({_TEST_PENDING_DIFF})",
++            lambda doc: _force(doc, _TEST_PENDING_DIFF, {"enforcement": "waive", "harness": "applicable"}),
++            f"R-998: {_TEST_PENDING_DIFF} is 待批准 but harness is 'applicable'",
+         ),
+         (
+             "declared status drifts from the registry (DIFF-019 says pending)",
+@@ -1150,19 +1149,53 @@ def print_coverage(document: dict, registry: dict[str, dict]) -> None:
+ # --------------------------------------------------------------------------- #
+ # Self test
+ # --------------------------------------------------------------------------- #
+-def self_test(document: dict, registry: dict[str, dict]) -> int:
++_TEST_PENDING_DIFF = "DIFF-998"
++_TEST_PENDING_ROUTE = "catalog.detail"
++
++
++def _with_pending_sample(
++    document: dict, registry: dict[str, dict], routes: dict[str, dict],
++) -> tuple[dict, dict[str, dict]]:
++    """Extend only the test inputs, even when the live registry has no pending DIFF."""
++    if _TEST_PENDING_DIFF in registry or any(
++        rule["diff"] == _TEST_PENDING_DIFF or rule["id"] == "R-998" for rule in document["diff_rules"]
++    ):
++        raise ValueError("self-test sample DIFF-998 / R-998 collides with the input contract")
++    rule = {
++        "id": "R-998",
++        "diff": _TEST_PENDING_DIFF,
++        "registry_status": "pending",
++        "harness": "pending",
++        "enforcement": "refuse-pass",
++        "scope": {"kind": "route", "routes": [_TEST_PENDING_ROUTE]},
++        "would_compare": {"mode": "identical"},
++        "reason": "Self-test fixture for pending DIFFs",
++    }
++    for route_id in rule["scope"]["routes"]:
++        if route_id not in routes:
++            raise ValueError(f"self-test sample R-998 must target existing route {route_id}")
++    entry = {"title": "Self-test fixture", "comparison": "identical", "status": PENDING_STATUS}
++    return {**document, "diff_rules": [*document["diff_rules"], rule]}, {**registry, _TEST_PENDING_DIFF: entry}
++
++
++def self_test(document: dict, registry: dict[str, dict], routes: dict[str, dict] | None = None) -> int:
++    if routes is None:
++        routes = parse_routes(DEFAULT_ROUTES)
++    try:
++        document, registry = _with_pending_sample(document, registry, routes)
++    except ValueError as exc:
++        print(f"FAIL {exc}")
++        return 1
+     ruleset = Ruleset(document, registry)
++    if _TEST_PENDING_DIFF not in registry or _TEST_PENDING_DIFF not in ruleset.rules_by_diff:
++        print(f"FAIL missing pending sample {_TEST_PENDING_DIFF}")
++        return 1
+     cases = [
+         ("approved DIFF that grants a waiver", "DIFF-001", "playback.stream", "waived"),
+         ("approved DIFF with do-not-waive", "DIFF-015", "host.version", "fail"),
+-        # Pending samples are resolved from the registry, not hardcoded: a DIFF
+-        # that gets approved must stop being used as the "pending" fixture, or
+-        # this self-test starts asserting the wrong thing.
+-        (f"pending DIFF ({_first_pending(ruleset, registry)})",
+-         _first_pending(ruleset, registry), None, "fail"),
+-        (f"pending DIFF on its own route ({_first_pending_routed(ruleset, registry)})",
+-         _first_pending_routed(ruleset, registry),
+-         _first_pending_route(ruleset, registry), "fail"),
++        (f"pending DIFF ({_TEST_PENDING_DIFF})", _TEST_PENDING_DIFF, None, "fail"),
++        (f"pending DIFF on its own route ({_TEST_PENDING_DIFF})",
++         _TEST_PENDING_DIFF, _TEST_PENDING_ROUTE, "fail"),
+         ("approved DIFF on a route outside its scope", "DIFF-001", "catalog.movies", "fail"),
+         ("no DIFF at all", None, None, "fail"),
+         ("DIFF that does not exist", "DIFF-999", None, "fail"),
+@@ -1171,6 +1204,8 @@ def self_test(document: dict, registry: dict[str, dict]) -> int:
+     for label, diff, route_id, expected in cases:
+         verdict = ruleset.verdict_for(diff, route_id=route_id)
+         ok = verdict.verdict == expected
++        if diff == _TEST_PENDING_DIFF:
++            ok = ok and verdict.diff == diff and "a pending DIFF never waives" in verdict.reason
+         failures += 0 if ok else 1
+         print(
+             f"{'ok  ' if ok else 'FAIL'} {label:45} diff={str(diff):9} "
+@@ -1179,8 +1214,7 @@ def self_test(document: dict, registry: dict[str, dict]) -> int:
+         if not ok:
+             print(f"     reason: {verdict.reason}")
+     # A difference with no difference observed is always a pass.
+-    pending_any = _first_pending(ruleset, registry)
+-    verdict = ruleset.verdict_for(pending_any, difference=False)
++    verdict = ruleset.verdict_for(_TEST_PENDING_DIFF, difference=False)
+     ok = verdict.verdict == "pass"
+     failures += 0 if ok else 1
+     print(f"{'ok  ' if ok else 'FAIL'} {'identical responses':45} expected=pass    got={verdict.verdict}")
+@@ -1189,30 +1223,6 @@ def self_test(document: dict, registry: dict[str, dict]) -> int:
+     return 0 if failures == 0 else 1
+
+
+-def _first_pending(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
+-    """A DIFF the registry still marks 待批准, resolved from the registry itself."""
+-    for diff in sorted(registry):
+-        if status_kind(registry[diff]["status"]) == "pending":
+-            return diff
+-    return None
+-
+-
+-def _first_pending_routed(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
+-    """A pending DIFF that also has a rule, so the scope check is exercised."""
+-    for diff in sorted(registry):
+-        if status_kind(registry[diff]["status"]) == "pending" and diff in ruleset.rules_by_diff:
+-            return diff
+-    return _first_pending(ruleset, registry)
+-
+-
+-def _first_pending_route(ruleset: "Ruleset", registry: dict[str, dict]) -> str | None:
+-    diff = _first_pending_routed(ruleset, registry)
+-    if diff is None:
+-        return None
+-    routes = ruleset._scope_routes(ruleset.rules_by_diff[diff])
+-    return routes[0] if routes else None
+-
+-
+ # --------------------------------------------------------------------------- #
+ # Main
+ # --------------------------------------------------------------------------- #
+@@ -1263,7 +1273,7 @@ def main(argv: list[str] | None = None) -> int:
+
+     if args.self_test:
+         print("== self-test ==")
+-        code = self_test(document, registry)
++        code = self_test(document, registry, routes)
+         print()
+         if code != 0:
+             return code

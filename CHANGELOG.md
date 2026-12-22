@@ -8,6 +8,8 @@ All notable changes to MediaTree are documented here.
 
 ## Unreleased
 
+- Recorded the [W2-0 development snapshot](docs/rust-refactor/snapshots/2026-12-22/README.md) of the Rust platform, catalog and frontend shell. Home and Browse have independent feature entry points. Production remains on the Python backend in MediaTree 1.1.01.
+
 ---
 
 ## 1.1.01 (2026-07-14)

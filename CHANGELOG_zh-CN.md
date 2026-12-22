@@ -8,6 +8,8 @@
 
 ## 未发布
 
+- 整理 [W2-0 重构进度](docs/rust-refactor/snapshots/2026-12-22/README.md)，记录 Rust 平台、目录模块、前端应用壳及首页和浏览页的独立功能包。生产仍使用 MediaTree 1.1.01 的 Python 后端。
+
 ---
 
 ## 1.1.01 (2026-07-14)

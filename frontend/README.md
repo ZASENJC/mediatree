@@ -1,7 +1,6 @@
 # MediaTree 前端（npm workspaces）
 
-> 本文件描述 F1（npm workspaces 重组）之后的目录。产品行为、API 调用、`dist/` 产物
-> 布局**均未改变**。
+> 目录沿用 F1 的 npm workspaces 布局。F2 提供 [SDK](sdk/README.md)，F3 引入[应用壳](shell/README.md)，F4a 迁移了首页和浏览页。下文的构建对照数据取自 F1。
 
 ## 布局
 
@@ -33,7 +32,7 @@ dist/assets/*
 dist/fonts/*          # 来自 public/fonts
 dist/login-logo.png   # 来自 public/
 dist/site-logo.png
-dist/modules/*        # 未来由 F3 新增；F1 不产生
+dist/modules/*        # 计划由 F8 输出，当前内置功能随 Vite 构建打包
 ```
 
 F1 的实测结果是**11 个产物文件的 sha256 与重组前完全相同**（连内容哈希文件名都一致），

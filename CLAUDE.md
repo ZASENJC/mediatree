@@ -65,8 +65,7 @@ cd frontend && npm run theme:test
 cd frontend && npm run android:build
 ```
 
-`npm run theme:test` is not wired into `.github/workflows/ci.yml` (CI runs the
-backend unittest suite and `compileall` only), so run it locally before pushing
+`npm run theme:test` is not wired into `.github/workflows/ci.yml` (CI builds the frontend without running its test suites), so run it locally before pushing
 frontend changes.
 
 ### Docker
@@ -245,7 +244,16 @@ delete, the folder delete, and `/api/library/clear`.
 - Episode stills stored in `data/stills/`
 - Folder headers prefer TMDB Chinese title logos, then English logos, and finally text. Folder episode cards prefer episode stills before shared landscape artwork; shared artwork must keep one cacheable URL and the responsive cards must retain a 16:9 intrinsic size.
 
-### Frontend key patterns
+### Frontend workspaces on the W2 branch
+
+- `frontend/shell/main.tsx` creates the shell, starts manifest loading and renders the built-in bundle immediately. See `shell/modules/` for fallback, error handling, safe-point swaps and playback locking.
+- `frontend/features/home/feature.ts` and `frontend/features/browse/feature.ts` own mounting, snapshots and disposal. Other pages still use the adapter in `shell/modules/builtinFeature.tsx`.
+- Shared client code lives under `frontend/sdk/api/`. See `frontend/sdk/context/` for the feature API. Shared UI is in `frontend/components/`, the player in `frontend/features/player/`, ASS and VR in `frontend/extensions/`, and unused components in `frontend/legacy/`.
+- Run `npm run typecheck`, `npm test`, `npm run theme:test` and `npm run build` from `frontend/`.
+
+### Frontend key patterns at the frozen Python baseline
+
+The remaining frontend path references below describe the original `src/` tree at `7975fff`. Use the workspace paths above for this branch.
 - `api.ts` is a re-export barrel only. The real client lives in `src/api/`: `client.ts` (single `request()` with 120s TTL cache + `clearCache`), `endpoints.ts` (all typed API methods, exported as `api`), `session.ts` (token, active library, server URL, `isNativeApp`), `mediaUrls.ts` (media-token acquisition, `resolveApiUrl` / `resolveMediaUrl`), `types.ts` (shared response types). Supports `VITE_API_BASE_URL` env override for the Capacitor native app. Import from `../api` — do not reach into `api/endpoints` directly from pages.
 - `cache.ts`: `clearCache()` called after mutations (rescrape, delete, edit)
 - `store.ts`: excluded folders and UI preferences (e.g. `hideHomeTitleText`, `ambientMode`, `showSourceName`) persisted in localStorage
@@ -302,8 +310,8 @@ delete, the folder delete, and `/api/library/clear`.
 
 ## Rust Refactor (In Progress)
 
-- A modular, hot-swappable Rust rewrite of the backend and an app-shell + feature-package restructure of the frontend are planned. The single source of truth is `docs/rust-refactor/README.md`; read it (and the documents it lists for your role) before touching anything under `rust/`, `contracts/`, `fixtures/`, `tools/golden/`, or the frontend workspace restructure.
+- The Rust rewrite is in W2-0 platform stabilization. P0 and the P1 demo passed. P2 and production cutover are pending. See the [branch snapshot](docs/rust-refactor/snapshots/2026-12-22/README.md) for current checks and unmerged work. The single source of truth is `docs/rust-refactor/README.md`; read it (and the documents it lists for your role) before touching anything under `rust/`, `contracts/`, `fixtures/`, `tools/golden/`, or the frontend workspace restructure.
 - Decisions in `docs/rust-refactor/00-decisions.md` are binding: big-bang cutover after shadow comparison (no Python and Rust writing production data at the same time); known Python defects are fixed in Rust and registered in `docs/rust-refactor/09-diff-registry.md`, not patched in Python.
 - `backend/app/**` is frozen during the refactor. Only security or data-corruption fixes are allowed, each one logged in `docs/rust-refactor/python-drift.md` so specs and golden data get regenerated.
-- Multi-agent rules (roles, path ownership, red lines, branches `rust-refactor` / `rr/<lane>-<card>-<topic>`, definition of done, prompt templates) live in `docs/rust-refactor/06-collaboration.md`; task cards live in `docs/rust-refactor/07-workstreams.md`.
+- Use `docs/rust-refactor/06-collaboration.md` with ADR-014 to ADR-016 for local integration on `rust-refactor`. Follow `docs/rust-refactor/11-w2-plan.md` and `docs/rust-refactor/lanes/BOARD.md` for W2. The independent `codex/rust-refactor-w2` snapshot stores A9c and FX-5a as unapplied patches.
 - Until cutover, everything above keeps describing the live Python backend.

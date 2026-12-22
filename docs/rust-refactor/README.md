@@ -1,6 +1,6 @@
 # MediaTree Rust 模块化重构 —— 总入口
 
-> **当前处于 W2-0 平台整固阶段。** P0 基线和 P1 演示切片已通过；P2 的目录与用户状态验收尚待完成。生产仍使用 Python。最近一次盘点见 [2026-11-28 阶段交接](HANDOFF-2026-11-28.md)，各卡最新状态见 [全局看板](lanes/BOARD.md)。
+> **当前处于 W2-0 平台整固阶段。** P0 基线和 P1 演示切片已通过；P2 的目录与用户状态验收尚待完成。生产仍使用 Python。本次复验和未合入工作见 [2026-12-22 独立分支快照](snapshots/2026-12-22/README.md)，历史验收见 [2026-11-28 阶段交接](HANDOFF-2026-11-28.md)，各卡最新状态见 [全局看板](lanes/BOARD.md)。
 > 基线：MediaTree `1.1.01`，commit `7975fff`（`chore: freeze 1.1.01 baseline and add rust refactor plan`，含原工作区的 `scanner.py` / `updater.py` / `config.py` 安全改动，见 [00-decisions.md](00-decisions.md#adr-011-基线-commit-已确定a0-完成)）
 > 适用对象：参与本次重构的所有 agent 与工程师。**开工前必须按顺序读完本目录。**
 
