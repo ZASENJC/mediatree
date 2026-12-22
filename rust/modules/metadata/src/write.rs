@@ -155,23 +155,6 @@ impl Metadata {
         }
         Ok(results)
     }
-
-    /// 只写分集资料。
-    pub async fn write_episodes(
-        &self,
-        library: &str,
-        folder: &str,
-        episodes: &[EpisodeEntry],
-    ) -> Result<(), StorageError> {
-        let scope = library_scope(library)?;
-        let storage = self.platform.storage();
-        storage
-            .with_lease(&scope, LEASE_WAIT, |lease| async move {
-                let entry = episodes_entry(&lease, library, folder, episodes)?;
-                lease.batch(vec![entry]).await.map(drop)
-            })
-            .await
-    }
 }
 
 async fn write_all(

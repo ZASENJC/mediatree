@@ -17,6 +17,7 @@ use mt_store::Row;
 use sdk::{ClientError, NewTask, Started, StorageError, TaskHandle};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use storage_api::args::EpisodeEntry;
 use tokio::sync::mpsc;
 
 use crate::artwork::publish_applied;
@@ -24,7 +25,7 @@ use crate::episodes::{season_of, Season, Source};
 use crate::gate::bounded;
 use crate::module::Metadata;
 use crate::plugin::PluginError;
-use crate::resolve::{Found, Options, Subject};
+use crate::resolve::{parent_of, Found, Options, Subject};
 use crate::scrapers::{Scrapers, NONE};
 use crate::write::FolderWrite;
 
@@ -68,8 +69,10 @@ struct Checkpoint {
     reasons: BTreeMap<String, u64>,
     /// 正要提交的目录。中断后用它判断哪些已经写进去了。
     writing: Vec<Planned>,
-    /// 等其他季都匹配完再处理的目录。
-    merges: Vec<Merge>,
+    /// 还没写的目录，要等前面的季都写完才算得出并季的偏移。续跑时重新刮削。
+    waiting: BTreeSet<String>,
+    /// 因为出错没有写的目录。它后面的季算不准偏移，也留给下一次。
+    broken: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -77,23 +80,25 @@ struct Planned {
     folder: String,
     source: String,
     source_id: String,
-    merge: Option<(i64, i64)>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Merge {
-    folder: String,
-    series: i64,
-    season: i64,
 }
 
 enum Outcome {
     Skipped,
     /// 上次中断前已经写入，已计过数。
     Recovered,
-    Failed,
+    NotFound,
+    /// 出过错。什么都不写，下次刮削才会重试。
+    Broken,
     Fatal(String),
-    Write(Box<FolderWrite>, Option<Season>),
+    Write(Box<FolderWrite>),
+    /// TMDB 没有这一季，等前面的季写完再写。
+    Merge(Box<FolderWrite>, Season),
+}
+
+struct Scraped {
+    id: i64,
+    folder: String,
+    outcome: Outcome,
 }
 
 /// 一个任务里不变的部分。
@@ -245,7 +250,10 @@ impl Metadata {
             .database
             .read(move |store| scrape_targets(store.connection(), &root));
         let mut targets = read.await.map_err(internal)?;
-        targets.retain(|row| row.id() > Some(checkpoint.after));
+        targets.retain(|row| {
+            let folder = row.text("folder_levels").unwrap_or("");
+            row.id() > Some(checkpoint.after) || checkpoint.waiting.contains(folder)
+        });
         // 必须在读目录之后：被中断的提交可能刚刚才落库，反过来读会漏掉它的通知。
         let recovered = self.recover(library, &mut checkpoint).await?;
         let job = &Job {
@@ -276,11 +284,12 @@ impl Metadata {
                 let _ = sender.send(outcome).await;
             }
         };
+        let mut merges = Vec::new();
         let committing = async {
             let mut chunk = Vec::new();
             while receiver.recv_many(&mut chunk, COMMIT_FOLDERS).await > 0 {
-                let outcomes = std::mem::take(&mut chunk);
-                self.commit(job, &mut checkpoint, outcomes).await?;
+                let scraped = std::mem::take(&mut chunk);
+                merges.extend(self.commit(job, &mut checkpoint, scraped).await?);
             }
             Ok::<_, String>(())
         };
@@ -289,7 +298,7 @@ impl Metadata {
             result = committing => result?,
             () = async { scraping.await; std::future::pending().await } => {}
         }
-        self.finish_merges(job, &mut checkpoint).await;
+        self.commit_merges(job, &mut checkpoint, merges).await?;
         Ok(job.result())
     }
 
@@ -316,17 +325,17 @@ impl Metadata {
             let cover = row.text("cover_remote").unwrap_or("");
             publish_applied(&self.platform, library, &movie_ids, cover, false).await;
             checkpoint.counts.success += 1;
-            checkpoint.merges.extend(planned.merge());
             recovered.insert(planned.folder);
         }
         Ok(recovered)
     }
 
-    async fn scrape_target(&self, job: &Job<'_>, row: Row) -> (i64, Outcome) {
-        (
-            row.id().unwrap_or_default(),
-            self.scrape_folder(job, &row).await,
-        )
+    async fn scrape_target(&self, job: &Job<'_>, row: Row) -> Scraped {
+        Scraped {
+            id: row.id().unwrap_or_default(),
+            folder: row.text("folder_levels").unwrap_or("").to_owned(),
+            outcome: self.scrape_folder(job, &row).await,
+        }
     }
 
     async fn scrape_folder(&self, job: &Job<'_>, row: &Row) -> Outcome {
@@ -354,7 +363,8 @@ impl Metadata {
             tracing::info!(folder, failures = attempt.failures.join("; "), "没有刮削到");
             return match attempt.errors.first() {
                 Some(error) if attempt.fatal => Outcome::Fatal(error.to_string()),
-                _ => Outcome::Failed,
+                Some(_) => Outcome::Broken,
+                None => Outcome::NotFound,
             };
         };
         self.prepare(job, row, folder, subject, found).await
@@ -370,10 +380,7 @@ impl Metadata {
         found: Found,
     ) -> Outcome {
         let library = &job.request.media_root;
-        let source = Source {
-            library,
-            bypass_cache: job.request.bypass_cache(),
-        };
+        let source = job.source();
         let mut write = FolderWrite {
             folder: folder.to_owned(),
             javdb_cache: found.scraped.javdb_cache(&subject.code),
@@ -395,11 +402,17 @@ impl Metadata {
         if let Some(season) = season {
             let files = self.files(library, folder).await;
             match self.match_season(source, season, &files).await {
-                Ok(matched) => {
-                    write.episodes = matched.episodes;
-                    merge = matched.merge.then_some(season);
+                Ok(Some(episodes)) => write.episodes = episodes,
+                Ok(None) => merge = Some(season),
+                Err(error) => {
+                    tracing::warn!(folder, %error, "没有取到分集资料，这个目录留给下一次");
+                    job.board.report(std::slice::from_ref(&error));
+                    return if error.reason.is_fatal() {
+                        Outcome::Fatal(error.to_string())
+                    } else {
+                        Outcome::Broken
+                    };
                 }
-                Err(error) => job.board.report(&[error]),
             }
         }
         tracing::info!(
@@ -411,64 +424,139 @@ impl Metadata {
             "刮削到结果"
         );
         write.fields = fields;
-        Outcome::Write(Box::new(write), merge)
+        let write = Box::new(write);
+        match merge {
+            Some(season) => Outcome::Merge(write, season),
+            None => Outcome::Write(write),
+        }
     }
 
+    /// 写入一批结果，返回要等到最后才能写的季。
     async fn commit(
         &self,
         job: &Job<'_>,
         checkpoint: &mut Checkpoint,
-        outcomes: Vec<(i64, Outcome)>,
-    ) -> Result<(), String> {
-        let last = outcomes.last().map(|(id, _)| *id);
+        scraped: Vec<Scraped>,
+    ) -> Result<Vec<(FolderWrite, Season)>, String> {
+        let last = scraped.last().map_or(0, |scraped| scraped.id);
         let (mut skipped, mut failed, mut fatal) = (0, 0, None);
-        let mut writes = Vec::new();
-        for (_, outcome) in outcomes {
+        let (mut writes, mut merges) = (Vec::new(), Vec::new());
+        let mut broken = Vec::new();
+        for Scraped {
+            folder, outcome, ..
+        } in scraped
+        {
+            // 续跑时重新刮削的目录，这里才有了结果。
+            checkpoint.waiting.remove(&folder);
             match outcome {
                 Outcome::Skipped => skipped += 1,
                 Outcome::Recovered => {}
-                Outcome::Failed => failed += 1,
+                Outcome::NotFound => failed += 1,
+                Outcome::Broken => {
+                    failed += 1;
+                    broken.push(folder);
+                }
                 // 之后的目录留给下一次，续跑位置不再前进。
                 Outcome::Fatal(reason) => {
                     fatal = Some(reason);
                     break;
                 }
-                Outcome::Write(write, merge) => {
-                    checkpoint.writing.push(Planned::new(&write, merge));
-                    writes.push(*write);
+                Outcome::Write(write) => writes.push(*write),
+                Outcome::Merge(write, season) => {
+                    checkpoint.waiting.insert(folder);
+                    merges.push((*write, season));
                 }
             }
         }
-        if !writes.is_empty() {
-            job.board.task.checkpoint(job.saved(checkpoint)).await;
-        }
-        let library = &job.request.media_root;
-        let results = self.write_with_retries(library, &writes).await?;
-        let planned = std::mem::take(&mut checkpoint.writing);
-        let mut success = 0;
-        for (planned, result) in planned.into_iter().zip(results) {
-            match result {
-                Ok(_) => {
-                    success += 1;
-                    checkpoint.merges.extend(planned.merge());
-                }
-                Err(reason) => {
-                    failed += 1;
-                    let mut state = job.board.state();
-                    *state.reasons.entry(reason).or_default() += 1;
-                }
-            }
-        }
+        self.write_planned(job, checkpoint, &writes).await?;
+        checkpoint.broken.extend(broken);
         job.board.update(|state| {
-            state.counts.success += success;
             state.counts.failed += failed;
             state.counts.skipped += skipped;
         });
         if let Some(reason) = fatal {
             return Err(reason);
         }
-        checkpoint.after = last.unwrap_or(checkpoint.after);
+        checkpoint.after = checkpoint.after.max(last);
         job.board.task.checkpoint(job.saved(checkpoint)).await;
+        Ok(merges)
+    }
+
+    /// 前面的季都写完之后，才算得出并季的偏移。
+    async fn commit_merges(
+        &self,
+        job: &Job<'_>,
+        checkpoint: &mut Checkpoint,
+        mut merges: Vec<(FolderWrite, Season)>,
+    ) -> Result<(), String> {
+        merges.sort_by_key(|(_, season)| season.number);
+        for (mut write, season) in merges {
+            let folder = write.folder.clone();
+            if checkpoint.is_after_broken(&folder, season) {
+                tracing::warn!(folder, "前面的季没有刮削成功，这个目录留给下一次");
+                checkpoint.broken.insert(folder.clone());
+                job.board.update(|state| state.counts.failed += 1);
+            } else {
+                match self.merged_episodes(job, &folder, season).await? {
+                    Ok(episodes) => {
+                        write.episodes = episodes;
+                        self.write_planned(job, checkpoint, &[write]).await?;
+                    }
+                    Err(error) => {
+                        tracing::warn!(folder, %error, "没有取到分集资料，这个目录留给下一次");
+                        job.board.report(&[error]);
+                        checkpoint.broken.insert(folder.clone());
+                        job.board.update(|state| state.counts.failed += 1);
+                    }
+                }
+            }
+            checkpoint.waiting.remove(&folder);
+            job.board.task.checkpoint(job.saved(checkpoint)).await;
+        }
+        Ok(())
+    }
+
+    async fn merged_episodes(
+        &self,
+        job: &Job<'_>,
+        folder: &str,
+        season: Season,
+    ) -> Result<Result<Vec<EpisodeEntry>, PluginError>, String> {
+        let library = &job.request.media_root;
+        let target = self.merge_target(library, folder, season).await;
+        let Some(merge) = target.map_err(internal)? else {
+            return Ok(Ok(Vec::new()));
+        };
+        let files = self.files(library, folder).await;
+        Ok(self.match_merged(job.source(), merge, &files).await)
+    }
+
+    /// 先记下要写的目录再写，中断后才认得出哪些已经写进去了。
+    async fn write_planned(
+        &self,
+        job: &Job<'_>,
+        checkpoint: &mut Checkpoint,
+        writes: &[FolderWrite],
+    ) -> Result<(), String> {
+        if writes.is_empty() {
+            return Ok(());
+        }
+        checkpoint.writing = writes.iter().map(Planned::new).collect();
+        job.board.task.checkpoint(job.saved(checkpoint)).await;
+        let library = &job.request.media_root;
+        let results = self.write_with_retries(library, writes).await?;
+        let planned = std::mem::take(&mut checkpoint.writing);
+        job.board.update(|state| {
+            for (planned, result) in planned.into_iter().zip(results) {
+                if let Err(reason) = result {
+                    state.counts.failed += 1;
+                    *state.reasons.entry(reason).or_default() += 1;
+                    checkpoint.broken.insert(planned.folder);
+                } else {
+                    state.counts.success += 1;
+                }
+            }
+        });
         Ok(())
     }
 
@@ -499,32 +587,26 @@ impl Metadata {
             }
         }
     }
+}
 
-    /// 前面的季都匹配完之后，才算得出并季的偏移。
-    async fn finish_merges(&self, job: &Job<'_>, checkpoint: &mut Checkpoint) {
-        let library = job.request.media_root.as_str();
-        checkpoint
-            .merges
-            .sort_by_key(|merge| folder_season_sort_key(path_name(&merge.folder)));
-        while let Some(merge) = checkpoint.merges.first().cloned() {
-            let season = Season {
-                series: merge.series,
-                number: merge.season,
-            };
-            let source = Source {
-                library,
-                bypass_cache: job.request.bypass_cache(),
-            };
-            if let Err(error) = self.merge_season(source, &merge.folder, season).await {
-                tracing::warn!(library, folder = merge.folder, error, "并季匹配失败");
-            }
-            checkpoint.merges.remove(0);
-            job.board.task.checkpoint(job.saved(checkpoint)).await;
-        }
+impl Checkpoint {
+    /// 前面有哪一季这次没有写成。
+    fn is_after_broken(&self, folder: &str, season: Season) -> bool {
+        let parent = parent_of(folder);
+        let number = |folder: &str| folder_season_sort_key(path_name(folder));
+        let earlier = |other: &String| parent_of(other) == parent && number(other) < season.number;
+        !parent.is_empty() && self.broken.iter().any(earlier)
     }
 }
 
 impl Job<'_> {
+    fn source(&self) -> Source<'_> {
+        Source {
+            library: &self.request.media_root,
+            bypass_cache: self.request.bypass_cache(),
+        }
+    }
+
     fn is_recovered(&self, row: &Row) -> bool {
         row.text("folder_levels")
             .is_some_and(|folder| self.recovered.contains(folder))
@@ -560,13 +642,12 @@ impl Job<'_> {
 }
 
 impl Planned {
-    fn new(write: &FolderWrite, merge: Option<Season>) -> Self {
+    fn new(write: &FolderWrite) -> Self {
         let text = |key: &str| write.fields.get(key).and_then(Value::as_str).unwrap_or("");
         Self {
             folder: write.folder.clone(),
             source: text("scraper_source").to_owned(),
             source_id: text("source_id").to_owned(),
-            merge: merge.map(|season| (season.series, season.number)),
         }
     }
 
@@ -575,14 +656,6 @@ impl Planned {
         !self.source_id.is_empty()
             && stored("scraper_source") == self.source
             && stored("source_id") == self.source_id
-    }
-
-    fn merge(&self) -> Option<Merge> {
-        self.merge.map(|(series, season)| Merge {
-            folder: self.folder.clone(),
-            series,
-            season,
-        })
     }
 }
 
