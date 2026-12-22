@@ -5,6 +5,9 @@
 
 use rusqlite::Connection;
 
+use crate::pyjson::Value;
+use crate::queries::detail::fill_from_javdb_cache;
+use crate::queries::movies::decorate_special_movie_fields;
 use crate::queries::{query_map, query_scalar, Param, QueryError};
 use crate::row::Row;
 use crate::sql::{below, IN_FOLDER, MAIN_CONTENT_WHERE};
@@ -88,6 +91,25 @@ pub fn stored_movie(conn: &Connection, movie_id: i64) -> Result<Option<Row>, Que
     let sql = "SELECT * FROM movies WHERE id=?";
     let rows = query_map(conn, sql, &[Param::Int(movie_id)], Row::read_all)?;
     Ok(rows.into_iter().next())
+}
+
+/// The `tmdb_id`, `tmdb_type` and `cover_remote` that the detail page shows for a movie
+/// (`main.py:640`), without the tags and watch progress that `get_movie_detail` reads.
+///
+/// # Errors
+///
+/// Propagates SQLite failures.
+pub fn movie_artwork(conn: &Connection, movie_id: i64) -> Result<Option<Row>, QueryError> {
+    let Some(mut movie) = stored_movie(conn, movie_id)? else {
+        return Ok(None);
+    };
+    decorate_special_movie_fields(std::slice::from_mut(&mut movie));
+    fill_from_javdb_cache(conn, &mut movie)?;
+    let mut artwork = Row::default();
+    for column in ["tmdb_id", "tmdb_type", "cover_remote"] {
+        artwork.set(column, movie.take(column).unwrap_or(Value::Null));
+    }
+    Ok(Some(artwork))
 }
 
 /// How many movies a folder has (`scanner.py:1383-1400`).

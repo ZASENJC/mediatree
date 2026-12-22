@@ -36,7 +36,7 @@ pub fn golden(name: &str) -> Value {
 }
 
 /// 数据库的初始内容，在 storaged 启动之前写入。
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Seed(Vec<String>);
 
 impl Seed {

@@ -10,7 +10,8 @@ use mt_naming::{
 use mt_store::pyjson::{py_json_dumps, Value};
 use mt_store::queries::metadata::{episode_files, folders_below, stored_movie, EpisodeFile};
 use mt_store::queries::QueryError;
-use mt_store::ReadOnlyStore;
+use mt_store::{ReadOnlyStore, Row};
+use sdk::web::Failure;
 use sdk::DatabaseError;
 use serde_json::json;
 use storage_api::args::{EpisodeCore, EpisodeCredits, EpisodeEntry, EpisodeWrite};
@@ -92,6 +93,35 @@ impl Metadata {
         let listed = self.episode_list(source, season).await?;
         let matched = self.match_files(source, season, offset, &listed, files, false);
         Ok(matched.await)
+    }
+
+    /// 匹配用户选中的影片。TMDB 没有这一季时，按库里前面各季推算它并在哪里。
+    ///
+    /// 出错时什么都不写：整体替换会清掉原来的分集资料。
+    pub async fn match_now(
+        &self,
+        source: Source<'_>,
+        folder: &str,
+        season: Season,
+        files: &[EpisodeFile],
+    ) -> Result<Vec<EpisodeEntry>, Failure> {
+        let failed = |error: PluginError| {
+            Failure::text(400, format!("没有取到分集资料，保留了原来的内容：{error}"))
+        };
+        if let Some(matched) = self
+            .match_season(source, season, files)
+            .await
+            .map_err(failed)?
+        {
+            return Ok(matched);
+        }
+        match self.merge_target(source.library, folder, season).await? {
+            Some(merge) => self
+                .match_merged(source, merge, files)
+                .await
+                .map_err(failed),
+            None => Ok(Vec::new()),
+        }
     }
 
     /// 目录里的视频。读不到时按没有处理，不影响影片本身的资料。
@@ -290,6 +320,17 @@ fn merge_after(before: &[(i64, i64)]) -> Option<(i64, i64)> {
         }
     });
     (offset > 0).then_some((target, offset))
+}
+
+/// 影片行对应的分集文件。
+#[must_use]
+pub fn episode_file(row: &Row) -> EpisodeFile {
+    let text = |name: &str| row.text(name).map(str::to_owned);
+    EpisodeFile {
+        id: row.id().unwrap_or_default(),
+        path: text("path").unwrap_or_default(),
+        code: text("code"),
+    }
 }
 
 /// 文件名里的集号。
