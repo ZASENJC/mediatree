@@ -27,10 +27,11 @@
 //! allows only a reviewed set. It is ~60 lines, has published test vectors, and
 //! keeps the iteration count visible at the call site.
 
-use hmac::{Hmac, Mac};
+use hmac::Mac;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
+use crate::internal::keyed_mac;
 use crate::pyhex::{bytes_fromhex, bytes_to_hex};
 
 /// Iterations, from `database.py:731`. Not configurable: changing it changes the
@@ -42,8 +43,6 @@ pub const SALT_BYTES: usize = 16;
 pub const KEY_BYTES: usize = 32;
 /// Prefix that marks a PBKDF2 hash.
 const PBKDF2_PREFIX: &str = "pbkdf2:";
-
-type HmacSha256 = Hmac<Sha256>;
 
 /// Where a fresh salt comes from.
 ///
@@ -88,15 +87,16 @@ impl SaltSource for FixedSalt {
 #[must_use]
 pub fn pbkdf2_hmac_sha256(password: &[u8], salt: &[u8], iterations: u32) -> [u8; KEY_BYTES] {
     debug_assert!(iterations >= 1);
-    let mut mac = HmacSha256::new_from_slice(password).expect("HMAC accepts keys of any length");
+    // The key schedule is the same for every iteration, so it is computed once.
+    let keyed = keyed_mac(password);
+    let mut mac = keyed.clone();
     mac.update(salt);
     mac.update(&1u32.to_be_bytes());
     let mut block: [u8; KEY_BYTES] = mac.finalize().into_bytes().into();
 
     let mut accumulator = block;
     for _ in 1..iterations {
-        let mut mac =
-            HmacSha256::new_from_slice(password).expect("HMAC accepts keys of any length");
+        let mut mac = keyed.clone();
         mac.update(&block);
         block = mac.finalize().into_bytes().into();
         for (acc, byte) in accumulator.iter_mut().zip(block.iter()) {
