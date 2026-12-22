@@ -12,7 +12,7 @@ use sdk::{
     TaskState,
 };
 use serde_json::{json, Value};
-use tokio::sync::Semaphore;
+use tokio::sync::{watch, Semaphore};
 use tokio::task::JoinError;
 
 use crate::run::{scan_library, ScanSummary};
@@ -39,6 +39,8 @@ const FOLLOW_INTERVAL: Duration = Duration::from_secs(2);
 pub(crate) struct Jobs {
     slots: Semaphore,
     active: Mutex<HashMap<String, Active>>,
+    /// Marked as changed when a restore replaced the database.
+    database: watch::Sender<()>,
 }
 
 #[derive(Debug)]
@@ -53,11 +55,17 @@ impl Default for Jobs {
         Self {
             slots: Semaphore::new(LIBRARIES_AT_ONCE),
             active: Mutex::default(),
+            database: watch::Sender::default(),
         }
     }
 }
 
 impl Jobs {
+    /// Has running scans start over: the ids they know may mean other movies now.
+    pub(crate) fn database_restored(&self) {
+        self.database.send_replace(());
+    }
+
     /// Asks a scan known here to be followed by another one and returns its task.
     fn ask_again(&self, media_root: &str) -> Option<String> {
         let mut active = sdk::lock(&self.active);
@@ -272,8 +280,17 @@ impl Scan {
         let _slot = self.jobs.slots.acquire().await;
         tracing::info!("Scan started for {media_root} trigger={trigger}");
         let mut delays = RETRY_DELAYS.iter();
+        let mut database = self.jobs.database.subscribe();
         let summary = loop {
-            let error = match self.scan_once(media_root, trigger, &task).await {
+            let result = tokio::select! {
+                biased;
+                _ = database.changed() => {
+                    tracing::info!("Scan of {media_root} starts over: the database was restored");
+                    continue;
+                }
+                result = self.scan_once(media_root, trigger, &task) => result,
+            };
+            let error = match result {
                 Ok(summary) => break summary,
                 Err(error) => error,
             };

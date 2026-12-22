@@ -20,7 +20,7 @@
   ],
   "events": {
     "publish": ["scan.completed"],
-    "subscribe": ["system.started", "setup.completed", "library.registered", "fs.changed"]
+    "subscribe": ["system.started", "setup.completed", "library.registered", "fs.changed", "database.restored"]
   },
   "storage": {
     "read": { "movies": ["id", "path", "media_root"], "library_settings": ["*"], "scraper_plugins": ["*"] },

@@ -6,7 +6,8 @@ use std::fs;
 use std::time::Duration;
 
 use sdk::testkit::eventually;
-use sdk::TaskState;
+use sdk::{EventType, TaskState};
+use serde_json::json;
 use support::Rig;
 
 #[tokio::test(flavor = "multi_thread")]
@@ -121,7 +122,7 @@ async fn a_killed_scan_is_finished_by_the_next_process() {
 async fn a_scan_that_keeps_being_interrupted_fails() {
     let rig = Rig::new().await;
     let root = rig.library("anime").await;
-    rig.world.host().add_task(serde_json::json!({
+    rig.world.host().add_task(json!({
         "owner": "scan",
         "kind": "scan",
         "scope": format!("library:{root}"),
@@ -182,4 +183,30 @@ async fn a_new_generation_scans_again_after_the_old_one() {
     .await;
     assert_eq!(rig.settled().await.result["total"], 1201);
     assert_eq!(rig.movies().len(), 1201);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restored_database_is_scanned_from_the_beginning() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    let backup = rig.world.dir().join("data/before.db");
+    rig.command("backup", "admin.snapshot", json!({ "dest": backup }))
+        .await;
+    for index in 0..1200 {
+        rig.touch(&format!("anime/{index:04}/movie.mkv"));
+    }
+    let module = rig.spawn(1).await;
+    module.get(&format!("/api/scan?media_root={root}")).await;
+    eventually("rows arrive", || rig.movies().len() >= 400).await;
+    // storaged ends every lease, so nothing based on the old ids can be written.
+    rig.command("backup", "admin.restore", json!({ "src": backup }))
+        .await;
+    let host = rig.world.host();
+    host.emit(EventType::DatabaseRestored, "", json!({}));
+
+    let task = rig.settled().await;
+    assert_eq!(task.state, TaskState::Done, "{}", module.logs());
+    assert!(module.logs().contains("the database was restored"));
+    assert_eq!((host.tasks().len(), host.published().len()), (1, 1));
+    assert_eq!(rig.movies().len(), 1200);
 }

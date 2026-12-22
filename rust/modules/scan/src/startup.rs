@@ -25,6 +25,11 @@ impl Scan {
             },
         );
         let scan = Arc::clone(self);
+        events.subscribe(&[EventType::DatabaseRestored], move |_| {
+            scan.jobs.database_restored();
+            std::future::ready(Ok::<_, String>(()))
+        });
+        let scan = Arc::clone(self);
         events.subscribe(
             &[EventType::LibraryRegistered, EventType::FsChanged],
             move |event| {
