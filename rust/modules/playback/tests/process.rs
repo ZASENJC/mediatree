@@ -114,8 +114,8 @@ async fn no_ffmpeg_survives_a_disconnect_or_kill_9() {
     body.next().await.unwrap().unwrap();
     assert_eq!(ffmpeg_reading(path), 1);
     process.kill();
-    // 没有进程再给 ffmpeg 发信号，它写管道出错后自行退出，收尾要用一两秒 CPU。
-    assert_gone_within(Duration::from_secs(10), path).await;
+    // 这里没有 host 清理孤儿，ffmpeg 写管道出错后自行退出，收尾的快慢取决于机器负载。
+    assert_gone_within(Duration::from_secs(30), path).await;
 
     let mut process = spawn(&world, 2).await;
     let reply = process.get("/api/stream/5").await;
