@@ -85,7 +85,7 @@ fn covers_and_nfo_files() {
         let dir = absolute(&root, &row["dir"]);
         let cover = relative(&root, find_cover(&mut dirs, &dir));
         assert_eq!(cover, row["find_cover"], "{row}");
-        let nfo = relative(&root, find_nfo_file(&mut dirs, &dir));
+        let nfo = relative(&root, find_nfo_file(&mut dirs, &dir, true));
         assert_eq!(nfo, row["find_nfo_file"], "{row}");
         checked += usize::from(exists(&dir));
     }
@@ -162,7 +162,7 @@ fn nfo_files() {
     {
         let folder = absolute(&root, &row["dir"]);
         let name = row["folder_name"].as_str().unwrap();
-        let metadata = build_local_metadata(&mut dirs, &folder, name);
+        let metadata = build_local_metadata(&mut dirs, &folder, name, true);
         let mut fields = json!({});
         if let Some(nfo) = &metadata.nfo {
             fields["nfo"] = nfo_json(nfo);
@@ -172,6 +172,21 @@ fn nfo_files() {
         }
         assert_eq!(fields, row["expected_after_diff_045"], "{row}");
     }
+}
+
+#[test]
+fn an_episode_nfo_does_not_describe_its_neighbours() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().to_str().unwrap();
+    write(folder.path(), "S01E01.nfo", b"");
+    let find = |lone_video| {
+        find_nfo_file(&mut DirCache::new(&DiskFs), path, lone_video)
+            .map(|nfo| split_path(&nfo).1.to_owned())
+    };
+    assert_eq!(find(true).as_deref(), Some("S01E01.nfo"));
+    assert_eq!(find(false), None);
+    write(folder.path(), "tvshow.nfo", b"");
+    assert_eq!(find(false).as_deref(), Some("tvshow.nfo"));
 }
 
 #[test]

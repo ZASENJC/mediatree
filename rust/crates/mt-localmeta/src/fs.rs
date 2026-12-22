@@ -60,7 +60,10 @@ impl MediaFs for DiskFs {
                     continue;
                 }
             };
-            let file_type = entry.file_type()?;
+            // Deleted while the directory was being read.
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
             let is_symlink = file_type.is_symlink();
             let kind = if is_symlink {
                 std::fs::metadata(entry.path())

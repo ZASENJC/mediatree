@@ -78,10 +78,14 @@ pub fn find_cover_recursive(
 }
 
 /// The NFO file describing a folder.
+///
+/// Among several videos only `movie.nfo` and `tvshow.nfo` do; any other one describes a
+/// single video and would give all of them its title.
 #[must_use]
-pub fn find_nfo_file(dirs: &mut DirCache<'_>, folder: &str) -> Option<String> {
+pub fn find_nfo_file(dirs: &mut DirCache<'_>, folder: &str, lone_video: bool) -> Option<String> {
     let listing = dirs.list(folder)?;
-    pick(&listing, &NFO_NAMES, &[".nfo"]).map(|name| join(folder, name))
+    let extensions: &[&str] = if lone_video { &[".nfo"] } else { &[] };
+    pick(&listing, &NFO_NAMES, extensions).map(|name| join(folder, name))
 }
 
 /// The still of one episode: `<stem>.jpg`, then `<stem>.cover.jpg` and the like.

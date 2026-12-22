@@ -72,10 +72,11 @@ pub fn build_local_metadata(
     dirs: &mut DirCache<'_>,
     folder: &str,
     folder_name: &str,
+    lone_video: bool,
 ) -> LocalMetadata {
     let fs = dirs.fs();
     LocalMetadata {
-        nfo: find_nfo_file(dirs, folder).and_then(|path| parse_nfo(fs, &path)),
+        nfo: find_nfo_file(dirs, folder, lone_video).and_then(|path| parse_nfo(fs, &path)),
         detected_year: extract_year_from_name(folder_name).filter(|year| *year != 0),
     }
 }
