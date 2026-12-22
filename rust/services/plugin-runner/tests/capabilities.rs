@@ -30,17 +30,23 @@ async fn only_listed_hosts_are_reached_on_every_hop() {
     );
 }
 
+// DIFF-091: `mt-net` checks addresses by this source, which must survive redirects.
 #[tokio::test]
-async fn requests_carry_the_source_the_host_recorded() {
+async fn every_hop_carries_the_source_the_host_recorded() {
     for source in [Source::Builtin, Source::ThirdParty] {
-        let upstream = Arc::new(Upstream::default());
+        let upstream = Arc::new(Upstream {
+            redirects: strings([("sub.api.example.test", "http://api.example.test/")]),
+            ..Upstream::default()
+        });
         let runner = PluginRunner::load(RunnerConfig {
             source,
             ..config(upstream.clone())
         });
         let runner = runner.await.unwrap();
-        report(&runner, "http:http://api.example.test/").await;
-        assert_eq!(upstream.hops.lock().unwrap()[0].source, source);
+        report(&runner, "http:http://sub.api.example.test/").await;
+        let hops = upstream.hops.lock().unwrap();
+        let sources: Vec<_> = hops.iter().map(|hop| hop.source).collect();
+        assert_eq!(sources, [source, source]);
     }
 }
 

@@ -42,18 +42,26 @@ impl Hosts {
             .map(Self)
     }
 
-    /// Adds exactly the host and port that `url` points at.
+    /// Adds exactly the host and port that `url` points at. An `http` address on the default
+    /// port also adds 443, because sites commonly redirect to `https`.
     ///
     /// # Errors
     ///
     /// When `url` is not an `http` or `https` address.
     pub fn with_host_of(mut self, url: &str) -> Result<Self, NetError> {
         let url = parse_url(url)?;
-        self.0.push(Rule {
-            host: url.host_str().ok_or(NetError::InvalidUrl)?.to_string(),
-            port: url.port_or_known_default(),
-            subdomains: false,
-        });
+        let host = url.host_str().ok_or(NetError::InvalidUrl)?;
+        let mut allow = |port| {
+            self.0.push(Rule {
+                host: host.to_string(),
+                port,
+                subdomains: false,
+            });
+        };
+        allow(url.port_or_known_default());
+        if url.scheme() == "http" && url.port().is_none() {
+            allow(Some(443));
+        }
         Ok(self)
     }
 
@@ -151,6 +159,28 @@ mod tests {
         for invalid in ["", "mirror.example", "ftp://mirror.example", "https://"] {
             assert!(Hosts::default().with_host_of(invalid).is_err(), "{invalid}");
         }
+    }
+
+    #[test]
+    fn a_configured_http_address_may_move_to_https_on_the_same_host() {
+        let allows = |configured: &str, url: &str| {
+            Hosts::default()
+                .with_host_of(configured)
+                .unwrap()
+                .allows(&Url::parse(url).unwrap())
+        };
+        let mirror = "http://mirror.example/base";
+        assert!(allows(mirror, "http://mirror.example/movies"));
+        let mirror_https = "https://mirror.example/movies";
+        assert!(allows(mirror, mirror_https));
+        assert!(!allows(mirror, "https://www.mirror.example/"));
+        assert!(!allows(mirror, "https://other.example/"));
+        assert!(!allows(mirror, "https://mirror.example:8443/"));
+
+        let with_port = "http://mirror.example:8080";
+        assert!(allows(with_port, "http://mirror.example:8080/movies"));
+        assert!(!allows(with_port, mirror_https));
+        assert!(!allows("https://mirror.example:80", mirror_https));
     }
 
     #[test]
