@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use axum::extract::{Path, State};
 use mt_store::pyjson::Value;
-use sdk::web::{self, path_int, to_json, Failure, JsonObject};
+use sdk::web::{self, is_truthy, path_int, to_json, Failure, JsonObject};
 use sdk::{CommandName, ErrorCode, EventType, Scope, StorageError};
 use serde_json::{json, Map, Value as Json};
 
@@ -76,7 +76,7 @@ pub async fn setup_save(State(module): Module, body: JsonObject) -> Answer {
 fn tmdb_token(body: &JsonObject) -> Result<Option<String>, Failure> {
     let given = ["tmdb_access_token", "tmdb_token"]
         .into_iter()
-        .find_map(|key| truthy(body, key));
+        .find_map(|key| body.truthy(key));
     let Some(given) = given else {
         return Ok(None);
     };
@@ -114,7 +114,10 @@ pub async fn library_settings(State(module): Module, body: JsonObject) -> Answer
 
     let mut args = Map::from_iter([("media_root".to_owned(), json!(media_root))]);
     for key in ["scraper", "password_hash"] {
-        args.extend(truthy(&body, key).map(|value| (key.to_owned(), to_json(value))));
+        args.extend(
+            body.truthy(key)
+                .map(|value| (key.to_owned(), to_json(value))),
+        );
     }
     // 没有传和传了 null 在 Python 里含义不同，原样转交。
     for key in ["tmdb_key", "enabled"] {
@@ -201,7 +204,7 @@ pub async fn folder_specials(State(module): Module, body: JsonObject) -> Answer 
     let args = json!({
         "media_root": media_root,
         "folder_levels": folder,
-        "show_specials": truthy(&body, "show_specials").is_some(),
+        "show_specials": body.truthy("show_specials").is_some(),
     });
     module
         .run(CommandName::CatalogFolderSpecialsSet, args)
@@ -352,26 +355,9 @@ fn folder(body: &JsonObject) -> Result<String, Failure> {
 
 /// `data.get(key, "")`，假值都算空串。
 fn text(body: &JsonObject, key: &str) -> String {
-    match truthy(body, key) {
+    match body.truthy(key) {
         Some(_) => body.string(key).unwrap_or_default(),
         None => String::new(),
-    }
-}
-
-fn truthy<'a>(body: &'a JsonObject, key: &str) -> Option<&'a Value> {
-    body.get(key).filter(|value| is_truthy(value))
-}
-
-/// Python 的真值判断。
-fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(flag) => *flag,
-        Value::Int(number) => *number != 0,
-        Value::Float(number) => *number != 0.0,
-        Value::String(text) => !text.is_empty(),
-        Value::Array(items) => !items.is_empty(),
-        Value::Object(members) => !members.is_empty(),
     }
 }
 
