@@ -10,7 +10,7 @@ use contracts::events::EventType;
 use sdk::testkit::eventually;
 use sdk::TaskState;
 use serde_json::{json, Map, Value};
-use support::{fail, nothing, resolved, Movies, Rig, Seed};
+use support::{fail, found, nothing, resolved, Movies, Rig, Seed};
 
 const ROOT: &str = "/media/library";
 const OTHER: &str = "/media/other";
@@ -375,4 +375,60 @@ async fn a_new_source_drops_the_ids_of_the_old_one() {
     );
     assert!(movie["javdb_id"].is_null(), "{}", movie["javdb_id"]);
     assert!(movie["javdb_url"].is_null(), "{}", movie["javdb_url"]);
+}
+
+// DIFF-073：并季只数同一个字面父目录里的季。目录名里的 `_` 不是通配符。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_similar_directory_does_not_shift_the_episodes() {
+    const TITLES: [&str; 3] = ["第 1 集", "第 2 集", "第 3 集"];
+    let done = |episode: i64| {
+        json!({ "title": "剧", "cover_remote": "u", "tmdb_id": 7, "tmdb_type": "tv",
+            "tmdb_season": 1, "tmdb_episode": episode })
+    };
+    for (similar, real) in [(true, false), (false, true), (true, true)] {
+        let mut seed = Seed::default().library(ROOT, "tmdb_tv").movie(
+            ROOT,
+            "剧_/Season 2",
+            "S02E01.mkv",
+            &json!({}),
+        );
+        if similar {
+            seed = seed.movie(ROOT, "剧X/Season 1", "S01E01.mkv", &done(1));
+        }
+        if real {
+            seed = seed
+                .movie(ROOT, "剧_/Season 1", "S01E01.mkv", &done(1))
+                .movie(ROOT, "剧_/Season 1", "S01E02.mkv", &done(2));
+        }
+        let rig = Rig::new(seed).await;
+        rig.plugins.script(rig.world.host(), "tmdb", |call| {
+            let args = call["args_json"].as_str().unwrap_or("{}");
+            let args: Value = serde_json::from_str(args).unwrap();
+            let episodes: Vec<_> = (1..=3)
+                .map(|n| json!({ "episode_number": n, "name": TITLES[n - 1] }))
+                .collect();
+            Some(match call["kind"].as_str() {
+                None => resolved(
+                    json!({ "title": "剧", "tmdb-id": 7, "tmdb-type": "tv", "source-id": "7",
+                        "scraper-source": "tmdb" }),
+                    true,
+                    false,
+                ),
+                Some("season") if args["season_num"] == 1 => found(json!({ "episodes": episodes })),
+                Some(_) => nothing(),
+            })
+        });
+        let _app = rig.app().await;
+        rig.scanned(ROOT, "startup");
+        rig.finished(1).await;
+        let movies = rig.movies();
+        let target = &movies[&format!("{ROOT}/剧_/Season 2/S02E01.mkv")];
+        let expected = if real {
+            json!([1, 3, "第 3 集"])
+        } else {
+            json!([null, null, null])
+        };
+        let actual = ["tmdb_season", "tmdb_episode", "episode_title"].map(|column| &target[column]);
+        assert_eq!(json!(actual), expected, "similar: {similar}, real: {real}");
+    }
 }
