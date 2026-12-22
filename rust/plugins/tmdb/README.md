@@ -23,7 +23,7 @@ TMDB 刮削插件，`mediatree:scraper@1` Wasm 组件。规格见
   因此用 `../support` 的 `json`（保序，不改整数与浮点写法），不要换成 `serde_json`。
 - 缓存键沿用 Python。`lang` 不是默认值时键末尾加 `:{lang}`，否则会读到别的语言的缓存。
 - 有访问令牌时用 `Authorization` 头，没有才把 `api_key` 放进查询串；日志里两者都要打码。
-- 标题比较用的正则把 `\s` 扩成 Python 的范围（多 `\x1c`–`\x1f`）。
+- 标题清洗、搜索词、标题比较和 TMDB 编号识别都用 `mt-naming`，缺什么加到那里，不要在插件里另写。
 
 ## 构建与测试
 

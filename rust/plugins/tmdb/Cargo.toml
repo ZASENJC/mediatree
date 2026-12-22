@@ -15,8 +15,8 @@ description = "MediaTree TMDB scraper plugin (mediatree:scraper@1)"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+mt-naming = { path = "../../crates/mt-naming" }
 plugin-support = { path = "../support" }
-regex = "1"
 
 [dev-dependencies]
 plugin-runner = { path = "../../services/plugin-runner" }

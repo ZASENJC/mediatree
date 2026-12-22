@@ -3,8 +3,8 @@
 use crate::api::Api;
 use crate::detail::{self, Kind};
 use crate::fields::{apply_fields, candidate};
-use crate::naming::build_search_queries;
 use crate::{extras as payloads, resolve as chain, season};
+use mt_naming::build_search_queries;
 use plugin_support::types::{
     ApplyFields, Candidate, Episode, Host, InvalidInput, ResolveInput, Resolved, ScrapeContext,
     Scraper,
@@ -96,11 +96,13 @@ impl Scraper for Tmdb {
 
 /// 合集没有匹配校验：每个搜索词取第一条，由调用方按标题判断是否接受。
 fn resolve_collection<H: Host>(api: &mut Api<'_, H>, input: &ResolveInput) -> Option<Resolved> {
-    let mut names: Vec<&str> = input.candidate_names.iter().map(String::as_str).collect();
-    if names.is_empty() {
-        names = vec![&input.search_name, &input.code];
+    let mut names = vec![input.search_name.as_str()];
+    if input.candidate_names.is_empty() {
+        names.push(&input.code);
+    } else {
+        names.extend(input.candidate_names.iter().map(String::as_str));
     }
-    for query in build_search_queries(&input.search_name, &names, &[]) {
+    for query in build_search_queries(&names) {
         let rows = detail::search(api, Kind::Collection, &query);
         let id = rows.first().and_then(|row| row.non_empty_str("source_id"));
         let found = id.and_then(|id| detail::fetch(api, Kind::Collection, id));

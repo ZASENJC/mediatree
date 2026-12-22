@@ -96,9 +96,10 @@ flowchart TB
 | `modules/backup` | 3 | `routers/backup.py` | 未开始 | E15 |
 | `modules/updater` | 5 | `updater.py` | 未开始 | E16a–c |
 | `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 未开始 | E3 |
-| `plugins/bangumi` | — | `bangumi.py` | **已有**，7,235 行 | E8 |
-| `plugins/tmdb` | — | `tmdb.py` | 未开始 | E7a–c |
-| `plugins/javdatabase` | — | `javdb.py` | 未开始 | E9 |
+| `plugins/bangumi` | — | `bangumi.py` | **已有**，3,556 行 | E8 |
+| `plugins/tmdb` | — | `tmdb.py` | **已有**，1,582 行 | E7a–c |
+| `plugins/javdatabase` | — | `javdb.py` | **已有**，682 行 | E9 |
+| `plugins/support` | — | — | **已有**，3,577 行，其中 HTML 实体表 2,310 行由脚本生成；三个插件的共用代码 | E7a |
 
 按路由计：101 个处理函数里，`catalog` 29 个加网关 6 个、宿主 3 个，共 38 个已有 Rust 实现，其余 63 个未开始。
 

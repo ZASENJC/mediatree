@@ -2,9 +2,11 @@
 
 use crate::api::Api;
 use crate::detail::{fetch, fetch_by_imdb, search, Kind};
-use crate::ids::{extract_imdb_id, extract_tmdb_token, media_type_scores, TmdbToken};
-use crate::naming::{
-    build_search_queries, clean_search_title, is_specific_search_query, title_matches, trim,
+use crate::media_type;
+use mt_naming::py::strip;
+use mt_naming::{
+    build_search_queries, candidate_title_matches, clean_search_title, extract_imdb_id,
+    first_tmdb_token, is_specific_search_query, TmdbIdToken,
 };
 use plugin_support::json::{parse, Json};
 use plugin_support::types::{Host, Level, ResolveInput, ResolveMode};
@@ -50,7 +52,11 @@ pub fn resolve<H: Host>(
     } else {
         clean_title = input.clean_title.clone();
     }
-    let clean_title = clean_title.unwrap_or_else(|| clean_search_title(&input.search_name, &names));
+    let clean_title = clean_title.unwrap_or_else(|| {
+        let mut titles = vec![input.search_name.as_str()];
+        titles.extend(&names);
+        clean_search_title(&titles)
+    });
     if clean_title.is_empty() && input.mode == ResolveMode::Full {
         return None;
     }
@@ -89,7 +95,7 @@ fn by_id<H: Host>(
             return detail;
         }
     }
-    let token = names.iter().find_map(|name| extract_tmdb_token(name));
+    let token = first_tmdb_token(names);
     let Some(kind) = kind else {
         return auto_by_id(api, token?, names, movie);
     };
@@ -105,26 +111,30 @@ fn by_id<H: Host>(
 }
 
 /// 影片行里已有的 TMDB ID；类型不同的不能用。
-fn stored_id(movie: &Json, kind: Kind) -> Option<u64> {
+fn stored_id(movie: &Json, kind: Kind) -> Option<i64> {
     let id = movie.truthy("tmdb_id")?.py_str();
     let stored = movie.truthy("tmdb_type").map(Json::py_str);
     let stored = stored.unwrap_or_default();
-    if !matches!(trim(&stored), "" | "None") && trim(&stored) != kind.as_str() {
+    if !matches!(strip(&stored), "" | "None") && strip(&stored) != kind.as_str() {
         return None;
     }
-    trim(&id).parse().ok()
+    strip(&id).parse().ok()
 }
 
 /// 没有写明类型的 ID：本地线索差 4 分以上只查一种，否则两种都查，都存在时要求差 2 分。
 fn auto_by_id<H: Host>(
     api: &mut Api<'_, H>,
-    token: TmdbToken,
+    token: TmdbIdToken,
     names: &[&str],
     movie: &Json,
 ) -> Option<Json> {
     let id = token.id.to_string();
-    let scores = media_type_scores(movie, names);
-    if let Some(kind) = token.kind.or_else(|| scores.leader(4)) {
+    let scores = media_type::scores(movie, names);
+    if let Some(kind) = token
+        .media_type
+        .map(Kind::from)
+        .or_else(|| scores.leader(4))
+    {
         return titled(api, kind, &id);
     }
     let movie_detail = titled(api, Kind::Movie, &id);
@@ -147,11 +157,13 @@ struct TitleQuery<'a> {
 
 impl TitleQuery<'_> {
     fn accepts(&self, row: &Json, query: &str) -> bool {
-        ["title", "original_title"].iter().any(|key| {
-            let title = row.non_empty_str(key).unwrap_or("");
-            title_matches(title, self.clean_title, self.code)
-                || title_matches(title, query, self.code)
-        })
+        candidate_title_matches(
+            row.non_empty_str("title").unwrap_or(""),
+            row.non_empty_str("original_title"),
+            self.clean_title,
+            query,
+            Some(self.code),
+        )
     }
 
     /// 首个匹配的候选。结果很少且搜索词足够具体时放宽：`anchor` 那次搜索直接取第一条。
@@ -168,8 +180,8 @@ fn title_search<H: Host>(
     title: &TitleQuery<'_>,
     kinds: &[Kind],
 ) -> Option<Json> {
-    let fallbacks = [title.folder_name, title.code];
-    let queries = build_search_queries(title.clean_title, &fallbacks, &[]);
+    let mut names = vec![title.clean_title, title.folder_name, title.code];
+    let queries = build_search_queries(&names);
     let anchor = queries.first().map(String::as_str);
     let mut original_titles: Vec<String> = Vec::new();
     for query in &queries {
@@ -193,14 +205,15 @@ fn title_search<H: Host>(
     }
     let known: Vec<String> = queries.iter().map(|query| query.to_lowercase()).collect();
     original_titles.retain(|name| {
-        let name = trim(name).to_lowercase();
+        let name = strip(name).to_lowercase();
         !name.is_empty() && !known.contains(&name)
     });
     original_titles.truncate(MAX_ALIASES);
     if original_titles.is_empty() {
         return None;
     }
-    let queries = build_search_queries(title.clean_title, &fallbacks, &original_titles);
+    names.extend(original_titles.iter().map(String::as_str));
+    let queries = build_search_queries(&names);
     let anchor = queries.first().map(String::as_str);
     let fresh = queries
         .iter()

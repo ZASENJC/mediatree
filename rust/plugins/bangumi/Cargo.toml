@@ -32,8 +32,8 @@ crate-type = ["cdylib", "rlib"]
 # Nothing here touches the filesystem, the network, SQLite or process state: the
 # plugin's only I/O is the `host` interface it imports (ADR-008, red line 3/5).
 [dependencies]
+mt-naming = { path = "../../crates/mt-naming" }
 plugin-support = { path = "../support" }
-regex = "1"
 
 # The component bindings in `src/bindings.rs` only exist for this target.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

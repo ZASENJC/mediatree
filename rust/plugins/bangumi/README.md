@@ -11,7 +11,7 @@ metadata 编排（B3a / E10）；本插件只做 Bangumi 内部的**三段同源
 | 文件 | Python 来源 | 作用 |
 |---|---|---|
 | `src/api.rs` | `backend/app/bangumi.py` | URL 构造、`search`/`detail` 投影、`infobox` → cast/crew、缓存键 |
-| `src/naming.rs` | `backend/app/title_match.py`（子集） | `clean_search_title` / `build_search_queries` / `candidate_title_matches` |
+| `mt-naming` | `backend/app/title_match.py` | `clean_search_title` / `build_search_queries` / `candidate_title_matches` |
 | `src/pyjson.rs` | `json.dumps(..., ensure_ascii=False)` | `scraper-raw` 的字节格式（含 `repr(float)` 阈值） |
 | `src/json.rs` | `json.loads` | 保序、保数字形态的读取器 |
 | `src/convert.rs` | `scrapers/utils.py` | 31 个 `apply-fields` 字段的投影 |

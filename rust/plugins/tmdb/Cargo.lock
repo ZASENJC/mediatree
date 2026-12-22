@@ -1291,6 +1291,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mt-naming"
+version = "0.0.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1384,9 +1393,9 @@ dependencies = [
 name = "plugin-tmdb"
 version = "0.0.0"
 dependencies = [
+ "mt-naming",
  "plugin-runner",
  "plugin-support",
- "regex",
  "serde_json",
  "sha2",
  "tokio",

@@ -226,7 +226,6 @@ impl Guest for Component {
                 &context,
                 &resolve_input.search_name,
                 &resolve_input.code,
-                &resolve_input.candidate_names,
             )
             .map(|resolved| {
                 resolved.map(|resolved| wit::Resolved {

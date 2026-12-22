@@ -13,14 +13,14 @@
 //! | module | Python source | role |
 //! |---|---|---|
 //! | [`api`] | `bangumi.py` | URL building, projections, `infobox` → cast/crew |
-//! | [`naming`] | `title_match.py` (subset) | `clean_search_title`, `build_search_queries`, `candidate_title_matches` |
 //! | [`pyjson`] | `json.dumps(..., ensure_ascii=False)` | the byte format of `scraper-raw` |
 //! | [`json`] | `json.loads` | order- and shape-preserving reader |
 //! | [`convert`] | `scrapers/utils.py` | the 31-field `apply-fields` projection |
 //! | [`plugin`] | `scrapers/bangumi_scraper.py` | `search` / `detail` / `resolve` / `episodes` / `extras` |
 //! | `bindings` + `component` | — | the `mediatree:scraper@1` component export (wasm32 only) |
 //!
-//! `html.unescape` comes from `plugin-support`. [`pyjson`] stays local: `mt-store`'s version links SQLite and cannot
+//! Title cleaning and matching come from `mt-naming`, `html.unescape` from
+//! `plugin-support`. [`pyjson`] stays local: `mt-store`'s version links SQLite and cannot
 //! compile for Wasm.
 
 // `deny` rather than `forbid`, for the reason E6's reference component records: the
@@ -41,7 +41,6 @@ mod component;
 pub mod api;
 pub mod convert;
 pub mod json;
-pub mod naming;
 pub mod plugin;
 pub mod pyjson;
 
