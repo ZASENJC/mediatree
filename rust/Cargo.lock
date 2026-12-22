@@ -3292,6 +3292,17 @@ dependencies = [
 [[package]]
 name = "watcher"
 version = "0.0.0"
+dependencies = [
+ "contracts",
+ "mt-localmeta",
+ "mt-store",
+ "rustix",
+ "sdk",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "web-sys"

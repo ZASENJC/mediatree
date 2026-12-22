@@ -1,9 +1,32 @@
 # watcher
 
-由任务卡 **E5** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
-`Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
+监视媒体库的文件变化，发布 `fs.changed`，由 scan 接手扫描。没有路由，不写数据库。
+行为以 `watcher.py` 和 `auto_scrape.py` 为准。停用这个模块只影响自动扫描。
 
-filesystem watcher and auto-scrape scheduling (events only).
+## 怎样发现变化
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
+每个库保存一份目录快照，隔一段时间重新列一遍目录并比较。增加、删除、改名都算变化；字幕、NFO 和图片还比较大小和修改时间，视频只看有没有。
+隐藏目录、`__MACOSX` 等扫描不进去的目录也不看，不跟随指向目录的链接。
+
+- **轮询**：间隔取 `FILE_WATCHER_POLL_DELAY_MS`（默认 1000），并且不少于上次耗时的 20 倍，最长 60 秒，大库在网络盘上也不会一直占着磁盘。
+- **系统通知**（inotify）：只用来决定何时去看，看到什么仍以快照为准，漏掉或溢出的通知最迟 60 秒后补上。监视数量用完时改为轮询。
+- `FILE_WATCHER_FORCE_POLLING`：`1/true/yes/on` 用轮询，`0/false/no/off/auto` 用通知；没有设置时，容器里轮询，其他环境用通知。
+- `FILE_WATCHER_ENABLED`：`0/false/no` 关闭监视。
+
+目录的修改时间不可靠（mergerfs、unRAID、部分网络盘），所以每次都完整列目录，不用它来跳过。
+
+## 何时发布
+
+- 连续两次看之间没有新变化就发布，最长攒 15 秒。`paths` 最多 100 条，更多时 `coalesced` 为真；scan 总是扫整个库，路径只供人看。
+- 发布失败时保留变化，下次再发。扫描进行中的排队由 scan 负责（DIFF-005）。
+- 收到停止信号时先把已发现的变化发出去。热更新或崩溃后的新代次（代次号大于 1）为每个库补发一次，中间的变化不会漏；容器重启由启动扫描覆盖。
+
+## 掉盘
+
+根目录不存在、读不到，或者突然变空，都当作挂载点掉线：保留快照，不发事件，记一条警告。恢复后发布一次 `fs.changed`。
+子目录读不到时沿用它上次的内容。这样掉线永远不会触发一次“文件都没了”的扫描；scan 自己还有另一层保护。
+
+## 看哪些库
+
+媒体根目录下的可见目录，去掉已停用的。每 10 秒重新列一次，收到 `library.settings_changed`、`setup.completed`、`database.restored` 时立即重列。
+数据库里一个库也没有时（安装向导之前）什么都不看。没有登记过的新目录发布一次 `library.registered`，由 scan 登记并扫描。
