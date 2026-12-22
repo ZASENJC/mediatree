@@ -226,6 +226,7 @@ mod tests {
 
     const OK: &[u8] = b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nx-a: b\r\n\r\nhi";
 
+    // DIFF-091
     #[tokio::test]
     async fn a_builtin_source_may_resolve_to_this_machine() {
         let (port, mut heads) = serve(OK).await;
@@ -242,6 +243,7 @@ mod tests {
         );
     }
 
+    // DIFF-091
     #[tokio::test]
     async fn a_third_party_source_never_reaches_a_local_address() {
         let (port, mut heads) = serve(OK).await;
@@ -263,6 +265,7 @@ mod tests {
         assert!(heads.try_recv().is_err());
     }
 
+    // DIFF-091
     #[tokio::test]
     async fn every_lookup_is_checked_and_only_checked_addresses_are_returned() {
         let names = Names {

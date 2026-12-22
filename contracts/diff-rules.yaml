@@ -1484,13 +1484,13 @@ diff_rules:
     registry_status: approved
     harness: not_applicable
     enforcement: waive
-    scope: {kind: pure-function, crate: gateway, function: method_dispatch}
+    scope: {kind: pure-function, crate: sdk, function: "RouteTable::get"}
     compare:
       mode: conditional
       when: {method: HEAD, get_route_exists: true}
       then: {mode: right-authoritative, require: {result: "与同路径 GET 的状态和响应头一致，正文为空"}}
       else: {mode: identical}
-    verify: "网关测试比较 HEAD 与 GET 的状态和响应头。"
+    verify: "sdk 测试覆盖声明了 GET 的路由，网关测试比较 HEAD 与 GET 的状态和响应头。"
     reason: "FastAPI 对 GET 路由的 HEAD 返回 405，播放器常用 HEAD 查询大小。"
 
   - id: R-098
@@ -1562,6 +1562,48 @@ diff_rules:
       else: {mode: identical}
     verify: "storaged 测试覆盖第二项无效时第一项也不落库。"
     reason: "逐库提交会在出错时留下只存了一半的设置。"
+
+  - id: R-103
+    diff: DIFF-103
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-net, plugin-runner], surface: outbound-proxy}
+    compare:
+      mode: conditional
+      when: {plugin_origin: third-party-upload, proxy_configured: true}
+      then: {mode: right-authoritative, require: {result: "不经代理直接连接；失败时提示说明原因"}}
+      else: {mode: identical}
+    verify: "mt-net 与 plugin-runner 测试：本地代理只收到内置插件的请求。"
+    reason: "经过代理时本机无法检查最终地址，会绕开 ADR-018 的局域网限制。"
+
+  - id: R-104
+    diff: DIFF-104
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: sdk, function: "ByteRange::parse"}
+    compare:
+      mode: conditional
+      when: {range_header: multi-part-or-malformed}
+      then: {mode: right-authoritative, require: {result: "200 完整内容"}}
+      else: {mode: identical}
+    verify: "sdk 与 playback 测试对照 Range 矩阵。"
+    reason: "Python 有两套实现，同一请求头在不同路由上结果不同。"
+
+  - id: R-095
+    diff: DIFF-095
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: catalog, function: search}
+    compare:
+      mode: conditional
+      when: {extra_movies_after_like_matches: true}
+      then: {mode: right-authoritative, require: {result: "多出的影片都由拼音命中，且排在原有命中之后"}}
+      else: {mode: identical}
+    verify: "catalog 搜索测试覆盖全拼、首字母、多音字、不命中的反例，以及原有命中的顺序。"
+    reason: "Python 没有拼音搜索。"
 
   - id: R-072
     diff: DIFF-072

@@ -35,15 +35,9 @@
       }
     ],
     "net": [
-      {
-        "host": "api.themoviedb.org"
-      },
-      {
-        "host": "api.bgm.tv"
-      },
-      {
-        "host": "www.javdatabase.com"
-      }
+      "api.themoviedb.org",
+      "api.bgm.tv",
+      "www.javdatabase.com"
     ],
     "exec": []
   },
@@ -66,5 +60,5 @@
   "files": [],
   "id": "plugin-runner",
   "kind": "core-service",
-  "entry": "bin/plugin-runner"
+  "entry": "bin/mt-plugin-runner"
 }

@@ -21,8 +21,8 @@ pub use envelope::{BatchEntry, BatchRequest, CmdRequest, CmdResponse, RowEffect}
 pub use error::{ErrorCode, StoragedError};
 pub use lease::{Fence, LeaseAcquire, LeaseGrant, LeaseRelease, LeaseRenew, Scope, SCOPE_MAX_LEN};
 pub use restore::{
-    ArchiveMember, CountSummary, RestorePolicy, RestoreReport, RestoreRequest, SnapshotReport,
-    SnapshotRequest, UnpackLimits, VerifyReport,
+    ArchiveMember, CountSummary, RestoreReport, RestoreRequest, SnapshotReport, SnapshotRequest,
+    UnpackLimits, VerifyReport,
 };
 
 /// The HTTP path prefix for single commands (`POST /cmd/<name>`).
