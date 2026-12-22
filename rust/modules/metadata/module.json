@@ -60,6 +60,7 @@
     "exec": []
   },
   "config_keys": [
+    "media_root",
     "scrape_concurrency_per_library",
     "scrape_global_concurrency",
     "scraper_api_concurrency",

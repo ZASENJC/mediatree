@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::future::Future;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -17,7 +16,6 @@ use storage_api::CommandName;
 use tokio::sync::watch;
 
 use crate::gate::Gate;
-use crate::libraries::canonical_library;
 use crate::library::{Request, KIND};
 use crate::plugin::Plugins;
 use crate::scrapers::{Library, Scrapers, NONE};
@@ -34,7 +32,6 @@ pub struct Metadata {
     /// 所有媒体库合计同时刮削的目录数。
     pub(crate) global: Gate,
     manifest: ModuleManifest,
-    media_dir: PathBuf,
     /// 等当前任务结束后再刮削的媒体库。
     queued: Mutex<BTreeMap<String, Request>>,
     /// 数据库从备份恢复过几次。
@@ -50,13 +47,11 @@ impl Metadata {
             .map_err(|error| error.to_string())?;
         let context = platform.context();
         let database = Database::open(context, &manifest).map_err(|error| error.to_string())?;
-        let media_dir = context.media_root.clone();
         Ok(Self {
             database,
             plugins: Plugins::new(&platform),
             global: Gate::default(),
             manifest,
-            media_dir: media_dir.unwrap_or_else(|| PathBuf::from("/media")),
             queued: Mutex::default(),
             restores: watch::Sender::new(0),
             platform,
@@ -103,20 +98,8 @@ impl Metadata {
         &self,
         requested: &str,
     ) -> Result<(String, Scrapers, Library), Failure> {
-        if requested.is_empty() {
-            return Err(Failure::text(400, "media_root required"));
-        }
-        let (media_dir, name) = (self.media_dir.clone(), requested.to_owned());
-        let found = web::blocking(move || canonical_library(&media_dir, &name)).await;
-        let Some(media_root) = found else {
-            tracing::warn!("media_root validation failed: unknown media_root='{requested}'");
-            return Err(Failure::text(404, "media_root not found"));
-        };
+        let media_root = sdk::enabled_library(&self.platform, &self.database, requested).await?;
         let (scrapers, library) = self.library(&media_root).await?;
-        if !library.enabled {
-            tracing::warn!("media_root validation failed: disabled media_root='{media_root}'");
-            return Err(Failure::text(400, "media_root disabled"));
-        }
         Ok((media_root, scrapers, library))
     }
 

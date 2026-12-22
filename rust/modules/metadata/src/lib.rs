@@ -6,7 +6,6 @@ mod artwork;
 mod episodes;
 mod fields;
 mod gate;
-mod libraries;
 mod library;
 mod module;
 mod plugin;
