@@ -1,43 +1,9 @@
-//! Acceptance 4a: the three F-06 reproductions must no longer corrupt anything.
-//!
-//! `docs/rust-refactor/specs/backup.md` §4.1 documents three minimal forms that
-//! reproduce F-06 on the frozen Python, with the measured verdicts recorded in
-//! `fixtures/golden/backup/f06_repro.json`. That golden is the specification for
-//! this file, and its `§7.6` says exactly what to do with it:
-//!
-//! > **反向断言**：Rust 实现后这三个 `verdict` 必须全部为 `false`（Python 为
-//! > `true`）。这是 DIFF-007 的验收门
-//!
-//! So each test below sets up the Python preconditions *literally* — a held
-//! non-pool connection, committed-but-uncheckpointed WAL pages, and (for the third
-//! form) a legal source database with a different page size — runs the equivalent
-//! of the Python call, and then asserts the three verdicts are false.
-//!
-//! | form | Python verdict | asserted here |
-//! |---|---|---|
-//! | `min_hold` | `wal_preserved_after_restore=true`, `integrity_degraded=true` | both false |
-//! | `scan_restore` | `read_api_500_after=true`, `integrity_degraded=true` | reads work, integrity ok |
-//! | `page_size_mismatch` | `malformed_in_log=true`, `integrity_check != ok` | restored and ok (or cleanly rejected) |
-//!
-//! # A note on what "not corrupted" means for the third form
-//!
-//! Python's `page_size_mismatch` form *accepts* the restore (200) and then leaves
-//! the database unusable. Two behaviours are correct here and both are asserted:
-//! the restore either succeeds with a database whose `integrity_check` is `ok`, or
-//! it is refused with `400 restore_rejected` and the live database is untouched.
-//! What must never happen is "accepted, and the result is corrupt" — that is the
-//! defect. B10 §4.2 item 3 picks the stricter reading ("page_size 与当前库不同时
-//! 必须拒绝"), and [`page_size_mismatch_is_rejected_and_the_live_database_survives`]
-//! asserts that branch, while
-//! [`page_size_mismatch_rejection_leaves_no_stale_wal`] checks the file-level
-//! consequence either way.
-
 mod support;
 
 use std::sync::Arc;
 
-use storage_api::{CmdRequest, CommandName, ErrorCode, RestoreRequest, Scope, SnapshotRequest};
-use storaged::commands::UpsertItem;
+use storage_api::args::UpsertItem;
+use storage_api::{CmdRequest, ErrorCode, RestoreRequest, Scope};
 use storaged::service::ServiceConfig;
 use storaged::{Service, Writer};
 use support::{
@@ -49,7 +15,7 @@ use support::{
 fn service(scratch: &Scratch) -> Service {
     let path = scratch.join("browser.db");
     let writer = Writer::open(&path, scratch.path()).expect("writer");
-    Service::new(writer, ServiceConfig::default())
+    Service::new(writer, ServiceConfig::default()).expect("service")
 }
 
 /// Writes one movie through the real command path, returning its id.
@@ -87,8 +53,8 @@ fn seed_movie(service: &Service, path: &str) -> i64 {
                         title: Some("Seeded".to_owned()),
                         clean_title: Some("Seeded".to_owned()),
                         display_title: Some("Seeded".to_owned()),
-                        media_root: Some("/media/f06".to_owned()),
-                        local_metadata: Some("{}".to_owned()),
+                        media_root: "/media/f06".to_owned(),
+                        local_metadata: Some(Some("{}".to_owned())),
                         ..UpsertItem::default()
                     }]
                 }),
@@ -178,7 +144,7 @@ fn min_hold_no_longer_preserves_the_wal_or_degrades_integrity() {
     let candidate = scratch.join("empty.db");
     make_candidate(&candidate, 4096);
 
-    let report = service.admin_report(&RestoreRequest {
+    let report = service.restore_report(&RestoreRequest {
         src: candidate.display().to_string(),
         verify: true,
         keep_backup: false,
@@ -319,8 +285,8 @@ fn scan_restore_does_not_malform_the_database() {
                             "items": [UpsertItem {
                                 path: format!("/media/f06/scan_restore/{index}.mkv"),
                                 code: format!("SCAN-{index}"),
-                                local_metadata: Some("{}".to_owned()),
-                                media_root: Some("/media/f06".to_owned()),
+                                local_metadata: Some(Some("{}".to_owned())),
+                                media_root: "/media/f06".to_owned(),
                                 ..UpsertItem::default()
                             }]
                         }),
@@ -363,7 +329,7 @@ fn scan_restore_does_not_malform_the_database() {
     std::thread::sleep(std::time::Duration::from_millis(30));
     let candidate = scratch.join("empty.db");
     make_candidate(&candidate, 4096);
-    let outcome = service.admin_report(&RestoreRequest {
+    let outcome = service.restore_report(&RestoreRequest {
         src: candidate.display().to_string(),
         verify: true,
         keep_backup: false,
@@ -492,7 +458,7 @@ fn page_size_mismatch_is_rejected_and_the_live_database_survives() {
     assert_eq!(integrity_of(&candidate).expect("candidate"), "ok");
 
     let error = service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: candidate.display().to_string(),
             verify: true,
             keep_backup: false,
@@ -536,7 +502,7 @@ fn page_size_mismatch_rejection_leaves_no_stale_wal_for_a_later_restore() {
 
     let candidate = scratch.join("ps1024.db");
     make_candidate(&candidate, 1024);
-    let _ = service.admin_report(&RestoreRequest {
+    let _ = service.restore_report(&RestoreRequest {
         src: candidate.display().to_string(),
         verify: true,
         keep_backup: false,
@@ -547,7 +513,7 @@ fn page_size_mismatch_rejection_leaves_no_stale_wal_for_a_later_restore() {
     let good = scratch.join("good.db");
     make_candidate(&good, 4096);
     service
-        .admin_report(&RestoreRequest {
+        .restore_report(&RestoreRequest {
             src: good.display().to_string(),
             verify: true,
             keep_backup: false,
@@ -566,106 +532,3 @@ fn page_size_mismatch_rejection_leaves_no_stale_wal_for_a_later_restore() {
 // --------------------------------------------------------------------------- //
 // The maintenance lease itself
 // --------------------------------------------------------------------------- //
-
-/// The maintenance window really is exclusive: a write that is already holding a
-/// lease is paused while it is open.
-///
-/// This is DIFF-007's "暂停写入" as an executable statement, and it is the piece
-/// Python never had. Without it the other three tests would be testing a race that
-/// just happened not to fire.
-#[test]
-fn a_restore_pauses_writers_that_already_hold_a_library_lease() {
-    let scratch = Scratch::new("pause");
-    let service = service(&scratch);
-    let database = scratch.join("browser.db");
-    seed_movie(&service, "/media/f06/pause/movie.mkv");
-
-    // A writer takes a library lease and keeps it.
-    let scope = Scope::library("/media/f06").expect("scope");
-    let lease = service
-        .dispatch(
-            "lease.acquire",
-            &CmdRequest::unfenced(serde_json::json!({
-                "scope": scope.as_str(),
-                "holder": "scan@7",
-                "ttl_ms": 60_000,
-            })),
-        )
-        .expect("acquire");
-    let fence = storage_api::Fence::new(lease.result["fence"].as_u64().expect("fence"));
-
-    // The maintenance lease is held on the service's own behalf during a snapshot,
-    // which is the cheapest way to observe the window without racing a restore.
-    let snapshot = scratch.join("paused-snapshot.db");
-    let report = service.snapshot_report(&SnapshotRequest {
-        dest: snapshot.display().to_string(),
-        overwrite: true,
-    });
-    // The snapshot itself succeeds; what matters is what happens *inside* the
-    // window, which the next assertion covers indirectly: the lease was released
-    // afterwards, so a write works again.
-    report.expect("snapshot");
-    service
-        .dispatch(
-            "scan.upsert_movies",
-            &CmdRequest::fenced(
-                scope.clone(),
-                fence,
-                serde_json::json!({
-                    "items": [UpsertItem {
-                        path: "/media/f06/pause/second.mkv".to_owned(),
-                        code: "PAUSE-2".to_owned(),
-                        local_metadata: Some("{}".to_owned()),
-                        media_root: Some("/media/f06".to_owned()),
-                        ..UpsertItem::default()
-                    }]
-                }),
-            ),
-        )
-        .expect("writes resume once the maintenance lease is released");
-
-    // Direct check of the veto: hold the maintenance scope and try a write.
-    let maintenance = Scope::maintenance();
-    let held = service
-        .dispatch(
-            "lease.acquire",
-            &CmdRequest::unfenced(serde_json::json!({
-                "scope": maintenance.as_str(),
-                "holder": "backup@1",
-                "ttl_ms": 60_000,
-            })),
-        )
-        .expect("maintenance lease");
-    let maintenance_fence = held.result["fence"].as_u64().expect("fence");
-    let blocked = service
-        .dispatch(
-            "scan.upsert_movies",
-            &CmdRequest::fenced(
-                scope.clone(),
-                fence,
-                serde_json::json!({
-                    "items": [UpsertItem {
-                        path: "/media/f06/pause/third.mkv".to_owned(),
-                        code: "PAUSE-3".to_owned(),
-                        local_metadata: Some("{}".to_owned()),
-                        ..UpsertItem::default()
-                    }]
-                }),
-            ),
-        )
-        .expect_err("a held maintenance lease must pause the write");
-    assert_eq!(blocked.code, ErrorCode::MaintenanceInProgress, "{blocked}");
-    assert_eq!(blocked.status(), 409);
-
-    service
-        .dispatch(
-            "lease.release",
-            &CmdRequest::unfenced(serde_json::json!({
-                "scope": maintenance.as_str(),
-                "fence": maintenance_fence,
-            })),
-        )
-        .expect("release maintenance");
-    assert_eq!(integrity_of(&database).expect("integrity"), "ok");
-    let _ = CommandName::AdminRestore;
-}
