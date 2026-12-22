@@ -155,6 +155,22 @@ async fn cast_is_text_in_lists_and_an_array_in_details() {
     assert_eq!(specials["movies"][0]["cast"], json!([]));
 }
 
+/// DIFF-025：分类不存在时列表为空，而不是返回全部影片。
+/// DIFF-024：负的 `limit` 不限量，负的 `offset` 当作 0。
+#[tokio::test]
+async fn listing_handles_unknown_categories_and_negative_paging() {
+    let (_world, app) = golden().await;
+    let empty = app.get("/api/movies?category_id=999999").await;
+    assert_answer(&empty, 200, r#"{"movies":[],"total":0}"#);
+
+    let all = app.get("/api/favorites").await;
+    assert!(all.json()["total"].as_i64() > Some(0));
+    let unbounded = app.get("/api/favorites?limit=-1&offset=-3").await;
+    assert_answer(&unbounded, 200, all.text());
+    let none = app.get("/api/favorites?limit=0").await.json();
+    assert_eq!(none, json!({ "movies": [], "total": all.json()["total"] }));
+}
+
 /// DIFF-064：刮削器停用后，列表给出实际使用的，并注明原来保存的。
 #[tokio::test]
 async fn a_disabled_scraper_is_shown_as_a_fallback() {

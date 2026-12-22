@@ -22,12 +22,16 @@ fn route_of(kind: &str) -> Option<&'static str> {
     })
 }
 
-/// 路由在查询之前就回答的数据集，金标录的是查询函数的返回值。
+/// 路由的回答与金标不同的数据集：金标录的是 Python 查询函数的返回值。
 fn answered_by_the_route(name: &str) -> Option<(u16, Value)> {
     Some(match name {
         "detail_missing" => (404, json!({ "detail": "Movie not found" })),
         "specials_other_root" => (400, json!({ "detail": "media_root disabled" })),
         "search_empty_q" => (200, json!({ "movies": [], "total": 0 })),
+        // DIFF-025：没有成员的分类是空列表。
+        "movies_category_empty_ids" | "movies_category_missing" => {
+            (200, json!({ "movies": [], "total": 0 }))
+        }
         _ => return None,
     })
 }
