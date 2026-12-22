@@ -197,7 +197,48 @@ async fn a_disabled_scraper_is_shown_as_a_fallback() {
     panic!("the configuration change never arrived");
 }
 
+/// DIFF-027：刮削缓存里有、影片自己没有的字段才补进详情；没有缓存时连键都不出现。
+#[tokio::test]
+async fn details_gain_fields_only_from_a_cached_scrape() {
+    let (_world, app) = golden().await;
+    let cached = app.get("/api/detail/1").await.json();
+    assert_eq!(cached["director"], "Cached Director");
+    assert_eq!(cached["javdb_comments"], json!(["cached comment"]));
+    assert_eq!(cached["overview"], "alpha overview");
+    let plain = app.get("/api/detail/12").await.json();
+    let plain = plain.as_object().unwrap();
+    for field in ["director", "studio", "javdb_comments"] {
+        assert!(!plain.contains_key(field), "{field}");
+    }
+    assert_eq!(plain["genre"], Value::Null);
+}
+
+/// DIFF-029：库设置按存入顺序返回，标签按索引顺序返回，都不另外排序。
+#[tokio::test]
+async fn settings_and_tags_keep_the_database_order() {
+    let (world, app) = golden().await;
+    let (conn, _) = mt_store::open_and_migrate(&world.dir().join("browser.db")).unwrap();
+    conn.execute_batch(
+        "INSERT INTO library_settings (media_root) VALUES ('/z'), ('/a');
+         INSERT INTO tags (movie_id, tag) VALUES (3, 'zeta'), (3, 'alpha');",
+    )
+    .unwrap();
+    let settings = app.get("/api/library-settings").await.json();
+    let rows = settings.as_array().unwrap().iter();
+    let roots: Vec<_> = rows
+        .map(|row| row["media_root"].as_str().unwrap())
+        .collect();
+    assert_eq!(roots, ["/media/library", "/media/library2", "/z", "/a"]);
+    let tags = json!(["alpha", "zeta"]);
+    assert_eq!(app.get("/api/detail/3").await.json()["tags"], tags);
+    let page = app.get("/api/movies").await.json();
+    let mut movies = page["movies"].as_array().unwrap().iter();
+    assert_eq!(movies.find(|movie| movie["id"] == 3).unwrap()["tags"], tags);
+}
+
 /// 金标数据库给 `/media/library` 存的是占位哈希，`/media/library2` 没有密码。
+///
+/// DIFF-011：验证结果只供界面提示，密码不对也照样能读这个库。
 #[tokio::test]
 async fn library_passwords_are_checked_against_the_stored_hash() {
     let (world, app) = golden().await;
@@ -209,6 +250,8 @@ async fn library_passwords_are_checked_against_the_stored_hash() {
     };
     let wrong = verify("/media/library", json!("anything")).await;
     assert_answer(&wrong, 200, r#"{"ok":false}"#);
+    let movies = app.get("/api/movies?media_root=/media/library").await;
+    assert!(movies.json()["total"].as_i64() > Some(0));
     let open = verify("/media/library2", json!("anything")).await;
     assert_answer(&open, 200, r#"{"ok":true}"#);
     let number = verify("/media/library", json!(1234)).await;
