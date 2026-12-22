@@ -222,7 +222,7 @@ async fn a_new_generation_scans_again_after_the_old_one() {
 async fn a_restored_database_is_scanned_from_the_beginning() {
     let rig = Rig::new().await;
     let root = rig.library("anime").await;
-    let backup = rig.world.dir().join("data/before.db");
+    let backup = rig.world.dir().join("data/backups/before.db");
     rig.command("backup", "admin.snapshot", json!({ "dest": backup }))
         .await;
     for index in 0..1200 {

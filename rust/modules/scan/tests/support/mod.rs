@@ -42,8 +42,17 @@ impl Rig {
     /// Both programs are up; the media directory is empty and no library is registered.
     pub async fn new() -> Self {
         let world = TestWorld::new("scan").await;
-        let (media, data) = (world.dir().join("media"), world.dir().join("data"));
+        let media = world.dir().join("media");
         fs::create_dir(&media).unwrap();
+        Self::start(world, media)
+    }
+
+    pub async fn with_media(media: PathBuf) -> Self {
+        Self::start(TestWorld::new("scan").await, media)
+    }
+
+    fn start(world: TestWorld, media: PathBuf) -> Self {
+        let data = world.dir().join("data");
         fs::create_dir(&data).unwrap();
         let world = world.with_paths(ModulePaths {
             data_dir: Some(data.clone()),
@@ -51,6 +60,8 @@ impl Rig {
             db_path: Some(data.join("browser.db")),
             ..ModulePaths::default()
         });
+        // Folder times are stored as local time.
+        let world = world.with_env("TZ", "UTC");
         let rig = Self {
             world,
             media,
@@ -164,6 +175,21 @@ impl Rig {
             assert!(Instant::now() < deadline, "still running: {tasks:#?}");
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
+    }
+
+    /// CPU seconds and peak memory of the module and of storaged so far.
+    pub fn usage(&self, module: u32) -> String {
+        let storaged = self.storaged.lock().unwrap().as_ref().unwrap().id();
+        let usage = |name: &str, pid: u32| {
+            let stat = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+            let fields: Vec<_> = stat.rsplit_once(')').unwrap().1.split(' ').collect();
+            let ticks = |index: usize| fields[index].parse::<f64>().unwrap();
+            let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap();
+            let peak = status.lines().find(|line| line.starts_with("VmHWM"));
+            let cpu = (ticks(12) + ticks(13)) / 100.0;
+            format!("{name}: {cpu:.1} s CPU, {}", peak.unwrap_or_default())
+        };
+        format!("{}; {}", usage("scan", module), usage("storaged", storaged))
     }
 
     pub fn start_storaged(&self) {

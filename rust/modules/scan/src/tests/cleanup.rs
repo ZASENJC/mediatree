@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use super::{golden_file, text, touch};
 use mt_store::queries::scan::KnownFile;
 
-use crate::cleanup::{plan_cleanup, CleanupPlan};
+use crate::cleanup::{plan_cleanup, CleanupPlan, MAX_REMOVAL_PERCENT, RATIO_GUARD_MIN_ROWS};
 
 fn rows(paths: impl IntoIterator<Item = String>) -> Vec<KnownFile> {
     (1..)
@@ -62,6 +62,38 @@ fn the_guard_matrix() {
         checked += 1;
     }
     assert_eq!(checked, file["count"]);
+}
+
+#[test]
+fn a_library_that_loses_more_than_half_of_its_files_keeps_all_rows() {
+    let constants = golden_file("cleanup_constants.json");
+    assert_eq!(
+        constants["CLEANUP_RATIO_GUARD_MIN_ROWS"],
+        RATIO_GUARD_MIN_ROWS
+    );
+    let ratio = MAX_REMOVAL_PERCENT as f64 / 100.0;
+    assert_eq!(constants["CLEANUP_MAX_REMOVAL_RATIO"], ratio);
+
+    let temp = tempfile::tempdir().unwrap();
+    let min = RATIO_GUARD_MIN_ROWS;
+    // Too few rows to judge, exactly half, one more than half; the last with an odd number.
+    for (count, missing, is_removed) in [
+        (min - 1, min - 2, true),
+        (min, min / 2, true),
+        (min, min / 2 + 1, false),
+        (min + 1, min / 2, true),
+        (min + 1, min / 2 + 1, false),
+    ] {
+        let root = temp.path().join(format!("{count}-{missing}"));
+        for index in missing..count {
+            touch(&root, &format!("{index}.mkv"));
+        }
+        let rows = rows((0..count).map(|index| format!("{}/{index}.mkv", text(&root))));
+        let plan = plan_cleanup(&DiskFs, text(&root), &rows, count - missing);
+        let is_planned = matches!(&plan, CleanupPlan::Remove { ids, .. } if ids.len() == missing);
+        assert_eq!(is_planned, is_removed, "{missing} of {count}: {plan:?}");
+        assert_eq!(matches!(plan, CleanupPlan::Skip { .. }), !is_removed);
+    }
 }
 
 /// Fails every `stat` below `/m/locked`, and of `/locked` itself.

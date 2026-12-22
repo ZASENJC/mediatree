@@ -141,6 +141,51 @@ fn the_fixture_library() {
 }
 
 #[test]
+fn specials_belong_to_the_folder_above() {
+    let recorded = golden_file("special_roles.json");
+    let temp = tempfile::tempdir().unwrap();
+    copy_library(&repo().join("fixtures/media"), temp.path());
+    let root = text(temp.path());
+    let items = scan(root, false);
+    // Folders called `sp` right below the library are not scanned at all.
+    let is_in_root_sp = |item: &UpsertItem| item.path.starts_with(&format!("{root}/sp/"));
+    assert!(temp.path().join("sp").is_dir() && !items.iter().any(is_in_root_sp));
+
+    let (specials, main): (Vec<_>, Vec<_>) = items
+        .into_iter()
+        .partition(|item| item.content_role.as_deref() == Some("special"));
+    // DIFF-047 leaves out videos in skipped folders, which were all main content.
+    let skipped = golden_file("scan_items.json")["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| is_in_skipped_folder(item["path"].as_str().unwrap()))
+        .count();
+    assert_eq!(json!(main.len() + skipped), recorded["count_main"]);
+    assert!(main.iter().all(|item| item.special_parent_levels.is_none()));
+
+    let mut expected = recorded["specials"].as_array().unwrap().clone();
+    assert_eq!(json!(specials.len()), recorded["count_special"]);
+    for item in specials {
+        let item = serde_json::to_value(item).unwrap();
+        let path = item["path"]
+            .as_str()
+            .unwrap()
+            .replace(root, "fixtures/media");
+        let index = expected.iter().position(|row| row["path"] == path);
+        let mut row = expected.remove(index.unwrap());
+        row["path"] = item["path"].clone();
+        for (key, value) in row.as_object().unwrap() {
+            assert_eq!(
+                item.get(key).unwrap_or(&Value::Null),
+                value,
+                "{path}: {key}"
+            );
+        }
+    }
+}
+
+#[test]
 fn awkward_layouts() {
     for case in golden_file("scan_edge_cases.json")["results"]
         .as_array()
