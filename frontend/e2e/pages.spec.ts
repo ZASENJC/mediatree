@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { callApi, findMovie, openSettings, PASSWORD, supports, USER } from './helpers'
 
 test.describe('登录', () => {
@@ -86,6 +86,52 @@ test('播放器菜单里选转码，改用转码流继续播放', async ({ page 
   await page.locator('.art-settings').getByText('完整转码').click()
   await expect(video).toHaveAttribute('src', /transcode/)
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+})
+
+/** 测试视频只有 2 秒：时长说成 20 分钟，转码流一律从头给。 */
+async function pretendLong(page: Page) {
+  await page.route('**/api/media-info/*', async route => {
+    const response = await route.fetch()
+    // 直连读到的真实时长会盖掉它，所以等视频先读完。
+    await page.waitForFunction(() => (document.querySelector<HTMLVideoElement>('video.art-video')?.readyState ?? 0) > 0)
+    await route.fulfill({ response, json: { ...await response.json(), duration: 1200 } })
+  })
+  await page.route(/\/api\/stream\/.*transcode/, route => route.continue({ url: route.request().url().replace(/start=[\d.]+/, 'start=0') }))
+}
+
+test('要转码的影片也从上次的位置继续，在别的设备上看过也算', async ({ page }) => {
+  await pretendLong(page)
+  await page.route('**/api/progress/*', route => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { position: 700, played: false, progress_percent: 58 } })
+    : route.fulfill({ json: { ok: true, played: false, progress_percent: 58 } })))
+  await page.goto('/')
+  await page.goto(`/detail/${(await findMovie(page, 'S01E01.mkv')).id}`)
+  await expect(page.locator('video.art-video')).toHaveAttribute('src', /transcode=1&start=700\.000/, { timeout: 20_000 })
+  await expect(page.locator('.art-control-time')).toHaveText(/^\s*11:4\d \/ 20:00/)
+})
+
+test('转码播放时按整部影片显示时间和跳转', async ({ page }) => {
+  await pretendLong(page)
+  await page.goto('/')
+  const movie = await findMovie(page, 'ABP123.mp4')
+  await page.goto(`/detail/${movie.id}`)
+  const video = page.locator('video.art-video')
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  const chooseTranscode = async (mode: string) => {
+    await page.locator('.art-video-player').hover()
+    const entry = page.locator('[data-name=setting_transcode]:visible')
+    if (!(await entry.count())) await page.locator('.art-control-setting').click()
+    await entry.click()
+    await page.locator('.art-setting-item:visible').getByText(mode, { exact: true }).click()
+  }
+  await chooseTranscode('完整转码')
+  await expect(video).toHaveAttribute('src', /transcode/)
+  await expect(page.locator('.art-control-time')).toHaveText(/\/ 20:00/)
+
+  const bar = (await page.locator('.art-control-progress').boundingBox())!
+  await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2)
+  await expect(video).toHaveAttribute('src', /start=(59\d|60\d)\./)
+  await expect(page.locator('.art-control-time')).toHaveText(/^\s*(09:5\d|10:0\d) \/ 20:00/)
 })
 
 test('收藏后出现在收藏页，取消后消失', async ({ page }) => {

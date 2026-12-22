@@ -11,9 +11,10 @@ import VRVideoLayer, { VRMode } from '../../extensions/vr/VRVideoLayer'
 import { useTheater } from '../../shell/theater'
 import { EpisodeMenu, episodeLabel } from './EpisodeMenu'
 import { bindGestureLayer, type GestureCleanup, type SeekPreviewPayload } from './gesture'
+import { mapTranscodeTimeline } from './transcodeTimeline'
 import { useAmbientColor, usePlayerRect, useTheaterPlayerSize } from './useAmbientColor'
 import { usePlaybackTitle } from './usePlaybackTitle'
-import { copyText, playbackFailure, rememberPageLock, trackFullscreenListeners, updateSetting } from './playerPage'
+import { copyText, playbackFailure, rememberPageLock, switchSource, trackFullscreenListeners, updateSetting } from './playerPage'
 import {
   buildAssFontConfig,
   getAssPlugin,
@@ -151,14 +152,13 @@ export default function VideoPlayer({
   const progressQueuedRef = useRef(false)
   const osdTimerRef = useRef(0)
   const copiedTimerRef = useRef(0)
-  const resumeTimerRef = useRef(0)
+  /** 上次看到的位置，跳过去之后清零。 */
+  const resumePosRef = useRef(0)
   const progressSaveTimerRef = useRef(0)
   const lastProgressSaveAtRef = useRef(0)
   const switchUrlSeqRef = useRef(0)
   const lastPosSaveAtRef = useRef(0)
   const autoTranscodedAudioRef = useRef('')
-  const [resumePos, setResumePos] = useState(() => getSavedPos(movieId))
-  const [showResume, setShowResume] = useState(() => false)
   const [seekOsd, setSeekOsd] = useState<{ target: number; delta: number; duration: number } | null>(null)
   const [tracks, setTracks] = useState<SubtitleTrack[]>([])
   const [activeTrack, setActiveTrack] = useState(-1)
@@ -331,7 +331,7 @@ export default function VideoPlayer({
     let cancelled = false
     const saved = getSavedPos(movieId)
     setEpisodeMenuOpen(false)
-    setResumePos(saved)
+    resumePosRef.current = saved
     watchedRef.current = false
     subtitleTrackRequestRef.current += 1
     subtitleSwitchRequestRef.current += 1
@@ -351,25 +351,13 @@ export default function VideoPlayer({
     setAutoTranscodeAudio('')
     setUnsupportedAudio('')
     setTranscodePromptDismissed(false)
-    setShowResume(false)
-    window.clearTimeout(resumeTimerRef.current)
     window.clearTimeout(progressSaveTimerRef.current)
     api.getProgress(movieId).then(progress => {
       if (cancelled) return
-      const pos = Math.max(progress.position || 0, saved || 0)
-      setResumePos(pos)
-      const total = displayDurationRef.current || mediaDuration || 0
-      const nearEnd = total > 0 && pos / total >= WATCHED_RATIO
-      if (pos > 30 && !nearEnd) {
-        setShowResume(true)
-        resumeTimerRef.current = window.setTimeout(() => setShowResume(false), 5000)
-      }
-    }).catch(() => {
-      if (!cancelled && saved > 30) {
-        setShowResume(true)
-        resumeTimerRef.current = window.setTimeout(() => setShowResume(false), 5000)
-      }
-    })
+      // 本机的位置可能已经用过了，服务器上的更靠后（在别的设备上看过）时再跳一次。
+      if (progress.position > saved) resumePosRef.current = progress.position
+      resumeLastPosition()
+    }).catch(() => {})
     try {
       const savedVr = localStorage.getItem(`mediatree_vr_${movieId}`) as VRMode | null
       setVrMode(savedVr && savedVr !== 'off' ? savedVr : 'off')
@@ -378,7 +366,6 @@ export default function VideoPlayer({
     }
     return () => {
       cancelled = true
-      window.clearTimeout(resumeTimerRef.current)
       window.clearTimeout(progressSaveTimerRef.current)
     }
   }, [movieId])
@@ -481,11 +468,6 @@ export default function VideoPlayer({
     if (art) art.notice.show = message
   }, [])
 
-  const hideResumePrompt = useCallback(() => {
-    window.clearTimeout(resumeTimerRef.current)
-    setShowResume(false)
-  }, [])
-
   const hideTranscodePrompt = useCallback(() => {
     setTranscodePromptDismissed(true)
   }, [])
@@ -494,28 +476,31 @@ export default function VideoPlayer({
     const art = artRef.current
     if (!art) return
     const total = displayDurationRef.current || art.duration || 0
-    const target = Math.max(0, total ? Math.min(total, time) : time)
-    if (useTranscodeRef.current) {
-      pendingAutoPlay.current = art.playing
-      loadSeekRef.current = target
-      currentTimeRef.current = target
-      setTranscodeStartState(target)
-    } else {
-      art.currentTime = target
-    }
-    hideResumePrompt()
-  }, [hideResumePrompt])
+    art.currentTime = Math.max(0, total ? Math.min(total, time) : time)
+  }, [])
+
+  const resumeLastPosition = useCallback(() => {
+    const art = artRef.current
+    const target = resumePosRef.current
+    // 视频还不能跳转时先留着，加载好后会再来一次。
+    if (!art || !art.video.readyState || target <= 5) return
+    resumePosRef.current = 0
+    const total = displayDurationRef.current || art.duration
+    if (target <= art.currentTime + 5 || (total && target / total >= WATCHED_RATIO)) return
+    seekToTime(target)
+    notice(`从 ${fmt(target)} 继续播放`)
+  }, [notice, seekToTime])
 
   const skipBack = useCallback((seconds: number) => {
     const art = artRef.current
-    const base = useTranscodeRef.current ? currentTimeRef.current : (art?.currentTime || 0)
+    const base = art?.currentTime || 0
     seekToTime(Math.max(0, base - seconds))
     notice(`快退 ${seconds}s`)
   }, [notice, seekToTime])
 
   const skipForward = useCallback((seconds: number) => {
     const art = artRef.current
-    const base = useTranscodeRef.current ? currentTimeRef.current : (art?.currentTime || 0)
+    const base = art?.currentTime || 0
     seekToTime(base + seconds)
     notice(`快进 ${seconds}s`)
   }, [notice, seekToTime])
@@ -574,7 +559,6 @@ export default function VideoPlayer({
       return
     }
     setSeekOsd(payload)
-    hideResumePrompt()
     if (commit) {
       const wasPlaying = artRef.current?.playing
       seekToTime(payload.target)
@@ -582,13 +566,13 @@ export default function VideoPlayer({
       window.clearTimeout(osdTimerRef.current)
       osdTimerRef.current = window.setTimeout(() => setSeekOsd(null), 450)
     }
-  }, [hideResumePrompt, seekToTime])
+  }, [seekToTime])
 
   const getSeekState = useCallback(() => {
     const art = artRef.current
     const duration = displayDurationRef.current || art?.duration || 0
     return {
-      current: useTranscodeRef.current ? currentTimeRef.current : (art?.currentTime || 0),
+      current: art?.currentTime || 0,
       duration,
       playing: !!art?.playing,
       disabled: useTranscodeRef.current || !duration || !isFinite(duration),
@@ -653,10 +637,15 @@ export default function VideoPlayer({
   const reloadSource = useCallback(() => {
     const art = artRef.current
     if (!art) return
+    if (useTranscodeRef.current && currentTimeRef.current > transcodeStartRef.current) {
+      pendingAutoPlay.current = true
+      setTranscodeStartState(currentTimeRef.current)
+      return
+    }
     setVideoError(false)
     setServerFailure('')
     loadSeekRef.current = currentTimeRef.current || null
-    art.switchUrl(streamSrcRef.current).then(() => art.play()).catch(() => setVideoError(true))
+    switchSource(art, streamSrcRef.current).then(() => art.play()).catch(() => setVideoError(true))
   }, [])
 
   const openMpv = useCallback(() => {
@@ -741,7 +730,6 @@ export default function VideoPlayer({
               fonts: fontUrls,
               availableFonts,
               fallbackFont: assFallbackFont,
-              timeOffset: useTranscodeRef.current ? transcodeStartRef.current : 0,
             })).finally(() => {
               assPluginAddPromiseRef.current = null
             })
@@ -754,7 +742,6 @@ export default function VideoPlayer({
           fonts: fontUrls,
           availableFonts,
           fallbackFont: assFallbackFont,
-          timeOffset: useTranscodeRef.current ? transcodeStartRef.current : 0,
         })
         if (!isCurrentRequest()) {
           if (!superseded()) plugin.clear()
@@ -764,7 +751,6 @@ export default function VideoPlayer({
         shownTrackRef.current = track.index
         setSubtitleFailure('')
         art.subtitle.show = false
-        art.emit('subtitleOffset', useTranscodeRef.current ? transcodeStartRef.current : 0)
         plugin.setVisible(subtitleVisibleRef.current)
         if (import.meta.env.DEV) console.info('VideoPlayer: ASS subtitle switch complete', { movieId, index: track.index })
         return label
@@ -1045,6 +1031,16 @@ export default function VideoPlayer({
     let failureProbe = new AbortController()
     const art = new Artplayer(option)
     const removeFullscreenListeners = trackFullscreenListeners(art)
+    const restoreTimeline = mapTranscodeTimeline(art.video, {
+      start: () => (useTranscodeRef.current ? transcodeStartRef.current : null),
+      duration: () => displayDurationRef.current,
+      restart: time => {
+        // 上一次还没加载完就又跳转时，播放器处于暂停，要沿用当时的状态。
+        pendingAutoPlay.current ||= !art.video.paused
+        // 正好从片尾开始转码没有任何画面。
+        setTranscodeStartState(Math.min(time, Math.max(0, displayDurationRef.current - 1) || time))
+      },
+    })
     restoringDocumentTitleRef.current = false
     artRef.current = art
     setArtInstance(art)
@@ -1063,9 +1059,6 @@ export default function VideoPlayer({
 
     art.on('ready', () => {
       artReadyRef.current = true
-      if (!useTranscodeRef.current && resumePos > 5) {
-        art.currentTime = resumePos
-      }
       applyActiveSubtitle(activeTrackRef.current)
     })
     art.on('video:loadedmetadata', () => {
@@ -1080,7 +1073,6 @@ export default function VideoPlayer({
       if (total) {
         displayDurationRef.current = total
         setMediaDuration(prev => prev || total)
-        if (resumePos > 0 && resumePos / total >= WATCHED_RATIO) hideResumePrompt()
       }
       if (useTranscodeRef.current) {
         currentTimeRef.current = transcodeStartRef.current
@@ -1089,30 +1081,29 @@ export default function VideoPlayer({
           art.play().catch(() => {})
         }
       } else {
-        const target = loadSeekRef.current ?? resumePos
-        if (target > 5) art.currentTime = target
+        if (loadSeekRef.current) art.currentTime = loadSeekRef.current
         loadSeekRef.current = null
       }
+      resumeLastPosition()
     })
     art.on('control', syncPlayerChrome)
     art.on('video:timeupdate', () => {
-      const virtualTime = useTranscodeRef.current ? transcodeStartRef.current + art.currentTime : art.currentTime
-      currentTimeRef.current = virtualTime
-      if (art.playing && virtualTime > 0) hideTranscodePrompt()
       const now = Date.now()
-      if (virtualTime > 3 && (!lastPosSaveAtRef.current || now - lastPosSaveAtRef.current >= POS_SAVE_INTERVAL)) {
+      const position = art.currentTime
+      currentTimeRef.current = position
+      if (art.playing && position > 0) hideTranscodePrompt()
+      if (position > 3 && (!lastPosSaveAtRef.current || now - lastPosSaveAtRef.current >= POS_SAVE_INTERVAL)) {
         lastPosSaveAtRef.current = now
-        savePos(movieId, virtualTime)
+        savePos(movieId, position)
       }
-      hideResumePrompt()
-      if (virtualTime > 0 && (!lastProgressSaveAtRef.current || now - lastProgressSaveAtRef.current >= 15000)) {
+      if (position > 0 && (!lastProgressSaveAtRef.current || now - lastProgressSaveAtRef.current >= 15000)) {
         lastProgressSaveAtRef.current = now
-        persistProgress(virtualTime, displayDurationRef.current || art.duration || undefined)
+        persistProgress(position, displayDurationRef.current || art.duration || undefined)
       }
       const total = displayDurationRef.current || art.duration || 0
-      if (!watchedRef.current && total > 0 && virtualTime / total >= WATCHED_RATIO) {
+      if (!watchedRef.current && total > 0 && position / total >= WATCHED_RATIO) {
         watchedRef.current = true
-        persistProgress(virtualTime, total, true)
+        persistProgress(position, total, true)
         onWatched?.()
       }
     })
@@ -1122,7 +1113,6 @@ export default function VideoPlayer({
     })
     art.on('video:play', () => {
       showPlayingDocumentTitle()
-      hideResumePrompt()
     })
     art.on('fullscreen', exitTheaterAfterFullscreen)
     art.on('fullscreenWeb', exitTheaterAfterFullscreen)
@@ -1147,16 +1137,6 @@ export default function VideoPlayer({
       failureProbe = new AbortController()
       void playbackFailure(src, failureProbe.signal).then(setServerFailure, () => {})
     })
-    art.on('seek', (_currentTime, requestedTime) => {
-      if (!useTranscodeRef.current) return
-      const virtualNow = currentTimeRef.current
-      if (Math.abs(requestedTime - virtualNow) > 2) {
-        pendingAutoPlay.current = art.playing
-        loadSeekRef.current = requestedTime
-        setTranscodeStartState(requestedTime)
-      }
-    })
-
     return () => {
       const pos = currentTimeRef.current || art.currentTime || 0
       const total = displayDurationRef.current || art.duration || undefined
@@ -1170,7 +1150,6 @@ export default function VideoPlayer({
       switchUrlSeqRef.current += 1
       failureProbe.abort()
       window.clearTimeout(progressSaveTimerRef.current)
-      window.clearTimeout(resumeTimerRef.current)
       window.clearTimeout(keyHoldTimer.current)
       gestureCleanupRef.current?.()
       gestureCleanupRef.current = null
@@ -1178,6 +1157,7 @@ export default function VideoPlayer({
       try { art.emit('artplayer-plugin-ass:destroy') } catch {}
       try { art.pause() } catch {}
       restoreDocumentTitle()
+      restoreTimeline()
       try { art.destroy() } catch (err) { console.warn('VideoPlayer: ArtPlayer destroy failed', err) }
       removeFullscreenListeners()
       try {
@@ -1199,11 +1179,9 @@ export default function VideoPlayer({
     setVideoError(false)
     setServerFailure('')
     clearRenderedSubtitles(art)
-    art.pause()
-    art.switchUrl(streamSrc).then(() => {
+    switchSource(art, streamSrc).then(() => {
       if (switchUrlSeqRef.current !== seq) return
       try {
-        art.emit('subtitleOffset', useTranscodeRef.current ? transcodeStartRef.current : 0)
         applyActiveSubtitle(activeTrackRef.current)
       } catch (err) {
         console.error('VideoPlayer: subtitle reload after source switch failed', err)
@@ -1211,7 +1189,7 @@ export default function VideoPlayer({
       if (wasPlaying) art.play().catch(() => {})
     }).catch(err => {
       if (switchUrlSeqRef.current !== seq) return
-      console.error('ArtPlayer switchUrl failed', err)
+      console.error('source switch failed', err)
       setVideoError(true)
     })
   }, [streamSrc])
@@ -1307,19 +1285,6 @@ export default function VideoPlayer({
     }
   }, [setTheaterMode, skipBack, skipForward, startSpeedHold, stopSpeedHold, togglePlay])
 
-  function handleResume() {
-    const art = artRef.current
-    if (!art) return
-    if (useTranscodeRef.current) {
-      pendingAutoPlay.current = true
-      setTranscodeStartState(resumePos)
-    } else {
-      art.currentTime = resumePos
-      art.play().catch(() => {})
-    }
-    hideResumePrompt()
-  }
-
   // ESC 键退出剧院模式（仅当不在浏览器原生全屏时）
   useEffect(() => {
     if (!theaterMode) return
@@ -1393,17 +1358,6 @@ export default function VideoPlayer({
         {seekOsd && (
           <div className="player-osd absolute left-1/2 top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 rounded-2xl px-4 py-2 text-sm font-semibold">
             {seekOsd.delta >= 0 ? '+' : '-'}{fmt(Math.abs(seekOsd.delta))} &nbsp; {fmt(seekOsd.target)} / {fmt(seekOsd.duration)}
-          </div>
-        )}
-
-        {showResume && (
-          <div className="player-resume-prompt absolute bottom-[20%] left-1/2 z-30 flex -translate-x-1/2 items-center overflow-hidden rounded-full text-sm font-semibold">
-            <button onClick={handleResume} className="player-resume-action border-0 px-5 py-3 transition-all">
-              从上次位置继续 ({fmt(resumePos)})
-            </button>
-            <button onClick={hideResumePrompt} className="player-resume-dismiss border-y-0 border-r-0 px-3 py-3" aria-label="关闭继续播放提示">
-              ×
-            </button>
           </div>
         )}
 

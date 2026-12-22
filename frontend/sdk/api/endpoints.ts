@@ -296,8 +296,6 @@ export const api = {
 
   fontUrl: (name: string) => `${getApiBase()}/subtitle-fonts/${name.split('/').map(encodeURIComponent).join('/')}`,
 
-  cachedCoverUrl: (cacheKey: string) => `${getApiBase()}/cached-cover/${cacheKey}`,
-
   episodeStillUrl: (movieId: number) => appendMediaToken(`${getApiBase()}/episode-still/${movieId}`),
 
   scanStatus: (mediaRoot: string) =>
