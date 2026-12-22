@@ -21,11 +21,11 @@
 | `scan.upsert_movies` | `items`（最多 1000 条） | `movie_ids, effects` | 是 |
 | `scan.cleanup_missing` | `media_root, ids, guard_report` | `removed` | 是 |
 | `scan.register_libraries` | `media_roots` | `registered` | 否 |
-| `metadata.apply_scraped` | `media_root, folder_levels, fields, replace, provided_only` | `updated, movie_ids` | 是 |
+| `metadata.apply_scraped` | `media_root, folder_levels, fields, replace, provided_only, javdb_cache?` | `updated, movie_ids` | 是 |
 | `metadata.match_episodes` | `media_root, folder_levels, episodes` | `updated` | 是 |
 | `metadata.mark_pending_review` | `media_root, folder_levels, review_json`（不含下级） | `updated` | 是 |
 | `metadata.clear_scraped` | `media_root, reason` | `updated` | 是 |
-| `metadata.apply_movie` | `movie_id, media_root, fields, replace, episode?, review?` | `updated, movie_ids` | 否 |
+| `metadata.apply_movie` | `movie_id, media_root, fields, replace, episode?, review?, javdb_cache?` | `updated, movie_ids` | 否 |
 | `metadata.plugins.upsert` | `manifest, installed_path, enabled, error` | `name` | 否 |
 | `metadata.plugins.sync_builtin` | `manifests` | `changed` | 否 |
 | `metadata.plugins.set_enabled` / `record_error` | `name, enabled` / `name, error` | `updated` | 否 |
