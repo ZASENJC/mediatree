@@ -47,7 +47,7 @@ fn the_envelope_key_order_is_the_contract() {
 
 #[test]
 fn all_registered_event_types_have_stable_wire_names() {
-    assert_eq!(EventType::ALL.len(), 11);
+    assert_eq!(EventType::ALL.len(), 12);
     for kind in EventType::ALL {
         let text = kind.as_str();
         assert_eq!(EventType::parse(text), Some(kind));
@@ -90,13 +90,14 @@ fn only_ui_facing_events_are_forwarded_to_the_frontend() {
         .filter(|kind| kind.is_ui_facing())
         .map(|kind| kind.as_str())
         .collect();
-    assert_eq!(ui, ["module.state_changed"]);
+    assert_eq!(ui, ["module.state_changed", "database.restored"]);
 }
 
 #[test]
 fn key_prefixes_partition_events_by_scope() {
     assert_eq!(EventType::SystemStarted.key_prefix(), None);
     assert_eq!(EventType::ConfigChanged.key_prefix(), None);
+    assert_eq!(EventType::DatabaseRestored.key_prefix(), None);
     assert_eq!(EventType::ScanCompleted.key_prefix(), Some("library:"));
     assert_eq!(EventType::ModuleStateChanged.key_prefix(), Some("module:"));
     assert_eq!(EventType::PluginsChanged.key_prefix(), Some("plugins:"));

@@ -80,9 +80,9 @@ if folder_mtime:
   - `os.getmtime` 抛 `OSError` 时字段整个缺失；
   - `upsert_movie` 只在 `data["created_at"]` 为真时补一条 `UPDATE ... SET created_at=?`（`database.py:246-248`），
     且**主内容与特殊集两个分支都会执行**。
-- **Rust 实现要求**：用 `chrono` 的 `Local` 时区（`chrono::Local.timestamp_opt(mtime, 0)`）格式化，
-  不要用 `Utc`。`Local` 在容器里解析为 UTC，在本机解析为宿主时区，与 Python 行为一致。
-  若用 `time` crate，等价物是 `time::OffsetDateTime::from_unix_timestamp(ts)?.to_offset(UtcOffset::current_local_offset()?)`。
+- **Rust 实现要求**：用 `jiff` 和系统的 zoneinfo 换算本地时间，不要用 UTC（`chrono` 已停止维护，不得引入）。
+  与 Python 一样先把修改时间转成浮点再取整到微秒。没有时区数据时退回 UTC 并记警告，运行镜像必须带 `tzdata`。
+  实现在 `rust/modules/scan`，与 Python 对照过的写法和 4 种不去模仿的例外见 `a0511a0`。
   **禁止**把 `created_at` 固化写成 `Utc`，否则非 UTC 部署下与 Python 分叉。
 
 ### Q3 · 清理保护五道关卡的精确条件

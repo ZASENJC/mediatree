@@ -129,7 +129,8 @@
               "playback.progress_saved",
               "config.changed",
               "plugins.changed",
-              "module.state_changed"
+              "module.state_changed",
+              "database.restored"
             ]
           }
         },
@@ -149,7 +150,8 @@
               "playback.progress_saved",
               "config.changed",
               "plugins.changed",
-              "module.state_changed"
+              "module.state_changed",
+              "database.restored"
             ]
           }
         }
