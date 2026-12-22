@@ -20,9 +20,7 @@ let response = client.fetch(Request::get(url), deadline).await?;
 let cover = fetch_image(transport.as_ref(), url, &headers, IMAGE_TIMEOUT).await?;
 ```
 
-- `Blocking::new(client, handle).fetch(request, deadline, &cancelled)` 给必须同步等待的代码用
-  （wasmtime 宿主函数），只能在阻塞线程里调用。
-- `Client::with_hosts` 换主机名单，请求间隔不重置。
+- `Client::with_hosts` 换主机名单，请求间隔不重置；`Hosts::with_host_of` 把用户配置的地址加进名单。
 - 丢弃 `fetch` 的 future 就会放弃请求。
 
 ## 规则
@@ -37,4 +35,7 @@ let cover = fetch_image(transport.as_ref(), url, &headers, IMAGE_TIMEOUT).await?
   局域网、链路本地或保留网段就拒绝，连接只用检查过的地址，并且不走系统代理。
   `198.18.0.0/15` 放行，因为透明代理会把所有域名解析到这个网段。
 - `Source::Builtin` 不检查地址，hosts 文件和局域网代理照常可用（ADR-018）。
-- 错误信息只写主机名，不写完整地址，避免带出密钥。
+- 设置了系统代理而上传的插件连接失败时，提示会说明它不使用代理（DIFF-103）。
+- 错误信息是可以直接给用户看的中文句子，只写主机名或来源（`https://主机:端口`），避免带出密钥；
+  系统的原始错误只进日志。提示和日志都不写代理地址。
+- `Request` 与 `Hop` 的 `Debug` 输出只含主机和路径，请求头除少数无害的以外一律遮盖。

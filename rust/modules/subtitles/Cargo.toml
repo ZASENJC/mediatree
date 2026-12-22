@@ -8,6 +8,33 @@ publish.workspace = true
 description = "Subtitle discovery, conversion and fonts"
 
 [dependencies]
+axum = { workspace = true, features = ["multipart"] }
+bytes.workspace = true
+chardetng.workspace = true
+encoding_rs.workspace = true
+flate2.workspace = true
+mt-fs.workspace = true
+mt-localmeta.workspace = true
+mt-naming.workspace = true
+mt-proc.workspace = true
+mt-store.workspace = true
+regex.workspace = true
+sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+sdk = { workspace = true, features = ["testkit"] }
+sha2.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[[bin]]
+name = "mod-subtitles"
+path = "src/main.rs"
 
 [lints]
 workspace = true

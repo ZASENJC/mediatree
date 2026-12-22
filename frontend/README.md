@@ -13,9 +13,9 @@ frontend/
   shell/                # @mediatree/shell —— 应用壳
   sdk/                  # @mediatree/sdk    —— 跨功能包共享层（类型定义归契约负责人）
   components/           # @mediatree/components —— 跨功能包共享 UI
-  features/*/           # @mediatree/feature-*  —— 8 个页面 + 播放器
+  features/*/           # @mediatree/feature-*  —— 9 个页面 + 播放器
   extensions/*/         # @mediatree/extension-* —— ass / vr
-  legacy/               # @mediatree/legacy —— 10 个已确认无引用的死文件（待独立清理）
+  e2e/                  # Playwright 端到端测试，见下
   test/                 # theme:test 的入口与源文件路径常量表
   types/                # libass-wasm 环境声明
   public/               # 原样保留：fonts/、login-logo.png、site-logo.png
@@ -35,8 +35,13 @@ dist/site-logo.png
 dist/modules/*        # 计划由 F8 输出，当前内置功能随 Vite 构建打包
 ```
 
-F1 的实测结果是**11 个产物文件的 sha256 与重组前完全相同**（连内容哈希文件名都一致），
-见 `docs/rust-refactor/lanes/F/F1.md`。
+页面按需加载：入口只含应用壳，每个页面、`marked`、字幕（libass）和 VR（three）各自分包。
+
+## 错误提示
+
+`sdk/api/errors.ts` 是唯一的一处。捕获到的错误一律用 `errorText(error, '页面自己的说法')` 显示：
+服务端给了 `detail` / `error` 就用它，断网、429、502–504 有统一说法，都没有时才用第二个参数。
+不要在页面里读 `error.message`，也不要写死“失败”。新接口在旧后端上返回 404 / 401 / 405，用 `isUnsupported()` 判断并隐藏入口。
 
 ## 为什么依赖全部留在根 `package.json`
 
@@ -70,7 +75,9 @@ npm run dev          # Vite dev server :5173，/api 代理到 localhost:80
 npm run build        # tsc -b && vite build → dist/
 npm run typecheck    # tsc --noEmit -p tsconfig.json
 npm run theme:test   # 源码文本断言测试（当前 50/50）
+npm test             # Vitest 单元测试
 npm run test:scrapers
+npm run e2e          # Playwright 端到端测试
 npm run android:sync # build + cap sync android（需要 frontend/android 平台目录，见下）
 npm run android:build
 ```
@@ -83,6 +90,19 @@ npm run android:build
 
 路径以 `frontend/` 为基准，`scripts/run-theme-tests.mjs` 会 `chdir` 到包根，
 所以从仓库根或 `frontend/` 里运行 `npm run theme:test` 结果一致。
+
+## 端到端测试
+
+`e2e/` 用系统的 Chromium 跑，不下载浏览器。后端要是**全新的数据目录**（第一条用例会创建管理员），
+媒体用 `fixtures/media` 的副本。
+
+```bash
+npm run build                                   # 后端启动时读取 dist/index.html，先构建
+E2E_PYTHON=/path/to/venv/bin/python sh e2e/serve-python.sh &   # 冻结的 Python 后端，127.0.0.1:39100
+E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e
+```
+
+换成 Rust 后端时只改 `E2E_BASE_URL`。`E2E_CHROMIUM` 可指定浏览器路径，默认 `/usr/bin/chromium`。
 
 ## 关于 `frontend/android/`
 

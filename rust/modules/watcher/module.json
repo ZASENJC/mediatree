@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "watcher",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-watcher",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": [],
+  "requires": [{ "cap": "events@1" }],
+  "routes": [],
+  "events": {
+    "publish": ["library.registered", "fs.changed"],
+    "subscribe": ["library.settings_changed", "setup.completed", "database.restored"]
+  },
+  "storage": { "read": { "library_settings": ["media_root", "enabled"] }, "commands": [] },
+  "permissions": {
+    "fs": [{ "path": "$MEDIA_ROOT", "mode": "ro" }],
+    "net": [],
+    "exec": []
+  },
+  "config_keys": ["media_root"],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "requests", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

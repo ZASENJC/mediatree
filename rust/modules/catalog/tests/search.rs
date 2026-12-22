@@ -47,7 +47,7 @@ async fn chinese_titles_are_found_by_full_spelling_and_by_initials() {
     assert_eq!(search("zangsong", &here).await["total"], by_title["total"]);
 }
 
-/// 原有命中在前，拼音命中接在后面，两段合起来翻页。
+/// DIFF-095：原有命中在前，拼音命中接在后面，两段合起来翻页。
 #[tokio::test]
 async fn pinyin_matches_follow_the_original_ones_across_pages() {
     let (_world, app) = corpus().await;

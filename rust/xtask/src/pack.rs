@@ -12,6 +12,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 const CORE_BINARIES: [&str; 4] = ["mt-host", "mt-gateway", "mt-storaged", "mt-plugin-runner"];
+/// The project license and the notices that dependencies ask for.
+const LEGAL_FILES: [&str; 2] = ["LICENSE", "THIRD_PARTY_NOTICES.md"];
 const BASE_API: u32 = 2;
 const PLATFORMS: [&str; 2] = ["linux-amd64", "linux-arm64"];
 
@@ -45,6 +47,9 @@ pub fn bundle(root: &Path, input: &BundleInput) -> Result<String> {
 
     let out = &input.out;
     write(&out.join("VERSION"), format!("{version}\n").as_bytes())?;
+    for name in LEGAL_FILES {
+        copy(&root.join(name), &out.join(name))?;
+    }
     for name in CORE_BINARIES {
         copy_program(&input.bin_dir.join(name), &out.join("bin").join(name))?;
     }
@@ -359,6 +364,9 @@ mod tests {
     fn fixture(dir: &Path) -> BundleInput {
         let put = |name: &str, data: &str| write(&dir.join(name), data.as_bytes()).unwrap();
         put("VERSION", "1.2.03\n");
+        for name in LEGAL_FILES {
+            put(name, name);
+        }
         for name in CORE_BINARIES.iter().chain(&["mod-scan"]) {
             put(&format!("target/{name}"), name);
         }
@@ -396,6 +404,8 @@ mod tests {
         assert_eq!(
             files,
             [
+                "LICENSE",
+                "THIRD_PARTY_NOTICES.md",
                 "VERSION",
                 "bin/mt-gateway",
                 "bin/mt-host",

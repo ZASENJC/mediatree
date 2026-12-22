@@ -119,6 +119,8 @@ GitHub Release 附带的文件：
 
 构建入口：`Dockerfile.rust`（镜像）、`scripts/build-rust-package.sh`（应用包、清单、签名），两者都用 `cargo xtask bundle` 组装目录。
 
+切换前的测试镜像用 `CHANNEL=rust-beta scripts/push-docker-release.sh` 发布，只打 `rust-beta` 标签，不动 `latest` 和版本号标签，旧版用户不会自动升级到它。把 `latest` 换成 Rust 镜像属于正式切换，须由用户另行确认。
+
 - 应用包中**没有** `app/main.py`。旧 Python entrypoint 的 `valid_app_dir()` 会因此判定它无效（`docker/entrypoint.sh:19-22`），不会去启动它。
 - 新 entrypoint（由 `mt-host` 承担）的判定规则：目录中有 `bin/mt-host` 和 `VERSION`，且 `manifest.base_api` ≤ 镜像的 `BASE_API_VERSION`。遇到旧 Python 应用包（含 `app/main.py`）时视为无效，回退到镜像内置版本。版本比较沿用“镜像内置版本更高时优先使用镜像”的规则。
 - 镜像必须保持不变的约定：`/app/data` 数据卷、`PORT` 环境变量、uid/gid 1000、`HEALTHCHECK curl /api/health`、`MEDIA_ROOT` / `DATA_DIR` 环境变量、`INCLUDE_FULL_CJK_FONTS` / `INCLUDE_EMOJI_FONT` / `INCLUDE_DOCKER_CLI` 构建参数、`fonts-wqy-microhei`、`ffmpeg`。这样旧 Python 更新器回放容器配置时，能正确拉起 Rust 镜像。

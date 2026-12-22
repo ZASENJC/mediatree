@@ -213,7 +213,7 @@
 
 **四个能力对 `media_type` 做白名单校验**，非 movie/tv 直接返回 `None`（`images:820`、`videos:862`、`reviews:1003`、`keywords:1044`）；`person*`、`release_dates`、`season_images`、`episode_images` **不校验**（它们不带 media_type）。金标 `tmdb.extras.json.invalid_media_type_guards` 覆盖这四条。
 
-**透传没有"search-backdrops"能力**：`03-contracts.md §8` 的注释里列了 `search-backdrops`，但 Python 侧它不在 `tmdb.py`，而是 `scanner.fetch_search_backdrops:1500-1524`（对搜索结果逐条 `_fetch_detail_legacy` 取 `backdrop_url`）。归属 E10d，不归 plugin-tmdb。
+**`search-backdrops` 由插件提供**（`03-contracts.md §8`）：Python 侧它不在 `tmdb.py`，而是 `scanner.fetch_search_backdrops:1500-1524`，对搜索结果逐条 `_fetch_detail_legacy` 取 `backdrop_url`。插件只处理来源为 TMDB 的条目，其他来源返回 `backdrop_url: null`；跨来源的汇总归 E10d。
 
 ### 3.6 ⭐ Logo 优先级
 
@@ -311,9 +311,9 @@ findAvailableFolderLogo(queue, failedUrls) = queue.find(l => !failedUrls.has(l.u
 
 | 调用 | 结果 |
 |---|---|
-| `match_episodes_in_folder(1399, 1, "Show/Season 1", …)` | `updated=3`；三行拿到 `episode_title` 凛冬将至/国王大道/雪诺大人、`episode_still` w300 URL、`tmdb_season=1`；**只有第 1 集**有 cast(40)/crew(5)（因为 `/season/1/episode/2`、`/episode/3` 没录制） |
-| `match_episodes_in_folder(1399, 2, "Show/Season 2", …)` | `/season/2` 未录制 → 落进自动合并；`offset=3`、`target_season=1` → `updated=3`；三行 `tmdb_episode` 分别为 **4/5/6**，`tmdb_season=1`，`cast_count=0`（合并路径不取 credits） |
-| `match_episodes_in_folder(1399, 0, "Show/sp", …)` | `updated=0`（`season_number > 0` 不成立，不合并；`/season/0` 也未录制） |
+| `match_episodes_in_folder(1399, 1, "Show/Season 1", …)` | `updated=3`；三行拿到 `episode_title` 凛冬将至/国王大道/雪诺大人、`episode_still` w300 URL、`tmdb_season=1`；三集的 cast 分别为 40/34/43 |
+| `match_episodes_in_folder(1399, 2, "Show/Season 2", …)` | `/season/2` 已录制，走直接匹配：`updated=3`，三行为 `tmdb_season=2`、`tmdb_episode` **1/2/3**，cast 64/53/51。补录之后金标**不再覆盖自动合并**，文件里的 `expected_log` 与 `offset_proof` 是生成脚本写死的旧说明，不要当作期望值；合并路径按上面的步骤另写测试 |
+| `match_episodes_in_folder(1399, 0, "Show/sp", …)` | `updated=0`（`season_number > 0` 不成立，不合并） |
 
 **两个必须逐字复现的怪癖**：
 
@@ -656,7 +656,7 @@ record apply-fields {
 | 3 | `overview` | `overview` | `tmdb.py:289` → `utils.py:74` | `NULLIF(?, '')` | ✅ |
 | 4 | `actress` | — | `utils.py:64-66` 只对 `javdatabase` 填 | `NULLIF(?, '')` | ❌ 恒 `""` |
 | 5 | `release-date` | `release_date` / `first_air_date` | `tmdb.py:292` → `utils.py:60` | `NULLIF(?, '')` | ✅ |
-| 6 | `duration` | `runtime`，否则 `episode_run_time[0]`，否则 **`0`** | `tmdb.py:259-263` → `utils.py:61` | `COALESCE(?, duration)`（0 存 0，不转 NULL） | ✅，但有坑：movie 136 / **tv `None`**（见 D-B4-15） |
+| 6 | `duration` | `runtime`，否则 `episode_run_time[0]`，否则 **`0`** | `tmdb.py:259-263` → `utils.py:61` | `COALESCE(?, duration)`（`0` 在 `utils.py:61` 已变成 `None`，保留旧值） | ✅，但有坑：movie 136 / **tv `None`**（见 D-B4-15） |
 | 7 | `javdb-url` | — | `utils.py:80` 兜底 `raw.bgm_url` | `NULLIF(?, '')` | ❌ 恒 `""` |
 | 8 | `javdb-score` | `vote_average` | `tmdb.py:293` → `utils.py:81` | `COALESCE(?, javdb_score)` | ✅ |
 | 9 | `javdb-likes` | `vote_count` | `tmdb.py:294` → `utils.py:82` | `COALESCE(?, javdb_likes)` | ✅ |
@@ -754,7 +754,7 @@ WHERE 同上
 
 | 输入 | 来源 | 选取理由 |
 |---|---|---|
-| `fixtures/upstream/tape.jsonl` | A7（48 条，其中 TMDB 30 条 + `tmdb_unauthorized` 2 条） | 唯一允许的上游数据源（红线 13） |
+| `fixtures/upstream/tape.jsonl` | A7（生成金标时 173 条，其中 TMDB 131 条；之后又有补录） | 唯一允许的上游数据源（红线 13） |
 | 合成媒体树 `/media/golden/...` | 本脚本构造（3 + 3 + 1 行） | 覆盖 `match_episodes_in_folder` 主路径 + 自动合并 + 特殊集 |
 | `fixtures/media/MANIFEST.json` | A4 | 用于**测命中率**（`tmdb.a4_query_hitrate.json`），不参与断言 |
 | 24 条文件名 | 本脚本列举 | 固定两处内联 `ep_pattern` 与 `extract_episode_number` 的优先级 |
@@ -770,7 +770,7 @@ WHERE 同上
 | `tmdb.search.json` | 4 组真实搜索（movie/tv/cjk/collection）+ 4 个不联网的守卫 |
 | `tmdb.detail.json` | movie/603 与 tv/1399 的 raw 摘要 + `apply-fields`；404；无凭据守卫 |
 | `tmdb.collection.json` | 合集 detail、parts、搜索候选、`apply-fields`（含 5 条"为什么是空"的说明） |
-| `tmdb.season.json` | S1 十集、E1 credits、S2 未录制、`infer_season_number` 13 条矩阵 |
+| `tmdb.season.json` | S1 十集、E1 credits、S2 十集（键名仍叫 `season_2_missing`）、`infer_season_number` 13 条矩阵 |
 | `tmdb.season_merge.json` | 主路径 3 行、自动合并 offset=3 的 3 行、特殊集 0 行、算法 9 步、23 条集号正则矩阵 |
 | `tmdb.extras.json` | 10 个能力的 14 个用例 + 4 个非法 media_type 守卫 |
 | `tmdb.logo.json` | 前端选择算法 + 两部录制的真实 logo 分布与排序后的队列 |
@@ -779,7 +779,7 @@ WHERE 同上
 | `tmdb.auto_path.json` | `scrape_result_to_legacy` vs `_tmdb_scrape_data` 的键集差异（13 个键 / 6 个会被清空） |
 | `tmdb.apply_write.json` | `_apply_scraped_data` 的真实落库结果（movie/tv/replace/merge 四个快照） |
 | `tmdb.replay.json` | 命中/未命中清单 + 分类 + `api_hit_rate` |
-| `tmdb.a4_query_hitrate.json` | A4 夹具派生查询的命中率（**0%**，见 §9.4） |
+| `tmdb.a4_query_hitrate.json` | A4 夹具派生查询的命中率（100%，见 §9.4） |
 | `MANIFEST.json` | schema、基线 commit、12 个源文件 sha256、15 个输出 sha256、聚合 sha256、回放统计 |
 
 ### 9.3 生成命令
@@ -793,28 +793,17 @@ MT_NET_OFFLINE=1 PYTHONPATH=backend TZ=UTC python3.11 -I tools/golden/tmdb.py \
 
 ### 9.4 回放命中率（如实报告）
 
-**A4 夹具派生的标题搜索：0 / 36 命中（0%）**。
+A7 补录后，金标用到的请求全部命中：
 
-`fixtures/media/MANIFEST.json` 的 22 个 `encode:h264+aac` 文件归纳出 18 个可搜索目录；按 `clean_search_title` + `build_search_queries` 精确推导出的 query 去查 tape，movie/tv 各一轮共 36 次，**全部未命中**。原因：A7 只录了 `Dune`、`千与千寻`、`The Matrix`（合集）三个 query，而夹具目录名是 `The.Matrix.1999.1080p.BluRay.x264`（清洗后 `The Matrix 1999`，多了年份）、`[ANi] Sousou no Frieren - 01 …`（清洗后 `Sousou no Frieren`）、`葬送的芙莉莲`、`ABP123` 等。
-
-**TMDB 直接 API 调用：23 / 28 命中（82.1%）**（`tmdb.replay.json.api_hit_rate`）。
-
-| 分类 | 数量 | 明细 |
+| 范围 | 命中 | 来源 |
 |---|---|---|
-| `api_hit` | 23 | movie/603 全能力、tv/1399 全能力、collection/2344、person/6384 全部、`/search/movie|tv Dune`、`/search/movie 千与千寻`、`/search/collection The Matrix`、`/find/tt0133093`、`/tv/1399/season/1`、`/tv/1399/season/1/episode/1` |
-| `api_hard_season` | 2 | `/tv/1399/season/2`、`/tv/1399/season/0` |
-| `api_hard_episode` | 2 | `/tv/1399/season/1/episode/2`、`/episode/3` |
-| `api_hard_other` | 1 | `/movie/999999999?append_to_response=…`（录制的是不带 append 的裸 URL，因此 404 那条反而 miss） |
-| `image_cdn_soft` | 6 | 6 张 `w300` 剧照（录制的 image_cdn 只有 w500/w1280/w185） |
+| A4 夹具目录名派生的标题搜索（18 个目录，movie / tv 各一轮） | 36 / 36 | `tmdb.a4_query_hitrate.json` |
+| TMDB 直接 API 调用 | 31 / 31 | `tmdb.replay.json` 的 `unique_api_hits`、`api_hit_rate` |
+| 含图片在内的全部请求 | 39 / 39 | `tmdb.replay.json` 的 `unique_hits` |
 
-**这些 miss 是数据缺口，不是代码问题**：`/season/2` 与 `/season/0` 的 miss **恰好就是**自动季集合并的触发条件，因此金标反而因此覆盖到了合并路径；`w300` miss 被 `fetch_safe_image` 吞掉，于是 `episode_still_local` 保持 NULL（金标如实记录为该值）。
+`/tv/1399` 的第 0、1、2 季，第 1 季各集，`w300` 剧照和 `/movie/999999999?append_to_response=…` 都已录制。
 
-**缺什么（明确列出，供 A7 补录）**：
-1. `/tv/1399/season/2..8`（让合并路径有真实目标季）
-2. `/tv/1399/season/1/episode/{2..10}`（让主路径的 credits 覆盖有完整样本）
-3. `image.tmdb.org/t/p/w300/*`（目前只录了 w500/w1280/w185，导致剧照落盘不可测）
-4. A4 夹具目录名清洗后的真实 query（至少 `The Matrix 1999`、`Sousou no Frieren`、`葬送的芙莉莲`）
-5. `/movie/999999999?append_to_response=…`（带 append 的 404 形状）
+这两个文件里的 `coverage_notes` 与 `verdict` 是生成脚本写死的旧文字，仍说“未录制”“0%”，以同文件的计数为准。
 
 ### 9.5 两次生成的 sha256
 
@@ -831,7 +820,7 @@ MT_NET_OFFLINE=1 PYTHONPATH=backend TZ=UTC python3.11 -I tools/golden/tmdb.py \
 5. **`match_episodes_in_folder` 不属于插件**。它在 Python 里直接写库（F-11），Rust 版必须拆成"插件出 `episodes` 数据 + metadata 下发 storaged 命令"。插件侧只需要提供 `fetch_tv_season` 与 `fetch_tv_episode` 两个上游调用的结果。
 6. **两处内联正则逐字相同**，且优先级是"`extract_episode_number` 优先，内联正则兜底"。Rust 不要合并成单一正则。
 7. **`tmdb_collection` 不在回退链里**（`build_fallback_chain` 返回 `[]`），它只能通过手动刮削 / `apply_folder_scrape_result` 使用。
-8. **`duration = 0` 不是 NULL**：`COALESCE(?, duration)` 会写入 0。金标把 tv/1399 的 0 与 movie/603 的 136 都记下来了。
+8. **上游的 `duration = 0` 按空处理**：`raw.get("runtime") or raw.get("duration")` 把 `0` 当假值，`apply-fields` 给 `null`，`COALESCE(?, duration)` 于是保留旧值（D-B4-15）。金标里 tv/1399 是 `null`，movie/603 是 136。
 9. **`keywords` 恒空**（D-B4-01）。如果 Rust 想修，必须登记 DIFF，否则 harness 会判为差异。
 10. **`cast`/`crew` 在 episodes 路径是覆盖写、在 folder 路径是 `COALESCE(NULLIF(?, '[]'))`**。两种覆盖性不同，会影响重复刮削的结果。
 

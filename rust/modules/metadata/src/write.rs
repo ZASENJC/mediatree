@@ -1,0 +1,193 @@
+//! 把刮削结果交给 storaged。联网的事在这之前都已做完，持有租约时只写库。
+
+use std::time::Duration;
+
+use sdk::{Lease, StorageError};
+use serde::Deserialize;
+use serde_json::{Map, Value};
+use storage_api::args::{ApplyScraped, EpisodeEntry, JavdbCache, MarkPendingReview, MatchEpisodes};
+use storage_api::{BatchEntry, CmdResponse, CommandName, Scope};
+
+use crate::artwork::publish_applied;
+use crate::module::Metadata;
+
+/// 等扫描或其他写入让出媒体库的时间。
+const LEASE_WAIT: Duration = Duration::from_secs(60);
+
+/// 写入一个目录及其子目录的内容，在一个事务里完成。
+#[derive(Debug, Clone, Default)]
+pub struct FolderWrite {
+    pub folder: String,
+    pub fields: Map<String, Value>,
+    pub replace: bool,
+    /// 只写 `fields` 里有的列。
+    pub provided_only: bool,
+    pub javdb_cache: Option<JavdbCache>,
+    pub episodes: Vec<EpisodeEntry>,
+    pub review: Option<String>,
+}
+
+/// 实际写入的影片。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct Written {
+    #[serde(default)]
+    pub updated: i64,
+    #[serde(default)]
+    pub movie_ids: Vec<i64>,
+}
+
+/// 被 storaged 拒绝的写入；其余错误说明 storaged 或租约出了问题，重试才有意义。
+pub type FolderResult = Result<Written, String>;
+
+impl FolderWrite {
+    fn entries(&self, lease: &Lease, library: &str) -> Result<Vec<BatchEntry>, StorageError> {
+        let (media_root, folder_levels) = (library.to_owned(), self.folder.clone());
+        let apply = ApplyScraped {
+            media_root: media_root.clone(),
+            folder_levels: folder_levels.clone(),
+            fields: self.fields.clone(),
+            replace: self.replace,
+            provided_only: self.provided_only,
+            javdb_cache: self.javdb_cache.clone(),
+        };
+        let mut entries = vec![lease.entry(CommandName::MetadataApplyScraped.as_str(), apply)?];
+        if !self.episodes.is_empty() {
+            entries.push(episodes_entry(
+                lease,
+                library,
+                &self.folder,
+                &self.episodes,
+            )?);
+        }
+        if let Some(review) = &self.review {
+            let mark = MarkPendingReview {
+                media_root,
+                folder_levels,
+                review_json: review.clone(),
+            };
+            entries.push(lease.entry(CommandName::MetadataMarkPendingReview.as_str(), mark)?);
+        }
+        Ok(entries)
+    }
+}
+
+fn episodes_entry(
+    lease: &Lease,
+    library: &str,
+    folder: &str,
+    episodes: &[EpisodeEntry],
+) -> Result<BatchEntry, StorageError> {
+    let args = MatchEpisodes {
+        media_root: library.to_owned(),
+        folder_levels: folder.to_owned(),
+        episodes: episodes.to_vec(),
+    };
+    lease.entry(CommandName::MetadataMatchEpisodes.as_str(), args)
+}
+
+/// 媒体库的租约范围。
+pub fn library_scope(library: &str) -> Result<Scope, StorageError> {
+    Scope::library(library).map_err(|error| StorageError::Rejected {
+        status: 400,
+        code: "invalid_arguments".to_owned(),
+        message: error.to_string(),
+    })
+}
+
+fn written(response: Option<&CmdResponse>) -> Written {
+    response
+        .and_then(|response| serde_json::from_value(response.result.clone()).ok())
+        .unwrap_or_default()
+}
+
+/// 只是这一条写不进去，换别的内容可以。5xx 是 storaged 自己的问题，例如磁盘已满。
+fn is_refused(error: &StorageError) -> bool {
+    matches!(error, StorageError::Rejected { status, .. } if *status < 500) && !error.is_transient()
+}
+
+impl Metadata {
+    /// 在一个事务里写完所有目录。有目录被拒绝时改为逐个写，不连累其他目录。
+    ///
+    /// 写入后通知 artwork 下载封面。结果与 `writes` 一一对应。
+    pub async fn write_folders(
+        &self,
+        library: &str,
+        writes: &[FolderWrite],
+    ) -> Result<Vec<FolderResult>, StorageError> {
+        if writes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let scope = library_scope(library)?;
+        let storage = self.platform.storage();
+        let results = storage
+            .with_lease(&scope, LEASE_WAIT, |lease| async move {
+                match write_all(&lease, library, writes).await {
+                    Err(error) if is_refused(&error) => {}
+                    outcome => return outcome,
+                }
+                let mut results = Vec::with_capacity(writes.len());
+                for write in writes {
+                    results.push(match write_all(&lease, library, std::slice::from_ref(write)).await {
+                        Ok(mut done) => done.remove(0),
+                        Err(error) if is_refused(&error) => {
+                            tracing::warn!(library, folder = write.folder, %error, "刮削结果没有写入");
+                            Err("刮削结果不符合要求，没有写入".to_owned())
+                        }
+                        Err(error) => return Err(error),
+                    });
+                }
+                Ok(results)
+            })
+            .await?;
+        for (write, result) in writes.iter().zip(&results) {
+            if let Ok(written) = result {
+                let cover = write.fields.get("cover_remote").and_then(Value::as_str);
+                let cover = cover.unwrap_or("");
+                publish_applied(
+                    &self.platform,
+                    library,
+                    &written.movie_ids,
+                    cover,
+                    write.replace,
+                )
+                .await;
+            }
+        }
+        Ok(results)
+    }
+
+    /// 只写分集资料。
+    pub async fn write_episodes(
+        &self,
+        library: &str,
+        folder: &str,
+        episodes: &[EpisodeEntry],
+    ) -> Result<(), StorageError> {
+        let scope = library_scope(library)?;
+        let storage = self.platform.storage();
+        storage
+            .with_lease(&scope, LEASE_WAIT, |lease| async move {
+                let entry = episodes_entry(&lease, library, folder, episodes)?;
+                lease.batch(vec![entry]).await.map(drop)
+            })
+            .await
+    }
+}
+
+async fn write_all(
+    lease: &Lease,
+    library: &str,
+    writes: &[FolderWrite],
+) -> Result<Vec<FolderResult>, StorageError> {
+    let mut entries = Vec::new();
+    let mut positions = Vec::with_capacity(writes.len());
+    for write in writes {
+        positions.push(entries.len());
+        entries.extend(write.entries(lease, library)?);
+    }
+    let responses = lease.batch(entries).await?;
+    let applied = positions
+        .into_iter()
+        .map(|at| Ok(written(responses.get(at))));
+    Ok(applied.collect())
+}

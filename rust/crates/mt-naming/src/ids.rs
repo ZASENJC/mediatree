@@ -1,5 +1,6 @@
 //! TMDB, IMDB and release codes embedded in names (Python: `title_match.py`).
 
+use crate::anime::is_technical_tag;
 use crate::py::{is_space, parse_int, strip};
 use crate::py_regex;
 
@@ -10,8 +11,9 @@ py_regex! {
         r"(?i)[\[\(\{]\s*[^\]\)\}]*\btmdb(?:id)?[\s:=._-]+(?:movie|tv|m|t)?[\s:=._-]*",
         r"\d{1,10}\b[^\]\)\}]*[\]\)\}]",
     );
+    // A marker without its id, `tmdbid=`. A bare `tmdb` may be a word of the title.
     TMDB_MALFORMED = concat!(
-        r"(?i)\btmdb(?:id)?[\s:=._-]*(?:movie|tv|m|t)?[\s:=._-]*",
+        r"(?i)\btmdb(?:id|[:=._-])[\s:=._-]*(?:movie|tv|m|t)?[\s:=._-]*",
         r"(?P<ahead>(?m:$)|[\s\]\)\}\-_])",
     );
     IMDB_ID = concat!(
@@ -22,10 +24,13 @@ py_regex! {
     EMPTY_BRACKETS = r"[\[\(\{]\s*[\]\)\}]";
     TRAILING_DASH = r"\s*[-_]\s*(?m:$)";
     LEADING_DASH = r"^\s*[-_]\s*";
+    LEADING_YEAR = r"^[\s\-_]*\(\d{4}\)";
     SPACES = r"\s+";
 
     CODE = r"(?i)(?P<maker>[A-Z]+\d*)-?(?P<number>\d{2,6})";
     CODE_UNDERSCORE = r"(?i)(?P<maker>[A-Z]+\d*)_(?P<number>\d{2,6})";
+    DASHED_ENCODER = r"(?i)(?P<behind>^|[^A-Z0-9])[HX][-_]26[45](?P<ahead>\z|[^A-Z0-9])";
+    WORD = r"[A-Za-z0-9]+";
     JAV_CODE = concat!(
         r"(?i)(?P<behind>^|[^A-Z0-9])(?P<maker>[A-Z]{2,}\d*)[-_](?P<number>\d{2,6})",
         r"(?P<ahead>\z|[^A-Z0-9])",
@@ -132,7 +137,7 @@ pub fn extract_imdb_id(name: &str) -> Option<String> {
     Some(id.to_lowercase())
 }
 
-/// Removes TMDB markers and one leading release group.
+/// Removes TMDB markers, one leading release group and brackets without a partner.
 #[must_use]
 pub fn remove_tmdb_id_token(name: &str) -> String {
     let mut clean = name.to_owned();
@@ -145,23 +150,79 @@ pub fn remove_tmdb_id_token(name: &str) -> String {
         &EMPTY_BRACKETS,
         &TRAILING_DASH,
         &LEADING_DASH,
-        &SPACES,
     ] {
         clean = pattern.sub(&clean, " ");
     }
-    strip(clean.trim_matches(|c| " -_[](){}".contains(c))).to_owned()
+    // An opening bracket at the start goes, because what it holds may be the whole title.
+    let clean = if LEADING_YEAR.is_match(&clean) {
+        &clean
+    } else {
+        clean.trim_start_matches(|c: char| is_space(c) || "-_[](){}".contains(c))
+    };
+    let clean = SPACES.sub(&without_unpaired_brackets(clean), " ");
+    clean.trim_matches([' ', '-', '_']).to_owned()
+}
+
+fn without_unpaired_brackets(text: &str) -> String {
+    let mut open: Vec<(usize, char)> = Vec::new();
+    let mut unpaired = Vec::new();
+    for (at, c) in text.char_indices() {
+        let opening = match c {
+            '[' | '(' | '{' => {
+                open.push((at, c));
+                continue;
+            }
+            ']' => '[',
+            ')' => '(',
+            '}' => '{',
+            _ => continue,
+        };
+        match open.iter().rposition(|&(_, other)| other == opening) {
+            // Whatever was opened in between has not been closed.
+            Some(index) => unpaired.extend(open.drain(index..).skip(1).map(|(at, _)| at)),
+            None => unpaired.push(at),
+        }
+    }
+    unpaired.extend(open.into_iter().map(|(at, _)| at));
+    let replace = |(at, c)| if unpaired.contains(&at) { ' ' } else { c };
+    text.char_indices().map(replace).collect()
 }
 
 fn format_code([maker, number]: [&str; 2]) -> String {
     format!("{}-{number}", maker.to_uppercase())
 }
 
+const RESOLUTIONS: [&str; 10] = [
+    "240", "360", "480", "540", "576", "720", "1080", "1440", "2160", "4320",
+];
+
 const CODE_PARTS: [&str; 2] = ["maker", "number"];
 
 pub(crate) fn extract_code_raw(name: &str) -> Option<String> {
-    CODE.groups(name, CODE_PARTS)
-        .or_else(|| CODE_UNDERSCORE.groups(name, CODE_PARTS))
+    let name = without_encoders(name);
+    CODE.groups(&name, CODE_PARTS)
+        .or_else(|| CODE_UNDERSCORE.groups(&name, CODE_PARTS))
         .map(|(_, parts)| format_code(parts))
+}
+
+/// Blanks encoder and resolution names, which look like codes: `x264`, `10bit`, `1080p`.
+///
+/// Only names with a digit count, and only real resolutions: `CR-123` and `SSNI-456p` may be
+/// codes.
+fn without_encoders(name: &str) -> String {
+    let name = DASHED_ENCODER.sub(name, " ");
+    WORD.sub_with(&name, |span| {
+        let word = &name[span];
+        let is_encoder = match word.strip_suffix(['p', 'P']) {
+            Some(lines) if parse_int(lines).is_some() => RESOLUTIONS.contains(&lines),
+            _ => word.contains(|c: char| c.is_ascii_digit()) && is_technical_tag(word),
+        };
+        if is_encoder {
+            " ".to_owned()
+        } else {
+            word.to_owned()
+        }
+    })
 }
 
 pub(crate) fn extract_explicit_jav_code(name: &str) -> Option<String> {
@@ -185,7 +246,7 @@ pub(crate) fn clean_jav_title(name: &str) -> &str {
         .unwrap_or(name)
 }
 
-/// The first code-like run in `name`; also matches encoder names (`x264` gives `X2-64`).
+/// The first code-like run in `name` that is not an encoder or resolution name.
 #[must_use]
 pub fn extract_code(name: &str, clean_jav_prefix: bool) -> Option<String> {
     let cleaned = if clean_jav_prefix {

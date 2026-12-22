@@ -50,7 +50,8 @@ WIT 契约是冻结的（`rust/plugins/wit/` 属契约负责人），所以测�
 | `ttl:<key>=<n>` | 带显式 TTL 的 `cache-put` | TTL 截断 |
 | `cfg:<key>` | 只 `config-get` | `config_keys` 范围 |
 | `hog` / `hog:<MiB>` | 一直分配到 host 拒绝为止，报告分配了多少字节 | 内存上限 |
-| `mem` | 同上，另外报告线性内存页数 | 内存上限（页级证据） |
+| `hog-hard` | 一次要 512 MiB 并写满，不处理分配失败，实例随之中止 | 内存上限（插件异常退出） |
+| `mem` | 同 `hog`，另外报告线性内存页数 | 内存上限（页级证据） |
 | `spin` | 死循环 | fuel / epoch 超时 |
 | `slow` / `slow:<ms>[:<tag>]` | busy-wait 指定毫秒 | 并发上限 |
 | `id:<tag>` | 返回带调用计数器的候选 | single-flight |

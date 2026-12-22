@@ -5,19 +5,22 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
+use tokio::time::Instant;
 use url::Url;
 
 use crate::{NetError, Replay, Source};
 
 /// One request on the wire. Redirects are the caller's business.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Hop {
     pub method: String,
     pub url: Url,
     pub headers: Vec<(String, String)>,
     pub body: Option<Bytes>,
     pub source: Source,
+    /// Longest silence tolerated.
     pub timeout: Duration,
+    pub deadline: Instant,
     /// The transport must stop reading once the body passes this many bytes.
     pub max_body: u64,
 }

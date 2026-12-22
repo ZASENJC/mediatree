@@ -94,7 +94,7 @@
 | `permissions.fs` | 只用于审计。原生模块的文件访问由 `mt-fs` 限定根目录，并由评审检查；**原生模块不做操作系统级沙箱**（可信发布来源，签名校验） |
 | `permissions.net` | 出网主机白名单，由 `mt-net` 执行 |
 | `permissions.exec` | 允许执行的外部程序（`ffmpeg`、`ffprobe`、`docker`、`sh`），由 `mt-proc` 执行 |
-| `config_keys` | 可以读取的配置键；敏感键（`tmdb_access_token`、`auth_*`）必须显式列出 |
+| `config_keys` | 可以读取的配置键；敏感键（`tmdb_access_token`、`tmdb_api_key`、`auth_*`）必须显式列出 |
 | `state_version` | 模块持久状态（检查点、私有缓存）的格式版本。新旧代次的 `state_version` 不同时，不允许热替换，只能停服切换 |
 | `drain.mode` | `requests`：等待进行中的请求结束；`tasks`：在任务检查点交接（scan / metadata / backup / updater） |
 | `hot_swap` | `allowed` 或 `restart-only`（host、storaged 固定为 `restart-only`；backup 和 updater 在执行任务期间也视为 `restart-only`） |
