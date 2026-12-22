@@ -2,12 +2,14 @@
 #![forbid(unsafe_code)]
 
 mod bindings;
+mod budget;
 mod cache;
 mod engine;
 mod error;
 mod host;
 mod json;
 mod limits;
+mod log;
 mod manifest;
 mod runner;
 mod single_flight;
@@ -15,6 +17,7 @@ pub mod wire;
 
 pub use cache::{Clock, SystemClock};
 pub use error::PluginError;
+pub use log::one_line;
 pub use manifest::{Manifest, ManifestError};
 pub use mt_net::Source;
 pub use runner::{Description, Operation, PluginRunner, ResolveInput, ResolveMode};
