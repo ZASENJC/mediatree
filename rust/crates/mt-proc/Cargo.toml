@@ -5,22 +5,20 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "MediaTree external process supervision: process groups, timeouts, kill_on_drop, concurrency caps"
+description = "MediaTree external processes: bounded capture, streaming output, whole-group reclamation"
 
-# C7's shared library for 06-collaboration.md red line 5 ("外部进程必须通过 mt-proc 启动").
-# Every ffprobe / ffmpeg / docker call in the rewrite goes through this crate, so the
-# reclamation sequence lives in one place.
-#
-# `libc` is used for exactly one thing: `killpg`, i.e. signalling a process group.
-# `std` has no stable API for it, `Child::kill()` reaches only the direct child, and
-# the alternative (spawning `/bin/kill`) would put a subprocess on the signal path.
-# 06 section 3 red line 6 allows `unsafe` inside `mt-*` shared libraries with a
-# written argument; the two call sites carry theirs in `src/lib.rs`.
 [dependencies]
-libc.workspace = true
+bytes.workspace = true
+futures-core.workspace = true
+# Safe wrappers for the two calls `std` lacks: killing a process group, and waiting for an
+# exit without reaping it.
+rustix.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
+futures-util = { workspace = true, features = ["std"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "rt-multi-thread"] }
 
 [lints]
 workspace = true

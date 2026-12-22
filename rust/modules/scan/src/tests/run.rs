@@ -1,0 +1,164 @@
+use std::collections::BTreeMap;
+use std::io;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use mt_localmeta::{DiskFs, Entry, MediaFs, Stat};
+use tokio::task::JoinError;
+
+use super::{text, touch};
+use crate::{
+    scan_library, CleanupReport, Library, LibraryStore, MoviePath, ScanSummary, ScannedItem,
+    BATCH_SIZE,
+};
+
+/// Keeps rows by path, as the `movies` table does.
+#[derive(Default)]
+struct Memory {
+    rows: Mutex<BTreeMap<String, i64>>,
+    batches: Mutex<Vec<usize>>,
+    fail_after: Option<usize>,
+}
+
+#[derive(Debug)]
+struct Failed;
+
+impl From<JoinError> for Failed {
+    fn from(_: JoinError) -> Self {
+        Self
+    }
+}
+
+impl LibraryStore for Memory {
+    type Error = Failed;
+
+    async fn movie_paths(&self, _: &str) -> Result<Vec<MoviePath>, Failed> {
+        let rows = self.rows.lock().unwrap();
+        let rows = rows.iter().map(|(path, id)| MoviePath {
+            id: *id,
+            path: path.clone(),
+        });
+        Ok(rows.collect())
+    }
+
+    async fn upsert_movies(&self, items: Vec<ScannedItem>) -> Result<(), Failed> {
+        let mut batches = self.batches.lock().unwrap();
+        if self.fail_after == Some(batches.len()) {
+            return Err(Failed);
+        }
+        batches.push(items.len());
+        let mut rows = self.rows.lock().unwrap();
+        for item in items {
+            let next = rows.values().max().map_or(1, |id| id + 1);
+            rows.entry(item.path).or_insert(next);
+        }
+        Ok(())
+    }
+
+    async fn remove_movies(
+        &self,
+        _: &str,
+        ids: Vec<i64>,
+        report: CleanupReport,
+    ) -> Result<u64, Failed> {
+        assert_eq!(report.missing, ids.len());
+        self.rows.lock().unwrap().retain(|_, id| !ids.contains(id));
+        Ok(ids.len() as u64)
+    }
+}
+
+fn library(root: &std::path::Path) -> Library {
+    Library {
+        media_root: text(root).to_owned(),
+        uses_javdatabase: false,
+    }
+}
+
+async fn scan(store: &Memory, root: &std::path::Path) -> Result<ScanSummary, Failed> {
+    scan_library(store, Arc::new(DiskFs), library(root)).await
+}
+
+#[tokio::test]
+async fn rescanning_keeps_ids_and_removes_only_gone_files() {
+    let temp = tempfile::tempdir().unwrap();
+    for index in 0..450 {
+        touch(
+            temp.path(),
+            &format!("Movies/{:02}/{index}.mkv", index % 50),
+        );
+    }
+    let store = Memory::default();
+    let summary = scan(&store, temp.path()).await.unwrap();
+    assert_eq!((summary.total, summary.removed), (450, 0));
+    assert_eq!(*store.batches.lock().unwrap(), [BATCH_SIZE, BATCH_SIZE, 50]);
+    let before = store.rows.lock().unwrap().clone();
+
+    std::fs::remove_file(temp.path().join("Movies/07/7.mkv")).unwrap();
+    let summary = scan(&store, temp.path()).await.unwrap();
+    assert_eq!((summary.total, summary.removed), (449, 1));
+    let after = store.rows.lock().unwrap().clone();
+    assert!(after.iter().all(|(path, id)| before[path] == *id));
+
+    std::fs::rename(temp.path().join("Movies"), temp.path().join(".unmounted")).unwrap();
+    let summary = scan(&store, temp.path()).await.unwrap();
+    assert_eq!((summary.total, summary.removed), (0, 0));
+    assert!(summary
+        .cleanup_skipped
+        .unwrap()
+        .contains("no media files were found"));
+    assert_eq!(*store.rows.lock().unwrap(), after);
+}
+
+#[tokio::test]
+async fn a_failed_write_ends_the_scan_and_the_next_one_completes_it() {
+    let temp = tempfile::tempdir().unwrap();
+    for index in 0..2000 {
+        touch(temp.path(), &format!("{index}.mkv"));
+    }
+    let mut store = Memory {
+        fail_after: Some(1),
+        ..Memory::default()
+    };
+    // The walk still has batches to send, and must not wait for a receiver forever.
+    let ended = tokio::time::timeout(Duration::from_secs(20), scan(&store, temp.path())).await;
+    assert!(ended.unwrap().is_err());
+    let before = store.rows.lock().unwrap().clone();
+    assert_eq!(before.len(), BATCH_SIZE);
+
+    store.fail_after = None;
+    assert_eq!(scan(&store, temp.path()).await.unwrap().total, 2000);
+    let after = store.rows.lock().unwrap();
+    assert_eq!(after.len(), 2000);
+    assert!(before.iter().all(|(path, id)| after[path] == *id));
+}
+
+/// Panics on the second folder it lists.
+struct Panics;
+
+impl MediaFs for Panics {
+    fn read_dir(&self, dir: &str) -> io::Result<Vec<Entry>> {
+        assert!(!dir.ends_with("/b"), "broken folder");
+        DiskFs.read_dir(dir)
+    }
+
+    fn stat(&self, path: &str) -> io::Result<Stat> {
+        DiskFs.stat(path)
+    }
+
+    fn read_file(&self, path: &str, limit: u64) -> io::Result<Vec<u8>> {
+        DiskFs.read_file(path, limit)
+    }
+}
+
+#[tokio::test]
+async fn an_incomplete_walk_removes_nothing() {
+    let temp = tempfile::tempdir().unwrap();
+    touch(temp.path(), "a/a.mkv");
+    touch(temp.path(), "b/b.mkv");
+    let store = Memory::default();
+    let gone = format!("{}/gone.mkv", text(temp.path()));
+    store.rows.lock().unwrap().insert(gone.clone(), 1);
+    let result = scan_library(&store, Arc::new(Panics), library(temp.path())).await;
+    assert!(result.is_err());
+    assert!(store.rows.lock().unwrap().contains_key(&gone));
+}

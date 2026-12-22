@@ -5,8 +5,7 @@
 //!
 //! A module binary maps these to an exit status and a log line; there is no caller
 //! that needs to downcast to a concrete cause. A closed enum keeps the failure
-//! modes enumerable for the reviewer, following the same rule C2 used for
-//! `ManifestError`. Every variant carries the text the operator needs to act on,
+//! modes enumerable for the reviewer. Every variant carries the text the operator needs to act on,
 //! because 06 red line 9 wants the Chinese user-facing strings preserved and this
 //! crate has no user-facing strings at all — these are all operator-facing.
 
@@ -42,12 +41,6 @@ pub enum MountError {
         /// The validator's message.
         reason: String,
     },
-    /// A `native-module` / `core-service` manifest with no routes cannot be
-    /// mounted: there is nothing to serve and the gateway would never route here.
-    NoRoutes {
-        /// Module id.
-        module: String,
-    },
     /// A `/internal/*` path collided with a business route. The internal namespace
     /// is reserved (03 §3.3) and a module may not shadow it.
     ReservedPath {
@@ -64,7 +57,6 @@ impl MountError {
             MountError::RouteSetMismatch { .. } => "route_set_mismatch",
             MountError::DuplicateRouteId { .. } => "duplicate_route_id",
             MountError::InvalidManifest { .. } => "invalid_manifest",
-            MountError::NoRoutes { .. } => "no_routes",
             MountError::ReservedPath { .. } => "reserved_path",
         }
     }
@@ -90,12 +82,6 @@ impl fmt::Display for MountError {
             MountError::InvalidManifest { module, reason } => write!(
                 formatter,
                 "module `{module}` has an invalid manifest.json: {reason} (03-contracts.md section 2)"
-            ),
-            MountError::NoRoutes { module } => write!(
-                formatter,
-                "module `{module}` declared no routes, so there is nothing to mount; a \
-                 native-module owns at least one row of contracts/routes.yaml (03-contracts.md \
-                 section 2)"
             ),
             MountError::ReservedPath { path } => write!(
                 formatter,
@@ -223,13 +209,6 @@ mod tests {
             "invalid_manifest"
         );
         assert_eq!(
-            MountError::NoRoutes {
-                module: "demo".into()
-            }
-            .code(),
-            "no_routes"
-        );
-        assert_eq!(
             MountError::ReservedPath {
                 path: "/internal/x".into()
             }
@@ -258,11 +237,6 @@ mod tests {
         assert!(text.contains("catalog.secret"), "{text}");
         assert!(text.contains("03-contracts.md section 1"), "{text}");
         assert!(text.contains("Refusing to start"), "{text}");
-
-        let error = MountError::NoRoutes {
-            module: "catalog".into(),
-        };
-        assert!(error.to_string().contains("section 2"), "{error}");
 
         let error = MountError::ReservedPath {
             path: "/internal/health".into(),

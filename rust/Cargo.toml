@@ -83,9 +83,12 @@ arc-swap = "1"
 axum = "0.8"
 base64 = "0.22"
 bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4", features = ["derive"] }
 contracts = { version = "0.0.0", path = "crates/contracts" }
+encoding_rs = "0.8"
 flate2 = "1"
+futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
 hmac = "0.12"
@@ -105,6 +108,7 @@ mt-store = { version = "0.0.0", path = "crates/mt-store" }
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "charset", "rustls-tls"] }
 ring = "0.17"
+roxmltree = "0.21"
 rusqlite = { version = "0.41.1", features = ["backup", "bundled", "hooks"] }
 rustix = { version = "1.1.6", features = ["process"] }
 sdk = { version = "0.0.0", path = "crates/sdk" }
@@ -117,14 +121,16 @@ subtle = "2"
 tar = "0.4"
 tempfile = "3"
 tokio = "1.54.1"
+tokio-util = "0.7"
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
 wasmtime = "50.0.5"
 wasmtime-wasi = "50.0.5"
 
 [workspace.lints.rust]
-# mt-proc permits two documented process-group calls. Other libraries forbid unsafe at the crate root.
+# Crate roots forbid unsafe; this also covers tests and examples.
 unsafe_code = "deny"
 
 [profile.dev]

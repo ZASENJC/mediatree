@@ -21,6 +21,7 @@ Usage
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -28,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 REPO = HERE.parents[4]
 ROUTES_YAML = REPO / "contracts" / "routes.yaml"
+NATIVE_YAML = REPO / "contracts" / "routes-native.yaml"
 OUT = HERE.parents[1] / "src" / "routes" / "generated.rs"
 
 sys.path.insert(0, str(REPO / "tools" / "golden"))
@@ -158,6 +160,7 @@ def main() -> int:
             f"    ({rust_string(entry['path'])}, {rust_string(entry['match'])}),"
         )
     lines.extend(["];", ""])
+    lines.extend(native_routes())
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines), encoding="utf-8")
@@ -167,6 +170,38 @@ def main() -> int:
         f"({len(OUT.read_text(encoding='utf-8').splitlines())} lines, {len(routes)} routes)"
     )
     return 0
+
+
+def native_routes() -> list[str]:
+    """`NATIVE_ROUTES`: the routes only the Rust server has."""
+    lines = [
+        "/// Routes the Python server never had, from `contracts/routes-native.yaml`.",
+        "pub const NATIVE_ROUTES: &[Route] = &[",
+    ]
+    for route in yaml_subset.load_file(NATIVE_YAML)["routes"]:
+        names = re.findall(r"\{\*?(\w+)\}", route["path"])
+        params = ", ".join(f'({rust_string(name)}, "str")' for name in names)
+        lines.extend(
+            [
+                "    Route {",
+                f"        id: {rust_string(route['id'])},",
+                f"        method: {rust_string(route['method'])},",
+                f"        path: {rust_string(route['path'])},",
+                f"        owner: {rust_string(route['owner'])},",
+                f"        auth: Auth::{auth_variant(route['auth'])},",
+                f"        timeout_ms: {int(route['timeout_ms'])},",
+                f"        stream: {str(bool(route['stream'])).lower()},",
+                '        python_handler: "",',
+                f"        request_body: {rust_string(route['body'])},",
+                f"        path_params: &[{params}],",
+                "        query_params: &[],",
+                "        body_fields: &[],",
+                "        frontend_callers: &[],",
+                "        diffs: &[],",
+                "    },",
+            ]
+        )
+    return [*lines, "];", ""]
 
 
 def format_generated(path: Path) -> None:

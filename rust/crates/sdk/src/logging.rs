@@ -30,6 +30,8 @@
 //! nothing here is stored in a global of our own: the subscriber registry belongs to
 //! `tracing`, and 06 red line 4 governs *our* mutable state.
 
+use std::io::IsTerminal as _;
+
 use tracing_subscriber::filter::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::prelude::*;
@@ -87,7 +89,8 @@ pub fn init_with(context: &ModuleContext, rust_log: Option<String>) -> Result<()
                 tracing_subscriber::fmt::layer()
                     .with_writer(std::io::stdout)
                     .with_span_events(FmtSpan::NONE)
-                    .with_target(true),
+                    .with_target(true)
+                    .with_ansi(std::io::stdout().is_terminal()),
             )
             .try_init(),
     };

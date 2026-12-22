@@ -661,6 +661,7 @@ name = "mt-fs"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "rustix",
  "tar",
 ]
 
@@ -677,7 +678,10 @@ dependencies = [
 name = "mt-proc"
 version = "0.0.0"
 dependencies = [
- "libc",
+ "bytes",
+ "futures-core",
+ "rustix",
+ "tokio",
 ]
 
 [[package]]
@@ -875,11 +879,16 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "contracts",
+ "futures-util",
+ "getrandom 0.3.4",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "mt-ipc",
+ "mt-store",
  "serde",
  "serde_json",
+ "storage-api",
  "tokio",
  "tower",
  "tracing",

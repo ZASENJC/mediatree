@@ -1,0 +1,1 @@
+# 更新包的签名公钥 <密钥名>.pub 放在本目录，说明见 docs/rust-refactor/05-data-compat.md §7。私钥不得入库。

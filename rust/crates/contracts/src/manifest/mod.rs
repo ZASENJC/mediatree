@@ -72,18 +72,8 @@ impl ModuleKind {
     pub fn owns_routes(self) -> bool {
         // "May own", not "must own": gateway and host are core services with
         // public rows, while storaged and plugin-runner are internal-only
-        // (02 §2.1). See `requires_routes` for the mandatory case.
+        // (02 §2.1).
         matches!(self, ModuleKind::NativeModule | ModuleKind::CoreService)
-    }
-
-    /// Whether this kind **must** declare at least one route (CCR-005).
-    ///
-    /// A `native-module` is a public route owner by definition. A
-    /// `core-service` may own rows (gateway, host) or none at all (storaged,
-    /// plugin-runner, whose interface is internal UDS), so it is not required.
-    #[must_use]
-    pub fn requires_routes(self) -> bool {
-        matches!(self, ModuleKind::NativeModule)
     }
 
     /// The manifest's `kind` spelling.
@@ -718,7 +708,7 @@ pub enum ManifestError {
         /// The declared kind.
         kind: ModuleKind,
     },
-    /// A `native-module` / `core-service` declares no routes at all.
+    /// The contract assigns routes to this module, but it declares none.
     KindNeedsRoutes {
         /// The declared kind.
         kind: ModuleKind,
@@ -941,10 +931,12 @@ impl ModuleManifest {
         if !self.kind.owns_routes() && !self.routes.is_empty() {
             return Err(ManifestError::KindHasNoRoutes { kind: self.kind });
         }
-        if self.kind.requires_routes() && self.routes.is_empty() {
-            // `host` owns `/api/version`; every native module owns at least one
-            // row. A route owner with no routes would be invisible to the
-            // gateway, which is a configuration error rather than a degradation.
+        // `watcher` owns no public route; a module the contract does give routes
+        // to would be unreachable without them.
+        if self.kind == ModuleKind::NativeModule
+            && self.routes.is_empty()
+            && !crate::routes::by_owner(&self.id).is_empty()
+        {
             return Err(ManifestError::KindNeedsRoutes { kind: self.kind });
         }
         if !is_safe_relative_path(&self.entry) {

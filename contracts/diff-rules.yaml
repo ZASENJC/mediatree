@@ -636,25 +636,39 @@ diff_rules:
 
   - id: R-017
     diff: DIFF-017
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
     scope: {kind: db, tables: [user_data], column: is_favorite}
-    would_compare:
+    compare:
       mode: identical
-      require: {is_favorite: 0}
-    reason: "死列，Python 与 Rust 都恒为 0，本不需要放行；登记为 pending 表示“如果出现非 0 值，不得用这条规则解释”。"
+    reason: "收藏语义来自 tags；保存播放进度继续写 0，查询不读取 is_favorite。"
 
   - id: R-018
     diff: DIFF-018
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: route, routes: [catalog.movie_tags.remove, catalog.folder_watched], tables: [tags, user_data]}
-    would_compare:
-      mode: identical
-      require: {played-remains: unchanged, watched-tag-refilled: true}
-    reason: "Rust 完全复现 Python 的收藏/已看分裂行为，理论上零差异；pending 表示不得用这条规则解释任何真实差异。"
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: mixed, routes: [catalog.movie_tags.remove, catalog.folder_watched, catalog.detail, user_state.progress.get], tables: [user_data], columns: [played, playback_position_ticks]}
+    compare:
+      mode: conditional-db
+      snapshot: before-request
+      when: "成功删除单片 watched 标签或对文件夹设置 watched:false；从操作前快照选出该请求命中的已有 Web 用户记录"
+      align: [user_id, item_path]
+      require:
+        played: 0
+        playback_position_ticks: "操作前有效时长大于零且进度 ≥90% 时为 0，否则精确等于原值"
+        other_columns_identical: true
+        other_rows_identical: true
+        write_response_identical: true
+      readback:
+        when: "同一成功请求命中同一影片与 Web 用户，且已分别验证左侧符合冻结 Python 后态、右侧符合本条的清零规则；仅核对此后对该影片和用户的读取"
+        catalog.detail: [tags, playback_position, progress_percent]
+        user_state.progress.get: [played, position, progress_percent]
+        require: "tags 仅可失去 Python 由 played 补回的 watched，其他标签及顺序一致；位置、百分比依照各读路由原有时长换算与舍入计算；其他字段和 HTTP 状态精确相同"
+      else: {mode: identical}
+    verify: "A9c-G2。E1c/E2 对单片和文件夹覆盖低于、等于、超过 90% 及无有效时长，核对原响应、其他用户/影片/列；重读详情和进度。A10 接线前，库导出或回读的真实差异一律判失败。"
+    reason: "ADR-017 只允许可追溯到成功取消已看的变化。E1c 参照 CCR-003 补齐跨列组写入。"
 
   # ---- specials filtering / folder tree --------------------------------------
   - id: R-019
@@ -703,109 +717,89 @@ diff_rules:
 
   - id: R-022
     diff: DIFF-022
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
     scope: {kind: route, routes: [user_state.progress.save]}
-    would_compare:
+    compare:
       mode: identical
-      ignored_request_fields: [stopped]
-    reason: "stopped 是死参数，两侧行为相同；pending 表示不得用它解释响应差异。"
+    reason: "stopped 可传入，保存结果与持久化行为均不受其值影响。"
 
   - id: R-023
     diff: DIFF-023
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: route, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.folders, user_state.progress.get, user_state.progress.save]}
-    would_compare:
-      mode: right-authoritative
-      fields: ["movies[*].progress_percent", "tree[*].progress_percent", "progress_percent", "children[*].progress_percent"]
-      require: {rounding: "round_ties_even"}
-      max_abs_delta: 1
-      note: "max_abs_delta 是整数舍入差，不是百分比容错；08-verification.md section 2 禁止的是“按比例放行”，不是整数边界差"
-    reason: "Python 的 round() 是 banker's rounding，Rust 必须用 round_ties_even()，在 .5 边界上差 1。未批准前按 Python 结果判定。"
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail, catalog.folders, catalog.folder_specials.get, user_state.recent_watched]}
+    compare:
+      mode: identical
+    reason: "仅 Python 调用 round 的百分比按 ties-to-even 精确取整，.5 也不得差 1。"
 
   - id: R-024
     diff: DIFF-024
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: route, routes: [catalog.movies, user_state.recent_watched]}
-    would_compare:
-      mode: right-authoritative
-      when: {query: {limit: "<0"}}
-      note: "get_movies 宽松（SQLite 视为无限制），get_recent_watched 夹到 0；两者行为不同，必须逐字复现"
-    reason: "金标 movies_negative_limit / movies_negative_offset / recent_negative_limit 已记录 Python 行为，未批准前以它为准。"
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [catalog.movies, catalog.favorites, user_state.recent_watched]}
+    compare: {mode: identical}
+    verify: "E1c/E2：B6 夹具上收藏 limit=-1、offset=-3 与 limit=50、offset=0 的结果逐项相同；limit=0 时列表为空、total 不变。"
+    reason: "movies 与 favorites 同用 get_movies，沿用 SQLite 的负 limit / offset 语义；recent_watched 将两者夹到 0。"
 
   - id: R-025
     diff: DIFF-025
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
     scope: {kind: route, routes: [catalog.movies]}
-    would_compare:
-      mode: right-authoritative
-      when: {query: {category_id: "missing-or-empty"}}
-    reason: "金标 movies_category_missing / movies_category_empty_ids 各 20 行；未批准前按 Python 的“过滤器失效返回全量”比较。"
+    compare:
+      mode: conditional
+      when: {query: {category_id: nonzero}, category_row: "不存在或 movie_ids 为空数组"}
+      then:
+        mode: right-authoritative
+        require: {status: 200, body: {movies: [], total: 0}, other_fields_identical: true}
+      else: {mode: identical}
+    verify: "A9c-G1。E1c 用 movies_category_missing / movies_category_empty_ids 验证批准结果；A10 接线前应观察到两个正确空列表也被严格拒绝。用有成员分类、错误 total、额外键做反例。"
+    reason: "启用分类筛选后，缺失的分类和空分类都没有成员。"
 
   - id: R-026
     diff: DIFF-026
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
     scope: {kind: route, routes: [catalog.search]}
-    would_compare:
-      mode: right-authoritative
-      when: {query: {q: ""}}
-      require: {movies: [], total: 0}
-      note: "函数层不过滤空 q（金标 search_empty_q 20 行），路由层返回空；两层语义不同，harness 只看路由层"
-    reason: "未批准前按 Python 路由层行为比较。"
+    compare:
+      mode: identical
+    reason: "路由层空 q 返回 movies=[]、total=0；底层 search_movies 空串保留 Python 查询行为。"
 
   - id: R-027
     diff: DIFF-027
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
     scope: {kind: route, routes: [catalog.detail]}
-    would_compare:
-      mode: key-aligned
-      absent_field_treated_as: null
-      contradicts: comparison.json.null_vs_missing
-    reason: "详情响应键集是动态的（命中 javdb_cache 会补键）。若批准，需要在本文件里为这条路由单独关闭“null 与缺省字段必须区分”。见 known_gaps。"
+    compare:
+      mode: identical
+    reason: "按缓存命中与字段补全规则精确比较键集和值，缺省与 null 仍有区别。"
 
   - id: R-028
     diff: DIFF-028
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
     scope: {kind: route, routes: [user_state.recent_watched]}
-    would_compare:
+    compare:
       mode: identical
-      fixture: "recent_watched_matrix 的 OLD-S01E02 不出现"
-    reason: "Rust 严格复现现有查询结构（季兄弟查询不带 14 天窗口），预期零差异；pending 表示不得用它解释差异。"
+    reason: "继续观看的主查询保留 14 天窗口，同季兄弟查询保留原有范围。"
 
   - id: R-029
     diff: DIFF-029
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: route, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail, catalog.review_queue.list, user_state.recent_watched, catalog.library_settings.list], tables: [tags, library_settings]}
-    would_compare:
-      mode: key-aligned
-      collections:
-        - path: "$.movies[*].tags[*]"
-          mode: set-equal
-          note: "tags 数组按集合比较（字符串数组，元素不可对齐，用集合语义）"
-        - path: "$.tags[*]"
-          mode: set-equal
-          routes: [catalog.detail]
-        - path: "$"
-          mode: key-aligned
-          key: media_root
-          routes: [catalog.library_settings.list]
-          note: "顶层数组按 media_root 对齐，不是集合：同一 media_root 只应出现一次"
-    reason: "SELECT 没有 ORDER BY，结果顺序依赖表内物理顺序。这是比较方式（集合 / 对齐键），不是字段路径，所以单独用 collections 表达。未批准前仍按顺序比较。"
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail, catalog.folder_specials.get, user_state.recent_watched, catalog.library_settings.list], tables: [tags, library_settings]}
+    compare:
+      mode: identical
+    reason: "读取 tags 和 library_settings 沿用 Python 查询顺序。HTTP 和 DB 导出沿用各自原有比较方式。"
 
   - id: R-030
     diff: DIFF-030
@@ -843,12 +837,17 @@ diff_rules:
 
   - id: R-033
     diff: DIFF-033
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: extract_jav_code}
-    verify: "金标 title_match.code.json 的 extract_jav_code 逐条比较"
-    reason: "纯函数。"
+    compare:
+      mode: conditional
+      when: {explicit_match: preceded-by-whitespace}
+      then: {mode: right-authoritative, require: {result: "同一输入上既有紧凑模式的匹配结果，未命中为 None"}}
+      else: {mode: identical}
+    verify: "E3 的 mt-naming 测试对照 title_match.code.json；输入 hello ABP-123 ABC456 应继续匹配 ABC-456，只有 hello ABP-123 时紧凑模式仍未命中。"
+    reason: "仅放行原本因显式番号前有空白而提前返回的分支。"
 
   - id: R-034
     diff: DIFF-034
@@ -861,12 +860,17 @@ diff_rules:
 
   - id: R-035
     diff: DIFF-035
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: clean_folder_name}
-    verify: "金标 title_match.matching.json 的 clean_* 与 title_matches 逐条比较"
-    reason: "纯函数。"
+    compare:
+      mode: conditional
+      when: {removed_four_digits: part-of-title}
+      then: {mode: right-authoritative, require: {result: "按 E3 的用例期望保留属于片名的数字，其他清洗步骤照旧"}}
+      else: {mode: identical}
+    verify: "E3 的 mt-naming 金标测试分别对 1917、2001.A.Space.Odyssey、Blade.Runner.2049 断言保留数字及正确匹配，其他命名金标除已登记项外相同。"
+    reason: "保留数字片名中的数字；具体清洗规则与案例期望由 E3 设计。"
 
   - id: R-036
     diff: DIFF-036
@@ -897,57 +901,73 @@ diff_rules:
 
   - id: R-039
     diff: DIFF-039
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
+    enforcement: do-not-waive
     scope: {kind: pure-function, crate: mt-naming, function: strip_language_suffix}
-    verify: "金标 anime_naming.parse.json 与 title_match.cleaning.json"
-    reason: "纯函数；Rust 正则的 $ 语义与 Python 不同，必须用 \\z 或手工裁剪。"
+    compare:
+      mode: identical
+    verify: "E3：用 anime_naming.parse.json 和 title_match.cleaning.json 对照 LF、CRLF 的清洗结果。"
+    reason: "保留 Python 对末尾单个换行的匹配与保留行为。"
 
   - id: R-040
     diff: DIFF-040
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
+    enforcement: do-not-waive
     scope: {kind: pure-function, crate: mt-naming, function: MEDIA_NOISE_PATTERN}
-    verify: "金标 + 单测（09 的对比规则栏写的是“无”）"
-    reason: "纯实现约束（re.VERBOSE 语义），对外不可观察。"
+    compare:
+      mode: identical
+    verify: "E3：用 title_match.cleaning.json 检查连续技术标签、分隔符与两次替换后的清洗结果。"
+    reason: "保留 verbose 模式及两次替换顺序。"
 
   - id: R-041
     diff: DIFF-041
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
+    enforcement: do-not-waive
     scope: {kind: pure-function, crate: mt-naming, function: title_matches}
-    verify: "金标 title_match.matching.json"
-    reason: "纯函数。"
+    compare:
+      mode: identical
+    verify: "E3：title_match.matching.json 逐项比较，包含 Aliens 与 Alien 仍互认。"
+    reason: "ADR-017 暂缓修改；复现 Python 的 romaji 子串匹配。"
 
   - id: R-042
     diff: DIFF-042
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
+    enforcement: waive
     scope: {kind: pure-function, crate: mt-naming, function: has_local_data}
-    verify: "金标 title_match.predicates.json"
-    reason: "纯函数。"
+    compare:
+      mode: conditional
+      when: {meaningful_local_metadata: true, cover_local: nonempty, stored_length: "<= 64", resolved_file: missing}
+      resolve: "裸缓存键指向配置的 covers_dir/<key>.jpg；本地文件路径指向其实际文件。检查解析目标是否为现有文件。"
+      then: {mode: right-authoritative, require: {result: false}}
+      else: {mode: identical}
+    verify: "E3：同一 16 字符裸键在 covers_dir 中有 JPG / 移走 JPG 时分别为真 / 假；另测普通长短本地路径存在 / 缺失、空路径，以及有文件但无有效元数据（假）。"
+    reason: "仅取消短路径自动算作已有封面的判断。有效的本地元数据仍是必要条件。"
 
   - id: R-043
     diff: DIFF-043
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
+    enforcement: do-not-waive
     scope: {kind: pure-function, crate: mt-naming, function: generate_keyword_queries}
-    verify: "金标 title_match.search.json"
-    reason: "纯函数。"
+    compare:
+      mode: identical
+    verify: "E3：title_match.search.json 逐项对照 generate_keyword_queries 的返回列表。"
+    reason: "已干净的名字不额外生成关键词。"
 
   - id: R-044
     diff: DIFF-044
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
+    enforcement: do-not-waive
     scope: {kind: pure-function, crate: mt-naming, function: extract_episode_number}
-    verify: "金标 anime_naming.parse.json 与 anime_naming.tokens.json"
-    reason: "纯函数。"
+    compare:
+      mode: identical
+    verify: "E3：anime_naming.parse.json 与 anime_naming.tokens.json 按值比较全角和半角集号。"
+    reason: "复现 Python 对全角数字集号的识别。"
 
   # ---- NFO / subtitles / scanner / routes -----------------------------------
   - id: R-045
@@ -1163,50 +1183,51 @@ diff_rules:
 
   - id: R-058
     diff: DIFF-058
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: pure-function, component: mod-metadata, function: scrape_result_to_legacy}
-    would_compare:
-      mode: conditional-db
-      surface: db-export
-      tables:
-        - table: movies
-          align: path
-          columns: [keywords, genre, studios]
-          left_condition: "raw 里的 keywords/genre/studios 被字典的重复键覆盖，恒等于 result.tags/genres/studios 的 join 结果"
-          right_condition: "删掉先写的那三个键，只保留 result.* 这一组"
-          require: {keywords_from_raw: never}
-      note: "未批准前按 Python 的实际输出比较：raw 里的同名值从不生效；如果右侧开始读 raw，必须判失败"
-    reason: "scrape_result_to_legacy 的返回字典里 keywords/genre/studios 各写两次，后者静默覆盖前者。注意这不是 mt-naming 的函数（任务卡的建议归类有误），它属于 mod-metadata 的 ScrapeResult 到 apply-fields 的纯映射，因此 scope 用 mod-metadata。"
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: db, tables: [movies], columns: [keywords, genre, studios]}
+    compare:
+      mode: identical
+    reason: "三个字段只来自 ScrapeResult 的对应列表；raw 中的同名值被覆盖。"
 
   - id: R-059
     diff: DIFF-059
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
-    scope: {kind: process, component: mod-metadata, field: scraper_cache.fetched_at}
-    verify: "缓存行为测试（E7/E8/E9）：在 TZ=UTC+8 下写入一个 fetched_at，断言 160h 时 Python 已过期、Rust 未过期；金标 metadata_orchestration 的 cache_reuse.json"
-    reason: "Python 用本地时区比较 datetime('now') 写入的 UTC 时间戳，UTC+8 上缓存提前 8 小时过期。待批准，未批准前按 Python 的有效期比较。"
+    enforcement: waive
+    scope: {kind: process, component: mod-metadata, tables: [scraper_cache, javdb_cache], column: fetched_at}
+    compare:
+      mode: conditional
+      when: {check: cache-ttl}
+      then: {mode: right-authoritative, require: {expired: "当前 UTC 时刻减去 UTC fetched_at 严格大于该缓存现有 TTL"}}
+      else: {mode: identical}
+    verify: "E7/E8/E9：固定时钟，对同一 UTC fetched_at 在 UTC 与 Asia/Shanghai 下检查 TTL 前、等于及刚超过 TTL；scraper_cache 与 javdb_cache 均沿用各自时限与旁路语义。"
+    reason: "修正 UTC 存储时间与本地时间直接相减导致的过期偏移。"
 
   - id: R-060
     diff: DIFF-060
-    registry_status: pending
-    harness: pending
-    enforcement: refuse-pass
-    scope: {kind: pure-function, component: mod-metadata, function: _tmdb_scrape_data}
-    would_compare:
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: mixed, routes: [catalog.detail], tables: [movies], columns: [content_rating, genre, javdb_thumbnails, status, studios, tagline]}
+    compare:
       mode: conditional-db
-      surface: db-export
-      tables:
-        - table: movies
-          align: path
-          columns: [content_rating, genre, status, studios, tagline, javdb_thumbnails]
-          left_condition: "auto 的 ID 路径少 13 个键，replace=true 时这 6 列被写成 NULL/空"
-          right_condition: "两条路径产出同一套 apply-fields，6 列保留非空值"
-          require: {auto_path_clears_no_non_empty_column: true}
-      note: "未批准前按 Python 的“auto 路径清空 6 列”比较；只放行这 6 列由空变非空，其余列仍逐列相同"
-    reason: "auto 的 ID 路径（_tmdb_scrape_data）比 scrape_result_to_legacy 少 13 个键。待批准，金标 tmdb.auto_path.json 已记录 missing_key_count=13 / cleared_field_count=6。"
+      snapshot: before-request
+      when: {scraper: auto, match: exact-tmdb-id, replace: true}
+      align: path
+      require:
+        columns: [content_rating, genre, javdb_thumbnails, status, studios, tagline]
+        value: "仅本次操作的目标影片、且原路径因缺键写空的列可变；以同一录制源记录的标题路径 apply-fields 独立算出每列期望值，按存储序列化逐列比较"
+        other_columns_identical: true
+        other_rows_identical: true
+      readback:
+        when: "已核实上述来源、操作与后态，且随后读取同一影片"
+        catalog.detail: [content_rating, genre, javdb_thumbnails, status, studios, tagline]
+        require: "只比较已验证的变列按冻结 detail 投影后的确切值，包括缩略图 JSON 解码与适用的原有缓存补全；其余字段、键集、状态精确相同"
+      else: {mode: identical}
+    verify: "A9c-G2。E7/E10 用 tmdb.auto_path.json 的 movie_603 核对同一源值、错误值、其他行列、无先行操作的回读；标题路径和空源值作对照。当前 A10 未实现该豁免。"
+    reason: "ADR-017 只补齐 auto 精确 ID 路径缺失的六列。"
 
   - id: R-061
     diff: DIFF-061
@@ -1336,21 +1357,169 @@ diff_rules:
 # --------------------------------------------------------------------------- #
   - id: R-070
     diff: DIFF-070
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
-    scope: {kind: global, area: javdatabase}
-    verify: "javdb_score/javdb_likes 选择器与真实页面不符（20 份录制页 0 次命中），修则改变用户可见评分"
-    reason: "待批准：修复会改变用户可见数据（评分/模糊搜索命中）。批准前按 Python 现状实现（恒 None / 恒定失败）。"
+    enforcement: do-not-waive
+    scope: {kind: process, component: plugin-javdatabase, fields: [javdb_score, javdb_likes]}
+    compare:
+      mode: identical
+    verify: "E9：离线回放 fixtures/golden/bangumi_javdb/javdb.parse.json 的评分和点赞，两者均按原样比较。"
+    reason: "ADR-017 暂缓修改，保留 Python 在录制页面上的空值。"
 
   - id: R-071
     diff: DIFF-071
-    registry_status: pending
+    registry_status: approved
     harness: not_applicable
-    enforcement: refuse-pass
-    scope: {kind: global, area: javdatabase}
-    verify: "模糊链卡片正则只认相对 /movies/，93 个真实卡片块中 0 相对 / 64 绝对 → 恒不可用"
-    reason: "待批准：修复会改变用户可见数据（评分/模糊搜索命中）。批准前按 Python 现状实现（恒 None / 恒定失败）。"
+    enforcement: waive
+    scope: {kind: process, component: plugin-javdatabase, function: search_javdb}
+    compare:
+      mode: conditional
+      when: {element: search-result-card, href: "绝对 HTTP(S) URL 且路径匹配既有 /movies/ 规则"}
+      then: {mode: right-authoritative, require: {candidate: "同一录制页将该链接写成相对路径时得到的候选"}}
+      else: {mode: identical}
+    verify: "E9：离线对照 javdb.fuzzy.json、javdb.search.json，分别回放相对、等价绝对、无影片链接的卡片，核对候选与降级顺序；追加真实录制须先获用户授权。"
+    reason: "仅扩展卡片 href 的 URL 形式，继续使用原有候选选择与降级策略。"
+
+  - id: R-090
+    diff: DIFF-090
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: route, routes: [scan.run]}
+    compare:
+      mode: conditional
+      when: {request: accepted-scan, response_contract: approved-E4-CCR}
+      then:
+        mode: right-authoritative
+        require: {status: 200, body: "严格按 E4 通过 CCR 补齐的成功响应比较，每个受理媒体库对应可查询的任务 id"}
+      else: {mode: identical}
+    verify: "E4：用受控扫描任务验证扫描尚未完成时已返回，按每库任务 id 查询 /api/tasks/{id} 和 /api/scan/status 直至完成；非法参数保持同步错误。CCR 定稿前不放行任意成功响应。"
+    reason: "ADR-017 允许受理后先返回；A10 现阶段对新增字段严格拒绝，E4 的响应 CCR 与时序测试就绪后再接入比较。回退 Python 后客户端仍可轮询 /api/scan/status。"
+
+  - id: R-091
+    diff: DIFF-091
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-net, plugin-runner], surface: outbound-connect}
+    compare:
+      mode: conditional
+      when: {plugin_origin: third-party-upload, check: outbound-connection}
+      then:
+        mode: right-authoritative
+        require: {destination: "白名单域名解析到受限地址时拒绝；每次连接及重定向都复核目标，只连接已审核的地址"}
+      else: {mode: identical}
+    verify: "C7b/E6b：离线假解析器与传输层分别验证首跳及各次重定向拒绝回环、局域网和链路本地地址，连接使用审核地址；三个内置源通过本地代理仍按 Python 行为。"
+    reason: "ADR-018 将出网目标地址检查限定为第三方上传插件，内置刮削器保留 hosts 和局域网代理兼容性。"
+
+  - id: R-092
+    diff: DIFF-092
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: route, routes: [backup.restore, backup.restore_upload]}
+    compare:
+      mode: conditional
+      when: {restore: succeeded, left_status: 200, right_status: 200, left_field_missing: "$.orphan_count"}
+      then:
+        mode: right-authoritative
+        require:
+          added_field: "$.orphan_count"
+          type: nonnegative-integer
+          value: "按 CCR-007 对兼容迁移后、切换前的同一候选库视图独立计数，精确等于以下三类源表行数之和（含 0）"
+          tags: "每条 movie_id 找不到 movies.id 的标签计一行，不重复计外键错误"
+          user_data: "所有用户逐行比较 item_id 与 CAST(movies.id AS TEXT) 的精确文本；未命中各计一行"
+          categories: "movie_ids 数组只要有一个可无损解释为整数的成员按 SQLite 数值语义找不到影片，该分类计一行；重复成员不重复计。坏 JSON、非数组、非 ID 自身不计，混合数组中有效 ID 照查"
+          existing_body: "按入口与备份类型保留原有 ok=true 与 message 原文；仅允许该顶层新增键，其他键、类型、值及状态不变"
+          other_fields_identical: true
+          restored_rows_identical: true
+      else: {mode: identical}
+    verify: "A9c-G3。FX-5a 核对 0 与 1+2+1=4、文本 01 与数值字符串 01、保留源行原值及计数失败中止；E15 两个成功响应都须有顶层整数字段，旧响应缺字段表示未统计。错误计数、附加键、行内容变化、失败响应均不能获豁免。"
+    reason: "ADR-018 / CCR-007：只新增经独立验证的孤立行计数，仍核对原 ok、message、完整键集与所有恢复行；DIFF-007/067 的结构校验和失败保全继续适用。"
+
+  - id: R-093
+    diff: DIFF-093
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-localmeta, function: find_nfo_file}
+    compare:
+      mode: conditional
+      when: {videos_in_folder: more-than-one, folder_nfo: absent}
+      then: {mode: right-authoritative, require: {result: "不使用任何 NFO"}}
+      else: {mode: identical}
+    verify: "mt-localmeta 单元测试覆盖单视频、多视频、有无 tvshow.nfo 三种情况；扫描测试断言多视频文件夹的 local_metadata 不含单集 NFO。"
+    reason: "DIFF-045 修好 NFO 解析后，单集 NFO 会被套用到同文件夹的所有影片。"
+
+  - id: R-094
+    diff: DIFF-094
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-localmeta, function: find_cover}
+    compare:
+      mode: conditional
+      when: {candidates: more-than-one}
+      then: {mode: right-authoritative, require: {result: "属于 Python 可能给出的结果之一，且重复运行相同"}}
+      else: {mode: identical}
+    verify: "fixtures/golden/scan 的多候选用例；同一输入重复运行结果相同。find_local_episode_still 与番号推导适用同一规则。"
+    reason: "Python 的结果取决于哈希种子和 readdir 顺序，不能作为基准。"
+
+  - id: R-096
+    diff: DIFF-096
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: login_throttle}
+    compare:
+      mode: conditional
+      when: {consecutive_failures_from_one_source: at-least-five}
+      then: {mode: right-authoritative, require: {result: "429，带 detail 与 Retry-After"}}
+      else: {mode: identical}
+    verify: "网关测试覆盖第 5、6 次失败、成功清零、私网与公网上限、已登录会话不受影响。"
+    reason: "Python 没有登录限速。"
+
+  - id: R-097
+    diff: DIFF-097
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: method_dispatch}
+    compare:
+      mode: conditional
+      when: {method: HEAD, get_route_exists: true}
+      then: {mode: right-authoritative, require: {result: "与同路径 GET 的状态和响应头一致，正文为空"}}
+      else: {mode: identical}
+    verify: "网关测试比较 HEAD 与 GET 的状态和响应头。"
+    reason: "FastAPI 对 GET 路由的 HEAD 返回 405，播放器常用 HEAD 查询大小。"
+
+  - id: R-098
+    diff: DIFF-098
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: trailing_slash_redirect}
+    compare:
+      mode: conditional
+      when: {status: 307}
+      then: {mode: right-authoritative, require: {result: "Location 去掉协议和主机后与 Python 相同"}}
+      else: {mode: identical}
+    verify: "网关测试断言 Location 以单个斜杠开头。"
+    reason: "绝对地址由客户端给出的 Host 拼成，可被用来跳转到外站。"
+
+  - id: R-099
+    diff: DIFF-099
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: static_cache_headers}
+    compare:
+      mode: conditional
+      when: {path_prefix: /assets, hashed_name: true}
+      then: {mode: right-authoritative, require: {result: "Cache-Control 为一年并带 immutable"}}
+      else: {mode: identical}
+    verify: "网关静态文件测试；不带哈希的文件不得长期缓存。"
+    reason: "文件名随内容变化，可以安全地长期缓存。"
 
   - id: R-072
     diff: DIFF-072
@@ -1624,9 +1793,8 @@ known_gaps:
     action: "业务卡按 verify 串联输入、原始前后态、提交、上游与文件。E11/D3d 独立核对正文图片 URL、下载结果、目标原行、缓存键和可读图片；A10 完成请求级条件裁决及反例前继续严格比较。D3c/D3d、E10/E11 通过 CCR 约定清理原因、持久操作标识、逐行目标、字段写序与事件恢复；未定的错误信封另走 CCR。"
   - id: A9-G1
     about: DIFF-027
-    issue: "09 的对比规则写“缺省字段视为 null”，与 08-verification.md section 2 的“区分 null 和缺省字段”直接冲突。"
-    status: pending
-    proposal: "若批准，只对 catalog.detail 关闭 null_vs_missing，并同步回写 08 section 2；未批准前保持严格。"
+    status: resolved
+    action: "ADR-017：catalog.detail 复现缓存命中与补字段行为，键集和值精确比较，区分 null 与缺省。"
   - id: A9-G2
     about: contracts/routes.yaml
     issue: "A9-G2 已消解：DIFF-016 已批准，routes.yaml 里 subtitles.fonts.upload / metadata.scraper_plugins.install 的 diffs 引用不再指向待批准项。保留本条目作为记录。"
@@ -1650,8 +1818,8 @@ known_gaps:
     action: "以 DIFF-046 为准；建议 A10 出报告时把该句标注为“切换后成立，切换前不成立”。"
   - id: A9-G7
     about: DIFF-023
-    issue: "progress_percent 的整数舍入差被写成 max_abs_delta 1，容易被误读为“容错”。"
-    action: "该字段在 DIFF-023 批准前一律不放行；批准后也只允许这一个字段、且只允许 1 的整数差。"
+    status: resolved
+    action: "ADR-017：DIFF-023 复现 Python 的 round-half-to-even，结果精确相等。"
   - id: A9b-G1
     about: tools/golden/validate_diff_rules.py
     issue: "A9 的 parse_registry 用裸 str.split('|') 切 GFM 表格行，把合法的转义管道 \\| 当成分隔符。09 的 DIFF-061 行含 `string \\| StaffMember[]`，被切成 10 列，状态列因此读成单元格 8（‘F2、F5、C2’），status_kind 返回 unknown，于是“已批准”的 DIFF 被判成不可放行。"
@@ -1661,14 +1829,30 @@ known_gaps:
     about: tools/golden/validate_diff_rules.py
     issue: "A9 的 self_test 与 negative_test 把 DIFF-013 / 016 / 050 硬编码成“待批准”样本。这三条现在都已批准，硬编码会让自测断言一个不再成立的判定。"
     owner: contract-owner
-    action: "已修：改为从登记表解析出第一条仍待批准的 DIFF 作为样本（_first_pending / _first_pending_routed / _first_pending_route），批准状态变化时自测自动跟着走。"
+    action: "A9c：在内存副本中注入 DIFF-998 / R-998，检查样本路由存在；两项负测分别断言 enforcement 与 harness 的错误。正式规则和登记文件不含样本。"
   - id: A9b-G3
     about: DIFF-058
     issue: "任务卡的建议归类把 DIFF-058 写成“纯函数 mt-naming”，但 scrape_result_to_legacy 属于 scrapers/utils.py，是 mod-metadata 的 ScrapeResult→apply-fields 映射，与 mt-naming（anime_naming/title_match）无关。"
     owner: contract-owner
-    action: "R-058 的 scope 用 mod-metadata + pure-function；如果 E7/E10 的实现把该映射放进别的 crate，只需改 scope.component，判定语义不变。"
+    action: "ADR-017：按 movies 中 keywords、genre、studios 三列精确比较映射结果，E7/E10 同时核对映射函数。"
   - id: A9b-G4
     about: DIFF-053
     issue: "语料里 updater.perform 有三条用例：missing-version（400）、unsupported-mode（500）、no-release（500）。R-053 只放行“无可用版本 → 409 / 上游不可达 → 502-503”，unsupported-mode 的 500 不在放行集合内。"
     owner: contract-owner
     action: "若 E16 决定把 unsupported-mode 也改成 400，必须另立 DIFF，不能借用 R-053；否则 unsupported-mode 仍按 Python 的 500 判定。"
+  - id: A9c-G1
+    about: DIFF-025
+    owner: A10 / E1c
+    issue: "候选选择与裁决尚不能证明指定分类为空或缺失，正确的空列表也会失败。"
+    action: "E1c 验证产品，A10 后续经授权用请求与库前态证明非零分类的成员条件，严格检查 200、空列表、整型 total=0 与整份响应键集；此前只作严格比较。"
+  - id: A9c-G2
+    about: [DIFF-018, DIFF-060]
+    owner: A10 / E1c / E2 / E7 / E10
+    issue: "DB 对比只能报告逐列差异；读取器未关联先行操作、前态、行自然键或刮削来源，合法后态和派生回读当前均会失败。"
+    action: "业务卡校验写入与回读，A10 后续经授权串联请求序号、操作前后快照及同一源记录，逐列/字段验证。缺少关联、错值、无关行列、任意其他列表或聚合变化均不得借本条放行。"
+  - id: A9c-G3
+    about: DIFF-092
+    owner: A10 / FX-5a / E15
+    issue: "两个入口新增 orphan_count 仍触发 HTTP 差异。DB 导出将 categories.movie_ids 替换为已匹配影片的有序路径；仅影片 1 存在时，[1,90,90,91] 改成 [1] 或 [1,999] 都可得到 DB 零差异。HTTP 两侧相同时两种损坏均可 pass、waived=0。"
+    action: "FX-5a 对迁移后、切换前同一候选视图独立计数；E15 分别用独立备份验证路径恢复和上传恢复。两者都须把候选与已恢复库中的 tags、user_data、categories 按主键对齐全列，并逐字节比较 categories.movie_ids 原始 TEXT。A10 负责将这两份原始快照与相应恢复操作绑定；只有原值保全、计数准确、原有成功字段相同才可放行精确计数键，缺证据仍拒绝豁免。"
+    cases: "原样恢复并正确报告 0 或 4 应通过专用验收，旧报告缺键仍为未统计。四行样本在两入口分别改写分类为 [1]（实际 4→3）或 [1,999]（4→4），无论两侧 HTTP 报告相同还是新增计数，都必须判原始行保全失败；普通回放的 pass 或独立计数相等均不足以证明保全。"

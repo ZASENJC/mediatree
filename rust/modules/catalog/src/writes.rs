@@ -50,15 +50,15 @@
 use mt_store::pyjson::Value;
 use storage_api::{CmdRequest, Fence, Scope};
 
-use crate::body::{parse_dict_body, Body};
-use crate::failure::Failure;
 use crate::handlers::require_enabled_media_root;
-use crate::query::path_int;
 use crate::state::Catalog;
 use crate::write::{
     commands, event_source, fenced, iso8601_now, leases, to_json, ulid_now, unfenced,
     write_failure, Command, Outcome,
 };
+use sdk::web::path_int;
+use sdk::web::Failure;
+use sdk::web::JsonObject;
 
 /// The lease time to live for `folder.delete`.
 ///
@@ -193,7 +193,7 @@ fn with_library_lease<T>(
 ///
 /// A 422 for a body that is not a JSON object, or a 503 when storaged is unreachable.
 pub fn setup_save(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let libraries = body
         .get("libraries")
         .map(to_json)
@@ -293,7 +293,7 @@ fn data_object<const N: usize>(
 ///
 /// `400 media_root required`, a 422 for a non-object body, or a 503.
 pub fn library_settings_save(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let media_root = body.string("media_root").unwrap_or_default();
     if media_root.is_empty() {
         return Err(Failure::text(400, "media_root required"));
@@ -370,7 +370,7 @@ pub fn library_settings_save(state: &Catalog, body: &[u8]) -> Result<Value, Fail
 /// `400 folder required`, `_require_enabled_media_root`'s three rejections,
 /// `400 No fields to update`, a 422 for a non-object body, or a 503.
 pub fn folder_edit(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let folder = body.string("folder").unwrap_or_default();
     let media_root = body.string("media_root").unwrap_or_default();
     if folder.is_empty() {
@@ -426,7 +426,7 @@ pub fn folder_edit(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
 /// `400 folder required`, `_require_enabled_media_root`'s rejections, a 422 for a
 /// non-object body, or a 503 when the lease or the delete cannot be done.
 pub fn folder_delete(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let folder = body.string("folder").unwrap_or_default();
     let media_root = body.string("media_root").unwrap_or_default();
     if folder.is_empty() {
@@ -466,7 +466,7 @@ pub fn folder_delete(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
 /// `400 folder required`, `_require_enabled_media_root`'s rejections when a root is
 /// given, a 422 for a non-object body, or a 503.
 pub fn folder_watched(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let folder = body.string("folder").unwrap_or_default();
     let media_root = body.string("media_root").unwrap_or_default();
     let watched = body
@@ -511,7 +511,7 @@ pub fn folder_watched(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
 /// `400 folder required`, `_require_enabled_media_root`'s rejections, a 422, a 503, or
 /// a storage failure while reading the folder back.
 pub fn folder_specials_save(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let folder = body.string("folder").unwrap_or_default();
     let media_root = body.string("media_root").unwrap_or_default();
     // `bool(data.get("show_specials", False))`
@@ -557,7 +557,7 @@ pub fn folder_specials_save(state: &Catalog, body: &[u8]) -> Result<Value, Failu
 /// 503.
 pub fn movie_edit(state: &Catalog, movie_id: &str, body: &[u8]) -> Result<Value, Failure> {
     let movie_id = path_int("movie_id", movie_id)?;
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let mut fields = serde_json::Map::new();
     for name in ["title", "code", "actress", "release_date", "duration"] {
         if body.contains(name) {
@@ -613,7 +613,7 @@ pub fn movie_delete(state: &Catalog, movie_id: &str) -> Result<Value, Failure> {
 /// `HTTPException(status_code=400)` with no detail), a 422 for a non-object body, or a
 /// 503.
 pub fn library_passwords_save(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let media_root = body.string("media_root").unwrap_or_default();
     if media_root.is_empty() {
         return Err(Failure::bad_request());
@@ -648,7 +648,7 @@ pub fn library_passwords_save(state: &Catalog, body: &[u8]) -> Result<Value, Fai
 ///
 /// `400 name required` (DIFF-051), a 422 for a non-object body, or a 503.
 pub fn categories_create(state: &Catalog, body: &[u8]) -> Result<Value, Failure> {
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let name = required_name(&body)?;
     let movie_ids = body
         .get("movie_ids")
@@ -689,7 +689,7 @@ pub fn categories_create(state: &Catalog, body: &[u8]) -> Result<Value, Failure>
 /// a 503.
 pub fn categories_update(state: &Catalog, cat_id: &str, body: &[u8]) -> Result<Value, Failure> {
     let cat_id = path_int("cat_id", cat_id)?;
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let name = required_name(&body)?;
     let movie_ids = body
         .get("movie_ids")
@@ -736,7 +736,7 @@ pub fn categories_delete(state: &Catalog, cat_id: &str) -> Result<Value, Failure
 /// 503.
 pub fn movie_tags_add(state: &Catalog, movie_id: &str, body: &[u8]) -> Result<Value, Failure> {
     let movie_id = path_int("movie_id", movie_id)?;
-    let body = parse_dict_body(body)?;
+    let body = JsonObject::parse(body)?;
     let tag = body.string("tag").unwrap_or_default();
     if tag.is_empty() {
         return Err(Failure::bad_request());
@@ -843,7 +843,7 @@ fn is_falsy(value: &serde_json::Value) -> bool {
 /// # Errors
 ///
 /// `400 name required`.
-fn required_name(body: &Body) -> Result<String, Failure> {
+fn required_name(body: &JsonObject) -> Result<String, Failure> {
     match body.exact_string("name") {
         Some(name) if !name.is_empty() => Ok(name.to_owned()),
         _ => Err(Failure::text(400, "name required")),
@@ -856,7 +856,7 @@ fn required_name(body: &Body) -> Result<String, Failure> {
 /// `save_category` mutates the dict it was handed (`database.py:1146-1152`): the id is
 /// assigned *after* the two input members were already present. A body without
 /// `movie_ids` gets `[]`, because Python wrote an empty column and echoes the same.
-fn echo_category(body: &Body, id: i64) -> Value {
+fn echo_category(body: &JsonObject, id: i64) -> Value {
     let mut pairs: Vec<(String, Value)> = Vec::new();
     if let Some(name) = body.get("name") {
         pairs.push(("name".to_owned(), name.clone()));
@@ -912,7 +912,7 @@ mod tests {
         let failure = movie_tags_add(&state, "1", br#"{"tag":"x"}"#).expect_err("no writer");
         assert_eq!(failure.status().as_u16(), 503);
         assert_eq!(
-            crate::http::compact_error(&failure.envelope()),
+            failure.body(),
             "{\"detail\":\"存储服务暂不可用\",\"code\":\"storage_unavailable\"}"
         );
     }

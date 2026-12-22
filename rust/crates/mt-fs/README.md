@@ -1,46 +1,32 @@
 # mt-fs
 
-由任务卡 **C7** 实现。path containment, symlink-escape rejection, atomic writes,
-safe archive extraction.
+限定根目录的读写、原子写入、归档解包。模块访问媒体库、封面、备份等路径都经过这里。
 
-行为来自 [02-architecture.md](../../../docs/rust-refactor/02-architecture.md) 第 2.3 节、
-[09-diff-registry.md](../../../docs/rust-refactor/09-diff-registry.md) 的 **DIFF-055 / DIFF-066**，
-以及 [specs/backup.md](../../../docs/rust-refactor/specs/backup.md) 第 3.4 节（B10 的正确顺序）。
+## 选哪个入口
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
-
-## API
-
-| 项 | 内容 |
+| 场景 | 用法 |
 |---|---|
-| `Root` | 一次性 canonicalise 的根目录；`resolve_existing` / `resolve_for_create` |
-| `Contained` | **证明**路径在根内的值；拿不到它就无法取得底层路径 |
-| `clean_untrusted` | 去 NUL、`\\`→`/`、拒 `..` 与绝对前缀（纯文本，先于任何 FS 调用） |
-| `write_atomic` / `write_atomic_with` | 同级临时文件 + fsync + rename + 目录 fsync（DIFF-006） |
-| `read_capped` | 带上限读取，避免无界缓冲 |
-| `archive::extract` | 先校验**整个**归档（类型、路径、linkname、总量），再写任何字节 |
+| 播放、探测扫描登记过的媒体文件 | `root.open_library_file(path)` |
+| 数据库里保存的封面、剧照绝对路径（Python `_safe_local_file`） | `root.resolve_path(path)?.open()`，多个根依次尝试 |
+| 请求里的相对路径（`/api/media/{path}`、静态文件） | `root.resolve_existing(relative)?.open()` |
+| 写文件 | `write_atomic(&root.resolve_for_create(relative)?, bytes)`；流式用 `write_atomic_with(target, mode, …)` |
+| 上级目录可能不存在 | 先 `.create_parent()?`；建目录用 `.create_dir_all()` |
+| 解包 | `extract_file(path, root, limits)`；已打开并校验过摘要的文件用 `extract_archive(&mut file, …)` |
 
-## DIFF-055：symlink 穿越怎么被挡住的
+`Contained::as_path()` 只用于日志，或传给 ffmpeg 这类只接受路径的程序。
 
-Python 的 `_safe_extract_tar()`（`updater.py:1007-1016`）只校验 `member.name` 拼出的路径，
-然后 `tar.extractall(target)` —— 而 `extractall` **会跟随已经落盘的符号链接**。归档里先放
-`link -> /tmp/outside`、再放 `link/escaped.txt`，校验全部通过，文件被写到目标外（总协调已实测）。
+## 符号链接
 
-`mt-fs` 按 **B10 的正确顺序** 逐项校验：
+- 一般路径：链接可以指向根内任何位置（绝对或相对），指向根外则拒绝，与 Python 的 `resolve()` 加 `is_relative_to()` 相同。
+- `open_library_file` 例外：路径字面上在根内即可，链接可以指向其他磁盘。Python 会扫描并播放这样的链接，不能让用户升级后放不了。
+- 根目录自身可以是链接。
 
-1. **先拒类型**：symlink / hardlink / device / FIFO 一律停止（应用包与备份都不需要链接）。
-   这一步就切断了攻击链——磁盘上没有链接，后面的成员无从穿越。
-2. **再校验 `member.name`**：`clean_untrusted` 之后逐段 canonicalise，`..`、绝对路径、
-   以及任何一段是"指向根外的 symlink"都会被拒。
-3. **同时校验 `member.linkname`**：即使成员已被拒，也会把 linkname 解析出来放进错误信息，
-   这样"链接指向哪里"在日志里可读，将来若有人放开链接也不会悄悄漏掉这一步。
+## 约束
 
-`extract` 还有两道总量闸门（DIFF-066）：成员数与解压后字节总数，在写第一个字节之前判定。
-
-## 测试
-
-`cargo test -p mt-fs` 覆盖：`../` 与绝对路径、根内/根外 symlink、白名单 symlink 放行、
-原子写的失败回滚（目标文件保持旧内容、无残留临时文件）、symlink / hardlink / 设备成员、
-压缩炸弹、预先存在的 symlink 目录、空成员名。恶意归档用**手写的 512 字节 tar 头**构造，
-因为 `tar-rs` 的 builder 拒绝生成含 `..` 的名字——而攻击者不用 `tar-rs`。
+- `Contained` 持有解析时打开的上级目录，读写都相对这个句柄并带 `O_NOFOLLOW`。解析之后目录或文件被换成链接，不会影响根外的内容。
+  它应随用随建，不要长期保存；`Root` 可以长期保存。
+- 写入总是先写同目录的临时文件再改名，不改动原 inode，其他硬链接保持原样。新文件默认 `0600`，已有文件保留权限。
+  改名后目录同步失败会返回错误，此时内容已经替换。
+- 解包先完整检查一遍再写入，两遍内容不一致即报错。大小按实际写出的字节计算，解析器读入内存的元数据每个成员不超过 1 MiB。
+  出错时目标目录可能留有部分文件，所以要解到临时目录，成功后再改名启用。
+- 归档里的链接和设备一律拒绝。权限只区分 `0755` 与 `0644`。
