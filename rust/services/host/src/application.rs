@@ -89,6 +89,12 @@ impl Application {
         self.root.join("bin/mt-plugin-runner")
     }
 
+    /// The program that tries out an uploaded plugin.
+    #[must_use]
+    pub fn plugin_checker(&self) -> PathBuf {
+        self.root.join("bin/plugin-runner")
+    }
+
     /// The scraper plugins shipped with the application.
     #[must_use]
     pub fn plugins_dir(&self) -> PathBuf {
@@ -145,7 +151,7 @@ pub(crate) fn subdirectories(parent: &Path) -> Vec<String> {
 }
 
 /// `entry` below `dir`, refused unless it is an existing file inside it.
-pub(crate) fn program_in(dir: &Path, entry: &str) -> Result<PathBuf, String> {
+fn program_in(dir: &Path, entry: &str) -> Result<PathBuf, String> {
     let relative = Path::new(entry);
     let inside = relative
         .components()
