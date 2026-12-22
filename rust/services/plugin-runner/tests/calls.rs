@@ -36,16 +36,37 @@ async fn memory_is_capped_and_a_failed_call_leaves_the_next_one_alone() {
 }
 
 #[tokio::test]
+async fn a_plugin_that_aborts_on_a_failed_allocation_only_loses_that_call() {
+    let runner = load(|_| ()).await;
+    let context = ScrapeContext::default();
+    let aborted = runner.call(&context, search("hog-hard")).await;
+    let error = aborted.unwrap_err();
+    assert_eq!(error.code(), "resource-exhausted", "{error}");
+    assert!(error.message().starts_with("插件内存超过上限"), "{error}");
+    let next = runner.call(&context, search("fine")).await;
+    assert_eq!(next.unwrap()[0]["title"], "fine #0");
+}
+
+#[tokio::test]
 async fn one_time_budget_covers_computing_and_waiting_for_the_upstream() {
     let upstream = Upstream::slow(Duration::from_secs(5));
     let mut config = config(upstream);
     config.manifest.resources.call_timeout_ms = 300;
     config.manifest.resources.max_concurrency = 1;
     let runner = PluginRunner::load(config).await.unwrap();
-    for query in ["spin", "http:http://api.example.test/"] {
+    let exceeded = "插件执行时间超过上限";
+    let waiting = format!("{exceeded}。最近一次请求失败：请求上游超时");
+    for (query, message) in [
+        ("spin", exceeded),
+        ("http:http://api.example.test/", &waiting),
+    ] {
         let started = Instant::now();
         let result = runner.call(&ScrapeContext::default(), search(query)).await;
-        assert_eq!(result.unwrap_err().code(), "resource-exhausted", "{query}");
+        let error = result.unwrap_err();
+        assert_eq!(
+            (error.code(), error.message()),
+            ("resource-exhausted", message)
+        );
         let elapsed = started.elapsed();
         assert!(
             elapsed >= Duration::from_millis(290),

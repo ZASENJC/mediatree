@@ -9,6 +9,13 @@
   掉线、没有权限、读取出错都跳过。`$DATA_DIR/covers` 只读，写入归 artwork。
 - 检查点先记下要写的目录再提交，续跑时靠它认出已经写进去的，并补发 `metadata.applied`。
 
+## 测试数据
+
+- `tests/fixtures/season_merge.json`：并季的期望值，由同目录的 `season_merge.py` 运行 Python 后端生成。
+- `tests/fixtures/plugin_answers.jsonl`：真实插件对 `fixtures/upstream` 的应答。缺少应答时，设
+  `MT_RECORD_PLUGINS=<目录>` 再跑测试会补录，目录里要有 `bin/plugin-runner`、
+  `plugins/<名字>/plugin.json` 和只含测试令牌的 `tmdb.conf`。
+
 ## 与 artwork 的约定
 
 封面与剧照由 artwork 下载和保存。任何一步失败都不影响元数据落库：metadata 只记日志，继续往下走。

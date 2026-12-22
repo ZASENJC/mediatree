@@ -21,7 +21,11 @@ async fn only_listed_hosts_are_reached_on_every_hop() {
     assert!(upstream.urls().is_empty());
 
     let redirected = report(&runner, "http:http://sub.api.example.test/").await;
-    assert_eq!(redirected, refused("evil.example"));
+    assert_eq!(
+        redirected,
+        "fetch-error: `http://sub.api.example.test` 跳转到了 `https://evil.example`，\
+         后者不在允许访问的名单内"
+    );
     let answered = report(&runner, "http:http://api.example.test/a").await;
     assert_eq!(answered, "status=200 body=hi headers=0");
     assert_eq!(
@@ -227,7 +231,11 @@ async fn a_running_call_keeps_the_allowlist_it_started_with() {
     };
     let (running, later) = tokio::join!(report(&runner, query), change);
     assert_eq!(running, "status=200 body=hi headers=0");
-    assert_eq!(later, refused("one.example"));
+    assert_eq!(
+        later,
+        "fetch-error: `http://api.example.test` 跳转到了 `https://one.example`，\
+         后者不在允许访问的名单内"
+    );
 }
 
 #[tokio::test]

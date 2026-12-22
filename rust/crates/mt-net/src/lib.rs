@@ -8,12 +8,13 @@ mod image;
 #[cfg(feature = "online")]
 mod online;
 mod policy;
+mod redact;
 mod replay;
 mod transport;
 
 pub use address::is_allowed_for_third_party;
 pub use client::{Client, Request};
-pub use error::NetError;
+pub use error::{NetError, Proxy, Unanswered};
 pub use image::{fetch_image, Image, IMAGE_TIMEOUT};
 #[cfg(feature = "online")]
 pub use online::Online;

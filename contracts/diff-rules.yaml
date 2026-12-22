@@ -1573,11 +1573,11 @@ diff_rules:
     scope: {kind: pure-function, crate: storaged, function: catalog_folder_edit_and_delete}
     compare:
       mode: conditional
-      when: {folder_name_contains_like_wildcard: true}
+      when: {folder_name_contains_like_wildcard_or_differs_only_in_case: true}
       then: {mode: right-authoritative, require: {result: "只影响字面目录及其后代"}}
       else: {mode: identical}
-    verify: "storaged 测试用含百分号和下划线的目录名核对受影响的行。"
-    reason: "Python 的 LIKE 没有转义，删除操作会误伤别的目录且不可恢复。"
+    verify: "storaged 测试用含百分号、下划线和仅大小写不同的目录名核对受影响的行。"
+    reason: "Python 的 LIKE 没有转义，也不分大小写，删除操作会误伤别的目录且不可恢复。"
 
   - id: R-102
     diff: DIFF-102
@@ -1676,6 +1676,20 @@ diff_rules:
       else: {mode: identical}
     verify: "具名测试覆盖限流与恢复。"
     reason: "出错不代表没有这一季，合并会写错集号。"
+
+  - id: R-109
+    diff: DIFF-109
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: metadata, function: run_chain}
+    compare:
+      mode: conditional
+      when: {tmdb_token_rejected: true}
+      then: {mode: right-authoritative, require: {result: "停止并提示，不改用 Bangumi"}}
+      else: {mode: identical}
+    verify: "metadata 测试覆盖令牌失效、未配置和连不上三种情况。"
+    reason: "悄悄换来源会把较差的结果作为已完成保存。"
 
   - id: R-095
     diff: DIFF-095

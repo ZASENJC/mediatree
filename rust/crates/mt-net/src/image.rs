@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use bytes::Bytes;
-use tokio::time::timeout;
+use tokio::time::{timeout_at, Instant};
 
 use crate::client::{host_of, parse_url};
 use crate::{Hop, Hosts, NetError, Source, Transport, MAX_BODY};
@@ -39,7 +39,9 @@ pub async fn fetch_image(
     headers: &[(String, String)],
     silence: Duration,
 ) -> Result<Image, NetError> {
-    timeout(TOTAL_TIMEOUT, follow(transport, url, headers, silence))
+    let deadline = Instant::now() + TOTAL_TIMEOUT;
+    let image = follow(transport, url, headers, silence, deadline);
+    timeout_at(deadline, image)
         .await
         .unwrap_or(Err(NetError::Timeout))
 }
@@ -49,6 +51,7 @@ async fn follow(
     url: &str,
     headers: &[(String, String)],
     silence: Duration,
+    deadline: Instant,
 ) -> Result<Image, NetError> {
     let hosts = Hosts::new(IMAGE_HOSTS)?;
     let mut url = parse_url(url)?;
@@ -63,6 +66,7 @@ async fn follow(
             body: None,
             source: Source::Builtin,
             timeout: silence,
+            deadline,
             max_body: MAX_BODY,
         };
         let response = transport.send(hop).await?;
