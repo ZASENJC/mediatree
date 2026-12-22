@@ -10,6 +10,7 @@ use std::sync::LazyLock;
 use mt_fs::Root;
 use regex::Regex;
 use rustix::fs::{renameat_with, RenameFlags, CWD};
+use rustix::io::Errno;
 use serde_json::Value;
 
 use crate::version::{self, bare};
@@ -124,12 +125,15 @@ impl Packages {
         if !target.exists() {
             return fs::rename(staging, target);
         }
-        if renameat_with(CWD, staging, CWD, target, RenameFlags::EXCHANGE).is_err() {
+        match renameat_with(CWD, staging, CWD, target, RenameFlags::EXCHANGE) {
+            Ok(()) => fs::remove_dir_all(staging),
             // 个别文件系统不支持互换。
-            fs::remove_dir_all(target)?;
-            return fs::rename(staging, target);
+            Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {
+                fs::remove_dir_all(target)?;
+                fs::rename(staging, target)
+            }
+            Err(error) => Err(error.into()),
         }
-        fs::remove_dir_all(staging)
     }
 
     /// 切回上一个版本，返回它的指针值。
