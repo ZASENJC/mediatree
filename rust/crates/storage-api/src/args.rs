@@ -122,6 +122,18 @@ pub struct ApplyScraped {
     /// are, for copying one folder's stored row to its siblings (DIFF-075).
     #[serde(default)]
     pub provided_only: bool,
+    /// What the details page falls back to; absent leaves that table alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub javdb_cache: Option<JavdbCache>,
+}
+
+/// One `javdb_cache` row, stored in the same transaction as the movies.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JavdbCache {
+    /// The `movies.code` it belongs to; an existing row is replaced.
+    pub code: String,
+    /// The parsed page with Python's key names. An empty object removes the row.
+    pub data: Map<String, Value>,
 }
 
 /// `metadata.apply_movie`: writes one scraped result to exactly one main movie.
@@ -147,6 +159,9 @@ pub struct ApplyMovie {
         skip_serializing_if = "Option::is_none"
     )]
     pub review: Option<Option<String>>,
+    /// What the details page falls back to; absent leaves that table alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub javdb_cache: Option<JavdbCache>,
 }
 
 /// `metadata.match_episodes`: per-episode data for the movies of one folder.
