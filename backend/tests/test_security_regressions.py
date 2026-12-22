@@ -1,8 +1,11 @@
 import base64
+import errno
+import hmac
 import io
 import os
 import tarfile
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -16,7 +19,7 @@ from app.routers import media as media_router
 from app.routers import subtitles as subtitles_router
 from app.routers import update as update_router
 from app.config import fetch_safe_image
-from app.updater import _format_command_for_logs, _trim_update_logs
+from app.updater import _format_command_for_logs, _safe_extract_tar, _trim_update_logs
 
 
 class SecurityRegressionTest(unittest.TestCase):
@@ -243,6 +246,114 @@ class SecurityRegressionTest(unittest.TestCase):
 
             response = client.get("/api/media-roots")
             self.assertEqual(response.status_code, 401)
+
+    def test_media_tokens_are_rejected_until_admin_exists(self):
+        config.settings.auth_user = ""
+        config.settings.auth_pass = ""
+        payload = f"media:{int(time.time()) + 3600}:nonce"
+        published_defaults = ("mediatree-uninitialized-token-secret", ":", "")
+
+        with TestClient(main.app) as client:
+            tokens = [
+                f"{payload}:{hmac.new(key.encode(), payload.encode(), 'sha256').hexdigest()}"
+                for key in published_defaults
+            ]
+            tokens.append(security.sign_media_token(int(time.time()) + 3600, "nonce"))
+            for token in tokens:
+                for path in ("/api/stream/1", "/api/media/Movie.mp4"):
+                    response = client.get(path, params={"token": token})
+                    self.assertEqual(response.status_code, 401, (path, token))
+
+    def _assert_locked(self, settings):
+        self.assertTrue(settings.config_unreadable)
+        self.assertFalse(settings.auth_configured)
+
+    def test_unreadable_config_does_not_reopen_admin_setup(self):
+        for content in ("", '{"auth_user": "adm', "[]"):
+            with self.subTest(content=content):
+                path = Path(config.settings.config_path)
+                path.write_text(content)
+                try:
+                    with self.assertLogs("mediatree", level="ERROR"):
+                        config.settings.load_persisted_config()
+                    self._assert_locked(config.settings)
+                    with TestClient(main.app) as client:
+                        setup = client.post(
+                            "/api/auth/setup",
+                            json={"username": "attacker", "password": "new-secret"},
+                        )
+                        login = client.post(
+                            "/api/auth/login",
+                            json={"username": "admin", "password": "secret"},
+                        )
+                        basic = client.get("/api/media-roots", headers=self.auth_headers())
+                    self.assertEqual(setup.status_code, 503)
+                    self.assertIn("config.json", setup.json()["detail"])
+                    self.assertEqual(login.status_code, 503)
+                    self.assertEqual(basic.status_code, 401)
+                    self.assertFalse(config.settings.save_config())
+                    self.assertEqual(path.read_text(), content)
+                finally:
+                    path.unlink()
+                    config.settings.load_persisted_config()
+        self.assertTrue(config.settings.auth_configured)
+
+    def test_config_is_replaced_atomically(self):
+        path = Path(config.settings.config_path)
+        self.assertTrue(config.settings.save_config())
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        path.chmod(0o640)
+        before = path.read_text()
+
+        config.settings.tmdb_access_token = "changed"
+        with patch("app.config.os.replace", side_effect=OSError(errno.ENOSPC, "full")):
+            with self.assertLogs("mediatree", level="ERROR"):
+                self.assertFalse(config.settings.save_config())
+        self.assertEqual(path.read_text(), before)
+
+        with patch("app.config.os.replace", side_effect=OSError(errno.EBUSY, "bind mount")):
+            self.assertTrue(config.settings.save_config())
+        self.assertIn("changed", path.read_text())
+
+        self.assertTrue(config.settings.save_config())
+        self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+        self.assertEqual([p.name for p in self.data_dir.glob(".config-*")], [])
+
+    def test_auth_setup_fails_when_credentials_cannot_be_saved(self):
+        config.settings.auth_user = ""
+        config.settings.auth_pass = ""
+
+        with TestClient(main.app) as client:
+            with patch("app.config._write_json_atomically", side_effect=OSError("read-only")):
+                response = client.post(
+                    "/api/auth/setup",
+                    json={"username": "admin", "password": "new-secret"},
+                )
+
+        self.assertEqual(response.status_code, 500)
+        self.assertFalse(config.settings.auth_configured)
+
+    def test_app_package_extraction_rejects_links(self):
+        target = self.root / "staging"
+        target.mkdir()
+        outside = self.root / "outside"
+        outside.mkdir()
+        for link_type in (tarfile.SYMTYPE, tarfile.LNKTYPE):
+            with self.subTest(link_type=link_type):
+                archive = self.root / "bad.tar.gz"
+                with tarfile.open(archive, "w:gz") as tar:
+                    link = tarfile.TarInfo("app")
+                    link.type = link_type
+                    link.linkname = str(outside)
+                    tar.addfile(link)
+                    data = b"escape"
+                    info = tarfile.TarInfo("app/escaped.txt")
+                    info.size = len(data)
+                    tar.addfile(info, io.BytesIO(data))
+                with self.assertRaises(ValueError):
+                    _safe_extract_tar(archive, target)
+                self.assertEqual(list(target.iterdir()), [])
+                self.assertEqual(list(outside.iterdir()), [])
 
     def test_auth_middleware_lives_in_security_module(self):
         self.assertIs(main.AuthMiddleware, security.AuthMiddleware)
