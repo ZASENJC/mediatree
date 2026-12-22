@@ -1454,6 +1454,7 @@ name = "mt-fs"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "rustix",
  "tar",
  "tempfile",
 ]
@@ -1480,16 +1481,28 @@ version = "0.0.0"
 name = "mt-net"
 version = "0.0.0"
 dependencies = [
+ "bytes",
  "reqwest",
+ "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
 ]
 
 [[package]]
 name = "mt-proc"
 version = "0.0.0"
 dependencies = [
- "libc",
+ "bytes",
+ "futures-core",
+ "futures-util",
+ "rustix",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
