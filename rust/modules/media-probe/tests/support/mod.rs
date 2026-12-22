@@ -1,0 +1,129 @@
+//! media-probe、playback、subtitles 共用：夹具副本、金标与 HTTP 语料回放。
+
+#![allow(dead_code)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use axum::body::Body;
+use axum::http::{header, Request};
+use mt_proc::Spec;
+use sdk::context::ModulePaths;
+use sdk::testkit::{Reply, TestWorld};
+use serde_json::Value;
+use sha2::{Digest as _, Sha256};
+
+pub fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures")
+}
+
+/// 本测试程序专用的目录，内有 `fixtures/media` 的副本，并且是当前目录：
+/// 夹具数据库里的路径是相对的 `fixtures/media/…`。同一程序内的测试共用它，
+/// 要改媒体文件的测试各用各的影片。
+pub fn workspace() -> &'static Path {
+    static WORKSPACE: OnceLock<PathBuf> = OnceLock::new();
+    WORKSPACE.get_or_init(|| {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(env!("CARGO_CRATE_NAME"));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("fixtures")).unwrap();
+        let (from, to) = (fixtures().join("media"), dir.join("fixtures/media"));
+        run("cp", &["-a", from.to_str().unwrap(), to.to_str().unwrap()]);
+        std::env::set_current_dir(&dir).unwrap();
+        dir
+    })
+}
+
+/// 数据库与数据目录都是新的副本；媒体根目录与语料录制时一样是 `fixtures`。
+pub async fn world(module: &str) -> TestWorld {
+    let media_root = workspace().join("fixtures");
+    let world = TestWorld::new(module).await;
+    let database = world.dir().join("mediatree.db");
+    fs::copy(fixtures().join("db/user-state.db"), &database).unwrap();
+    let data = world.dir().join("data");
+    fs::create_dir(&data).unwrap();
+    let path = std::env::var_os("PATH").unwrap();
+    world.with_env("PATH", path).with_paths(ModulePaths {
+        db_path: Some(database),
+        data_dir: Some(data),
+        media_root: Some(media_root),
+        ..ModulePaths::default()
+    })
+}
+
+pub fn run(program: &str, args: &[&str]) {
+    let spec = Spec::new(program, args.iter().copied()).with_timeout(None);
+    let output = mt_proc::run(spec).unwrap();
+    assert!(output.success(), "{program}: {}", output.stderr.as_str());
+}
+
+pub fn golden(name: &str) -> Value {
+    let path = fixtures().join("golden/playback_subtitles").join(name);
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+/// 语料里的一条请求与 Python 的响应。
+pub struct Case(Value);
+
+/// `module.` 开头的语料，按录制顺序。401 由网关负责，不在模块里回放。
+pub fn corpus(module: &str) -> Vec<Case> {
+    let mut cases = Vec::new();
+    for file in ["normal", "boundary", "error"] {
+        let path = fixtures().join(format!("http-corpus/{file}.jsonl"));
+        for line in fs::read_to_string(path).unwrap().lines() {
+            let case: Value = serde_json::from_str(line).unwrap();
+            let route = case["route_id"].as_str().unwrap();
+            let refused = case["response"]["status"] == 401;
+            if route.split('.').next() == Some(module) && !refused {
+                cases.push(Case(case));
+            }
+        }
+    }
+    cases.sort_by_key(|case| case.0["seq"].as_u64());
+    assert!(!cases.is_empty(), "no corpus for {module}");
+    cases
+}
+
+impl Case {
+    pub fn id(&self) -> &str {
+        self.0["case_id"].as_str().unwrap()
+    }
+
+    pub fn request(&self) -> Request<Body> {
+        let recorded = &self.0["request"];
+        let text = |key: &str| recorded[key].as_str().unwrap();
+        let mut request = Request::builder()
+            .method(text("method"))
+            .uri(text("path"))
+            .header("x-forwarded-proto", "http")
+            .header("x-forwarded-host", "127.0.0.1")
+            .header("x-forwarded-port", "28612");
+        for (name, value) in recorded["headers"].as_object().unwrap() {
+            request = request.header(name, value.as_str().unwrap());
+        }
+        request.body(Body::empty()).unwrap()
+    }
+
+    /// 状态、录下的每个响应头和响应体都与 Python 相同。
+    pub fn assert_matches(&self, reply: &Reply) {
+        let (id, recorded) = (self.id(), &self.0["response"]);
+        assert_eq!(reply.status.as_u16(), recorded["status"], "{id}");
+        for (name, value) in recorded["headers"].as_object().unwrap() {
+            let actual = reply.headers.get(name).map(|v| v.to_str().unwrap());
+            assert_eq!(actual, value.as_str(), "{id}: {name}");
+        }
+        let body = &recorded["body"];
+        if let Some(text) = body["text"].as_str().filter(|_| body["inline"] == true) {
+            assert_eq!(reply.text(), text, "{id}");
+        }
+        assert_eq!(sha256(&reply.body), body["sha256"], "{id}");
+        let sent = reply.headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN);
+        let wanted = recorded["headers"].get("access-control-allow-origin");
+        assert_eq!(sent.is_some(), wanted.is_some(), "{id}: CORS");
+    }
+}
+
+pub fn sha256(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+}
