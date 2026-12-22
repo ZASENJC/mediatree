@@ -14,7 +14,7 @@ use axum::Router;
 use futures_util::future::join_all;
 use sdk::testkit::{eventually, ModuleProcess, TestWorld};
 use serde_json::json;
-use support::{started, with_fake, world};
+use support::{started, with_fake, workspace, world};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_mod-subtitles");
 
@@ -113,4 +113,52 @@ async fn stuck_conversions_are_limited_and_stop_with_the_client() {
         assert!(left.elapsed() < Duration::from_secs(2), "ffmpeg survives");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
+}
+
+fn peak_memory(process: &ModuleProcess) -> u64 {
+    let status = fs::read_to_string(format!("/proc/{}/status", process.pid())).unwrap();
+    let line = status.lines().find(|line| line.starts_with("VmHWM"));
+    let kib = line.unwrap().split_whitespace().nth(1).unwrap();
+    kib.parse::<u64>().unwrap() / 1024
+}
+
+// DIFF-112
+#[tokio::test]
+async fn many_large_subtitles_at_once_use_bounded_memory() {
+    let subtitle = workspace().join("fixtures/media/Edge Cases/单视频目录/单视频.chs.ass");
+    let size = 60 * 1024 * 1024;
+    fs::write(&subtitle, "字幕\n".repeat(size / 7)).unwrap();
+    let world = world("subtitles").await;
+    let mut process = world.spawn(PROGRAM, 1);
+    process.wait_ready().await;
+    let client = process.client().clone();
+    let client = client.with_timeout(Duration::from_secs(60));
+    let before = peak_memory(&process);
+    let requests = (0..12).map(|_| async {
+        let request = Request::get("/api/subtitle/11/1000").header("x-mt-auth", "app");
+        let request = request.body(Body::empty()).unwrap();
+        let response = client.send(request).await.unwrap();
+        assert_eq!(response.status(), 200);
+        // 先收下响应头不读内容，让尽可能多的字幕同时留在内存里。
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let body = axum::body::to_bytes(response.into_body(), size).await;
+        body.unwrap().len()
+    });
+    assert_eq!(join_all(requests).await, [size / 7 * 7; 12]);
+    let grown = peak_memory(&process) - before;
+    println!("peak memory: {before} MiB + {grown} MiB");
+    assert!(grown < 400, "grew by {grown} MiB");
+}
+
+// DIFF-112
+#[tokio::test]
+async fn an_embedded_subtitle_over_the_limit_says_so() {
+    let too_much = "exec head -c 134217729 /dev/zero";
+    let world = with_fake(world("subtitles").await, "ffmpeg", too_much);
+    provide_probe(&world);
+    let mut process = world.spawn(PROGRAM, 1);
+    process.wait_ready().await;
+    let refused = process.get("/api/subtitle/21/2").await;
+    assert_eq!(refused.status, 413);
+    assert!(refused.text().contains("字幕超过 128 MB"));
 }

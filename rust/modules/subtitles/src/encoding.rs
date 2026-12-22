@@ -1,13 +1,24 @@
-use std::borrow::Cow;
-
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use encoding_rs::{Encoding, BIG5, EUC_JP, EUC_KR, GBK, ISO_2022_JP, SHIFT_JIS, UTF_8};
 
 /// 解码字幕文件，换行统一为 LF，去掉 BOM。`language` 是从文件名看出的语言。
-pub(crate) fn decode(bytes: &[u8], language: &str) -> (String, &'static Encoding) {
-    let encoding = detect(bytes, language);
-    let (text, encoding, _) = encoding.decode(bytes);
-    (unix_newlines(text), encoding)
+/// 大字幕几乎都是 UTF-8，就地处理，不另外复制一份。
+pub(crate) fn decode(mut bytes: Vec<u8>, language: &str) -> (String, &'static Encoding) {
+    let encoding = detect(&bytes, language);
+    if encoding != UTF_8 {
+        let text = encoding.decode(&bytes).0.into_owned();
+        return (unix_newlines(text), encoding);
+    }
+    if bytes.starts_with("\u{feff}".as_bytes()) {
+        bytes.drain(..3);
+    }
+    (unix_newlines(utf8(bytes)), encoding)
+}
+
+/// 损坏的字节换成 U+FFFD。
+pub(crate) fn utf8(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
 /// DIFF-046：先认 BOM，再试 UTF-8，最后按字符频次判断。
@@ -48,12 +59,23 @@ fn is_utf8(bytes: &[u8]) -> bool {
     errors * 10 <= characters
 }
 
-fn unix_newlines(text: Cow<'_, str>) -> String {
-    if text.contains('\r') {
-        text.replace("\r\n", "\n").replace('\r', "\n")
-    } else {
-        text.into_owned()
+fn unix_newlines(text: String) -> String {
+    if !text.contains('\r') {
+        return text;
     }
+    let mut bytes = text.into_bytes();
+    let mut kept = 0;
+    for index in 0..bytes.len() {
+        let byte = match bytes[index] {
+            b'\r' if bytes.get(index + 1) == Some(&b'\n') => continue,
+            b'\r' => b'\n',
+            byte => byte,
+        };
+        bytes[kept] = byte;
+        kept += 1;
+    }
+    bytes.truncate(kept);
+    utf8(bytes)
 }
 
 #[cfg(test)]
@@ -121,7 +143,7 @@ mod tests {
             let name = row["probe"].as_str().unwrap();
             let (text, bytes) = probe(name);
             assert_eq!(bytes.len(), row["size"], "{name}");
-            let (decoded, _) = decode(&bytes, "und");
+            let (decoded, _) = decode(bytes.clone(), "und");
             if name.ends_with("_nobom") {
                 // 内容恰好也是合法的 UTF-8，与 Python 一样原样读出。
                 assert_eq!(row["detected_encoding"], "utf-8-sig");
@@ -144,7 +166,7 @@ mod tests {
         for row in golden()["fixtures"].as_array().unwrap() {
             let path = row["path"].as_str().unwrap();
             let bytes = std::fs::read(root.join(path)).unwrap();
-            let (text, encoding) = decode(&bytes, "und");
+            let (text, encoding) = decode(bytes.clone(), "und");
             if path.ends_with("S01E01.chs.srt") {
                 assert_eq!((encoding, row["content_is_none"] == true), (GBK, true));
                 assert!(text.contains("\n简体中文 GBK 外挂字幕\n"), "{text}");
@@ -170,7 +192,7 @@ mod tests {
             let text = cue(text);
             let bytes = encoding.encode(&text).0;
             for language in ["und", "zh-cn", "zh-tw"] {
-                assert_eq!(decode(&bytes, language).0, text, "{language}");
+                assert_eq!(decode(bytes.to_vec(), language).0, text, "{language}");
             }
         }
     }
@@ -185,7 +207,7 @@ mod tests {
             ("네", EUC_KR, "kor"),
         ] {
             let bytes = encoding.encode(text).0;
-            assert_eq!(decode(&bytes, language).0, text);
+            assert_eq!(decode(bytes.to_vec(), language).0, text);
         }
     }
 
@@ -197,9 +219,9 @@ mod tests {
         ] {
             let mut bytes = bom.to_vec();
             bytes.extend("字幕\r\n二\r".encode_utf16().flat_map(encode));
-            assert_eq!(decode(&bytes, "zh-cn").0, "字幕\n二\n");
+            assert_eq!(decode(bytes, "zh-cn").0, "字幕\n二\n");
         }
-        assert_eq!(decode("\u{feff}字幕".as_bytes(), "und").0, "字幕");
+        assert_eq!(decode("\u{feff}字幕".into(), "und").0, "字幕");
     }
 
     #[test]
@@ -207,7 +229,7 @@ mod tests {
         let mut bytes = cue("这一行字幕的末尾被截断了一个字节").into_bytes();
         let cut = bytes.len() - 2;
         bytes.remove(cut);
-        let (text, encoding) = decode(&bytes, "zh-cn");
+        let (text, encoding) = decode(bytes, "zh-cn");
         assert_eq!(encoding, UTF_8);
         assert!(text.contains("这一行字幕的末尾被截断了一个字\u{fffd}"));
     }

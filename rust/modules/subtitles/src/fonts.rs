@@ -377,6 +377,7 @@ mod tests {
         assert_eq!(fonts(data.path()).list().len(), MAX_SYSTEM_FONTS);
     }
 
+    // DIFF-112
     #[test]
     fn an_uploaded_cjk_font_becomes_the_default() {
         let data = tempfile::tempdir().unwrap();

@@ -13,7 +13,7 @@ use bytes::Bytes;
 use sdk::testkit::{eventually, Reply, TestApp, TestWorld};
 use serde_json::{json, Value};
 use subtitles::Subtitles;
-use support::{golden, workspace, world};
+use support::{golden, linked_worlds, run, workspace, world};
 
 const MODULE: &str = "subtitles";
 
@@ -60,20 +60,87 @@ async fn formats_that_need_ffmpeg_or_are_too_large() {
     fs::remove_file(subtitle("sub")).unwrap();
 }
 
+/// 内嵌字体的 ASS，约 40 MB。
+fn with_embedded_font() -> String {
+    let font = "A".repeat(80) + "\r\n";
+    [
+        "\u{feff}[Script Info]\r\nScriptType: v4.00+\r\n\r\n",
+        "[V4+ Styles]\r\nFormat: Name, Fontname, Fontsize\r\nStyle: Default,Sample,20\r\n\r\n",
+        "[Fonts]\r\nfontname: sample_0.ttf\r\n",
+        &font.repeat(500_000),
+        "\r\n[Events]\r\nFormat: Layer, Start, End, Style, Text\r\n",
+        "Dialogue: 0,0:00:00.10,0:00:01.90,Default,内嵌字体的字幕\r\n",
+    ]
+    .concat()
+}
+
+// DIFF-112
 #[tokio::test]
-async fn a_huge_file_is_refused_but_can_be_downloaded() {
+async fn subtitles_with_embedded_fonts_are_shown_up_to_a_limit() {
     let world = world(MODULE).await;
     let app = mount(&world).await;
-    let path = workspace().join("fixtures/media/Edge Cases/单视频目录/单视频.chs.ass");
+    let folder = workspace().join("fixtures/media/Edge Cases/单视频目录");
+    let (path, video) = (folder.join("单视频.chs.ass"), folder.join("单视频.mkv"));
+    let subtitle = with_embedded_font();
+    fs::write(&path, &subtitle).unwrap();
+    let external = app.get("/api/subtitle/11/1000").await;
+    assert_eq!(external.status, 200);
+    let expected = subtitle.replace("\r\n", "\n");
+    assert!(external.text() == expected.trim_start_matches('\u{feff}'));
+
+    // 同一字幕封装进视频。ffmpeg 没有名为 ssa 的封装格式，`ssa` 也按 ass 取出。
+    let (video, muxed) = (video.to_str().unwrap(), folder.join("muxed.mkv"));
+    let inputs = ["-v", "error", "-i", video, "-i", path.to_str().unwrap()];
+    let output = [
+        "-map",
+        "0:v",
+        "-map",
+        "1",
+        "-c",
+        "copy",
+        muxed.to_str().unwrap(),
+    ];
+    run("ffmpeg", &[&inputs[..], &output[..]].concat());
+    fs::rename(&muxed, video).unwrap();
+    let probe = json!({ "duration": 2.0, "streams": [
+        { "index": 0, "codec_type": "video", "codec_name": "h264" },
+        { "index": 1, "codec_type": "subtitle", "codec_name": "ssa" },
+    ]});
+    let probe = axum::routing::get(|| async move { sdk::web::json(&probe) });
+    let router = axum::Router::new().route("/internal/media-probe/movies/{id}", probe);
+    world.host().provide("media.probe@1", router);
+    let embedded = app.get("/api/subtitle/11/1").await;
+    assert_eq!(embedded.status, 200);
+    assert!(embedded.body.len() > 40_000_000);
+    assert!(embedded.text().contains("内嵌字体的字幕"));
+
+    // 超过上限：说明原因，仍可下载。
+    let too_large = 128 * 1024 * 1024 + 1;
     let file = fs::File::options().write(true).open(&path).unwrap();
-    file.set_len(33 * 1024 * 1024).unwrap();
-    assert_eq!(app.get("/api/subtitle/11/1000").await.status, 404);
+    file.set_len(too_large).unwrap();
+    let refused = app.get("/api/subtitle/11/1000").await;
+    assert_eq!(refused.status, 413);
+    let detail = "字幕超过 128 MB，无法在网页中显示，请用外部播放器观看";
+    assert_eq!(refused.json(), json!({ "detail": detail }));
     let raw = app.get("/api/subtitle-file/11/1000/a.ass").await;
-    assert_eq!(raw.body.len(), 33 * 1024 * 1024);
+    assert_eq!(raw.body.len() as u64, too_large);
     // 列表里还有，文件已经删除。
     fs::remove_file(&path).unwrap();
     for route in ["subtitle/11/1000", "subtitle-file/11/1000/a.ass"] {
         assert_eq!(app.get(&format!("/api/{route}")).await.status, 404);
+    }
+}
+
+// DIFF-112
+#[tokio::test]
+async fn disabled_libraries_and_linked_folders_still_have_subtitles() {
+    for world in linked_worlds(MODULE).await {
+        let app = mount(&world).await;
+        let tracks = app.get("/api/subtitle-tracks/5").await.json();
+        assert_eq!(tracks[0]["index"], 1000);
+        for route in ["subtitle/5/1000", "subtitle-file/5/1000/a.srt"] {
+            assert_eq!(app.get(&format!("/api/{route}")).await.status, 200);
+        }
     }
 }
 
@@ -184,10 +251,16 @@ async fn upload_and_delete_match_the_golden() {
     let app = mount(&world).await;
     let golden = golden("font_management.json")["upload"].take();
     let rules = &golden["route_validation"];
+    let mut names = Vec::new();
     for suffix in rules["allowed_suffixes"].as_array().unwrap() {
         let name = format!("a{}", suffix.as_str().unwrap());
         assert_eq!(upload(&app, &name, TTF).await.json()["name"], name);
+        names.push(name);
     }
+    // DIFF-112：按名字排列，Python 是目录里的次序。
+    names.sort();
+    let listed: Vec<_> = uploaded(&app).await.iter().map(|f| f[0].clone()).collect();
+    assert_eq!(listed, names);
     let refused = upload(&app, "a.zip", TTF).await;
     assert_eq!(refused.status.as_u16(), rules["error_status"]);
     assert_eq!(refused.json(), json!({ "detail": rules["error_detail"] }));
@@ -206,7 +279,7 @@ async fn upload_and_delete_match_the_golden() {
     assert_eq!(app.get(&uri).await.status, 404);
 }
 
-/// DIFF-016。
+/// DIFF-016、DIFF-112。
 #[tokio::test]
 async fn invalid_uploads_are_refused_and_leave_nothing() {
     let world = world(MODULE).await;
@@ -240,6 +313,17 @@ async fn invalid_uploads_are_refused_and_leave_nothing() {
             (422, missing.clone())
         );
     }
+
+    // 内容完整，但没有结尾的分隔行。
+    let head = b"--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"b.ttf\"\r\n\r\n";
+    let request = Request::post("/api/subtitle-fonts/upload")
+        .header(header::CONTENT_TYPE, "multipart/form-data; boundary=x")
+        .body(Body::from([head, TTF].concat()))
+        .unwrap();
+    let reply = app.send(request).await;
+    assert_eq!(reply.status, 400);
+    assert_eq!(reply.json(), json!({ "detail": "Invalid multipart data." }));
+    assert_eq!(stored(&world), ["keep.ttf"]);
 
     // 超过上限。
     let chunk = Bytes::from([TTF, &[0; 1024 * 1024]].concat());

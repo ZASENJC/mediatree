@@ -15,7 +15,7 @@ use sdk::{Database, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::convert::{Converted, Converter};
+use crate::convert::{Converted, Converter, Problem, MAX_SUBTITLE};
 use crate::external::{ExternalCache, ExternalSubtitle};
 use crate::font_routes;
 use crate::fonts::Fonts;
@@ -144,7 +144,15 @@ impl Subtitles {
                 .embedded(&self.media_root, &video, stream.index, &codec)
                 .await
         };
-        converted.ok_or_else(not_found)
+        converted.map_err(|problem| match problem {
+            Problem::Unreadable => not_found(),
+            Problem::TooLarge => {
+                let limit = MAX_SUBTITLE / 1024 / 1024;
+                let detail = format!("字幕超过 {limit} MB，无法在网页中显示，请用外部播放器观看");
+                Failure::text(413, detail)
+            }
+            Problem::Busy => Failure::text(503, "正在处理的字幕过多，请稍后再试"),
+        })
     }
 }
 
