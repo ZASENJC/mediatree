@@ -108,6 +108,8 @@ async fn skipped_folders_match_python() {
                 .library(ROOT, "tmdb_movie")
                 .movie(ROOT, folder, "movie.mkv", &row);
         let rig = Rig::new(seed).await;
+        std::fs::create_dir(rig.covers()).unwrap();
+        std::fs::write(rig.covers().join("0011223344556677.jpg"), "jpeg").unwrap();
         rig.plugins
             .script(rig.world.host(), "tmdb", |_| Some(nothing()));
         rig.plugins

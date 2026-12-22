@@ -11,6 +11,7 @@ description = "Scraping orchestration, manual scrape, plugin management and TMDB
 axum.workspace = true
 contracts.workspace = true
 futures-util = { workspace = true, features = ["std"] }
+mt-fs.workspace = true
 mt-localmeta.workspace = true
 mt-naming.workspace = true
 mt-store.workspace = true

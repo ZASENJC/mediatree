@@ -1451,6 +1451,7 @@ dependencies = [
  "contracts",
  "futures-util",
  "hmac",
+ "mt-fs",
  "mt-localmeta",
  "mt-naming",
  "mt-store",

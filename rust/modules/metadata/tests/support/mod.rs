@@ -158,6 +158,11 @@ impl Rig {
         self.world.mount(build).await
     }
 
+    /// artwork 存封面的目录，默认不存在。
+    pub fn covers(&self) -> PathBuf {
+        self.world.dir().join("data/covers")
+    }
+
     /// 其他模块对数据库的修改。
     pub fn edit(&self, sql: &str) {
         let (connection, _) = mt_store::open_and_migrate(&self.database).unwrap();

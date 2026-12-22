@@ -8,10 +8,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures_util::{stream, FutureExt as _, StreamExt as _};
+use mt_naming::folder_season_sort_key;
 use mt_naming::py::path_name;
-use mt_naming::{
-    folder_season_sort_key, has_complete_scraped_data, has_local_data, ScrapedColumns,
-};
 use mt_store::queries::metadata::{
     episode_files, folder_representative, scrape_targets, FolderReach,
 };
@@ -336,14 +334,15 @@ impl Metadata {
         if job.is_recovered(row) {
             return Outcome::Recovered;
         }
-        if path_name(folder).is_empty() || is_settled(row).await {
+        let library = &job.request.media_root;
+        if path_name(folder).is_empty() || self.is_settled(library, row).await {
             return Outcome::Skipped;
         }
         let subject = Subject::of_movie(row).await;
         let _permit = self.global.enter(job.board.limits.1).await;
         let _active = job.board.enter();
         let options = Options {
-            library: &job.request.media_root,
+            library,
             bypass_cache: job.request.bypass_cache(),
             check_title: true,
         };
@@ -585,32 +584,6 @@ impl Planned {
             season,
         })
     }
-}
-
-/// 本地资料齐全，或者已经刮削完整。
-async fn is_settled(row: &Row) -> bool {
-    let columns = ScrapedColumns {
-        title: row.text("title"),
-        cover_local: row.text("cover_local"),
-        cover_remote: row.text("cover_remote"),
-        tmdb_id: row.integer("tmdb_id"),
-        source_id: row.text("source_id"),
-        bangumi_id: row.text("bangumi_id"),
-        javdb_id: row.text("javdb_id"),
-        javdb_url: row.text("javdb_url"),
-    };
-    if has_complete_scraped_data(&columns) {
-        return true;
-    }
-    let owned = |name: &str| row.text(name).map(str::to_owned);
-    let (local, cover) = (owned("local_metadata"), owned("cover_local"));
-    sdk::web::blocking(move || {
-        // 短的是缓存键，长的是媒体目录里的文件。
-        let exists =
-            |cover: &str| cover.chars().count() <= 64 || std::path::Path::new(cover).exists();
-        has_local_data(local.as_deref(), cover.as_deref(), exists)
-    })
-    .await
 }
 
 /// 任务失败时给用户看的话，细节进日志。
