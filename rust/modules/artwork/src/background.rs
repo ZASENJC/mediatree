@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
-use contracts::events::{PlaybackProgressSavedData, ScanCompletedData};
+use contracts::events::{MetadataAppliedData, PlaybackProgressSavedData, ScanCompletedData};
 use mt_store::queries::watcher::registered_libraries;
 use sdk::{CommandName, EventEnvelope, EventType};
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
 use serde_json::Value;
 use storage_api::args::SetCoverLocal;
 
@@ -13,21 +12,13 @@ use crate::files::Shelf;
 use crate::read::uses_snapshot;
 use crate::Artwork;
 
-/// `metadata.applied` 的内容。
-#[derive(Deserialize)]
-struct Applied {
-    media_root: String,
-    movie_ids: Vec<i64>,
-    cover_remote: String,
-}
-
 impl Artwork {
     /// 下载刮削到的封面，再写回影片。
     ///
     /// 逐个处理：处理完才提交事件，积压留在事件日志里，进程被杀后从断点继续；
     /// 重复收到时文件已经存在，不会再下载。
     pub async fn metadata_applied(&self, event: EventEnvelope) -> Result<(), String> {
-        let Some(applied) = parse::<Applied>(event) else {
+        let Some(applied) = parse::<MetadataAppliedData>(event) else {
             return Ok(());
         };
         if applied.cover_remote.is_empty() || applied.movie_ids.is_empty() {

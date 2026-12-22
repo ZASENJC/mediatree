@@ -400,6 +400,19 @@ pub fn events_schema() -> Value {
         "description": "Payload of fs.changed. Coalesced under overflow but never dropped (DIFF-005)."
     });
 
+    let metadata_applied_data = json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["media_root", "movie_ids", "cover_remote", "replace"],
+        "properties": {
+            "media_root": { "type": "string", "minLength": 1 },
+            "movie_ids": { "type": "array", "minItems": 1, "items": { "type": "integer" } },
+            "cover_remote": { "type": "string" },
+            "replace": { "type": "boolean" }
+        },
+        "description": "Payload of metadata.applied. An empty cover_remote means there is no poster to download."
+    });
+
     let progress_data = json!({
         "type": "object",
         "additionalProperties": false,
@@ -496,6 +509,15 @@ pub fn events_schema() -> Value {
                     "properties": {
                         "key": { "type": "string", "pattern": "^library:.+$" },
                         "data": fs_changed_data
+                    }
+                }
+            },
+            {
+                "if": { "properties": { "type": { "const": "metadata.applied" } } },
+                "then": {
+                    "properties": {
+                        "key": { "type": "string", "pattern": "^library:.+$" },
+                        "data": metadata_applied_data
                     }
                 }
             },
