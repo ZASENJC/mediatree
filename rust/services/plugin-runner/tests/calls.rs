@@ -36,6 +36,18 @@ async fn memory_is_capped_and_a_failed_call_leaves_the_next_one_alone() {
 }
 
 #[tokio::test]
+async fn a_plugin_that_aborts_on_a_failed_allocation_only_loses_that_call() {
+    let runner = load(|_| ()).await;
+    let context = ScrapeContext::default();
+    let aborted = runner.call(&context, search("hog-hard")).await;
+    let error = aborted.unwrap_err();
+    assert_eq!(error.code(), "resource-exhausted", "{error}");
+    assert!(error.message().starts_with("插件内存超过上限"), "{error}");
+    let next = runner.call(&context, search("fine")).await;
+    assert_eq!(next.unwrap()[0]["title"], "fine #0");
+}
+
+#[tokio::test]
 async fn one_time_budget_covers_computing_and_waiting_for_the_upstream() {
     let upstream = Upstream::slow(Duration::from_secs(5));
     let mut config = config(upstream);
