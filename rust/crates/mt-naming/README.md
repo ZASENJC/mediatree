@@ -38,3 +38,4 @@ python3 crates/mt-naming/tools/compare.py --every-character
 ```
 
 `tools/approved.py` 用 Python 另写了一遍上表的改动（DIFF-035 除外，只判断是否可能适用）。对照按编号统计差别，有解释不了的就以 1 退出。
+金标目录里的 `inputs.json` 是生成金标用的输入，这里拿它作对照的种子；测试不读它，因为每份金标都带着自己的输入。

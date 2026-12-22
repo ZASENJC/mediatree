@@ -40,4 +40,7 @@
 ## 测试
 
 `tests/` 里的测试拉起真实的 `mod-scan` 与 `mt-storaged` 进程，host 用 `sdk::testkit` 的内存版。
+`tests/recorded.rs` 把扫描写进数据库的行与 Python 的记录逐列比较。
+`tests/installation.rs` 用真实的 host 和各模块走完整流程，默认不跑，命令写在文件开头。
+金标 `walk_order.json`、`raw_readdir_order.json` 不对照：它们记录的是某个文件系统的目录顺序，这里改为按名称排序；扫到哪些文件由 `scan_items.json` 核对。
 性能用 `tests/perf.rs` 量，命令写在文件开头。1 万个文件的首次扫描连写库 2.1 秒，同一台机器上 Python 要 107 秒（2026-12-22，机器负载约 40）。

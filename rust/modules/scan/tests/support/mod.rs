@@ -60,6 +60,8 @@ impl Rig {
             db_path: Some(data.join("browser.db")),
             ..ModulePaths::default()
         });
+        // Folder times are stored as local time.
+        let world = world.with_env("TZ", "UTC");
         let rig = Self {
             world,
             media,
