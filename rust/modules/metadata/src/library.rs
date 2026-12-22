@@ -1,6 +1,6 @@
 //! 整个媒体库的刮削任务：扫描完成后启动，可以取消，中断后从检查点继续。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Display;
 use std::future::Future;
 use std::pin::Pin;
@@ -11,9 +11,11 @@ use futures_util::{stream, FutureExt as _, StreamExt as _};
 use mt_naming::folder_season_sort_key;
 use mt_naming::py::path_name;
 use mt_store::queries::metadata::{
-    episode_files, folder_representative, scrape_targets, FolderReach,
+    episode_files, folder_representative, stored_movie, FolderReach,
 };
-use mt_store::Row;
+use mt_store::queries::scan::known_files;
+use mt_store::queries::QueryError;
+use mt_store::{ReadOnlyStore, Row};
 use sdk::{ClientError, NewTask, Started, StorageError, TaskHandle};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -81,11 +83,14 @@ struct Checkpoint {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Planned {
     folder: String,
+    /// 只写这几部影片。空的时候是整个目录。
+    #[serde(default)]
+    movies: Vec<i64>,
     source: String,
     source_id: String,
 }
 
-enum Outcome {
+pub(crate) enum Outcome {
     Skipped,
     /// 上次中断前已经写入，已计过数。
     Recovered,
@@ -105,19 +110,19 @@ struct Scraped {
 }
 
 /// 一个任务里不变的部分。
-struct Job<'a> {
+pub(crate) struct Job<'a> {
     request: &'a Request,
-    scrapers: Scrapers,
+    pub scrapers: Scrapers,
     chain: Vec<String>,
     recovered: BTreeSet<String>,
     outages: Outages,
-    board: Board,
+    pub board: Board,
 }
 
 /// 进度。丢弃时把并发数归零，取消和中断都会走到这里。
-struct Board {
+pub(crate) struct Board {
     task: TaskHandle,
-    limits: (usize, usize),
+    pub limits: (usize, usize),
     state: Mutex<BoardState>,
 }
 
@@ -168,7 +173,7 @@ impl Board {
         }
     }
 
-    fn enter(&self) -> Active<'_> {
+    pub fn enter(&self) -> Active<'_> {
         self.update(|state| state.active += 1);
         Active(self)
     }
@@ -180,7 +185,7 @@ impl Drop for Board {
     }
 }
 
-struct Active<'a>(&'a Board);
+pub(crate) struct Active<'a>(&'a Board);
 
 impl Drop for Active<'_> {
     fn drop(&mut self) {
@@ -258,11 +263,11 @@ impl Metadata {
         let root = library.to_owned();
         let read = self
             .database
-            .read(move |store| scrape_targets(store.connection(), &root));
+            .read(move |store| Ok(by_folder(main_movies(store, &root)?)));
         let mut targets = read.await.map_err(internal)?;
-        targets.retain(|row| {
-            let folder = row.text("folder_levels").unwrap_or("");
-            row.id() > Some(checkpoint.after) || checkpoint.waiting.contains(folder)
+        targets.retain(|rows| {
+            let folder = rows[0].text("folder_levels").unwrap_or("");
+            rows[0].id() > Some(checkpoint.after) || checkpoint.waiting.contains(folder)
         });
         // 必须在读目录之后：被中断的提交可能刚刚才落库，反过来读会漏掉它的通知。
         let recovered = self.recover(library, &mut checkpoint).await?;
@@ -279,7 +284,11 @@ impl Metadata {
             },
         };
         tracing::info!(library, scraper = settings.scraper, chain = ?job.chain, "开始刮削");
-        let remaining = targets.len() - targets.iter().filter(|row| job.is_recovered(row)).count();
+        let remaining = targets.len()
+            - targets
+                .iter()
+                .filter(|rows| job.is_recovered(&rows[0]))
+                .count();
         job.board.update(|state| {
             let counts = checkpoint.counts;
             state.total = counts.success + counts.failed + counts.skipped + remaining as u64;
@@ -289,7 +298,7 @@ impl Metadata {
 
         let (sender, mut receiver) = mpsc::channel(COMMIT_FOLDERS);
         let scraping = async move {
-            let outcomes = stream::iter(targets).map(|row| self.scrape_target(job, row).boxed());
+            let outcomes = stream::iter(targets).map(|rows| self.scrape_target(job, rows).boxed());
             let mut outcomes = std::pin::pin!(outcomes.buffered(parallel));
             while let Some(outcome) = outcomes.next().await {
                 let _ = sender.send(outcome).await;
@@ -321,41 +330,47 @@ impl Metadata {
     ) -> Result<BTreeSet<String>, String> {
         let mut recovered = BTreeSet::new();
         for planned in std::mem::take(&mut checkpoint.writing) {
-            let (root, folder) = (library.to_owned(), planned.folder.clone());
-            let read = self.database.read(move |store| {
-                let connection = store.connection();
-                let row = folder_representative(connection, &root, &folder, FolderReach::Exact)?;
-                let files = episode_files(connection, &root, &folder)?;
-                Ok((row, files))
-            });
-            let (row, files) = read.await.map_err(internal)?;
-            let Some(row) = row.filter(|row| planned.is_stored(row)) else {
+            let (root, sought) = (library.to_owned(), planned.clone());
+            let read = self
+                .database
+                .read(move |store| sought.written(store, &root));
+            let written = read.await.map_err(internal)?;
+            if written.is_empty() || !written.iter().all(|(row, _)| planned.is_stored(row)) {
                 continue;
-            };
-            let movie_ids: Vec<i64> = files.iter().map(|file| file.id).collect();
-            let cover = row.text("cover_remote").unwrap_or("");
-            publish_applied(&self.platform, library, &movie_ids, cover, false).await;
+            }
+            for (row, movie_ids) in written {
+                let cover = row.text("cover_remote").unwrap_or("");
+                publish_applied(&self.platform, library, &movie_ids, cover, false).await;
+            }
             checkpoint.counts.success += 1;
             recovered.insert(planned.folder);
         }
         Ok(recovered)
     }
 
-    async fn scrape_target(&self, job: &Job<'_>, row: Row) -> Scraped {
+    async fn scrape_target(&self, job: &Job<'_>, rows: Vec<Row>) -> Scraped {
         Scraped {
-            id: row.id().unwrap_or_default(),
-            folder: row.text("folder_levels").unwrap_or("").to_owned(),
-            outcome: self.scrape_folder(job, &row).await,
+            id: rows[0].id().unwrap_or_default(),
+            folder: rows[0].text("folder_levels").unwrap_or("").to_owned(),
+            outcome: self.scrape_folder(job, &rows).await,
         }
     }
 
-    async fn scrape_folder(&self, job: &Job<'_>, row: &Row) -> Outcome {
+    /// 处理一个目录。`rows` 是直接在里面的正片，第一部代表整个目录。
+    async fn scrape_folder(&self, job: &Job<'_>, rows: &[Row]) -> Outcome {
+        let row = &rows[0];
         let folder = row.text("folder_levels").unwrap_or("");
         if job.is_recovered(row) {
             return Outcome::Recovered;
         }
-        let library = &job.request.media_root;
-        if path_name(folder).is_empty() || self.is_settled(library, row).await {
+        if path_name(folder).is_empty() {
+            return Outcome::Skipped;
+        }
+        if let Some(outcome) = self.fill(job, folder, rows).await {
+            return outcome;
+        }
+        let library = job.library();
+        if self.is_settled(library, row).await {
             return Outcome::Skipped;
         }
         let subject = Subject::of_movie(row).await;
@@ -417,15 +432,7 @@ impl Metadata {
             match self.match_season(source, season, &files).await {
                 Ok(Some(episodes)) => write.episodes = episodes,
                 Ok(None) => merge = Some(season),
-                Err(error) => {
-                    tracing::warn!(folder, %error, "没有取到分集资料，这个目录留给下一次");
-                    job.board.report(std::slice::from_ref(&error));
-                    return if error.reason.is_fatal() {
-                        Outcome::Fatal(error.to_string())
-                    } else {
-                        Outcome::Broken
-                    };
-                }
+                Err(error) => return job.failed(folder, &error),
             }
         }
         tracing::info!(
@@ -510,7 +517,7 @@ impl Metadata {
                 checkpoint.broken.insert(folder.clone());
                 job.board.update(|state| state.counts.failed += 1);
             } else {
-                match self.merged_episodes(job, &folder, season).await? {
+                match self.merged_episodes(job, &write, season).await? {
                     Ok(episodes) => {
                         write.episodes = episodes;
                         self.write_planned(job, checkpoint, &[write]).await?;
@@ -532,27 +539,18 @@ impl Metadata {
     async fn merged_episodes(
         &self,
         job: &Job<'_>,
-        folder: &str,
+        write: &FolderWrite,
         season: Season,
     ) -> Result<Result<Vec<EpisodeEntry>, PluginError>, String> {
-        let library = &job.request.media_root;
+        let (library, folder) = (job.library(), &write.folder);
         let target = self.merge_target(library, folder, season).await;
         let Some(merge) = target.map_err(internal)? else {
             return Ok(Ok(Vec::new()));
         };
-        if !job.outages.allows(TMDB) {
-            return Ok(Err(PluginError {
-                plugin: TMDB.to_owned(),
-                reason: Reason::Upstream,
-                message: String::new(),
-            }));
-        }
-        let files = self.files(library, folder).await;
-        let matched = self.match_merged(job.source(), merge, &files).await;
-        let unreachable = |error: &PluginError| error.reason.is_unreachable();
-        let reachable = !matched.as_ref().is_err_and(unreachable);
-        job.outages.record(TMDB, reachable);
-        Ok(matched)
+        let mut files = self.files(library, folder).await;
+        files.retain(|file| write.movies.is_empty() || write.movies.contains_key(&file.id));
+        let matched = self.match_merged(job.source(), merge, &files);
+        Ok(job.ask(TMDB, matched).await)
     }
 
     /// 先记下要写的目录再写，中断后才认得出哪些已经写进去了。
@@ -624,7 +622,42 @@ impl Checkpoint {
 }
 
 impl Job<'_> {
-    fn source(&self) -> Source<'_> {
+    pub fn library(&self) -> &str {
+        &self.request.media_root
+    }
+
+    /// 请求一个来源。它连不上而暂停时不请求，直接返回错误。
+    pub async fn ask<T>(
+        &self,
+        plugin: &str,
+        call: impl Future<Output = Result<T, PluginError>>,
+    ) -> Result<T, PluginError> {
+        if !self.outages.allows(plugin) {
+            return Err(PluginError {
+                plugin: plugin.to_owned(),
+                reason: Reason::Paused,
+                message: String::new(),
+            });
+        }
+        let answer = call.await;
+        let unreachable = |error: &PluginError| error.reason.is_unreachable();
+        self.outages
+            .record(plugin, !answer.as_ref().is_err_and(unreachable));
+        answer
+    }
+
+    /// 按编号取资料时出错。
+    pub fn failed(&self, folder: &str, error: &PluginError) -> Outcome {
+        tracing::warn!(folder, %error, "没有取到资料，这个目录留给下一次");
+        self.board.report(std::slice::from_ref(error));
+        if error.reason.is_fatal() {
+            Outcome::Fatal(error.to_string())
+        } else {
+            Outcome::Broken
+        }
+    }
+
+    pub fn source(&self) -> Source<'_> {
         Source {
             library: &self.request.media_root,
             bypass_cache: self.request.bypass_cache(),
@@ -686,9 +719,31 @@ impl Planned {
         let text = |key: &str| write.fields.get(key).and_then(Value::as_str).unwrap_or("");
         Self {
             folder: write.folder.clone(),
+            movies: write.movies.keys().copied().collect(),
             source: text("scraper_source").to_owned(),
             source_id: text("source_id").to_owned(),
         }
+    }
+
+    /// 它要写的影片现在的样子，以及各自代表哪些影片。
+    fn written(
+        &self,
+        store: &ReadOnlyStore,
+        library: &str,
+    ) -> Result<Vec<(Row, Vec<i64>)>, QueryError> {
+        let connection = store.connection();
+        if self.movies.is_empty() {
+            let row = folder_representative(connection, library, &self.folder, FolderReach::Exact)?;
+            let files = episode_files(connection, library, &self.folder)?;
+            let ids = files.iter().map(|file| file.id).collect();
+            return Ok(row.map(|row| (row, ids)).into_iter().collect());
+        }
+        let row = |id: &i64| Ok(stored_movie(connection, *id)?.map(|row| (row, vec![*id])));
+        self.movies
+            .iter()
+            .map(row)
+            .filter_map(Result::transpose)
+            .collect()
     }
 
     fn is_stored(&self, row: &Row) -> bool {
@@ -699,8 +754,41 @@ impl Planned {
     }
 }
 
+/// 媒体库的全部正片，按 id 排序。
+fn main_movies(store: &ReadOnlyStore, library: &str) -> Result<Vec<Row>, QueryError> {
+    let mut movies = Vec::new();
+    for file in known_files(store.connection(), library)? {
+        let Some(mut row) = stored_movie(store.connection(), file.id)? else {
+            continue;
+        };
+        let is_special = row.text("content_role") == Some("special");
+        if !is_special && !row.text("folder_levels").unwrap_or("").is_empty() {
+            for large in ["scraper_raw", "overview", "cast", "crew"] {
+                row.take(large);
+            }
+            movies.push(row);
+        }
+    }
+    Ok(movies)
+}
+
+/// 按目录分组，目录按第一部影片的 id 排序。
+fn by_folder(movies: Vec<Row>) -> Vec<Vec<Row>> {
+    let mut positions = HashMap::new();
+    let mut folders: Vec<Vec<Row>> = Vec::new();
+    for row in movies {
+        let folder = row.text("folder_levels").unwrap_or("").to_owned();
+        let position = *positions.entry(folder).or_insert(folders.len());
+        if position == folders.len() {
+            folders.push(Vec::new());
+        }
+        folders[position].push(row);
+    }
+    folders
+}
+
 /// 任务失败时给用户看的话，细节进日志。
-fn internal(error: impl Display) -> String {
+pub(crate) fn internal(error: impl Display) -> String {
     tracing::error!(%error, "刮削任务读不到数据库");
     "读取数据库失败，刮削没有完成".to_owned()
 }

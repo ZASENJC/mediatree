@@ -292,7 +292,9 @@ fn merge_after(before: &[(i64, i64)]) -> Option<(i64, i64)> {
     (offset > 0).then_some((target, offset))
 }
 
-fn episode_number(path: &str) -> Option<i64> {
+/// 文件名里的集号。
+#[must_use]
+pub fn episode_number(path: &str) -> Option<i64> {
     let stem = path_stem(path);
     extract_episode_number(stem)
         .or_else(|| extract_episode_number_loose(stem))

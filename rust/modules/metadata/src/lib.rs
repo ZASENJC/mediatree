@@ -5,6 +5,7 @@
 mod artwork;
 mod episodes;
 mod fields;
+mod fill;
 mod gate;
 mod library;
 mod module;

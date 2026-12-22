@@ -1,11 +1,14 @@
 //! 把刮削结果交给 storaged。联网的事在这之前都已做完，持有租约时只写库。
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use sdk::{Lease, StorageError};
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use storage_api::args::{ApplyScraped, EpisodeEntry, JavdbCache, MarkPendingReview, MatchEpisodes};
+use storage_api::args::{
+    ApplyMovie, ApplyScraped, EpisodeEntry, JavdbCache, MarkPendingReview, MatchEpisodes,
+};
 use storage_api::{BatchEntry, CmdResponse, CommandName, Scope};
 
 use crate::artwork::publish_applied;
@@ -19,6 +22,8 @@ const LEASE_WAIT: Duration = Duration::from_secs(60);
 pub struct FolderWrite {
     pub folder: String,
     pub fields: Map<String, Value>,
+    /// 只写这几部影片，各有自己的内容。空的时候写整个目录。
+    pub movies: BTreeMap<i64, Map<String, Value>>,
     pub replace: bool,
     /// 只写 `fields` 里有的列。
     pub provided_only: bool,
@@ -41,6 +46,11 @@ pub type FolderResult = Result<Written, String>;
 
 impl FolderWrite {
     fn entries(&self, lease: &Lease, library: &str) -> Result<Vec<BatchEntry>, StorageError> {
+        if !self.movies.is_empty() {
+            let movies = self.movies.iter();
+            let entries = movies.map(|(id, fields)| self.movie_entry(lease, library, *id, fields));
+            return entries.collect();
+        }
         let (media_root, folder_levels) = (library.to_owned(), self.folder.clone());
         let apply = ApplyScraped {
             media_root: media_root.clone(),
@@ -68,6 +78,47 @@ impl FolderWrite {
             entries.push(lease.entry(CommandName::MetadataMarkPendingReview.as_str(), mark)?);
         }
         Ok(entries)
+    }
+
+    fn movie_entry(
+        &self,
+        lease: &Lease,
+        library: &str,
+        movie_id: i64,
+        fields: &Map<String, Value>,
+    ) -> Result<BatchEntry, StorageError> {
+        let episode = self
+            .episodes
+            .iter()
+            .find(|entry| entry.movie_id == movie_id);
+        let apply = ApplyMovie {
+            movie_id,
+            media_root: library.to_owned(),
+            fields: fields.clone(),
+            replace: self.replace,
+            episode: episode.map(|entry| entry.write.clone()),
+            review: None,
+            javdb_cache: None,
+        };
+        lease.entry(CommandName::MetadataApplyMovie.as_str(), apply)
+    }
+
+    /// 写进去的影片各用哪张封面。空字符串表示不换。
+    fn covers(&self, written: &Written) -> Vec<(&str, Vec<i64>)> {
+        fn cover(fields: &Map<String, Value>) -> &str {
+            fields
+                .get("cover_remote")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+        }
+        if self.movies.is_empty() {
+            return vec![(cover(&self.fields), written.movie_ids.clone())];
+        }
+        let mut covers: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for (id, fields) in &self.movies {
+            covers.entry(cover(fields)).or_default().push(*id);
+        }
+        covers.into_iter().collect()
     }
 }
 
@@ -141,16 +192,9 @@ impl Metadata {
             .await?;
         for (write, result) in writes.iter().zip(&results) {
             if let Ok(written) = result {
-                let cover = write.fields.get("cover_remote").and_then(Value::as_str);
-                let cover = cover.unwrap_or("");
-                publish_applied(
-                    &self.platform,
-                    library,
-                    &written.movie_ids,
-                    cover,
-                    write.replace,
-                )
-                .await;
+                for (cover, movies) in write.covers(written) {
+                    publish_applied(&self.platform, library, &movies, cover, write.replace).await;
+                }
             }
         }
         Ok(results)

@@ -58,6 +58,8 @@ pub enum Reason {
     /// 正在换代，稍等就能找到新的代次。
     Draining,
     Timeout,
+    /// 前几部都连不上，这次没有请求。
+    Paused,
     RateLimited,
     Unauthorized,
     Upstream,
@@ -127,6 +129,7 @@ impl PluginError {
             Reason::Unavailable => "插件没有运行",
             Reason::Draining => "插件正在重启，请稍后再试",
             Reason::Timeout => "响应超时",
+            Reason::Paused => "无法连接，已暂停使用",
             Reason::RateLimited => "请求过于频繁，已被限流，请稍后再试",
             Reason::Unauthorized if self.plugin == TMDB => {
                 "拒绝了访问凭据，请检查设置里的令牌是否正确，或清空令牌，只用 Bangumi"
@@ -200,7 +203,6 @@ impl Plugins {
         }
     }
 
-    #[allow(dead_code)] // 手动应用用
     pub async fn detail(
         &self,
         context: Context<'_>,
