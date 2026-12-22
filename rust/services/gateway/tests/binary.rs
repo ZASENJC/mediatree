@@ -253,6 +253,42 @@ async fn failed_logins_never_affect_somebody_who_is_signed_in() {
     }
 }
 
+/// Hanging up must neither hide the failures nor leave password hashes piling up.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn logins_that_do_not_wait_for_the_answer_are_counted_too() {
+    let stack = Stack::start("configured", &[]).await;
+    let pid = stack.binary.child.id().unwrap();
+    let threads = || {
+        std::fs::read_dir(format!("/proc/{pid}/task"))
+            .unwrap()
+            .count()
+    };
+    let idle = threads();
+    let mut most = 0;
+    for guess in 0..60 {
+        let body = json!({ "username": "admin", "password": format!("guess {guess}") }).to_string();
+        let request = format!(
+            "POST /api/auth/login HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\n\
+             content-length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        let mut client = TcpStream::connect(("127.0.0.1", stack.binary.port))
+            .await
+            .unwrap();
+        client.write_all(request.as_bytes()).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(15)).await;
+        drop(client);
+        most = most.max(threads());
+    }
+    assert!(most <= idle + 8, "{idle} threads grew to {most}");
+    // At least five were counted: either the address still has to wait, or one more failure
+    // makes it wait again.
+    let next = stack.login("one more guess", "").await.status;
+    if next != 429 {
+        assert_eq!(stack.login(PASSWORD, "").await.status, 429);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn setup_attempts_are_limited_too() {
     let stack = Stack::start("setup", &[]).await;
