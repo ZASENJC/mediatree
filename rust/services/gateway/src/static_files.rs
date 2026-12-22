@@ -1,236 +1,186 @@
-//! Static files: `/assets/*`, `/fonts/*`, `/modules/*`, the two brand files.
+//! Static files: `/assets/*`, `/fonts/*`, `/modules/*` and the two brand images.
 //!
-//! These are the paths the allowlist lets through without a credential, so this
-//! module is the one place a request reaches the filesystem without an app session.
-//! Everything it does therefore has to be containment-first:
-//!
-//! * Every lookup goes through [`mt_fs::Root`], which rejects `..` textually before
-//!   touching the disk and canonicalises afterwards, so a symlink pointing outside the
-//!   directory is refused too (that is `path.rs`'s documented job; DIFF-055 is the
-//!   card that proved the Python updater got this wrong elsewhere).
-//! * A missing file is `404`, never a listing and never an error page.
-//! * Only `GET` and `HEAD` are served. A `POST /assets/x` is a 405, not a 404, so a
-//!   client does not go looking for a route that never existed.
-//!
-//! # Cache headers (spec section 8.4)
-//!
-//! | mount | header |
-//! |---|---|
-//! | `/assets` | `public, max-age=31536000, immutable` - Vite emits content-hashed names |
-//! | `/fonts` | `public, max-age=86400` |
-//! | `/modules` | `public, max-age=31536000, immutable` - the path carries `<version>-<hash>` (03 section 7) |
-//! | brand files | `public, max-age=86400` (`main.py:1106`) |
-//!
-//! `/assets` in Python is `StaticFiles`, which sends `last-modified` and `etag` and no
-//! `cache-control`; the Rust gateway has no inode mtime to hash cheaply per request,
-//! and the frontend's asset names are content-hashed, so an immutable one-year cache
-//! is both safe and strictly faster. That difference is recorded in the lane file.
+//! These are the only requests that reach the filesystem without a credential. Files are
+//! opened one path segment at a time below the directory that was opened at startup and no
+//! symbolic link is followed, so nothing outside `dist` can be served.
 
-use std::path::{Path, PathBuf};
+use std::fs::File;
+use std::io::Read;
+use std::path::Path;
+use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::response::Response;
-use mt_fs::Root;
+use rustix::fs::{Mode, OFlags};
 
-/// The four mounts the gateway serves itself.
+/// The addresses the gateway serves from `dist`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mount {
-    /// `/assets/*` - Vite's hashed bundle.
+    /// `/assets/*`: the frontend bundle.
     Assets,
-    /// `/fonts/*` - subtitle fonts.
+    /// `/fonts/*`: subtitle fonts.
     Fonts,
-    /// `/modules/*` - frontend feature packages (03 section 7).
+    /// `/modules/*`: frontend feature packages.
     Modules,
     /// `/login-logo.png` and `/site-logo.png`.
     BrandFile,
 }
 
 impl Mount {
-    /// Resolve a request path to a mount plus the relative remainder.
-    ///
-    /// The order matters: `/assets` is checked before the brand files because a brand
-    /// file never lives under a directory. Both `/assets/x` and the bare `/assets` map
-    /// here; the bare form resolves to `/assets/index` in Python's `StaticFiles`
-    /// (`html=True` is not set, so it is actually a 404) and to a 404 here too - see
-    /// [`StaticFiles::serve`].
+    /// The mount that owns a normalised path. `/assetsfoo` and a bare `/fonts` belong to none.
     #[must_use]
-    pub fn match_path(path: &str) -> Option<(Self, &str)> {
+    pub fn match_path(path: &str) -> Option<Self> {
         for (prefix, mount) in [
             ("/assets/", Self::Assets),
             ("/fonts/", Self::Fonts),
             ("/modules/", Self::Modules),
         ] {
-            if let Some(rest) = path.strip_prefix(prefix) {
-                return Some((mount, rest));
+            if path.starts_with(prefix) {
+                return Some(mount);
             }
         }
-        match path {
-            "/login-logo.png" => Some((Self::BrandFile, "login-logo.png")),
-            "/site-logo.png" => Some((Self::BrandFile, "site-logo.png")),
-            _ => None,
-        }
+        crate::allowlist::PUBLIC_FRONTEND_PATHS
+            .contains(&path)
+            .then_some(Self::BrandFile)
     }
 
-    /// The `Cache-Control` value for this mount.
-    #[must_use]
-    pub fn cache_control(self) -> &'static str {
+    /// Names with a content hash never change. The package manifest and anything else directly
+    /// under `/modules` must be read again after an update.
+    fn cache_control(self, path: &str) -> &'static str {
         match self {
-            // Content-hashed filenames: the URL changes when the bytes do.
-            Self::Assets | Self::Modules => "public, max-age=31536000, immutable",
-            Self::Fonts => "public, max-age=86400",
-            Self::BrandFile => "public, max-age=86400",
-        }
-    }
-
-    /// The `Content-Type` to fall back on when the extension is unknown.
-    ///
-    /// A deliberate absence of `mime_guess`: the gateway serves four known shapes and
-    /// anything else is a 404, so a wrong guess cannot make a `.txt` execute as
-    /// script. `nosniff` is sent with every static response for the same reason.
-    fn content_type(self, path: &Path) -> &'static str {
-        match path.extension().and_then(|extension| extension.to_str()) {
-            Some("js" | "mjs") => "text/javascript; charset=utf-8",
-            Some("css") => "text/css; charset=utf-8",
-            Some("html") => "text/html; charset=utf-8",
-            Some("json" | "map") => "application/json; charset=utf-8",
-            Some("svg") => "image/svg+xml",
-            Some("png") => "image/png",
-            Some("jpg" | "jpeg") => "image/jpeg",
-            Some("webp") => "image/webp",
-            Some("ico") => "image/x-icon",
-            Some("woff2") => "font/woff2",
-            Some("woff") => "font/woff",
-            Some("ttf") => "font/ttf",
-            Some("otf") => "font/otf",
-            Some("ttc") => "font/collection",
-            Some("wasm") => "application/wasm",
-            _ => match self {
-                Self::BrandFile => "application/octet-stream",
-                Self::Fonts => "application/octet-stream",
-                Self::Assets | Self::Modules => "application/octet-stream",
-            },
+            Self::Assets => "public, max-age=31536000, immutable",
+            // `/modules/<id>/<version>-<hash>/…`
+            Self::Modules if path.split('/').count() > 4 => "public, max-age=31536000, immutable",
+            Self::Modules => "no-store",
+            Self::Fonts | Self::BrandFile => "public, max-age=86400",
         }
     }
 }
 
-/// The static file service: one root per mount, resolved once at startup.
-#[derive(Debug, Clone)]
+fn content_type(path: &str) -> &'static str {
+    match path.rsplit_once('.').map_or("", |(_, extension)| extension) {
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "html" => "text/html; charset=utf-8",
+        "json" | "map" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "woff2" => "font/woff2",
+        "woff" => "font/woff",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "ttc" => "font/collection",
+        "wasm" => "application/wasm",
+        _ => "application/octet-stream",
+    }
+}
+
+/// The opened `dist` directory.
+#[derive(Debug, Clone, Default)]
 pub struct StaticFiles {
-    assets: Option<Root>,
-    fonts: Option<Root>,
-    modules: Option<Root>,
-    brand: Option<Root>,
+    root: Option<Arc<File>>,
 }
 
 impl StaticFiles {
-    /// Build from the `frontend/dist` directory.
-    ///
-    /// A missing mount is `None` rather than an error: a deployment without a built
-    /// frontend still has to serve the API, and `--no-frontend` is a legitimate
-    /// development shape (it is also what makes `INDEX_HTML == ""` reachable, spec
-    /// section 2.5).
+    /// Open `dist`. An absent directory leaves a gateway that serves only the API.
     #[must_use]
-    pub fn from_dist(dist: impl AsRef<Path>) -> Self {
-        let dist = dist.as_ref();
+    pub fn from_dist(dist: &Path) -> Self {
+        let root = File::open(dist)
+            .and_then(|root| {
+                if root.metadata()?.is_dir() {
+                    Ok(root)
+                } else {
+                    Err(std::io::ErrorKind::NotADirectory.into())
+                }
+            })
+            .inspect_err(|error| {
+                tracing::warn!(%error, dist = %dist.display(), "cannot open the frontend files");
+            });
         Self {
-            assets: Root::new(dist.join("assets")).ok(),
-            fonts: Root::new(dist.join("fonts")).ok(),
-            modules: Root::new(dist.join("modules")).ok(),
-            brand: Root::new(dist).ok(),
+            root: root.ok().map(Arc::new),
         }
     }
 
-    /// A service with no mounts at all (testing the "not built" shape).
+    /// No frontend.
     #[must_use]
     pub fn none() -> Self {
-        Self {
-            assets: None,
-            fonts: None,
-            modules: None,
-            brand: None,
-        }
+        Self::default()
     }
 
-    /// Serve one static request, or `None` when the path is not static at all.
-    ///
-    /// The `None`/`Some` distinction is what the router needs: `None` means "not my
-    /// path, keep looking" (so `/assetsfoo` falls through to Auth and becomes a 401
-    /// after DIFF-068), while `Some(404)` means "this mount owns the path and the file
-    /// is missing".
+    /// The text of `index.html`.
+    #[must_use]
+    pub fn index(&self) -> Option<String> {
+        let mut html = String::new();
+        self.open("/index.html")?.0.read_to_string(&mut html).ok()?;
+        Some(html)
+    }
+
+    /// Open a regular file by its normalised path.
+    fn open(&self, path: &str) -> Option<(File, u64)> {
+        let mut directory = self.root.clone()?;
+        let mut segments = path.strip_prefix('/')?.split('/').peekable();
+        while let Some(segment) = segments.next() {
+            if matches!(segment, "" | "." | "..") {
+                return None;
+            }
+            let last = segments.peek().is_none();
+            let kind = if last {
+                // Opening a named pipe would otherwise wait for a writer.
+                OFlags::NONBLOCK
+            } else {
+                OFlags::DIRECTORY
+            };
+            let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | kind;
+            let opened = rustix::fs::openat(&*directory, segment, flags, Mode::empty()).ok()?;
+            let opened = File::from(opened);
+            if last {
+                let metadata = opened.metadata().ok()?;
+                return metadata.is_file().then_some((opened, metadata.len()));
+            }
+            directory = Arc::new(opened);
+        }
+        None
+    }
+
+    /// Serve one request, or `None` when the path belongs to no mount. Reads from disk.
     #[must_use]
     pub fn serve(&self, method: &Method, path: &str) -> Option<Response> {
-        let (mount, relative) = Mount::match_path(path)?;
+        let mount = Mount::match_path(path)?;
         if method != Method::GET && method != Method::HEAD {
-            return Some(method_not_allowed(&["GET", "HEAD"]));
+            return Some(method_not_allowed("GET, HEAD"));
         }
-        let root = match mount {
-            Mount::Assets => self.assets.as_ref(),
-            Mount::Fonts => self.fonts.as_ref(),
-            Mount::Modules => self.modules.as_ref(),
-            Mount::BrandFile => self.brand.as_ref(),
-        };
-        let Some(root) = root else {
-            // The mount is configured in the allowlist but the directory is not
-            // present. A 404 is the honest answer; the alternative would be to let
-            // the request through to Auth, which would answer 401 for a public path.
+        let Some((mut file, mut length)) = self.open(path) else {
             return Some(empty(StatusCode::NOT_FOUND));
         };
-        if relative.is_empty() {
-            // `/assets/` with nothing after it. Python's `StaticFiles` answers 404
-            // because `html=True` is not set; strip the trailing slash and try again
-            // would serve a directory listing, which we never do.
-            return Some(empty(StatusCode::NOT_FOUND));
-        }
-        let contained = match root.resolve_existing(relative) {
-            Ok(contained) => contained,
-            // `..`, an absolute path, a NUL, or a missing file: all 404, and the
-            // distinctions are not worth leaking.
-            Err(_) => return Some(empty(StatusCode::NOT_FOUND)),
-        };
-        let file = contained.as_path();
-        if !file.is_file() {
-            return Some(empty(StatusCode::NOT_FOUND));
-        }
-        let metadata = std::fs::metadata(file).ok()?;
-        let length = metadata.len();
-        let content_type = mount.content_type(file);
-
-        let mut response = Response::new(if method == Method::HEAD {
-            Body::empty()
-        } else {
-            match std::fs::read(file) {
-                Ok(bytes) => Body::from(bytes),
-                Err(error) => {
-                    tracing::warn!(
-                        path = %file.display(),
-                        %error,
-                        "static file disappeared between stat and read"
-                    );
-                    return Some(empty(StatusCode::NOT_FOUND));
-                }
+        let mut body = Body::empty();
+        if method == Method::GET {
+            let mut bytes = Vec::with_capacity(usize::try_from(length).unwrap_or_default());
+            if let Err(error) = file.read_to_end(&mut bytes) {
+                tracing::warn!(path, %error, "cannot read a static file");
+                return Some(empty(StatusCode::NOT_FOUND));
             }
-        });
-        *response.status_mut() = StatusCode::OK;
-        let headers = response.headers_mut();
-        headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
-        headers.insert(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static(mount.cache_control()),
-        );
-        // A wrong `Content-Type` must not be reinterpreted by the browser.
-        headers.insert(
-            header::X_CONTENT_TYPE_OPTIONS,
-            HeaderValue::from_static("nosniff"),
-        );
-        if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
-            headers.insert(header::CONTENT_LENGTH, value);
+            length = bytes.len() as u64;
+            body = Body::from(bytes);
         }
+        let mut response = Response::new(body);
+        let headers = response.headers_mut();
+        for (name, value) in [
+            (header::CONTENT_TYPE, content_type(path)),
+            (header::CACHE_CONTROL, mount.cache_control(path)),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ] {
+            headers.insert(name, HeaderValue::from_static(value));
+        }
+        headers.insert(header::CONTENT_LENGTH, HeaderValue::from(length));
         Some(response)
     }
 }
 
-/// `404 {"detail": "Not Found"}` with a body, matching Starlette's shape.
+/// `{"detail": "Not Found"}` or `{"detail": "Method Not Allowed"}`.
 #[must_use]
 pub fn empty(status: StatusCode) -> Response {
     let detail = if status == StatusCode::NOT_FOUND {
@@ -238,222 +188,166 @@ pub fn empty(status: StatusCode) -> Response {
     } else {
         "Method Not Allowed"
     };
-    let payload = serde_json::json!({ "detail": detail }).to_string();
-    let mut response = Response::new(Body::from(payload.clone()));
-    *response.status_mut() = status;
-    response.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
-    if let Ok(value) = HeaderValue::from_str(&payload.len().to_string()) {
-        response.headers_mut().insert(header::CONTENT_LENGTH, value);
-    }
-    response
+    crate::local::json_response(status, &serde_json::json!({ "detail": detail }))
 }
 
-/// `405 {"detail": "Method Not Allowed"}` with an `Allow` header.
+/// `405` with an `Allow` header.
 #[must_use]
-pub fn method_not_allowed(allow: &[&str]) -> Response {
+pub fn method_not_allowed(allow: &'static str) -> Response {
     let mut response = empty(StatusCode::METHOD_NOT_ALLOWED);
-    let joined = allow.join(", ");
-    if let Ok(value) = HeaderValue::from_str(&joined) {
-        response.headers_mut().insert(header::ALLOW, value);
-    }
     response
-}
-
-/// The `index.html` bytes, loaded once at startup.
-#[must_use]
-pub fn load_index(dist: impl AsRef<Path>) -> Option<String> {
-    let path: PathBuf = dist.as_ref().join("index.html");
-    std::fs::read_to_string(path).ok()
+        .headers_mut()
+        .insert(header::ALLOW, HeaderValue::from_static(allow));
+    response
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
-    fn tempdir(tag: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!(
-            "mt-gateway-static-{tag}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .subsec_nanos()
-        ));
-        std::fs::create_dir_all(&path).unwrap();
-        path
+    struct Dist(PathBuf);
+
+    impl Dist {
+        fn new(tag: &str, files: &[(&str, &str)]) -> Self {
+            let root = std::env::temp_dir()
+                .join(format!("mt-gateway-static-{tag}-{}", std::process::id()));
+            for (path, text) in files {
+                let path = root.join("dist").join(path);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, text).unwrap();
+            }
+            Self(root)
+        }
+
+        fn files(&self) -> StaticFiles {
+            StaticFiles::from_dist(&self.0.join("dist"))
+        }
     }
 
-    fn write(root: &Path, relative: &str, bytes: &[u8]) {
-        let path = root.join(relative);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, bytes).unwrap();
+    impl Drop for Dist {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.0).ok();
+        }
     }
 
-    #[test]
-    fn paths_are_routed_to_their_mount() {
-        assert_eq!(
-            Mount::match_path("/assets/index-abc.js"),
-            Some((Mount::Assets, "index-abc.js"))
-        );
-        assert_eq!(
-            Mount::match_path("/fonts/x.woff2"),
-            Some((Mount::Fonts, "x.woff2"))
-        );
-        assert_eq!(
-            Mount::match_path("/modules/home/1.2.00-3f9a1c/index.js"),
-            Some((Mount::Modules, "home/1.2.00-3f9a1c/index.js"))
-        );
-        assert_eq!(
-            Mount::match_path("/login-logo.png"),
-            Some((Mount::BrandFile, "login-logo.png"))
-        );
-        // `/assetsfoo` is *not* a static path any more (DIFF-068): it falls through to
-        // Auth, which answers 401 for it.
-        assert_eq!(Mount::match_path("/assetsfoo/api/folders"), None);
-        assert_eq!(Mount::match_path("/assetsfoo"), None);
-        // The bare mounts are not static paths either, matching the allowlist's
-        // trailing-slash prefixes.
-        assert_eq!(Mount::match_path("/fonts"), None);
-        assert_eq!(Mount::match_path("/modules"), None);
+    fn status(files: &StaticFiles, path: &str) -> StatusCode {
+        files.serve(&Method::GET, path).unwrap().status()
     }
 
     #[test]
-    fn a_missing_file_is_404_and_never_a_listing() {
-        let dist = tempdir("missing");
-        write(&dist, "assets/real.js", b"console.log(1)");
-        let files = StaticFiles::from_dist(&dist);
-        let response = files.serve(&Method::GET, "/assets/nope.js").unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        // The bare directory is not servable.
-        assert_eq!(
-            files.serve(&Method::GET, "/assets/").unwrap().status(),
-            StatusCode::NOT_FOUND
-        );
-        std::fs::remove_dir_all(&dist).ok();
+    fn only_the_four_mounts_are_claimed() {
+        for (path, mount) in [
+            ("/assets/a.js", Some(Mount::Assets)),
+            ("/fonts/x.woff2", Some(Mount::Fonts)),
+            ("/modules/home/1-a/index.js", Some(Mount::Modules)),
+            ("/login-logo.png", Some(Mount::BrandFile)),
+            ("/assetsfoo", None),
+            ("/fonts", None),
+            ("/index.html", None),
+            ("/api/folders", None),
+        ] {
+            assert_eq!(Mount::match_path(path), mount, "{path}");
+        }
     }
 
     #[test]
-    fn a_traversal_is_refused_before_it_touches_the_disk() {
-        let dist = tempdir("traversal");
-        write(&dist, "assets/real.js", b"console.log(1)");
-        write(&dist, "secret.txt", b"should not be readable");
-        let files = StaticFiles::from_dist(&dist);
-        for path in [
-            "/assets/../secret.txt",
-            "/assets/..%2Fsecret.txt",
-            "/assets/%2e%2e/secret.txt",
+    fn a_file_is_served_with_its_type_and_cache_lifetime() {
+        let dist = Dist::new(
+            "headers",
+            &[
+                ("assets/index-abc.js", "js"),
+                ("fonts/a.woff2", "font"),
+                ("login-logo.png", "png"),
+                ("modules/manifest.json", "{}"),
+                ("modules/_shared/react-18.js", "js"),
+                ("modules/home/1.2.00-3f9a1c/index.js", "js"),
+            ],
+        );
+        let files = dist.files();
+        let script = "text/javascript; charset=utf-8";
+        let forever = "public, max-age=31536000, immutable";
+        for (path, content_type, cache) in [
+            ("/assets/index-abc.js", script, forever),
+            ("/fonts/a.woff2", "font/woff2", "public, max-age=86400"),
+            ("/login-logo.png", "image/png", "public, max-age=86400"),
+            (
+                "/modules/manifest.json",
+                "application/json; charset=utf-8",
+                "no-store",
+            ),
+            ("/modules/_shared/react-18.js", script, "no-store"),
+            ("/modules/home/1.2.00-3f9a1c/index.js", script, forever),
         ] {
             let response = files.serve(&Method::GET, path).unwrap();
-            assert_eq!(
-                response.status(),
-                StatusCode::NOT_FOUND,
-                "{path} must not be served"
-            );
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            let headers = response.headers();
+            assert_eq!(headers[header::CONTENT_TYPE], content_type, "{path}");
+            assert_eq!(headers[header::CACHE_CONTROL], cache, "{path}");
+            assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
         }
-        std::fs::remove_dir_all(&dist).ok();
     }
 
     #[test]
-    fn a_real_file_is_served_with_cache_and_nosniff() {
-        let dist = tempdir("real");
-        write(&dist, "assets/index-abc.js", b"console.log(2)");
-        let files = StaticFiles::from_dist(&dist);
-        let response = files.serve(&Method::GET, "/assets/index-abc.js").unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(
-            response.headers().get(header::CONTENT_TYPE).unwrap(),
-            "text/javascript; charset=utf-8"
-        );
-        assert_eq!(
-            response.headers().get(header::CACHE_CONTROL).unwrap(),
-            "public, max-age=31536000, immutable"
-        );
-        assert_eq!(
-            response
-                .headers()
-                .get(header::X_CONTENT_TYPE_OPTIONS)
-                .unwrap(),
-            "nosniff"
-        );
-        std::fs::remove_dir_all(&dist).ok();
-    }
-
-    #[test]
-    fn a_brand_file_has_the_python_cache_lifetime() {
-        let dist = tempdir("brand");
-        write(&dist, "login-logo.png", b"png");
-        let files = StaticFiles::from_dist(&dist);
-        let response = files.serve(&Method::GET, "/login-logo.png").unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(
-            response.headers().get(header::CACHE_CONTROL).unwrap(),
-            "public, max-age=86400"
-        );
-        std::fs::remove_dir_all(&dist).ok();
-    }
-
-    #[test]
-    fn a_write_method_is_405_not_404() {
-        let dist = tempdir("method");
-        write(&dist, "assets/x.js", b"x");
-        let files = StaticFiles::from_dist(&dist);
-        let response = files.serve(&Method::POST, "/assets/x.js").unwrap();
-        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-        assert_eq!(response.headers().get(header::ALLOW).unwrap(), "GET, HEAD");
-        std::fs::remove_dir_all(&dist).ok();
-    }
-
-    #[test]
-    fn a_missing_mount_directory_still_404s() {
-        let dist = tempdir("nomounts");
-        // `assets/` exists, `fonts/` and `modules/` do not.
-        write(&dist, "assets/x.js", b"x");
-        let files = StaticFiles::from_dist(&dist);
-        assert_eq!(
-            files
-                .serve(&Method::GET, "/fonts/x.woff2")
-                .unwrap()
-                .status(),
-            StatusCode::NOT_FOUND
-        );
-        assert_eq!(
-            files
-                .serve(&Method::GET, "/modules/a/b/index.js")
-                .unwrap()
-                .status(),
-            StatusCode::NOT_FOUND
-        );
-        std::fs::remove_dir_all(&dist).ok();
-    }
-
-    #[test]
-    fn a_path_that_is_not_static_is_not_claimed() {
-        let files = StaticFiles::none();
-        assert!(files.serve(&Method::GET, "/api/folders").is_none());
-        assert!(files.serve(&Method::GET, "/settings/deep").is_none());
-    }
-
-    #[test]
-    fn the_content_type_table_covers_the_shipped_extensions() {
-        for (file, expected) in [
-            ("a.js", "text/javascript; charset=utf-8"),
-            ("a.css", "text/css; charset=utf-8"),
-            ("a.woff2", "font/woff2"),
-            ("a.ttf", "font/ttf"),
-            ("a.wasm", "application/wasm"),
-            ("a.png", "image/png"),
-            ("a.svg", "image/svg+xml"),
-            ("a.json", "application/json; charset=utf-8"),
-            ("a.unknown", "application/octet-stream"),
+    fn a_missing_file_or_a_directory_is_404() {
+        let dist = Dist::new("missing", &[("assets/deep/real.js", "js")]);
+        let files = dist.files();
+        for path in [
+            "/assets/nope.js",
+            "/assets/",
+            "/assets/deep",
+            "/assets/deep/real.js/x",
+            "/assets/nul\0",
+            "/fonts/x.woff2",
         ] {
-            assert_eq!(
-                Mount::Assets.content_type(Path::new(file)),
-                expected,
-                "{file}"
-            );
+            assert_eq!(status(&files, path), StatusCode::NOT_FOUND, "{path:?}");
         }
+        assert_eq!(
+            status(&StaticFiles::none(), "/assets/a.js"),
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[test]
+    fn nothing_outside_dist_is_reachable() {
+        let dist = Dist::new("escape", &[("assets/real.js", "js"), ("index.html", "hi")]);
+        std::fs::write(dist.0.join("secret"), "secret").unwrap();
+        std::fs::create_dir(dist.0.join("outside")).unwrap();
+        std::fs::write(dist.0.join("outside/secret"), "secret").unwrap();
+        let assets = dist.0.join("dist/assets");
+        for (target, link) in [
+            (dist.0.join("secret"), "file"),
+            (dist.0.join("outside"), "dir"),
+            (assets.join("real.js"), "inside"),
+        ] {
+            std::os::unix::fs::symlink(target, assets.join(link)).unwrap();
+        }
+        let files = dist.files();
+        for path in [
+            "/assets/../../secret",
+            "/assets/../index.html",
+            "/assets/file",
+            "/assets/dir/secret",
+            "/assets/inside",
+        ] {
+            assert_eq!(status(&files, path), StatusCode::NOT_FOUND, "{path}");
+        }
+        assert_eq!(status(&files, "/assets/real.js"), StatusCode::OK);
+        assert_eq!(files.index().as_deref(), Some("hi"));
+    }
+
+    #[test]
+    fn a_write_method_is_405() {
+        let dist = Dist::new("method", &[("assets/x.js", "x")]);
+        let response = dist.files().serve(&Method::POST, "/assets/x.js").unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(response.headers()[header::ALLOW], "GET, HEAD");
+    }
+
+    #[test]
+    fn head_has_the_length_of_the_file() {
+        let dist = Dist::new("head", &[("assets/x.js", "12345")]);
+        let response = dist.files().serve(&Method::HEAD, "/assets/x.js").unwrap();
+        assert_eq!(response.headers()[header::CONTENT_LENGTH], "5");
     }
 }

@@ -1,19 +1,16 @@
-//! Compare the same HTTP module directly and through the release binary's host route.
+//! Compare the same HTTP module directly and through the shipped binary.
 mod support;
 
-use std::{process::Stdio, time::Duration};
-use tokio::{
-    io::{AsyncBufReadExt, BufReader},
-    process::Command,
-    time::timeout,
-};
+use std::time::Duration;
+use support::{binary::Binary, host::StubHost};
+use tokio::{process::Command, time::timeout};
 
 // Both ends use standard HTTP/1.1 implementations. The event is set only after
 // the handler has flushed the complete final response to its actual socket.
 const COMPARE: &str = r#"
 import http.client, http.server, queue, socket, socketserver, sys, threading, time
 
-upstream, gateway, port, auth, status_text, mode = sys.argv[1:]
+upstream, port, auth, status_text, mode = sys.argv[1:]
 status = int(status_text)
 partial = status == 206
 flushed = threading.Event()
@@ -59,14 +56,14 @@ def check_response(client):
         assert response.read() == (b'x' if partial else b'')
 
 with socketserver.UnixStreamServer(upstream, Module) as module:
-    for label, address in [('direct', upstream), ('gateway UDS', gateway), ('gateway TCP', int(port))]:
+    for label, address in [('direct', upstream), ('gateway TCP', int(port))]:
         flushed.clear()
         worker = threading.Thread(target=module.handle_request, daemon=True)
         worker.start()
         client = (Client(address, timeout=6) if isinstance(address, str) else
                   http.client.HTTPConnection('127.0.0.1', address, timeout=6))
         try:
-            client.putrequest('GET' if partial else 'POST', '/api/version' if partial else '/api/config')
+            client.putrequest('GET' if partial else 'POST', '/api/folders' if partial else '/api/folder/delete')
             client.putheader('Authorization', auth)
             client.putheader('Content-Length', '2')
             if partial:
@@ -106,53 +103,21 @@ with socketserver.UnixStreamServer(upstream, Module) as module:
 
 async fn compare(status: u16, mode: &str) {
     let dir = support::TempDir::new("slow-upload");
-    let config = serde_json::json!({
-        "auth_user": "fixture",
-        "auth_password_hash": mt_auth::legacy_sha256("value"),
-    });
-    dir.write("config.json", &serde_json::to_vec(&config).unwrap());
-    let edge = dir.path().join("gw.sock");
     let upstream = dir.path().join("up.sock");
-    let mut gateway = Command::new(env!("CARGO_BIN_EXE_mt-gateway"));
-    gateway
-        .env_clear()
-        .env("MT_DATA_DIR", dir.path())
-        .env("MT_SOCKET", &edge)
-        .env("MT_HOST_SOCKET", &upstream)
-        .env("MT_INTERNAL_TOKEN", support::INTERNAL_TOKEN)
-        .env("MT_LISTEN", "127.0.0.1:0")
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
-        gateway.env("LLVM_PROFILE_FILE", profile);
-    }
-    let mut gateway = gateway.spawn().unwrap();
-    let mut startup = BufReader::new(gateway.stderr.take().unwrap()).lines();
-    let port = timeout(Duration::from_secs(5), async {
-        while let Some(line) = startup.next_line().await.unwrap() {
-            if let Some(address) = line.strip_prefix("mt-gateway: HTTP 监听 ") {
-                return address.parse::<std::net::SocketAddr>().unwrap().port();
-            }
-        }
-        panic!("gateway exited before binding its TCP port");
-    })
-    .await
-    .expect("binary listens on loopback");
-    timeout(Duration::from_secs(5), async {
-        while !edge.exists() {
-            assert!(gateway.try_wait().unwrap().is_none());
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("gateway listens");
+    let host = StubHost::start(dir.path(), "configured");
+    host.configure(|stored| {
+        stored.user = "fixture".into();
+        stored.hash = support::password_hash("value");
+    });
+    host.publish("catalog", 1, "ready", &upstream);
+    let binary = Binary::start(dir.path(), &host, &[]).await;
+    binary.ready(dir.path()).await;
     let output = timeout(
         Duration::from_secs(20),
         Command::new("python3")
             .args(["-I", "-c", COMPARE])
             .arg(upstream)
-            .arg(edge)
-            .arg(port.to_string())
+            .arg(binary.port.to_string())
             .arg(support::basic_header("fixture", "value"))
             .arg(status.to_string())
             .arg(mode)
@@ -162,7 +127,6 @@ async fn compare(status: u16, mode: &str) {
     .await
     .expect("HTTP comparison finished")
     .unwrap();
-    gateway.kill().await.unwrap();
     eprint!("{}", String::from_utf8_lossy(&output.stdout));
     assert!(
         output.status.success(),

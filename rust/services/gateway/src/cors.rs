@@ -192,7 +192,7 @@ mod tests {
             ("access-control-request-method", "GET"),
             (
                 "access-control-request-headers",
-                "authorization,x-media-tree-media-token",
+                "authorization,x-mediatree-media-token",
             ),
         ]));
         assert_eq!(response.status(), StatusCode::OK);
@@ -208,7 +208,7 @@ mod tests {
                 .headers()
                 .get("access-control-allow-headers")
                 .unwrap(),
-            "authorization,x-media-tree-media-token"
+            "authorization,x-mediatree-media-token"
         );
         assert_eq!(
             response.headers().get("access-control-max-age").unwrap(),
