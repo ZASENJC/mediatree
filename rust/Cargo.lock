@@ -1488,8 +1488,12 @@ dependencies = [
 name = "mt-proc"
 version = "0.0.0"
 dependencies = [
- "libc",
+ "bytes",
+ "futures-core",
+ "futures-util",
+ "rustix",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
