@@ -140,6 +140,63 @@ fn explicit_code_gate() {
     }
 }
 
+/// 金标是写库前的字典，空值有 `""` 与 `null` 两种写法，这里都算空；键用下划线。
+fn blank(value: Value) -> Value {
+    match value {
+        Value::Null => json!(""),
+        Value::Array(items) => items.into_iter().map(blank).collect(),
+        Value::Object(pairs) => {
+            let pairs = pairs.into_iter();
+            Value::Object(
+                pairs
+                    .map(|(k, v)| (k.replace('-', "_"), blank(v)))
+                    .collect(),
+            )
+        }
+        other => other,
+    }
+}
+
+#[test]
+fn full_scrapes() {
+    let golden = golden("bangumi_javdb/javdb.full_scrape.json");
+    for case in golden["scenarios"].as_array().expect("scenarios") {
+        let name = case["scenario"].as_str().expect("scenario");
+        let name = name.trim_start_matches("javdb.full_scrape.");
+        let (code, metadata) = match name {
+            "SSIS-001" | "ZZZZ-999" => (name, None),
+            "gate.explicit_true" => ("SSIS-001", Some(json!(r#"{"jav_code_explicit": true}"#))),
+            "gate.explicit_false" => ("SSIS-001", Some(json!(r#"{"jav_code_explicit": false}"#))),
+            "gate.missing_key" => ("SSIS-001", Some(json!(r#"{"nfo": {"title": "x"}}"#))),
+            "gate.not_a_bool" => ("SSIS-001", Some(json!(r#"{"jav_code_explicit": "yes"}"#))),
+            "gate.corrupt_json" => ("SSIS-001", Some(json!("{not-json"))),
+            "gate.dict_metadata" => ("SSIS-001", Some(json!({"jav_code_explicit": false}))),
+            // Python 在这里抛异常，整个文件夹刮削失败；这里按放行处理。
+            "gate.non_object_json" => ("SSIS-001", Some(json!("[]"))),
+            other => panic!("新增用例 {other}"),
+        };
+        let movie = metadata.map(|metadata| json!({"local_metadata": metadata}));
+        let mut host = FakeHost::new();
+        let found = Javdatabase::resolve(&mut host, &context(), &input(code, movie));
+        let found = found.expect("上游正常");
+        if !case["raised"].is_null() {
+            assert!(found.is_some(), "{name}");
+            continue;
+        }
+        assert_eq!(host.keys(), requests(case), "{name}");
+        assert_eq!(found.is_none(), case["returned_none"] == true, "{name}");
+        let Some(found) = found else { continue };
+        let mut fields = blank(wit_fields(&found.fields));
+        fields["studios"] = json!(found.fields.studios.join(", "));
+        let expected = blank(case["legacy"].clone());
+        assert_eq!(expected["_exact_match"], found.exact_match);
+        for (key, value) in fields.as_object().expect("字段") {
+            let expected = expected.get(key).cloned().unwrap_or(json!(""));
+            assert_eq!(value, &expected, "{name} {key}");
+        }
+    }
+}
+
 #[test]
 fn metadata_ladder() {
     let golden = golden("metadata_orchestration/fixture_ladder.json");

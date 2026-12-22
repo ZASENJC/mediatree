@@ -2,6 +2,7 @@
 
 mod support;
 
+use mt_naming::{build_search_queries, clean_search_title, is_season_folder};
 use plugin_support::json::{parse, Json};
 use plugin_support::types::{ApplyFields, ResolveInput, ResolveMode, Scraper, Staff};
 use plugin_tmdb::plugin::Tmdb;
@@ -110,6 +111,37 @@ fn collection() {
     let found = Tmdb::search(&mut host, &ctx, "The Matrix", None, 10).expect("上游正常");
     assert_eq!(found[0].source, "tmdb_collection");
     assert_eq!(found[0].source_id, "2344");
+}
+
+/// 每个样本文件夹推出的第一个搜索词都有电影和剧集两份录制。
+#[test]
+fn folder_queries_are_recorded() {
+    let golden = golden("tmdb/tmdb.a4_query_hitrate.json");
+    let path = support::repo_root().join("fixtures/media/MANIFEST.json");
+    let manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("清单")).expect("JSON");
+    let files = manifest["coverage"]["encode:h264+aac"].as_array();
+    let mut folders = BTreeMap::new();
+    for file in files.expect("样本") {
+        let mut parts = file.as_str().expect("路径").rsplit('/').skip(1);
+        let folder = parts.next().unwrap_or_default();
+        let parent = parts.next().filter(|_| is_season_folder(folder));
+        folders.insert(folder, parent.unwrap_or(folder));
+    }
+    assert_eq!(golden["folders"], folders.len());
+    let mut host = FakeHost::new();
+    let mut hits = 0;
+    for (folder, name) in folders {
+        let clean = clean_search_title(&[name, name, folder]);
+        let queries = build_search_queries(&[&clean, name, folder]);
+        // `sp` 这类名字清洗后是空的，不会发请求。
+        let query = queries.first().unwrap_or(&clean);
+        for kind in ["tmdb_movie", "tmdb_tv"] {
+            Tmdb::search(&mut host, &context(kind), query, None, 5).expect(query);
+            hits += 1;
+        }
+    }
+    assert_eq!(golden["hits"], hits);
 }
 
 #[test]

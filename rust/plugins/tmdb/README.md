@@ -36,3 +36,4 @@ cargo build --locked --release --target wasm32-wasip2
 ```
 
 上游来自 `fixtures/upstream` 的录制，不访问网络。未录制的请求会让测试失败。
+金标 `tmdb.a4_query_hitrate.json` 的 `verdict` 写着“0%”，是补录之前的说法，以 `hits` 为准。

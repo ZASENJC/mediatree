@@ -251,6 +251,8 @@ fn the_longest_lookup_fits_the_call_timeout() {
     let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("清单");
     let waiting: u32 = host.requests.iter().map(|request| request.timeout_ms).sum();
     let interval = manifest["net"]["min_interval_ms"].as_u64().expect("间隔");
+    let recorded = support::golden("bangumi_javdb/rate_limit.json");
+    assert_eq!(recorded["value"], interval as f64 / 1000.0);
     let limit = manifest["resources"]["call_timeout_ms"]
         .as_u64()
         .expect("时限");
