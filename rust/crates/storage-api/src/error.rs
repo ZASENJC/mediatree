@@ -50,6 +50,9 @@ pub enum ErrorCode {
     PathNotAllowed,
     /// The restore source failed verification; the live database is untouched.
     RestoreRejected,
+    /// Removed movies could not be saved, so they were not removed. The message is Chinese
+    /// and meant for the user.
+    ArchiveFailed,
     /// The archive exceeded [`crate::UnpackLimits`].
     ArchiveTooLarge,
     /// An archive member's type or path is not allowed.
@@ -92,6 +95,7 @@ impl ErrorCode {
             ErrorCode::MixedOwnerBatch => "mixed_owner_batch",
             ErrorCode::PathNotAllowed => "path_not_allowed",
             ErrorCode::RestoreRejected => "restore_rejected",
+            ErrorCode::ArchiveFailed => "archive_failed",
             ErrorCode::ArchiveTooLarge => "archive_too_large",
             ErrorCode::ArchiveMemberRejected => "archive_member_rejected",
             ErrorCode::Migration => "migration_error",
@@ -128,7 +132,9 @@ impl ErrorCode {
             | ErrorCode::MaintenanceInProgress => 409,
             ErrorCode::NotImplemented => 501,
             ErrorCode::Busy => 503,
-            ErrorCode::Migration | ErrorCode::Sqlite | ErrorCode::Io => 500,
+            ErrorCode::ArchiveFailed | ErrorCode::Migration | ErrorCode::Sqlite | ErrorCode::Io => {
+                500
+            }
         }
     }
 
