@@ -2794,6 +2794,14 @@ dependencies = [
 [[package]]
 name = "user-state"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "mt-store",
+ "sdk",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "utf8_iter"
