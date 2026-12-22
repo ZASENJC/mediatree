@@ -1,14 +1,12 @@
 //! The module: which libraries are watched.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use mt_localmeta::library_roots;
 use mt_store::queries::watcher::registered_libraries;
 use sdk::{
-    web, Database, DatabaseError, EventType, Module, ModuleManifest, ModuleRoutes, Platform,
+    Database, DatabaseError, EventType, Libraries, Module, ModuleManifest, ModuleRoutes, Platform,
 };
 use tokio::sync::Notify;
 use tokio::task::{AbortHandle, JoinSet};
@@ -86,16 +84,8 @@ impl Watcher {
         if registered.is_empty() {
             return Ok(HashMap::new());
         }
-        let config = self.platform.config().snapshot();
-        let configured = config.string("media_root").filter(|dir| !dir.is_empty());
-        let media_dir = configured
-            .map(PathBuf::from)
-            .or_else(|| self.platform.context().media_root.clone())
-            .unwrap_or_default();
-        let mut roots: HashSet<_> = web::blocking(move || library_roots(&media_dir))
-            .await
-            .into_iter()
-            .collect();
+        let on_disk = Libraries::discover(&self.platform).await;
+        let mut roots: HashSet<_> = on_disk.roots().iter().cloned().collect();
         // A library whose folder went away is still watched, so that its return is noticed.
         roots.extend(watched.libraries.keys().cloned());
         let mut libraries = HashMap::new();

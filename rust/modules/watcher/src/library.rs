@@ -83,10 +83,8 @@ impl WatchedLibrary {
             };
             let lifecycle = self.platform.handle();
             tokio::select! {
-                () = lifecycle.stopping() => {
-                    self.report(true).await;
-                    return;
-                }
+                // The next generation reports every library, so nothing is lost.
+                () = lifecycle.stopping() => return,
                 () = pause => {}
             }
         }

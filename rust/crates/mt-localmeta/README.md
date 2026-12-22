@@ -21,11 +21,6 @@ for name in videos {
 `count_videos` 判断文件夹是否只有一个视频（扩展名比扫描入库的 `mt_naming::VIDEO_EXTS` 多），
 `RelatedName` 与 `match_score` 给文件名打分。测试或其他存储可以自己实现 `MediaFs`。
 
-## 有哪些媒体库
-
-`library_roots(媒体目录)` 列出媒体库，`canonical_library(请求里的路径, &roots)` 找出请求指的是哪一个
-（末尾多了 `/`、经过符号链接都能认出）。规则与 `config.py` 相同。
-
 ## 约束
 
 - 封面、NFO 和剧照的候选顺序是固定的；Python 用集合遍历，每次重启结果可能不同。

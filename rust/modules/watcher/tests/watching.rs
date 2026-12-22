@@ -198,22 +198,15 @@ async fn libraries_come_and_go() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn stopping_reports_what_was_found() {
+async fn a_new_generation_asks_for_a_scan() {
     let rig = Rig::polling().await;
     rig.library("anime", true);
-    rig.touch("anime/01.mkv");
     let mut module = rig.spawn().await;
     watching(&module, &rig.root("anime")).await;
-    rig.touch("anime/02.mkv");
-    // Found by now, but not reported, because more may follow.
-    tokio::time::sleep(Duration::from_millis(1000)).await;
-    assert_eq!(rig.events(), []);
     module.terminate().await;
-    assert_eq!(rig.events(), [changed("anime", json!(["02.mkv"]))]);
-
-    // Whatever happened in between, the next generation asks for a scan.
+    rig.touch("anime/01.mkv");
     let _module = rig.spawn_generation(2).await;
-    assert_eq!(rig.event(1).await, changed("anime", json!([])));
+    assert_eq!(rig.event(0).await, changed("anime", json!([])));
 }
 
 // DIFF-005: Python dropped changes; here a list that is too long is only cut.
