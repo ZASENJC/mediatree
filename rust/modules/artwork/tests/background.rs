@@ -3,16 +3,20 @@
 #[path = "support/mod.rs"]
 mod support;
 
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::time::Duration;
 
 use artwork::keys;
+use axum::body::Body;
+use axum::http::header::CONTENT_TYPE;
+use axum::http::Request;
 use image::ImageFormat;
 use sdk::testkit::eventually;
 use sdk::EventType;
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
-use support::{listing, picture, size, video, Fixture};
+use support::{form, listing, picture, size, video, Fixture};
 
 const POSTER: &str = "https://image.tmdb.org/t/p/poster.jpg";
 const SET_COVER: &str = "artwork.set_cover_local";
@@ -234,6 +238,7 @@ impl Shelves {
     }
 }
 
+// DIFF-117
 #[tokio::test]
 async fn pictures_no_movie_uses_are_removed_after_a_scan() {
     let fixture = Fixture::new().await;
@@ -250,6 +255,7 @@ async fn pictures_no_movie_uses_are_removed_after_a_scan() {
     assert!(fixture.data(&shelves.left_over[0]).exists());
 }
 
+// DIFF-117
 #[tokio::test]
 async fn stills_are_kept_while_any_video_is_unreachable() {
     let fixture = Fixture::new().await;
@@ -265,6 +271,7 @@ async fn stills_are_kept_while_any_video_is_unreachable() {
     assert!(fixture.data(&shelves.used[2]).exists());
 }
 
+// DIFF-117
 #[tokio::test]
 async fn a_database_that_does_not_match_the_covers_removes_nothing() {
     let fixture = Fixture::new().await;
@@ -275,7 +282,7 @@ async fn a_database_that_does_not_match_the_covers_removes_nothing() {
     assert!(fixture.data("covers/00000000000000ff.jpg").exists());
 }
 
-// DIFF-105：打开页面补回来的封面，不能让清理误以为两者是一套。
+// DIFF-105、DIFF-117：打开页面补回来的封面，不能让清理误以为两者是一套。
 #[tokio::test]
 async fn covers_put_back_by_a_page_do_not_start_the_cleanup() {
     let fixture = Fixture::new().await;
@@ -286,6 +293,86 @@ async fn covers_put_back_by_a_page_do_not_start_the_cleanup() {
     assert!(fixture.data("covers/00000000000000ff.jpg").exists());
 }
 
+// DIFF-117：用户上传的封面只要还有影片在用，放多久都不删；换下来的才清理。
+#[tokio::test]
+async fn an_uploaded_cover_is_kept_as_long_as_a_movie_uses_it() {
+    let fixture = Fixture::new().await;
+    let app = fixture.mount().await;
+    let mut names = Vec::new();
+    for width in [40, 50] {
+        let raw = picture(width, 60, ImageFormat::Png);
+        let (content_type, body) = form("file", Some("cover.png"), &raw);
+        let request = Request::post("/api/movies/1/cover").header(CONTENT_TYPE, content_type);
+        let reply = app.send(request.body(Body::from(body)).unwrap()).await;
+        let key = reply.json()["cover_local"].as_str().unwrap().to_owned();
+        // 替身不写数据库，这里代它写。
+        let (connection, _) = mt_store::open_and_migrate(&fixture.database()).unwrap();
+        let update = "UPDATE movies SET cover_remote=NULL, cover_local=";
+        let update = format!("{update}'{key}' WHERE id=1");
+        connection.execute_batch(&update).unwrap();
+        let name = format!("covers/{key}.jpg");
+        let saved = std::fs::read(fixture.data(&name)).unwrap();
+        fixture.put(&name, &saved, 400);
+        names.push(name);
+    }
+    fixture.scanned("Anime", Value::Null).await;
+    assert!(!fixture.data(&names[0]).exists());
+    assert!(fixture.data(&names[1]).exists());
+    let reply = app.get("/api/cover/1").await;
+    assert_eq!(size(&reply.body), (50, 60));
+}
+
+// DIFF-117：目录或文件是链接时，链接指向的内容不动。
+#[tokio::test]
+async fn the_cleanup_never_follows_a_link_out_of_the_cache() {
+    let fixture = Fixture::new().await;
+    let shelves = Shelves::fill(&fixture);
+    let outside = fixture.media("Anime/Pictures");
+    let place = |folder: &str| {
+        let name = format!("../media/Anime/Pictures/{folder}/00000000000000ff.jpg");
+        fixture.put(&name, b"mine", 400)
+    };
+    let mut mine = vec![place("."), place("continue")];
+    // 剧照目录整个换成链接，`stills/continue` 也随之指向外面。
+    std::fs::remove_dir_all(fixture.data("stills")).unwrap();
+    symlink(&outside, fixture.data("stills")).unwrap();
+    // 封面目录里的一个文件是链接，另一个名字相符的是目录。
+    symlink(&mine[0], fixture.data("covers/00000000000000fd.jpg")).unwrap();
+    mine.push(fixture.put("covers/00000000000000fc.jpg/inside.jpg", b"mine", 400));
+    mine.push(fixture.put("covers/deeper/00000000000000ff.jpg", b"mine", 400));
+
+    let _app = fixture.mount().await;
+    fixture.scanned("Anime", Value::Null).await;
+    assert!(!fixture.data(&shelves.left_over[0]).exists());
+    for path in mine {
+        assert_eq!(std::fs::read(&path).unwrap(), b"mine", "{}", path.display());
+    }
+}
+
+// DIFF-117：封面目录是链接时整个跳过，中断写入的清扫也一样。
+#[tokio::test]
+async fn a_linked_cover_folder_is_left_alone() {
+    let fixture = Fixture::new().await;
+    let elsewhere = fixture.media("Anime/Pictures");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::create_dir_all(fixture.data("")).unwrap();
+    symlink(&elsewhere, fixture.data("covers")).unwrap();
+    let names = [
+        "00000000000000aa.jpg",
+        "00000000000000ff.jpg",
+        ".mt-mine.tmp",
+    ];
+    for name in names {
+        fixture.put(&format!("covers/{name}"), b"mine", 400);
+    }
+    let _app = fixture.mount().await;
+    fixture.scanned("Anime", Value::Null).await;
+    for name in names {
+        assert!(elsewhere.join(name).exists(), "{name}");
+    }
+}
+
+// DIFF-117
 #[tokio::test]
 async fn after_a_restore_every_library_is_scanned_before_cleaning() {
     let fixture = Fixture::new().await;

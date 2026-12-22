@@ -1831,6 +1831,20 @@ diff_rules:
     verify: "metadata 具名测试。"
     reason: "Python 不会再查，新集一直缺标题和剧照。"
 
+  - id: R-120
+    diff: DIFF-120
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata], surface: plugin-install}
+    compare:
+      mode: conditional
+      when: {package_exceeds_python_limit_or_lacks_wit: true}
+      then: {mode: right-authoritative, require: {result: "按新上限和 wit 版本判断"}}
+      else: {mode: identical}
+    verify: "mt-fs 与 metadata 具名测试，hello-scraper 全流程。"
+    reason: "Wasm 插件单个约 1.8 MiB，超过 Python 的上限。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved

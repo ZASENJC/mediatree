@@ -96,6 +96,7 @@ async fn an_upload_keeps_its_size_and_clears_the_address() {
     assert_eq!(size(&saved), (900, 600));
 }
 
+// DIFF-118：空文件返回 400，超过 32 MB 返回 413。
 #[tokio::test]
 async fn an_unusable_upload_is_explained() {
     let fixture = Fixture::new().await;
@@ -183,6 +184,7 @@ async fn the_library_must_be_known_and_enabled() {
     }
 }
 
+// DIFF-118
 #[tokio::test]
 async fn a_local_picture_must_be_registered_and_inside_the_library() {
     let fixture = Fixture::new().await;

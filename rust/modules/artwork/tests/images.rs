@@ -108,6 +108,7 @@ async fn a_still_is_taken_from_the_video_once() {
     assert_eq!(reply.headers["content-type"], "image/png");
 }
 
+// DIFF-118：负的序号返回 404，不取末尾的图。
 #[tokio::test]
 async fn thumbnails_come_only_from_known_sites() {
     let fixture = Fixture::new().await;

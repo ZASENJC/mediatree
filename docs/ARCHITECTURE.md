@@ -72,8 +72,8 @@ flowchart TB
 |---|---|---|
 | `services/host` | 可用 | 插件安装前自检、退出时清理遗留子进程、应用包选择 |
 | `services/gateway` | 可用，已评审 | 评审发现的登录限速、连接超时和改密后断开事件流 |
-| `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | 评审发现的按文件夹操作范围、恢复前试写和路径检查 |
-| `services/plugin-runner` | 可用，评审中 | — |
+| `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | — |
+| `services/plugin-runner` | 可用，已评审 | 上传插件的总内存、日志和返回值上限 |
 | `crates/sdk`、`mt-ipc`、`mt-fs`、`mt-net`、`mt-proc`、`mt-auth` | 可用 | — |
 
 ### 业务模块与插件
@@ -82,10 +82,10 @@ flowchart TB
 |---|---:|---|---|
 | `modules/catalog` | 30 | `database.py` | 完成 |
 | `modules/user-state` | 3 | `database.py` | 完成 |
-| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；改名识别与子挂载保护进行中 |
+| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；集号识别 DIFF-116 进行中 |
 | `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 完成 |
 | `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 整库刮削完成；单片刮削、手动匹配和插件安装进行中 |
-| `modules/artwork` | 9 | `covers.py` | 进行中，未合并 |
+| `modules/artwork` | 9 | `covers.py` | 完成 |
 | `modules/media-probe` | 1 | `stream.py` | 完成 |
 | `modules/playback` | 3 | `stream.py`、`routers/media.py` | 完成 |
 | `modules/subtitles` | 11 | `subtitles.py` | 完成 |

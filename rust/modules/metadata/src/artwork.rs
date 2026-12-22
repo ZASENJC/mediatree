@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{header, Request};
-use contracts::events::EventType;
+use contracts::events::{EventType, MetadataAppliedData};
 use sdk::Platform;
 use serde::Deserialize;
 use serde_json::json;
@@ -58,12 +58,12 @@ pub async fn publish_applied(
     if movie_ids.is_empty() {
         return;
     }
-    let data = json!({
-        "media_root": library,
-        "movie_ids": movie_ids,
-        "cover_remote": cover_remote,
-        "replace": replace,
-    });
+    let data = MetadataAppliedData {
+        media_root: library.to_owned(),
+        movie_ids: movie_ids.to_vec(),
+        cover_remote: cover_remote.to_owned(),
+        replace,
+    };
     for attempt in 1..=PUBLISH_ATTEMPTS {
         let key = format!("library:{library}");
         let sent = platform

@@ -265,6 +265,7 @@ fn artwork_references_cover_every_movie_and_drop_empty_text() {
                 movie.cover_local,
                 movie.cover_remote,
                 movie.fanart_local,
+                movie.episode_still,
                 movie.episode_still_local,
             ];
             seen.push(texts.map(|text| text.unwrap_or("-").to_owned()).join(" "));
@@ -272,8 +273,8 @@ fn artwork_references_cover_every_movie_and_drop_empty_text() {
         .unwrap();
         assert_eq!(seen.len(), 7);
         for expected in [
-            "/a/Show/S2/x1.mkv 0123456789abcdef https://x/c.jpg - -",
-            "/a/Show/S1/sp/e.mkv /a/Show/S1/sp/poster.jpg - /a/Show/S1/sp/fanart.jpg \
+            "/a/Show/S2/x1.mkv 0123456789abcdef https://x/c.jpg - - -",
+            "/a/Show/S1/sp/e.mkv /a/Show/S1/sp/poster.jpg - /a/Show/S1/sp/fanart.jpg - \
              /a/Show/S1/sp/e.jpg",
         ] {
             assert!(seen.iter().any(|movie| movie == expected), "{seen:#?}");
