@@ -3,24 +3,18 @@
 #![forbid(unsafe_code)]
 
 mod health;
-mod libraries;
 mod read;
 mod search;
 mod tree;
 mod write;
 
 use std::convert::Infallible;
-use std::path::PathBuf;
 use std::sync::Arc;
 
-use mt_store::queries::{get_library_settings, ScraperAvailability};
-use sdk::web::{self, Failure};
-use sdk::{Database, EventType, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
+use sdk::web::Failure;
+use sdk::{Database, EventType, Libraries, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
 
-use libraries::Libraries;
 use search::TitleIndex;
-
-const DEFAULT_MEDIA_ROOT: &str = "/media";
 
 /// 目录模块。
 #[derive(Debug)]
@@ -29,7 +23,6 @@ pub struct Catalog {
     platform: Platform,
     database: Database,
     titles: TitleIndex,
-    working_dir: PathBuf,
 }
 
 impl Catalog {
@@ -40,27 +33,12 @@ impl Catalog {
         let database =
             Database::open(platform.context(), &manifest).map_err(|error| error.to_string())?;
         let titles = TitleIndex::new(platform.context().db_path.clone());
-        let working_dir = std::env::current_dir().map_err(|error| error.to_string())?;
         Ok(Self {
             manifest,
             platform,
             database,
             titles,
-            working_dir,
         })
-    }
-
-    fn media_root(&self) -> String {
-        let config = self.platform.config().snapshot();
-        let from_env = || {
-            let path = self.platform.context().media_root.as_ref()?;
-            Some(path.to_string_lossy().into_owned())
-        };
-        config
-            .string("media_root")
-            .map(str::to_owned)
-            .or_else(from_env)
-            .unwrap_or_else(|| DEFAULT_MEDIA_ROOT.to_owned())
     }
 
     fn builtin_scrapers(&self) -> bool {
@@ -70,43 +48,12 @@ impl Catalog {
             .unwrap_or(true)
     }
 
-    /// 媒体根目录下的库。每次重新列目录，新挂载的库马上可见，与 Python 相同。
     async fn libraries(&self) -> Libraries {
-        let base = self.media_root();
-        let working_dir = self.working_dir.clone();
-        web::blocking(move || Libraries::discover(base, working_dir)).await
+        Libraries::discover(&self.platform).await
     }
 
-    /// `_require_enabled_media_root`：返回规范写法，未知或停用的库被拒绝。
     async fn enabled_library(&self, requested: &str) -> Result<String, Failure> {
-        if requested.is_empty() {
-            return Err(Failure::text(400, "media_root required"));
-        }
-        let libraries = self.libraries().await;
-        let raw = requested.to_owned();
-        let (known, canonical) = web::blocking(move || {
-            let canonical = libraries.canonical(&raw);
-            (!libraries.roots.is_empty(), canonical)
-        })
-        .await;
-        if known && canonical.is_none() {
-            tracing::warn!(media_root = requested, "请求了未知的媒体库");
-            return Err(Failure::text(404, "media_root not found"));
-        }
-        let media_root = canonical.unwrap_or_else(|| requested.to_owned());
-        let wanted = media_root.clone();
-        let settings = self
-            .database
-            .read(move |store| {
-                let scrapers = ScraperAvailability::default();
-                get_library_settings(store.connection(), &wanted, &scrapers)
-            })
-            .await?;
-        if settings.is_some_and(|row| row.integer("enabled") == Some(0)) {
-            tracing::warn!(media_root, "请求了已停用的媒体库");
-            return Err(Failure::text(400, "media_root disabled"));
-        }
-        Ok(media_root)
+        sdk::enabled_library(&self.platform, &self.database, requested).await
     }
 }
 
