@@ -7,7 +7,9 @@ use mt_store::sql::folder_descendant_like;
 use rusqlite::types::Value as SqlValue;
 use rusqlite::Transaction;
 use serde_json::{json, Map, Value as Json};
-use storage_api::args::{ApplyMovie, ApplyScraped, ClearReason, ClearScraped, MarkPendingReview};
+use storage_api::args::{
+    ApplyMovie, ApplyScraped, ClearReason, ClearScraped, JavdbCache, MarkPendingReview,
+};
 use storage_api::{ErrorCode, StoragedError};
 
 use super::json::{dumps, falsy, sql_value};
@@ -127,6 +129,7 @@ pub fn apply_scraped(
         &format!("UPDATE movies SET {assignments} WHERE {SUBTREE}"),
         rusqlite::params_from_iter(values),
     )?;
+    store_javdb_cache(tx, args.javdb_cache.as_ref())?;
     Ok(Outcome::new(
         json!({ "updated": updated, "movie_ids": movie_ids }),
         updated,
@@ -175,10 +178,35 @@ pub fn apply_movie(
             rusqlite::params![review.is_some(), review, args.movie_id],
         )?;
     }
+    store_javdb_cache(tx, args.javdb_cache.as_ref())?;
     Ok(Outcome::new(
         json!({ "updated": updated, "movie_ids": [args.movie_id] }),
         updated,
     ))
+}
+
+/// `javdb.py:_set_cache`.
+fn store_javdb_cache(
+    tx: &Transaction<'_>,
+    cache: Option<&JavdbCache>,
+) -> Result<(), StoragedError> {
+    let Some(JavdbCache { code, data }) = cache else {
+        return Ok(());
+    };
+    if code.is_empty() {
+        return Err(invalid("`javdb_cache.code` is required"));
+    }
+    if data.is_empty() {
+        run(tx, "DELETE FROM javdb_cache WHERE code=?", [code])?;
+        return Ok(());
+    }
+    run(
+        tx,
+        "INSERT OR REPLACE INTO javdb_cache (code, data, fetched_at) \
+         VALUES (?, ?, datetime('now'))",
+        [code, &dumps(&Json::Object(data.clone()))],
+    )?;
+    Ok(())
 }
 
 /// The values of `_apply_scraped_data`'s `fields` dict.

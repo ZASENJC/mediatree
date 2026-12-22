@@ -8,7 +8,7 @@ use serde_json::{json, Value as Json};
 use storage_api::{BatchEntry, BatchRequest, CmdRequest, Fence, Scope};
 use storaged::auth::Caller;
 use storaged::{ErrorCode, Service, ServiceConfig, Writer};
-use support::{acquire, fails, integrity_of, rows, run, service, Lease, Scratch};
+use support::{acquire, fails, rows, run, service, Lease, Scratch};
 
 const ROOT: &str = "/media/fence";
 
@@ -135,6 +135,12 @@ fn a_lease_cannot_change_hands_while_its_command_is_writing() {
     let service = Arc::new(service(&scratch));
     let names: Vec<Json> = (0..900).map(|index| item(&format!("n{index}"))).collect();
     let names = Arc::new(names);
+    // Its own connection: asking the service would wait for the transaction.
+    let reader = rusqlite::Connection::open(scratch.join("browser.db")).unwrap();
+    let stored = || {
+        let found = support::query(&reader, "SELECT COUNT(*) FROM movies").unwrap();
+        found[0][0].as_u64().unwrap() as usize
+    };
     for round in 0..8 {
         let old = acquire(&service, ROOT, "scan@1");
         let barrier = Arc::new(Barrier::new(2));
@@ -149,10 +155,10 @@ fn a_lease_cannot_change_hands_while_its_command_is_writing() {
         barrier.wait();
         std::thread::sleep(std::time::Duration::from_millis(round));
         acquire(&service, ROOT, "scan@1");
-        let seen = count(&service);
+        let seen = stored();
         let finished = writing.join().unwrap();
         assert_eq!(seen, if finished { names.len() } else { 0 });
-        assert_eq!(count(&service), seen, "a write landed after the takeover");
+        assert_eq!(stored(), seen, "a write landed after the takeover");
         support::seed(&service, "DELETE FROM movies");
     }
 }
@@ -206,7 +212,7 @@ fn concurrent_writers_lose_nothing() {
         rows(&service, "SELECT item_id FROM user_data WHERE played=1").len(),
         WRITERS * EACH
     );
-    assert_eq!(integrity_of(&path).unwrap(), "ok");
+    assert_eq!(rows(&service, "PRAGMA integrity_check"), [json!(["ok"])]);
 }
 
 #[test]

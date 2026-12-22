@@ -37,13 +37,8 @@ impl std::fmt::Display for Fence {
     }
 }
 
-/// A validated lease scope.
-///
-/// 03 §4.1 defines exactly one shape: `library:<media_root>`, plus the global
-/// maintenance scope this card adds for `admin.snapshot` / `admin.restore`
-/// (DIFF-007 names the lease but not a spelling). Everything else is rejected, so
-/// a module cannot invent `global` or `*` and take a lease nobody else knows to
-/// wait for.
+/// A validated lease scope. `library:<media_root>` is the only shape, so a module
+/// cannot take a lease that nobody else knows to wait for.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Scope(String);
