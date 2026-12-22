@@ -20,9 +20,7 @@ let response = client.fetch(Request::get(url), deadline).await?;
 let cover = fetch_image(transport.as_ref(), url, &headers, IMAGE_TIMEOUT).await?;
 ```
 
-- `Blocking::new(client, handle).fetch(request, deadline, &cancelled)` 给必须同步等待的代码用
-  （wasmtime 宿主函数），只能在阻塞线程里调用。
-- `Client::with_hosts` 换主机名单，请求间隔不重置。
+- `Client::with_hosts` 换主机名单，请求间隔不重置；`Hosts::with_host_of` 把用户配置的地址加进名单。
 - 丢弃 `fetch` 的 future 就会放弃请求。
 
 ## 规则

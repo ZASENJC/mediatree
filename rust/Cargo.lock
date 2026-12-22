@@ -227,15 +227,14 @@ name = "catalog"
 version = "0.0.0"
 dependencies = [
  "axum",
- "contracts",
  "mt-auth",
+ "mt-fs",
  "mt-store",
+ "pinyin",
  "sdk",
  "serde_json",
- "storage-api",
  "tempfile",
  "tokio",
- "tower",
  "tracing",
 ]
 
@@ -1547,8 +1546,6 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
- "tokio-util",
- "tracing",
  "url",
 ]
 
@@ -1658,6 +1655,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "pinyin"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e225f595052d9c46045755be4b8d7950b6d9f3c33e0c0b74ba58f11bbfa8c64b"
+
+[[package]]
 name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1673,7 +1676,10 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "clap",
- "reqwest",
+ "contracts",
+ "mt-fs",
+ "mt-net",
+ "sdk",
  "serde",
  "serde_json",
  "tempfile",
@@ -1947,10 +1953,7 @@ checksum = "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147"
 dependencies = [
  "base64 0.22.1",
  "bytes",
- "encoding_rs",
- "futures-channel",
  "futures-core",
- "futures-util",
  "h2",
  "http",
  "http-body",
@@ -1960,7 +1963,6 @@ dependencies = [
  "hyper-util",
  "js-sys",
  "log",
- "mime",
  "percent-encoding",
  "pin-project-lite",
  "quinn",
@@ -2788,6 +2790,14 @@ dependencies = [
 [[package]]
 name = "user-state"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "mt-store",
+ "sdk",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "utf8_iter"

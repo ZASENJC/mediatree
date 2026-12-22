@@ -123,7 +123,7 @@ async fn losing_the_lease_drops_the_work() {
 }
 
 #[tokio::test]
-async fn a_leased_write_waits_out_a_backup() {
+async fn writes_wait_out_a_restore() {
     let world = TestWorld::new("scan").await;
     let storage = world.platform().storage().clone().with_lease_ttl(SECOND);
     let calls = AtomicU32::new(0);
@@ -148,13 +148,23 @@ async fn a_leased_write_waits_out_a_backup() {
         Ok::<_, StorageError>(())
     };
     let result = storage.with_lease(&library(), SECOND, work).await;
-    result.expect("the write waits for the backup to finish");
+    result.expect("the write waits for the restore to finish");
 
-    // 没有租约的写入立即返回，由路由回答 503。
-    world.storaged().reject("catalog.tags.add", 503, "busy");
-    let error = storage.command("catalog.tags.add", json!({})).await;
-    let failure = sdk::web::Failure::from(error.unwrap_err());
-    assert_eq!(failure.status(), 503);
+    let calls = AtomicU32::new(0);
+    let paused = refuse_first("maintenance_in_progress", 409);
+    world
+        .storaged()
+        .on("catalog.tags.add", move |_| paused(&calls));
+    let plain = storage.command("catalog.tags.add", json!({})).await;
+    plain.expect("a write without a lease waits as well");
+
+    // 一直等不到时由路由回答 503。
+    let busy = StorageError::Rejected {
+        status: 503,
+        code: "busy".to_owned(),
+        message: String::new(),
+    };
+    assert_eq!(sdk::web::Failure::from(busy).status(), 503);
 }
 
 #[tokio::test]

@@ -2,7 +2,6 @@
 #![forbid(unsafe_code)]
 
 mod address;
-mod blocking;
 mod client;
 mod error;
 mod image;
@@ -13,7 +12,6 @@ mod replay;
 mod transport;
 
 pub use address::is_allowed_for_third_party;
-pub use blocking::Blocking;
 pub use client::{Client, Request};
 pub use error::NetError;
 pub use image::{fetch_image, Image, IMAGE_TIMEOUT};
