@@ -9,12 +9,15 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use axum::body::Body;
-use axum::http::Request;
+use axum::http::{HeaderMap, Method, Request};
 use axum::response::Response;
+use axum::routing::get;
+use axum::Router;
 use futures_util::future::join_all;
 use futures_util::StreamExt as _;
-use sdk::testkit::{ModuleProcess, TestWorld};
-use support::{run, workspace, world};
+use sdk::testkit::{ModuleProcess, Reply, TestWorld};
+use serde_json::json;
+use support::{run, started, with_fake, workspace, world};
 
 const MIB: u64 = 1024 * 1024;
 
@@ -121,6 +124,55 @@ async fn no_ffmpeg_survives_a_disconnect_or_kill_9() {
     let reply = process.get("/api/stream/5").await;
     assert_eq!((reply.status.as_u16(), reply.body.len()), (200, 16124));
     assert!(process.terminate().await.success(), "{}", process.logs());
+}
+
+// DIFF-097：HEAD 与 GET 的状态和响应头相同，转码请求也不启动 ffmpeg。
+#[tokio::test]
+async fn head_answers_like_get_without_starting_ffmpeg() {
+    let real = "PATH=\"$REAL_PATH\" exec ffmpeg \"$@\"";
+    let world = with_fake(world("playback").await, "ffmpeg", real);
+    let probe = || async { sdk::web::json(&json!({ "duration": 2.005, "streams": [] })) };
+    let router = Router::new().route("/internal/media-probe/movies/{id}", get(probe));
+    world.host().provide("media.probe@1", router);
+    let process = spawn(&world, 1).await;
+    let ask = |method: Method, uri: &'static str| {
+        let request = Request::builder().method(method).uri(uri);
+        process.send(request.body(Body::empty()).unwrap())
+    };
+    let missing = workspace().join("fixtures/media/JAV/SNIS-001/SNIS-001.mkv");
+    fs::remove_file(missing).unwrap();
+    for (uri, status) in [
+        ("/api/stream/5?transcode=audio", 200),
+        ("/api/stream/5?transcode=full&start=1.5", 200),
+        ("/api/stream/5?transcode=full&start=abc", 200),
+        ("/api/stream/18?transcode=full", 404),
+        ("/api/stream/999999?transcode=full", 404),
+        ("/api/stream/abc?transcode=full", 422),
+        ("/api/stream/5", 200),
+        ("/api/media/media/JAV/SNIS-001/poster.jpg", 200),
+        ("/api/external-play/5.m3u", 200),
+    ] {
+        let before = started(&world).len();
+        let head = ask(Method::HEAD, uri).await;
+        assert_eq!(
+            (head.status.as_u16(), head.body.len()),
+            (status, 0),
+            "{uri}"
+        );
+        assert_eq!(started(&world).len(), before, "{uri}");
+        let whole = ask(Method::GET, uri).await;
+        assert_eq!(whole.status, head.status, "{uri}");
+        assert_eq!(fields(&head), fields(&whole), "{uri}");
+    }
+    assert_eq!(started(&world).len(), 3);
+}
+
+/// 除去每次都变的 `Date` 和只描述传输方式的 `Transfer-Encoding`。
+fn fields(reply: &Reply) -> HeaderMap {
+    let mut headers = reply.headers.clone();
+    headers.remove("date");
+    headers.remove("transfer-encoding");
+    headers
 }
 
 fn memory_kib(process: &ModuleProcess, field: &str) -> u64 {
