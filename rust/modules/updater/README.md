@@ -18,6 +18,7 @@
 
 选目录、启动和“新版本起不来就退回”由 host 负责。它退回时在 `releases/failed` 写两行：
 版本号和给用户看的原因，更新器下次启动时据此告诉用户；`releases/starting` 是它的尝试次数。安装和回滚都会清掉这两个文件，让新选的版本重新计数。
+退回的也可能是早就装好、文件后来坏了的版本（DIFF-146），这时原因以“程序文件已损坏”开头，与上次更新的是什么无关。
 
 更新在独立任务里执行，浏览器断开也会做完；更新和回滚同一时间只做一个，另一个返回 409。
 状态存在 `data/updates/status.json`，写不进去只记日志。启动时把上次没做完的状态改成 `error` 并删除暂存目录。
@@ -74,7 +75,7 @@ host 总是运行镜像和应用包中较新的一个，所以比镜像旧的版
   `docker.compose_yaml.json` 没有测试读取：换容器不再生成 Compose 文件（DIFF-125）。
 - `tests/approved.rs` 按编号测已批准的差异改后的行为。
 - `src/docker/real.rs` 用真实的 Docker 重建一次性容器并逐项比较，改动镜像更新后要手动跑：
-  `cargo test -p updater --lib real -- --ignored --test-threads 1`（约 3 分钟，不拉取镜像）。
+  `cargo test -p updater --lib real -- --ignored --test-threads 1`（约 4 分钟，不拉取镜像）。
 - `tests/docker.rs` 用假的 `docker`（`tests/support/docker.sh`），替换脚本由 `dash` 真的执行。
 - `tests/faults.rs`、`tests/interrupted.rs` 覆盖断网、磁盘写满和各时刻的 `kill -9`。
   写满磁盘用 `unshare` 挂一个小的 tmpfs，系统不允许用户命名空间时跳过。
