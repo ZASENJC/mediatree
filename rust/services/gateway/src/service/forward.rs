@@ -10,7 +10,7 @@ use contracts::Route;
 use futures_util::future::select;
 use futures_util::StreamExt;
 
-use super::{DuplexUpload, OfflineModule};
+use super::DuplexUpload;
 use crate::client::Client;
 use crate::connection::ConnectionClosed;
 use crate::gateway::{AuthSnapshot, Gateway};
@@ -29,9 +29,7 @@ pub(super) async fn forward(
 ) -> Response {
     let endpoint = gateway.routes().endpoint_for(route).cloned();
     let Some(endpoint) = endpoint else {
-        let mut response = local::module_unavailable(route.owner);
-        response.extensions_mut().insert(OfflineModule);
-        return response;
+        return local::module_unavailable(route.owner);
     };
     let request_id = headers::ulid();
     let upstream = proxy::UpstreamRequest {
