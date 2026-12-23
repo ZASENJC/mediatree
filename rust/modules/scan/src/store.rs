@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use mt_store::queries::scan::{known_files, KnownFile};
 use sdk::{CommandName, Database, Lease, StorageError, TaskHandle};
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use storage_api::args::{
     MoveMovies, MovieMove, RemoveMovies, RemovedFile, RestoreMovies, RestoredFile, UpsertItem,
@@ -31,6 +31,25 @@ impl LeasedLibrary {
             database,
             task,
             written: AtomicUsize::new(0),
+        }
+    }
+
+    /// Runs a command that needs the archive of removed movies.
+    async fn archive<T: DeserializeOwned>(
+        &self,
+        name: CommandName,
+        args: impl Serialize,
+    ) -> Result<Result<T, Refused>, ScanError> {
+        match self.lease.command(name.as_str(), args).await {
+            Ok(answer) => Ok(Ok(read(answer.result)?)),
+            // The SDK passes on the whole answer as the message.
+            Err(StorageError::Rejected { code, message, .. })
+                if code == ErrorCode::ArchiveFailed.as_str() =>
+            {
+                let error = serde_json::from_str::<StoragedError>(&message);
+                Ok(Err(Refused(error.map_or(message, |error| error.message))))
+            }
+            Err(error) => Err(error.into()),
         }
     }
 }
@@ -72,15 +91,13 @@ impl LibraryStore for LeasedLibrary {
         &self,
         media_root: &str,
         movies: Vec<RestoredFile>,
-    ) -> Result<usize, ScanError> {
+    ) -> Result<Result<usize, Refused>, ScanError> {
         let args = RestoreMovies {
             media_root: media_root.to_owned(),
             movies,
         };
-        let name = CommandName::ScanRestoreMovies.as_str();
-        let answer = self.lease.command(name, args).await?;
-        let Restored { restored } = read(answer.result)?;
-        Ok(restored.len())
+        let answer = self.archive(CommandName::ScanRestoreMovies, args).await?;
+        Ok(answer.map(|Restored { restored }| restored.len()))
     }
 
     async fn upsert_movies(&self, items: Vec<UpsertItem>) -> Result<Vec<i64>, ScanError> {
@@ -109,21 +126,8 @@ impl LibraryStore for LeasedLibrary {
             movies,
             guard_report,
         };
-        let name = CommandName::ScanRemoveMovies.as_str();
-        match self.lease.command(name, args).await {
-            Ok(answer) => {
-                let Removed { removed } = read(answer.result)?;
-                Ok(Ok(removed))
-            }
-            // The SDK passes on the whole answer as the message.
-            Err(StorageError::Rejected { code, message, .. })
-                if code == ErrorCode::ArchiveFailed.as_str() =>
-            {
-                let error = serde_json::from_str::<StoragedError>(&message);
-                Ok(Err(Refused(error.map_or(message, |error| error.message))))
-            }
-            Err(error) => Err(error.into()),
-        }
+        let answer = self.archive(CommandName::ScanRemoveMovies, args).await?;
+        Ok(answer.map(|Removed { removed }| removed))
     }
 }
 

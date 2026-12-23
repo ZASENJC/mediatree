@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 use tokio::sync::{watch, Semaphore};
 use tokio::task::JoinError;
 
+use crate::known::now;
 use crate::run::{scan_library, ScanSummary};
 use crate::service::Scan;
 use crate::store::LeasedLibrary;
@@ -339,7 +340,7 @@ impl Scan {
         let summary = storage
             .with_lease(&scope, LEASE_WAIT, |lease| async {
                 let store = LeasedLibrary::new(lease, self.database.clone(), task.clone());
-                scan_library(&store, Arc::new(DiskFs), library, data_dir).await
+                scan_library(&store, Arc::new(DiskFs), library, data_dir, now()).await
             })
             .await?;
         if summary.is_outdated {
