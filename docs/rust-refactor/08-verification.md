@@ -30,7 +30,7 @@ contract-harness run \
 - **请求回放**：按语料顺序依次发出（写请求会改变状态，所以两边必须从同一个数据库副本开始，按相同顺序执行）。
 - **归一化**：时间戳字段（按规则列出的字段路径）、ULID / nonce / token 只比较格式；`ORDER BY RANDOM()` 的接口只比较元素集合；响应头只比较白名单内的（`Content-Type`、`Content-Range`、`Content-Length`、`Accept-Ranges`、`Cache-Control`、`Content-Disposition`、`X-Content-Duration`、`X-Transcode-*`、`Access-Control-*`）。
 - **比较**：状态码完全相同；JSON 结构递归比较（区分 `int` 和 `float`，区分 `null` 和缺省字段）；字节流比较 sha256 和长度。
-- **数据库导出比较**：每张表按自然键对齐（`movies` 用 `path`，`user_data` 用 `(user_id, item_id)` 并把 item_id 映射成 path，`tags` 用 `(path, tag)`，其余表用主键），逐列比较。
+- **数据库导出比较**：每张表按自然键对齐（`movies` 用 `path`，`user_data` 用 `(user_id, item_id)` 并把 item_id 映射成 path，`tags` 用 `(path, tag)`，`scraper_cache` 用 `(source, query)`，`javdb_cache` 用 `code`，其余表用主键），逐列比较。
 - **差异放行**：只有 `diff-rules.yaml` 中登记了、并引用已批准 DIFF 编号的差异才放行；其余差异一律判为失败，**不接受百分比容错**。
 - **报告**：JSON（供 CI 使用）和 HTML（供人查看），列出每条差异的请求、左右两侧的响应，以及命中的规则。
 

@@ -49,6 +49,10 @@ pub trait MediaFs: Send + Sync {
     /// Identifies the file system `path` is on, where it says so. Unlike a device number
     /// this usually stays the same after a restart.
     fn file_system(&self, path: &str) -> Option<u64>;
+
+    /// The mount points at `root` and below, as paths that start with `root`. `None` where
+    /// the system has no such list.
+    fn mounts(&self, root: &str) -> Option<Vec<String>>;
 }
 
 /// [`MediaFs`] on the real disk.
@@ -121,6 +125,43 @@ impl MediaFs for DiskFs {
         let id = rustix::fs::statvfs(path).ok()?.f_fsid;
         (id != 0).then_some(id)
     }
+
+    fn mounts(&self, root: &str) -> Option<Vec<String>> {
+        let table = std::fs::read("/proc/self/mountinfo").ok()?;
+        let real = std::fs::canonicalize(root).ok()?;
+        Some(mounts_below(
+            &String::from_utf8_lossy(&table),
+            real.to_str()?,
+            root,
+        ))
+    }
+}
+
+/// `real` is `root` without symbolic links, as the kernel writes it.
+pub(crate) fn mounts_below(table: &str, real: &str, root: &str) -> Vec<String> {
+    let (real, root) = (real.trim_end_matches('/'), root.trim_end_matches('/'));
+    let points = table.lines().filter_map(|line| line.split(' ').nth(4));
+    points
+        .filter_map(|point| {
+            let point = unescape(point);
+            let rest = point.strip_prefix(real)?;
+            (rest.is_empty() || rest.starts_with('/')).then(|| format!("{root}{rest}"))
+        })
+        .collect()
+}
+
+/// Spaces, tabs, line ends and backslashes are written as three octal digits.
+fn unescape(field: &str) -> String {
+    let mut text = field.to_owned();
+    for (code, plain) in [
+        ("\\040", " "),
+        ("\\011", "\t"),
+        ("\\012", "\n"),
+        ("\\134", "\\"),
+    ] {
+        text = text.replace(code, plain);
+    }
+    text
 }
 
 fn kind_of(file_type: std::fs::FileType) -> EntryKind {

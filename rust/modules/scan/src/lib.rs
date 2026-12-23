@@ -6,10 +6,12 @@ mod cleanup;
 mod identity;
 mod item;
 mod jobs;
+mod known;
 mod log;
+mod losses;
 mod offline;
+mod pairing;
 mod record;
-mod renames;
 mod run;
 mod service;
 mod startup;
@@ -18,6 +20,7 @@ mod store;
 #[cfg(test)]
 mod tests;
 mod time;
+mod volumes;
 mod walk;
 
 pub use service::Scan;

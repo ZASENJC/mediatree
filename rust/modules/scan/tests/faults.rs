@@ -15,7 +15,7 @@ async fn a_library_survives_renames_deletions_and_a_lost_mount() {
     let rig = Rig::new().await;
     let root = rig.library("anime").await;
     for index in 1..=30 {
-        rig.touch(&format!("anime/Show/{index:02}.mkv"));
+        rig.write(&format!("anime/Show/{index:02}.mkv"), index);
     }
     let module = rig.spawn(1).await;
     let scan = async || {
@@ -75,10 +75,8 @@ async fn a_library_survives_renames_deletions_and_a_lost_mount() {
     }
     let result = scan().await;
     let reason = result["cleanup_skipped"].as_str().unwrap();
-    assert!(
-        reason.starts_with("20 of 29 files disappeared at once"),
-        "{reason}"
-    );
+    let expected = "一下子少了一半以上的影片，可能是磁盘没有连上，20 部影片找不到文件";
+    assert!(reason.contains(expected), "{reason}");
     assert_eq!(rig.movies(), before[..29]);
 
     fs::remove_dir_all(&show).unwrap();
