@@ -62,7 +62,9 @@ pub fn search<H: Host>(
     let path = format!("/search/{}", kind.as_str());
     let mut rows = Vec::new();
     let outcome = api.get(&path, &params).and_then(|data| {
-        for item in objects(&data, "results")?.iter().take(SEARCH_CAP) {
+        // 指定年份的搜索 Python 没有，不受它的条数限制。
+        let cap = year.as_ref().map_or(SEARCH_CAP, |_| usize::MAX);
+        for item in objects(&data, "results")?.iter().take(cap) {
             rows.push(match kind {
                 Kind::Collection => collection_row(item, query),
                 _ => search_row(item, kind, query)?,

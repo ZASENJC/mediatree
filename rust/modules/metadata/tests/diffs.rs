@@ -324,6 +324,50 @@ async fn a_library_that_used_a_python_plugin_says_so() {
     assert!(detail.ends_with(notice), "{detail}");
 }
 
+// DIFF-144：很短的片名连同年份交给来源，TMDB 没有时也这样交给 Bangumi。片名和目录名里的
+// 一种语言完全相同，就不用用户再确认。
+#[tokio::test(flavor = "multi_thread")]
+async fn short_titles_are_passed_on_with_their_year() {
+    let names = ["It (2017)", "她 Her (2013)"];
+    let mut seed = Seed::default().library(ROOT, "tmdb_movie");
+    for name in names {
+        seed = seed.movie(ROOT, name, "movie.mkv", &json!({}));
+    }
+    let rig = Rig::new(seed).await;
+    rig.plugins
+        .script(rig.world.host(), "bangumi", |_| Some(nothing()));
+    rig.plugins.script(rig.world.host(), "tmdb", |call| {
+        let fields = json!({ "title": "她", "original-title": "Her", "source-id": "1",
+            "scraper-source": "tmdb" });
+        let is_her = call["input"]["search_name"] == "她 Her (2013)";
+        Some(if is_her {
+            resolved(fields, false, true)
+        } else {
+            nothing()
+        })
+    });
+    let task = scrape(&rig).await;
+    assert_eq!(
+        (&task.result["success"], &task.result["failed"]),
+        (&json!(1), &json!(1))
+    );
+    let asked = |plugin: &str| {
+        let calls = rig.plugins.calls_of(plugin, "resolve");
+        let names = calls
+            .iter()
+            .map(|call| call["input"]["search_name"].clone());
+        names.collect::<Vec<_>>()
+    };
+    let mut films = asked("tmdb");
+    films.sort_by_key(ToString::to_string);
+    assert_eq!(films, names);
+    assert_eq!(asked("bangumi"), ["It (2017)"]);
+    let movies = rig.movies();
+    let found = row(&movies, "她 Her (2013)");
+    assert_eq!(found["title"], "她");
+    assert_eq!(found["review_candidates"], Value::Null);
+}
+
 // DIFF-065：刮削出错不中断整库，但要记日志并累计 `scrape_errors`。
 #[tokio::test(flavor = "multi_thread")]
 async fn scrape_errors_are_counted_and_logged() {

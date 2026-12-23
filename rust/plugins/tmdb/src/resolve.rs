@@ -6,8 +6,8 @@ use crate::media_type;
 use mt_naming::py::{path_stem, strip};
 use mt_naming::{
     build_search_queries, candidate_title_matches, clean_search_title, extract_imdb_id,
-    first_tmdb_token, is_exact_title, is_specific_search_query, release_year, ReleaseYear,
-    TmdbIdToken, YearFit, YearOf,
+    first_tmdb_token, is_exact_title, is_specific_search_query, release_year, short_title,
+    ReleaseYear, TmdbIdToken, YearFit, YearOf,
 };
 use plugin_support::json::{parse, Json};
 use plugin_support::types::{Host, Level, ResolveInput, ResolveMode};
@@ -62,9 +62,6 @@ pub fn resolve<H: Host>(
         titles.extend(&names);
         clean_search_title(&titles)
     });
-    if clean_title.is_empty() && input.mode == ResolveMode::Full {
-        return None;
-    }
     let query = TitleQuery {
         clean_title: &clean_title,
         folder_name: &input.search_name,
@@ -75,7 +72,13 @@ pub fn resolve<H: Host>(
         Some(kind) => std::slice::from_ref(kind),
         None => &[Kind::Movie, Kind::Tv],
     };
-    let detail = title_search(api, &query, kinds)?;
+    // 一两个字的片名，电影和剧集里常常都有，所以本地看得出是哪一种时只查那一种。
+    let local = kind.or_else(|| media_type::scores(&movie, &names).leader(4));
+    let likely = local.as_ref().map_or(kinds, std::slice::from_ref);
+    let detail = short_title_search(api, &query, likely).or_else(|| {
+        let is_nameless = clean_title.is_empty() && input.mode == ResolveMode::Full;
+        (!is_nameless).then(|| title_search(api, &query, kinds))?
+    })?;
     Some(Match {
         detail,
         exact: false,
@@ -175,6 +178,8 @@ struct Search<'a> {
     year: Option<i64>,
     /// 只查 `year` 那一年的。
     is_filtered: bool,
+    /// 只接受年份相符的。
+    is_strict: bool,
 }
 
 impl Search<'_> {
@@ -199,6 +204,16 @@ impl TitleQuery<'_> {
             .or(file.filter(|year| year.of == YearOf::Series))
     }
 
+    /// 太短、平时不搜的片名，和名字里写的年份（DIFF-144）。目录名能搜索时不看文件名。
+    fn short(&self, kind: Kind) -> Option<(String, i64)> {
+        let of_file = || {
+            let is_searchable = !build_search_queries(&[self.folder_name]).is_empty();
+            short_title(self.file_name).filter(|_| !is_searchable)
+        };
+        let (title, stated) = short_title(self.folder_name).or_else(of_file)?;
+        (self.year(kind) == Some(stated)).then_some((title, stated.year))
+    }
+
     /// `Dune 1984` 这样的搜索词在 TMDB 上搜不到，改用年份参数，请求数不变。没有括号的年份
     /// 可能是片名的一部分（`Wonder Woman 1984`），照旧搜原文。
     fn search<'q>(&self, kind: Kind, query: &'q str) -> Search<'q> {
@@ -213,14 +228,9 @@ impl TitleQuery<'_> {
             query: title.unwrap_or(query),
             year: stated.map(|stated| stated.year),
             is_filtered: title.is_some(),
+            // 重映也算在 TMDB 的年份里，所以年份参数的结果还要再看一次日期。
+            is_strict: title.is_some() || self.short(kind).is_some(),
         }
-    }
-
-    fn is_named(&self, row: &Json) -> bool {
-        let titles = ["title", "original_title"].map(|key| row.non_empty_str(key).unwrap_or(""));
-        titles
-            .iter()
-            .any(|title| is_exact_title(title, self.clean_title))
     }
 
     fn accepts(&self, row: &Json, query: &str) -> bool {
@@ -240,13 +250,13 @@ impl TitleQuery<'_> {
         let query = search.query;
         let relaxed = is_anchor && rows.len() <= 2 && is_specific_search_query(query);
         let fitting = rows.iter().enumerate().filter_map(|(index, row)| {
-            let date = row.non_empty_str("release_date").unwrap_or("");
-            let fit = YearFit::of(search.year, date);
-            // 重映也算在 TMDB 的年份里，所以年份参数的结果还要再看一次日期。
-            let is_considered = fit != YearFit::Other || (index < EVALUATED && !search.is_filtered);
-            let rank = (fit, fit != YearFit::Other && !self.is_named(row));
-            let id = row.non_empty_str("source_id").unwrap_or_default();
-            (is_considered && (relaxed || self.accepts(row, query))).then(|| (rank, id.to_string()))
+            let fit = year_fit(row, search.year);
+            let is_considered = fit != YearFit::Other || (index < EVALUATED && !search.is_strict);
+            let rank = (
+                fit,
+                fit != YearFit::Other && !is_named(row, self.clean_title),
+            );
+            (is_considered && (relaxed || self.accepts(row, query))).then(|| (rank, id_of(row)))
         });
         fitting.min_by_key(|(rank, _)| *rank)
     }
@@ -254,6 +264,50 @@ impl TitleQuery<'_> {
 
 /// 年份和片名相符的程度，越小越好；以及编号。
 type Pick = ((YearFit, bool), String);
+
+fn year_fit(row: &Json, year: Option<i64>) -> YearFit {
+    YearFit::of(year, row.non_empty_str("release_date").unwrap_or(""))
+}
+
+fn is_named(row: &Json, name: &str) -> bool {
+    let titles = ["title", "original_title"].map(|key| row.non_empty_str(key).unwrap_or(""));
+    titles.iter().any(|title| is_exact_title(title, name))
+}
+
+fn id_of(row: &Json) -> String {
+    row.non_empty_str("source_id")
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// `It (2017)`：片名太短，搜出来什么都有，所以只接受片名完全相同、年份也相符的（DIFF-144）。
+/// TMDB 只查那一年的，差一年的要不带年份再查一次。
+fn short_title_search<H: Host>(
+    api: &mut Api<'_, H>,
+    title: &TitleQuery<'_>,
+    kinds: &[Kind],
+) -> Option<Json> {
+    for is_filtered in [true, false] {
+        let mut best: Option<(YearFit, Kind, String)> = None;
+        for kind in kinds {
+            let Some((query, year)) = title.short(*kind) else {
+                continue;
+            };
+            let rows = search(api, *kind, &query, is_filtered.then_some(year));
+            for row in rows.iter().filter(|row| is_named(row, &query)) {
+                let fit = year_fit(row, Some(year));
+                let is_better = best.as_ref().is_none_or(|(best, ..)| fit < *best);
+                if fit != YearFit::Other && is_better {
+                    best = Some((fit, *kind, id_of(row)));
+                }
+            }
+        }
+        if let Some((_, kind, id)) = best {
+            return titled(api, kind, &id);
+        }
+    }
+    None
+}
 
 fn title_search<H: Host>(
     api: &mut Api<'_, H>,

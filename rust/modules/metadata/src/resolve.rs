@@ -6,7 +6,8 @@ use mt_localmeta::{split_path, DirCache, DiskFs};
 use mt_naming::py::{path_name, path_stem, strip};
 use mt_naming::{
     clean_search_title, dir_videos, extract_imdb_id, extract_jav_code, first_tmdb_token,
-    is_season_folder, parse_anime_filename, release_year, title_and_year, title_matches,
+    is_exact_title, is_season_folder, parse_anime_filename, release_year, short_title,
+    title_and_year, title_matches,
 };
 use mt_store::pyjson::{py_json_dumps, Value as PyValue};
 use mt_store::Row;
@@ -318,6 +319,7 @@ impl Subject {
 
     fn matches(&self, title: &str) -> bool {
         title_matches(title, &self.search_name, Some(&self.code))
+            || is_exact_title(title, &self.search_name)
     }
 }
 
@@ -479,12 +481,17 @@ impl Metadata {
                 return found;
             }
         }
-        if clean_title.is_empty() || !scrapers.falls_back(step) {
+        // 很短的片名要连同年份交给它（DIFF-144）。
+        let name = match short_title(&subject.search_name) {
+            Some(_) => subject.search_name.clone(),
+            None => clean_title,
+        };
+        if name.is_empty() || !scrapers.falls_back(step) {
             return None;
         }
         let input = json!({
             "mode": "full",
-            "search_name": clean_title,
+            "search_name": name,
             "code": subject.code,
             "candidate_names": [],
         });

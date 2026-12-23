@@ -26,6 +26,7 @@
 | DIFF-038 | 去掉“扩展名”会丢集号时，它就不是扩展名：`Show.S01E05` |
 | DIFF-116 | ` - 05`、` - 05v2`、` - 1100` 是集号，见下 |
 | DIFF-139 | `release_year` 认出名字里的年份，见下。Python 没有这个函数，测试在 `src/tests/year.rs` |
+| DIFF-144 | `short_title` 认出 `build_search_queries` 不搜、但括号里写了年份的片名，见下 |
 
 每条在 `src/tests/diffs.rs` 有具名测试；因此与金标不同的值全部列在 `src/tests/approved.txt`。
 `extract_code` 仍会把 `S01E05` 识别成 `S-01`，与 Python 相同；需要可靠番号时用 `extract_jav_code`。
@@ -51,12 +52,14 @@
 媒体库根目录里的剧集由 `episode_names` 一起认（`series.rs`），因为没有目录名说明是哪部剧。`片名` 取集号前面的部分，
 后面的是集标题。`某部剧 01` 这样没有标记的，要有几个文件一起计数才算剧集。
 
-## 名字里的年份（DIFF-139，`year.rs`）
+## 名字里的年份（DIFF-139、DIFF-144，`year.rs`）
 
 - 括号里的四位数字优先，否则取最后一个 1888–2030 的数字。名字开头的数字、年份范围和日期不算。
 - `YearOf` 说明它属于谁：`Series` 是首播年份（写在季、集号前面，或者写明第一季），`Season` 是某一季或
   某一集播出的年份，按它找剧会找错。
 - `is_bracketed` 为假时，它可能是片名的一部分：`Wonder Woman 1984`。
+- `short_title` 只看括号前面的部分：`Up (2009) 1080p` 是 `Up`。搜索词规则不认识的文字（韩文、俄文等）也算在内，
+  不论长短。拿它搜索时必须用 `is_exact_title` 核对片名，并核对年份。
 
 ## 与 Python 对照
 
