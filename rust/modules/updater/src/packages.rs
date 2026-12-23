@@ -14,7 +14,7 @@ use rustix::io::Errno;
 use serde_json::Value;
 
 use crate::releases::PLATFORM;
-use crate::version::{self, bare};
+use crate::version::{self, bare, older_than_image};
 
 /// 本程序的镜像提供的运行环境版本。
 pub const BASE_API: u64 = 2;
@@ -84,13 +84,20 @@ impl Packages {
         is_name(version) && is_usable(&self.releases.join(version))
     }
 
-    /// 能回滚到的版本：[`BASE`] 或一个已安装的版本。
+    /// 上一个版本还在，却不能换回去的原因。
+    pub fn rollback_note(&self) -> Option<String> {
+        let previous = self.pointer("previous");
+        let note = older_than_image(&previous, &self.base_version());
+        note.filter(|_| self.installed(&previous))
+    }
+
+    /// 能回滚到的版本：[`BASE`] 或一个已安装的、不比镜像旧的版本。
     pub fn rollback_target(&self) -> Option<String> {
         let previous = self.pointer("previous");
         let usable = if previous == BASE {
             is_usable(&self.base)
         } else {
-            self.installed(&previous)
+            self.installed(&previous) && self.rollback_note().is_none()
         };
         usable.then_some(previous)
     }
@@ -127,11 +134,23 @@ impl Packages {
     /// 启用已经解包到暂存目录的版本。`from_base` 表示正在运行的是镜像内置版本，
     /// 这时 `current` 可能还指向一个更旧的应用包。
     pub fn activate(&self, version: &str, from_base: bool) -> io::Result<()> {
+        self.activate_with(version, from_base, &|directory| {
+            Ok(rustix::fs::syncfs(fs::File::open(directory)?)?)
+        })
+    }
+
+    /// `sync` 把目录所在的磁盘落盘。
+    pub fn activate_with(
+        &self,
+        version: &str,
+        from_base: bool,
+        sync: &dyn Fn(&Path) -> io::Result<()>,
+    ) -> io::Result<()> {
         let staging = self.staging(version);
         // 先落盘再改名和改指针，否则断电后指针可能指向空文件。
-        rustix::fs::syncfs(fs::File::open(&staging)?)?;
-        self.move_in(&staging, &self.releases.join(version))?;
-        rustix::fs::syncfs(fs::File::open(&self.releases)?)?;
+        sync(&staging)?;
+        self.move_in(version)?;
+        sync(&self.releases)?;
         let current = self.pointer("current");
         if from_base {
             self.point("previous", BASE)?;
@@ -143,19 +162,39 @@ impl Packages {
     }
 
     /// 同一版本重装时新旧目录原子地互换，中断后 `current` 指向的始终是完整的一份。
-    fn move_in(&self, staging: &Path, target: &Path) -> io::Result<()> {
+    fn move_in(&self, version: &str) -> io::Result<()> {
+        let (staging, target) = (self.staging(version), self.releases.join(version));
         if !target.exists() {
             return fs::rename(staging, target);
         }
-        match renameat_with(CWD, staging, CWD, target, RenameFlags::EXCHANGE) {
-            Ok(()) => fs::remove_dir_all(staging),
+        let replaced = match renameat_with(CWD, &staging, CWD, &target, RenameFlags::EXCHANGE) {
+            Ok(()) => staging,
             // 个别文件系统不支持互换。
-            Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {
-                fs::remove_dir_all(target)?;
-                fs::rename(staging, target)
-            }
-            Err(error) => Err(error.into()),
+            Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => self.move_in_twice(version)?,
+            Err(error) => return Err(error.into()),
+        };
+        // 新版本已经就位，旧的删不干净也不算失败，以后清理时再删。
+        if let Err(error) = fs::remove_dir_all(replaced) {
+            tracing::warn!(%error, version, "cannot remove the replaced copy of a version");
         }
+        Ok(())
+    }
+
+    /// 分两次改名，返回旧目录的新位置。断在中间时这个版本暂时不存在，host 会用上一个版本；
+    /// 先删旧目录的话，断电后剩下的残缺目录可能仍被当成能用的。
+    pub fn move_in_twice(&self, version: &str) -> io::Result<PathBuf> {
+        let (staging, target) = (self.staging(version), self.releases.join(version));
+        // 这个名字也会被当作暂存目录清理。
+        let replaced = self.staging(&format!("{version}-old"));
+        match fs::remove_dir_all(&replaced) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => fs::rename(&target, &replaced)?,
+        }
+        if let Err(error) = fs::rename(staging, &target) {
+            fs::rename(&replaced, &target)?;
+            return Err(error);
+        }
+        Ok(replaced)
     }
 
     /// 切换到 [`Self::rollback_target`]。`from_base` 同 [`Self::activate`]。

@@ -32,6 +32,16 @@ pub fn bare(version: &str) -> &str {
     version.trim_start_matches(['v', 'V'])
 }
 
+/// `version` 比镜像内置的 `image` 旧时，为什么不能换过去：host 总是运行较新的一个（DIFF-142）。
+pub fn older_than_image(version: &str, image: &str) -> Option<String> {
+    (Weight::of(image) > Weight::of(version)).then(|| {
+        format!(
+            "{version} 比镜像内置的 {image} 旧，换过去之后运行的仍是 {image}。\
+             要使用 {version}，请把 Docker 镜像换成 {version} 或更早的版本。"
+        )
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Source {

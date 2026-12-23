@@ -16,7 +16,7 @@ use crate::releases::{self, Package, PLATFORM};
 use crate::remote::Remote;
 use crate::signature::Keys;
 use crate::status::{Board, Change, APP_PACKAGE};
-use crate::version::{self, bare, Installed, Source};
+use crate::version::{self, bare, older_than_image, Installed, Source};
 
 const ACTION: &str = "安装应用包";
 
@@ -34,6 +34,9 @@ pub struct Installer<'a> {
 impl Installer<'_> {
     /// 装好 `version` 并让它在下次启动时生效。
     pub async fn install(&self, version: &str) -> Result<(), Refusal> {
+        if let Some(reason) = older_than_image(version, &self.installed.base) {
+            return Err(Refusal::new(400, reason));
+        }
         let package = self.find(version).await?;
         let result = self.fetch_and_activate(version, package).await;
         if let Err(refusal) = &result {

@@ -25,6 +25,9 @@ pub struct Status {
     pub logs: Vec<String>,
     pub can_rollback: bool,
     pub rollback_version: String,
+    /// 有上一个版本却不能换回去的原因，直接给用户看（DIFF-142）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rollback_note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<u64>,
     /// 失败时正在运行的版本，只在它比所选版本新时记录。只要它没有变，就不能凭
@@ -61,6 +64,7 @@ impl Board {
     pub fn read(&self) -> Option<Status> {
         let mut status: Status = serde_json::from_slice(&std::fs::read(self.file()).ok()?).ok()?;
         (status.can_rollback, status.rollback_version) = self.rollback();
+        status.rollback_note = self.packages.rollback_note();
         Some(status)
     }
 
@@ -94,6 +98,7 @@ impl Board {
             },
             can_rollback,
             rollback_version,
+            rollback_note: self.packages.rollback_note(),
             updated_at: SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .map(|elapsed| elapsed.as_secs())
