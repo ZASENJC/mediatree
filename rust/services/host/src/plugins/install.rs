@@ -68,17 +68,17 @@ impl Plugins {
     /// Lets the runner compile and instantiate the plugin, apart from the host's own
     /// environment and with limited time and memory.
     async fn try_out(&self, dir: &Path, wasm: &Contained) -> Result<(), String> {
-        let checker = self.application.plugin_checker();
-        if !checker.is_file() {
-            return Err("应用里缺少检查插件的程序 plugin-runner".to_string());
+        let runner = self.application.plugin_runner();
+        if !runner.is_file() {
+            return Err("应用里缺少运行插件的程序 mt-plugin-runner".to_string());
         }
         let limited = format!("ulimit -d {CHECK_DATA_KIB} && exec \"$0\" \"$@\"");
-        let checker = checker.to_string_lossy();
+        let runner = runner.to_string_lossy();
         let manifest = dir.join("plugin.json");
         let manifest = manifest.to_string_lossy();
         let wasm = wasm.as_path().to_string_lossy();
         let clean = ["-i", "RUST_LOG=off", "MT_NET_OFFLINE=1"];
-        let shell = ["/bin/sh", "-c", &limited, &checker];
+        let shell = ["/bin/sh", "-c", &limited, &runner];
         let check = ["--self-check", "--manifest", &manifest, "--wasm", &wasm];
         let arguments = [&clean[..], &shell, &check].concat();
         let spec = Spec::new("/usr/bin/env", arguments)

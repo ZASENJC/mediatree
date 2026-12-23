@@ -7,6 +7,7 @@ mod cache;
 mod engine;
 mod error;
 mod host;
+mod installed;
 mod json;
 mod limits;
 mod log;
@@ -17,6 +18,7 @@ pub mod wire;
 
 pub use cache::{Clock, SystemClock};
 pub use error::PluginError;
+pub use installed::{refuse, Installed};
 pub use log::one_line;
 pub use manifest::{Manifest, ManifestError};
 pub use mt_net::Source;
