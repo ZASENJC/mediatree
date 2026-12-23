@@ -1,0 +1,319 @@
+//! 完整镜像更新从请求到换容器的全过程，`docker` 是假的，脚本由 dash 真的执行。
+//!
+//! 逐条覆盖 `CLAUDE.md`“Full-image rebuild fidelity”，生成的命令与脚本另由 `src/docker/tests.rs` 对照金标。
+
+mod support;
+
+use std::fs;
+
+use sdk::testkit::{eventually, Reply, TestApp};
+use serde_json::{json, Value};
+use support::{detail, text, FakeDocker, Package, Rig};
+use updater::Updater;
+
+const SECRET: &str = "s3cr3t with 'quotes'";
+const IMAGE: &str = "zasenjc/mediatree:1.2.00";
+
+/// 用到了每一项设置的容器。
+fn container(rig: &Rig) -> Value {
+    let mount = |kind: &str, name: &str, source: &str, destination: &str, mode: &str| {
+        json!({ "Type": kind, "Name": name, "Source": source, "Destination": destination,
+                "Mode": mode, "RW": mode != "ro" })
+    };
+    let data = rig.environment.data.to_str().unwrap();
+    json!({
+        "Name": "/mediatree", "Image": "sha256:0ld",
+        "Config": {
+            "User": "1000:1000", "StopTimeout": 30,
+            "Env": ["AUTH_USER=admin", format!("AUTH_PASS={SECRET}"), "COMPOSE_FILE=/compose.yml"],
+            "Labels": { "owner": "home" },
+        },
+        "HostConfig": {
+            "PortBindings": { "80/tcp": [{ "HostIp": "127.0.0.1", "HostPort": "27580" }] },
+            "RestartPolicy": { "Name": "unless-stopped" }, "NetworkMode": "media_net",
+            "Privileged": true, "CapAdd": ["SYS_NICE"], "GroupAdd": ["video", 992],
+            "SecurityOpt": ["no-new-privileges:true"], "Init": true,
+            "LogConfig": { "Type": "local", "Config": { "max-size": "10m" } },
+            "Devices": [{ "PathOnHost": "/dev/dri", "PathInContainer": "/dev/dri", "CgroupPermissions": "rwm" }],
+            "ExtraHosts": ["nas:10.0.0.2"],
+        },
+        "Mounts": [
+            mount("volume", "mediatree_data", "/var/lib/docker/volumes/x", data, "z"),
+            mount("bind", "", "/host/movies", "/media/movies", "ro"),
+            mount("volume", "", "/var/lib/docker/volumes/y", "/anonymous", ""),
+            mount("bind", "", "/tmp/old.yml", "/compose.yml", ""),
+        ],
+    })
+}
+
+fn managed_by_compose(rig: &Rig) -> Value {
+    let mut container = container(rig);
+    container["Config"]["Labels"] = json!({
+        "com.docker.compose.project": "media", "com.docker.compose.service": "tree",
+    });
+    container
+}
+
+async fn update(app: &TestApp<Updater>) -> Reply {
+    let body = json!({ "version": "v1.2.00", "mode": "docker-image" });
+    app.post("/api/update/perform", body).await
+}
+
+async fn prepared(container: impl FnOnce(&Rig) -> Value) -> (Rig, FakeDocker) {
+    let mut rig = Rig::new("1.1.01").await;
+    let inspected = container(&rig);
+    let docker = FakeDocker::install(&mut rig, &inspected);
+    (rig, docker)
+}
+
+/// 数据目录里的文件、响应和状态都不含密码。
+fn assert_secret_is_hidden(rig: &Rig, reply: &Reply) {
+    let mut shown = reply.text().to_owned();
+    for entry in fs::read_dir(rig.updates()).unwrap() {
+        shown += &fs::read_to_string(entry.unwrap().path()).unwrap();
+    }
+    assert!(
+        !shown.contains("s3cr3t") && !shown.contains("hunter2"),
+        "{shown}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_container_is_replaced_with_all_its_settings() {
+    let (rig, docker) = prepared(container).await;
+    let reply = update(&rig.app().await).await;
+    assert_eq!(reply.status, 200, "{}", reply.text());
+    assert_eq!(
+        reply.json(),
+        json!({ "ok": true, "message": "已更新到 1.2.00，容器正在重启...",
+                "version": "1.2.00", "update_type": "docker-image" })
+    );
+    let status = rig.status();
+    assert_eq!(status["status"], "restarting");
+    assert_eq!(
+        status["message"],
+        "正在执行 Docker 容器替换，服务将短暂重启..."
+    );
+    eventually("the helper finishes", || {
+        !docker.read("finished").is_empty()
+    })
+    .await;
+
+    let data = rig.environment.data.display();
+    let run = [
+        "run -d --name mediatree --restart unless-stopped -p 127.0.0.1:27580:80",
+        &format!("-v mediatree_data:{data}:z -v /host/movies:/media/movies:ro"),
+        &format!("-e AUTH_USER=admin -e AUTH_PASS={SECRET}"),
+        "--network media_net --privileged --cap-add SYS_NICE --user 1000:1000",
+        "--group-add video --group-add 992 --security-opt no-new-privileges:true --init",
+        "--stop-timeout 30 --device /dev/dri:/dev/dri --add-host nas:10.0.0.2",
+        &format!("--log-driver local --log-opt max-size=10m -l owner=home {IMAGE}"),
+    ]
+    .join(" ");
+    let calls = docker.calls();
+    let position = |call: &str| {
+        let found = calls.iter().position(|made| made == call);
+        found.unwrap_or_else(|| panic!("{call} is not in {calls:#?}"))
+    };
+    let order = [
+        &format!("pull {IMAGE}"),
+        "helper",
+        "rename mediatree mediatree_mediatree_prev",
+        "stop mediatree_mediatree_prev",
+        &run,
+        "inspect -f {{.State.Running}} mediatree",
+    ]
+    .map(position);
+    assert!(order.is_sorted(), "{calls:#?}");
+    assert_eq!(calls.last().unwrap(), "rm -f mediatree_mediatree_prev");
+
+    // 数据卷也挂进了助手容器，日志写在用户能找到的地方。
+    let helper = docker.read("helper");
+    let mounts = [
+        "/var/run/docker.sock:/var/run/docker.sock",
+        "mediatree_data:/out",
+        "docker:cli",
+    ];
+    assert_eq!(
+        helper
+            .lines()
+            .filter(|line| *line != "-v")
+            .collect::<Vec<_>>(),
+        mounts
+    );
+    assert!(docker
+        .read("out/updates/docker-update.log")
+        .contains("new container stayed up"));
+    assert_secret_is_hidden(&rig, &reply);
+    let logs = status["logs"].to_string();
+    assert!(
+        logs.contains("AUTH_PASS=***") && logs.contains("docker run"),
+        "{logs}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_container_that_does_not_stay_up_is_rolled_back() {
+    for (fault, value) in [("running", "false"), ("restarts", "2"), ("run_exit", "125")] {
+        let (rig, docker) = prepared(container).await;
+        docker.set(fault, value);
+        assert_eq!(update(&rig.app().await).await.status, 200);
+        eventually("the helper finishes", || {
+            !docker.read("finished").is_empty()
+        })
+        .await;
+        let calls = docker.calls();
+        let last = [
+            "rm -f mediatree",
+            "rename mediatree_mediatree_prev mediatree",
+            "start mediatree",
+        ];
+        assert_eq!(calls[calls.len() - 3..], last, "{fault}");
+
+        // 旧容器重新启动后如实报告。
+        let app = rig.app().await;
+        let status = app.get("/api/update/status").await.json();
+        assert_eq!(status["status"], "error");
+        assert!(text(&status["message"]).contains("完整镜像更新未生效，服务仍运行 1.1.01"));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_compose_project_is_updated_in_place() {
+    let (rig, docker) = prepared(managed_by_compose).await;
+    let reply = update(&rig.app().await).await;
+    assert_eq!(reply.status, 200, "{}", reply.text());
+    assert_eq!(
+        rig.status()["message"],
+        "正在执行 Docker Compose 更新，服务将短暂重启..."
+    );
+    eventually("the helper finishes", || {
+        !docker.read("finished").is_empty()
+    })
+    .await;
+    let compose = docker.read("used-c.yml");
+    for line in [
+        "  tree:",
+        &format!("    image: {IMAGE}"),
+        &format!("      - \"AUTH_PASS={SECRET}\""),
+        &format!(
+            "      - \"mediatree_data:{}:z\"",
+            rig.environment.data.display()
+        ),
+        "\nvolumes:\n  \"mediatree_data\":\n    external: true\n",
+    ] {
+        assert!(compose.contains(line), "{line} is not in\n{compose}");
+    }
+    let started = docker.calls().iter().any(|call| {
+        call.starts_with("compose") && call.ends_with("/c.yml --project-name media up -d")
+    });
+    assert!(started, "{:#?}", docker.calls());
+    assert_eq!(
+        docker.read("used-previous.yml"),
+        "",
+        "the old image is not needed"
+    );
+    assert_secret_is_hidden(&rig, &reply);
+}
+
+/// Python 在 Compose 方式下没有回滚：新镜像起不来，服务就停在那里。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_compose_project_returns_to_its_old_image() {
+    for (fault, value) in [
+        ("compose_exit", "1"),
+        ("running", "false"),
+        ("restarts", "2"),
+    ] {
+        let (rig, docker) = prepared(managed_by_compose).await;
+        docker.set(fault, value);
+        assert_eq!(update(&rig.app().await).await.status, 200);
+        eventually("the helper finishes", || {
+            !docker.read("finished").is_empty()
+        })
+        .await;
+        let calls = docker.calls();
+        assert!(calls.contains(&"tag sha256:0ld zasenjc/mediatree:rollback".to_owned()));
+        let new = docker.read("used-c.yml");
+        let old = docker.read("used-previous.yml");
+        assert_eq!(
+            old,
+            new.replace(IMAGE, "zasenjc/mediatree:rollback"),
+            "{fault}"
+        );
+        assert!(
+            calls.last().unwrap().contains("previous.yml"),
+            "{fault}: {calls:#?}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_replaced_when_a_step_before_fails() {
+    for (fault, expected, message) in [
+        ("pull_exit", 502, "镜像拉取失败"),
+        ("helper_exit", 500, "无法启动更新助手容器"),
+        ("inspect.json", 500, "Cannot inspect running container."),
+    ] {
+        let (rig, docker) = prepared(container).await;
+        docker.set(fault, "1");
+        let app = rig.app().await;
+        let reply = update(&app).await;
+        assert_eq!(reply.status, expected, "{}", reply.text());
+        assert!(detail(&reply).contains(message), "{}", detail(&reply));
+        let status = rig.status();
+        assert_eq!(status["status"], "error");
+        assert_eq!(status["message"], detail(&reply));
+        let touched = |call: &String| call.starts_with("re") || call.starts_with("run");
+        assert!(!docker.calls().iter().any(touched), "{fault}");
+        assert_secret_is_hidden(&rig, &reply);
+        // 失败之后可以重试。
+        docker.set("pull_exit", "0");
+        docker.set("helper_exit", "0");
+        docker.set("inspect.json", &json!([container(&rig)]).to_string());
+        assert_eq!(update(&app).await.status, 200, "{fault}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_docker_is_explained() {
+    let (mut rig, _docker) = prepared(container).await;
+    rig.environment.docker = "/nonexistent/docker".to_owned();
+    let reply = update(&rig.app().await).await;
+    assert_eq!(reply.status, 500);
+    assert!(detail(&reply).contains("当前镜像未包含 Docker CLI"));
+
+    fs::remove_file(&rig.environment.docker_socket).unwrap();
+    let reply = update(&rig.app().await).await;
+    assert_eq!(reply.status, 500);
+    assert!(detail(&reply).contains("当前容器未挂载 Docker socket"));
+}
+
+/// 镜像更新后旧的应用包不再被选用，有效版本是镜像的。
+#[tokio::test(flavor = "multi_thread")]
+async fn success_is_reported_by_the_new_container() {
+    let (rig, docker) = prepared(container).await;
+    assert_eq!(update(&rig.app().await).await.status, 200);
+    eventually("the helper finishes", || {
+        !docker.read("finished").is_empty()
+    })
+    .await;
+    Package::new("1.2.00").unpack(&rig.environment.locations.base);
+    let app = rig.app().await;
+    let status = app.get("/api/update/status").await.json();
+    assert_eq!(status["status"], "success");
+    assert_eq!(status["version"], "1.2.00");
+}
+
+/// 拉取镜像时进程被杀，容器还没有动过，重启后可以重来。
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_interrupted_while_pulling_can_be_repeated() {
+    let (rig, _docker) = prepared(container).await;
+    let before =
+        json!({ "status": "downloading", "version": "1.2.00", "update_type": "docker-image" });
+    fs::write(rig.updates().join("status.json"), before.to_string()).unwrap();
+    let app = rig.app().await;
+    let status = app.get("/api/update/status").await.json();
+    assert_eq!(status["status"], "error");
+    assert!(text(&status["message"]).contains("更新在完成前中断"));
+    assert_eq!(update(&app).await.status, 200);
+}
