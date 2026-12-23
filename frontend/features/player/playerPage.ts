@@ -29,6 +29,26 @@ export function updateSetting(art: Artplayer, item: Setting) {
   if (panel && open !== menu.option) menu.render(panel)
 }
 
+/** 换播放地址。ArtPlayer 自带的 `switchUrl` 加载后会跳回 0 秒，盖掉要恢复的位置。 */
+export function switchSource(art: Artplayer, url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const { playbackRate } = art
+    const loaded = () => {
+      art.off('video:error', failed)
+      art.video.playbackRate = playbackRate
+      resolve()
+    }
+    const failed = () => {
+      art.off('video:canplay', loaded)
+      reject(new Error('视频加载失败'))
+    }
+    art.once('video:canplay', loaded)
+    art.once('video:error', failed)
+    art.pause()
+    art.url = url
+  })
+}
+
 export async function copyText(text: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(text)

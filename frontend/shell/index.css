@@ -1103,6 +1103,20 @@ canvas[data-mediatree-subtitle="ass"] {
   fill: currentColor;
 }
 
+/* 竖屏手机放不下全部按钮，先保证设置和全屏点得到；横屏时都会显示。 */
+@media (max-width: 480px) {
+  .mediatree-artplayer .art-controls .art-control {
+    min-width: 32px;
+  }
+
+  .mediatree-artplayer .art-control-volume,
+  .mediatree-artplayer .art-control-theater,
+  .mediatree-artplayer .art-control-screenshot,
+  .mediatree-artplayer .art-control-pip {
+    display: none;
+  }
+}
+
 /* Volume slider: show on hover */
 .mediatree-artplayer .art-volume {
   display: flex;
@@ -1251,7 +1265,6 @@ canvas[data-mediatree-subtitle="ass"] {
 
 .player-episode-menu,
 .player-osd,
-.player-resume-prompt,
 .player-warning,
 .player-modal {
   border: 0;
@@ -1319,40 +1332,28 @@ canvas[data-mediatree-subtitle="ass"] {
 }
 
 .player-action-chip,
-.player-modal-secondary,
-.player-resume-dismiss {
+.player-modal-secondary {
   border: 1px solid var(--player-ui-border);
   background: var(--player-ui-surface);
   color: var(--player-ui-muted);
 }
 
 .player-action-chip:hover,
-.player-modal-secondary:hover,
-.player-resume-dismiss:hover {
+.player-modal-secondary:hover {
   background: var(--player-ui-surface-hover);
   color: var(--player-ui-text);
 }
 
 .player-action-chip-active,
-.player-modal-primary,
-.player-resume-action {
+.player-modal-primary {
   border: 1px solid var(--player-ui-border-strong);
   background: var(--player-ui-accent-fill);
   color: #fff;
   box-shadow: 0 16px 36px var(--player-ui-accent-soft);
 }
 
-.player-modal-primary:hover,
-.player-resume-action:hover {
+.player-modal-primary:hover {
   background: var(--player-ui-accent);
-}
-
-.player-resume-action {
-  border: 0;
-}
-
-.player-resume-dismiss {
-  border-width: 0 0 0 1px;
 }
 
 .player-transcode-chip {

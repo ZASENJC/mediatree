@@ -102,6 +102,29 @@ async fn the_module_exits_when_its_plugin_cannot_be_loaded() {
     assert!(logs.contains("插件接口与宿主不兼容"), "{logs}");
 }
 
+#[test]
+fn a_manifest_cannot_forge_a_second_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let manifest = directory.path().join("plugin.json");
+    let id = "x\nplugin-runner: forged";
+    std::fs::write(
+        &manifest,
+        serde_json::json!({ "id": id, "entry": "x" }).to_string(),
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_plugin-runner"))
+        .arg("--self-check")
+        .arg("--manifest")
+        .arg(manifest)
+        .output()
+        .unwrap();
+    let said = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(
+        said,
+        "plugin-runner: 插件 id `x\\nplugin-runner: forged` 无效\n"
+    );
+}
+
 /// Starts the command line with `arguments` in the time zone `tz` and sends `requests`.
 fn ask(tz: &str, arguments: &[&str], requests: &[&str]) -> Vec<Value> {
     let (manifest, component) = support::hello();

@@ -93,7 +93,7 @@ export default function Detail() {
   const [showAllReviews, setShowAllReviews] = useState(false)
   const [trailerKey, setTrailerKey] = useState<string | null>(null)
   const thumbnailImages: ThumbnailImage[] = movie ? [
-    ...(movie.episode_still ? [{ src: api.cachedCoverUrl(`ep_${movie.id}`), fallback: movie.episode_still, alt: '单集封面' }] : []),
+    ...(movie.episode_still ? [{ src: api.episodeStillUrl(movie.id), fallback: /^https?:/.test(movie.episode_still) ? movie.episode_still : undefined, alt: '单集封面' }] : []),
     ...((movie.javdb_thumbnails || []).map((_, i) => ({ src: api.thumbnailUrl(movie.id, i), alt: `缩略图 ${i + 1}` }))),
   ] : []
 
@@ -632,8 +632,8 @@ export default function Detail() {
                     alt={image.alt}
                     className="h-full w-full object-cover"
                     loading="lazy"
-                    onError={(e) => {
-                      if (image.fallback) (e.target as HTMLImageElement).src = image.fallback
+                    onError={e => {
+                      if (image.fallback && e.currentTarget.src !== image.fallback) e.currentTarget.src = image.fallback
                     }}
                   />
                 </div>

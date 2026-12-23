@@ -1,4 +1,4 @@
-//! `Debug` output for requests that is safe to log.
+//! Keeps credentials out of logs and away from uploaded plugins.
 
 use std::fmt;
 
@@ -50,6 +50,19 @@ impl fmt::Debug for Hop {
             .field("max_body", max_body)
             .finish()
     }
+}
+
+/// `value` without the user name and password, if it is a web address with either.
+#[must_use]
+pub fn without_credentials(value: &str) -> Option<String> {
+    let mut url = Url::parse(value).ok()?;
+    if url.username().is_empty() && url.password().is_none() {
+        return None;
+    }
+    url.set_username("")
+        .and_then(|()| url.set_password(None))
+        .ok()?;
+    Some(url.into())
 }
 
 /// The host and path: a query or user name can be a credential.

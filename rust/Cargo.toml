@@ -132,6 +132,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2"
 wasmtime = "50.0.5"
 wasmtime-wasi = "50.0.5"
+# Deflate goes through `flate2`, whose default backend is pure Rust.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.lints.rust]
 # Crate roots forbid unsafe; this also covers tests and examples.

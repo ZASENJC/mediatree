@@ -15,7 +15,7 @@ use crate::basic::{self, Credentials};
 use crate::gateway::{AuthConfig, AuthPhase, AuthSnapshot, Gateway};
 use crate::local::{self, AuthFailure};
 use crate::platform::{CredentialMode, HostError, Saved};
-use crate::throttle::Digest;
+use crate::throttle::{Digest, Throttle};
 
 /// How often a write is repeated when something else changed the configuration meanwhile.
 const REVISION_ATTEMPTS: usize = 3;
@@ -103,35 +103,43 @@ impl Gateway {
             .throttle
             .digest(auth.state.stored(), &username, &password);
         let known = digest.filter(|_| remember);
-        if let Some(answer) = self.settled(address, known) {
+        if let Some(answer) = settled(&self.throttle, address, known) {
             return answer;
         }
-        // A closed semaphore cannot happen; without a permit nothing is checked.
-        let Ok(_permit) = self.password_checks.acquire().await else {
-            return Attempt::Rejected;
-        };
-        // Requests that waited here together must not each get a free guess.
-        if let Some(answer) = self.settled(address, known) {
-            return answer;
-        }
-        match check(auth, username, password).await {
-            CredentialCheck::Accepted { upgrade } => {
-                self.throttle.succeeded(address, digest);
-                Attempt::Accepted { upgrade }
+        let (auth, throttle) = (Arc::clone(auth), Arc::clone(&self.throttle));
+        let attempt = self.hashing(move || {
+            // Requests that waited for their turn together must not each get a free guess.
+            if let Some(answer) = settled(&throttle, address, known) {
+                return answer;
             }
-            CredentialCheck::Rejected => {
-                self.throttle.failed(address, digest);
-                Attempt::Rejected
+            match auth.state.verify_credentials(&username, &password) {
+                CredentialCheck::Accepted { upgrade } => {
+                    throttle.succeeded(address, digest);
+                    Attempt::Accepted { upgrade }
+                }
+                CredentialCheck::Rejected => {
+                    throttle.failed(address, digest);
+                    Attempt::Rejected
+                }
             }
-        }
+        });
+        attempt.await.unwrap_or(Attempt::Rejected)
     }
 
-    fn settled(&self, address: Option<IpAddr>, digest: Option<Digest>) -> Option<Attempt> {
-        match digest.and_then(|digest| self.throttle.recall(address, &digest)) {
-            Some(true) => Some(Attempt::Accepted { upgrade: None }),
-            Some(false) => Some(Attempt::Rejected),
-            None => self.throttle.blocked(address).map(Attempt::Throttled),
-        }
+    /// Run `work`, which computes a password hash, when a slot is free. The slot and the
+    /// failure count belong to the blocking task: a client that hangs up can neither free
+    /// the slot while the hash is still being computed nor avoid being counted.
+    async fn hashing<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Option<T> {
+        let slots = Arc::clone(&self.password_checks);
+        let slot = slots.acquire_owned().await.ok()?;
+        let task = tokio::task::spawn_blocking(move || {
+            let _slot = slot;
+            work()
+        });
+        task.await.ok()
     }
 
     /// Replace a legacy hash and return the credentials to sign with. A failed write does not
@@ -242,7 +250,8 @@ impl Gateway {
             self.throttle.failed(address, None);
             return failure.response();
         }
-        let Some(hash) = self.hash(password).await else {
+        let hash = self.hashing(move || mt_auth::hash_password(&password));
+        let Some(hash) = hash.await else {
             return local::module_unavailable("gateway");
         };
         let saved = self.commit(CredentialMode::Setup, &auth, username, &hash);
@@ -262,11 +271,12 @@ impl Gateway {
     pub(crate) async fn change_password(&self, body: &Value) -> Response {
         let auth = self.auth.load_full();
         let (username, password) = (text(body, "old_username"), text(body, "old_password"));
-        let checked = {
-            let _permit = self.password_checks.acquire().await;
-            check(&auth, username, password).await
-        };
-        if matches!(checked, CredentialCheck::Rejected) {
+        let checked = Arc::clone(&auth);
+        let accepted = self.hashing(move || {
+            let check = checked.state.verify_credentials(&username, &password);
+            check.is_accepted()
+        });
+        if accepted.await != Some(true) {
             return AuthFailure::InvalidCredentials.response();
         }
         let username = text(body, "new_username");
@@ -274,7 +284,8 @@ impl Gateway {
         if let Err(failure) = local::validate_new_credentials(username, &password) {
             return failure.response();
         }
-        let Some(hash) = self.hash(password).await else {
+        let hash = self.hashing(move || mt_auth::hash_password(&password));
+        let Some(hash) = hash.await else {
             return local::module_unavailable("gateway");
         };
         let saved = self.commit(CredentialMode::Change, &auth, username, &hash);
@@ -284,21 +295,19 @@ impl Gateway {
             Err(error) => error.response(),
         }
     }
-
-    async fn hash(&self, password: String) -> Option<String> {
-        let _permit = self.password_checks.acquire().await.ok()?;
-        tokio::task::spawn_blocking(move || mt_auth::hash_password(&password))
-            .await
-            .ok()
-    }
 }
 
-/// The caller holds a permit of `password_checks`.
-async fn check(auth: &Arc<AuthSnapshot>, username: String, password: String) -> CredentialCheck {
-    let auth = Arc::clone(auth);
-    tokio::task::spawn_blocking(move || auth.state.verify_credentials(&username, &password))
-        .await
-        .unwrap_or(CredentialCheck::Rejected)
+/// The answer that needs no password hash, if there is one.
+fn settled(
+    throttle: &Throttle,
+    address: Option<IpAddr>,
+    digest: Option<Digest>,
+) -> Option<Attempt> {
+    match digest.and_then(|digest| throttle.recall(address, &digest)) {
+        Some(true) => Some(Attempt::Accepted { upgrade: None }),
+        Some(false) => Some(Attempt::Rejected),
+        None => throttle.blocked(address).map(Attempt::Throttled),
+    }
 }
 
 fn unavailable_host(error: HostError) -> CommitError {

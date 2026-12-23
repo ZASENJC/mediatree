@@ -22,7 +22,7 @@
  */
 
 import type { FeatureContext } from '../../sdk/context/types'
-import type { FolderNode, ScrapeSearchResult } from '../../sdk/api/types'
+import type { FolderNode, ScrapeSearchResponse } from '../../sdk/api/types'
 import {
   createFrameScheduler,
   readShellJson,
@@ -93,7 +93,7 @@ export interface HomeRuntime {
    */
   track<T>(name: string, task: (signal: AbortSignal) => Promise<T>): Promise<T>
   /** Scrape search with the OBS-1 race fix (abort + last-write-wins). */
-  searchScrape(query: string, scraper: string, mediaRoot: string): Promise<ScrapeSearchResult[]>
+  searchScrape(query: string, scraper: string, mediaRoot: string): Promise<ScrapeSearchResponse>
   /** `mediatree_excluded` (`05 §5`), read through `storage.raw`. */
   excluded(): Set<string>
   /** `mediatree_ui_prefs` (`05 §5`). */
@@ -213,7 +213,7 @@ export function createHomeRuntime(
     track,
     searchScrape: (query, scraper, mediaRoot) =>
       track('scrape-search', signal =>
-        api.searchScrape(query, scraper, mediaRoot, signal).then(data => data.results || []),
+        api.searchScrape(query, scraper, mediaRoot, signal),
       ),
     excluded() {
       const raw = readShellJson<string[]>(ctx, 'mediatree_excluded')
