@@ -41,3 +41,5 @@ export MT_PARITY_PYTHON=../mediatree-python
 它的 `require` 大多是文字，程序执行不了；`contract-harness` 只用其中的归一化、数据库对齐和三条能执行的规则。
 `judge.py` 会检查两边的编号：`expected.yaml` 引用的 DIFF 必须在 `diff-rules.yaml` 里有规则，
 并且在 `09-diff-registry.md` 里已批准，否则直接报错。
+
+两边先后处理同一个请求，写下的时间会差几秒，`judge.py` 把相差五秒以内的算作相同。

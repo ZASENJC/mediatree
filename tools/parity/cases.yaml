@@ -1,5 +1,5 @@
 # 录制的语料没有覆盖的请求，由 supplement.py 读取。`<id:文件名>` 是影片编号，`<token:…>` 是签名，
-# `<media>`、`<tricky>`、`<empty>` 是媒体库路径。不写 auth 就用管理员账号。
+# `<media>`、`<tricky>`、`<stills>`、`<empty>` 是媒体库路径。不写 auth 就用管理员账号。
 first_run:
   - {id: first.health, do: GET /api/health, auth: none}
   - {id: first.version, do: GET /api/version, auth: none}
@@ -221,8 +221,9 @@ extra:
   - {id: write.delete-movie-twice-1, do: "DELETE /api/movies/<id:what?.mkv>"}
   - {id: write.delete-movie-twice-2, do: "DELETE /api/movies/<id:what?.mkv>"}
   - {id: scan.tricky-again, do: GET /api/scan, query: {media_root: <tricky>}}
-  - {id: scan.no-wait, do: GET /api/scan, query: {media_root: <tricky>, wait: "0"}}
   - {id: scan.root-with-slash, do: GET /api/scan, query: {media_root: <tricky>/}}
+  # 不等扫描完就回答，放在另外两次扫描后面，免得它们排队
+  - {id: scan.no-wait, do: GET /api/scan, query: {media_root: <tricky>, wait: "0"}}
   - {id: scan.log-negative, do: GET /api/scan/log, query: {lines: "-5"}}
   # 备份与恢复
   - {id: backup.unknown-type, do: GET /api/backup, query: {backup_type: nope}}
@@ -243,6 +244,11 @@ last:
   - {id: last.chosen-upload-kept, do: "GET /api/detail/<id:a+b & c.mkv>"}
   - {id: last.chosen-url-kept, do: "GET /api/detail/<id:分号;逗号,.mkv>"}
   - {id: last.chosen-folder-kept, do: "GET /api/detail/<id:a#b.mkv>"}
+  # 剧照不盖过来源封面；与影片同名的图优先
+  - {id: last.still-scan, do: GET /api/scan, query: {media_root: <stills>}}
+  - {id: last.still-source, do: "GET /api/detail/<id:剧集 S01E01.mkv>"}
+  - {id: last.still-restored, do: "GET /api/detail/<id:剧集 S01E02.mkv>"}
+  - {id: last.still-named, do: "GET /api/detail/<id:电影.mkv>"}
   - {id: last.delete-folder-percent, do: POST /api/folder/delete, json: {folder: "%", media_root: <tricky>}}
   - {id: last.cover-unsafe-url, do: "POST /api/folder/cover", json: {folder: JAV/SNIS-001, media_root: <media>, url: "http://127.0.0.1/x.jpg"}}
   - {id: last.movie-bad-duration, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {duration: abc}}
