@@ -13,7 +13,7 @@
     { "id": "labels.add", "method": "POST", "path": "/api/labels/movies/{movie_id}", "auth": "app", "timeout_ms": 120000, "stream": false }
   ],
   "events": { "publish": [], "subscribe": ["scan.completed"] },
-  "storage": { "read": { "categories": ["*"] }, "commands": ["catalog.tags.*"] },
+  "storage": { "read": { "categories": ["*"] }, "commands": ["labels.*"] },
   "permissions": { "fs": [], "net": [], "exec": [] },
   "config_keys": [],
   "state_version": 1,
