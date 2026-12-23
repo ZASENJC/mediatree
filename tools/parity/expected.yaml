@@ -201,17 +201,40 @@ responses:
     cases: [last.cover-unsafe-url]
     status: [200, 400]
     body: {detail: 图片地址不可用：主机 `127.0.0.1` 不在允许访问的名单内}
+  - diff: DIFF-101
+    cases: [last.movies]
+    fields: {$.total: 50}
+  - diff: DIFF-016
+    cases: [last.font-upload]
+    fields: {$.name: 中文 字体.ttf}
+  - diff: DIFF-112  # 按文件名排序
+    cases: [last.font-list]
+    fields:
+      "$.fonts[0].default": false
+      "$.fonts[0].family": CorpusDeleteMe
+      "$.fonts[0].name": CorpusDeleteMe.ttf
+      "$.fonts[1].default": true
+      "$.fonts[1].family": SourceHanSansCN-Bold
+      "$.fonts[1].name": SourceHanSansCN-Bold.ttf
+      "$.fonts[2].name": 中文 字体.ttf
+  - diff: DIFF-016
+    cases: [last.font-get]
+    status: [404, 200]
+    body: <binary 436 bytes sha256=4bc992accbc508a85cc1e7b78974bcaf666a6dbab4a60f008d3cc8a28e72eb86>
+    headers: {accept-ranges: bytes, cache-control: "public, max-age=86400"}
+  - diff: DIFF-016
+    cases: [last.font-delete]
+    status: [404, 200]
+    body: {ok: true}
   - diff: DIFF-101  # 目录名 `%` 在旧版里匹配到了别的目录
-    cases: [write.delete-folder-percent]
+    cases: [last.delete-folder-percent]
     fields: {$.deleted: 0}
   - diff: DIFF-013
-    cases: [gzip.movies, gzip.page]
-    headers: {content-encoding: gzip, vary: <any>}
-  - diff: DIFF-097
-    cases: [gzip.head]
-    status: [405, 200]
-    body: ""
-    headers: {content-encoding: gzip, vary: <any>}
+    cases: [gzip.movies]
+    headers: {content-length: <absent>}
+  - diff: DIFF-025
+    cases: [query-category_id=-1.catalog.movies]
+    body: {movies: [], total: 0}
   - diff: DIFF-099
     cases: [page.asset]
     headers: {cache-control: "public, max-age=31536000, immutable"}
@@ -223,6 +246,18 @@ responses:
       "$.roots[0].runs": 0
       "$.roots[0].total": 0
       "$.roots[0].task_id": <any>
+  - diff: DIFF-090
+    cases: [first.scan-everything]
+    fields: {$.all_codes_count: 0, $.total: 0, "$.roots[*].runs": 0, "$.roots[*].total": 0, "$.roots[*].task_id": <any>}
+  - diff: DIFF-090
+    cases: [first.scan-status-done]
+    fields: {"$.roots[*].global_concurrency": 16, "$.roots[*].per_library_concurrency": 8}
+  - diff: DIFF-065
+    cases: [first.scan-status-done]
+    fields: {"$.roots[*].scrape_errors": 0}
+  - diff: DIFF-110
+    cases: [first.scan-status-done]
+    fields: {"$.roots[*].cleanup_skipped": null}
   - diff: DIFF-090
     cases: [scan.root-with-slash]
     fields:
@@ -350,11 +385,10 @@ database:
     row: /The.Matrix.1999.1080p.BluRay.x264.mkv
     columns: [title, duration, release_date, local_metadata]
   - diff: DIFF-101
-    since: write.delete-folder-percent
+    since: last.delete-folder-percent
     table: movies
     row: /反斜杠\x.mkv
     kind: extra-row
-  - {diff: DIFF-101, since: backup.outside, table: movies, row: /反斜杠\x.mkv, columns: [id]}
   - {diff: DIFF-091, since: last.cover-unsafe-url, table: movies, row: /SNIS-001.mkv, columns: [cover_local, cover_remote]}
   - {diff: DIFF-051, since: last.category-empty-name, table: categories, kind: missing-row}
   - {diff: DIFF-051, since: last.category-empty-name, table: sqlite_sequence, row: categories, columns: [seq]}

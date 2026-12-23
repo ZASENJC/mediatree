@@ -11,8 +11,6 @@
 //! never carries a credential (A6 records only `app-basic` /
 //! `app-basic(new-password)`).
 
-use flate2::read::GzDecoder;
-use std::io::Read;
 use std::time::Duration;
 
 use crate::corpus::{substitute, substitute_text, Body, MultipartPart, PartSource, Request};
@@ -186,14 +184,6 @@ impl Client {
         match reader.read_to_vec() {
             Ok(bytes) => body = bytes,
             Err(read_error) => error = Some(format!("body read failed: {read_error}")),
-        }
-        // Compare what the browser sees; the header itself stays in the report.
-        if headers.contains(&("content-encoding".into(), "gzip".into())) {
-            let mut plain = Vec::new();
-            match GzDecoder::new(body.as_slice()).read_to_end(&mut plain) {
-                Ok(_) => body = plain,
-                Err(gzip_error) => error = Some(format!("bad gzip body: {gzip_error}")),
-            }
         }
         Response {
             status: Some(status),

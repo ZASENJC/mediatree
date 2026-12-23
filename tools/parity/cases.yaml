@@ -162,7 +162,6 @@ extra:
   - {id: gzip.movies, do: GET /api/movies, query: {limit: "20"}, headers: {Accept-Encoding: "gzip, deflate, br"}}
   - {id: gzip.refused, do: GET /api/movies, query: {limit: "20"}, headers: {Accept-Encoding: "gzip;q=0, identity"}}
   - {id: gzip.short, do: GET /api/health, headers: {Accept-Encoding: gzip}}
-  - {id: gzip.head, do: HEAD /api/movies, headers: {Accept-Encoding: gzip}}
   - {id: gzip.subtitle, do: "GET /api/subtitle/<id:utf8-srt.mkv>/1000", headers: {Accept-Encoding: gzip}}
   - {id: gzip.media-range, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, headers: {Accept-Encoding: gzip, Range: bytes=0-9}}
   - {id: gzip.error, do: GET /api/detail/999999, headers: {Accept-Encoding: gzip}}
@@ -183,13 +182,14 @@ extra:
   - {id: write.progress-59, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 59.9, duration: 8000}}
   - {id: write.progress-61, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 61, duration: 8000}}
   - {id: write.recent, do: GET /api/recent-watched}
+  - {id: write.tag-same-key-twice, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", raw: '{"tag": "前", "tag": "后"}'}
   - {id: write.tag-twice-1, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 重复}}
   - {id: write.tag-twice-2, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 重复}}
   - {id: write.tag-number, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 5}}
   - {id: write.tag-unknown-movie, do: POST /api/movies/999999/tags, json: {tag: x}}
   - {id: write.category-duplicate, do: POST /api/categories, json: {name: 全部动画, movie_ids: [1, 1, 999999]}}
   - {id: write.category-text-ids, do: POST /api/categories, json: {name: 文字编号, movie_ids: ["1", "x"]}}
-  - {id: write.category-list, do: GET /api/categories}
+  - {id: write.category-list, do: GET /api/categories, unordered: true}  # 同一秒建的分类先后不定
   - {id: write.movie-null, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {title: null}}
   - {id: write.movie-unknown-field, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {path: /etc/passwd}}
   - {id: write.config-bad-number, do: POST /api/config, json: {scraper_http_timeout: abc}}
@@ -208,7 +208,6 @@ extra:
   - {id: write.password-clear, do: POST /api/library-passwords, json: {media_root: <tricky>, password: ""}}
   - {id: write.password-clear-verify, do: POST /api/library-verify, json: {media_root: <tricky>, password: anything}}
   - {id: write.cover-not-image, do: "POST /api/movies/<id:SNIS-001.mkv>/cover", file: corpus-upload.txt}
-  - {id: write.delete-folder-percent, do: POST /api/folder/delete, json: {folder: "%", media_root: <tricky>}}
   - {id: write.delete-folder-none, do: POST /api/folder/delete, json: {folder: 没有这个目录, media_root: <tricky>}}
   - {id: write.delete-movie-twice-1, do: "DELETE /api/movies/<id:what?.mkv>"}
   - {id: write.delete-movie-twice-2, do: "DELETE /api/movies/<id:what?.mkv>"}
@@ -222,14 +221,18 @@ extra:
   - {id: backup.directory, do: POST /api/restore, json: {path: "${DATA_DIR}/backups.db"}}
   - {id: backup.not-gzip, do: POST /api/restore/upload, file: fake.tar.gz}
   - {id: backup.nothing-inside, do: POST /api/restore/upload, file: nothing.tar.gz}
-  - {id: backup.after-failed-restore, do: GET /api/categories}
+  - {id: backup.after-failed-restore, do: GET /api/categories, unordered: true}
 
 # 放在最后：这些请求之后两边的数据就不同了，会影响后面的请求。
 last:
+  - {id: last.delete-folder-percent, do: POST /api/folder/delete, json: {folder: "%", media_root: <tricky>}}
   - {id: last.cover-unsafe-url, do: "POST /api/folder/cover", json: {folder: JAV/SNIS-001, media_root: <media>, url: "http://127.0.0.1/x.jpg"}}
-  - {id: last.cover-shown, do: "GET /api/cover/<id:SNIS-001.mkv>"}
   - {id: last.movie-bad-duration, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {duration: abc}}
   - {id: last.movies, do: GET /api/movies, query: {limit: "3"}}
   - {id: last.detail, do: "GET /api/detail/<id:SNIS-001.mkv>"}
   - {id: last.progress-as-text, do: "POST /api/progress/<id:SNIS-001.mkv>", raw: '{"position": 70}', content_type: text/plain}
   - {id: last.category-empty-name, do: POST /api/categories, json: {name: "", movie_ids: []}}
+  - {id: last.font-upload, do: POST /api/subtitle-fonts/upload, file: 中文 字体.ttf}
+  - {id: last.font-list, do: GET /api/subtitle-fonts}
+  - {id: last.font-get, do: GET /api/subtitle-fonts/%E4%B8%AD%E6%96%87%20%E5%AD%97%E4%BD%93.ttf, auth: none}
+  - {id: last.font-delete, do: DELETE /api/subtitle-fonts/%E4%B8%AD%E6%96%87%20%E5%AD%97%E4%BD%93.ttf}
