@@ -130,8 +130,7 @@ class Requests:
 
     def add(self, case_id: str, request: str, *, query: dict | None = None, headers: dict | None = None,
             json_body=None, raw: str | None = None, content_type: str = "application/json",
-            file: str | None = None, auth: str = "app-basic", rejected: bool = False,
-            unordered: bool = False) -> None:
+            file: str | None = None, auth: str = "app-basic", rejected: bool = False) -> None:
         method, path = self.fill(request).split(" ", 1)
         path = quote(path, safe="/%?&=:,;+!$'()*@~")
         body = None
@@ -147,7 +146,7 @@ class Requests:
             "request": {"method": method, "path": path, "query": self.fill(query or {}),
                         "headers": self.fill(headers or {}), "auth": auth, "body": body},
             "response": {"status": 0, "headers": {}, "body": None, "error": None},
-            "notes": [], "diffs": [], "volatile": [], "unordered": unordered,
+            "notes": [], "diffs": [], "volatile": [], "unordered": False,
             "environment_dependent": False,
         })
 

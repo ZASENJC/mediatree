@@ -201,22 +201,23 @@ responses:
     cases: [last.cover-unsafe-url]
     status: [200, 400]
     body: {detail: 图片地址不可用：主机 `127.0.0.1` 不在允许访问的名单内}
+  - diff: DIFF-049
+    cases: [last.chosen-url]
+    status: [400, 200]
+    body: {ok: true, cover_local: 4bcf61ea241051a2, cover_remote: &picture "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"}
+  - diff: DIFF-049
+    cases: [last.chosen-url-kept]
+    fields: {$.cover_remote: "re:string:https://image.tmdb.org/.*"}
   - diff: DIFF-101
     cases: [last.movies]
     fields: {$.total: 50}
   - diff: DIFF-016
     cases: [last.font-upload]
     fields: {$.name: 中文 字体.ttf}
-  - diff: DIFF-112  # 按文件名排序
+  - diff: DIFF-112  # 按文件名排序，旧版按目录里的先后
     cases: [last.font-list]
-    fields:
-      "$.fonts[0].default": false
-      "$.fonts[0].family": CorpusDeleteMe
-      "$.fonts[0].name": CorpusDeleteMe.ttf
-      "$.fonts[1].default": true
-      "$.fonts[1].family": SourceHanSansCN-Bold
-      "$.fonts[1].name": SourceHanSansCN-Bold.ttf
-      "$.fonts[2].name": 中文 字体.ttf
+    fields: {"$.fonts[*].default": <any>, "$.fonts[*].family": <any>, "$.fonts[*].size": <any>,
+             "$.fonts[*].name": "re:CorpusDeleteMe.ttf|SourceHanSansCN-Bold.ttf|中文 字体.ttf"}
   - diff: DIFF-016
     cases: [last.font-get]
     status: [404, 200]
@@ -233,13 +234,13 @@ responses:
     cases: [gzip.movies]
     headers: {content-length: <absent>}
   - diff: DIFF-025
-    cases: [query-category_id=-1.catalog.movies]
+    cases: [query-category_id=-1.catalog.movies, 'query-category_id= 5 .catalog.movies']
     body: {movies: [], total: 0}
   - diff: DIFF-099
     cases: [page.asset]
     headers: {cache-control: "public, max-age=31536000, immutable"}
   - diff: DIFF-090
-    cases: [scan.tricky-again, first.scan-unregistered]
+    cases: [scan.tricky-again, first.scan-unregistered, last.chosen-scan]
     fields: &accepted
       $.all_codes_count: 0
       $.total: 0
@@ -438,6 +439,11 @@ database:
     table: movies
     row: /The.Matrix.1999.1080p.BluRay.x264.mkv
     columns: [title, duration, local_metadata]
+  - diff: DIFF-130  # 本地海报优先
+    since: catalog.setup_save.normal
+    table: movies
+    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
+    columns: [cover_local, cover_remote]
   - diff: DIFF-047
     since: catalog.setup_save.normal
     table: movies
@@ -465,6 +471,8 @@ database:
   - {diff: DIFF-129, table: sqlite_sequence, row: javdb_cache, kind: missing-row}
 
   # 以下是 cases.yaml 里的请求。
+  - {diff: DIFF-049, since: last.chosen-url, table: movies, row: "/分号;逗号,.mkv", columns: [cover_local, cover_remote]}
+  - {diff: DIFF-049, since: last.chosen-url, table: movies, row: "/分号;逗号,.mkv", kind: timestamp, columns: [updated_at]}
   - {diff: DIFF-047, since: first.setup-save, table: movies, row: /隐藏目录里的视频.mkv, kind: missing-row}
   - {diff: DIFF-047, since: first.setup-save, table: movies, row: /资源分支视频.mkv, kind: missing-row}
   - {diff: DIFF-047, since: first.setup-save, table: movies, columns: [id]}

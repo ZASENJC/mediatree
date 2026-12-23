@@ -188,8 +188,9 @@ extra:
   - {id: write.tag-number, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 5}}
   - {id: write.tag-unknown-movie, do: POST /api/movies/999999/tags, json: {tag: x}}
   - {id: write.category-duplicate, do: POST /api/categories, json: {name: 全部动画, movie_ids: [1, 1, 999999]}}
-  - {id: write.category-text-ids, do: POST /api/categories, json: {name: 文字编号, movie_ids: ["1", "x"]}}
-  - {id: write.category-list, do: GET /api/categories, unordered: true}  # 同一秒建的分类先后不定
+  - {id: write.category-text-ids, do: PUT /api/categories/3, json: {name: 文字编号, movie_ids: ["1", "x"]}}
+  - {id: write.category-text-ids-shown, do: GET /api/movies, query: {category_id: "3"}}
+  - {id: write.category-list, do: GET /api/categories}
   - {id: write.movie-null, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {title: null}}
   - {id: write.movie-text-duration, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {duration: "120"}}
   - {id: write.movie-text-duration-shown, do: "GET /api/detail/<id:SNIS-001.mkv>"}
@@ -223,10 +224,18 @@ extra:
   - {id: backup.directory, do: POST /api/restore, json: {path: "${DATA_DIR}/backups.db"}}
   - {id: backup.not-gzip, do: POST /api/restore/upload, file: fake.tar.gz}
   - {id: backup.nothing-inside, do: POST /api/restore/upload, file: nothing.tar.gz}
-  - {id: backup.after-failed-restore, do: GET /api/categories, unordered: true}
+  - {id: backup.after-failed-restore, do: GET /api/categories}
 
 # 放在最后：这些请求之后两边的数据就不同了，会影响后面的请求。
 last:
+  # 用户自己选的封面，重新扫描后还在
+  - {id: last.chosen-upload, do: "POST /api/movies/<id:a+b & c.mkv>/cover", file: cover.jpg}
+  - {id: last.chosen-url, do: "POST /api/movies/<id:分号;逗号,.mkv>/cover", json: {url: &picture "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"}}
+  - {id: last.chosen-folder, do: POST /api/folder/cover, json: {folder: a#b, media_root: <tricky>, url: *picture}}
+  - {id: last.chosen-scan, do: GET /api/scan, query: {media_root: <tricky>}}
+  - {id: last.chosen-upload-kept, do: "GET /api/detail/<id:a+b & c.mkv>"}
+  - {id: last.chosen-url-kept, do: "GET /api/detail/<id:分号;逗号,.mkv>"}
+  - {id: last.chosen-folder-kept, do: "GET /api/detail/<id:a#b.mkv>"}
   - {id: last.delete-folder-percent, do: POST /api/folder/delete, json: {folder: "%", media_root: <tricky>}}
   - {id: last.cover-unsafe-url, do: "POST /api/folder/cover", json: {folder: JAV/SNIS-001, media_root: <media>, url: "http://127.0.0.1/x.jpg"}}
   - {id: last.movie-bad-duration, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {duration: abc}}

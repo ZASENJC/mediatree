@@ -2,7 +2,7 @@
 # 不登记的缺陷没有 DIFF，用 reason 写明是什么。
 responses:
   - reason: 分类里的影片编号是文字时，按分类筛选没有生效
-    cases: ['query-category_id= 5 .catalog.movies']
+    cases: [write.category-text-ids-shown]
     headers: {content-length: <absent>}
     fields: {$.movies: 50, $.total: 51}
   - reason: JSON 接口不检查 Content-Type
@@ -29,11 +29,5 @@ responses:
 
 database:
   - {reason: JSON 接口不检查 Content-Type, since: last.progress-as-text, table: user_data, columns: [playback_position_ticks]}
-  - diff: DIFF-130  # 有 NFO 和海报的影片没有联网补全空缺
-    since: catalog.setup_save.normal
-    table: movies
-    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
-    columns: [original_title, overview, release_date, cover_local, cover_remote, fanart_local,
-              javdb_score, javdb_likes, javdb_thumbnails, tmdb_id, tmdb_type, cast, crew,
-              scraper_source, source_id, scraper_raw, genre, studios, tagline, status,
-              content_rating]
+  - {reason: JSON 接口不检查 Content-Type, since: last.progress-as-text, table: user_data, kind: timestamp,
+     columns: [last_played_date, updated_at]}
