@@ -13,6 +13,7 @@ contracts.workspace = true
 # one-time data migrations.
 mt-store.workspace = true
 mt-proc.workspace = true
+mt-ipc.workspace = true
 mt-fs.workspace = true
 mt-auth.workspace = true
 serde.workspace = true
@@ -21,7 +22,7 @@ axum.workspace = true
 futures-util.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 rusqlite.workspace = true
-rustix = { workspace = true, features = ["termios"] }
+rustix = { workspace = true, features = ["fs", "termios"] }
 # The hashes and signatures of hot-swap packages.
 ring.workspace = true
 sha2.workspace = true

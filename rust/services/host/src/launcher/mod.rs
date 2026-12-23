@@ -25,7 +25,7 @@ pub const SUPERVISE: &str = "supervise";
 pub const UNUSABLE: u8 = 3;
 
 /// How long a version may go without either working or a sign of being busy.
-const START_LIMIT: Duration = Duration::from_secs(5 * 60);
+pub(crate) const START_LIMIT: Duration = Duration::from_secs(5 * 60);
 /// Somewhat more than the supervisor needs for its own shutdown, and less than the ten
 /// seconds Docker waits.
 const STOP_LIMIT: Duration = Duration::from_millis(9200);

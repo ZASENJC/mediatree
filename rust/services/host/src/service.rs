@@ -11,14 +11,16 @@ use tokio::task::JoinSet;
 
 use crate::application::Application;
 use crate::bootstrap::{bootstrap, BootstrapConfig, Bootstrapped};
+use crate::capabilities::Registry;
 use crate::children;
 use crate::http::{lock, router, AppState};
 use crate::launcher::releases::{Progress, Releases};
 use crate::logs::{note, LogFile, LogLevel};
-use crate::modules::{admit, Admission};
+use crate::modules::admit;
+use crate::run_dir::{self, RunDir};
 use crate::signals::Stopping;
 use crate::supervisor::{ModuleSpec, Recorder, Supervisor};
-use crate::trial;
+use crate::trial::{self, Parts};
 use crate::version::CurrentSource;
 
 /// How long to wait for `storaged`, and for modules before the public port opens.
@@ -54,10 +56,11 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
     #[cfg(target_os = "linux")]
     let _ = rustix::process::set_parent_process_death_signal(Some(rustix::process::Signal::TERM));
     let mut stopping = Stopping::new()?;
-    let temporary = [std::env::temp_dir(), PathBuf::from("/tmp")];
-    let run_dir = crate::run_dir::prepare(config.run_root.as_deref(), &temporary)?;
+    let run_dir = socket_directory(&config)?;
     config.run_root = Some(run_dir.path().to_path_buf());
     let host = bootstrap(&config).map_err(|e| e.to_string())?;
+    let text = format!("套接字目录：{}", run_dir.path().display());
+    note(&host.log, LogLevel::Info, &text);
     let supervisor = host.supervisor.clone();
     let recorder = Recorder {
         events: Some(host.state.events.clone()),
@@ -83,15 +86,19 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
         note(&log, LogLevel::Warning, text)
     }));
     background.spawn(prune_events(Arc::clone(&host.state)));
-    let application = Application::new(&config.app_dir);
-    let builtin_scrapers = config.environment.enable_builtin_scraper_plugins;
-    let storaged = application.storaged(builtin_scrapers);
-    background.spawn(start(host.clone(), application, storaged, config.listen));
+    let plan = Plan::new(&config, &host);
+    let parts = plan.parts.clone();
+    let new = new_package(&config);
+    if new.is_some() {
+        // It may have been tried before.
+        supervisor.forget_failures().await;
+    }
+    background.spawn(start(host.clone(), plan, config.listen));
 
     let outcome = tokio::select! {
         () = stopping.requested() => Ok(()),
         () = host.state.restart.notified() => Ok(()),
-        reason = trial(&config, &supervisor) => Err(Failure::Unusable(reason)),
+        reason = watch(new, &host, parts) => Err(Failure::Unusable(reason)),
         ended = &mut server => Err(Failure::Broken(match ended {
             Ok(Err(error)) => format!("内部接口异常退出：{error}"),
             _ => "内部接口异常退出".to_string(),
@@ -111,18 +118,34 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
     outcome
 }
 
-/// Watches a package that has not worked before. Completes only if it does not work now.
-async fn trial(config: &BootstrapConfig, supervisor: &Supervisor) -> String {
-    let package = config.app_dir.file_name().and_then(|name| name.to_str());
+fn socket_directory(config: &BootstrapConfig) -> Result<RunDir, String> {
+    // A container always has the last one, even with a read-only file system.
+    let shared = [
+        std::env::temp_dir(),
+        PathBuf::from("/tmp"),
+        PathBuf::from("/dev/shm"),
+    ];
+    run_dir::prepare(config.run_root.as_deref(), &shared)
+}
+
+/// The package that runs, if it has not worked before.
+fn new_package(config: &BootstrapConfig) -> Option<(Releases, String)> {
+    let package = config.app_dir.file_name()?.to_str()?.to_string();
     let releases = Releases::new(&config.data_dir, &config.base_dir);
-    match package {
-        Some(package)
-            if config.app_source == CurrentSource::AppPackage
-                && releases.progress(package) != Progress::Works =>
-        {
-            trial::run(releases, package.to_string(), supervisor.clone()).await
+    let new = config.app_source == CurrentSource::AppPackage
+        && releases.progress(&package) != Progress::Works;
+    new.then_some((releases, package))
+}
+
+/// Completes only if a `new` package does not work.
+async fn watch(new: Option<(Releases, String)>, host: &Bootstrapped, parts: Parts) -> String {
+    let supervisor = host.supervisor.clone();
+    match new {
+        Some((releases, package)) => trial::run(releases, package, supervisor, parts).await,
+        None => {
+            trial::report(&host.log, &supervisor, parts).await;
+            std::future::pending().await
         }
-        _ => std::future::pending().await,
     }
 }
 
@@ -132,57 +155,86 @@ async fn stop(state: &AppState, supervisor: &Supervisor, mut background: JoinSet
     supervisor.shutdown().await;
 }
 
+/// What there is to start.
+struct Plan {
+    storaged: Option<ModuleSpec>,
+    /// Each after the ones it cannot do without.
+    modules: Vec<ModuleSpec>,
+    gateway: Option<ModuleSpec>,
+    parts: Parts,
+}
+
+impl Plan {
+    /// Reads the application, and registers what it provides.
+    fn new(config: &BootstrapConfig, host: &Bootstrapped) -> Self {
+        let application = Application::new(&config.app_dir);
+        let builtin_scrapers = config.environment.enable_builtin_scraper_plugins;
+        let mut unusable = Vec::new();
+        let mut core = |id: &str, service: Result<ModuleSpec, String>| {
+            let failed = |reason| unusable.push((id.to_string(), reason));
+            service.map_err(failed).ok()
+        };
+        let storaged = core("storaged", application.storaged(builtin_scrapers));
+        let gateway = core("gateway", application.gateway(config.listen));
+
+        let mut registry = lock(&host.state.capabilities);
+        let register = |registry: &mut Registry, service: Option<&ModuleSpec>| {
+            let registered = service.map(|service| registry.register_manifest(&service.manifest));
+            if let Some(Err(error)) = registered {
+                note(&host.log, LogLevel::Error, &error.to_string());
+            }
+        };
+        register(&mut registry, storaged.as_ref());
+        let discovery = application.modules();
+        let admission = admit(&mut registry, discovery.modules);
+        register(&mut registry, gateway.as_ref());
+        drop(registry);
+
+        unusable.extend(discovery.skipped.into_iter().chain(admission.refused));
+        for (id, reason) in &unusable {
+            let text = format!("模块 {id} 不启动：{reason}");
+            note(&host.log, LogLevel::Error, &text);
+        }
+        let modules = admission.start;
+        let started = storaged.iter().chain(&modules).chain(&gateway);
+        let started = started.map(|module| module.id().to_string()).collect();
+        Self {
+            storaged,
+            modules,
+            gateway,
+            parts: Parts { started, unusable },
+        }
+    }
+}
+
 /// Starts the processes in the order their data and callers need: the writer, the one-time
 /// migration, modules and plugins, and finally the public server.
-async fn start(
-    host: Bootstrapped,
-    application: Application,
-    storaged: Result<ModuleSpec, String>,
-    listen: SocketAddr,
-) {
+async fn start(host: Bootstrapped, plan: Plan, listen: SocketAddr) {
     let Bootstrapped {
         state,
         supervisor,
         log,
     } = host;
-    match storaged {
-        Ok(storaged) => {
-            register(&state, &storaged, &log);
-            begin(&supervisor, &log, storaged).await;
-            migrate(&state, &supervisor, &log).await;
-            // Modules read the library as they start, and find it complete from here on.
-            let storaged = ["storaged".to_string()];
-            supervisor.settle(&storaged, READY).await;
-        }
-        Err(reason) => note(
-            &log,
-            LogLevel::Error,
-            &format!("无法启动 storaged：{reason}"),
-        ),
+    if let Some(storaged) = plan.storaged {
+        begin(&supervisor, &log, storaged).await;
+        migrate(&state, &supervisor, &log).await;
+        // Modules read the library as they start, and find it complete from here on.
+        let storaged = ["storaged".to_string()];
+        supervisor.settle(&storaged, READY).await;
     }
 
-    let discovery = application.modules();
-    let Admission { start, refused } = admit(&mut lock(&state.capabilities), discovery.modules);
-    let mut known = vec!["storaged".to_string(), "gateway".to_string()];
-    let modules: Vec<String> = start.iter().map(|module| module.id().to_string()).collect();
-    for (id, reason) in discovery.skipped.into_iter().chain(refused) {
-        note(
-            &log,
-            LogLevel::Error,
-            &format!("模块 {id} 不启动：{reason}"),
-        );
-        known.push(id);
-    }
-    for module in start {
+    let modules: Vec<String> = plan.modules.iter().map(|m| m.id().to_string()).collect();
+    for module in plan.modules {
         begin(&supervisor, &log, module).await;
     }
     let (plugins, problems) = state.plugins.start_enabled().await;
     for problem in problems {
         note(&log, LogLevel::Error, &problem);
     }
-    known.extend(modules.iter().cloned().chain(plugins));
 
-    let consumers: Vec<&str> = known.iter().map(String::as_str).collect();
+    let Parts { started, unusable } = &plan.parts;
+    let known = started.iter().chain(unusable.iter().map(|(id, _)| id));
+    let consumers: Vec<&str> = known.chain(&plugins).map(String::as_str).collect();
     let forgotten = lock(&state.runtime).keep_consumers(&consumers);
     let announced =
         state
@@ -198,23 +250,9 @@ async fn start(
 
     // Not the plugins: compiling one can take seconds, and nothing on screen needs it.
     supervisor.settle(&modules, READY).await;
-    match application.gateway(listen) {
-        Ok(gateway) => {
-            register(&state, &gateway, &log);
-            begin(&supervisor, &log, gateway).await;
-            note(&log, LogLevel::Info, &format!("已启动，监听 {listen}"));
-        }
-        Err(reason) => note(
-            &log,
-            LogLevel::Error,
-            &format!("无法启动 gateway：{reason}"),
-        ),
-    }
-}
-
-fn register(state: &AppState, service: &ModuleSpec, log: &Log) {
-    if let Err(error) = lock(&state.capabilities).register_manifest(&service.manifest) {
-        note(log, LogLevel::Error, &error.to_string());
+    if let Some(gateway) = plan.gateway {
+        begin(&supervisor, &log, gateway).await;
+        note(&log, LogLevel::Info, &format!("已启动，监听 {listen}"));
     }
 }
 

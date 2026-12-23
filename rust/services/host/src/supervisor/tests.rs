@@ -239,6 +239,10 @@ async fn one_that_never_becomes_ready_is_ended_and_counts_as_failed() {
     until("the old process is gone", async || !exists(pid)).await;
     host.reaches("catalog", Starting).await;
     assert_eq!(host.generation("catalog").await, 2);
+    // It gets more time now.
+    host.reaches("catalog", Crashloop).await;
+    let error = host.error("catalog").await;
+    assert_eq!(error.as_deref(), Some("启动后 0.6 秒仍未就绪"));
     host.supervisor.shutdown().await;
 }
 
