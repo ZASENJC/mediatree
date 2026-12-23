@@ -1,16 +1,18 @@
 //! What the gateway knows about one client connection: whether it is still there, who is on
 //! the other end, and what it is being used for.
 
+use std::future::Future;
 use std::io::{self, ErrorKind, IoSlice};
 use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::task::{Context, Poll};
+use std::task::{ready, Context, Poll};
+use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::watch;
-use tokio::time::Instant;
+use tokio::time::{sleep, Instant, Sleep};
 
 /// Shared by requests on one accepted connection via `ConnectInfo<ConnectionClosed>`.
 #[derive(Clone, Debug)]
@@ -39,6 +41,7 @@ impl ConnectionClosed {
 
     /// A request has arrived.
     pub(crate) fn begin(&self) -> Exchange {
+        self.activity.unread.store(false, Ordering::Relaxed);
         self.activity.enter(Phase::Request);
         Exchange(Arc::clone(&self.activity))
     }
@@ -59,6 +62,8 @@ pub(crate) enum Phase {
 pub(crate) struct Activity {
     phase: Mutex<(Phase, Instant)>,
     signed_in: AtomicBool,
+    /// The last request was answered before its body had been read to the end.
+    unread: AtomicBool,
 }
 
 impl Default for Activity {
@@ -66,6 +71,7 @@ impl Default for Activity {
         Self {
             phase: Mutex::new((Phase::Head, Instant::now())),
             signed_in: AtomicBool::new(false),
+            unread: AtomicBool::new(false),
         }
     }
 }
@@ -91,6 +97,13 @@ impl Activity {
 /// One request and its answer. The connection is idle once every holder is gone.
 #[derive(Debug)]
 pub(crate) struct Exchange(Arc<Activity>);
+
+impl Exchange {
+    /// The rest of the request body will not be read.
+    pub(crate) fn abandon_upload(&self) {
+        self.0.unread.store(true, Ordering::Relaxed);
+    }
+}
 
 impl Drop for Exchange {
     fn drop(&mut self) {
@@ -123,6 +136,46 @@ pub(crate) struct TrackedIo<T> {
     closed: watch::Sender<bool>,
     peer: Option<IpAddr>,
     activity: Arc<Activity>,
+    lingering: Option<Linger>,
+}
+
+/// Closing a socket with unread input resets the connection, and a reset can make the client
+/// lose an answer that has already arrived. So an answer in the middle of an upload is
+/// followed by reading what the client still sends, for a while.
+#[derive(Debug)]
+struct Linger {
+    quiet: Pin<Box<Sleep>>,
+    end: Instant,
+}
+
+impl Linger {
+    /// The client has noticed the answer when it stops sending for this long.
+    const QUIET: Duration = Duration::from_secs(5);
+    const LONGEST: Duration = Duration::from_secs(30);
+
+    fn new() -> Self {
+        Self {
+            quiet: Box::pin(sleep(Self::QUIET)),
+            end: Instant::now() + Self::LONGEST,
+        }
+    }
+
+    /// Ready once nothing more is worth waiting for.
+    fn poll<T: AsyncRead + Unpin>(&mut self, io: &mut T, cx: &mut Context<'_>) -> Poll<()> {
+        let mut bytes = [0; 8 * 1024];
+        while Instant::now() < self.end {
+            let mut buffer = ReadBuf::new(&mut bytes);
+            match Pin::new(&mut *io).poll_read(cx, &mut buffer) {
+                Poll::Pending => return self.quiet.as_mut().poll(cx),
+                Poll::Ready(Ok(())) if !buffer.filled().is_empty() => {
+                    let quiet = Instant::now() + Self::QUIET;
+                    self.quiet.as_mut().reset(quiet.min(self.end));
+                }
+                Poll::Ready(_) => break,
+            }
+        }
+        Poll::Ready(())
+    }
 }
 
 impl<T> TrackedIo<T> {
@@ -132,6 +185,7 @@ impl<T> TrackedIo<T> {
             closed: watch::Sender::new(false),
             peer,
             activity: Arc::default(),
+            lingering: None,
         }
     }
 
@@ -179,7 +233,7 @@ impl<T: AsyncRead + Unpin> AsyncRead for TrackedIo<T> {
     }
 }
 
-impl<T: AsyncWrite + Unpin> AsyncWrite for TrackedIo<T> {
+impl<T: AsyncRead + AsyncWrite + Unpin> AsyncWrite for TrackedIo<T> {
     fn poll_write(
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
@@ -208,8 +262,16 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for TrackedIo<T> {
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        let result = Pin::new(&mut self.inner).poll_shutdown(cx);
-        self.observe(result)
+        let this = &mut *self;
+        if this.lingering.is_none() {
+            let result = Pin::new(&mut this.inner).poll_shutdown(cx);
+            ready!(this.observe(result))?;
+            if !this.activity.unread.load(Ordering::Relaxed) {
+                return Poll::Ready(Ok(()));
+            }
+        }
+        let lingering = this.lingering.get_or_insert_with(Linger::new);
+        lingering.poll(&mut this.inner, cx).map(Ok)
     }
 }
 
@@ -280,5 +342,30 @@ mod tests {
             io::ErrorKind::BrokenPipe
         );
         assert!(closed.closed().now_or_never().is_some());
+    }
+
+    /// How long closing takes after an upload that was not read to its end.
+    async fn closing_time(unread: bool, client_sends: bool) -> u64 {
+        let (stream, peer) = duplex(64);
+        let mut io = TrackedIo::new(stream, None);
+        io.activity.unread.store(unread, Ordering::Relaxed);
+        let (_answers, mut upload) = tokio::io::split(peer);
+        let sending = tokio::spawn(async move {
+            while client_sends && upload.write_all(b"more").await.is_ok() {
+                sleep(Duration::from_secs(1)).await;
+            }
+            std::future::pending::<()>().await;
+        });
+        let started = Instant::now();
+        io.shutdown().await.unwrap();
+        sending.abort();
+        started.elapsed().as_secs()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_unread_upload_delays_closing_only_for_a_while() {
+        assert_eq!(closing_time(false, true).await, 0);
+        assert_eq!(closing_time(true, false).await, 5);
+        assert_eq!(closing_time(true, true).await, 30);
     }
 }
