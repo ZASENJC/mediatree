@@ -26,7 +26,7 @@
 | frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 已合并；用真实 Rust 后端联调中 |
 | 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像能构建；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |
 
-`rust/tools/demo-p1` 用的是旧接口，编译不过。host 车道把它的场景改到真实程序的测试后删除。
+`rust/tools/demo-p1` 已删除，场景改为 `rust/services/host/tests/end_to_end.rs` 里对真实程序的测试。
 
 DIFF-122（平铺存放的影片逐个刮削、根目录影片在首页可见）分三份：metadata 做刮削，storaged 车道做 `GET /api/loose-movies`，frontend 做首页显示。
 
