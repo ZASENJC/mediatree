@@ -1,0 +1,193 @@
+{
+ "clean_html": {
+  "corpus": [
+   {
+    "bangumi._clean_html": "",
+    "input": "",
+    "javdb._clean_html_text": ""
+   },
+   {
+    "bangumi._clean_html": "plain text",
+    "input": "plain text",
+    "javdb._clean_html_text": "plain text"
+   },
+   {
+    "bangumi._clean_html": "a & b",
+    "input": "a &amp; b",
+    "javdb._clean_html_text": "a & b"
+   },
+   {
+    "bangumi._clean_html": "bold and italic",
+    "input": "<b>bold</b> and <i>italic</i>",
+    "javdb._clean_html_text": "bold and italic"
+   },
+   {
+    "bangumi._clean_html": "link text",
+    "input": "<a href='/x'>link</a>  text",
+    "javdb._clean_html_text": "link text"
+   },
+   {
+    "bangumi._clean_html": "line1 line2",
+    "input": "line1<br>line2",
+    "javdb._clean_html_text": "line1 line2"
+   },
+   {
+    "bangumi._clean_html": "spaced out",
+    "input": "   spaced   out   ",
+    "javdb._clean_html_text": "spaced out"
+   },
+   {
+    "bangumi._clean_html": "中文 混排 结束",
+    "input": "中文 <span>混排</span> 结束",
+    "javdb._clean_html_text": "中文 混排 结束"
+   },
+   {
+    "bangumi._clean_html": "",
+    "input": "&lt;not-a-tag&gt;",
+    "javdb._clean_html_text": "<not-a-tag>"
+   },
+   {
+    "bangumi._clean_html": "a b c",
+    "input": "a\n\nb\tc",
+    "javdb._clean_html_text": "a b c"
+   }
+  ],
+  "note": "bangumi._clean_html (bangumi.py:31-37) unescapes FIRST then strips tags; javdb._clean_html_text (javdb.py:18-21) strips tags FIRST then unescapes."
+ },
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "variants": {
+  "corpus": [
+   {
+    "input": "SSIS-001",
+    "variants": [
+     "SSIS001",
+     "SSIS"
+    ]
+   },
+   {
+    "input": "ssis-001",
+    "variants": [
+     "SSIS001",
+     "SSIS"
+    ]
+   },
+   {
+    "input": "SSIS001",
+    "variants": [
+     "SSIS"
+    ]
+   },
+   {
+    "input": "SSIS",
+    "variants": []
+   },
+   {
+    "input": "ZZZZ-999",
+    "variants": [
+     "ZZZZ999",
+     "ZZZZ"
+    ]
+   },
+   {
+    "input": "ZZZZ999",
+    "variants": [
+     "ZZZZ"
+    ]
+   },
+   {
+    "input": "ABP-123",
+    "variants": [
+     "ABP123",
+     "ABP"
+    ]
+   },
+   {
+    "input": "A-1",
+    "variants": [
+     "A1"
+    ]
+   },
+   {
+    "input": "A1-2",
+    "variants": [
+     "A12"
+    ]
+   },
+   {
+    "input": "AB-12",
+    "variants": [
+     "AB12",
+     "AB"
+    ]
+   },
+   {
+    "input": "ABCD-1234",
+    "variants": [
+     "ABCD1234",
+     "ABCD"
+    ]
+   },
+   {
+    "input": "IPX-001-C",
+    "variants": [
+     "IPX001C",
+     "IPX"
+    ]
+   },
+   {
+    "input": "ABP--123",
+    "variants": [
+     "ABP123",
+     "ABP"
+    ]
+   },
+   {
+    "input": "ABP-123-456",
+    "variants": [
+     "ABP123456",
+     "ABP"
+    ]
+   },
+   {
+    "input": "-123",
+    "variants": [
+     "123"
+    ]
+   },
+   {
+    "input": "123",
+    "variants": []
+   },
+   {
+    "input": "  SSIS-001  ",
+    "variants": [
+     "SSIS001",
+     "SSIS"
+    ]
+   },
+   {
+    "input": "ssis‐001",
+    "variants": [
+     "SSIS"
+    ]
+   },
+   {
+    "input": "MIDE-001",
+    "variants": [
+     "MIDE001",
+     "MIDE"
+    ]
+   },
+   {
+    "input": "x264",
+    "variants": []
+   },
+   {
+    "input": "",
+    "variants": []
+   }
+  ],
+  "function": "javdb._jav_code_variants (javdb.py:211-232)",
+  "rule": "normalized = code.upper().strip(); v1 = normalized.replace('-','') when '-' in normalized and != normalized; v2 = re.match(r'^([A-Z]+)', normalized) prefix when len>=2 and != normalized; order = [v1, v2]"
+ }
+}

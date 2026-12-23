@@ -1,0 +1,962 @@
+{
+ "header_rules": {
+  "X-Content-Duration": "stream.py:233-234 — only when _probe_duration() is truthy; value is str(float) of format.duration, e.g. '2.023' (no rounding, no unit)",
+  "X-Transcode-Mode": "stream.py:236 — always present, exactly 'audio' or 'full'; anything other than the literal 'full' collapses to 'audio'",
+  "X-Transcode-Start": "stream.py:235 — always present, str of the parsed start float; '0.0' when missing/invalid/negative",
+  "fixed_headers": {
+   "Access-Control-Allow-Origin": "*",
+   "Cache-Control": "no-store",
+   "Content-Type": "video/mp4"
+  },
+  "transfer_encoding": "chunked — no Content-Length is ever set"
+ },
+ "movie_id": 20,
+ "notes": {
+  "body_not_hashed": "x264 output is build/thread dependent; A6 marks response.body.sha256 volatile for the transcode case",
+  "probe_cache": "stream.py:22-49 — key is f'{path}:{getmtime(path)}', TTL PROBE_CACHE_TTL=30s, at most 128 entries with oldest-timestamp eviction; the cached value is copied on read AND on write (dict())",
+  "start_is_floored_at_zero": "stream.py:92 `max(0.0, float(...))`"
+ },
+ "probe": [
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+   "probe_duration": 2.005,
+   "size": 16852
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv",
+   "probe_duration": 2.005,
+   "size": 16124
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/.hidden/隐藏目录里的视频.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/__MACOSX/资源分支视频.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/单视频目录/单视频.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/同目录双集/迷你系列 01.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/同目录双集/迷你系列 02.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/损坏NFO/损坏NFO视频.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Edge Cases/跳过目录/父目录视频.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mp4",
+    "duration": 2.0,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/JAV/ABP123/ABP123.mp4",
+   "probe_duration": 2.0,
+   "size": 15084
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/JAV/SNIS-001/SNIS-001.mkv",
+   "probe_duration": 2.005,
+   "size": 16124
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+   "probe_duration": 2.023,
+   "size": 15111
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "eac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "hevc"
+   },
+   "path": "fixtures/media/Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+   "probe_duration": 2.005,
+   "size": 13817
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/sp/根本不应被扫描-01.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/sp/根本不应被扫描-02.mkv",
+   "probe_duration": 2.005,
+   "size": 16124
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "aac",
+    "container": "mkv",
+    "duration": 2.023,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/中文目录/电视剧/第一季/中文剧名 第一集.mkv",
+   "probe_duration": 2.023,
+   "size": 14371
+  },
+  {
+   "media_info": {
+    "audio_channels": 2,
+    "audio_codec": "ac3",
+    "container": "mkv",
+    "duration": 2.005,
+    "video_codec": "h264"
+   },
+   "path": "fixtures/media/中文目录/电视剧/第一季/中文剧名 第二集.mkv",
+   "probe_duration": 2.005,
+   "size": 16124
+  }
+ ],
+ "referenced_path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+ "rows": [
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "audio",
+    "x-transcode-start": "0.0"
+   },
+   "query": "transcode=audio",
+   "resolved_mode": "audio",
+   "resolved_start": 0.0,
+   "status": 200,
+   "transcode_query_value": "audio"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "audio",
+    "x-transcode-start": "0.0"
+   },
+   "query": "transcode=audio&start=0",
+   "resolved_mode": "audio",
+   "resolved_start": 0.0,
+   "status": 200,
+   "transcode_query_value": "audio"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "ultrafast",
+    "-crf",
+    "23",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "full",
+    "x-transcode-start": "0.0"
+   },
+   "query": "transcode=full",
+   "resolved_mode": "full",
+   "resolved_start": 0.0,
+   "status": 200,
+   "transcode_query_value": "full"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-ss",
+    "1.500",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "ultrafast",
+    "-crf",
+    "23",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "full",
+    "x-transcode-start": "1.5"
+   },
+   "query": "transcode=full&start=1.5",
+   "resolved_mode": "full",
+   "resolved_start": 1.5,
+   "status": 200,
+   "transcode_query_value": "full"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "audio",
+    "x-transcode-start": "0.0"
+   },
+   "query": "transcode=audio&start=abc",
+   "resolved_mode": "audio",
+   "resolved_start": 0.0,
+   "status": 200,
+   "transcode_query_value": "audio"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "audio",
+    "x-transcode-start": "0.0"
+   },
+   "query": "transcode=audio&start=-3",
+   "resolved_mode": "audio",
+   "resolved_start": 0.0,
+   "status": 200,
+   "transcode_query_value": "audio"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-ss",
+    "1.235",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "audio",
+    "x-transcode-start": "1.23456789"
+   },
+   "query": "transcode=audio&start=1.23456789",
+   "resolved_mode": "audio",
+   "resolved_start": 1.23456789,
+   "status": 200,
+   "transcode_query_value": "audio"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-ss",
+    "0.000",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "ultrafast",
+    "-crf",
+    "23",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "full",
+    "x-transcode-start": "0.0004"
+   },
+   "query": "transcode=full&start=0.0004",
+   "resolved_mode": "full",
+   "resolved_start": 0.0004,
+   "status": 200,
+   "transcode_query_value": "full"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "audio",
+    "x-transcode-start": "0.0"
+   },
+   "query": "transcode=lol",
+   "resolved_mode": "audio",
+   "resolved_start": 0.0,
+   "status": 200,
+   "transcode_query_value": "lol"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "audio",
+    "x-transcode-start": "0.0"
+   },
+   "query": "transcode=AUDIO",
+   "resolved_mode": "audio",
+   "resolved_start": 0.0,
+   "status": 200,
+   "transcode_query_value": "AUDIO"
+  },
+  {
+   "ffmpeg_argv": [
+    "ffmpeg",
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-fflags",
+    "+genpts",
+    "-analyzeduration",
+    "100M",
+    "-probesize",
+    "100M",
+    "-y",
+    "-i",
+    "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-sn",
+    "-c:v",
+    "copy",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ac",
+    "2",
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "frag_keyframe+empty_moov+default_base_moof+faststart",
+    "-flush_packets",
+    "1",
+    "-f",
+    "mp4",
+    "-"
+   ],
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "content-type": "video/mp4",
+    "x-content-duration": "2.023",
+    "x-transcode-mode": "audio",
+    "x-transcode-start": "0.0"
+   },
+   "query": "transcode=audio&transport=stream",
+   "resolved_mode": "audio",
+   "resolved_start": 0.0,
+   "status": 200,
+   "transcode_query_value": "audio"
+  }
+ ],
+ "schema": "mediatree.golden.playback_subtitles/1"
+}

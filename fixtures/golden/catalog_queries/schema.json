@@ -1,0 +1,970 @@
+{
+  "sqlite_master": [
+    {
+      "name": "idx_javdb_cache_code",
+      "sql": "CREATE INDEX idx_javdb_cache_code ON javdb_cache(code)",
+      "tbl_name": "javdb_cache",
+      "type": "index"
+    },
+    {
+      "name": "idx_movies_code",
+      "sql": "CREATE INDEX idx_movies_code ON movies(code)",
+      "tbl_name": "movies",
+      "type": "index"
+    },
+    {
+      "name": "idx_movies_content_role",
+      "sql": "CREATE INDEX idx_movies_content_role ON movies(content_role)",
+      "tbl_name": "movies",
+      "type": "index"
+    },
+    {
+      "name": "idx_movies_folder",
+      "sql": "CREATE INDEX idx_movies_folder ON movies(folder_levels)",
+      "tbl_name": "movies",
+      "type": "index"
+    },
+    {
+      "name": "idx_movies_media_root",
+      "sql": "CREATE INDEX idx_movies_media_root ON movies(media_root)",
+      "tbl_name": "movies",
+      "type": "index"
+    },
+    {
+      "name": "idx_movies_path",
+      "sql": "CREATE INDEX idx_movies_path ON movies(path)",
+      "tbl_name": "movies",
+      "type": "index"
+    },
+    {
+      "name": "idx_movies_special_parent",
+      "sql": "CREATE INDEX idx_movies_special_parent ON movies(media_root, special_parent_levels)",
+      "tbl_name": "movies",
+      "type": "index"
+    },
+    {
+      "name": "idx_scraper_cache_query",
+      "sql": "CREATE INDEX idx_scraper_cache_query ON scraper_cache(source, query)",
+      "tbl_name": "scraper_cache",
+      "type": "index"
+    },
+    {
+      "name": "idx_tags_movie",
+      "sql": "CREATE INDEX idx_tags_movie ON tags(movie_id)",
+      "tbl_name": "tags",
+      "type": "index"
+    },
+    {
+      "name": "idx_user_data_item",
+      "sql": "CREATE INDEX idx_user_data_item ON user_data(item_id)",
+      "tbl_name": "user_data",
+      "type": "index"
+    },
+    {
+      "name": "categories",
+      "sql": "CREATE TABLE categories (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            name TEXT NOT NULL,\n            movie_ids TEXT DEFAULT '[]',\n            created_at TEXT DEFAULT (datetime('now'))\n        )",
+      "tbl_name": "categories",
+      "type": "table"
+    },
+    {
+      "name": "config",
+      "sql": "CREATE TABLE config (\n            key TEXT PRIMARY KEY,\n            value TEXT NOT NULL\n        )",
+      "tbl_name": "config",
+      "type": "table"
+    },
+    {
+      "name": "folder_special_settings",
+      "sql": "CREATE TABLE folder_special_settings (\n            media_root TEXT NOT NULL,\n            folder_levels TEXT NOT NULL,\n            show_specials INTEGER DEFAULT 0,\n            updated_at TEXT DEFAULT (datetime('now')),\n            PRIMARY KEY (media_root, folder_levels)\n        )",
+      "tbl_name": "folder_special_settings",
+      "type": "table"
+    },
+    {
+      "name": "javdb_cache",
+      "sql": "CREATE TABLE javdb_cache (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            code TEXT UNIQUE NOT NULL,\n            data TEXT NOT NULL,\n            fetched_at TEXT DEFAULT (datetime('now'))\n        )",
+      "tbl_name": "javdb_cache",
+      "type": "table"
+    },
+    {
+      "name": "library_passwords",
+      "sql": "CREATE TABLE library_passwords (\n            media_root TEXT PRIMARY KEY,\n            password_hash TEXT NOT NULL\n        )",
+      "tbl_name": "library_passwords",
+      "type": "table"
+    },
+    {
+      "name": "library_settings",
+      "sql": "CREATE TABLE library_settings (\n            media_root TEXT PRIMARY KEY,\n            scraper TEXT DEFAULT 'auto',\n            tmdb_key TEXT DEFAULT '',\n            password_hash TEXT,\n            enabled INTEGER DEFAULT 1\n        )",
+      "tbl_name": "library_settings",
+      "type": "table"
+    },
+    {
+      "name": "movies",
+      "sql": "CREATE TABLE movies (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            path TEXT UNIQUE NOT NULL,\n            code TEXT NOT NULL,\n            title TEXT,\n            actress TEXT,\n            release_date TEXT,\n            duration INTEGER,\n            cover_local TEXT,\n            cover_remote TEXT,\n            fanart_local TEXT,\n            javdb_url TEXT,\n            javdb_score REAL,\n            javdb_likes INTEGER,\n            javdb_thumbnails TEXT,\n            folder_levels TEXT,\n            local_metadata TEXT DEFAULT '{}',\n            tmdb_id INTEGER,\n            tmdb_type TEXT,\n            tmdb_season INTEGER,\n            tmdb_episode INTEGER,\n            episode_title TEXT,\n            episode_overview TEXT,\n            episode_still TEXT,\n            episode_still_local TEXT,\n            clean_title TEXT,\n            episode_number INTEGER,\n            display_title TEXT,\n            external_audio_tracks TEXT DEFAULT '[]',\n            \"cast\" TEXT DEFAULT '[]',\n            crew TEXT DEFAULT '[]',\n            scraper_source TEXT,\n            source_id TEXT,\n            bangumi_id TEXT,\n            javdb_id TEXT,\n            original_title TEXT,\n            overview TEXT,\n            scraper_raw TEXT,\n            pending_review INTEGER DEFAULT 0,\n            review_candidates TEXT,\n            genre TEXT,\n            keywords TEXT,\n            studios TEXT,\n            tagline TEXT,\n            status TEXT,\n            content_rating TEXT,\n            content_role TEXT DEFAULT 'main',\n            special_parent_levels TEXT,\n            media_root TEXT DEFAULT '',\n            created_at TEXT DEFAULT (datetime('now')),\n            updated_at TEXT DEFAULT (datetime('now'))\n        )",
+      "tbl_name": "movies",
+      "type": "table"
+    },
+    {
+      "name": "scraper_cache",
+      "sql": "CREATE TABLE scraper_cache (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            source TEXT NOT NULL,\n            query TEXT NOT NULL,\n            data TEXT NOT NULL,\n            fetched_at TEXT DEFAULT (datetime('now')),\n            UNIQUE(source, query)\n        )",
+      "tbl_name": "scraper_cache",
+      "type": "table"
+    },
+    {
+      "name": "scraper_plugins",
+      "sql": "CREATE TABLE scraper_plugins (\n            name TEXT PRIMARY KEY,\n            version TEXT NOT NULL,\n            label TEXT NOT NULL,\n            description TEXT DEFAULT '',\n            supported_media_types TEXT DEFAULT '[]',\n            entrypoint TEXT NOT NULL,\n            class_name TEXT NOT NULL,\n            installed_path TEXT NOT NULL,\n            enabled INTEGER DEFAULT 0,\n            builtin INTEGER DEFAULT 0,\n            deleted INTEGER DEFAULT 0,\n            installed_at TEXT DEFAULT (datetime('now')),\n            updated_at TEXT DEFAULT (datetime('now')),\n            error TEXT\n        )",
+      "tbl_name": "scraper_plugins",
+      "type": "table"
+    },
+    {
+      "name": "tags",
+      "sql": "CREATE TABLE tags (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            movie_id INTEGER NOT NULL,\n            tag TEXT NOT NULL,\n            created_at TEXT,\n            FOREIGN KEY (movie_id) REFERENCES movies(id) ON DELETE CASCADE,\n            UNIQUE(movie_id, tag)\n        )",
+      "tbl_name": "tags",
+      "type": "table"
+    },
+    {
+      "name": "user_data",
+      "sql": "CREATE TABLE user_data (\n            user_id TEXT NOT NULL,\n            item_id TEXT NOT NULL,\n            playback_position_ticks INTEGER DEFAULT 0,\n            play_count INTEGER DEFAULT 0,\n            is_favorite INTEGER DEFAULT 0,\n            played INTEGER DEFAULT 0,\n            last_played_date TEXT,\n            updated_at TEXT DEFAULT (datetime('now')),\n            PRIMARY KEY (user_id, item_id)\n        )",
+      "tbl_name": "user_data",
+      "type": "table"
+    }
+  ],
+  "table_info": {
+    "categories": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "id",
+        "notnull": 0,
+        "pk": 1,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "name",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 2,
+        "dflt_value": "'[]'",
+        "name": "movie_ids",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 3,
+        "dflt_value": "datetime('now')",
+        "name": "created_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "config": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "key",
+        "notnull": 0,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "value",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "folder_special_settings": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "media_root",
+        "notnull": 1,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "folder_levels",
+        "notnull": 1,
+        "pk": 2,
+        "type": "TEXT"
+      },
+      {
+        "cid": 2,
+        "dflt_value": "0",
+        "name": "show_specials",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 3,
+        "dflt_value": "datetime('now')",
+        "name": "updated_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "javdb_cache": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "id",
+        "notnull": 0,
+        "pk": 1,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "code",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 2,
+        "dflt_value": null,
+        "name": "data",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 3,
+        "dflt_value": "datetime('now')",
+        "name": "fetched_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "library_passwords": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "media_root",
+        "notnull": 0,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "password_hash",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "library_settings": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "media_root",
+        "notnull": 0,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "cid": 1,
+        "dflt_value": "'auto'",
+        "name": "scraper",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 2,
+        "dflt_value": "''",
+        "name": "tmdb_key",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 3,
+        "dflt_value": null,
+        "name": "password_hash",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 4,
+        "dflt_value": "1",
+        "name": "enabled",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      }
+    ],
+    "movies": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "id",
+        "notnull": 0,
+        "pk": 1,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "path",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 2,
+        "dflt_value": null,
+        "name": "code",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 3,
+        "dflt_value": null,
+        "name": "title",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 4,
+        "dflt_value": null,
+        "name": "actress",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 5,
+        "dflt_value": null,
+        "name": "release_date",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 6,
+        "dflt_value": null,
+        "name": "duration",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 7,
+        "dflt_value": null,
+        "name": "cover_local",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 8,
+        "dflt_value": null,
+        "name": "cover_remote",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 9,
+        "dflt_value": null,
+        "name": "fanart_local",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 10,
+        "dflt_value": null,
+        "name": "javdb_url",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 11,
+        "dflt_value": null,
+        "name": "javdb_score",
+        "notnull": 0,
+        "pk": 0,
+        "type": "REAL"
+      },
+      {
+        "cid": 12,
+        "dflt_value": null,
+        "name": "javdb_likes",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 13,
+        "dflt_value": null,
+        "name": "javdb_thumbnails",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 14,
+        "dflt_value": null,
+        "name": "folder_levels",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 15,
+        "dflt_value": "'{}'",
+        "name": "local_metadata",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 16,
+        "dflt_value": null,
+        "name": "tmdb_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 17,
+        "dflt_value": null,
+        "name": "tmdb_type",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 18,
+        "dflt_value": null,
+        "name": "tmdb_season",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 19,
+        "dflt_value": null,
+        "name": "tmdb_episode",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 20,
+        "dflt_value": null,
+        "name": "episode_title",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 21,
+        "dflt_value": null,
+        "name": "episode_overview",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 22,
+        "dflt_value": null,
+        "name": "episode_still",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 23,
+        "dflt_value": null,
+        "name": "episode_still_local",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 24,
+        "dflt_value": null,
+        "name": "clean_title",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 25,
+        "dflt_value": null,
+        "name": "episode_number",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 26,
+        "dflt_value": null,
+        "name": "display_title",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 27,
+        "dflt_value": "'[]'",
+        "name": "external_audio_tracks",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 28,
+        "dflt_value": "'[]'",
+        "name": "cast",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 29,
+        "dflt_value": "'[]'",
+        "name": "crew",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 30,
+        "dflt_value": null,
+        "name": "scraper_source",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 31,
+        "dflt_value": null,
+        "name": "source_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 32,
+        "dflt_value": null,
+        "name": "bangumi_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 33,
+        "dflt_value": null,
+        "name": "javdb_id",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 34,
+        "dflt_value": null,
+        "name": "original_title",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 35,
+        "dflt_value": null,
+        "name": "overview",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 36,
+        "dflt_value": null,
+        "name": "scraper_raw",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 37,
+        "dflt_value": "0",
+        "name": "pending_review",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 38,
+        "dflt_value": null,
+        "name": "review_candidates",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 39,
+        "dflt_value": null,
+        "name": "genre",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 40,
+        "dflt_value": null,
+        "name": "keywords",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 41,
+        "dflt_value": null,
+        "name": "studios",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 42,
+        "dflt_value": null,
+        "name": "tagline",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 43,
+        "dflt_value": null,
+        "name": "status",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 44,
+        "dflt_value": null,
+        "name": "content_rating",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 45,
+        "dflt_value": "'main'",
+        "name": "content_role",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 46,
+        "dflt_value": null,
+        "name": "special_parent_levels",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 47,
+        "dflt_value": "''",
+        "name": "media_root",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 48,
+        "dflt_value": "datetime('now')",
+        "name": "created_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 49,
+        "dflt_value": "datetime('now')",
+        "name": "updated_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "scraper_cache": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "id",
+        "notnull": 0,
+        "pk": 1,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "source",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 2,
+        "dflt_value": null,
+        "name": "query",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 3,
+        "dflt_value": null,
+        "name": "data",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 4,
+        "dflt_value": "datetime('now')",
+        "name": "fetched_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "scraper_plugins": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "name",
+        "notnull": 0,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "version",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 2,
+        "dflt_value": null,
+        "name": "label",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 3,
+        "dflt_value": "''",
+        "name": "description",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 4,
+        "dflt_value": "'[]'",
+        "name": "supported_media_types",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 5,
+        "dflt_value": null,
+        "name": "entrypoint",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 6,
+        "dflt_value": null,
+        "name": "class_name",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 7,
+        "dflt_value": null,
+        "name": "installed_path",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 8,
+        "dflt_value": "0",
+        "name": "enabled",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 9,
+        "dflt_value": "0",
+        "name": "builtin",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 10,
+        "dflt_value": "0",
+        "name": "deleted",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 11,
+        "dflt_value": "datetime('now')",
+        "name": "installed_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 12,
+        "dflt_value": "datetime('now')",
+        "name": "updated_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 13,
+        "dflt_value": null,
+        "name": "error",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "tags": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "id",
+        "notnull": 0,
+        "pk": 1,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "movie_id",
+        "notnull": 1,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 2,
+        "dflt_value": null,
+        "name": "tag",
+        "notnull": 1,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 3,
+        "dflt_value": null,
+        "name": "created_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ],
+    "user_data": [
+      {
+        "cid": 0,
+        "dflt_value": null,
+        "name": "user_id",
+        "notnull": 1,
+        "pk": 1,
+        "type": "TEXT"
+      },
+      {
+        "cid": 1,
+        "dflt_value": null,
+        "name": "item_id",
+        "notnull": 1,
+        "pk": 2,
+        "type": "TEXT"
+      },
+      {
+        "cid": 2,
+        "dflt_value": "0",
+        "name": "playback_position_ticks",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 3,
+        "dflt_value": "0",
+        "name": "play_count",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 4,
+        "dflt_value": "0",
+        "name": "is_favorite",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 5,
+        "dflt_value": "0",
+        "name": "played",
+        "notnull": 0,
+        "pk": 0,
+        "type": "INTEGER"
+      },
+      {
+        "cid": 6,
+        "dflt_value": null,
+        "name": "last_played_date",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      },
+      {
+        "cid": 7,
+        "dflt_value": "datetime('now')",
+        "name": "updated_at",
+        "notnull": 0,
+        "pk": 0,
+        "type": "TEXT"
+      }
+    ]
+  }
+}

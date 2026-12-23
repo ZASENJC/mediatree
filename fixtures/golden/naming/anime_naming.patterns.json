@@ -1,0 +1,379 @@
+{
+ "count": 31,
+ "lookaround_count": 5,
+ "patterns": [
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._LANGUAGE_SUFFIX_RE",
+   "pattern": "(?i)(?:\\.(?:zh-cn|zh-tw|chs|cht|sc|tc|chi|hans|hant|zh|cn|ja|jp|jpn|en|eng))+$"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": false,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._LEADING_GROUP_RE",
+   "pattern": "^\\s*[\\[【\\(（][^\\]】\\)）]{1,80}[\\]】\\)）]\\s*"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": false,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._BRACKET_RE",
+   "pattern": "[\\[【\\(（]([^\\]】\\)）]{1,120})[\\]】\\)）]"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._SXXEXX_RE",
+   "pattern": "(?i)\\bS\\d{1,3}\\s*[-_. ]?\\s*E(\\d{1,4})(?:[-_. ]\\d{2,4})?\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._ONE_X_RE",
+   "pattern": "(?i)\\b\\d{1,3}x(\\d{1,4})\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._EP_RE",
+   "pattern": "(?i)\\bEP(?:ISODE)?\\s*[-_. ]?(\\d{1,4})\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._E_RE",
+   "pattern": "(?i)(?:^|[\\s._-])E(\\d{1,4})(?:$|[\\s._-])"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._E_DOUBLE_RE",
+   "pattern": "(?i)(?:^|[\\s._-])E(\\d{1,4})[-_.]?(\\d{1,4})\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": false,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._CN_EP_RE",
+   "pattern": "第\\s*(\\d{1,4})\\s*[集話话]"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": false,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._HASH_EP_RE",
+   "pattern": "[#＃]\\s*(\\d{1,4})\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "anime_naming._VOL_RE",
+   "pattern": "(?i)\\bV[Oo][Ll]\\.?\\s*(\\d{1,3})\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.CODE_PATTERN",
+   "pattern": "(?i)([A-Z]+\\d*)-?(\\d{2,6})"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.CODE_PATTERN_UNDERSCORE",
+   "pattern": "(?i)([A-Z]+\\d*)_(\\d{2,6})"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": true,
+   "name": "title_match.JAV_EXPLICIT_CODE_PATTERN",
+   "pattern": "(?i)(?<![A-Z0-9])([A-Z]{2,}\\d*)[-_](\\d{2,6})(?![A-Z0-9])"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": true,
+   "name": "title_match.JAV_EXPLICIT_COMPACT_CODE_PATTERN",
+   "pattern": "(?i)(?<![A-Z0-9])([A-Z]{2,})(\\d{3,6})(?![A-Z0-9])"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.TMDB_TYPED_PATTERN",
+   "pattern": "(?i)\\btmdb(?:id)?[\\s:=._-]*(movie|tv|m|t)[\\s:=._-]+(\\d{1,10})\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.TMDB_ID_PATTERN",
+   "pattern": "(?i)\\btmdb(?:id)?[\\s:=._-]+(\\d{1,10})\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.TMDB_BRACKET_PATTERN",
+   "pattern": "(?i)[\\[\\(\\{]\\s*[^]\\)\\}]*\\btmdb(?:id)?[\\s:=._-]+(?:movie|tv|m|t)?[\\s:=._-]*\\d{1,10}\\b[^]\\)\\}]*[\\]\\)\\}]"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": true,
+   "name": "title_match.TMDB_MALFORMED_PATTERN",
+   "pattern": "(?i)\\btmdb(?:id)?[\\s:=._-]*(?:movie|tv|m|t)?[\\s:=._-]*(?=$|[\\s\\]\\)\\}\\-_])"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.IMDB_ID_PATTERN",
+   "pattern": "(?i)(?:\\[|\\(|\\b)(?:imdb)?(?:id)?[\\s:=._-]*(tt\\d{7,10})(?:\\]|\\)|\\b|$)"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": true,
+   "name": "title_match.EPISODE_HINT_PATTERN",
+   "pattern": "(?i)(?:\\bS\\d{1,3}E\\d{1,4}\\b|\\bS\\d{1,3}\\s*[-_. ]?\\s*E\\d{1,4}\\b|\\b\\d{1,3}x\\d{1,4}\\b|\\bEP(?:ISODE)?\\s*\\.?\\s*\\d{1,4}\\b|\\bE\\d{1,4}\\b|第\\s*\\d{1,4}\\s*[集話话]|\\[\\s*\\d{1,4}\\s*\\](?=\\[[^\\]]+\\]))"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.SEASON_HINT_PATTERN",
+   "pattern": "(?i)(?:\\bS(?:eason)?\\s*\\d{1,3}\\b|\\bSpecials?\\b|第\\s*\\d{1,3}\\s*[季期])"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.DISC_HINT_PATTERN",
+   "pattern": "(?i)\\b(?:CD|DVD|Disc|Disk|Part|Pt)\\s*0?\\d{1,3}\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": false,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.YEAR_HINT_PATTERN",
+   "pattern": "[\\(\\[](?:19|20)\\d{2}[\\)\\]]"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.SEASON_PATTERN",
+   "pattern": "(?i)^(?:S(?:eason)?[-\\s]*\\d{1,3}|第\\s*\\d{1,3}\\s*[季期]|Cour\\s*\\d{1,2}|Specials?)"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": false,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.LEADING_BRACKET_GROUP_PATTERN",
+   "pattern": "^\\[[A-Za-z0-9\\-_. ]{2,30}\\]\\s*"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": true
+   },
+   "has_lookaround": false,
+   "name": "title_match.MEDIA_NOISE_PATTERN",
+   "pattern": "(?ix)\\b(?:bluray|blu-ray|bdrip|webrip|web-dl|webdl|brrip|dvdrip|hdtv|hdcam|x264|x265|hevc|h264|avc|av1|ma10p|hi10p|10bit|8bit|12bit|aac|flac|opus|ac3|eac3|dts|truehd|atmos|\\d+flac|\\d+aac|chs|cht|sc|tc|gb|big5|zh(?:[-_ ]?(?:hans|hant|cn|tw))?|jpn?|eng?|multi|字幕组|japanese|english|chinese|korean|french|german|imax|uhd|hdr|hdr10\\+?|hdrplus|dovi|dv|remux|60fps|hq|itunes|it\\b|nf\\b|netflix|amazon|hulu|ddp\\d?(?:[\\s_]*\\d+)?|dts[\\s-]?hd|dts[\\s-]?x|atmos|truehd\\d?(?:[\\s_]*\\d+)?|pcm|eac3|ac3|mp4|avi|mkv|baha|cr|funi|hidive|bglobal|ddp5[._\\s]*1|truehd7[._\\s]*1|ma5[._\\s]*1|dts5[._\\s]*1|数字修复|内封|内嵌|简繁|简日|繁日|双语|中字|外挂|硬字幕)\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.LANGUAGE_COMBO_PATTERN",
+   "pattern": "(?i)\\b(?:chs|cht|sc|tc|zh[-_ ]?(?:hans|hant|cn|tw))(?:\\s*&\\s*(?:chs|cht|sc|tc|zh[-_ ]?(?:hans|hant|cn|tw)))+\\b"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": false,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": true,
+   "name": "title_match.STANDALONE_EPISODE_NUMBER_PATTERN",
+   "pattern": "(?<![a-zA-Z0-9_\\u4e00-\\u9fff\\u3040-\\u30ff])\\b\\d{1,3}\\b(?!\\d)"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.GENERIC_SEARCH_QUERY_PATTERN",
+   "pattern": "(?i)^(?:s\\s*\\d{1,2}|e\\s*\\d{1,3}|ep\\s*\\d{1,3}|\\d{1,3}|\\d{3,4}p|ma\\s*10|ma10p)$"
+  },
+  {
+   "flags": {
+    "ascii": false,
+    "dotall": false,
+    "ignorecase": true,
+    "multiline": false,
+    "verbose": false
+   },
+   "has_lookaround": false,
+   "name": "title_match.TRAILING_RELEASE_GROUP_PATTERN",
+   "pattern": "(?i)\\s*[-–—@]\\s*(?:[A-Z0-9]{2,10}|[A-Z][a-z]*[A-Z][a-z]{0,10}(?:HD|Studio|Web|TV|Team|Group|Raw|Team|Sub)s?|(?:[A-Z][a-z]*){1,2}HD|mn?hd|cmctv|mp4ba|frds|sonyhd|batweb|byndr|qhstudio)\\s*$"
+  }
+ ],
+ "schema": "mediatree.golden.naming/1"
+}

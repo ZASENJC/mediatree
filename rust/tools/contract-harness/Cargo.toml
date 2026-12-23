@@ -1,0 +1,27 @@
+[package]
+name = "contract-harness"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "A10 dual-run comparison tool: replays the A6 HTTP corpus against two base URLs, normalizes, compares, waives approved DIFFs, and reports"
+
+# Deliberately NOT a member of the rust/ workspace (see README.md: membership is
+# owned by C1). `rust/Cargo.toml` lists `tools/contract-harness` as a *planned*
+# member in a comment; this crate is a standalone workspace of exactly one
+# member, so `cargo build/test/clippy` inside this directory does not touch the
+# workspace root and cannot change `rust/Cargo.lock`.
+[workspace]
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.10"
+rusqlite = { version = "0.41.1", features = ["bundled"] }
+ureq = "3"
+flate2 = "1"
+tar = "0.4"
+md-5 = "0.10"
+regex = "1"
+
+[profile.release]
+opt-level = 2

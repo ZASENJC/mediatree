@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "params": {
+      "responseGroup": "large"
+    },
+    "replay_key": "GET https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:07Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json; charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "max-age=3600"
+  },
+  "body_file": "search__api.bgm.tv_search_subject_-E6-94-BB-E5-A3-B3-E6-9C-BA-E5-8A-A8-E9-98-9F__responseGroup-large.0e69d7dd.json",
+  "body_sha256": "ef6122546409693187a8d313faa2082e3e97b957a2471e5eda0848e76c6b7ae8",
+  "body_size": 24120,
+  "status_class": "real_response",
+  "note": "bangumi.search_bangumi(query, type=None)",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

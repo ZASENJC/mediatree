@@ -1,0 +1,169 @@
+{
+ "cases": [
+  {
+   "apply_called": false,
+   "case": "plain",
+   "folder_name": "Show",
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "progress": {
+    "failed": 1,
+    "skipped": 0,
+    "status": "done",
+    "success": 0,
+    "total": 1
+   },
+   "row_content_role": "main",
+   "row_folder_levels": "Show",
+   "scraper_called": true,
+   "scraper_calls": [
+    {
+     "search_name": "Show"
+    }
+   ]
+  },
+  {
+   "apply_called": false,
+   "case": "special_content_role",
+   "folder_name": "Show",
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "progress": {
+    "failed": null,
+    "skipped": null,
+    "status": "done",
+    "success": null,
+    "total": 0
+   },
+   "row_content_role": "special",
+   "row_folder_levels": "Show",
+   "scraper_called": false,
+   "scraper_calls": []
+  },
+  {
+   "apply_called": false,
+   "case": "empty_folder_levels",
+   "folder_name": "",
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "progress": {
+    "failed": null,
+    "skipped": null,
+    "status": "done",
+    "success": null,
+    "total": 0
+   },
+   "row_content_role": "main",
+   "row_folder_levels": "",
+   "scraper_called": false,
+   "scraper_calls": []
+  },
+  {
+   "apply_called": false,
+   "case": "local_data_present",
+   "folder_name": "Show",
+   "has_complete_scraped_data": false,
+   "has_local_data": true,
+   "progress": {
+    "failed": 0,
+    "skipped": 1,
+    "status": "done",
+    "success": 0,
+    "total": 1
+   },
+   "row_content_role": "main",
+   "row_folder_levels": "Show",
+   "scraper_called": false,
+   "scraper_calls": []
+  },
+  {
+   "apply_called": false,
+   "case": "local_metadata_only",
+   "folder_name": "Show",
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "progress": {
+    "failed": 1,
+    "skipped": 0,
+    "status": "done",
+    "success": 0,
+    "total": 1
+   },
+   "row_content_role": "main",
+   "row_folder_levels": "Show",
+   "scraper_called": true,
+   "scraper_calls": [
+    {
+     "search_name": "Show"
+    }
+   ]
+  },
+  {
+   "apply_called": false,
+   "case": "complete_scraped_data",
+   "folder_name": "Show",
+   "has_complete_scraped_data": true,
+   "has_local_data": false,
+   "progress": {
+    "failed": 0,
+    "skipped": 1,
+    "status": "done",
+    "success": 0,
+    "total": 1
+   },
+   "row_content_role": "main",
+   "row_folder_levels": "Show",
+   "scraper_called": false,
+   "scraper_calls": []
+  },
+  {
+   "apply_called": false,
+   "case": "complete_via_source_id",
+   "folder_name": "Show",
+   "has_complete_scraped_data": true,
+   "has_local_data": false,
+   "progress": {
+    "failed": 0,
+    "skipped": 1,
+    "status": "done",
+    "success": 0,
+    "total": 1
+   },
+   "row_content_role": "main",
+   "row_folder_levels": "Show",
+   "scraper_called": false,
+   "scraper_calls": []
+  },
+  {
+   "apply_called": false,
+   "case": "season_folder",
+   "folder_name": "Season 1",
+   "has_complete_scraped_data": false,
+   "has_local_data": false,
+   "progress": {
+    "failed": 1,
+    "skipped": 0,
+    "status": "done",
+    "success": 0,
+    "total": 1
+   },
+   "row_content_role": "main",
+   "row_folder_levels": "Show/Season 1",
+   "scraper_called": true,
+   "scraper_calls": [
+    {
+     "search_name": "Show"
+    }
+   ]
+  }
+ ],
+ "notes": {
+  "dedupe": "rows are collapsed by folder_levels keeping the first row in SELECT order (scanner.py:531-538); DISTINCT is in the SQL but the dedupe is per folder.",
+  "has_complete_scraped_data": "title_match.py:511-521 — title AND (cover_local OR cover_remote) AND one of tmdb_id/source_id/bangumi_id/javdb_id/javdb_url.",
+  "has_local_data": "title_match.py:504-508 — needs meaningful local_metadata AND a cover_local whose string length is <= 64 or whose file exists.",
+  "season_folder": "a season-looking folder is searched under its parent name (scanner.py:608-619) but the DB update covers folder_levels + descendants (scanner.py:422-428).",
+  "skip_ladder": "cancel flag (scanner.py:572-577) -> empty folder name (:585-590) -> has_local_data (:592-598) -> has_complete_scraped_data (:600-606). Each skip increments skipped and done without incrementing failed.",
+  "sql_filter": "scrape_for_library selects only `COALESCE(content_role, 'main') != 'special'` (scanner.py:519-525), so a special row never reaches the per-folder loop at all."
+ },
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

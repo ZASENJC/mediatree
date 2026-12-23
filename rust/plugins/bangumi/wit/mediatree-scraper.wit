@@ -1,0 +1,255 @@
+// MediaTree Wasm scraper plugin boundary — `mediatree:scraper@1`.
+//
+// Source of truth: docs/rust-refactor/03-contracts.md section 8 (ADR-008 makes
+// every scraper plugin a Wasm Component behind this interface). The WIT text in
+// that document is a *draft*; this file is the compiled form of it and wins on
+// syntax, while the field semantics stay in 03 section 8, specs/tmdb.md (B4),
+// specs/bangumi-javdb.md (B5) and specs/metadata-orchestration.md (B3a).
+//
+// Package version: `@1.0.0`. The card text calls the boundary `mediatree:scraper@1`
+// because the component model only matches on the major version — a plugin built
+// against 1.0.0 keeps loading when the host later ships 1.1.0.
+//
+// What is deliberately NOT here (B3a / B4 established this; do not add it back):
+//   * the cross-source fallback chain (`auto`, `bangumi` -> `tmdb_*_search`)
+//   * the "accept this scrape result" gate
+//   * `pending_review` / `review_candidates`
+//   * episode writes into `movies`
+// All four belong to mod-metadata. A plugin only ever *returns data*.
+
+package mediatree:scraper@1.0.0;
+
+/// Value types shared by the plugin-facing `scraper` and the host-facing `host`
+/// interfaces, plus the `apply-fields` record that is the single boundary
+/// between "a plugin scraped something" and "metadata writes it".
+interface types {
+  /// One person credit. Mirrors `scrape_result_to_legacy`'s cast/crew entries
+  /// (specs/tmdb.md section 3.11): every field except `name` is optional because
+  /// TMDB and Bangumi fill different subsets.
+  record staff {
+    name: string,
+    role: option<string>,
+    job: option<string>,
+    department: option<string>,
+    person-id: option<string>,
+    profile-path: option<string>,
+    source: option<string>,
+  }
+
+  /// A search hit. `source` + `source-id` are what the caller feeds back into
+  /// `detail` / `episodes`, so they must round-trip the upstream identifier
+  /// verbatim (e.g. `tmdb` / `603`, `bangumi` / `8`).
+  record candidate {
+    source: string,
+    source-id: string,
+    title: string,
+    original-title: option<string>,
+    year: option<s32>,
+    media-type: option<string>,
+    poster-url: option<string>,
+    backdrop-url: option<string>,
+    overview: option<string>,
+    score: option<f64>,
+    raw-json: option<string>,
+  }
+
+  /// The 31 fields `scanner._apply_scraped_data` consumes, one-to-one.
+  ///
+  /// `javdb-thumbnails` is a **JSON string**, not a list: it lands in
+  /// `movies.javdb_thumbnails` and `database.get_movie_detail` re-parses it
+  /// (specs/bangumi-javdb.md section 8 item 5). `scraper-raw` must be
+  /// byte-identical to Python's `json.dumps(raw, ensure_ascii=False)`.
+  record apply-fields {
+    title: option<string>,
+    original-title: option<string>,
+    overview: option<string>,
+    actress: option<string>,
+    release-date: option<string>,
+    duration: option<s64>,
+    javdb-url: option<string>,
+    javdb-score: option<f64>,
+    javdb-likes: option<s64>,
+    javdb-thumbnails: option<string>,
+    cover-remote: option<string>,
+    backdrop-url: option<string>,
+    tmdb-id: option<s64>,
+    tmdb-type: option<string>,
+    tmdb-season: option<s32>,
+    tmdb-episode: option<s32>,
+    episode-title: option<string>,
+    episode-still: option<string>,
+    scraper-source: option<string>,
+    source-id: option<string>,
+    bangumi-id: option<string>,
+    javdb-id: option<string>,
+    scraper-raw: option<string>,
+    cast: list<staff>,
+    crew: list<staff>,
+    genre: option<string>,
+    keywords: option<string>,
+    studios: list<string>,
+    tagline: option<string>,
+    status: option<string>,
+    content-rating: option<string>,
+  }
+
+  /// A resolved scrape for one title.
+  ///
+  /// `exact-match` / `search-match-passed` feed the metadata-side acceptance
+  /// gate (specs/bangumi-javdb.md section 8 item 7): Bangumi always reports
+  /// `search-match-passed = true` / `exact-match = false`, Javdatabase always
+  /// reports `exact-match = true` and never sets the other one.
+  record resolved {
+    fields: apply-fields,
+    exact-match: bool,
+    search-match-passed: bool,
+  }
+
+  /// One episode row, produced from the two upstream calls
+  /// (`/tv/{sid}/season/{n}` and `/episode/{e}`). The plugin never writes the
+  /// `movies` table (03 section 8, last bullet).
+  record episode {
+    season: s32,
+    episode: s32,
+    title: option<string>,
+    overview: option<string>,
+    still-url: option<string>,
+    cast: list<staff>,
+    crew: list<staff>,
+  }
+
+  enum resolve-mode {
+    full,
+    title-search,
+  }
+
+  /// Per-call context. `bypass-cache` is an explicit field instead of Python's
+  /// ContextVar (00-decisions.md optimisation 7); the host enforces it, the
+  /// plugin only forwards it.
+  record scrape-context {
+    /// e.g. `tmdb_movie` / `tmdb_tv` / `tmdb_collection` / `bangumi` / `javdatabase`.
+    scraper-name: string,
+    bypass-cache: bool,
+    library-root: string,
+    media-type-hint: option<string>,
+  }
+
+  /// Input of `resolve`. `candidate-names` and `movie-json` are how metadata
+  /// hands a plugin the already-computed local view without the plugin reading
+  /// anything (B3a owns the local-metadata shape).
+  record resolve-input {
+    mode: resolve-mode,
+    search-name: string,
+    clean-title: option<string>,
+    code: string,
+    candidate-names: list<string>,
+    movie-json: option<string>,
+  }
+
+  /// Failure taxonomy. `rate-limited` carries the retry-after seconds so the
+  /// caller can back off; it never turns into a host-side sleep.
+  variant scrape-error {
+    not-found,
+    rate-limited(u32),
+    unauthorized,
+    upstream(string),
+    invalid-input(string),
+  }
+}
+
+/// The five capabilities a scraper plugin exposes. There is deliberately no
+/// `write`, no `sql`, and no `fallback`.
+interface scraper {
+  use types.{
+    apply-fields, candidate, episode, resolve-input, resolved, scrape-context,
+    scrape-error,
+  };
+
+  /// Upstream search. `limit` is a hard upper bound, not a suggestion.
+  search: func(
+    ctx: scrape-context,
+    query: string,
+    media-type: option<string>,
+    limit: u32,
+  ) -> result<list<candidate>, scrape-error>;
+
+  /// Upstream detail by the `source-id` a previous `search` returned.
+  /// `none` means "the upstream no longer has it" — not an error.
+  detail: func(
+    ctx: scrape-context,
+    source-id: string,
+    media-type: option<string>,
+  ) -> result<option<apply-fields>, scrape-error>;
+
+  /// The plugin's own single-source resolution. It must NOT chain into another
+  /// source: the fallback chain is metadata's job (B3a).
+  resolve: func(
+    ctx: scrape-context,
+    input: resolve-input,
+  ) -> result<option<resolved>, scrape-error>;
+
+  /// Season listing for one series id, including the per-episode detail calls.
+  episodes: func(
+    ctx: scrape-context,
+    source-id: string,
+    season: s32,
+  ) -> result<list<episode>, scrape-error>;
+
+  /// Pass-through payloads: images / videos / person / person-credits /
+  /// person-images / reviews / keywords / release-dates / season-images /
+  /// episode-images / search-backdrops. Returns the upstream JSON as a string so
+  /// the shape stays owned by metadata (E10d), not by this contract.
+  extras: func(
+    ctx: scrape-context,
+    kind: string,
+    args-json: string,
+  ) -> result<string, scrape-error>;
+}
+
+/// Host capabilities. Everything a plugin can reach goes through here; the host
+/// enforces the rules in 03 section 8 so a plugin cannot bypass them.
+interface host {
+  record http-request {
+    method: string,
+    url: string,
+    headers: list<tuple<string, string>>,
+    body: option<list<u8>>,
+    /// Per-request budget. The host clamps it to its own ceiling.
+    timeout-ms: u32,
+  }
+
+  record http-response {
+    status: u16,
+    headers: list<tuple<string, string>>,
+    body: list<u8>,
+  }
+
+  /// Allowed only for hosts listed in the plugin manifest's `permissions.net`.
+  /// Redirects are followed by the **host**, one hop at a time, and every hop is
+  /// re-checked against the allowlist. Response bodies are capped at 8 MiB.
+  http-fetch: func(req: http-request) -> result<http-response, string>;
+
+  /// Returns `none` when the entry is missing, expired, or the call carried
+  /// `bypass-cache: true`. The bypass path does not touch the cache at all.
+  cache-get: func(key: string) -> option<string>;
+
+  /// Always writes — including under `bypass-cache`. An empty payload
+  /// (`null` / `{}` / `[]`) is a DELETE, not a skipped write. `""`, `0` and
+  /// `false` are **not** empty and are really stored (B4 goldens).
+  cache-put: func(key: string, value: string, ttl-secs: u32);
+
+  /// 0 = trace, 1 = debug, 2 = info, 3 = warn, 4 = error.
+  log: func(level: u8, message: string);
+
+  /// Read-only config lookup, limited to the keys the manifest declares in
+  /// `config_keys`. Anything else returns `none`.
+  config-get: func(key: string) -> option<string>;
+
+  now-unix: func() -> u64;
+}
+
+/// What a compiled plugin is: imports the host surface, exports the scraper.
+world scraper-plugin {
+  import host;
+  export scraper;
+}

@@ -1,43 +1,76 @@
 # 开发指南
 
+想接入新的资料网站，看[刮削器插件开发指南](/development/scraper-plugin-guide)。想改外观，看[主题开发指南](/development/theme-development)。这两件事都不用改 MediaTree 本身。
+
+要修改 MediaTree，从这一页开始。环境要求、完整的检查命令和提交约定以仓库里的 [CONTRIBUTING.md](https://github.com/ZASENJC/mediatree/blob/main/CONTRIBUTING.md) 为准。
+
 ## 项目结构
 
 ```text
 mediatree/
-├── backend/               # Python 3.12 + FastAPI
-│   ├── app/
-│   │   ├── main.py        # FastAPI 应用和路由处理
-│   │   ├── scanner.py     # 扫描和刮削引擎
-│   │   ├── database.py    # SQLite CRUD
-│   │   ├── config.py      # pydantic-settings + JSON 持久化
-│   │   ├── stream.py      # 视频流、Range、转码
-│   │   ├── subtitles.py   # 字幕检测和转换
-│   │   └── scrapers/      # 刮削器插件系统
-│   └── tests/
-├── frontend/              # React 18 + TypeScript + Vite
-├── docs-site/             # VitePress 文档站
-└── Dockerfile
+├── rust/
+│   ├── services/     # 启动与监管、网关、数据库写入、插件运行
+│   ├── modules/      # 业务模块：扫描、刮削、播放、字幕、备份、更新等
+│   ├── crates/       # 共享库
+│   └── plugins/      # 内置刮削器插件、接口定义和示例
+├── frontend/         # React 18 + TypeScript + Vite
+├── contracts/        # 接口定义
+├── docs/             # 仓库文档
+└── docs-site/        # 本文档站
 ```
 
-## 本地开发
+后端由多个进程组成，跑在同一个容器里。改代码前先看[架构地图](https://github.com/ZASENJC/mediatree/blob/main/docs/ARCHITECTURE.md)，每个模块的目录里也有自己的 README。
 
-生产环境由后端提供构建后的前端。开发时通常运行两个进程：
+## 在本机运行
+
+先构建并启动后端：
 
 ```bash
-# 后端
-cd backend
-pip install -r requirements.txt -c constraints.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 80
+docker build -t mediatree:local .
+docker run --rm --name mediatree-dev -p 80:80 \
+  -v "$PWD/data:/app/data" \
+  -v /path/to/your/media:/media/movies:ro \
+  mediatree:local
+```
 
-# 前端
+再启动前端。修改前端代码后，页面会自动刷新：
+
+```bash
 cd frontend
-npm install
+npm ci --legacy-peer-deps
 npm run dev
 ```
 
-Vite 开发服务器会把 `/api/*` 代理到 `localhost:80`。
+打开 `http://localhost:5173`。`/api` 会转发到 `localhost:80`。
 
-## 文档站开发
+## 检查
+
+```bash
+# 后端
+cd rust
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --no-fail-fast
+cargo xtask check-all
+```
+
+```bash
+# 前端
+cd frontend
+npm run typecheck && npm test && npm run theme:test && npm run build
+```
+
+内置刮削器插件要单独测试，命令见 `CONTRIBUTING.md`。
+
+## 添加一个接口
+
+1. 在 `contracts/routes-native.yaml` 登记路径、所属模块和是否需要登录。
+2. 在 `rust/modules/<模块>/` 实现，并补上测试。
+3. 在 `frontend/sdk/api/` 添加调用方法。
+
+模块只能读数据库，写入要通过 `storaged` 的命令。是否需要登录由网关统一判断，模块不用自己检查。
+
+## 修改文档站
 
 ```bash
 cd docs-site
@@ -45,38 +78,4 @@ npm ci
 npm run dev
 ```
 
-构建：
-
-```bash
-cd docs-site
-npm run build
-```
-
-文档站部署到 GitHub Pages，路径为 `/mediatree/`。不要把文档部署 workflow 和应用包发布 workflow 合并。
-
-## 测试和构建
-
-```bash
-cd backend && PYTHONPATH=. python3.11 -m unittest discover -s tests -p 'test_*.py'
-python3.11 -m compileall -q backend/app
-cd frontend && npm run build
-```
-
-本地 `python3` 在 macOS 上可能指向较旧版本，优先使用 Python 3.11+。生产镜像使用 Python 3.12。
-
-## 添加 API
-
-1. 在 `backend/app/main.py` 添加路由。
-2. 需要持久化时，在 `backend/app/database.py` 添加 CRUD。
-3. 在 `frontend/src/api.ts` 添加类型化客户端方法。
-4. 在页面或组件中使用，并补充测试。
-
-## 添加刮削器
-
-用户可上传安装的刮削器应做成 `.zip` 插件包，包含 `plugin.json` 和继承 `BaseScraper` 的 Python 入口类。完整包结构、manifest 字段、安装启用流程和测试方法见[刮削器插件开发指南](/development/scraper-plugin-guide)。
-
-维护内置刮削器时，使用 `backend/app/builtin_plugins/scrapers/<name>/plugin.json` 和 `plugin.py` 接入 manifest 驱动注册表；核心复用逻辑仍可放在 `backend/app/scrapers/`。内置刮削器也会出现在设置页插件管理中，用户可以停用或隐藏它们。
-
-## 添加前端主题
-
-用户可导入的前端主题支持主题变量、稳定 `.mt-*` 选择器和可选的安全 CSS，可用于颜色、字体、间距、圆角、阴影、动效和 MD3 风格这类大范围外观改造。完整文件结构、变量清单、自定义 CSS 限制和主题包格式见[主题开发指南](/development/theme-development)。
+提交前用 `npm run build` 检查链接。中文是主版本，改完后请同步英文和日文。

@@ -1,0 +1,32 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/v0/subjects/999999999",
+    "params": {},
+    "replay_key": "GET https://api.bgm.tv/v0/subjects/999999999",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 404,
+  "recorded_at": "2026-10-20T19:50:13Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json",
+  "response_headers": {
+    "content-type": "application/json"
+  },
+  "body_file": "detail__api.bgm.tv_v0_subjects_999999999.3803ad8c.json",
+  "body_sha256": "732cab8c124919467bc157356fd606a2799e59eacc3dd388cf400f1ffbf779dc",
+  "body_size": 193,
+  "status_class": "error_path_sample",
+  "note": "错误路径：不存在的 subject id",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

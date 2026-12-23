@@ -1,0 +1,73 @@
+{
+ "aggregate_sha256": "a3068ff426228364c96ff837faec37e5ebb1e2a2f23c20c42d82c013dd5e56ec",
+ "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+ "dataset_count": 11,
+ "datasets": [
+  "constants",
+  "encoding_detection",
+  "external_matching",
+  "font_management",
+  "probe",
+  "range_matrix",
+  "route_contract",
+  "route_matrix",
+  "subtitle_conversion",
+  "sync_subprocess",
+  "transcode"
+ ],
+ "diffs_recorded": {
+  "DIFF-001": "Range parsing: suffix ranges 500, reversed ranges produce a negative Content-Length, the end offset is never clamped, multi-range is not parsed; see range_matrix.json",
+  "DIFF-010": "Synchronous subprocess on the event loop; see sync_subprocess.json",
+  "DIFF-016": "Font upload stores the temp file name; see font_management.json",
+  "DIFF-046": "utf-16 is tried before gb18030/big5 and needs no BOM; see encoding_detection.json",
+  "DIFF-048": "GET /api/subtitle-fonts/ (empty name) → 500; see route_matrix.json and font_management.json",
+  "DIFF-054": "DELETE /api/subtitle-fonts/ → 405; recorded in route_matrix.json notes (the method mismatch happens in Starlette's router, before the handler)"
+ },
+ "fixtures": {
+  "absent_directories": [],
+  "absent_directories_note": "git cannot track empty directories; none of them contributes a playback or subtitle input, so goldens are unaffected.",
+  "fixed_mtime_epoch": 1577836800,
+  "fixed_mtime_iso_utc": "2020-01-01T00:00:00Z",
+  "manifest_sha256": "d78b5e540db1e18edf72c6656394fb5e1e67db0dbae466a7331ba28c26844532",
+  "restored_directories": 36,
+  "restored_files": 46,
+  "total_directories": 36,
+  "total_files": 46
+ },
+ "generation_command": "python3.11 rust/tools/fixture-gen/generate.py --out fixtures/media --restore-mtimes && PYTHONPATH=backend TZ=UTC MT_NET_OFFLINE=1 python3.11 -I tools/golden/playback_subtitles.py --out fixtures/golden/playback_subtitles/",
+ "generator": "tools/golden/playback_subtitles.py",
+ "generator_sha256": "ef68e895b2ceb93b0c6cae43560e11e56088ee923cc78cdc8609f123919384b8",
+ "generator_version": 1,
+ "offline": "1",
+ "output_sha256": {
+  "constants.json": "0ea51cbf93ea42786d2b4fd54cff36b4fa974619397ed020475d6e0f1116ed4a",
+  "encoding_detection.json": "1661e3f8498ce1bc41c9547038bcdb3c4f3086cc49a487c88f1d0f4addead6ba",
+  "external_matching.json": "57bc2f700266c15c6da700db7792324da0d59647c0bed18940bcc9db10c40086",
+  "font_management.json": "53c05da8366c5269b2a338eb6bca5e88332a9a5fd77eade7d12ce8fd96b4425a",
+  "probe.json": "60cf29226b697348a5cfaddd66f21a4039c331a68a6f057828f25fefba0dd92b",
+  "range_matrix.json": "e1220e46e41da9de87e29a0693ac4ec09fdbbd46eb2585227de7a6a60fbc1258",
+  "route_contract.json": "05f0e794c1eb11f5e6c2a2e8021fdfcd8860c0802a40f0b3a6b1ae04a40bcc37",
+  "route_matrix.json": "b554141008251429539156f7383215e929c016ff4fadb5e27be5fa8793992ffb",
+  "subtitle_conversion.json": "f87de86283649cd6ff13b0932004fbb9a3beaef762bb7a44e87a1059bc396a5e",
+  "sync_subprocess.json": "75b46cb08a6449504e96395273fe9929e8e6bc0f4691ff24cfaae8255c4f23c3",
+  "transcode.json": "694cef159baf4a871e097ed39ac99b12142571d97ba93b2af2a861fe915ad4c1"
+ },
+ "python_implementation": "cpython",
+ "python_isolated": true,
+ "python_version": "3.11.15",
+ "schema": "mediatree.golden.playback_subtitles/1",
+ "source_sha256": {
+  "backend/app/anime_naming.py": "2c9ca649459c37ac221ecd2925ce3796cf702a72cdc3cc7780ad0a63cc2bf63b",
+  "backend/app/config.py": "8cc0adb5b5e2937c96f6219feb11f457a0d5ca6f0de3d1d1c5cc742382f5f6e4",
+  "backend/app/covers.py": "56c5860079cccf09b85b8081a1d9673eccccca1037db3dd38c54521ed5bed773",
+  "backend/app/database.py": "711676a2fb84786cdfb3983e6c43d915de412d077dfc4d2f43e5cb6169e14cae",
+  "backend/app/routers/media.py": "c6edc1fd387a2f898fdac6fb6f1fbba7010ee0db512de351e97d3f78f75ac104",
+  "backend/app/routers/subtitles.py": "6342995605cc2b00cd3e2ee784c253d96d76682803ea8e37bbd8c64d379dd5a7",
+  "backend/app/security.py": "58a86e33273ac96672e2708bc726f358bfa6b86b13b431d1289ef494939fbbd0",
+  "backend/app/stream.py": "b1e27b7dcf54bc5c3f3d3a90f66bad9508f698a874b11c5a3d3252f2c4767277",
+  "backend/app/subtitles.py": "3e8dcaa02378c623c0e2eb0e046b6ff93b0c3ac25d11a09569e0a86889cfd9ce"
+ },
+ "task_card": "B7",
+ "topic": "playback_subtitles",
+ "tz": "UTC"
+}

@@ -1,0 +1,284 @@
+{
+ "format_command_for_logs": [
+  {
+   "input": [
+    "docker",
+    "run",
+    "-d",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "PORT=80"
+   ],
+   "output": "docker run -d -e 'AUTH_PASS=***' -e PORT=80"
+  },
+  {
+   "input": [
+    "docker",
+    "pull",
+    "zasenjc/mediatree:1.1.02"
+   ],
+   "output": "docker pull zasenjc/mediatree:1.1.02"
+  }
+ ],
+ "format_helper_command_for_logs": {
+  "compose_helper": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -i docker:cli sh -c '<helper script>'",
+  "empty": "",
+  "no_dash_c": "docker ps",
+  "run_helper": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock docker:cli sh -c '<helper script>'"
+ },
+ "redact_arg": [
+  {
+   "input": "AUTH_USER=admin",
+   "output": "AUTH_USER=***"
+  },
+  {
+   "input": "AUTH_PASS=s3cr3t",
+   "output": "AUTH_PASS=***"
+  },
+  {
+   "input": "AUTH_PASS=Cor rect;horse",
+   "output": "AUTH_PASS=***"
+  },
+  {
+   "input": "AUTH_PASS=",
+   "output": "AUTH_PASS="
+  },
+  {
+   "input": "AUTH_PASS",
+   "output": "AUTH_PASS"
+  },
+  {
+   "input": "TMDB_ACCESS_TOKEN=tok123",
+   "output": "TMDB_ACCESS_TOKEN=***"
+  },
+  {
+   "input": "MEDIATREE_MEDIA_TOKEN_SECRET=abcdef",
+   "output": "MEDIATREE_MEDIA_TOKEN_SECRET=***"
+  },
+  {
+   "input": "PUID=1000",
+   "output": "PUID=1000"
+  },
+  {
+   "input": "PGID=1000",
+   "output": "PGID=1000"
+  },
+  {
+   "input": "PORT=80",
+   "output": "PORT=80"
+  },
+  {
+   "input": "noequals",
+   "output": "noequals"
+  },
+  {
+   "input": "=leading",
+   "output": "=leading"
+  },
+  {
+   "input": "AUTH=a=b",
+   "output": "AUTH=***"
+  }
+ ],
+ "redact_logs": [
+  {
+   "input": [
+    "AUTH_PASS=s3cr3t",
+    "$ docker run -d -e 'AUTH_PASS=***'",
+    "普通日志行"
+   ],
+   "output": [
+    "AUTH_PASS=***",
+    "$ docker run -d -e 'AUTH_PASS=***",
+    "普通日志行"
+   ]
+  }
+ ],
+ "redact_text": [
+  {
+   "input": "AUTH_PASS=s3cr3t",
+   "output": "AUTH_PASS=***"
+  },
+  {
+   "input": "AUTH_PASS=s3cr3t TMDB_ACCESS_TOKEN=tok123",
+   "output": "AUTH_PASS=*** TMDB_ACCESS_TOKEN=***"
+  },
+  {
+   "input": "docker run -e AUTH_PASS=s3cr3t -e PORT=80",
+   "output": "docker run -e AUTH_PASS=*** -e PORT=80"
+  },
+  {
+   "input": "AUTH_PASS=\"quoted value\"",
+   "output": "AUTH_PASS=\"***\" value\""
+  },
+  {
+   "input": "AUTH_PASS='single quoted'",
+   "output": "AUTH_PASS='***' quoted'"
+  },
+  {
+   "input": "AUTH_PASS=Cor rect;horse",
+   "output": "AUTH_PASS=*** rect;horse"
+  },
+  {
+   "input": "AUTH_PASS=;leadsemi",
+   "output": "AUTH_PASS=;leadsemi"
+  },
+  {
+   "input": "AUTH_PASS=trailing,",
+   "output": "AUTH_PASS=***,"
+  },
+  {
+   "input": "AUTH_PASS=",
+   "output": "AUTH_PASS="
+  },
+  {
+   "input": "PUID=1000 AUTH_PASS=x",
+   "output": "PUID=1000 AUTH_PASS=***"
+  },
+  {
+   "input": "no sensitive values here",
+   "output": "no sensitive values here"
+  },
+  {
+   "input": "AUTH_PASS=***",
+   "output": "AUTH_PASS=***"
+  },
+  {
+   "input": "AUTH_PASS=secret-with-dash",
+   "output": "AUTH_PASS=***"
+  },
+  {
+   "input": "AUTH_USER=admin AUTH_PASS=admin",
+   "output": "AUTH_USER=*** AUTH_PASS=***"
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1",
+ "trim_update_logs": {
+  "input_count": 130,
+  "limit_default": 120,
+  "output": [
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***",
+   "AUTH_PASS=***"
+  ],
+  "output_count": 120
+ }
+}

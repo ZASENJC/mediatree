@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:43:00Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "85680",
+    "cache-control": "public, max-age=31919000",
+    "last-modified": "Tue, 06 Oct 2026 04:19:13 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w500_38mXOIoDceMzlcbuNClVnVYvSiY.jpg.a1187f75.bin",
+  "body_sha256": "7fb69fe2685188c7a2e32844d6d6fe1b470ca06a1d0999e1f6be871a6ee3defe",
+  "body_size": 85680,
+  "status_class": "real_response",
+  "note": "image.tmdb.org w500 tv/1399 海报（detail.poster_path；首轮只有 movie/603 的 w500）",
+  "round": 2,
+  "for": "B4/season-merge",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

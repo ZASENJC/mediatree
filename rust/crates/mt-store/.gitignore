@@ -1,0 +1,4 @@
+/target
+# SQLite WAL side files created when a test opens a fixture database.
+*.db-shm
+*.db-wal

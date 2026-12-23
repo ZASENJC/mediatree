@@ -1,49 +1,61 @@
 # 发布规则
 
-MediaTree 发布分为普通提交、应用包更新和完整 Docker 镜像更新。
+这一页写给维护者。普通用户看[升级与回滚](/guide/updates)。
 
-## 普通提交
+## 两种发布方式
 
-普通 push 不应触发 release 发布。当前 release workflow 只允许手动 `workflow_dispatch`，避免普通提交误改 tag、GitHub Release 或 DockerHub。
+| 方式 | 什么时候用 |
+| --- | --- |
+| 应用包 | 只改了程序、前端或内置插件 |
+| 完整镜像 | 改了 `Dockerfile`、系统组件、ffmpeg、字体、运行用户或启动层，或者其他只换应用包不安全的情况 |
 
-## 应用包更新
+两种方式共用一个版本号，格式是 `0.0.00`，不带 `v`，按顺序递增。
 
-当变更只涉及应用代码、前端构建产物、文档或不需要修改基础运行层的行为时，使用应用包更新。
+普通 push 不会触发发布。只有准备发布时，才手动运行 `.github/workflows/release-tag.yml`。
 
-应用包发布会生成：
+在 `.github/release-metadata.json` 里写明这个版本是否需要完整镜像，以及原因。用户会在更新页看到。
 
-- `mediatree-app-<version>.tar.gz`
-- `mediatree-app-<version>.manifest.json`
-- `mediatree-app-<version>.sha256`
+## 应用包
 
-维护者发布应用包时，需要本地刷新 DockerHub `zasenjc/mediatree:latest`，让新安装用户获得最新应用基线。
+用 `scripts/build-rust-package.sh` 构建，不要另写打包流程：
 
-应用包必须通过 `scripts/build-app-package.sh` 构建。不要在 GitHub Actions 或本地发布流程里重新写一套打包逻辑；共享脚本会统一剔除 bytecode、`__pycache__`、source map 和本地元数据，并使用稳定压缩参数生成归档。
+```bash
+SIGNING_KEY=/path/to/key.pk8 scripts/build-rust-package.sh dist
+```
 
-## 完整 Docker 镜像更新
+会得到：
 
-以下变更需要完整镜像更新：
+| 文件 | 内容 |
+| --- | --- |
+| `mediatree-app-<版本>-linux-amd64.tar.gz` | x86_64 应用包 |
+| `mediatree-app-<版本>-linux-arm64.tar.gz` | ARM64 应用包 |
+| `mediatree-app-<版本>.manifest.json` | 清单：是否需要完整镜像、各应用包的校验值 |
+| `mediatree-app-<版本>.manifest.json.sig` | 清单的签名，设置了 `SIGNING_KEY` 时才有 |
+| `mediatree-app-<版本>.sha256` | 各应用包的校验值 |
 
-- Dockerfile、系统包、Python 版本或依赖层变化。
-- ffmpeg、字体或运行时二进制变化。
-- 容器用户、权限、entrypoint、bootstrap 行为变化。
-- 任何不能通过替换应用包安全交付的变更。
+全部上传到 GitHub Release，少一个用户就可能更新不了。
 
-完整镜像更新应同时发布版本 tag 和 `latest`。
+镜像里带有公钥时，没有签名或签名不符的应用包一律不能安装。私钥不要放进仓库。
 
-默认 Docker 构建必须保持瘦身策略：不启用完整 `fonts-noto-cjk` 和 `fonts-noto-color-emoji`，只保留 `fonts-wqy-microhei` 与前端内置字幕兜底字体。只有发布内容明确需要完整 Noto CJK 或 emoji 字体时，才在本地构建时设置 `INCLUDE_FULL_CJK_FONTS=true` 或 `INCLUDE_EMOJI_FONT=true`；启用这些参数或调整 Dockerfile/runtime 字体策略都属于完整 Docker 镜像更新。
+## 镜像
 
-## 文档站发布
+每次发布都要在本机用 `scripts/push-docker-release.sh` 构建并推送 `zasenjc/mediatree:latest`，让新用户装到最新版本。完整镜像发布还要推送版本号标签。镜像不由 GitHub Actions 推送。
 
-文档站通过 `.github/workflows/docs-pages.yml` 部署到 GitHub Pages。它只构建 `docs-site`，不创建 GitHub Release，不更新 DockerHub，也不修改应用包版本。
+镜像默认只带文泉驿微米黑和前端自带的思源黑体。确实需要完整的 Noto CJK 或 emoji 字体时，才设置 `INCLUDE_FULL_CJK_FONTS=true` 或 `INCLUDE_EMOJI_FONT=true`。
+
+## 发布说明
+
+- GitHub Release 写给用户看：有什么变化、怎么升级。内容取自 `.github/release-notes/<版本>.md`；没有这个文件时，用 `CHANGELOG_zh-CN.md` 里对应版本的一节。
+- 实现细节、配置变化和测试记录写进 `CHANGELOG.md` 与 `CHANGELOG_zh-CN.md`。
 
 ## 发布前检查
 
-发布前至少确认：
+- 后端和前端的检查全部通过，见[开发指南](/development/#检查)。
+- 对着新镜像跑过 `scripts/test-rust-image.py`。
+- 从上一个版本更新、再换回来，数据都正常。
+- 旧版本能打开新版本用过的数据库。换回旧版靠的就是这一点。
+- README、更新日志和文档站与当前行为一致。
 
-- 后端测试通过。
-- 后端可编译。
-- 前端构建通过。
-- 文档和 README 与当前行为一致。
-- 应用包由 `scripts/build-app-package.sh` 生成，Docker 镜像由 `scripts/push-docker-release.sh` 按默认瘦身参数构建，除非本次发布明确需要完整字体。
-- `git diff` 只包含本次范围内的变更。
+## 文档站
+
+文档站由 `.github/workflows/docs-pages.yml` 单独发布到 GitHub Pages，不会创建 Release，也不会更新镜像。

@@ -1,0 +1,76 @@
+{
+  "answer": "SPA fallback -> CORS -> Auth",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "cors_not_outermost_reason": "CORS sits between SPA and Auth, so (a) preflights bypass Auth entirely, and (b) any SPA rewrite drops CORS headers. Both are behaviour the Rust gateway must reproduce (or the DIFF must be registered).",
+  "measured_effects": [
+    {
+      "case": "GET /settings/deep with no credentials",
+      "inner_layers": "Auth returns 401 JSON",
+      "measured_content_type": "text/html; charset=utf-8",
+      "measured_status": 200,
+      "outer_layer": "SPAFallbackMiddleware rewrites the 401 body to index.html and keeps status 200",
+      "why_it_matters": "A browser hitting a deep link lands on the SPA login screen instead of a raw 401 — this is exactly why SPA must stay outermost."
+    },
+    {
+      "case": "GET /api/folders with no credentials",
+      "inner_layers": "Auth returns 401 JSON",
+      "measured_body": "{\"detail\":\"Unauthorized\"}",
+      "measured_status": 401,
+      "outer_layer": "SPA checks `not path.startswith('/api')` and leaves it alone"
+    },
+    {
+      "case": "GET /api/folders with Origin header",
+      "inner_layers": "Auth returns 401 JSON",
+      "measured_header": "*",
+      "outer_layer": "CORS adds Access-Control-Allow-Origin: * to the 401"
+    },
+    {
+      "case": "GET /nonexistent-page with Origin header",
+      "inner_layers": "router 404",
+      "measured_header": null,
+      "note": "This is a real ordering consequence: an SPA-rewritten response LOSES the CORS header because CORS wrapped the inner response, not the replacement. F8 (Android) must know this.",
+      "outer_layers": "CORS adds ACAO to the 404, then SPA replaces the whole response with a fresh Response(index.html) that has NO CORS header"
+    },
+    {
+      "case": "OPTIONS /api/folders with Access-Control-Request-Method, no credentials",
+      "inner_layers": "never reached",
+      "measured_body": "OK",
+      "measured_status": 200,
+      "outer_layer": "CORSMiddleware answers the preflight itself with 200 and does not call Auth"
+    }
+  ],
+  "measured_user_middleware_with_spa": [
+    "SPAFallbackMiddleware",
+    "CORSMiddleware",
+    "AuthMiddleware"
+  ],
+  "measured_user_middleware_without_spa": [
+    "CORSMiddleware",
+    "AuthMiddleware"
+  ],
+  "question": "Which middleware actually runs first when a browser hits a deep link?",
+  "registration_order_in_main_py": [
+    {
+      "call": "app.add_middleware(AuthMiddleware)",
+      "line": "backend/app/main.py:115"
+    },
+    {
+      "call": "app.add_middleware(CORSMiddleware, allow_origins=['*'], allow_credentials=False, allow_methods=['*'], allow_headers=['*'])",
+      "line": "backend/app/main.py:116-122"
+    },
+    {
+      "call": "if INDEX_HTML: app.add_middleware(SPAFallbackMiddleware)",
+      "conditional": true,
+      "line": "backend/app/main.py:1152-1153"
+    }
+  ],
+  "schema": "mediatree.golden.auth_gateway/1",
+  "spa_registration_condition": "backend/app/main.py:1152 — only when INDEX_HTML is non-empty, i.e. only when frontend/dist/index.html exists (main.py:1118-1122)",
+  "starlette_wrapping_rule": {
+    "add_middleware": "self.user_middleware.insert(0, Middleware(cls, ...)) — every add_middleware PREPENDS",
+    "build_middleware_stack": "middleware = [ServerErrorMiddleware] + user_middleware + [ExceptionMiddleware]; then `for cls in reversed(middleware): app = cls(app)` — reversed iteration means the FIRST element of the list ends up OUTERMOST",
+    "consequence": "user_middleware[0] is the outermost wrapper. Because add_middleware prepends, the LAST add_middleware call is the outermost.",
+    "source": "starlette/applications.py:98-101 (add_middleware) + :57-77 (build_middleware_stack)",
+    "therefore": "Auth is added first => it is user_middleware[-1] => innermost. SPA is added last (when index.html exists) => user_middleware[0] => outermost. Request order is SPA -> CORS -> Auth. Response order is the reverse: Auth -> CORS -> SPA."
+  }
+}

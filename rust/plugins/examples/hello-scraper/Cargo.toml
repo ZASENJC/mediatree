@@ -1,0 +1,49 @@
+[package]
+name = "hello-scraper"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Reference mediatree:scraper@1 component used by the plugin-runner tests"
+
+# Task card E6's example plugin.
+#
+# ## Why this is a standalone workspace root
+#
+# `plugin-runner`'s integration tests need a **compiled** `wasm32-wasip2`
+# component: the resource-limit, allowlist, cache and single-flight acceptance
+# cases all have to run against real WebAssembly, not a mock. Declaring this
+# crate as a member of `rust/` would make `cargo build --workspace` try to build
+# it for the host target on every machine, and `cargo build -p hello-scraper`
+# alone would then silently produce an `aarch64-apple-darwin` dylib instead of a
+# component.
+#
+# A standalone root (the same shape `rust/tools/contract-harness` uses for its
+# own reasons) keeps the workspace build host-only, lets `cargo xtask
+# check-owners` see it as "a separate workspace root, so it is not a member", and
+# puts the one required command in one place:
+#
+#     cd rust/plugins/examples/hello-scraper
+#     cargo build --release --target wasm32-wasip2
+#
+# The resulting component is
+# `rust/plugins/examples/hello-scraper/target/wasm32-wasip2/release/hello_scraper.wasm`.
+# The tests in `rust/services/plugin-runner/tests/` build it on demand and skip
+# with a clear message when the target is missing.
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# `wit-bindgen`'s `generate!` lowers the `scraper` export and lifts the `host`
+# imports. Pin the major: the generated signature has to match the host's
+# Wasmtime version's expectations about the component model.
+wit-bindgen = "0.41"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

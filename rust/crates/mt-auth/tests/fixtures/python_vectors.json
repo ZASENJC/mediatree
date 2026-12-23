@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "generator": "rust/crates/mt-auth/tools/gen_password_vectors.py",
+    "python": "3.11",
+    "salt_hex": "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8",
+    "iterations": 100000,
+    "note": "Every hash literal below was produced by CPython (hashlib.pbkdf2_hmac / hashlib.sha256). The Rust side must verify each one and MUST NOT upgrade the rows marked upgrade=false."
+  },
+  "verify": [
+    {
+      "label": "pbkdf2 correct",
+      "password": "C7Passw0rd",
+      "stored": "pbkdf2:b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8:6319c1b2e60b74eee32599f8ac464e38bec17ffb9e32e3eb2ad70dd41e2e19e0",
+      "valid": true,
+      "upgraded": false
+    },
+    {
+      "label": "pbkdf2 wrong",
+      "password": "C7Passw0rd!",
+      "stored": "pbkdf2:b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8:6319c1b2e60b74eee32599f8ac464e38bec17ffb9e32e3eb2ad70dd41e2e19e0",
+      "valid": false,
+      "upgraded": false
+    },
+    {
+      "label": "pbkdf2 empty password",
+      "password": "",
+      "stored": "pbkdf2:b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8:6319c1b2e60b74eee32599f8ac464e38bec17ffb9e32e3eb2ad70dd41e2e19e0",
+      "valid": false,
+      "upgraded": false
+    },
+    {
+      "label": "empty stored hash accepts any password",
+      "password": "literally anything",
+      "stored": "",
+      "valid": true,
+      "upgraded": false
+    },
+    {
+      "label": "legacy sha256 correct upgrades",
+      "password": "legacypass",
+      "stored": "5f5ed10fd0b1d8c2d425c0739cebefd7114191f8791b7b0aec77b9205a89501b",
+      "valid": true,
+      "upgraded": true
+    },
+    {
+      "label": "legacy sha256 wrong",
+      "password": "wrong",
+      "stored": "5f5ed10fd0b1d8c2d425c0739cebefd7114191f8791b7b0aec77b9205a89501b",
+      "valid": false,
+      "upgraded": false
+    },
+    {
+      "label": "legacy sha256 uppercase never matches",
+      "password": "legacypass",
+      "stored": "5F5ED10FD0B1D8C2D425C0739CEBEFD7114191F8791B7B0AEC77B9205A89501B",
+      "valid": false,
+      "upgraded": false
+    },
+    {
+      "label": "pbkdf2 non-hex salt",
+      "password": "x",
+      "stored": "pbkdf2:zzzz:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": false,
+      "upgraded": false
+    },
+    {
+      "label": "pbkdf2 only two parts falls through to legacy",
+      "password": "x",
+      "stored": "pbkdf2:deadbeef",
+      "valid": false,
+      "upgraded": false
+    },
+    {
+      "label": "pbkdf2 empty key hex",
+      "password": "x",
+      "stored": "pbkdf2:b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8:",
+      "valid": false,
+      "upgraded": false
+    }
+  ],
+  "issue": [
+    {
+      "password": "C7Passw0rd",
+      "salt_hex": "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8",
+      "hash": "pbkdf2:b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8:6319c1b2e60b74eee32599f8ac464e38bec17ffb9e32e3eb2ad70dd41e2e19e0"
+    },
+    {
+      "password": "another-password",
+      "salt_hex": "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8",
+      "hash": "pbkdf2:b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8:4acd6902b60b4476a3529d80a31f937e8dd311dbdc58917872ef30c51a972e0d"
+    }
+  ],
+  "fromhex": [
+    {
+      "input": "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8",
+      "hex": "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8"
+    },
+    {
+      "input": "B8B8B8B8B8B8B8B8B8B8B8B8B8B8B8B8",
+      "hex": "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8"
+    },
+    {
+      "input": "b8b8 b8b8",
+      "hex": "b8b8b8b8"
+    },
+    {
+      "input": " b8b8 ",
+      "hex": "b8b8"
+    },
+    {
+      "input": "b8\nb8b8",
+      "hex": "b8b8b8"
+    },
+    {
+      "input": "  ",
+      "hex": ""
+    },
+    {
+      "input": "",
+      "hex": ""
+    }
+  ],
+  "fromhex_rejected": [
+    "b8b",
+    "b8 b",
+    "zz",
+    "b8 b8",
+    "b8 b8"
+  ]
+}

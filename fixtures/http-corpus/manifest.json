@@ -1,0 +1,1967 @@
+{
+  "schema": 1,
+  "card": "A6",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "generated_by": "tools/golden/http_corpus.py record",
+  "generator_sha256": "0817c8599f9b2d138bb12a776d8f2c78949d6e3acb9b534075eebe0707a8158f",
+  "counterpart_server": "tools/golden/http_corpus_server.py",
+  "routes_yaml": {
+    "path": "contracts/routes.yaml",
+    "sha256": "7556d354a66f21e02a198ca3d72c73f758df26b4fd53b94e2b41bddd0d4ef15f",
+    "route_rows": 103
+  },
+  "code_counts": {
+    "decorators": 103,
+    "handler_functions": 101,
+    "multi_method_handlers": [
+      {
+        "handler": "api_default_subtitle_font",
+        "source": "backend/app/routers/subtitles.py",
+        "line": 204,
+        "methods": [
+          "GET",
+          "HEAD"
+        ]
+      },
+      {
+        "handler": "api_serve_font",
+        "source": "backend/app/routers/subtitles.py",
+        "line": 238,
+        "methods": [
+          "GET",
+          "HEAD"
+        ]
+      }
+    ]
+  },
+  "coverage": {
+    "route_rows_total": 103,
+    "route_rows_covered": 103,
+    "route_rows_missing": [],
+    "handler_functions_total": 101,
+    "decorators_total": 103,
+    "distinct_cases": 250,
+    "routes_with_at_least_one_case": 103
+  },
+  "classes": {
+    "normal": 105,
+    "boundary": 66,
+    "error": 79
+  },
+  "class_coverage": {
+    "note": "每条路由的样本类别覆盖；no_normal 就是'构造不出正常样本'的路由，原因写在本卡的 A6.md 里",
+    "only_normal": [
+      "catalog.setup_status",
+      "catalog.setup_save",
+      "catalog.library_settings.list",
+      "host.config.get",
+      "catalog.media_roots",
+      "catalog.library_passwords.list",
+      "catalog.categories.list",
+      "catalog.movie_tags.remove",
+      "catalog.review_queue.clear",
+      "metadata.person_credits",
+      "metadata.tmdb_reviews",
+      "metadata.release_dates",
+      "metadata.episode_images",
+      "gateway.auth_status",
+      "metadata.scrapers",
+      "metadata.scraper_plugins.list",
+      "subtitles.fonts.list",
+      "subtitles.fonts.default.head",
+      "subtitles.fonts.default.get",
+      "subtitles.fonts.serve.head",
+      "updater.status",
+      "updater.rollback"
+    ],
+    "only_boundary": [],
+    "only_error": [],
+    "no_normal": [
+      "updater.perform"
+    ]
+  },
+  "status_histogram": {
+    "200": 146,
+    "206": 2,
+    "400": 35,
+    "401": 10,
+    "404": 33,
+    "405": 2,
+    "409": 2,
+    "416": 1,
+    "422": 11,
+    "500": 7,
+    "transport-error": 1
+  },
+  "unauthorized_routes": [
+    "artwork.continue_cover_reset",
+    "backup.create",
+    "catalog.folders",
+    "gateway.auth_login",
+    "gateway.change_password",
+    "gateway.media_token",
+    "playback.media_file",
+    "playback.stream"
+  ],
+  "unprocessable_routes": [
+    "catalog.detail",
+    "catalog.folder_specials.get",
+    "catalog.search",
+    "metadata.javdb_fetch",
+    "metadata.season_images",
+    "metadata.tmdb_images",
+    "playback.external_playlist",
+    "scan.log",
+    "updater.changelog",
+    "updater.check",
+    "user_state.progress.get"
+  ],
+  "server_error_routes": [
+    "backup.restore_upload",
+    "catalog.categories.create",
+    "playback.stream",
+    "subtitles.fonts.serve.get",
+    "updater.perform",
+    "user_state.progress.save"
+  ],
+  "replay_order": "按 seq 升序；三种 jsonl 必须合并后再回放（写请求会改变状态）",
+  "request_templating": {
+    "${DATA_DIR}": "录制时替换成本次临时数据目录；语料里保留占位符，回放方要把它替换成自己的 data 目录"
+  },
+  "normalization": {
+    "in_corpus": "none",
+    "why": "语料保留 Python 的原始响应；归一化由 contract-harness（08-verification §2）按 diff-rules.yaml 做",
+    "volatile_paths": "每条记录的 volatile 字段列出两次录制之间取值会变的 JSON 路径",
+    "environment_dependent": "标记 environment_dependent 的记录，正文取值依赖宿主机（字体安装、ffmpeg 构建、时钟），只比结构"
+  },
+  "offline": {
+    "MT_NET_OFFLINE": "1",
+    "upstream_replay": "fixtures/upstream/tape.jsonl（A7）",
+    "guard": "http_corpus_server.py 在 import app.main 之前替换 httpx.Client/AsyncClient 并禁用 socket.connect",
+    "audit": "服务端进程退出时写的 offline-audit.json（见 run.offline_audit）：replay_hits / replay_misses / blocked_connect_count",
+    "replay_hits": 27,
+    "replay_misses": [
+      "GET https://api.themoviedb.org/3/person/999999999?append_to_response=external_ids&language=zh-CN",
+      "GET https://api.themoviedb.org/3/movie/999999999/keywords",
+      "GET https://api.themoviedb.org/3/movie/999999999/videos?language=zh-CN",
+      "GET https://api.themoviedb.org/3/person/999999999/images",
+      "GET https://api.github.com/repos/ZASENJC/mediatree/releases",
+      "GET https://api.github.com/repos/ZASENJC/mediatree/releases",
+      "GET https://api.github.com/repos/ZASENJC/mediatree/releases/tags/1.1.01",
+      "GET https://api.github.com/repos/ZASENJC/mediatree/releases/tags/v1.1.01",
+      "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+      "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+      "GET https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg",
+      "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
+      "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large",
+      "GET https://api.github.com/repos/ZASENJC/mediatree/releases"
+    ],
+    "blocked_connect_count": 0
+  },
+  "database": {
+    "seed": "fixtures/db/user-state.db（A5）",
+    "data_dir": "每次录制新建 /tmp/a6-corpus-data-*，不写仓库 data/",
+    "media_root": "fixtures（MEDIA_ROOT），库里的 media_root 值是 fixtures/media"
+  },
+  "files": {
+    "normal.jsonl": {
+      "sha256": "747bc7b2331379e8c2b9d0df9086e49565dafa109724eba639d01a911bb9f2bd",
+      "length": 691742,
+      "records": 105
+    },
+    "boundary.jsonl": {
+      "sha256": "4998cd5ea74c727b469f36ef065c619f07760163ab58419e8490762f74c128dd",
+      "length": 195737,
+      "records": 66
+    },
+    "error.jsonl": {
+      "sha256": "28a890bf15585368ccceaaee6b26c61b8c5e4099fce6d768fa9b1ab95a3de544",
+      "length": 82583,
+      "records": 79
+    }
+  },
+  "replay_order_index": [
+    {
+      "seq": 1,
+      "class": "normal",
+      "case_id": "gateway.health.normal",
+      "route_id": "gateway.health",
+      "status": 200
+    },
+    {
+      "seq": 2,
+      "class": "boundary",
+      "case_id": "gateway.health.method-not-allowed",
+      "route_id": "gateway.health",
+      "status": 405
+    },
+    {
+      "seq": 3,
+      "class": "normal",
+      "case_id": "gateway.auth_status.uninitialized",
+      "route_id": "gateway.auth_status",
+      "status": 200
+    },
+    {
+      "seq": 4,
+      "class": "boundary",
+      "case_id": "gateway.auth_login.not-initialized",
+      "route_id": "gateway.auth_login",
+      "status": 409
+    },
+    {
+      "seq": 5,
+      "class": "normal",
+      "case_id": "gateway.auth_setup.normal",
+      "route_id": "gateway.auth_setup",
+      "status": 200
+    },
+    {
+      "seq": 6,
+      "class": "normal",
+      "case_id": "gateway.auth_status.normal",
+      "route_id": "gateway.auth_status",
+      "status": 200
+    },
+    {
+      "seq": 7,
+      "class": "normal",
+      "case_id": "host.version.normal",
+      "route_id": "host.version",
+      "status": 200
+    },
+    {
+      "seq": 8,
+      "class": "boundary",
+      "case_id": "host.version.ignored-query",
+      "route_id": "host.version",
+      "status": 200
+    },
+    {
+      "seq": 9,
+      "class": "normal",
+      "case_id": "artwork.cached_cover.normal",
+      "route_id": "artwork.cached_cover",
+      "status": 200
+    },
+    {
+      "seq": 10,
+      "class": "error",
+      "case_id": "artwork.cached_cover.missing",
+      "route_id": "artwork.cached_cover",
+      "status": 404
+    },
+    {
+      "seq": 11,
+      "class": "boundary",
+      "case_id": "artwork.cached_cover.directory-traversal",
+      "route_id": "artwork.cached_cover",
+      "status": 404
+    },
+    {
+      "seq": 12,
+      "class": "normal",
+      "case_id": "subtitles.fonts.list.normal",
+      "route_id": "subtitles.fonts.list",
+      "status": 200
+    },
+    {
+      "seq": 13,
+      "class": "normal",
+      "case_id": "subtitles.fonts.default.head",
+      "route_id": "subtitles.fonts.default.head",
+      "status": 200
+    },
+    {
+      "seq": 14,
+      "class": "normal",
+      "case_id": "subtitles.fonts.default.get",
+      "route_id": "subtitles.fonts.default.get",
+      "status": 200
+    },
+    {
+      "seq": 15,
+      "class": "normal",
+      "case_id": "subtitles.fonts.serve.head",
+      "route_id": "subtitles.fonts.serve.head",
+      "status": 200
+    },
+    {
+      "seq": 16,
+      "class": "normal",
+      "case_id": "subtitles.fonts.serve.get",
+      "route_id": "subtitles.fonts.serve.get",
+      "status": 200
+    },
+    {
+      "seq": 17,
+      "class": "error",
+      "case_id": "subtitles.fonts.serve.get.missing",
+      "route_id": "subtitles.fonts.serve.get",
+      "status": 404
+    },
+    {
+      "seq": 18,
+      "class": "error",
+      "case_id": "subtitles.fonts.serve.get.empty-name",
+      "route_id": "subtitles.fonts.serve.get",
+      "status": 500
+    },
+    {
+      "seq": 19,
+      "class": "normal",
+      "case_id": "scan.run.empty-root.normal",
+      "route_id": "scan.run",
+      "status": 200
+    },
+    {
+      "seq": 20,
+      "class": "error",
+      "case_id": "scan.run.unknown-root",
+      "route_id": "scan.run",
+      "status": 404
+    },
+    {
+      "seq": 21,
+      "class": "normal",
+      "case_id": "scan.status.empty.normal",
+      "route_id": "scan.status",
+      "status": 200
+    },
+    {
+      "seq": 22,
+      "class": "boundary",
+      "case_id": "scan.status.unknown-root",
+      "route_id": "scan.status",
+      "status": 200
+    },
+    {
+      "seq": 23,
+      "class": "normal",
+      "case_id": "scan.log.normal",
+      "route_id": "scan.log",
+      "status": 200
+    },
+    {
+      "seq": 24,
+      "class": "boundary",
+      "case_id": "scan.log.unknown-root",
+      "route_id": "scan.log",
+      "status": 200
+    },
+    {
+      "seq": 25,
+      "class": "error",
+      "case_id": "scan.log.bad-lines",
+      "route_id": "scan.log",
+      "status": 422
+    },
+    {
+      "seq": 26,
+      "class": "boundary",
+      "case_id": "scan.log.zero-lines",
+      "route_id": "scan.log",
+      "status": 200
+    },
+    {
+      "seq": 27,
+      "class": "normal",
+      "case_id": "catalog.setup_status.normal",
+      "route_id": "catalog.setup_status",
+      "status": 200
+    },
+    {
+      "seq": 28,
+      "class": "normal",
+      "case_id": "catalog.library_settings.list.normal",
+      "route_id": "catalog.library_settings.list",
+      "status": 200
+    },
+    {
+      "seq": 29,
+      "class": "normal",
+      "case_id": "catalog.folders.normal",
+      "route_id": "catalog.folders",
+      "status": 200
+    },
+    {
+      "seq": 30,
+      "class": "boundary",
+      "case_id": "catalog.folders.empty-root",
+      "route_id": "catalog.folders",
+      "status": 200
+    },
+    {
+      "seq": 31,
+      "class": "normal",
+      "case_id": "catalog.search.normal",
+      "route_id": "catalog.search",
+      "status": 200
+    },
+    {
+      "seq": 32,
+      "class": "boundary",
+      "case_id": "catalog.search.empty-query",
+      "route_id": "catalog.search",
+      "status": 200
+    },
+    {
+      "seq": 33,
+      "class": "error",
+      "case_id": "catalog.search.bad-limit",
+      "route_id": "catalog.search",
+      "status": 422
+    },
+    {
+      "seq": 34,
+      "class": "normal",
+      "case_id": "catalog.movies.normal",
+      "route_id": "catalog.movies",
+      "status": 200
+    },
+    {
+      "seq": 35,
+      "class": "boundary",
+      "case_id": "catalog.movies.tag-empty",
+      "route_id": "catalog.movies",
+      "status": 200
+    },
+    {
+      "seq": 36,
+      "class": "boundary",
+      "case_id": "catalog.movies.category",
+      "route_id": "catalog.movies",
+      "status": 200
+    },
+    {
+      "seq": 37,
+      "class": "boundary",
+      "case_id": "catalog.movies.sort-random",
+      "route_id": "catalog.movies",
+      "status": 200
+    },
+    {
+      "seq": 38,
+      "class": "normal",
+      "case_id": "catalog.favorites.normal",
+      "route_id": "catalog.favorites",
+      "status": 200
+    },
+    {
+      "seq": 39,
+      "class": "boundary",
+      "case_id": "catalog.favorites.empty-root",
+      "route_id": "catalog.favorites",
+      "status": 200
+    },
+    {
+      "seq": 40,
+      "class": "normal",
+      "case_id": "catalog.detail.normal",
+      "route_id": "catalog.detail",
+      "status": 200
+    },
+    {
+      "seq": 41,
+      "class": "error",
+      "case_id": "catalog.detail.not-found",
+      "route_id": "catalog.detail",
+      "status": 404
+    },
+    {
+      "seq": 42,
+      "class": "error",
+      "case_id": "catalog.detail.bad-path-param",
+      "route_id": "catalog.detail",
+      "status": 422
+    },
+    {
+      "seq": 43,
+      "class": "normal",
+      "case_id": "user_state.progress.get.normal",
+      "route_id": "user_state.progress.get",
+      "status": 200
+    },
+    {
+      "seq": 44,
+      "class": "boundary",
+      "case_id": "user_state.progress.get.special",
+      "route_id": "user_state.progress.get",
+      "status": 200
+    },
+    {
+      "seq": 45,
+      "class": "boundary",
+      "case_id": "user_state.progress.get.unknown-movie",
+      "route_id": "user_state.progress.get",
+      "status": 200
+    },
+    {
+      "seq": 46,
+      "class": "error",
+      "case_id": "user_state.progress.get.bad-param",
+      "route_id": "user_state.progress.get",
+      "status": 422
+    },
+    {
+      "seq": 47,
+      "class": "normal",
+      "case_id": "host.config.get.normal",
+      "route_id": "host.config.get",
+      "status": 200
+    },
+    {
+      "seq": 48,
+      "class": "normal",
+      "case_id": "user_state.recent_watched.normal",
+      "route_id": "user_state.recent_watched",
+      "status": 200
+    },
+    {
+      "seq": 49,
+      "class": "boundary",
+      "case_id": "user_state.recent_watched.empty-root",
+      "route_id": "user_state.recent_watched",
+      "status": 200
+    },
+    {
+      "seq": 50,
+      "class": "normal",
+      "case_id": "user_state.progress.save.normal",
+      "route_id": "user_state.progress.save",
+      "status": 200
+    },
+    {
+      "seq": 51,
+      "class": "boundary",
+      "case_id": "user_state.progress.save.snapshot",
+      "route_id": "user_state.progress.save",
+      "status": 200
+    },
+    {
+      "seq": 52,
+      "class": "boundary",
+      "case_id": "user_state.progress.save.special",
+      "route_id": "user_state.progress.save",
+      "status": 200
+    },
+    {
+      "seq": 53,
+      "class": "error",
+      "case_id": "user_state.progress.save.bad-position",
+      "route_id": "user_state.progress.save",
+      "status": 500
+    },
+    {
+      "seq": 54,
+      "class": "normal",
+      "case_id": "metadata.alternative_covers.normal",
+      "route_id": "metadata.alternative_covers",
+      "status": 200
+    },
+    {
+      "seq": 55,
+      "class": "boundary",
+      "case_id": "metadata.alternative_covers.no-tmdb",
+      "route_id": "metadata.alternative_covers",
+      "status": 200
+    },
+    {
+      "seq": 56,
+      "class": "error",
+      "case_id": "metadata.alternative_covers.not-found",
+      "route_id": "metadata.alternative_covers",
+      "status": 404
+    },
+    {
+      "seq": 57,
+      "class": "normal",
+      "case_id": "catalog.media_roots.normal",
+      "route_id": "catalog.media_roots",
+      "status": 200
+    },
+    {
+      "seq": 58,
+      "class": "normal",
+      "case_id": "catalog.library_passwords.list.normal",
+      "route_id": "catalog.library_passwords.list",
+      "status": 200
+    },
+    {
+      "seq": 59,
+      "class": "normal",
+      "case_id": "catalog.categories.list.normal",
+      "route_id": "catalog.categories.list",
+      "status": 200
+    },
+    {
+      "seq": 60,
+      "class": "normal",
+      "case_id": "catalog.review_queue.list.empty",
+      "route_id": "catalog.review_queue.list",
+      "status": 200
+    },
+    {
+      "seq": 61,
+      "class": "boundary",
+      "case_id": "catalog.review_queue.list.limit-zero",
+      "route_id": "catalog.review_queue.list",
+      "status": 200
+    },
+    {
+      "seq": 62,
+      "class": "normal",
+      "case_id": "metadata.scrapers.normal",
+      "route_id": "metadata.scrapers",
+      "status": 200
+    },
+    {
+      "seq": 63,
+      "class": "normal",
+      "case_id": "metadata.scraper_plugins.list.normal",
+      "route_id": "metadata.scraper_plugins.list",
+      "status": 200
+    },
+    {
+      "seq": 64,
+      "class": "normal",
+      "case_id": "catalog.folder_specials.get.normal",
+      "route_id": "catalog.folder_specials.get",
+      "status": 200
+    },
+    {
+      "seq": 65,
+      "class": "error",
+      "case_id": "catalog.folder_specials.get.error",
+      "route_id": "catalog.folder_specials.get",
+      "status": 400
+    },
+    {
+      "seq": 66,
+      "class": "error",
+      "case_id": "catalog.folder_specials.get.bad-bool",
+      "route_id": "catalog.folder_specials.get",
+      "status": 422
+    },
+    {
+      "seq": 67,
+      "class": "normal",
+      "case_id": "metadata.folder_backdrops.normal",
+      "route_id": "metadata.folder_backdrops",
+      "status": 200
+    },
+    {
+      "seq": 68,
+      "class": "boundary",
+      "case_id": "metadata.folder_backdrops.empty-path",
+      "route_id": "metadata.folder_backdrops",
+      "status": 200
+    },
+    {
+      "seq": 69,
+      "class": "normal",
+      "case_id": "metadata.tmdb_images.normal",
+      "route_id": "metadata.tmdb_images",
+      "status": 200
+    },
+    {
+      "seq": 70,
+      "class": "error",
+      "case_id": "metadata.tmdb_images.bad-path-param",
+      "route_id": "metadata.tmdb_images",
+      "status": 422
+    },
+    {
+      "seq": 71,
+      "class": "error",
+      "case_id": "metadata.person_detail.not-found",
+      "route_id": "metadata.person_detail",
+      "status": 404
+    },
+    {
+      "seq": 72,
+      "class": "boundary",
+      "case_id": "metadata.tmdb_keywords.miss",
+      "route_id": "metadata.tmdb_keywords",
+      "status": 200
+    },
+    {
+      "seq": 73,
+      "class": "boundary",
+      "case_id": "metadata.tmdb_videos.miss",
+      "route_id": "metadata.tmdb_videos",
+      "status": 200
+    },
+    {
+      "seq": 74,
+      "class": "boundary",
+      "case_id": "metadata.person_images.miss",
+      "route_id": "metadata.person_images",
+      "status": 200
+    },
+    {
+      "seq": 75,
+      "class": "normal",
+      "case_id": "metadata.tmdb_videos.normal",
+      "route_id": "metadata.tmdb_videos",
+      "status": 200
+    },
+    {
+      "seq": 76,
+      "class": "boundary",
+      "case_id": "metadata.tmdb_videos.bad-media-type",
+      "route_id": "metadata.tmdb_videos",
+      "status": 200
+    },
+    {
+      "seq": 77,
+      "class": "normal",
+      "case_id": "metadata.person_detail.normal",
+      "route_id": "metadata.person_detail",
+      "status": 200
+    },
+    {
+      "seq": 78,
+      "class": "normal",
+      "case_id": "metadata.person_credits.normal",
+      "route_id": "metadata.person_credits",
+      "status": 200
+    },
+    {
+      "seq": 79,
+      "class": "normal",
+      "case_id": "metadata.person_images.normal",
+      "route_id": "metadata.person_images",
+      "status": 200
+    },
+    {
+      "seq": 80,
+      "class": "normal",
+      "case_id": "metadata.tmdb_reviews.normal",
+      "route_id": "metadata.tmdb_reviews",
+      "status": 200
+    },
+    {
+      "seq": 81,
+      "class": "normal",
+      "case_id": "metadata.tmdb_keywords.normal",
+      "route_id": "metadata.tmdb_keywords",
+      "status": 200
+    },
+    {
+      "seq": 82,
+      "class": "normal",
+      "case_id": "metadata.release_dates.normal",
+      "route_id": "metadata.release_dates",
+      "status": 200
+    },
+    {
+      "seq": 83,
+      "class": "normal",
+      "case_id": "metadata.season_images.normal",
+      "route_id": "metadata.season_images",
+      "status": 200
+    },
+    {
+      "seq": 84,
+      "class": "error",
+      "case_id": "metadata.season_images.bad-path-param",
+      "route_id": "metadata.season_images",
+      "status": 422
+    },
+    {
+      "seq": 85,
+      "class": "normal",
+      "case_id": "metadata.episode_images.normal",
+      "route_id": "metadata.episode_images",
+      "status": 200
+    },
+    {
+      "seq": 86,
+      "class": "normal",
+      "case_id": "updater.status.normal",
+      "route_id": "updater.status",
+      "status": 200
+    },
+    {
+      "seq": 87,
+      "class": "normal",
+      "case_id": "updater.check.normal",
+      "route_id": "updater.check",
+      "status": 200
+    },
+    {
+      "seq": 88,
+      "class": "boundary",
+      "case_id": "updater.check.registry-sync",
+      "route_id": "updater.check",
+      "status": 200
+    },
+    {
+      "seq": 89,
+      "class": "error",
+      "case_id": "updater.check.bad-bool",
+      "route_id": "updater.check",
+      "status": 422
+    },
+    {
+      "seq": 90,
+      "class": "normal",
+      "case_id": "updater.changelog.normal",
+      "route_id": "updater.changelog",
+      "status": 200
+    },
+    {
+      "seq": 91,
+      "class": "error",
+      "case_id": "updater.changelog.missing-version",
+      "route_id": "updater.changelog",
+      "status": 422
+    },
+    {
+      "seq": 92,
+      "class": "error",
+      "case_id": "catalog.folders.unauthorized",
+      "route_id": "catalog.folders",
+      "status": 401
+    },
+    {
+      "seq": 93,
+      "class": "error",
+      "case_id": "backup.create.unauthorized",
+      "route_id": "backup.create",
+      "status": 401
+    },
+    {
+      "seq": 94,
+      "class": "error",
+      "case_id": "gateway.media_token.unauthorized",
+      "route_id": "gateway.media_token",
+      "status": 401
+    },
+    {
+      "seq": 95,
+      "class": "normal",
+      "case_id": "playback.stream.range.normal",
+      "route_id": "playback.stream",
+      "status": 206
+    },
+    {
+      "seq": 96,
+      "class": "boundary",
+      "case_id": "playback.stream.range-open",
+      "route_id": "playback.stream",
+      "status": 206
+    },
+    {
+      "seq": 97,
+      "class": "boundary",
+      "case_id": "playback.stream.full",
+      "route_id": "playback.stream",
+      "status": 200
+    },
+    {
+      "seq": 98,
+      "class": "boundary",
+      "case_id": "playback.stream.range-out-of-bounds",
+      "route_id": "playback.stream",
+      "status": 416
+    },
+    {
+      "seq": 99,
+      "class": "error",
+      "case_id": "playback.stream.range-suffix",
+      "route_id": "playback.stream",
+      "status": 500
+    },
+    {
+      "seq": 100,
+      "class": "boundary",
+      "case_id": "playback.stream.range-inverted",
+      "route_id": "playback.stream",
+      "status": null
+    },
+    {
+      "seq": 101,
+      "class": "boundary",
+      "case_id": "playback.stream.transcode",
+      "route_id": "playback.stream",
+      "status": 200
+    },
+    {
+      "seq": 102,
+      "class": "error",
+      "case_id": "playback.stream.not-found",
+      "route_id": "playback.stream",
+      "status": 404
+    },
+    {
+      "seq": 103,
+      "class": "error",
+      "case_id": "playback.stream.unauthorized",
+      "route_id": "playback.stream",
+      "status": 401
+    },
+    {
+      "seq": 104,
+      "class": "normal",
+      "case_id": "media_probe.media_info.normal",
+      "route_id": "media_probe.media_info",
+      "status": 200
+    },
+    {
+      "seq": 105,
+      "class": "boundary",
+      "case_id": "media_probe.media_info.tv",
+      "route_id": "media_probe.media_info",
+      "status": 200
+    },
+    {
+      "seq": 106,
+      "class": "error",
+      "case_id": "media_probe.media_info.not-found",
+      "route_id": "media_probe.media_info",
+      "status": 404
+    },
+    {
+      "seq": 107,
+      "class": "normal",
+      "case_id": "artwork.cover.local-file.normal",
+      "route_id": "artwork.cover",
+      "status": 200
+    },
+    {
+      "seq": 108,
+      "class": "boundary",
+      "case_id": "artwork.cover.cache-key",
+      "route_id": "artwork.cover",
+      "status": 200
+    },
+    {
+      "seq": 109,
+      "class": "boundary",
+      "case_id": "artwork.cover.fallback-still",
+      "route_id": "artwork.cover",
+      "status": 200
+    },
+    {
+      "seq": 110,
+      "class": "error",
+      "case_id": "artwork.cover.not-found",
+      "route_id": "artwork.cover",
+      "status": 404
+    },
+    {
+      "seq": 111,
+      "class": "normal",
+      "case_id": "artwork.continue_cover.normal",
+      "route_id": "artwork.continue_cover",
+      "status": 200
+    },
+    {
+      "seq": 112,
+      "class": "boundary",
+      "case_id": "artwork.continue_cover.not-found",
+      "route_id": "artwork.continue_cover",
+      "status": 404
+    },
+    {
+      "seq": 113,
+      "class": "error",
+      "case_id": "artwork.continue_cover.unknown-movie",
+      "route_id": "artwork.continue_cover",
+      "status": 404
+    },
+    {
+      "seq": 114,
+      "class": "normal",
+      "case_id": "artwork.episode_still.normal",
+      "route_id": "artwork.episode_still",
+      "status": 200
+    },
+    {
+      "seq": 115,
+      "class": "boundary",
+      "case_id": "artwork.episode_still.generated-fails",
+      "route_id": "artwork.episode_still",
+      "status": 404
+    },
+    {
+      "seq": 116,
+      "class": "error",
+      "case_id": "artwork.episode_still.not-found",
+      "route_id": "artwork.episode_still",
+      "status": 404
+    },
+    {
+      "seq": 117,
+      "class": "normal",
+      "case_id": "artwork.thumbnail.no-thumbnails",
+      "route_id": "artwork.thumbnail",
+      "status": 404
+    },
+    {
+      "seq": 118,
+      "class": "boundary",
+      "case_id": "artwork.thumbnail.index-out-of-range",
+      "route_id": "artwork.thumbnail",
+      "status": 404
+    },
+    {
+      "seq": 119,
+      "class": "error",
+      "case_id": "artwork.thumbnail.unknown-movie",
+      "route_id": "artwork.thumbnail",
+      "status": 404
+    },
+    {
+      "seq": 120,
+      "class": "normal",
+      "case_id": "subtitles.tracks.normal",
+      "route_id": "subtitles.tracks",
+      "status": 200
+    },
+    {
+      "seq": 121,
+      "class": "boundary",
+      "case_id": "subtitles.tracks.external-only",
+      "route_id": "subtitles.tracks",
+      "status": 200
+    },
+    {
+      "seq": 122,
+      "class": "error",
+      "case_id": "subtitles.tracks.not-found",
+      "route_id": "subtitles.tracks",
+      "status": 404
+    },
+    {
+      "seq": 123,
+      "class": "normal",
+      "case_id": "subtitles.subtitle.embedded",
+      "route_id": "subtitles.subtitle",
+      "status": 200
+    },
+    {
+      "seq": 124,
+      "class": "boundary",
+      "case_id": "subtitles.subtitle.external-ass",
+      "route_id": "subtitles.subtitle",
+      "status": 200
+    },
+    {
+      "seq": 125,
+      "class": "error",
+      "case_id": "subtitles.subtitle.undecodable",
+      "route_id": "subtitles.subtitle",
+      "status": 404
+    },
+    {
+      "seq": 126,
+      "class": "error",
+      "case_id": "subtitles.subtitle.not-found",
+      "route_id": "subtitles.subtitle",
+      "status": 404
+    },
+    {
+      "seq": 127,
+      "class": "normal",
+      "case_id": "subtitles.subtitle_content.embedded",
+      "route_id": "subtitles.subtitle_content",
+      "status": 200
+    },
+    {
+      "seq": 128,
+      "class": "boundary",
+      "case_id": "subtitles.subtitle_content.external-ass",
+      "route_id": "subtitles.subtitle_content",
+      "status": 200
+    },
+    {
+      "seq": 129,
+      "class": "error",
+      "case_id": "subtitles.subtitle_content.not-found",
+      "route_id": "subtitles.subtitle_content",
+      "status": 404
+    },
+    {
+      "seq": 130,
+      "class": "normal",
+      "case_id": "subtitles.subtitle_file.normal",
+      "route_id": "subtitles.subtitle_file",
+      "status": 200
+    },
+    {
+      "seq": 131,
+      "class": "error",
+      "case_id": "subtitles.subtitle_file.embedded-index",
+      "route_id": "subtitles.subtitle_file",
+      "status": 404
+    },
+    {
+      "seq": 132,
+      "class": "error",
+      "case_id": "subtitles.subtitle_file.out-of-range",
+      "route_id": "subtitles.subtitle_file",
+      "status": 404
+    },
+    {
+      "seq": 133,
+      "class": "normal",
+      "case_id": "playback.external_playlist.normal",
+      "route_id": "playback.external_playlist",
+      "status": 200
+    },
+    {
+      "seq": 134,
+      "class": "boundary",
+      "case_id": "playback.external_playlist.with-subs",
+      "route_id": "playback.external_playlist",
+      "status": 200
+    },
+    {
+      "seq": 135,
+      "class": "error",
+      "case_id": "playback.external_playlist.bad-id",
+      "route_id": "playback.external_playlist",
+      "status": 422
+    },
+    {
+      "seq": 136,
+      "class": "error",
+      "case_id": "playback.external_playlist.not-found",
+      "route_id": "playback.external_playlist",
+      "status": 404
+    },
+    {
+      "seq": 137,
+      "class": "normal",
+      "case_id": "playback.media_file.normal",
+      "route_id": "playback.media_file",
+      "status": 200
+    },
+    {
+      "seq": 138,
+      "class": "boundary",
+      "case_id": "playback.media_file.empty-tail",
+      "route_id": "playback.media_file",
+      "status": 404
+    },
+    {
+      "seq": 139,
+      "class": "error",
+      "case_id": "playback.media_file.traversal",
+      "route_id": "playback.media_file",
+      "status": 404
+    },
+    {
+      "seq": 140,
+      "class": "error",
+      "case_id": "playback.media_file.not-found",
+      "route_id": "playback.media_file",
+      "status": 404
+    },
+    {
+      "seq": 141,
+      "class": "error",
+      "case_id": "playback.media_file.unauthorized",
+      "route_id": "playback.media_file",
+      "status": 401
+    },
+    {
+      "seq": 142,
+      "class": "boundary",
+      "case_id": "playback.media_file.bad-media-token",
+      "route_id": "playback.media_file",
+      "status": 401
+    },
+    {
+      "seq": 143,
+      "class": "normal",
+      "case_id": "gateway.media_token.normal",
+      "route_id": "gateway.media_token",
+      "status": 200
+    },
+    {
+      "seq": 144,
+      "class": "normal",
+      "case_id": "host.config.save.normal",
+      "route_id": "host.config.save",
+      "status": 200
+    },
+    {
+      "seq": 145,
+      "class": "boundary",
+      "case_id": "host.config.save.masked-token",
+      "route_id": "host.config.save",
+      "status": 200
+    },
+    {
+      "seq": 146,
+      "class": "normal",
+      "case_id": "catalog.movie_edit.normal",
+      "route_id": "catalog.movie_edit",
+      "status": 200
+    },
+    {
+      "seq": 147,
+      "class": "error",
+      "case_id": "catalog.movie_edit.no-fields",
+      "route_id": "catalog.movie_edit",
+      "status": 400
+    },
+    {
+      "seq": 148,
+      "class": "boundary",
+      "case_id": "catalog.movie_edit.unknown-movie",
+      "route_id": "catalog.movie_edit",
+      "status": 200
+    },
+    {
+      "seq": 149,
+      "class": "normal",
+      "case_id": "catalog.movie_tags.add.normal",
+      "route_id": "catalog.movie_tags.add",
+      "status": 200
+    },
+    {
+      "seq": 150,
+      "class": "error",
+      "case_id": "catalog.movie_tags.add.empty-tag",
+      "route_id": "catalog.movie_tags.add",
+      "status": 400
+    },
+    {
+      "seq": 151,
+      "class": "normal",
+      "case_id": "catalog.movie_tags.remove.normal",
+      "route_id": "catalog.movie_tags.remove",
+      "status": 200
+    },
+    {
+      "seq": 152,
+      "class": "normal",
+      "case_id": "catalog.categories.create.normal",
+      "route_id": "catalog.categories.create",
+      "status": 200
+    },
+    {
+      "seq": 153,
+      "class": "error",
+      "case_id": "catalog.categories.create.missing-name",
+      "route_id": "catalog.categories.create",
+      "status": 500
+    },
+    {
+      "seq": 154,
+      "class": "normal",
+      "case_id": "catalog.categories.update.normal",
+      "route_id": "catalog.categories.update",
+      "status": 200
+    },
+    {
+      "seq": 155,
+      "class": "boundary",
+      "case_id": "catalog.categories.update.unknown-id",
+      "route_id": "catalog.categories.update",
+      "status": 200
+    },
+    {
+      "seq": 156,
+      "class": "normal",
+      "case_id": "catalog.categories.delete.normal",
+      "route_id": "catalog.categories.delete",
+      "status": 200
+    },
+    {
+      "seq": 157,
+      "class": "boundary",
+      "case_id": "catalog.categories.delete.unknown-id",
+      "route_id": "catalog.categories.delete",
+      "status": 200
+    },
+    {
+      "seq": 158,
+      "class": "normal",
+      "case_id": "catalog.folder_edit.normal",
+      "route_id": "catalog.folder_edit",
+      "status": 200
+    },
+    {
+      "seq": 159,
+      "class": "boundary",
+      "case_id": "catalog.folder_edit.no-fields",
+      "route_id": "catalog.folder_edit",
+      "status": 400
+    },
+    {
+      "seq": 160,
+      "class": "error",
+      "case_id": "catalog.folder_edit.missing-folder",
+      "route_id": "catalog.folder_edit",
+      "status": 400
+    },
+    {
+      "seq": 161,
+      "class": "normal",
+      "case_id": "catalog.folder_watched.normal",
+      "route_id": "catalog.folder_watched",
+      "status": 200
+    },
+    {
+      "seq": 162,
+      "class": "error",
+      "case_id": "catalog.folder_watched.error",
+      "route_id": "catalog.folder_watched",
+      "status": 400
+    },
+    {
+      "seq": 163,
+      "class": "normal",
+      "case_id": "catalog.folder_specials.save.normal",
+      "route_id": "catalog.folder_specials.save",
+      "status": 200
+    },
+    {
+      "seq": 164,
+      "class": "error",
+      "case_id": "catalog.folder_specials.save.error",
+      "route_id": "catalog.folder_specials.save",
+      "status": 400
+    },
+    {
+      "seq": 165,
+      "class": "normal",
+      "case_id": "catalog.folder_delete.normal",
+      "route_id": "catalog.folder_delete",
+      "status": 200
+    },
+    {
+      "seq": 166,
+      "class": "error",
+      "case_id": "catalog.folder_delete.missing-folder",
+      "route_id": "catalog.folder_delete",
+      "status": 400
+    },
+    {
+      "seq": 167,
+      "class": "normal",
+      "case_id": "artwork.movie_cover.multipart",
+      "route_id": "artwork.movie_cover",
+      "status": 200
+    },
+    {
+      "seq": 168,
+      "class": "boundary",
+      "case_id": "artwork.movie_cover.json-branch",
+      "route_id": "artwork.movie_cover",
+      "status": 400
+    },
+    {
+      "seq": 169,
+      "class": "error",
+      "case_id": "artwork.movie_cover.empty",
+      "route_id": "artwork.movie_cover",
+      "status": 400
+    },
+    {
+      "seq": 170,
+      "class": "error",
+      "case_id": "artwork.movie_cover.not-found",
+      "route_id": "artwork.movie_cover",
+      "status": 404
+    },
+    {
+      "seq": 171,
+      "class": "normal",
+      "case_id": "artwork.folder_backdrop.normal",
+      "route_id": "artwork.folder_backdrop",
+      "status": 200
+    },
+    {
+      "seq": 172,
+      "class": "boundary",
+      "case_id": "artwork.folder_backdrop.no-url",
+      "route_id": "artwork.folder_backdrop",
+      "status": 400
+    },
+    {
+      "seq": 173,
+      "class": "error",
+      "case_id": "artwork.folder_backdrop.no-folder",
+      "route_id": "artwork.folder_backdrop",
+      "status": 400
+    },
+    {
+      "seq": 174,
+      "class": "normal",
+      "case_id": "artwork.folder_cover.normal",
+      "route_id": "artwork.folder_cover",
+      "status": 200
+    },
+    {
+      "seq": 175,
+      "class": "error",
+      "case_id": "artwork.folder_cover.missing-url",
+      "route_id": "artwork.folder_cover",
+      "status": 400
+    },
+    {
+      "seq": 176,
+      "class": "normal",
+      "case_id": "artwork.continue_cover_reset.normal",
+      "route_id": "artwork.continue_cover_reset",
+      "status": 200
+    },
+    {
+      "seq": 177,
+      "class": "error",
+      "case_id": "artwork.continue_cover_reset.unauthorized",
+      "route_id": "artwork.continue_cover_reset",
+      "status": 401
+    },
+    {
+      "seq": 178,
+      "class": "boundary",
+      "case_id": "artwork.continue_cover.after-reset",
+      "route_id": "artwork.continue_cover",
+      "status": 404
+    },
+    {
+      "seq": 179,
+      "class": "normal",
+      "case_id": "catalog.library_passwords.save.normal",
+      "route_id": "catalog.library_passwords.save",
+      "status": 200
+    },
+    {
+      "seq": 180,
+      "class": "error",
+      "case_id": "catalog.library_passwords.save.missing-root",
+      "route_id": "catalog.library_passwords.save",
+      "status": 400
+    },
+    {
+      "seq": 181,
+      "class": "normal",
+      "case_id": "catalog.library_verify.correct",
+      "route_id": "catalog.library_verify",
+      "status": 200
+    },
+    {
+      "seq": 182,
+      "class": "boundary",
+      "case_id": "catalog.library_verify.wrong",
+      "route_id": "catalog.library_verify",
+      "status": 200
+    },
+    {
+      "seq": 183,
+      "class": "error",
+      "case_id": "catalog.library_verify.missing-root",
+      "route_id": "catalog.library_verify",
+      "status": 400
+    },
+    {
+      "seq": 184,
+      "class": "normal",
+      "case_id": "catalog.library_settings.save.empty-root",
+      "route_id": "catalog.library_settings.save",
+      "status": 200
+    },
+    {
+      "seq": 185,
+      "class": "boundary",
+      "case_id": "catalog.library_settings.save.javdatabase",
+      "route_id": "catalog.library_settings.save",
+      "status": 200
+    },
+    {
+      "seq": 186,
+      "class": "error",
+      "case_id": "catalog.library_settings.save.missing-root",
+      "route_id": "catalog.library_settings.save",
+      "status": 400
+    },
+    {
+      "seq": 187,
+      "class": "normal",
+      "case_id": "metadata.javdb_fetch.normal",
+      "route_id": "metadata.javdb_fetch",
+      "status": 200
+    },
+    {
+      "seq": 188,
+      "class": "boundary",
+      "case_id": "metadata.javdb_fetch.not-found",
+      "route_id": "metadata.javdb_fetch",
+      "status": 200
+    },
+    {
+      "seq": 189,
+      "class": "error",
+      "case_id": "metadata.javdb_fetch.missing-code",
+      "route_id": "metadata.javdb_fetch",
+      "status": 422
+    },
+    {
+      "seq": 190,
+      "class": "normal",
+      "case_id": "catalog.library_settings.restore-auto",
+      "route_id": "catalog.library_settings.save",
+      "status": 200
+    },
+    {
+      "seq": 191,
+      "class": "error",
+      "case_id": "metadata.javdb_fetch.wrong-library",
+      "route_id": "metadata.javdb_fetch",
+      "status": 400
+    },
+    {
+      "seq": 192,
+      "class": "normal",
+      "case_id": "metadata.movie_rescrape.normal",
+      "route_id": "metadata.movie_rescrape",
+      "status": 200
+    },
+    {
+      "seq": 193,
+      "class": "error",
+      "case_id": "metadata.movie_rescrape.not-found",
+      "route_id": "metadata.movie_rescrape",
+      "status": 400
+    },
+    {
+      "seq": 194,
+      "class": "boundary",
+      "case_id": "metadata.movie_rescrape.special",
+      "route_id": "metadata.movie_rescrape",
+      "status": 400
+    },
+    {
+      "seq": 195,
+      "class": "normal",
+      "case_id": "metadata.movie_manual_scrape.normal",
+      "route_id": "metadata.movie_manual_scrape",
+      "status": 200
+    },
+    {
+      "seq": 196,
+      "class": "error",
+      "case_id": "metadata.movie_manual_scrape.missing-query",
+      "route_id": "metadata.movie_manual_scrape",
+      "status": 400
+    },
+    {
+      "seq": 197,
+      "class": "normal",
+      "case_id": "metadata.rescrape_folder.normal",
+      "route_id": "metadata.rescrape_folder",
+      "status": 200
+    },
+    {
+      "seq": 198,
+      "class": "error",
+      "case_id": "metadata.rescrape_folder.empty-folder",
+      "route_id": "metadata.rescrape_folder",
+      "status": 400
+    },
+    {
+      "seq": 199,
+      "class": "boundary",
+      "case_id": "metadata.rescrape_folder.unknown-folder",
+      "route_id": "metadata.rescrape_folder",
+      "status": 400
+    },
+    {
+      "seq": 200,
+      "class": "normal",
+      "case_id": "metadata.search_scrape.normal",
+      "route_id": "metadata.search_scrape",
+      "status": 200
+    },
+    {
+      "seq": 201,
+      "class": "error",
+      "case_id": "metadata.search_scrape.missing-query",
+      "route_id": "metadata.search_scrape",
+      "status": 400
+    },
+    {
+      "seq": 202,
+      "class": "boundary",
+      "case_id": "metadata.search_scrape.unknown-scraper",
+      "route_id": "metadata.search_scrape",
+      "status": 200
+    },
+    {
+      "seq": 203,
+      "class": "normal",
+      "case_id": "metadata.rescrape_folder_manual.normal",
+      "route_id": "metadata.rescrape_folder_manual",
+      "status": 200
+    },
+    {
+      "seq": 204,
+      "class": "error",
+      "case_id": "metadata.rescrape_folder_manual.missing-query",
+      "route_id": "metadata.rescrape_folder_manual",
+      "status": 400
+    },
+    {
+      "seq": 205,
+      "class": "normal",
+      "case_id": "metadata.apply_folder_scrape.normal",
+      "route_id": "metadata.apply_folder_scrape",
+      "status": 200
+    },
+    {
+      "seq": 206,
+      "class": "error",
+      "case_id": "metadata.apply_folder_scrape.missing-source-id",
+      "route_id": "metadata.apply_folder_scrape",
+      "status": 400
+    },
+    {
+      "seq": 207,
+      "class": "normal",
+      "case_id": "metadata.search_backdrops.normal",
+      "route_id": "metadata.search_backdrops",
+      "status": 200
+    },
+    {
+      "seq": 208,
+      "class": "boundary",
+      "case_id": "metadata.search_backdrops.empty",
+      "route_id": "metadata.search_backdrops",
+      "status": 200
+    },
+    {
+      "seq": 209,
+      "class": "normal",
+      "case_id": "metadata.scraper_plugins.install.normal",
+      "route_id": "metadata.scraper_plugins.install",
+      "status": 200
+    },
+    {
+      "seq": 210,
+      "class": "error",
+      "case_id": "metadata.scraper_plugins.install.bad-suffix",
+      "route_id": "metadata.scraper_plugins.install",
+      "status": 400
+    },
+    {
+      "seq": 211,
+      "class": "normal",
+      "case_id": "metadata.scraper_plugins.enable.normal",
+      "route_id": "metadata.scraper_plugins.enable",
+      "status": 200
+    },
+    {
+      "seq": 212,
+      "class": "error",
+      "case_id": "metadata.scraper_plugins.enable.unknown",
+      "route_id": "metadata.scraper_plugins.enable",
+      "status": 404
+    },
+    {
+      "seq": 213,
+      "class": "normal",
+      "case_id": "metadata.scraper_plugins.disable.normal",
+      "route_id": "metadata.scraper_plugins.disable",
+      "status": 200
+    },
+    {
+      "seq": 214,
+      "class": "error",
+      "case_id": "metadata.scraper_plugins.disable.unknown",
+      "route_id": "metadata.scraper_plugins.disable",
+      "status": 404
+    },
+    {
+      "seq": 215,
+      "class": "normal",
+      "case_id": "metadata.scraper_plugins.delete.normal",
+      "route_id": "metadata.scraper_plugins.delete",
+      "status": 200
+    },
+    {
+      "seq": 216,
+      "class": "error",
+      "case_id": "metadata.scraper_plugins.delete.unknown",
+      "route_id": "metadata.scraper_plugins.delete",
+      "status": 404
+    },
+    {
+      "seq": 217,
+      "class": "normal",
+      "case_id": "subtitles.fonts.upload.normal",
+      "route_id": "subtitles.fonts.upload",
+      "status": 200
+    },
+    {
+      "seq": 218,
+      "class": "error",
+      "case_id": "subtitles.fonts.upload.bad-suffix",
+      "route_id": "subtitles.fonts.upload",
+      "status": 400
+    },
+    {
+      "seq": 219,
+      "class": "normal",
+      "case_id": "subtitles.fonts.delete.normal",
+      "route_id": "subtitles.fonts.delete",
+      "status": 200
+    },
+    {
+      "seq": 220,
+      "class": "error",
+      "case_id": "subtitles.fonts.delete.unknown",
+      "route_id": "subtitles.fonts.delete",
+      "status": 404
+    },
+    {
+      "seq": 221,
+      "class": "boundary",
+      "case_id": "subtitles.fonts.delete.empty-name",
+      "route_id": "subtitles.fonts.delete",
+      "status": 405
+    },
+    {
+      "seq": 222,
+      "class": "normal",
+      "case_id": "catalog.review_queue.approve.normal",
+      "route_id": "catalog.review_queue.approve",
+      "status": 200
+    },
+    {
+      "seq": 223,
+      "class": "boundary",
+      "case_id": "catalog.review_queue.approve.unknown",
+      "route_id": "catalog.review_queue.approve",
+      "status": 200
+    },
+    {
+      "seq": 224,
+      "class": "normal",
+      "case_id": "catalog.review_queue.clear.normal",
+      "route_id": "catalog.review_queue.clear",
+      "status": 200
+    },
+    {
+      "seq": 225,
+      "class": "normal",
+      "case_id": "catalog.movie_delete.normal",
+      "route_id": "catalog.movie_delete",
+      "status": 200
+    },
+    {
+      "seq": 226,
+      "class": "boundary",
+      "case_id": "catalog.movie_delete.unknown",
+      "route_id": "catalog.movie_delete",
+      "status": 200
+    },
+    {
+      "seq": 227,
+      "class": "error",
+      "case_id": "gateway.change_password.wrong-old",
+      "route_id": "gateway.change_password",
+      "status": 401
+    },
+    {
+      "seq": 228,
+      "class": "boundary",
+      "case_id": "gateway.change_password.short-new",
+      "route_id": "gateway.change_password",
+      "status": 400
+    },
+    {
+      "seq": 229,
+      "class": "normal",
+      "case_id": "gateway.auth_login.normal",
+      "route_id": "gateway.auth_login",
+      "status": 200
+    },
+    {
+      "seq": 230,
+      "class": "error",
+      "case_id": "gateway.auth_login.bad-credentials",
+      "route_id": "gateway.auth_login",
+      "status": 401
+    },
+    {
+      "seq": 231,
+      "class": "boundary",
+      "case_id": "gateway.auth_login.empty-body",
+      "route_id": "gateway.auth_login",
+      "status": 401
+    },
+    {
+      "seq": 232,
+      "class": "boundary",
+      "case_id": "gateway.auth_setup.already-initialized",
+      "route_id": "gateway.auth_setup",
+      "status": 409
+    },
+    {
+      "seq": 233,
+      "class": "boundary",
+      "case_id": "updater.perform.unsupported-mode",
+      "route_id": "updater.perform",
+      "status": 500
+    },
+    {
+      "seq": 234,
+      "class": "error",
+      "case_id": "updater.perform.missing-version",
+      "route_id": "updater.perform",
+      "status": 400
+    },
+    {
+      "seq": 235,
+      "class": "error",
+      "case_id": "updater.perform.no-release",
+      "route_id": "updater.perform",
+      "status": 500
+    },
+    {
+      "seq": 236,
+      "class": "normal",
+      "case_id": "backup.create.core.normal",
+      "route_id": "backup.create",
+      "status": 200
+    },
+    {
+      "seq": 237,
+      "class": "normal",
+      "case_id": "backup.create.full.normal",
+      "route_id": "backup.create",
+      "status": 200
+    },
+    {
+      "seq": 238,
+      "class": "normal",
+      "case_id": "backup.restore.normal",
+      "route_id": "backup.restore",
+      "status": 200
+    },
+    {
+      "seq": 239,
+      "class": "error",
+      "case_id": "backup.restore.missing-path",
+      "route_id": "backup.restore",
+      "status": 400
+    },
+    {
+      "seq": 240,
+      "class": "error",
+      "case_id": "backup.restore.bad-suffix",
+      "route_id": "backup.restore",
+      "status": 400
+    },
+    {
+      "seq": 241,
+      "class": "boundary",
+      "case_id": "backup.restore.not-found",
+      "route_id": "backup.restore",
+      "status": 400
+    },
+    {
+      "seq": 242,
+      "class": "error",
+      "case_id": "metadata.library_clear.missing-root",
+      "route_id": "metadata.library_clear",
+      "status": 400
+    },
+    {
+      "seq": 243,
+      "class": "normal",
+      "case_id": "metadata.library_clear.normal",
+      "route_id": "metadata.library_clear",
+      "status": 200
+    },
+    {
+      "seq": 244,
+      "class": "normal",
+      "case_id": "catalog.setup_save.normal",
+      "route_id": "catalog.setup_save",
+      "status": 200
+    },
+    {
+      "seq": 245,
+      "class": "normal",
+      "case_id": "gateway.change_password.success",
+      "route_id": "gateway.change_password",
+      "status": 200
+    },
+    {
+      "seq": 246,
+      "class": "error",
+      "case_id": "backup.restore_upload.no-file",
+      "route_id": "backup.restore_upload",
+      "status": 400
+    },
+    {
+      "seq": 247,
+      "class": "error",
+      "case_id": "backup.restore_upload.bad-suffix",
+      "route_id": "backup.restore_upload",
+      "status": 400
+    },
+    {
+      "seq": 248,
+      "class": "normal",
+      "case_id": "backup.restore_upload.normal",
+      "route_id": "backup.restore_upload",
+      "status": 200
+    },
+    {
+      "seq": 249,
+      "class": "error",
+      "case_id": "backup.restore_upload.corrupts-database",
+      "route_id": "backup.restore_upload",
+      "status": 500
+    },
+    {
+      "seq": 250,
+      "class": "normal",
+      "case_id": "updater.rollback.success",
+      "route_id": "updater.rollback",
+      "status": 200
+    }
+  ],
+  "run": {
+    "data_dir": "/private/var/folders/xb/v85z8m9n7lj_3w5qsrf1hk1r0000gn/T/a6-corpus-data-zef7bgfb",
+    "server_log": "/var/folders/xb/v85z8m9n7lj_3w5qsrf1hk1r0000gn/T/a6-corpus-log-vrrkfrnm/server.log",
+    "offline_audit": {
+      "schema": 1,
+      "mt_net_offline": "1",
+      "allow_live": false,
+      "tape_entries": 48,
+      "replay_hits": 27,
+      "replay_misses": [
+        "GET https://api.themoviedb.org/3/person/999999999?append_to_response=external_ids&language=zh-CN",
+        "GET https://api.themoviedb.org/3/movie/999999999/keywords",
+        "GET https://api.themoviedb.org/3/movie/999999999/videos?language=zh-CN",
+        "GET https://api.themoviedb.org/3/person/999999999/images",
+        "GET https://api.github.com/repos/ZASENJC/mediatree/releases",
+        "GET https://api.github.com/repos/ZASENJC/mediatree/releases",
+        "GET https://api.github.com/repos/ZASENJC/mediatree/releases/tags/1.1.01",
+        "GET https://api.github.com/repos/ZASENJC/mediatree/releases/tags/v1.1.01",
+        "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+        "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+        "GET https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg",
+        "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
+        "GET https://api.bgm.tv/search/subject/Dune?responseGroup=large",
+        "GET https://api.github.com/repos/ZASENJC/mediatree/releases"
+      ],
+      "distinct_replay_keys_hit": 24,
+      "blocked_connect_attempts": [],
+      "blocked_connect_count": 0,
+      "started_at": 1792577185.207353,
+      "finished_at": 1792577213.5907588
+    }
+  }
+}

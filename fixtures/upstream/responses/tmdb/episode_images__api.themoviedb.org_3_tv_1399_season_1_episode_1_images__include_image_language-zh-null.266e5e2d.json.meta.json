@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "episode_images",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/season/1/episode/1/images",
+    "params": {
+      "include_image_language": "zh,null"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/season/1/episode/1/images?include_image_language=zh%2Cnull",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:51:08Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=26705",
+    "etag": "W/\"a42cebff895538ad5fbc444be4d6d2fa29c082c2ca87862ba441c7bf640b8561\""
+  },
+  "body_file": "episode_images__api.themoviedb.org_3_tv_1399_season_1_episode_1_images__include_image_language-zh-null.266e5e2d.json",
+  "body_sha256": "a42cebff895538ad5fbc444be4d6d2fa29c082c2ca87862ba441c7bf640b8561",
+  "body_size": 3030,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_episode_images",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

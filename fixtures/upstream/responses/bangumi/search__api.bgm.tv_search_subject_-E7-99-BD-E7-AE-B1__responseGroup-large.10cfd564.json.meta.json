@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1",
+    "params": {
+      "responseGroup": "large"
+    },
+    "replay_key": "GET https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:09Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json; charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "max-age=3600"
+  },
+  "body_file": "search__api.bgm.tv_search_subject_-E7-99-BD-E7-AE-B1__responseGroup-large.10cfd564.json",
+  "body_sha256": "a753d3c977c57e18be982034d95c3b795d0387acaf8dd5b61c5fe0886345a2aa",
+  "body_size": 21945,
+  "status_class": "real_response",
+  "note": "bangumi.search_bangumi 动画样本",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

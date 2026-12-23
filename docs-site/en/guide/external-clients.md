@@ -1,31 +1,45 @@
 # External Clients
 
-MediaTree's primary interface is the Web app, but it also supports external playback and client access patterns.
+## Play with IINA, mpv or VLC
 
-## External Players
+Open a movie and use the buttons below the player:
 
-Movie detail pages can generate external playback links and M3U playlists for VLC, IINA, mpv, and similar players.
+- **IINA** or **MPV**: opens that player directly. It must be installed on this device and able to open links from a web page.
+- **Copy link** (复制链接): copies the address. Paste it into "Open network stream" in VLC or another player.
 
-Typical URL format:
+If the movie has external subtitles, the copied link is a playlist, and the player loads the subtitles too.
+
+The link contains a temporary pass that works for 6 hours. After that, copy it again. Anyone who has the link can play the video during that time.
+
+What you watch in an external player is not recorded in MediaTree.
+
+### A link that keeps working
+
+For a link that does not expire, put the account in the address:
 
 ```text
-http://your-server:27580/api/external-play/{movie_id}.m3u
+http://user:password@your-address:27580/api/stream/MOVIE_ID
 ```
 
-These links use short-lived media access tokens so media files are not exposed without application authorization.
+The movie ID is the number at the end of the address of the movie page. The password stays readable in the history of the player, so do not do this on a shared device.
 
-## Android Client
+### The link does not open
 
-The standalone Android client lives at [ZASENJC/mediatree-app](https://github.com/ZASENJC/mediatree-app). It can connect to MediaTree and can also work as an independent client for Jellyfin, Emby, SMB, and WebDAV.
+- The player must be able to reach MediaTree. A link with `localhost` does not work on another device. Open the web page through the address of the machine first, then copy the link.
+- If you use an HTTPS reverse proxy and the playlist contains `http://` addresses, set [`TRUSTED_PROXIES`](/en/guide/configuration#behind-a-reverse-proxy).
 
-For MediaTree, use a server URL such as:
+## Android app
+
+Install the separate Android app [ZASENJC/mediatree-app](https://github.com/ZASENJC/mediatree-app) and enter the address of MediaTree, for example:
 
 ```text
 http://192.168.1.10:27580
 ```
 
-For access outside your home network, configure a reverse proxy, HTTPS, and a strong password first.
+The app can also connect to Jellyfin, Emby, SMB and WebDAV directly.
 
-## Jellyfin / Emby Note
+Before you allow access from the internet, set up an HTTPS reverse proxy and a strong password.
 
-MediaTree can generate external player playlists, but it is not a full Jellyfin/Emby-compatible server. Use a real Jellyfin or Emby server when you need their native protocols.
+## Jellyfin and Emby clients
+
+They cannot connect to MediaTree. MediaTree does not implement the Jellyfin or Emby API.

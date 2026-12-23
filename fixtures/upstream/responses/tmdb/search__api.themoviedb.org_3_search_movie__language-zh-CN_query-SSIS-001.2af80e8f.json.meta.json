@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "SSIS-001",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=SSIS-001",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:08Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=15367",
+    "etag": "W/\"0e23279b004381f72a34159d5c7dfd1f76289c4056b66ccad6792d8da2e14af2\""
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-SSIS-001.2af80e8f.json",
+  "body_sha256": "0e23279b004381f72a34159d5c7dfd1f76289c4056b66ccad6792d8da2e14af2",
+  "body_size": 57,
+  "status_class": "real_response",
+  "note": "round3 搜索缺口：B3a miss 的 tmdb search/movie query='SSIS-001'",
+  "round": 3,
+  "for": "B3a/search-matrix (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

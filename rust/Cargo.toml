@@ -1,0 +1,257 @@
+# MediaTree Rust workspace root (task card C1).
+#
+# The directory layout is defined by docs/rust-refactor/02-architecture.md
+# section 6; ownership lanes by docs/rust-refactor/07-workstreams.md section 1.
+# Read both before adding a member: membership is *owned*
+# (06-collaboration.md red line 1, enforced by `cargo xtask check-owners`).
+#
+# Directory -> owner lane
+#   crates/contracts, crates/storage-api   contract owner (C2 / D2) + D lane
+#   crates/sdk                             C lane (C3)
+#   crates/mt-*                            C lane (C7), except mt-naming / mt-localmeta
+#   crates/mt-store                        D lane (D2)
+#   services/host, services/gateway        C lane (C4 / C5)
+#   services/storaged                      D lane (D3)
+#   services/plugin-runner                 E lane
+#   modules/<id>                           E lane, one implementer per module
+#   plugins/<name>                         E lane
+#   tools/contract-harness, tools/fixture-gen   A lane (A10 / A4)
+#   xtask                                  C lane (this card)
+#
+# Why the members list is explicit instead of globbed: the W0 workspace only has
+# `xtask`. A glob such as `crates/*` fails outright while one of the directories
+# it matches has no Cargo.toml ("failed to read .../crates/*/Cargo.toml"), so
+# placeholder directories would break every cargo command in the repo. Instead
+# each planned directory holds a README naming its owning card, and that card
+# adds its own entry to `members` together with its Cargo.toml. `check-owners`
+# fails when a Cargo.toml on disk is not a member and when a member has no
+# Cargo.toml, so a forgotten entry is a loud CI failure rather than a silent
+# stray crate.
+
+[workspace]
+resolver = "2"
+members = [
+  # --- W0: the workspace skeleton itself (C1) ------------------------------
+  "xtask",
+  # --- added by later cards, in card order --------------------------------
+  "crates/contracts",         # C2  DTO, ModuleManifest, events, error envelope
+  "crates/storage-api",       # D3  storaged command definitions
+  "crates/sdk",               # C3  Module trait, in-process / UDS runners
+  "crates/mt-ipc",            # C7  UDS client + server, X-MT-* headers
+  "crates/mt-proc",           # C7  external processes (ffmpeg / ffprobe / docker)
+  "crates/mt-net",            # C7  outbound HTTP with host allowlist
+  "crates/mt-fs",             # C7  path containment, atomic writes
+  "crates/mt-auth",           # C7  token signing, PBKDF2 storage format
+  "crates/mt-naming",       # E3  anime_naming.py + title_match.py
+  "crates/mt-localmeta",    # E3  services/folders.py + local artwork lookups
+  "crates/mt-store",          # D1  migrations; D2 adds read-only connections, authorizer, py_json_dumps
+  "services/host",        # C4  PID 1 supervisor, capabilities, runtime.db
+  "services/gateway",     # C5  frozen allowlist, UDS reverse proxy, SPA
+  "services/storaged",        # D3  the only writer
+  "services/plugin-runner",   # E6  one process per Wasm plugin
+  "modules/catalog",      # E1  read path first, then writes
+  "modules/user-state",     # E2
+  "modules/scan",           # E4
+  "modules/watcher",        # E5
+  "modules/metadata",       # E10
+  "modules/artwork",        # E11
+  "modules/media-probe",    # E12
+  "modules/playback",       # E13
+  "modules/subtitles",      # E14
+  "modules/backup",         # E15
+  "modules/updater",        # E16
+  # "plugins/tmdb",           # E7
+  # "plugins/bangumi",        # E8
+  # "plugins/javdatabase",    # E9
+  # "tools/contract-harness", # A10
+  # "tools/fixture-gen",      # A4
+]
+
+[workspace.package]
+# Inherited by every member. Crates are never released on their own: a module's
+# version *is* the app package version (ADR-009), so the concrete number is
+# stamped by the release build (G3), not carried in the workspace.
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# Versions and shared features live here. Members add the features their own APIs need.
+arc-swap = "1"
+axum = "0.8"
+base64 = "0.22"
+bytes = "1"
+chardetng = "1"
+clap = { version = "4", features = ["derive"] }
+contracts = { version = "0.0.0", path = "crates/contracts" }
+encoding_rs = "0.8"
+flate2 = "1"
+futures-core = "0.3"
+futures-util = { version = "0.3", default-features = false }
+getrandom = "0.3"
+hmac = "0.12"
+http-body-util = "0.1"
+httpdate = "1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "pnm", "tiff", "webp"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+jpeg-encoder = "0.7.1"
+md-5 = "0.10"
+mt-auth = { version = "0.0.0", path = "crates/mt-auth" }
+mt-localmeta = { version = "0.0.0", path = "crates/mt-localmeta" }
+mt-naming = { version = "0.0.0", path = "crates/mt-naming" }
+mt-net = { version = "0.0.0", path = "crates/mt-net" }
+mt-fs = { version = "0.0.0", path = "crates/mt-fs" }
+mt-ipc = { version = "0.0.0", path = "crates/mt-ipc" }
+mt-proc = { version = "0.0.0", path = "crates/mt-proc" }
+mt-store = { version = "0.0.0", path = "crates/mt-store" }
+pinyin = { version = "0.11", default-features = false, features = ["heteronym", "plain"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["http2", "rustls-tls"] }
+ring = "0.17"
+roxmltree = "0.21"
+rusqlite = { version = "0.41.1", features = ["backup", "bundled", "hooks"] }
+rustix = { version = "1.1.6", features = ["process"] }
+sdk = { version = "0.0.0", path = "crates/sdk" }
+serde = { version = "1", features = ["derive"] }
+# Python dicts preserve insertion order, including nested objects written to SQLite.
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+storage-api = { version = "0.0.0", path = "crates/storage-api" }
+subtle = "2"
+tar = "0.4"
+tempfile = "3"
+tokio = "1.54.1"
+tokio-util = "0.7"
+tower = { version = "0.5", features = ["util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+wasmtime = "50.0.5"
+wasmtime-wasi = "50.0.5"
+# Deflate goes through `flate2`, whose default backend is pure Rust.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
+
+[workspace.lints.rust]
+# Crate roots forbid unsafe; this also covers tests and examples.
+unsafe_code = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Plugins are compiled whenever a test starts the application, passwords are hashed and
+# covers are resized. Unoptimized, that takes minutes.
+[profile.dev.package.artwork]
+opt-level = 1
+[profile.dev.package."cranelift-codegen"]
+opt-level = 2
+debug = false
+[profile.dev.package."cranelift-entity"]
+opt-level = 2
+debug = false
+[profile.dev.package."cranelift-bforest"]
+opt-level = 2
+debug = false
+[profile.dev.package."cranelift-frontend"]
+opt-level = 2
+debug = false
+[profile.dev.package."regalloc2"]
+opt-level = 2
+debug = false
+[profile.dev.package."wasmparser@0.261.0"]
+opt-level = 2
+debug = false
+[profile.dev.package."wasmtime-environ"]
+opt-level = 2
+debug = false
+[profile.dev.package."wasmtime-internal-cranelift"]
+opt-level = 2
+debug = false
+[profile.dev.package."image"]
+opt-level = 2
+debug = false
+[profile.dev.package."png"]
+opt-level = 2
+debug = false
+[profile.dev.package."fdeflate"]
+opt-level = 2
+debug = false
+[profile.dev.package."zune-jpeg"]
+opt-level = 2
+debug = false
+[profile.dev.package."jpeg-encoder"]
+opt-level = 2
+debug = false
+[profile.dev.package."sha2"]
+opt-level = 2
+debug = false
+
+# Machine-readable project metadata. `cargo xtask` reads this through
+# `cargo metadata`, so keep the shape stable (scripts and CI parse it).
+[workspace.metadata.mediatree]
+# Version of the native/plugin boundary (03-contracts.md section 2:
+# protocol.contracts = ">=1.0.0, <2.0.0"). Bumped only through a CCR.
+contract-version = "1.0.0"
+# BASE_API_VERSION for the first Rust cutover (ADR-009: full image update).
+base-api-version = 2
+# Path of the external HTTP contract, relative to the repository root, and the
+# counts `cargo xtask check-routes` / `check-public` hold it to. The numbers are
+# ADR-013's convention: 103 rows = 103 decorators, 101 handler functions,
+# 11 public rows.
+[workspace.metadata.mediatree.routes]
+contract = "contracts/routes.yaml"
+route-rows = 103
+handler-functions = 101
+public-rows = 11
+get-head-pairs = 2
+
+# Ownership table (07-workstreams.md section 1), consumed by
+# `cargo xtask check-owners`. Every crate directory and every loose file under
+# `rust/` must be covered by exactly one lane here; a container directory
+# (`crates/`, `services/`, ...) may stay unowned as long as all of its children
+# are owned. `.github/CODEOWNERS` does not exist yet - G4 adds it and
+# check-owners then cross-checks both.
+[workspace.metadata.mediatree.lanes]
+A = [
+  "rust/crates/contracts/",
+  "rust/crates/storage-api/",
+  "rust/tools/",
+  "contracts/",
+  "fixtures/",
+  "tools/golden/",
+]
+B = ["docs/rust-refactor/specs/", "fixtures/golden/", "tools/golden/"]
+C = [
+  "rust/Cargo.toml",
+  "rust/Cargo.lock",
+  "rust/rust-toolchain.toml",
+  "rust/deny.toml",
+  "rust/.gitignore",
+  "rust/README.md",
+  "rust/.cargo/",
+  "rust/xtask/",
+  "rust/crates/sdk/",
+  "rust/crates/mt-ipc/",
+  "rust/crates/mt-proc/",
+  "rust/crates/mt-net/",
+  "rust/crates/mt-fs/",
+  "rust/crates/mt-auth/",
+  "rust/services/host/",
+  "rust/services/gateway/",
+]
+D = ["rust/crates/mt-store/", "rust/services/storaged/"]
+E = [
+  "rust/modules/",
+  "rust/plugins/",
+  "rust/services/plugin-runner/",
+  "rust/crates/mt-naming/",
+  "rust/crates/mt-localmeta/",
+]
+F = ["frontend/"]
+G = ["Dockerfile", "docker/", "scripts/", ".github/workflows/"]

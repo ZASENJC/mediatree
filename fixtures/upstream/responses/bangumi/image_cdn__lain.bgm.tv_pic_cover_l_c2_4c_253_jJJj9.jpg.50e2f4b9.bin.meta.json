@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://lain.bgm.tv/pic/cover/l/c2/4c/253_jJJj9.jpg",
+    "params": {},
+    "replay_key": "GET https://lain.bgm.tv/pic/cover/l/c2/4c/253_jJJj9.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:13Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "77719",
+    "last-modified": "Mon, 26 Mar 2018 18:13:57 GMT",
+    "etag": "\"5ab93865-1d630\"",
+    "cache-control": "max-age=2592000"
+  },
+  "body_file": "image_cdn__lain.bgm.tv_pic_cover_l_c2_4c_253_jJJj9.jpg.50e2f4b9.bin",
+  "body_sha256": "f70959b0475c66cbfbbe9e96f807cbbc385f136152c7f3d311e347e903201eb7",
+  "body_size": 77719,
+  "status_class": "real_response",
+  "note": "lain.bgm.tv 大海报（bangumi detail images.large，封面缓存输入）",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

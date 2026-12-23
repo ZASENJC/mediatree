@@ -1,0 +1,355 @@
+{
+ "count": 18,
+ "results": [
+  {
+   "candidate_names": [
+    "Show"
+   ],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 0,
+    "reasons": [
+     "season_pattern:+4tv"
+    ],
+    "tv_score": 4
+   },
+   "inferred": "tv",
+   "movie": {
+    "folder_levels": "Show/S01",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 2,
+    "reasons": [
+     "existing_tmdb_type_tv:+5tv",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 5
+   },
+   "inferred": "tv",
+   "movie": {
+    "path": "",
+    "tmdb_type": "tv"
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 7,
+    "reasons": [
+     "existing_tmdb_type_movie:+5movie",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "path": "",
+    "tmdb_type": "movie"
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 2,
+    "reasons": [
+     "existing_tmdb_episode:+5tv",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 5
+   },
+   "inferred": "tv",
+   "movie": {
+    "path": "",
+    "tmdb_season": 1
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 2,
+    "reasons": [
+     "existing_tmdb_episode:+5tv",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 5
+   },
+   "inferred": "tv",
+   "movie": {
+    "path": "",
+    "tmdb_episode": 5
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 2,
+    "reasons": [
+     "nfo_tvshow:+5tv",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 5
+   },
+   "inferred": "tv",
+   "movie": {
+    "local_metadata": {
+     "nfo": {
+      "nfo_type": "tvshow"
+     }
+    },
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 2,
+    "reasons": [
+     "nfo_episodedetails:+5tv",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 5
+   },
+   "inferred": "tv",
+   "movie": {
+    "local_metadata": {
+     "nfo": {
+      "nfo_type": "episodedetails"
+     }
+    },
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 2,
+    "reasons": [
+     "nfo_episode:+5tv",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 5
+   },
+   "inferred": "tv",
+   "movie": {
+    "local_metadata": {
+     "nfo": {
+      "nfo_type": "episode"
+     }
+    },
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 7,
+    "reasons": [
+     "nfo_movie:+5movie",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "local_metadata": {
+     "nfo": {
+      "nfo_type": "movie"
+     }
+    },
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 7,
+    "reasons": [
+     "nfo_movie:+5movie",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "local_metadata": "{\"nfo\": {\"nfo_type\": \"movie\"}}",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 2,
+    "reasons": [
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "local_metadata": "not json",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show.S01E01.1080p"
+   ],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 0,
+    "reasons": [
+     "episode_pattern:+5tv"
+    ],
+    "tv_score": 5
+   },
+   "inferred": "tv",
+   "movie": {
+    "folder_levels": "Movies",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Movie.Name.1999.1080p.BluRay"
+   ],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 2,
+    "reasons": [
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show S02",
+    "E05"
+   ],
+   "debug": {
+    "file_count": 0,
+    "inferred": "tv",
+    "movie_score": 0,
+    "reasons": [
+     "episode_pattern:+5tv",
+     "season_pattern:+4tv"
+    ],
+    "tv_score": 9
+   },
+   "inferred": "tv",
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show (1999) [1080p]"
+   ],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 4,
+    "reasons": [
+     "year_no_episode:+2movie",
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show CD1"
+   ],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 2,
+    "reasons": [
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [
+    "Show CD1",
+    "Show CD2"
+   ],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 2,
+    "reasons": [
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  },
+  {
+   "candidate_names": [],
+   "debug": {
+    "file_count": 0,
+    "inferred": "movie",
+    "movie_score": 2,
+    "reasons": [
+     "no_season_episode_structure:+2movie"
+    ],
+    "tv_score": 0
+   },
+   "inferred": "movie",
+   "movie": {
+    "folder_levels": "",
+    "path": ""
+   }
+  }
+ ],
+ "schema": "mediatree.golden.naming/1"
+}

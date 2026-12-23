@@ -1,0 +1,163 @@
+{
+ "count": 15,
+ "results": [
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "S01",
+   "folder_path": "",
+   "infer_season_number": 1,
+   "is_season_folder": true
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Season 3",
+   "folder_path": "",
+   "infer_season_number": 3,
+   "is_season_folder": true
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "第4季",
+   "folder_path": "",
+   "infer_season_number": 4,
+   "is_season_folder": true
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Specials",
+   "folder_path": "",
+   "infer_season_number": 0,
+   "is_season_folder": true
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "sp",
+   "folder_path": "",
+   "infer_season_number": null,
+   "is_season_folder": false
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Cour 2",
+   "folder_path": "",
+   "infer_season_number": 2,
+   "is_season_folder": true
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "root/Show/S02/E01.mkv",
+   "infer_season_number": 2,
+   "is_season_folder": false
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "root/Show/Specials/E01.mkv",
+   "infer_season_number": 0,
+   "is_season_folder": false
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "",
+   "infer_season_number": 2,
+   "is_season_folder": false
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "",
+   "infer_season_number": 2,
+   "is_season_folder": false
+  },
+  {
+   "data": {
+    "seasons": [],
+    "tmdb_type": "tv"
+   },
+   "existing_season": 3,
+   "folder_name": "Show",
+   "folder_path": "",
+   "infer_season_number": 3,
+   "is_season_folder": false
+  },
+  {
+   "data": {
+    "seasons": [],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "",
+   "infer_season_number": 1,
+   "is_season_folder": false
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "",
+   "infer_season_number": 0,
+   "is_season_folder": false
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 1
+     }
+    ],
+    "tmdb_type": "movie"
+   },
+   "existing_season": 5,
+   "folder_name": "Show",
+   "folder_path": "",
+   "infer_season_number": null,
+   "is_season_folder": false
+  },
+  {
+   "data": {},
+   "existing_season": null,
+   "folder_name": "S100",
+   "folder_path": "",
+   "infer_season_number": 100,
+   "is_season_folder": true
+  }
+ ],
+ "schema": "mediatree.golden.naming/1"
+}

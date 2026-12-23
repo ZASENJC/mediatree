@@ -1,0 +1,182 @@
+{
+ "helper_invocations": [
+  {
+   "compose_helper_log_line": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v mediatree_data:/out -i docker:cli sh -c '<helper script>'",
+   "compose_script": "mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; cat > /tmp/c.yml && docker compose -f /tmp/c.yml --project-name mediatree up -d",
+   "data_dir": "/app/data",
+   "log_mount": [
+    "-v",
+    "mediatree_data:/out"
+   ],
+   "run_helper_argv_without_script": [
+    "docker",
+    "run",
+    "--rm",
+    "-v",
+    "/var/run/docker.sock:/var/run/docker.sock",
+    "-v",
+    "mediatree_data:/out",
+    "docker:cli",
+    "sh",
+    "-c"
+   ],
+   "run_helper_log_line": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v mediatree_data:/out docker:cli sh -c '<helper script>'",
+   "scenario": "S02_named_data_volume"
+  },
+  {
+   "compose_helper_log_line": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /host/data:/out -i docker:cli sh -c '<helper script>'",
+   "compose_script": "mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; cat > /tmp/c.yml && docker compose -f /tmp/c.yml --project-name mediatree up -d",
+   "data_dir": "/app/data",
+   "log_mount": [
+    "-v",
+    "/host/data:/out"
+   ],
+   "run_helper_argv_without_script": [
+    "docker",
+    "run",
+    "--rm",
+    "-v",
+    "/var/run/docker.sock:/var/run/docker.sock",
+    "-v",
+    "/host/data:/out",
+    "docker:cli",
+    "sh",
+    "-c"
+   ],
+   "run_helper_log_line": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /host/data:/out docker:cli sh -c '<helper script>'",
+   "scenario": "S11_compose_managed_compose_file"
+  }
+ ],
+ "helper_log_mount": [
+  {
+   "args": [],
+   "data_dir": "/app/data",
+   "scenario": "S01_bind_only_minimal"
+  },
+  {
+   "args": [],
+   "data_dir": "/data",
+   "scenario": "S01_bind_only_minimal"
+  },
+  {
+   "args": [],
+   "data_dir": "/app/data/",
+   "scenario": "S01_bind_only_minimal"
+  },
+  {
+   "args": [
+    "-v",
+    "mediatree_data:/out"
+   ],
+   "data_dir": "/app/data",
+   "scenario": "S02_named_data_volume"
+  },
+  {
+   "args": [],
+   "data_dir": "/data",
+   "scenario": "S02_named_data_volume"
+  },
+  {
+   "args": [
+    "-v",
+    "mediatree_data:/out"
+   ],
+   "data_dir": "/app/data/",
+   "scenario": "S02_named_data_volume"
+  },
+  {
+   "args": [
+    "-v",
+    "mediatree_data:/out"
+   ],
+   "data_dir": "/app/data",
+   "scenario": "S03_mixed_named_and_bind"
+  },
+  {
+   "args": [],
+   "data_dir": "/data",
+   "scenario": "S03_mixed_named_and_bind"
+  },
+  {
+   "args": [
+    "-v",
+    "mediatree_data:/out"
+   ],
+   "data_dir": "/app/data/",
+   "scenario": "S03_mixed_named_and_bind"
+  },
+  {
+   "args": [
+    "-v",
+    "/host/data:/out"
+   ],
+   "data_dir": "/app/data",
+   "scenario": "S05_puid_pgid_user"
+  },
+  {
+   "args": [],
+   "data_dir": "/data",
+   "scenario": "S05_puid_pgid_user"
+  },
+  {
+   "args": [
+    "-v",
+    "/host/data:/out"
+   ],
+   "data_dir": "/app/data/",
+   "scenario": "S05_puid_pgid_user"
+  },
+  {
+   "args": [
+    "-v",
+    "/host/data:/out"
+   ],
+   "data_dir": "/app/data",
+   "scenario": "S11_compose_managed_compose_file"
+  },
+  {
+   "args": [],
+   "data_dir": "/data",
+   "scenario": "S11_compose_managed_compose_file"
+  },
+  {
+   "args": [
+    "-v",
+    "/host/data:/out"
+   ],
+   "data_dir": "/app/data/",
+   "scenario": "S11_compose_managed_compose_file"
+  },
+  {
+   "args": [
+    "-v",
+    "mediatree_data:/out"
+   ],
+   "data_dir": "/app/data",
+   "scenario": "S21_mount_without_destination"
+  },
+  {
+   "args": [],
+   "data_dir": "/data",
+   "scenario": "S21_mount_without_destination"
+  },
+  {
+   "args": [
+    "-v",
+    "mediatree_data:/out"
+   ],
+   "data_dir": "/app/data/",
+   "scenario": "S21_mount_without_destination"
+  }
+ ],
+ "log_redirect_snippet": {
+  "chars": 144,
+  "line_count": 1,
+  "lines": [
+   "mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; "
+  ],
+  "sha256": "baca2af2723c85b4dda2241b39a4367789b2ce67d157b73a2d11a2f48f5df13c",
+  "text": "mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; "
+ },
+ "schema": "mediatree.golden.updater_delivery/1"
+}

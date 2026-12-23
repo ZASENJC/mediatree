@@ -1,0 +1,4399 @@
+{
+ "count": 21,
+ "results": [
+  {
+   "chars": 1709,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t"
+    ],
+    "extra_hosts": [],
+    "group_add": [],
+    "init": false,
+    "is_compose_managed": false,
+    "labels": {},
+    "log_config": {
+     "Config": {},
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {},
+    "privileged": false,
+    "restart_policy": {},
+    "security_opt": [],
+    "stop_timeout": 0,
+    "user": ""
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Plain docker-run deployment: one read-only media bind, no hardening settings.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S01_bind_only_minimal",
+   "sha256": "d8a6f4631525c4d940615b6ea6cc2f38d4dbd325fd40bed88e8013ade691d4ea",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 860,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 924,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 994,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1068,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1424,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1580,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1651,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2077,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "mediatree",
+    "compose_service": "mediatree",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": true,
+    "labels": {
+     "com.docker.compose.project": "mediatree",
+     "com.docker.compose.service": "mediatree"
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "The compose example: data lives on a named volume with SELinux mode z.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=mediatree",
+    "-l",
+    "com.docker.compose.service=mediatree",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S02_named_data_volume",
+   "sha256": "9879231f057e7df667a4db505276fe620e4cbef142013fa28797f0e8978afe1d",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1228,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1292,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1362,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1436,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1792,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1948,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 2019,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2091,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "rw",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/app/cache",
+      "Mode": "z",
+      "Name": "mediatree_cache",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     },
+     {
+      "Destination": "/media/anime",
+      "Mode": "ro,z",
+      "RW": false,
+      "Source": "/host/anime",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data -v mediatree_cache:/app/cache:z -v /host/movies:/media/movies:ro -v /host/anime:/media/anime:ro,z -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Several named volumes plus several binds, one rw, one ro, one z.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data",
+    "-v",
+    "mediatree_cache:/app/cache:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-v",
+    "/host/anime:/media/anime:ro,z",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S03_mixed_named_and_bind",
+   "sha256": "2a4ef0d62981f1e517de6fd3daca887cccfa8b8467f2d3fbb209d5d7fcff182e",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1242,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1306,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1376,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1450,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1806,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1962,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 2033,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data -v mediatree_cache:/app/cache:z -v /host/movies:/media/movies:ro -v /host/anime:/media/anime:ro,z -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 1998,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/junk",
+      "Mode": "",
+      "Name": "",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Anonymous volume first, then a real bind: the anonymous one must be dropped.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S04_anonymous_volume_skipped",
+   "sha256": "bf54f9ec7676d4b84cd5bb5dec5e701d04ec1a8fbbb9b20a2a8f85f30ab9a3af",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1149,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1213,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1283,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1357,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1713,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1869,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1940,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 1957,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {},
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "rw",
+      "RW": true,
+      "Source": "/host/data",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1026:100"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/data:/app/data -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1026:100 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "PUID/PGID resolved to a numeric uid:gid by compose interpolation.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "/host/data:/app/data",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1026:100",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S05_puid_pgid_user",
+   "sha256": "7900244e7cd6dde0182ccb5bee310c1c3a0c76efe9c4c9ce635ee0bdbd9819f3",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1108,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1172,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1242,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1316,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1672,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1828,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1899,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/data:/app/data -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1026:100 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2135,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "mediatree",
+    "compose_service": "mediatree",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video",
+     "render"
+    ],
+    "init": true,
+    "is_compose_managed": true,
+    "labels": {
+     "com.docker.compose.project": "mediatree",
+     "com.docker.compose.service": "mediatree"
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true",
+     "apparmor=docker-default"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --group-add render --security-opt no-new-privileges:true --security-opt apparmor=docker-default --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "no-new-privileges, group_add, init and a stop timeout together.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--group-add",
+    "render",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--security-opt",
+    "apparmor=docker-default",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=mediatree",
+    "-l",
+    "com.docker.compose.service=mediatree",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S06_hardening",
+   "sha256": "d7044bfec0d8a4fc88060738eedd3a432041aebe59e3b9fd9e87cbd3d27534cf",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1286,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1350,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1420,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1494,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1850,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 2006,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 2077,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --group-add render --security-opt no-new-privileges:true --security-opt apparmor=docker-default --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2066,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     },
+     {
+      "CgroupPermissions": "rw",
+      "PathInContainer": "/dev/nvidia0",
+      "PathOnHost": "/dev/nvidia0"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --device /dev/nvidia0:/dev/nvidia0:rw --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Hardware transcoding device with non-default cgroup permissions.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--device",
+    "/dev/nvidia0:/dev/nvidia0:rw",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S07_devices",
+   "sha256": "c868ac19a3a5e457f4f5e246d81bcd7de10d95a89937faf1eaf4680f225118a8",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1217,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1281,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1351,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1425,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1781,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1937,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 2008,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --device /dev/nvidia0:/dev/nvidia0:rw --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2060,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway",
+     "proxy.local:10.0.0.7"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --add-host proxy.local:10.0.0.7 --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "extra_hosts entry used for a host-side proxy.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--add-host",
+    "proxy.local:10.0.0.7",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S08_extra_hosts",
+   "sha256": "f036bcdd651f8f6a6384f7b1602c0398db2de4c539eafe1f66247dcb946d3095",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1211,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1275,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1345,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1419,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1775,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1931,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 2002,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --add-host proxy.local:10.0.0.7 --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2073,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "5m",
+      "tag": "mediatree"
+     },
+     "Type": "journald"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-driver journald --log-opt tag=mediatree --log-opt max-size=5m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "A non json-file driver: both --log-driver and --log-opt are emitted.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-driver",
+    "journald",
+    "--log-opt",
+    "tag=mediatree",
+    "--log-opt",
+    "max-size=5m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S09_log_config_journald",
+   "sha256": "09cd7cb87cd463b776eff3427e25782322f0554ddc75f98553ca26cc2e0e36b1",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1224,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1288,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1358,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1432,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1788,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1944,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 2015,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-driver journald --log-opt tag=mediatree --log-opt max-size=5m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2049,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-file": "3",
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m --log-opt max-file=3 -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "json-file WITH options: the driver is skipped for docker run but not for compose.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "--log-opt",
+    "max-file=3",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S10_log_config_jsonfile_options",
+   "sha256": "c2d27bd62f45743837b5d303fde3cca1ab49b433f3cb391f37525e5232e02fb0",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1200,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1264,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1334,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1408,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1764,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1920,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1991,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m --log-opt max-file=3 -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2025,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "mediatree",
+    "compose_service": "mediatree",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_PASS=s3cr3t",
+     "COMPOSE_FILE=/tmp/compose.yml",
+     "COMPOSE_PROJECT_NAME=mediatree"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": true,
+    "labels": {
+     "com.docker.compose.project": "mediatree",
+     "com.docker.compose.service": "mediatree"
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/compose.yml",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/tmp/compose.yml",
+      "Type": "bind"
+     },
+     {
+      "Destination": "/app/data",
+      "Mode": "rw",
+      "RW": true,
+      "Source": "/host/data",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/data:/app/data -e AUTH_PASS=s3cr3t -e COMPOSE_PROJECT_NAME=mediatree --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Compose-managed container: legacy COMPOSE_FILE env and a /compose.yml mount must both be skipped.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "/host/data:/app/data",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "COMPOSE_PROJECT_NAME=mediatree",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=mediatree",
+    "-l",
+    "com.docker.compose.service=mediatree",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S11_compose_managed_compose_file",
+   "sha256": "19604807f6fa54a343e79887b155b49451a104a8001952118fd08054fd8edfda",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1176,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1240,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1310,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1384,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1740,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1896,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1967,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v /host/data:/app/data -e AUTH_PASS=s3cr3t -e COMPOSE_PROJECT_NAME=mediatree --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project=mediatree -l com.docker.compose.service=mediatree zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2053,
+   "config": {
+    "binds": [],
+    "cap_add": [
+     "SYS_ADMIN",
+     "NET_ADMIN"
+    ],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {},
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "host",
+    "port_bindings": {},
+    "privileged": true,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --network host --privileged --cap-add SYS_ADMIN --cap-add NET_ADMIN --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Privileged with extra capabilities and host networking.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--network",
+    "host",
+    "--privileged",
+    "--cap-add",
+    "SYS_ADMIN",
+    "--cap-add",
+    "NET_ADMIN",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S12_plain_run_flags",
+   "sha256": "c67119b1e06302fcfc616e68d38ceca6cf742a6c37bf862d46448c9c42afc286",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1204,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1268,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1338,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1412,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1768,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1924,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1995,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --network host --privileged --cap-add SYS_ADMIN --cap-add NET_ADMIN --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2008,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {},
+    "privileged": false,
+    "restart_policy": {
+     "Name": "always"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart always -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "No ports at all, restart always: the compose file must not emit an empty ports block.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "always",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S13_restart_policy_only",
+   "sha256": "570c58367f14db1319fc6c39d1fa798e6d9c4d02e9d88eb05bbedef6ed562b4b",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1159,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1223,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1293,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1367,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1723,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1879,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1950,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart always -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2063,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      },
+      {
+       "HostIp": "127.0.0.1",
+       "HostPort": "27581"
+      }
+     ],
+     "9000/udp": [
+      {
+       "HostIp": "",
+       "HostPort": "9000"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -p 127.0.0.1:27581:80 -p 9000:9000 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Two host bindings for the same container port plus a UDP port and a bound host IP.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-p",
+    "127.0.0.1:27581:80",
+    "-p",
+    "9000:9000",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S14_ports_multi_binding",
+   "sha256": "b734dbfa711675fda26a5f56f425a3e067ed8af8c5595592b4c5b0118d9085d2",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1214,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1278,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1348,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1422,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1778,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1934,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 2005,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -p 127.0.0.1:27581:80 -p 9000:9000 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2032,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "::1",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p ::1:27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "IPv6 host address in a port binding.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "::1:27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S15_ipv6_host_ip",
+   "sha256": "713978e8bc8ba3334ead8703a50fcad2e0800afe5bce24d4c28ff54e02548714",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1183,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1247,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1317,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1391,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1747,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1903,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1974,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p ::1:27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2041,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     44,
+     109
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add 44 --group-add 109 --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Numeric group ids instead of names (docker inspect returns them as numbers).",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "44",
+    "--group-add",
+    "109",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S16_group_add_numeric",
+   "sha256": "4f31042c6fa4693a1231c57cec422c08f0c4341beffd571a37189310d79a76d2",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1192,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1256,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1326,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1400,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1756,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1912,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1983,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add 44 --group-add 109 --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 2038,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=Cor rect;horse",
+     "TMDB_ACCESS_TOKEN=a$b`c\\d\"e",
+     "PUID=1000",
+     "PGID=1000"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {},
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e 'AUTH_PASS=Cor rect;horse' -e 'TMDB_ACCESS_TOKEN=a$b`c\\d\"e' -e PUID=1000 -e PGID=1000 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Secrets that break naive quoting: space, semicolon, quotes, dollar and backslash.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=Cor rect;horse",
+    "-e",
+    "TMDB_ACCESS_TOKEN=a$b`c\\d\"e",
+    "-e",
+    "PUID=1000",
+    "-e",
+    "PGID=1000",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S17_secrets_with_specials",
+   "sha256": "1fe10a4e3857f113af95c373f9e4fe06ac380d63f03f56ede4f9e47a1788d347",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1189,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1253,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1323,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1397,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1753,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1909,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1980,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e 'AUTH_PASS=Cor rect;horse' -e 'TMDB_ACCESS_TOKEN=a$b`c\\d\"e' -e PUID=1000 -e PGID=1000 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 1992,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "weird\"host:1.2.3.4"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/My \"Movies\"",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v '/host/My \"Movies\":/media/movies:ro' -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host 'weird\"host:1.2.3.4' --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Quotes and spaces inside mount paths and extra_hosts values.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "/host/My \"Movies\":/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "weird\"host:1.2.3.4",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S18_quotes_in_mount_and_hosts",
+   "sha256": "e259afc534bd71f60fdbc81d974fedce626e4fe945a74965b5a7d0bd4d668ee6",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1143,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1207,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1277,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1351,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1707,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1863,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1934,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v '/host/My \"Movies\":/media/movies:ro' -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host 'weird\"host:1.2.3.4' --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 1876,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {},
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": ""
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f '' >/dev/null 2>&1; docker rename _mediatree_prev '' && docker start ''; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f _mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename '' _mediatree_prev; then had_prev=1; docker stop _mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' '' 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' '' 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f _mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "No container name at all: compose falls back to the service name, run omits --name.",
+   "prev_container": "_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S19_unnamed_container",
+   "sha256": "75a588a8e64c30c1dbb1f874a4d10fae20f6091eebff5af45d3ae60c09090fca",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 432,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 478,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 490,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 544,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 600,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 656,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1050,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1114,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1184,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1251,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1600,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1747,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1818,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f '' >/dev/null 2>&1; docker rename _mediatree_prev '' && docker start ''; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f _mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename '' _mediatree_prev; then had_prev=1; docker stop _mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' '' 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' '' 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f _mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 1956,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {},
+    "log_config": {},
+    "mounts": [
+     {
+      "Destination": "/app/data",
+      "Mode": "z",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/media/movies",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/host/movies",
+      "Type": "bind"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 0,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "Zero stop timeout and an empty log driver: nothing must be emitted for either.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data:z",
+    "-v",
+    "/host/movies:/media/movies:ro",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S20_stop_timeout_zero_and_empty_logconfig",
+   "sha256": "2696e4d0a5ddde2bc98843b56c13ad1a9e03c3615de41fee1a5db57e8f835b16",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1107,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1171,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1241,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1315,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1671,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1827,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1898,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data:z -v /host/movies:/media/movies:ro -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  },
+  {
+   "chars": 1993,
+   "config": {
+    "binds": [],
+    "cap_add": [],
+    "compose_project": "",
+    "compose_service": "",
+    "devices": [
+     {
+      "CgroupPermissions": "rwm",
+      "PathInContainer": "/dev/dri",
+      "PathOnHost": "/dev/dri"
+     }
+    ],
+    "env": [
+     "AUTH_USER=admin",
+     "AUTH_PASS=s3cr3t",
+     "TMDB_ACCESS_TOKEN=tok123"
+    ],
+    "extra_hosts": [
+     "host.docker.internal:host-gateway"
+    ],
+    "group_add": [
+     "video"
+    ],
+    "init": true,
+    "is_compose_managed": false,
+    "labels": {
+     "com.docker.compose.project": ""
+    },
+    "log_config": {
+     "Config": {
+      "max-size": "10m"
+     },
+     "Type": "json-file"
+    },
+    "mounts": [
+     {
+      "Destination": "",
+      "Mode": "",
+      "RW": true,
+      "Source": "/host/orphan",
+      "Type": "bind"
+     },
+     {
+      "Destination": "/app/data",
+      "Mode": "rw",
+      "Name": "mediatree_data",
+      "RW": true,
+      "Type": "volume"
+     },
+     {
+      "Destination": "/compose.yml",
+      "Mode": "ro",
+      "RW": false,
+      "Source": "/tmp/c.yml",
+      "Type": "bind"
+     },
+     {
+      "Destination": "/tmp/scratch",
+      "Mode": "",
+      "RW": true,
+      "Type": "tmpfs"
+     }
+    ],
+    "name": "mediatree",
+    "network_mode": "bridge",
+    "port_bindings": {
+     "80/tcp": [
+      {
+       "HostIp": "",
+       "HostPort": "27580"
+      }
+     ]
+    },
+    "privileged": false,
+    "restart_policy": {
+     "Name": "unless-stopped"
+    },
+    "security_opt": [
+     "no-new-privileges:true"
+    ],
+    "stop_timeout": 30,
+    "user": "1000:1000"
+   },
+   "has_real_secrets": true,
+   "line_count": 1,
+   "lines": [
+    "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi"
+   ],
+   "note": "A mount whose Destination is empty is dropped; a /compose.yml mount is dropped too.",
+   "prev_container": "mediatree_mediatree_prev",
+   "redacted_placeholders_present": false,
+   "run_argv": [
+    "docker",
+    "run",
+    "-d",
+    "--name",
+    "mediatree",
+    "--restart",
+    "unless-stopped",
+    "-p",
+    "27580:80",
+    "-v",
+    "mediatree_data:/app/data",
+    "-e",
+    "AUTH_USER=admin",
+    "-e",
+    "AUTH_PASS=s3cr3t",
+    "-e",
+    "TMDB_ACCESS_TOKEN=tok123",
+    "--user",
+    "1000:1000",
+    "--group-add",
+    "video",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--init",
+    "--stop-timeout",
+    "30",
+    "--device",
+    "/dev/dri:/dev/dri",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--log-opt",
+    "max-size=10m",
+    "-l",
+    "com.docker.compose.project=",
+    "zasenjc/mediatree:1.2.03"
+   ],
+   "scenario": "S21_mount_without_destination",
+   "sha256": "d470244a5e5943fc775e150e70ae990d5a6bbdb41b5ad6a07a415b90d101f5da",
+   "statement_order": [
+    {
+     "found": true,
+     "index": 0,
+     "probe": "set -u;"
+    },
+    {
+     "found": true,
+     "index": 8,
+     "probe": "mkdir -p"
+    },
+    {
+     "found": true,
+     "index": 193,
+     "probe": "starting container swap"
+    },
+    {
+     "found": true,
+     "index": 219,
+     "probe": "rollback() {"
+    },
+    {
+     "found": true,
+     "index": 462,
+     "probe": "docker rm -f {prev} >/dev/null 2>&1; "
+    },
+    {
+     "found": true,
+     "index": 517,
+     "probe": "had_prev=0;"
+    },
+    {
+     "found": true,
+     "index": 529,
+     "probe": "if docker rename {name} {prev}; then had_prev=1;"
+    },
+    {
+     "found": true,
+     "index": 599,
+     "probe": "docker stop {prev} >/dev/null 2>&1;"
+    },
+    {
+     "found": true,
+     "index": 664,
+     "probe": "rename failed; no rollback container available"
+    },
+    {
+     "found": true,
+     "index": 720,
+     "probe": "docker run -d"
+    },
+    {
+     "found": true,
+     "index": 1144,
+     "probe": "new container created; watching it for 15s"
+    },
+    {
+     "found": true,
+     "index": 1208,
+     "probe": "while [ \"$waited\" -lt 15 ]"
+    },
+    {
+     "found": true,
+     "index": 1278,
+     "probe": "docker inspect -f '{{.State.Running}}'"
+    },
+    {
+     "found": true,
+     "index": 1352,
+     "probe": "docker inspect -f '{{.RestartCount}}'"
+    },
+    {
+     "found": true,
+     "index": 1708,
+     "probe": "new container stayed up; discarding rollback container"
+    },
+    {
+     "found": true,
+     "index": 1864,
+     "probe": "new container did not stay up; rolling back"
+    },
+    {
+     "found": true,
+     "index": 1935,
+     "probe": "new container failed to start; rolling back"
+    }
+   ],
+   "text": "set -u; mkdir -p /out/updates 2>/dev/null; if (exec >>/out/updates/docker-update.log) 2>/dev/null; then exec >>/out/updates/docker-update.log 2>&1; fi; echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; rollback() { if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree >/dev/null 2>&1; docker rename mediatree_mediatree_prev mediatree && docker start mediatree; echo 'rollback finished'; else echo 'no rollback container; service is down'; fi; }; docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; had_prev=0; if docker rename mediatree mediatree_mediatree_prev; then had_prev=1; docker stop mediatree_mediatree_prev >/dev/null 2>&1; else echo 'rename failed; no rollback container available'; fi; if docker run -d --name mediatree --restart unless-stopped -p 27580:80 -v mediatree_data:/app/data -e AUTH_USER=admin -e AUTH_PASS=s3cr3t -e TMDB_ACCESS_TOKEN=tok123 --user 1000:1000 --group-add video --security-opt no-new-privileges:true --init --stop-timeout 30 --device /dev/dri:/dev/dri --add-host host.docker.internal:host-gateway --log-opt max-size=10m -l com.docker.compose.project= zasenjc/mediatree:1.2.03; then echo 'new container created; watching it for 15s'; alive=0; waited=0; while [ \"$waited\" -lt 15 ]; do sleep 1; waited=$((waited+1)); state=$(docker inspect -f '{{.State.Running}}' mediatree 2>/dev/null); restarts=$(docker inspect -f '{{.RestartCount}}' mediatree 2>/dev/null); if [ \"$state\" != 'true' ]; then alive=0; echo \"new container stopped after ${waited}s (running=$state)\"; break; fi; if [ \"$restarts\" != '0' ]; then alive=0; echo \"new container is restart-looping after ${waited}s (restarts=$restarts)\"; break; fi; alive=1; done; if [ \"$alive\" = 1 ]; then echo 'new container stayed up; discarding rollback container'; if [ \"$had_prev\" = 1 ]; then docker rm -f mediatree_mediatree_prev >/dev/null 2>&1; fi; else echo 'new container did not stay up; rolling back'; rollback; fi; else echo 'new container failed to start; rolling back'; rollback; fi",
+   "version_tag": "1.2.03"
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1"
+}

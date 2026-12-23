@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:51:08Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "116316",
+    "cache-control": "public, max-age=31919000",
+    "etag": "\"68049508-1c65c\"",
+    "last-modified": "Sun, 20 Apr 2025 06:32:40 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w1280_tlm8UkiQsitc8rSuIAscQDCnP8d.jpg.d11f8e70.bin",
+  "body_sha256": "d711b22f3be6c7ea4d3a310d539fa1e9e8f5d7d607b09ce35d4ec1fd62d3f5ca",
+  "body_size": 116316,
+  "status_class": "real_response",
+  "note": "image.tmdb.org w1280 背景图（movie/603 backdrop_path，fanart 输入）",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

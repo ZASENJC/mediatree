@@ -1,0 +1,30 @@
+[package]
+name = "catalog"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "媒体目录：浏览、搜索、编辑、库设置与健康检查"
+
+[[bin]]
+name = "mod-catalog"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+mt-auth.workspace = true
+mt-fs.workspace = true
+mt-store.workspace = true
+pinyin.workspace = true
+sdk.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+sdk = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

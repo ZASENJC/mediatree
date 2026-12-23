@@ -1,27 +1,20 @@
 # Installation
 
-## Prerequisites
+::: tip
+The web interface is in Chinese. These pages show the Chinese label next to each button or setting.
+:::
 
-- Docker and Docker Compose.
-- A folder containing videos, subtitles, or covers.
-- At least 1 GB of free disk space for the database, cover cache, fonts, and app-package updates.
+## Before you start
 
-## Quick Start
+- A machine with Docker and Docker Compose, `linux/amd64` or `linux/arm64`.
+- A folder with your videos. Keep subtitles, covers and NFO files next to the videos.
+- At least 2 GB of free disk space. The image takes about 1 GB. The rest is for the database, covers and update packages.
 
-### 1. Prepare Config
+## Install
 
-Use the published image directly, or clone the repo and copy the example files:
+### 1. Write the configuration
 
-```bash
-git clone https://github.com/ZASENJC/mediatree.git
-cd mediatree
-cp .env.example .env
-cp docker-compose.example.yml docker-compose.yml
-```
-
-Edit `.env` and `docker-compose.yml`. At minimum, set the data directory and media mounts; you can either preconfigure the admin account or create it on first launch.
-
-### 2. Minimal docker-compose.yml
+Create a folder and put a `docker-compose.yml` in it:
 
 ```yaml
 services:
@@ -30,7 +23,10 @@ services:
     container_name: mediatree
     restart: unless-stopped
     init: true
+    stop_grace_period: 30s
     user: "${PUID:-1000}:${PGID:-1000}"
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "27580:80"
     volumes:
@@ -48,44 +44,78 @@ services:
       start_period: 20s
 ```
 
-Mount media folders read-only, for example `/host/movies:/media/movies:ro`. MediaTree stores its database, covers, config, fonts, backups, and app-package updates in `./data`.
+Replace `/path/to/your/media` with your video folder. For several libraries, add one line per folder and use a different name on the right:
 
-### 3. Start
+```yaml
+      - /path/to/movies:/media/movies:ro
+      - /path/to/anime:/media/anime:ro
+```
+
+The `:ro` at the end means read-only. MediaTree never changes your videos.
+
+Then create a `.env` file. It can be empty. See [Configuration](/en/guide/configuration) for what you can put in it. You can also start from the examples in the repository:
 
 ```bash
+git clone https://github.com/ZASENJC/mediatree.git
+cd mediatree
+cp .env.example .env
+cp docker-compose.example.yml docker-compose.yml
+```
+
+### 2. Start
+
+```bash
+mkdir -p data
 docker compose up -d
 ```
 
-Open `http://localhost:27580`. If `AUTH_USER` / `AUTH_PASS` are not preset, the first launch asks you to create an admin account.
+### 3. Open the web page
 
-## Supported Platforms
+Open `http://localhost:27580`. From another device, use the address of the machine instead of `localhost`.
 
-- `linux/amd64`
-- `linux/arm64`
+The first visit asks you to create an administrator account. The password needs at least 8 characters. Then choose a scraper for each library. Scanning starts as soon as you save.
 
-## Common Startup Issues
+## Troubleshooting
 
-### Data Directory Permissions
+### The data folder is not writable
 
-The container runs as `PUID=1000` / `PGID=1000` from `.env` by default. On Linux/macOS, check your current UID/GID with `id -u` and `id -g`. If `./data` is not writable, adjust it on the host:
+The container runs as UID `1000` and GID `1000` by default. Check yours with `id -u` and `id -g`. If they are not `1000`, put them in `.env`:
 
 ```bash
-mkdir -p ./data
-sudo chown -R "$(id -u):$(id -g)" ./data
-chmod 755 ./data
+PUID=1001
+PGID=1001
 ```
 
-### Port Conflict
+Then give the data folder to that user and start again:
 
-If `27580` is already in use, change the left side of the port mapping:
+```bash
+sudo chown -R "$(id -u):$(id -g)" ./data
+docker compose up -d
+```
+
+### The port is already in use
+
+Change the number on the left in `ports`. Leave the `80` on the right:
 
 ```yaml
-ports:
-  - "3000:80"
+    ports:
+      - "3000:80"
 ```
 
 Then open `http://localhost:3000`.
 
-### Subtitle Fonts
+### The container keeps restarting
 
-The default Docker image includes WenQuanYi Micro Hei and ships a Source Han Sans frontend fallback font to keep the image smaller. Use `INCLUDE_FULL_CJK_FONTS=true` or `INCLUDE_EMOJI_FONT=true` for custom builds that need full Noto CJK or emoji fonts, or upload subtitle fonts from Settings.
+Read the log. The last lines give the reason:
+
+```bash
+docker logs --tail 50 mediatree
+```
+
+The usual causes are a wrong value in an environment variable or a damaged `data/config.json`. MediaTree refuses to start with a damaged `config.json`, so that nobody else can create a new administrator. Restore this file from a backup.
+
+### Subtitles show missing characters
+
+ASS and SSA subtitles ask for specific fonts. The image includes WenQuanYi Micro Hei and Source Han Sans, which cover Chinese text.
+
+If characters are still missing, open the settings, go to **General** (通用) and click **Upload font** (上传字体) under **Subtitle fonts** (字幕字体). The font works right away, without a refresh. `.ttf`, `.otf`, `.ttc`, `.woff` and `.woff2` files up to 128 MB work.

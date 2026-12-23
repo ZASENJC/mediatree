@@ -1,0 +1,2393 @@
+# contracts/routes.yaml - external HTTP contract (task card A1)
+#
+# Source of truth for "which module owns which public path". 03-contracts.md section 1
+# defines the fields; 02-architecture.md section 2 defines the owner of every route.
+#
+# This file was built by reading the Python sources at the baseline commit. After any change:
+#
+#   python3 -I tools/golden/validate_routes.py                    # the Python version's routes, recorded
+#   python3 -I rust/crates/contracts/tools/generate_routes.py     # the Rust tables
+#   cargo xtask check-all                                         # the modules' manifests
+#
+# Conventions
+#   path          axum 0.8 syntax: {name} for one segment, {*name} for a catch-all.
+#                 A route that cannot be expressed literally carries path_mapping.python
+#                 with the original FastAPI template.
+#   auth          public | app | media | download (03-contracts.md section 1).
+#                 "media" means: app session OR media token via ?token= or
+#                 X-MediaTree-Media-Token (security.py MEDIA_ROUTE_PREFIXES).
+#                 "download" is the DIFF-003 download-token level; see backup.create.
+#   timeout_ms    0 = unlimited. Values follow 02-architecture.md section 7: JSON routes
+#                 120000; /api/scan, /api/stream/*, /api/media/*, /api/backup,
+#                 /api/restore*, /api/update/perform are 0.
+#   stream        true when the response is a byte stream (file, media, archive).
+#   python_handler  file:line of the *decorator* at the baseline commit, so the two
+#                 GET+HEAD handlers show up as two rows with different line numbers.
+#   frontend_callers  method names in frontend/src/api/endpoints.ts; [] means no method
+#                 (the URL is built inline, or nothing in the frontend calls it yet).
+#   request       path: {name: type}; query: {name: {type, required, default}};
+#                 body: none | json-object | multipart; body_fields: accepted keys.
+#   responses     status -> shape. "Shape" is the JSON structure, byte semantics for
+#                 streams, and {detail: ...} for errors.
+#   diffs         DIFF ids from 09-diff-registry.md that apply to this route.
+#   notes         hand-written evidence: file:line, Python quirks Rust must reproduce.
+#
+# Counts (both verified by the two tools at the bottom of this header)
+#   103 rows  = 103 route decorators
+#   101      = handler functions        (subtitles' two GET+HEAD handlers carry 2 decorators each)
+#   Owner totals by handler, matching 02-architecture.md section 2:
+#     6+3+29+3+3+27+9+1+3+9+3+5 = 101  (gateway, host, catalog, user-state, scan, metadata,
+#                                       artwork, media-probe, playback, subtitles, backup, updater)
+#   Rows per owner differ from handler counts only for `subtitles`, which has 11 rows
+#   because its two GET+HEAD handlers appear once per method.
+schema: 1
+contract_version: 1.0.0
+owner: contract-owner
+baseline_commit: 7975fff6be395f3505728a189ac67b1c86ff1b74
+generated_from: tools/golden/extract_routes.py
+validated_by: tools/golden/validate_routes.py
+
+# Public paths that are NOT route handlers. security.py lets them through before the
+# media/app checks, but they are served by static mounts or by endpoints built with
+# add_api_route(), so they are deliberately absent from `routes:`. Together with the
+# auth: public rows they reproduce the frozen allowlist (validate_routes.py).
+static_public_paths:
+  - path: /assets
+    match: prefix
+    served_by: "app.mount('/assets', StaticFiles(...)) - backend/app/main.py:1100"
+    note: "Static asset mount served by Starlette; not a handler, so it is outside the 101 count."
+  - path: /fonts
+    match: prefix
+    served_by: "app.mount('/fonts', StaticFiles(...)) - backend/app/main.py:1103"
+    note: Frontend font directory mount; registered only when frontend/dist/fonts exists.
+  - path: /login-logo.png
+    match: exact
+    served_by: "app.add_api_route('/login-logo.png', ...) - backend/app/main.py:1114"
+    note: "Endpoint generated in a loop over PUBLIC_FRONTEND_FILES (GET+HEAD); no decorated handler, so it is outside the 101 count."
+  - path: /site-logo.png
+    match: exact
+    served_by: "app.add_api_route('/site-logo.png', ...) - backend/app/main.py:1114"
+    note: Same generated endpoint as /login-logo.png.
+
+routes:
+  - id: gateway.health
+    method: GET
+    path: /api/health
+    owner: gateway
+    auth: public
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:124"
+    frontend_callers: [health]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{status: 'ok', checks: {database: bool, data_dir_writable: bool}}"
+      503: "{status: 'error', checks: {database: bool, data_dir_writable: bool}, detail?: str, code?: 'database_damaged'}"
+    diffs: [DIFF-124, DIFF-145]
+    notes: DB probe plus data_dir write probe; 503 when either check fails. A damaged database also has detail and code.
+  - id: scan.run
+    method: GET
+    path: /api/scan
+    owner: scan
+    auth: app
+    timeout_ms: 0
+    stream: false
+    python_handler: "backend/app/main.py:178"
+    frontend_callers: [scan]
+    request:
+      path: {}
+      query:
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        wait:
+          type: int
+          required: false
+          default: 5
+          source: new
+      body: none
+      body_fields: []
+    responses:
+      200: "{total: int, roots: [ScanRootResult], all_codes_count: int}"
+      400: "{detail: 'media_root disabled'}"
+      404: "{detail: 'media_root not found'}"
+    diffs: [DIFF-090]
+    notes: "Waits up to `wait` seconds (0..5) for the files to be scanned, not for scraping; then the totals are real. Otherwise they are 0 and the scan goes on. Timeout 0 per 02-architecture.md section 7. Per-root result keys: media_root, queued, trigger, runs, total, removed, cleanup_skipped, task_id; a queued root that is not done yet has only media_root, queued, trigger, task_id."
+  - id: scan.status
+    method: GET
+    path: /api/scan/status
+    owner: scan
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:189"
+    frontend_callers: [scanStatus, scanStatusAll]
+    request:
+      path: {}
+      query:
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{media_root, status, done, total, success, failed, skipped, active_concurrency, trigger, per_library_concurrency, global_concurrency} or {roots: {<media_root>: {...}}} or {media_root, status: 'not_found', done: 0, total: 0}"
+    diffs: [DIFF-065]
+    notes: Currently reads the in-process _scan_progress dict; Rust aggregates runtime.db tasks (03-contracts.md section 6).
+  - id: scan.log
+    method: GET
+    path: /api/scan/log
+    owner: scan
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:199"
+    frontend_callers: [scanLog]
+    request:
+      path: {}
+      query:
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        lines:
+          type: int
+          required: false
+          default: 100
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{lines: [str], total: int} normally; on a log read error {lines: [], total: 0, error: 'Failed to read scan log'} (main.py:204-215)"
+    diffs: []
+    notes: "Reads data/logs/mediatree.log fully then slices (F-14); Rust reads from the tail, same response."
+  - id: metadata.library_clear
+    method: POST
+    path: /api/library/clear
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:222"
+    frontend_callers: [clearLibrary]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [media_root]
+    responses:
+      200: "{ok: true, message: 'Cleared scraped data for <media_root>'}"
+      400: "{detail: 'media_root required' | 'media_root disabled'}"
+      404: "{detail: 'media_root not found'}"
+    diffs: [DIFF-076]
+    notes: "Clears scraped fields, keeps movie rows and user_data."
+  - id: catalog.setup_status
+    method: GET
+    path: /api/setup/status
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:233"
+    frontend_callers: [setupStatus]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{needs_setup: bool, roots: [str]}"
+    diffs: []
+    notes: "Not public: requires a session once an admin exists (CLAUDE.md auth section)."
+  - id: catalog.setup_save
+    method: POST
+    path: /api/setup/save
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:238"
+    frontend_callers: [setupSave]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [libraries, tmdb_access_token, tmdb_token]
+    responses:
+      200: "{ok: true, scan_started: true}"
+    diffs: []
+    notes: Writes settings.tmdb_access_token in-process then schedules run_startup_scan (F-15); Rust emits setup.completed instead.
+  - id: catalog.library_settings.list
+    method: GET
+    path: /api/library-settings
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:263"
+    frontend_callers: [librarySettings]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "[{media_root, scraper, tmdb_key, password_hash, enabled}]"
+    diffs: [DIFF-029, DIFF-064]
+    notes: "Array at the top level, not an envelope."
+  - id: catalog.library_settings.save
+    method: POST
+    path: /api/library-settings
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:268"
+    frontend_callers: [saveLibrarySetting]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [media_root, scraper, tmdb_key, password_hash, enabled]
+    responses:
+      200: "{ok: true}"
+      400: "{detail: 'media_root required'}"
+    diffs: [DIFF-014, DIFF-062, DIFF-076]
+    notes: "scraper='none' also cancels the running scrape and clears scraped data (event library.settings_changed in Rust)."
+  - id: catalog.folders
+    method: GET
+    path: /api/folders
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:288"
+    frontend_callers: [folders]
+    request:
+      path: {}
+      query:
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{tree: [FolderNode]}"
+    diffs: [DIFF-021, DIFF-023]
+    notes: FolderNode includes random_cover chosen with random.choice (non-deterministic; DIFF-012 normalization).
+  - id: catalog.search
+    method: GET
+    path: /api/search
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:293"
+    frontend_callers: [search]
+    request:
+      path: {}
+      query:
+        q:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        limit:
+          type: int
+          required: false
+          default: 100
+          source: declared
+        offset:
+          type: int
+          required: false
+          default: 0
+          source: declared
+        field:
+          type: str
+          required: false
+          default: ""
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{movies: [Movie], total: int}"
+    diffs: [DIFF-023, DIFF-026, DIFF-029, DIFF-061]
+    notes: "Empty q returns {movies: [], total: 0} without touching the DB. field='staff' searches actress/cast/crew."
+  - id: catalog.movies
+    method: GET
+    path: /api/movies
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:300"
+    frontend_callers: [movies]
+    request:
+      path: {}
+      query:
+        folder:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        tag:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        code:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        actress:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        staff:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        category_id:
+          type: int
+          required: false
+          default: 0
+          source: declared
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        sort:
+          type: str
+          required: false
+          default: created_desc
+          source: declared
+        limit:
+          type: int
+          required: false
+          default: 50
+          source: declared
+        offset:
+          type: int
+          required: false
+          default: 0
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{movies: [Movie], total: int}"
+    diffs: [DIFF-023, DIFF-024, DIFF-025, DIFF-029, DIFF-061]
+    notes: "sort='random' maps to ORDER BY RANDOM() (database.py:336); compare as a set (DIFF-012)."
+  - id: catalog.favorites
+    method: GET
+    path: /api/favorites
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:309"
+    frontend_callers: [favorites]
+    request:
+      path: {}
+      query:
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        sort:
+          type: str
+          required: false
+          default: created_desc
+          source: declared
+        limit:
+          type: int
+          required: false
+          default: 50
+          source: declared
+        offset:
+          type: int
+          required: false
+          default: 0
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{movies: [Movie], total: int}"
+    diffs: [DIFF-023, DIFF-024, DIFF-029, DIFF-061]
+    notes: "Thin wrapper over get_movies(tag='favorite')."
+  - id: catalog.detail
+    method: GET
+    path: "/api/detail/{movie_id}"
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:315"
+    frontend_callers: [detail]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: Movie
+      404: "{detail: 'Movie not found'}"
+    diffs: [DIFF-018, DIFF-023, DIFF-027, DIFF-029, DIFF-060, DIFF-061, DIFF-077]
+    notes: "Movie row as returned by get_movie_detail (SELECT *)."
+  - id: user_state.progress.get
+    method: GET
+    path: "/api/progress/{movie_id}"
+    owner: user-state
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:323"
+    frontend_callers: [getProgress]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{position: float, played: bool, progress_percent: float}"
+    diffs: [DIFF-018]
+    notes: Specials always return zeros; played forces progress_percent=100.
+  - id: user_state.progress.save
+    method: POST
+    path: "/api/progress/{movie_id}"
+    owner: user-state
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:328"
+    frontend_callers: [saveProgress]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: json-object
+      body_fields: [position, duration, stopped, snapshot]
+    responses:
+      200: "{ok: true, played: bool, position: float, duration: float, progress_percent: float}; for content_role='special' the zeros-and-ignored variant {ok: true, ignored: true, played: false, position: 0, duration: float, progress_percent: 0} (database.py:1322-1338)"
+    diffs: [DIFF-022, DIFF-052]
+    notes: Watched threshold 0.9; continue-watching min 60s. snapshot=true schedules generate_continue_snapshot via BackgroundTasks (event playback.progress_saved in Rust).
+  - id: host.config.get
+    method: GET
+    path: /api/config
+    owner: host
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:356"
+    frontend_callers: [getConfig]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{javdb_base_url, tmdb_access_token (masked), tmdb_configured, scrape_concurrency_per_library, scrape_global_concurrency, scraper_api_concurrency, scraper_http_timeout, media_root, update_check_enabled, update_check_interval_hours}"
+    diffs: []
+    notes: "tmdb_access_token is masked with _mask_sensitive (first4***last4)."
+  - id: host.config.save
+    method: POST
+    path: /api/config
+    owner: host
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:372"
+    frontend_callers: [updateConfig]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [javdb_base_url, tmdb_access_token, scrape_concurrency_per_library, scrape_global_concurrency, scraper_api_concurrency, scraper_http_timeout, update_check_enabled, update_check_interval_hours]
+    responses:
+      200: "{ok: true}"
+    diffs: [DIFF-006, DIFF-131, DIFF-133]
+    notes: "Values containing '***' are ignored so a masked read-back cannot overwrite the token. Rust writes config.json atomically (DIFF-006)."
+  - id: user_state.recent_watched
+    method: GET
+    path: /api/recent-watched
+    owner: user-state
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:400"
+    frontend_callers: [getRecentWatched]
+    request:
+      path: {}
+      query:
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        limit:
+          type: int
+          required: false
+          default: 200
+          source: declared
+        offset:
+          type: int
+          required: false
+          default: 0
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{movies: [Movie], total: int}"
+    diffs: [DIFF-023, DIFF-024, DIFF-028, DIFF-029]
+    notes: Continue-watching window is 14 days (CONTINUE_WATCHING_MAX_AGE_DAYS).
+  - id: gateway.change_password
+    method: POST
+    path: /api/auth/change-password
+    owner: gateway
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:407"
+    frontend_callers: [changePassword]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [old_username, old_password, new_username, new_password]
+    responses:
+      200: "{ok: true}"
+      401: "{detail: 'Invalid credentials'}"
+      400: "{detail: 'username required' | 'password must be at least 8 characters'}"
+    diffs: []
+    notes: Requires both a valid session token and the old password.
+  - id: metadata.movie_rescrape
+    method: POST
+    path: "/api/movies/{movie_id}/rescrape"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:431"
+    frontend_callers: [rescrapeMovie]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true, source: str, title: str}"
+      400: "{detail: <error from rescrape_movie>}"
+    diffs: [DIFF-072, DIFF-074, DIFF-078, DIFF-079, DIFF-087]
+    notes: Network fan-out can exceed the 120s gateway budget; open question in lanes/A/A1.md (timeout table from 02-architecture.md section 7 applied as written).
+  - id: metadata.movie_manual_scrape
+    method: POST
+    path: "/api/movies/{movie_id}/manual-scrape"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:439"
+    frontend_callers: [manualScrapeMovie]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: json-object
+      body_fields: [query, source_id, media_type, scraper]
+    responses:
+      200: "{ok: true, source: str, title: str}"
+      400: "{detail: 'query or source_id required' | <error>}"
+    diffs: [DIFF-072, DIFF-074, DIFF-079, DIFF-087]
+    notes: "media_type defaults to 'movie'. Same 120s concern as rescrape."
+  - id: metadata.rescrape_folder
+    method: POST
+    path: /api/rescrape-folder
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:455"
+    frontend_callers: [rescrapeFolder]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root]
+    responses:
+      200: "{ok: true, rescraped: int, total: int}"
+      400: "{detail: 'folder required' | <error>}"
+      404: "{detail: 'media_root not found'}"
+    diffs: [DIFF-074, DIFF-075, DIFF-085, DIFF-086]
+    notes: Same 120s concern as rescrape.
+  - id: metadata.search_scrape
+    method: POST
+    path: /api/search-scrape
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:471"
+    frontend_callers: [searchScrape]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [query, scraper, media_root]
+    responses:
+      200: "{results: [ScrapeSearchResult]}"
+      400: "{detail: 'query required' | <ValueError text>}"
+    diffs: [DIFF-065, DIFF-129]
+    notes: "scraper defaults to 'tmdb_movie'; ValueError from search_for_scrape is mapped to 400."
+  - id: metadata.rescrape_folder_manual
+    method: POST
+    path: /api/rescrape-folder-manual
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:489"
+    frontend_callers: [rescrapeFolderManual]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root, query, scraper]
+    responses:
+      200: "{ok: true, source: str, title: str}"
+      400: "{detail: 'folder and query required' | <error>}"
+    diffs: [DIFF-074, DIFF-083, DIFF-085]
+    notes: Empty scraper means library default.
+  - id: metadata.apply_folder_scrape
+    method: POST
+    path: /api/apply-folder-scrape
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:510"
+    frontend_callers: [applyFolderScrape]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root, source_id, source, media_type]
+    responses:
+      200: "{ok: true, source: str, title: str, affected: int}"
+      400: "{detail: 'folder and source_id required' | 'Apply failed'}"
+    diffs: [DIFF-074, DIFF-082, DIFF-083, DIFF-084]
+    notes: "source defaults to 'tmdb', media_type to 'movie'."
+  - id: metadata.search_backdrops
+    method: POST
+    path: /api/search-backdrops
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:529"
+    frontend_callers: [fetchSearchBackdrops]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [results]
+    responses:
+      200: "{backdrops: [{source_id, source, media_type, backdrop_url, poster_url}]}"
+    diffs: []
+    notes: "Empty results short-circuit to {backdrops: []}."
+  - id: artwork.folder_backdrop
+    method: POST
+    path: /api/folder/backdrop
+    owner: artwork
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:540"
+    frontend_callers: [changeFolderBackdrop]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root, url]
+    responses:
+      200: "{ok: true}"
+      400: "{detail: 'folder required' | 'Failed' | <error>}"
+    diffs: [DIFF-030, DIFF-084, DIFF-085]
+    notes: Writes fanart_local for the folder and its sub-folders.
+  - id: artwork.folder_cover
+    method: POST
+    path: /api/folder/cover
+    owner: artwork
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:556"
+    frontend_callers: [changeFolderCover]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root, url]
+    responses:
+      200: "{ok: true}"
+      400: "{detail: 'folder and url required' | 'Cover change failed' | <error>}"
+    diffs: [DIFF-030, DIFF-080, DIFF-084, DIFF-085]
+    notes: "Cover cache key is md5(url)[:16] (05-data-compat.md section 4)."
+  - id: catalog.folder_edit
+    method: PUT
+    path: /api/folder/edit
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:572"
+    frontend_callers: [editFolder]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root, fields]
+    responses:
+      200: "{ok: true}"
+      400: "{detail: 'folder required' | 'Edit failed' | 'No fields to update'}"
+    diffs: [DIFF-030]
+    notes: fields accepts title/release_date/duration; applies to the folder and sub-folders.
+  - id: catalog.folder_delete
+    method: POST
+    path: /api/folder/delete
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:588"
+    frontend_callers: [deleteFolder]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root]
+    responses:
+      200: "{ok: true, deleted: int}"
+      400: "{detail: 'folder required' | 'Delete failed'}"
+    diffs: []
+    notes: Deletes movie rows and their tags; orphans user_data (05-data-compat.md section 1).
+  - id: catalog.folder_watched
+    method: POST
+    path: /api/folder/watched
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:603"
+    frontend_callers: [setFolderWatched]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root, watched]
+    responses:
+      200: "{ok: true}"
+      400: "{detail: 'folder required'}"
+    diffs: [DIFF-018]
+    notes: "watched defaults to true and is stored as the 'watched' tag."
+  - id: catalog.folder_specials.get
+    method: GET
+    path: /api/folder/specials
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:618"
+    frontend_callers: [folderSpecials]
+    request:
+      path: {}
+      query:
+        folder:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        include_movies:
+          type: bool
+          required: false
+          default: false
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{show_specials: bool, special_count: int, movies: [Movie]}"
+      400: "{detail: 'folder required' | 'media_root required'}"
+    diffs: [DIFF-023, DIFF-029]
+    notes: include_movies=1 returns the movie rows even when show_specials is off.
+  - id: catalog.folder_specials.save
+    method: POST
+    path: /api/folder/specials
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:626"
+    frontend_callers: [setFolderSpecials]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [folder, media_root, show_specials]
+    responses:
+      200: "{show_specials: bool, special_count: int, movies: [Movie]}"
+      400: "{detail: 'folder required'}"
+    diffs: []
+    notes: Returns the same shape as the GET after persisting the flag.
+  - id: metadata.alternative_covers
+    method: GET
+    path: "/api/movies/{movie_id}/alternative-covers"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:640"
+    frontend_callers: [getAlternativeCovers]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{covers: [{url, source, width?, height?, language?, vote_count?}]}"
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-077]
+    notes: "404 is raised without a detail string, so FastAPI emits the default 'Not Found'."
+  - id: artwork.movie_cover
+    method: POST
+    path: "/api/movies/{movie_id}/cover"
+    owner: artwork
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:689"
+    frontend_callers: [changeCover]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: multipart
+      body_fields: [data, file]
+    responses:
+      200: 'multipart upload -> "{ok: true, cover_local: str}"; URL source -> "{ok: true, cover_local: str|null, cover_remote: str}"'
+      400: "{detail: 'No cover source provided'}"
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-049, DIFF-080, DIFF-081]
+    notes: "Signature is (data: dict = None, file: UploadFile = File(None)); FastAPI therefore parses the body as multipart, so the JSON {'url': ...} branch used by api.changeCover(id, urlString) can never be reached and always answers 400 'No cover source provided'. Recorded as a finding, not patched (Python is frozen)."
+  - id: catalog.movie_edit
+    method: PUT
+    path: "/api/movies/{movie_id}"
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:744"
+    frontend_callers: [editMovie]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: json-object
+      body_fields: [title, code, actress, release_date, duration]
+    responses:
+      200: "{ok: true}"
+      400: "{detail: 'No fields to update'}"
+    diffs: [DIFF-132]
+    notes: Only the five whitelisted columns are writable.
+  - id: catalog.media_roots
+    method: GET
+    path: /api/media-roots
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:769"
+    frontend_callers: [mediaRoots]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{items: [{path, label, movie_count, locked, scraper}]}"
+    diffs: []
+    notes: Falls back to a synthetic single item when no root is configured.
+  - id: catalog.library_passwords.list
+    method: GET
+    path: /api/library-passwords
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:793"
+    frontend_callers: [libraryPasswords]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "[{media_root: str}]"
+    diffs: []
+    notes: Never returns hashes.
+  - id: catalog.library_passwords.save
+    method: POST
+    path: /api/library-passwords
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:798"
+    frontend_callers: [setLibraryPassword]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [media_root, password]
+    responses:
+      200: "{ok: true}"
+      400: "{detail: 'Bad Request'}"
+    diffs: []
+    notes: "400 is raised without a detail string (default text 'Bad Request'). Empty password removes the row."
+  - id: catalog.library_verify
+    method: POST
+    path: /api/library-verify
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:807"
+    frontend_callers: [verifyLibrary]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [media_root, password]
+    responses:
+      200: "{ok: bool}"
+      400: "{detail: 'Bad Request'}"
+    diffs: [DIFF-011]
+    notes: Server-side library passwords are not enforced anywhere (F-09); result is advisory only (DIFF-011).
+  - id: metadata.javdb_fetch
+    method: POST
+    path: /api/javdb/fetch
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:817"
+    frontend_callers: []
+    request:
+      path: {}
+      query:
+        code:
+          type: str
+          required: true
+          default: null
+          source: declared
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: 'JavdbResult on a hit; "{error: ''Not found''}" when the code is unknown (both are 200)'
+      400: "{detail: 'Javdatabase is only available for libraries using the javdatabase scraper'}"
+    diffs: [DIFF-129]
+    notes: "No frontend caller: kept for scripts. media_root is canonicalized through _require_enabled_media_root."
+  - id: catalog.categories.list
+    method: GET
+    path: /api/categories
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:828"
+    frontend_callers: [categories]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "[{id, name, movie_ids: [int], created_at}]"
+    diffs: []
+    notes: Top-level array; movie_ids is JSON-decoded from the TEXT column.
+  - id: catalog.categories.create
+    method: POST
+    path: /api/categories
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:833"
+    frontend_callers: [createCategory]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [name, movie_ids]
+    responses:
+      200: "{id, name, movie_ids}"
+    diffs: [DIFF-051]
+    notes: Echoes the request dict with the new id; movie_ids serialized with json.dumps default separators.
+  - id: catalog.categories.update
+    method: PUT
+    path: "/api/categories/{cat_id}"
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:838"
+    frontend_callers: [updateCategory]
+    request:
+      path:
+        cat_id: int
+      query: {}
+      body: json-object
+      body_fields: [name, movie_ids]
+    responses:
+      200: "{id, name, movie_ids}"
+    diffs: [DIFF-051]
+    notes: cat_id overrides any id inside the body.
+  - id: catalog.categories.delete
+    method: DELETE
+    path: "/api/categories/{cat_id}"
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:844"
+    frontend_callers: [deleteCategory]
+    request:
+      path:
+        cat_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true}"
+    diffs: []
+    notes: Deleting a missing id still returns 200.
+  - id: catalog.movie_tags.add
+    method: POST
+    path: "/api/movies/{movie_id}/tags"
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:852"
+    frontend_callers: [addTag]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: json-object
+      body_fields: [tag]
+    responses:
+      200: "{ok: true}"
+      400: "{detail: 'Bad Request'}"
+    diffs: [DIFF-131]
+    notes: Empty tag raises 400 without a detail string.
+  - id: catalog.movie_tags.remove
+    method: DELETE
+    path: "/api/movies/{movie_id}/tags/{tag}"
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:861"
+    frontend_callers: [removeTag]
+    request:
+      path:
+        movie_id: int
+        tag: str
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true}"
+    diffs: [DIFF-018]
+    notes: The frontend percent-encodes the tag; the path segment is single-segment in both stacks.
+  - id: catalog.movie_delete
+    method: DELETE
+    path: "/api/movies/{movie_id}"
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:867"
+    frontend_callers: [deleteMovie]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true}"
+    diffs: []
+    notes: Deletes the row and its tags; user_data row becomes orphaned by design.
+  - id: catalog.review_queue.list
+    method: GET
+    path: /api/review-queue
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:875"
+    frontend_callers: []
+    request:
+      path: {}
+      query:
+        limit:
+          type: int
+          required: false
+          default: 50
+          source: declared
+        offset:
+          type: int
+          required: false
+          default: 0
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{movies: [Movie], total: int}"
+    diffs: [DIFF-019, DIFF-078]
+    notes: "No frontend caller: the review UI has not been shipped yet (endpoints.ts has no reviewQueue method)."
+  - id: catalog.review_queue.approve
+    method: POST
+    path: "/api/review-queue/{movie_id}/approve"
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:881"
+    frontend_callers: []
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true}"
+    diffs: [DIFF-019]
+    notes: No frontend caller.
+  - id: catalog.review_queue.clear
+    method: POST
+    path: /api/review-queue/clear
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:888"
+    frontend_callers: []
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true}"
+    diffs: [DIFF-019]
+    notes: No frontend caller.
+  - id: playback.media_file
+    method: GET
+    path: "/api/media/{*file_path}"
+    path_mapping:
+      python: "/api/media/{file_path:path}"
+      note: "FastAPI's {file_path:path} also matches an empty tail; axum's {*file_path} needs at least one segment, and the handler must reject emptiness with 404."
+    owner: playback
+    auth: media
+    timeout_ms: 0
+    stream: true
+    python_handler: "backend/app/main.py:914"
+    frontend_callers: []
+    request:
+      path:
+        file_path: str
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+        pwd:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: FileResponse (mimetype by extension)
+      401: "{detail: 'Library password required' | 'Unauthorized'}"
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-004, DIFF-011, DIFF-131]
+    notes: "axum catch-all: FastAPI's {file_path:path} also matches an empty tail, axum's {*file_path} needs one segment, so the handler must return 404 for the empty case. Response is FileResponse, which does honour Range through Starlette (verified locally: bytes=2-5 -> 206, bytes=-4 -> 206 suffix, bytes=999- -> 416) though /api/stream is the path the player actually uses. No endpoints.ts method: Home.tsx builds /api/media/<path> inline and wraps it in resolveMediaUrl, so the media token arrives as ?token=. Library-password branch is unreachable dead code because _require_media_access already passed, i.e. _has_media_access(request) is true (F-09 / DIFF-011)."
+  - id: metadata.folder_backdrops
+    method: GET
+    path: /api/folder-backdrops
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:944"
+    frontend_callers: [folderBackdrops]
+    request:
+      path: {}
+      query:
+        path:
+          type: str
+          required: false
+          default: ""
+          source: declared
+        media_root:
+          type: str
+          required: false
+          default: ""
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{backdrops: [ImageRef], logos: [ImageRef]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: [DIFF-020, DIFF-077]
+    notes: "Falls back to an inline [tmdbid=NNN] token parsed out of folder_levels."
+  - id: metadata.tmdb_images
+    method: GET
+    path: "/api/tmdb-images/{tmdb_id}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:993"
+    frontend_callers: [tmdbImages]
+    request:
+      path:
+        tmdb_id: int
+      query:
+        media_type:
+          type: str
+          required: false
+          default: movie
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{posters: [ImageRef], backdrops: [ImageRef], logos: [ImageRef]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: "Pure TMDB passthrough; plugin-tmdb extras(kind='images') in Rust."
+  - id: metadata.tmdb_videos
+    method: GET
+    path: "/api/tmdb-videos/{tmdb_id}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1003"
+    frontend_callers: [tmdbVideos]
+    request:
+      path:
+        tmdb_id: int
+      query:
+        media_type:
+          type: str
+          required: false
+          default: movie
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{results: [VideoRef]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: "Passthrough; falls back to {results: []}."
+  - id: metadata.person_detail
+    method: GET
+    path: "/api/person/{person_id}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1013"
+    frontend_callers: [personDetail]
+    request:
+      path:
+        person_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: PersonDetail
+      404: "{detail: 'Person not found'}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: Passthrough.
+  - id: metadata.person_credits
+    method: GET
+    path: "/api/person/{person_id}/credits"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1025"
+    frontend_callers: [personCredits]
+    request:
+      path:
+        person_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{cast: [...], crew: [...]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: Merges movie and TV credits.
+  - id: metadata.person_images
+    method: GET
+    path: "/api/person-images/{person_id}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1035"
+    frontend_callers: [personImages]
+    request:
+      path:
+        person_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{profiles: [ImageRef]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: Passthrough.
+  - id: metadata.tmdb_reviews
+    method: GET
+    path: "/api/tmdb-reviews/{tmdb_id}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1045"
+    frontend_callers: [tmdbReviews]
+    request:
+      path:
+        tmdb_id: int
+      query:
+        media_type:
+          type: str
+          required: false
+          default: movie
+          source: declared
+        page:
+          type: int
+          required: false
+          default: 1
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{results: [Review], page: int, total_pages: int, total_results: int}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: Passthrough with a paginated envelope.
+  - id: metadata.tmdb_keywords
+    method: GET
+    path: "/api/tmdb-keywords/{tmdb_id}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1055"
+    frontend_callers: [tmdbKeywords]
+    request:
+      path:
+        tmdb_id: int
+      query:
+        media_type:
+          type: str
+          required: false
+          default: movie
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{keywords: [{id, name}]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: Passthrough.
+  - id: metadata.release_dates
+    method: GET
+    path: "/api/release-dates/{tmdb_id}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1065"
+    frontend_callers: [releaseDates]
+    request:
+      path:
+        tmdb_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{results: [{iso_3166_1, release_dates: [...]}]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: Movie-only endpoint (no media_type parameter).
+  - id: metadata.season_images
+    method: GET
+    path: "/api/season-images/{series_id}/{season_num}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1075"
+    frontend_callers: [seasonImages]
+    request:
+      path:
+        series_id: int
+        season_num: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{posters: [ImageRef]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: Passthrough.
+  - id: metadata.episode_images
+    method: GET
+    path: "/api/episode-images/{series_id}/{season_num}/{ep_num}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/main.py:1085"
+    frontend_callers: [episodeImages]
+    request:
+      path:
+        series_id: int
+        season_num: int
+        ep_num: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{stills: [ImageRef]}"
+      503: "{detail: 'TMDB not configured'}"
+    diffs: []
+    notes: Passthrough.
+  - id: gateway.auth_login
+    method: POST
+    path: /api/auth/login
+    owner: gateway
+    auth: public
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/auth.py:20"
+    frontend_callers: [login]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [username, password]
+    responses:
+      200: "{token: str, ok: true}"
+      409: "{detail: 'Authentication is not initialized'}"
+      401: "{detail: 'Invalid credentials'}"
+    diffs: []
+    notes: Public so the login screen can reach it before any session exists.
+  - id: gateway.auth_setup
+    method: POST
+    path: /api/auth/setup
+    owner: gateway
+    auth: public
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/auth.py:33"
+    frontend_callers: [setupAuth]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [username, password]
+    responses:
+      200: "{token: str, ok: true}"
+      409: "{detail: 'Authentication is already initialized'}"
+      400: "{detail: 'username required' | 'password must be at least 8 characters'}"
+    diffs: [DIFF-006, DIFF-131]
+    notes: Must stay closed when config.json is unreadable (DIFF-006).
+  - id: gateway.auth_status
+    method: GET
+    path: /api/auth/status
+    owner: gateway
+    auth: public
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/auth.py:51"
+    frontend_callers: [authStatus]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{need_auth: true, auth_configured: bool}"
+    diffs: []
+    notes: Always need_auth=true.
+  - id: gateway.media_token
+    method: POST
+    path: /api/media-token
+    owner: gateway
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/auth.py:56"
+    frontend_callers: [ensureMediaToken]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{token: str, expires_at: int}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004]
+    notes: Re-checks has_app_auth in the handler; 6h TTL. Must refuse to mint while no admin exists (DIFF-004).
+  - id: backup.create
+    method: GET
+    path: /api/backup
+    owner: backup
+    auth: download
+    timeout_ms: 0
+    stream: true
+    python_handler: "backend/app/routers/backup.py:18"
+    frontend_callers: [downloadBackup]
+    request:
+      path: {}
+      query:
+        backup_type:
+          type: str
+          required: false
+          default: core
+          source: declared
+        dl:
+          type: str
+          required: false
+          default: ""
+          source: new
+      body: none
+      body_fields: []
+    responses:
+      200: "application/octet-stream (mediatree_backup_<ts>.db) or application/gzip (mediatree_full_<ts>.tar.gz)"
+      404: "{detail: 'Database not found'}"
+    diffs: [DIFF-002, DIFF-003, DIFF-141]
+    notes: "Python today: app auth only, and the frontend uses a plain <a href> which sends no Authorization header, so the download 401s (K-03). Contract targets auth=download with ?dl=<token> (DIFF-003). 'full' must ship a WAL-consistent snapshot and stream the archive (DIFF-002)."
+  - id: backup.restore
+    method: POST
+    path: /api/restore
+    owner: backup
+    auth: app
+    timeout_ms: 0
+    stream: false
+    python_handler: "backend/app/routers/backup.py:100"
+    frontend_callers: []
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [path]
+    responses:
+      200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully', orphan_count?: int, notice?: str}"
+      400: "{detail: 'Backup file path required' | 'Invalid backup file type: <suffix>' | 'Backup file not found' | 'Backup file path is outside data directory' | 'Invalid backup archive path' | 'Unsupported backup member type' | 'Invalid backup file'}"
+    diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
+    notes: No frontend caller (Settings restores via the upload route). Restore must pause writers and clear -wal/-shm (DIFF-007).
+  - id: backup.restore_upload
+    method: POST
+    path: /api/restore/upload
+    owner: backup
+    auth: app
+    timeout_ms: 0
+    stream: false
+    python_handler: "backend/app/routers/backup.py:141"
+    frontend_callers: [restoreBackupFile]
+    request:
+      path: {}
+      query: {}
+      body: multipart
+      body_fields: [file]
+    responses:
+      200: "{ok: true, message: 'Backup restored successfully', orphan_count?: int, notice?: str}"
+      400: "{detail: 'No file uploaded' | 'Invalid file type, expected .db or .tar.gz'}"
+    diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
+    notes: "Called by a direct fetch() in Settings.tsx:1015 (no endpoints.ts method, hence empty frontend_callers). Same DIFF-007 requirements."
+  - id: playback.stream
+    method: GET
+    path: "/api/stream/{movie_id}"
+    owner: playback
+    auth: media
+    timeout_ms: 0
+    stream: true
+    python_handler: "backend/app/routers/media.py:50"
+    frontend_callers: [streamUrl]
+    request:
+      path:
+        movie_id: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+        transcode:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+        start:
+          type: float
+          required: false
+          default: 0
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: video bytes (whole file)
+      206: video bytes with Content-Range
+      416: Range not satisfiable (Rust; DIFF-001)
+      401: "{detail: 'Unauthorized'}"
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-001, DIFF-004, DIFF-010]
+    notes: "Headers: Accept-Ranges, Content-Length, Content-Range, Access-Control-Expose-Headers; transcoding adds X-Content-Duration, X-Transcode-Start, X-Transcode-Mode (stream.py:146-238). Python Range parsing is broken for suffix/reversed/multi ranges (K-02) and Rust follows RFC 9110 (DIFF-001). ffmpeg runs synchronously today (DIFF-010)."
+  - id: media_probe.media_info
+    method: GET
+    path: "/api/media-info/{movie_id}"
+    owner: media-probe
+    auth: media
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/media.py:59"
+    frontend_callers: [mediaInfo]
+    request:
+      path:
+        movie_id: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: "{duration: float, video_codec: str, audio_codec: str, audio_channels: int, container: str, external_audio_tracks: [ExternalAudioTrack]}"
+      401: "{detail: 'Unauthorized'}"
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-004, DIFF-010]
+    notes: "Missing file yields zeroed fields rather than 404 (stream.py:62-64). ffprobe is called synchronously (DIFF-010)."
+  - id: artwork.cover
+    method: GET
+    path: "/api/cover/{movie_id}"
+    owner: artwork
+    auth: media
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/media.py:73"
+    frontend_callers: [coverUrl]
+    request:
+      path:
+        movie_id: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: image bytes (from data/covers/<cover_local>.jpg, a resolved local file, or cover_remote via fetch_safe_image)
+      404: "body 'No cover available'"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004, DIFF-010]
+    notes: "Resolution order: data/covers/<cover_local>.jpg -> resolved local file -> cover_remote through fetch_safe_image -> generated video still at 1.0s. Every successful branch sets Cache-Control: no-store."
+  - id: artwork.continue_cover
+    method: GET
+    path: "/api/continue-cover/{movie_id}"
+    owner: artwork
+    auth: media
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/media.py:103"
+    frontend_callers: [continueCoverUrl]
+    request:
+      path:
+        movie_id: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: image bytes
+      404: "{detail: 'Not Found'}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004]
+    notes: "404 when should_use_continue_snapshot is false. Cache-Control: no-store."
+  - id: artwork.continue_cover_reset
+    method: POST
+    path: "/api/continue-cover-reset/{movie_id}"
+    owner: artwork
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/media.py:115"
+    frontend_callers: [resetContinueCover]
+    request:
+      path:
+        movie_id: int
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: []
+    notes: "/api/continue-cover-reset/ is deliberately NOT in MEDIA_ROUTE_PREFIXES, so a media token is rejected here; the handler also re-checks has_app_auth."
+  - id: artwork.cached_cover
+    method: GET
+    path: "/api/cached-cover/{cache_key}"
+    owner: artwork
+    auth: public
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/media.py:125"
+    frontend_callers: []
+    request:
+      path:
+        cache_key: str
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: image bytes
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-081]
+    notes: "Public by design: cover file names are md5-derived cache keys. Path traversal is neutralised by taking the last segment and rejecting '.'/'..'."
+  - id: artwork.episode_still
+    method: GET
+    path: "/api/episode-still/{movie_id}"
+    owner: artwork
+    auth: media
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/media.py:137"
+    frontend_callers: [episodeStillUrl]
+    request:
+      path:
+        movie_id: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: image bytes
+      404: "{detail: 'Not Found'}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004, DIFF-010]
+    notes: "Order: episode_still_local -> episode_still (http only) -> local still next to the video -> ffmpeg frame at 30s."
+  - id: artwork.thumbnail
+    method: GET
+    path: "/api/thumbnail/{movie_id}/{index}"
+    owner: artwork
+    auth: media
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/media.py:163"
+    frontend_callers: [thumbnailUrl]
+    request:
+      path:
+        movie_id: int
+        index: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: image bytes
+      404: "{detail: 'Not Found'}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004]
+    notes: "Proxies javdb_thumbnails[index] through fetch_safe_image with a javdatabase Referer."
+  - id: metadata.scrapers
+    method: GET
+    path: /api/scrapers
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/scrapers.py:17"
+    frontend_callers: [scrapers]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{items: [{name, label, description, supported_media_types, requires_api_key, enabled, builtin}]}"
+    diffs: [DIFF-014]
+    notes: Disabled built-ins disappear from this list but stay visible in /api/scraper-plugins.
+  - id: metadata.scraper_plugins.list
+    method: GET
+    path: /api/scraper-plugins
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/scrapers.py:25"
+    frontend_callers: [scraperPlugins]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{items: [{name, version, label, description, supported_media_types, enabled, builtin, installed_at, updated_at, error}]}"
+    diffs: [DIFF-014]
+    notes: "Python plugins must surface a Chinese 'needs migration' error and be unenableable (DIFF-014)."
+  - id: metadata.scraper_plugins.install
+    method: POST
+    path: /api/scraper-plugins/install
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/scrapers.py:30"
+    frontend_callers: [installScraperPlugin]
+    request:
+      path: {}
+      query: {}
+      body: multipart
+      body_fields: [file]
+    responses:
+      200: "{ok: true, plugin: ScraperPlugin}"
+      400: "{detail: 'No file uploaded' | 'Only .zip scraper plugins are supported' | 'Invalid plugin name' | 'Plugin name is reserved' | 'Plugin archive is too large' | 'Plugin archive has too many files' | 'Plugin archive is empty' | 'Invalid zip archive' | ...}"
+    diffs: [DIFF-014, DIFF-016]
+    notes: "Archive limits: 2 MiB compressed, 32 files, 4 MiB uncompressed. Third-party uploads become Wasm plugins only (ADR-008)."
+  - id: metadata.scraper_plugins.enable
+    method: POST
+    path: "/api/scraper-plugins/{name}/enable"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/scrapers.py:39"
+    frontend_callers: [enableScraperPlugin]
+    request:
+      path:
+        name: str
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true, plugin: ScraperPlugin}"
+      400: "{detail: 'Plugin load failed'}"
+      404: "{detail: 'Plugin not found'}"
+    diffs: [DIFF-014]
+    notes: Unexpected loader exceptions are swallowed into 400 after record_plugin_error.
+  - id: metadata.scraper_plugins.disable
+    method: POST
+    path: "/api/scraper-plugins/{name}/disable"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/scrapers.py:51"
+    frontend_callers: [disableScraperPlugin]
+    request:
+      path:
+        name: str
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true, plugin: ScraperPlugin}"
+      404: "{detail: 'Plugin not found'}"
+    diffs: [DIFF-014]
+    notes: Built-ins can be disabled without losing their Settings row.
+  - id: metadata.scraper_plugins.delete
+    method: DELETE
+    path: "/api/scraper-plugins/{name}"
+    owner: metadata
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/scrapers.py:57"
+    frontend_callers: [deleteScraperPlugin]
+    request:
+      path:
+        name: str
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true}"
+      404: "{detail: 'Plugin not found'}"
+      409: "{detail: 'Plugin is used by a library'}"
+    diffs: [DIFF-014]
+    notes: Deleting a built-in only hides it for the current configuration.
+  - id: subtitles.tracks
+    method: GET
+    path: "/api/subtitle-tracks/{movie_id}"
+    owner: subtitles
+    auth: media
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/subtitles.py:26"
+    frontend_callers: [subtitleTracks]
+    request:
+      path:
+        movie_id: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: "[SubtitleTrack]"
+      404: "{detail: 'Not Found'}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004, DIFF-010]
+    notes: Embedded tracks keep their ffprobe index; external tracks start at 1000. Adds format/url/source/is_external/web_supported.
+  - id: subtitles.subtitle
+    method: GET
+    path: "/api/subtitle/{movie_id}/{track_index}"
+    owner: subtitles
+    auth: media
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/subtitles.py:74"
+    frontend_callers: [subtitleUrl]
+    request:
+      path:
+        movie_id: int
+        track_index: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: "text/vtt (or ASS passthrough); charset=utf-8; Access-Control-Allow-Origin: *"
+      404: "{detail: 'Not Found'}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004, DIFF-010, DIFF-046]
+    notes: "track_index >= 1000 selects an external subtitle file."
+  - id: subtitles.subtitle_content
+    method: GET
+    path: "/api/subtitle-content/{movie_id}/{track_index}"
+    owner: subtitles
+    auth: media
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/subtitles.py:107"
+    frontend_callers: [subtitleContent]
+    request:
+      path:
+        movie_id: int
+        track_index: int
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: text/vtt; charset=utf-8 (no CORS header)
+      404: "{detail: 'Not Found'}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004, DIFF-010, DIFF-046]
+    notes: Same payload as /api/subtitle without Access-Control-Allow-Origin; fetched by api.subtitleContent with a Bearer header.
+  - id: subtitles.subtitle_file
+    method: GET
+    path: "/api/subtitle-file/{movie_id}/{track_index}/{filename}"
+    owner: subtitles
+    auth: media
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/subtitles.py:137"
+    frontend_callers: []
+    request:
+      path:
+        movie_id: int
+        track_index: int
+        filename: str
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: "FileResponse with Content-Disposition; Access-Control-Allow-Origin: *"
+      404: "{detail: 'Not Found'}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004, DIFF-046]
+    notes: "Linked from the generated .m3u (#EXTVLCOPT:sub-file) rather than from endpoints.ts, hence empty frontend_callers. filename is ignored except for the download name; track_index must be >= 1000."
+  - id: playback.external_playlist
+    method: GET
+    path: "/api/external-play/{filename}"
+    path_mapping:
+      python: "/api/external-play/{movie_id}.m3u"
+      note: "axum cannot attach a literal '.m3u' suffix to a parameter segment ('Only one parameter is allowed per path segment'), so the route takes the whole filename and the handler parses '<id>.m3u', returning 422 for a non-integer id exactly like FastAPI."
+    owner: playback
+    auth: media
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/subtitles.py:155"
+    frontend_callers: [externalPlaylistUrl]
+    request:
+      path:
+        filename: str
+      query:
+        token:
+          type: str
+          required: false
+          default: ""
+          source: implicit
+      body: none
+      body_fields: []
+    responses:
+      200: "audio/x-mpegurl with Content-Disposition attachment; filename=mediatree-<id>.m3u"
+      404: "{detail: 'Not Found'}"
+      401: "{detail: 'Unauthorized'}"
+    diffs: [DIFF-004, DIFF-133]
+    notes: "axum cannot express a literal suffix on a parameter segment ('/api/external-play/{movie_id}.m3u' panics with 'Only one parameter is allowed per path segment'), so the route takes {filename} and the handler parses '<id>.m3u'. Python answers 422 for a non-integer id; the Rust handler must reproduce 422 rather than 404. Rewrites a 0.0.0.0/[::] host to 127.0.0.1 when building absolute URLs."
+  - id: subtitles.fonts.list
+    method: GET
+    path: /api/subtitle-fonts
+    owner: subtitles
+    auth: public
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/subtitles.py:187"
+    frontend_callers: [subtitleFonts]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{fonts: [{name, size, family, source, default}]}"
+    diffs: []
+    notes: "Public for GET/HEAD only; source is 'uploaded' or 'system' (system entries are prefixed system/)."
+  - id: subtitles.fonts.default.head
+    method: HEAD
+    path: /api/subtitle-fonts/default
+    owner: subtitles
+    auth: public
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/subtitles.py:202"
+    frontend_callers: []
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "font headers only; Cache-Control: public, max-age=86400"
+      404: "{detail: 'Not Found'}"
+    diffs: []
+    notes: "HEAD half of api_default_subtitle_font (line 202). Same handler as the GET entry. frontend_callers is empty on purpose (A2, ADR-013): api.defaultSubtitleFontUrl only builds a URL string and the browser issues a GET, so nothing in the frontend ever sends a HEAD request. The route still exists because HEAD is legitimate from caches and external clients."
+  - id: subtitles.fonts.default.get
+    method: GET
+    path: /api/subtitle-fonts/default
+    owner: subtitles
+    auth: public
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/subtitles.py:203"
+    frontend_callers: [defaultSubtitleFontUrl]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "font bytes; media type by suffix; Cache-Control: public, max-age=86400"
+      404: "{detail: 'Not Found'}"
+    diffs: []
+    notes: GET half of api_default_subtitle_font (line 203). Same handler as the HEAD entry.
+  - id: subtitles.fonts.upload
+    method: POST
+    path: /api/subtitle-fonts/upload
+    owner: subtitles
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/subtitles.py:211"
+    frontend_callers: [uploadFont]
+    request:
+      path: {}
+      query: {}
+      body: multipart
+      body_fields: [file]
+    responses:
+      200: "{ok: true, name: str, family: str|null}"
+      400: "{detail: 'Only font files allowed (.ttf, .otf, .ttc, .woff, .woff2)'}"
+    diffs: [DIFF-016]
+    notes: "Same path family as the public font routes but POST is NOT public, so auth is app. Stored under the temporary file name today (F-13/DIFF-016)."
+  - id: subtitles.fonts.delete
+    method: DELETE
+    path: "/api/subtitle-fonts/{*name}"
+    path_mapping:
+      python: "/api/subtitle-fonts/{name}"
+      note: "matchit cannot register {name} and {*name} on the same segment, so all /api/subtitle-fonts/* routes use the catch-all; the DELETE handler must reject names containing '/' to keep Python's single-segment behaviour."
+    owner: subtitles
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/subtitles.py:229"
+    frontend_callers: [deleteFont]
+    request:
+      path:
+        name: str
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true}"
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-054]
+    notes: "matchit cannot register {name} and {*name} on the same segment (verified locally: 'Invalid route ... Insertion failed due to conflict with previously registered route'), so the DELETE route must be the catch-all. Python's {name} never matches a '/', so the handler MUST reject names containing '/' (return 404); otherwise DELETE /api/subtitle-fonts/a/b would silently delete font 'b'. Returning 405 for a bare /api/subtitle-fonts DELETE also needs an explicit decision because axum answers 405 while Python answers 405 with Allow: GET, HEAD."
+  - id: subtitles.fonts.serve.head
+    method: HEAD
+    path: "/api/subtitle-fonts/{*name}"
+    path_mapping:
+      python: "/api/subtitle-fonts/{name:path}"
+      note: "matchit cannot register {name} and {*name} on the same segment, so all /api/subtitle-fonts/* routes use the catch-all; the DELETE handler must reject names containing '/' to keep Python's single-segment behaviour."
+    owner: subtitles
+    auth: public
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/subtitles.py:236"
+    frontend_callers: []
+    request:
+      path:
+        name: str
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "font headers only; Cache-Control: public, max-age=86400"
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-048]
+    notes: "HEAD half of api_serve_font (line 236); same handler as the GET entry, so the body is empty but Content-Type/Length/Cache-Control are identical (verified: axum answers HEAD for a catch-all GET route). frontend_callers is empty on purpose (A2, ADR-013): api.fontUrl only builds a URL string, so no HEAD request originates from the frontend." 
+  - id: subtitles.fonts.serve.get
+    method: GET
+    path: "/api/subtitle-fonts/{*name}"
+    path_mapping:
+      python: "/api/subtitle-fonts/{name:path}"
+      note: "matchit cannot register {name} and {*name} on the same segment, so all /api/subtitle-fonts/* routes use the catch-all; the DELETE handler must reject names containing '/' to keep Python's single-segment behaviour."
+    owner: subtitles
+    auth: public
+    timeout_ms: 120000
+    stream: true
+    python_handler: "backend/app/routers/subtitles.py:237"
+    frontend_callers: [fontUrl]
+    request:
+      path:
+        name: str
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "font bytes; media type by suffix; Cache-Control: public, max-age=86400"
+      404: "{detail: 'Not Found'}"
+    diffs: [DIFF-048]
+    notes: "GET half of api_serve_font (line 237). resolve_font_path also serves system/<basename> from the bundled CJK fonts, so a two-segment name is legitimate here - unlike the DELETE route. /default and /upload stay separate entries because matchit gives static segments priority over the catch-all (verified locally). Behaviour to decide: a trailing empty name (GET /api/subtitle-fonts/) matches {name:path} in Python with name='', resolve_font_path('') returns the fonts directory, and FileResponse raises -> 500; axum answers 404 for the same URL because {*name} needs one segment. Recommend 404 and register it as a DIFF before implementation (reported in lanes/A/A1.md)."
+  - id: host.version
+    method: GET
+    path: /api/version
+    owner: host
+    auth: public
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/update.py:15"
+    frontend_callers: [getVersion]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{version, runtime_version, current_source, base_version, effective_version, overlay_active, overlay_is_outdated, status_note}"
+    diffs: [DIFF-015]
+    notes: Currently implemented in updater.py but contractually owned by mt-host so it survives an updater outage (F-12/DIFF-015).
+  - id: updater.check
+    method: GET
+    path: /api/update/check
+    owner: updater
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/update.py:31"
+    frontend_callers: [checkForUpdates]
+    request:
+      path: {}
+      query:
+        include_registry_sync:
+          type: bool
+          required: false
+          default: false
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{current_version, current_source, base_version, effective_version, overlay_active, overlay_is_outdated, status_note, has_update, dockerhub_latest, latest_sync_warning, versions: [VersionEntry], error?: str}"
+    diffs: [DIFF-123, DIFF-142]
+    notes: Outbound GitHub/DockerHub calls; a gateway timeout of 120s is the floor for slow networks.
+  - id: updater.perform
+    method: POST
+    path: /api/update/perform
+    owner: updater
+    auth: app
+    timeout_ms: 0
+    stream: false
+    python_handler: "backend/app/routers/update.py:37"
+    frontend_callers: [performUpdate]
+    request:
+      path: {}
+      query: {}
+      body: json-object
+      body_fields: [version, mode]
+    responses:
+      200: "{ok: true, message: '已安装应用包 <ver>，服务正在重启...', version, update_type: 'app-package'}"
+      400: "{detail: 'version required'}"
+      500: "{detail: <error from perform_update>}"
+    diffs: [DIFF-053, DIFF-126, DIFF-142]
+    notes: "mode in {auto, app-package, docker-image}; unsupported mode comes back as ok=false from perform_update, which the route turns into 500. Timeout 0: the download can take minutes."
+  - id: updater.status
+    method: GET
+    path: /api/update/status
+    owner: updater
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/update.py:50"
+    frontend_callers: [updateStatus]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{status, version, downloaded, total, message, update_type, logs, can_rollback, rollback_version, rollback_note?: str, updated_at}"
+    diffs: [DIFF-057, DIFF-128, DIFF-142]
+    notes: "Reads data/updates/status.json; an 'error' record for an already-installed version is rewritten to success on read."
+  - id: updater.rollback
+    method: POST
+    path: /api/update/rollback
+    owner: updater
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/update.py:56"
+    frontend_callers: [rollbackUpdate]
+    request:
+      path: {}
+      query: {}
+      body: none
+      body_fields: []
+    responses:
+      200: "{ok: true, message: '已回滚到 <ver>，服务正在重启...', version}"
+      400: "{detail: '没有可回滚的上一版本。' | <error>}"
+    diffs: [DIFF-128, DIFF-142]
+    notes: Rolling back from an app-package to the image built-in version removes releases/current.
+  - id: updater.changelog
+    method: GET
+    path: /api/update/changelog
+    owner: updater
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    python_handler: "backend/app/routers/update.py:65"
+    frontend_callers: [getChangelog]
+    request:
+      path: {}
+      query:
+        version:
+          type: str
+          required: true
+          default: null
+          source: declared
+      body: none
+      body_fields: []
+    responses:
+      200: "{version: str, body: str}"
+    diffs: []
+    notes: Proxies the GitHub release body; network failure is not mapped to a specific status.

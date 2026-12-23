@@ -1,0 +1,119 @@
+{
+ "aggregate_sha256": "68e5accb0a9b6af0b62bea170295f7451e8897ec8131ae97a97c3646241a7cd7",
+ "apply_fields": {
+  "bangumi_filled": 16,
+  "javdatabase_filled": 17,
+  "neither": [
+   "backdrop-url",
+   "tmdb-id",
+   "tmdb-type",
+   "tmdb-season",
+   "tmdb-episode",
+   "episode-title",
+   "episode-still",
+   "tagline",
+   "status",
+   "content-rating"
+  ],
+  "total": 31,
+  "union_filled": 21
+ },
+ "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+ "dataset_count": 16,
+ "datasets": [
+  "applicability.json",
+  "apply_fields.coverage.json",
+  "bangumi.api.json",
+  "bangumi.apply_fields.json",
+  "bangumi.full_scrape.json",
+  "bangumi.infobox.json",
+  "constants.json",
+  "javdb.apply_fields.json",
+  "javdb.cache.json",
+  "javdb.full_scrape.json",
+  "javdb.fuzzy.json",
+  "javdb.parse.json",
+  "javdb.pure.json",
+  "javdb.search.json",
+  "rate_limit.json",
+  "replay_hit_rate.json"
+ ],
+ "diffs_recorded": {
+  "D-01": "Bangumi also fills javdb-url/javdb-score/javdb-likes/javdb-thumbnails (utils.py:80-83); see apply_fields.coverage.json and bangumi.apply_fields.json",
+  "D-03": "javdb_score/javdb_likes are None on the recorded page (rating_on.png=0, no id=post-ratings); see javdb.parse.json.detail_page.markers",
+  "D-04": "the card regex only matches relative /movies/ hrefs while the live search page uses absolute ones; see javdb.parse.json.search_page.markers and javdb.fuzzy.json.absolute-anchors-never-match",
+  "D-05": "the 3 s interval is start-to-start and process-local; see rate_limit.json",
+  "D-06": "javdb_cache and scraper_cache both hold the same payload; see javdb.cache.json",
+  "D-08": "_explicit_jav_code_flag raises AttributeError on non-object local_metadata; see applicability.json.gates[2].matrix and javdb.full_scrape.json",
+  "D-14": "the 404 page is ~56 KB, so len>5000 is decided by the status code; see javdb.search.json.direct_probes"
+ },
+ "generation_command": "PYTHONPATH=backend MT_NET_OFFLINE=1 TZ=UTC python3.11 -I tools/golden/bangumi_javdb.py --out fixtures/golden/bangumi_javdb/",
+ "generator": "tools/golden/bangumi_javdb.py",
+ "generator_sha256": "68346ac12be983f5b59d1973248307075af39556fc755e9848ef46db3d14729a",
+ "offline": "1",
+ "output_sha256": {
+  "applicability.json": "413fbb95d962098452cea23befb541132a9098599ce662a810d217ea16b9545f",
+  "apply_fields.coverage.json": "7dae26b13439f204a5d08019c0635c3631fc56108961425d6100301ab18e8fb9",
+  "bangumi.api.json": "f047025b2b43ef255e0c2d42f207723c65ef2312f4f3793df8dd58f84caee7e7",
+  "bangumi.apply_fields.json": "7ef13a992bd9cb76260d8e262acd4ab4235409a7cbc35a84dd1cd8474e141f03",
+  "bangumi.full_scrape.json": "b7783002b2aa36673b358c2762dece467e2d2f08af33003a2f40a719b0702b36",
+  "bangumi.infobox.json": "3929c1574f5f52615f7a99f3953d37f8683c211daea0831178ed51638bc4fcf5",
+  "constants.json": "41dc3b7bb24728e691522c07d42f90c13976c9e7dfbdd2f274407a3127c8db9d",
+  "javdb.apply_fields.json": "5ef3ba15f4e8108223c77e557f9a0d6e51474d54cf6ebe915cfca2f0648bac15",
+  "javdb.cache.json": "d38195eb5c940d8d651cea6ebcf500a254e69da59a182b16369738e7d18a3dd2",
+  "javdb.full_scrape.json": "97feee65bc24a71427024c8e19848783af84bc2cb4d5ebc3844c001c2e2fcc45",
+  "javdb.fuzzy.json": "66bd5690c618361e7979284740552fb308a183d1074ee1a86ea8ee2ac6517943",
+  "javdb.parse.json": "b39dfa1c68be4d2f2c2ef3f56565fb6ea70743f375ad18d4a8b76c5341f16360",
+  "javdb.pure.json": "52508af5582d30becb33023d2ebfb20b5a87f1e2858be988848f12b7b7c2e78d",
+  "javdb.search.json": "d5b51091597133552afd443b32e5a5868b05b1621d34fd5dc612943ec7a1f6c9",
+  "rate_limit.json": "fc5b0aa3411a17280f195bab866dad3e7df4090a505cf3236bca205233e22369",
+  "replay_hit_rate.json": "c02860ed9c8a02a781efac2b33587f68626a65c27a28957b168a9c6b455374e9"
+ },
+ "python_implementation": "cpython",
+ "python_isolated": true,
+ "python_version": "Python 3.11.15",
+ "replay": {
+  "hit_rate": 1.0,
+  "missed_urls": [],
+  "requests_attempted": 56,
+  "requests_hit": 56,
+  "requests_missed": 0
+ },
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "source_sha256": {
+  "backend/app/bangumi.py": "c13db770d66be103b9d43cfa7d333d8eb0cfe090083b2ba2bc267efcd07c00fb",
+  "backend/app/config.py": "8cc0adb5b5e2937c96f6219feb11f457a0d5ca6f0de3d1d1c5cc742382f5f6e4",
+  "backend/app/db/migrations.py": "113bad5d20ad5a0bba42b290b9d2dcc583d48afd3fe551b2dc7ec057dd77fded",
+  "backend/app/javdb.py": "ed80f084fef1edbd07608cc0c86caf5b51946aed358087cf2ada15c8e4e96baf",
+  "backend/app/scraper_cache_policy.py": "1dbeceed00ae703e234a72b98d3e8e0c8e8cf9152c05582abf78a8341134e34b",
+  "backend/app/scrapers/bangumi_scraper.py": "7acbcea0a56f6bbd02ec620b396817711cf86e1d2fdde3a6b34adcca2f71da16",
+  "backend/app/scrapers/base.py": "e6af62c9457220a3b94c213941468eebfcc4e8c844911d42f2af1540d495ef69",
+  "backend/app/scrapers/javdatabase_scraper.py": "2a5b2a1fea2652043c48a0e6860eddf735316cfc960eb4d42fb9fbc426335cc0",
+  "backend/app/scrapers/utils.py": "84c7759e92c50ccc5f9253b8ac1f8e0fbe9b6d206d3736c2cb25ac2d37701620",
+  "fixtures/upstream/MANIFEST.json": "5949d68447e758cc5a7212fccb3e1153d228cc520d4f9a8350263b4b4c54c36a",
+  "fixtures/upstream/tape.jsonl": "e9c2aec3183a4bb796ef9e37bbc8adabd8cc9ef68bdb4b187cf3d795ad6e2648",
+  "tools/golden/upstream_replay.py": "a4e4434edcd9c07fdfa5949432502fd3d10c32e3cb7debb2b358a48fcb7f7bbb"
+ },
+ "synthetic_scenarios": {
+  "applicability.json": "gate matrices against a temp library_settings table",
+  "bangumi.infobox.json": "_bangumi_staff_from_infobox corpora (pure function)",
+  "javdb.fuzzy.json": "7 decision-table cases driven by a stubbed _limited_get; the HTML is generated by fuzzy_detail_html()/FUZZY_CASES and is NOT upstream data",
+  "javdb.pure.json": "_jav_code_variants / _clean_html corpora (pure functions)",
+  "rate_limit.json": "_rate_limit driven by a fake monotonic clock"
+ },
+ "task_card": "B5",
+ "topic": "bangumi_javdb",
+ "tz": "UTC",
+ "upstream": {
+  "recordings_used": {
+   "bangumi": 8,
+   "javdatabase": 8,
+   "lain.bgm.tv(image_cdn, referenced only)": 1
+  },
+  "source_sha256": {
+   "fixtures/upstream/MANIFEST.json": "5949d68447e758cc5a7212fccb3e1153d228cc520d4f9a8350263b4b4c54c36a",
+   "fixtures/upstream/tape.jsonl": "e9c2aec3183a4bb796ef9e37bbc8adabd8cc9ef68bdb4b187cf3d795ad6e2648"
+  },
+  "tape": "fixtures/upstream/tape.jsonl"
+ }
+}

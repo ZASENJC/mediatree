@@ -1,0 +1,301 @@
+{
+  "database": "fixtures/db/golden.db",
+  "dataset_observed_paths": {
+    "literal_folder": [
+      "fixtures/media/Season_1/Film.mkv",
+      "fixtures/media/Season_1/Bonus/Film.mkv",
+      "fixtures/media/Season 1/Film.mkv",
+      "fixtures/neighbor/Season_1/Bonus/Film.mkv"
+    ]
+  },
+  "dataset_sql": {
+    "detail_projection": [
+      [
+        "UPDATE movies SET code=?,cover_remote=NULL,tmdb_id=NULL,tmdb_type=NULL WHERE path=?",
+        [
+          "CacheOnly",
+          "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv"
+        ]
+      ],
+      [
+        "INSERT INTO javdb_cache(code,data) VALUES(?,?)",
+        [
+          "CacheOnly",
+          "{\"cover_remote\":\"https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg\"}"
+        ]
+      ],
+      [
+        "UPDATE movies SET tmdb_id=?,tmdb_type=?,cover_remote=? WHERE path=?",
+        [
+          603,
+          "movie",
+          "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv"
+        ]
+      ]
+    ],
+    "keyword_aliases": [
+      [
+        "UPDATE library_settings SET scraper=? WHERE media_root=?",
+        [
+          "bangumi",
+          "fixtures/media"
+        ]
+      ]
+    ],
+    "literal_folder": [
+      [
+        "INSERT INTO movies(path,folder_levels,media_root,title,code,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+        [
+          "fixtures/media/Season_1/Film.mkv",
+          "Season_1",
+          "fixtures/media",
+          "Film",
+          "Film",
+          "2000-01-01 00:00:00",
+          "2000-01-01 00:00:00"
+        ]
+      ],
+      [
+        "INSERT INTO movies(path,folder_levels,media_root,title,code,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+        [
+          "fixtures/media/Season_1/Bonus/Film.mkv",
+          "Season_1/Bonus",
+          "fixtures/media",
+          "Film",
+          "Film",
+          "2000-01-01 00:00:00",
+          "2000-01-01 00:00:00"
+        ]
+      ],
+      [
+        "INSERT INTO movies(path,folder_levels,media_root,title,code,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+        [
+          "fixtures/media/Season 1/Film.mkv",
+          "Season 1",
+          "fixtures/media",
+          "Film",
+          "Film",
+          "2000-01-01 00:00:00",
+          "2000-01-01 00:00:00"
+        ]
+      ],
+      [
+        "INSERT INTO movies(path,folder_levels,media_root,title,code,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+        [
+          "fixtures/neighbor/Season_1/Bonus/Film.mkv",
+          "Season_1/Bonus",
+          "fixtures/neighbor",
+          "Film",
+          "Film",
+          "2000-01-01 00:00:00",
+          "2000-01-01 00:00:00"
+        ]
+      ]
+    ],
+    "manual_chain": [
+      [
+        "UPDATE library_settings SET scraper=? WHERE media_root=?",
+        [
+          "none",
+          "fixtures/media"
+        ]
+      ]
+    ],
+    "recursive_failure": [
+      [
+        "INSERT INTO movies(path,folder_levels,media_root,code,title,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+        [
+          "fixtures/media/Anime/Movie [tmdbid=603]/Parts/C/part-c.mkv",
+          "Anime/Movie [tmdbid=603]/Parts/C",
+          "fixtures/media",
+          "C",
+          "Initial C",
+          "2000-01-01 00:00:00",
+          "2000-01-01 00:00:00"
+        ]
+      ]
+    ]
+  },
+  "directories": [
+    "fixtures/media",
+    "fixtures/neighbor",
+    "fixtures/disabled"
+  ],
+  "media_root": "fixtures",
+  "observed_paths": [
+    "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+    "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv",
+    "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv",
+    "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv",
+    "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv"
+  ],
+  "sql_in_order": [
+    [
+      "UPDATE library_settings SET scraper=? WHERE media_root=?",
+      [
+        "tmdb_movie",
+        "fixtures/media"
+      ]
+    ],
+    [
+      "INSERT INTO library_settings(media_root,scraper,enabled) VALUES (?,?,?)",
+      [
+        "fixtures/neighbor",
+        "tmdb_movie",
+        1
+      ]
+    ],
+    [
+      "INSERT INTO library_settings(media_root,scraper,enabled) VALUES (?,?,?)",
+      [
+        "fixtures/disabled",
+        "none",
+        0
+      ]
+    ],
+    [
+      "UPDATE movies SET title=?,cover_local=?,cover_remote=?,episode_still_local=? WHERE path=?",
+      [
+        "Before replacement",
+        "old-cover-key",
+        "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "old-still-key",
+        "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv"
+      ]
+    ],
+    [
+      "UPDATE scraper_cache SET fetched_at=?",
+      [
+        "2000-01-01 00:00:00"
+      ]
+    ],
+    [
+      "UPDATE scraper_cache SET data=json_set(data,'$.title',?), fetched_at=? WHERE source='tmdb' AND query=?",
+      [
+        "Cached title",
+        "2099-01-01 00:00:00",
+        "tmdb_id:v3:movie:603"
+      ]
+    ],
+    [
+      "INSERT INTO movies(path,code,media_root,folder_levels,content_role,special_parent_levels,title,cover_local,cover_remote,fanart_local,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv",
+        "B3C",
+        "fixtures/media",
+        "Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]",
+        "main",
+        null,
+        "Initial main",
+        "old-cover-key",
+        "",
+        "old-fanart",
+        "2000-01-01 00:00:00",
+        "2000-01-01 00:00:00"
+      ]
+    ],
+    [
+      "INSERT INTO movies(path,code,media_root,folder_levels,content_role,special_parent_levels,title,cover_local,cover_remote,fanart_local,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv",
+        "B3C",
+        "fixtures/media",
+        "Anime/Movie [tmdbid=603]/Parts/B",
+        "main",
+        null,
+        "Initial main",
+        "old-cover-key",
+        "",
+        "old-fanart",
+        "2000-01-01 00:00:00",
+        "2000-01-01 00:00:00"
+      ]
+    ],
+    [
+      "INSERT INTO movies(path,code,media_root,folder_levels,content_role,special_parent_levels,title,cover_local,cover_remote,fanart_local,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv",
+        "B3C",
+        "fixtures/media",
+        "Anime/Movie [tmdbid=603]/sp",
+        "special",
+        "Anime/Movie [tmdbid=603]",
+        "Initial special",
+        "old-cover-key",
+        "",
+        "old-fanart",
+        "2000-01-01 00:00:00",
+        "2000-01-01 00:00:00"
+      ]
+    ],
+    [
+      "INSERT INTO movies(path,code,media_root,folder_levels,content_role,special_parent_levels,title,cover_local,cover_remote,fanart_local,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv",
+        "B3C",
+        "fixtures/neighbor",
+        "Anime/Movie [tmdbid=603]",
+        "main",
+        null,
+        "Initial main",
+        "old-cover-key",
+        "",
+        "old-fanart",
+        "2000-01-01 00:00:00",
+        "2000-01-01 00:00:00"
+      ]
+    ],
+    [
+      "INSERT INTO movies(path,code,media_root,folder_levels,content_role,special_parent_levels,title,cover_local,cover_remote,fanart_local,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        "fixtures/media/TV [tmdbid=tv:1399]/movie/Season 0/Bonus.mkv",
+        "Bonus",
+        "fixtures/media",
+        "TV [tmdbid=tv:1399]/movie/Season 0",
+        "main",
+        null,
+        "Bonus",
+        null,
+        null,
+        null,
+        "2000-01-01 00:00:00",
+        "2000-01-01 00:00:00"
+      ]
+    ],
+    [
+      "INSERT INTO movies(path,code,media_root,folder_levels,content_role,special_parent_levels,title,cover_local,cover_remote,fanart_local,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        "fixtures/media/TV [tmdbid=tv:1399]/manual/Season 0/Bonus.mkv",
+        "Bonus",
+        "fixtures/media",
+        "TV [tmdbid=tv:1399]/manual/Season 0",
+        "main",
+        null,
+        "Bonus",
+        null,
+        null,
+        null,
+        "2000-01-01 00:00:00",
+        "2000-01-01 00:00:00"
+      ]
+    ],
+    [
+      "INSERT INTO movies(path,code,media_root,folder_levels,content_role,special_parent_levels,title,cover_local,cover_remote,fanart_local,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        "fixtures/media/TV [tmdbid=tv:1399]/apply/Season 0/Bonus.mkv",
+        "Bonus",
+        "fixtures/media",
+        "TV [tmdbid=tv:1399]/apply/Season 0",
+        "main",
+        null,
+        "Bonus",
+        null,
+        null,
+        null,
+        "2000-01-01 00:00:00",
+        "2000-01-01 00:00:00"
+      ]
+    ]
+  ]
+}

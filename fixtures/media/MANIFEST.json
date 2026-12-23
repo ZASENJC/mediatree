@@ -1,0 +1,1302 @@
+{
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "card": "A4",
+  "coverage": {
+    "encode:h264+aac": [
+      "Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+      "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv",
+      "Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv",
+      "Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv",
+      "Edge Cases/.hidden/隐藏目录里的视频.mkv",
+      "Edge Cases/__MACOSX/资源分支视频.mkv",
+      "Edge Cases/单视频目录/单视频.mkv",
+      "Edge Cases/同目录双集/迷你系列 01.mkv",
+      "Edge Cases/同目录双集/迷你系列 02.mkv",
+      "Edge Cases/损坏NFO/损坏NFO视频.mkv",
+      "Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv",
+      "Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv",
+      "Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv",
+      "Edge Cases/跳过目录/父目录视频.mkv",
+      "JAV/ABP123/ABP123.mp4",
+      "Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv",
+      "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+      "Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv",
+      "sp/根本不应被扫描-01.mkv",
+      "中文目录/电视剧/第一季/中文剧名 第一集.mkv"
+    ],
+    "encode:h264+ac3": [
+      "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv",
+      "JAV/SNIS-001/SNIS-001.mkv",
+      "sp/根本不应被扫描-02.mkv",
+      "中文目录/电视剧/第一季/中文剧名 第二集.mkv"
+    ],
+    "encode:hevc+eac3": [
+      "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv"
+    ],
+    "layout:nested-sp": [
+      "Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv"
+    ],
+    "layout:root-sp": [
+      "sp/根本不应被扫描-01.mkv",
+      "sp/根本不应被扫描-02.mkv"
+    ],
+    "layout:season-dir": [
+      "Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt"
+    ],
+    "layout:skipped-dir": [
+      "Edge Cases/.hidden/隐藏目录里的视频.mkv",
+      "Edge Cases/__MACOSX/资源分支视频.mkv",
+      "Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv",
+      "Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv"
+    ],
+    "layout:skipped-dir-bypassed": [
+      "Edge Cases/.hidden/隐藏目录里的视频.mkv",
+      "Edge Cases/__MACOSX/资源分支视频.mkv"
+    ],
+    "layout:skipped-dir-effective": [
+      "Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv",
+      "Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv"
+    ],
+    "layout:specials-dir": [
+      "Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv"
+    ],
+    "layout:subs-dir": [
+      "Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+      "Anime/葬送的芙莉莲/Subs/README.txt"
+    ],
+    "metadata:episode-still": [
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg",
+      "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.still.jpg"
+    ],
+    "metadata:fanart": [
+      "Movies/2021/沙丘 Dune (2021)/fanart.jpg"
+    ],
+    "metadata:nfo": [
+      "Anime/葬送的芙莉莲/tvshow.nfo",
+      "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/movie.nfo"
+    ],
+    "metadata:nfo-corrupt": [
+      "Edge Cases/损坏NFO/movie.nfo"
+    ],
+    "metadata:poster": [
+      "Anime/葬送的芙莉莲/poster.jpg",
+      "JAV/SNIS-001/poster.jpg",
+      "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/poster.jpg"
+    ],
+    "naming:jav-code": [
+      "JAV/ABP123/ABP123.mp4",
+      "JAV/SNIS-001/SNIS-001.mkv",
+      "JAV/SNIS-001/poster.jpg"
+    ],
+    "naming:long-filename": [
+      "Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv"
+    ],
+    "naming:release-group": [
+      "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv"
+    ],
+    "naming:tmdbid-token": [
+      "Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+      "Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv"
+    ],
+    "path:cjk": [
+      "Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+      "Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv",
+      "Anime/葬送的芙莉莲/Subs/README.txt",
+      "Anime/葬送的芙莉莲/poster.jpg",
+      "Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv",
+      "Anime/葬送的芙莉莲/tvshow.nfo",
+      "Edge Cases/.hidden/隐藏目录里的视频.mkv",
+      "Edge Cases/__MACOSX/资源分支视频.mkv",
+      "Edge Cases/单视频目录/单视频.chs.ass",
+      "Edge Cases/单视频目录/单视频.mkv",
+      "Edge Cases/同目录双集/迷你系列 01.mkv",
+      "Edge Cases/同目录双集/迷你系列 02.mkv",
+      "Edge Cases/损坏NFO/movie.nfo",
+      "Edge Cases/损坏NFO/损坏NFO视频.mkv",
+      "Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv",
+      "Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv",
+      "Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv",
+      "Edge Cases/跳过目录/父目录视频.mkv",
+      "Movies/2021/沙丘 Dune (2021)/fanart.jpg",
+      "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass",
+      "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+      "sp/根本不应被扫描-01.mkv",
+      "sp/根本不应被扫描-02.mkv",
+      "中文目录/电视剧/第一季/中文剧名 第一集.jpg",
+      "中文目录/电视剧/第一季/中文剧名 第一集.mkv",
+      "中文目录/电视剧/第一季/中文剧名 第二集.mkv"
+    ],
+    "path:space": [
+      "Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+      "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+      "Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+      "Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv",
+      "Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv",
+      "Edge Cases/.hidden/隐藏目录里的视频.mkv",
+      "Edge Cases/__MACOSX/资源分支视频.mkv",
+      "Edge Cases/单视频目录/单视频.chs.ass",
+      "Edge Cases/单视频目录/单视频.mkv",
+      "Edge Cases/同目录双集/迷你系列 01.mkv",
+      "Edge Cases/同目录双集/迷你系列 02.mkv",
+      "Edge Cases/损坏NFO/movie.nfo",
+      "Edge Cases/损坏NFO/损坏NFO视频.mkv",
+      "Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv",
+      "Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv",
+      "Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv",
+      "Edge Cases/跳过目录/父目录视频.mkv",
+      "Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv",
+      "Movies/2021/沙丘 Dune (2021)/fanart.jpg",
+      "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass",
+      "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+      "Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv",
+      "中文目录/电视剧/第一季/中文剧名 第一集.jpg",
+      "中文目录/电视剧/第一季/中文剧名 第一集.mkv",
+      "中文目录/电视剧/第一季/中文剧名 第二集.mkv"
+    ],
+    "subtitle:embedded-ass": [
+      "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+      "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv"
+    ],
+    "subtitle:embedded-srt": [
+      "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv"
+    ],
+    "subtitle:external-ass": [
+      "Edge Cases/单视频目录/单视频.chs.ass",
+      "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass"
+    ],
+    "subtitle:external-big5": [
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt"
+    ],
+    "subtitle:external-gbk": [
+      "Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt"
+    ],
+    "subtitle:external-utf-16": [
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt"
+    ],
+    "subtitle:external-utf-8": [
+      "Edge Cases/单视频目录/单视频.chs.ass",
+      "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass"
+    ],
+    "subtitle:external-utf-8-bom": [
+      "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt"
+    ]
+  },
+  "directories": [
+    "Anime",
+    "Anime/Movie [tmdbid=603]",
+    "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+    "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+    "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]",
+    "Anime/葬送的芙莉莲",
+    "Anime/葬送的芙莉莲/Season 1",
+    "Anime/葬送的芙莉莲/Season 1/Subs",
+    "Anime/葬送的芙莉莲/Specials",
+    "Anime/葬送的芙莉莲/Subs",
+    "Anime/葬送的芙莉莲/sp",
+    "Edge Cases",
+    "Edge Cases/.hidden",
+    "Edge Cases/__MACOSX",
+    "Edge Cases/单视频目录",
+    "Edge Cases/同目录双集",
+    "Edge Cases/损坏NFO",
+    "Edge Cases/空目录",
+    "Edge Cases/跳过目录",
+    "Edge Cases/跳过目录/.hidden",
+    "Edge Cases/跳过目录/__MACOSX",
+    "Edge Cases/跳过目录/正常子目录",
+    "JAV",
+    "JAV/ABP123",
+    "JAV/SNIS-001",
+    "Long Names",
+    "Movies",
+    "Movies/2019",
+    "Movies/2019/The.Matrix.1999.1080p.BluRay.x264",
+    "Movies/2021",
+    "Movies/2021/沙丘 Dune (2021)",
+    "Movies/TV [tmdbid=tv:1399]",
+    "sp",
+    "中文目录",
+    "中文目录/电视剧",
+    "中文目录/电视剧/第一季"
+  ],
+  "files": [
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+      "probe": {
+        "duration": "2.005000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "ac3",
+            "index": 1,
+            "sample_rate": "48000",
+            "type": "audio"
+          },
+          {
+            "codec": "ass",
+            "index": 2,
+            "language": "jpn",
+            "type": "subtitle"
+          }
+        ]
+      },
+      "sha256": "1e741e466aa10e4fb2510dddf7e6799ad298e378a7ffa7a051a96e49bc111706",
+      "size": 16852
+    },
+    {
+      "encoding": {
+        "bom": "",
+        "bytes": 100,
+        "declared_encoding": "gbk",
+        "encoding_note": "GBK，无 BOM",
+        "roundtrip_encodings": [
+          "gb18030",
+          "gbk"
+        ]
+      },
+      "kind": "subtitle",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+      "sha256": "1927a1481c77a5ca7e5ece43c259a78c6d6807770857854878d69e4fd1e0039d",
+      "size": 100
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv",
+      "probe": {
+        "duration": "2.005000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "ac3",
+            "index": 1,
+            "sample_rate": "48000",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "ed2cce1d80beae2a4f37ce33f7f14ab6a06a1f15cd8b07c0ef7285ebd75a7e9a",
+      "size": 16124
+    },
+    {
+      "kind": "image",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg",
+      "sha256": "5a3e2a0c20f31da308edcde7f41c0068049ff7e0910adf7c705f29e30d36dc9d",
+      "size": 296
+    },
+    {
+      "encoding": {
+        "bom": "",
+        "bytes": 155,
+        "declared_encoding": "gbk",
+        "encoding_note": "GBK，无 BOM",
+        "roundtrip_encodings": [
+          "gb18030",
+          "gbk"
+        ]
+      },
+      "kind": "subtitle",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+      "sha256": "1b600aaa985e079a8a17497a4232d76f69762fa73ce99ba039d80e768bd88d2c",
+      "size": 155
+    },
+    {
+      "encoding": {
+        "bom": "",
+        "bytes": 101,
+        "declared_encoding": "big5",
+        "encoding_note": "Big5，无 BOM",
+        "roundtrip_encodings": [
+          "big5"
+        ]
+      },
+      "kind": "subtitle",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+      "sha256": "d8e9bec7efe46771c180c5a6ba2e2de8bbfb5ecbaa0b4f175e00766dbb4dd478",
+      "size": 101
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "encoding": {
+        "bom": "fffe",
+        "bytes": 90,
+        "declared_encoding": "utf-16",
+        "encoding_note": "UTF-16 LE with BOM",
+        "roundtrip_encodings": [
+          "utf-16"
+        ]
+      },
+      "kind": "subtitle",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+      "sha256": "46655259d403e4fc203ad82fcd442f30d840572c43e53b27205057e407577447",
+      "size": 90
+    },
+    {
+      "encoding": {
+        "bom": "efbbbf",
+        "bytes": 58,
+        "declared_encoding": "utf-8-sig",
+        "encoding_note": "UTF-8 with BOM",
+        "roundtrip_encodings": [
+          "utf-8-sig"
+        ]
+      },
+      "kind": "subtitle",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+      "sha256": "4d153fc07cff39e9084ddf0d696dd45f852652b911ff33ef0249c388aae45175",
+      "size": 58
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "placeholder",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/Subs/README.txt",
+      "sha256": "79be9cc2dababd560644defd04cf8ecc780e1b57c523eedfbf029b5f5a3da887",
+      "size": 27
+    },
+    {
+      "kind": "image",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/poster.jpg",
+      "sha256": "94e45b1003a59431aa4fe023f673e903061c936a9ce5f79ffc9e362fc3a3c509",
+      "size": 241
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "nfo",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Anime/葬送的芙莉莲/tvshow.nfo",
+      "sha256": "669df1c6aa5002ac0a41197eb6290c2456522cf3cf90f68aecec2be34a728c09",
+      "size": 230
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/.hidden/隐藏目录里的视频.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/__MACOSX/资源分支视频.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "encoding": {
+        "bom": "",
+        "bytes": 626,
+        "declared_encoding": "utf-8",
+        "encoding_note": "无 BOM",
+        "roundtrip_encodings": [
+          "utf-8-sig",
+          "utf-8"
+        ]
+      },
+      "kind": "subtitle",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/单视频目录/单视频.chs.ass",
+      "sha256": "5e6d6364091cad3431f60b0531576b15c3603f6a9af137219bb52965238e5c13",
+      "size": 626
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/单视频目录/单视频.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/同目录双集/迷你系列 01.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/同目录双集/迷你系列 02.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "nfo_corrupt",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/损坏NFO/movie.nfo",
+      "sha256": "93ec99c3b1c47811562c299bf35e5305a746f3d3373c97008507fae76f7b5660",
+      "size": 23
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/损坏NFO/损坏NFO视频.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Edge Cases/跳过目录/父目录视频.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "JAV/ABP123/ABP123.mp4",
+      "probe": {
+        "duration": "2.000000",
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "23078735b2d9b45b3b4ca581302667442bde83bb38dcc60f32d76d9e93519d3e",
+      "size": 15084
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "JAV/SNIS-001/SNIS-001.mkv",
+      "probe": {
+        "duration": "2.005000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "ac3",
+            "index": 1,
+            "sample_rate": "48000",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "ed2cce1d80beae2a4f37ce33f7f14ab6a06a1f15cd8b07c0ef7285ebd75a7e9a",
+      "size": 16124
+    },
+    {
+      "kind": "image",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "JAV/SNIS-001/poster.jpg",
+      "sha256": "94e45b1003a59431aa4fe023f673e903061c936a9ce5f79ffc9e362fc3a3c509",
+      "size": 241
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          },
+          {
+            "codec": "ass",
+            "index": 2,
+            "language": "chi",
+            "type": "subtitle"
+          }
+        ]
+      },
+      "sha256": "8141391a9dda234ed5af2959a41fc4fd129145b898524b566e89a80b631a7e41",
+      "size": 15111
+    },
+    {
+      "kind": "image",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.still.jpg",
+      "sha256": "5a3e2a0c20f31da308edcde7f41c0068049ff7e0910adf7c705f29e30d36dc9d",
+      "size": 296
+    },
+    {
+      "kind": "nfo",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/movie.nfo",
+      "sha256": "a69c48e828f4e8498e37e5fc70a4c29250e11e415ddc6d140982419c382bb02c",
+      "size": 468
+    },
+    {
+      "kind": "image",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/poster.jpg",
+      "sha256": "94e45b1003a59431aa4fe023f673e903061c936a9ce5f79ffc9e362fc3a3c509",
+      "size": 241
+    },
+    {
+      "kind": "image",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Movies/2021/沙丘 Dune (2021)/fanart.jpg",
+      "sha256": "be1ace4bf7b27cdddfb8237e932cfb3aac5762d47472b67ad63080a60e851ecc",
+      "size": 296
+    },
+    {
+      "encoding": {
+        "bom": "",
+        "bytes": 624,
+        "declared_encoding": "utf-8",
+        "encoding_note": "无 BOM",
+        "roundtrip_encodings": [
+          "utf-8-sig",
+          "utf-8"
+        ]
+      },
+      "kind": "subtitle",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass",
+      "sha256": "de5d2860473d807f9c8210638504f17610dcd358ba506ef349fc565b480312e0",
+      "size": 624
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+      "probe": {
+        "duration": "2.005000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "hevc",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "eac3",
+            "index": 1,
+            "sample_rate": "48000",
+            "type": "audio"
+          },
+          {
+            "codec": "subrip",
+            "index": 2,
+            "language": "eng",
+            "type": "subtitle"
+          }
+        ]
+      },
+      "sha256": "d6298d39956ebbdd17e8af017f009fd60bfb1e77339fac5a302c64d37e1014b0",
+      "size": 13817
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "sp/根本不应被扫描-01.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "sp/根本不应被扫描-02.mkv",
+      "probe": {
+        "duration": "2.005000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "ac3",
+            "index": 1,
+            "sample_rate": "48000",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "ed2cce1d80beae2a4f37ce33f7f14ab6a06a1f15cd8b07c0ef7285ebd75a7e9a",
+      "size": 16124
+    },
+    {
+      "kind": "image",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "中文目录/电视剧/第一季/中文剧名 第一集.jpg",
+      "sha256": "94e45b1003a59431aa4fe023f673e903061c936a9ce5f79ffc9e362fc3a3c509",
+      "size": 241
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "中文目录/电视剧/第一季/中文剧名 第一集.mkv",
+      "probe": {
+        "duration": "2.023000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "aac",
+            "index": 1,
+            "sample_rate": "44100",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "2152955cae41368a2c7d29fa115f9f7fb9737d65994321db7d2e6bdf60cbe926",
+      "size": 14371
+    },
+    {
+      "kind": "video",
+      "mtime_epoch": 1577836800,
+      "mtime_iso_utc": "2020-01-01T00:00:00Z",
+      "path": "中文目录/电视剧/第一季/中文剧名 第二集.mkv",
+      "probe": {
+        "duration": "2.005000",
+        "format": "matroska,webm",
+        "streams": [
+          {
+            "codec": "h264",
+            "height": 90,
+            "index": 0,
+            "type": "video",
+            "width": 160
+          },
+          {
+            "channels": 2,
+            "codec": "ac3",
+            "index": 1,
+            "sample_rate": "48000",
+            "type": "audio"
+          }
+        ]
+      },
+      "sha256": "ed2cce1d80beae2a4f37ce33f7f14ab6a06a1f15cd8b07c0ef7285ebd75a7e9a",
+      "size": 16124
+    }
+  ],
+  "generated_by": {
+    "canonical_command": "python3.11 rust/tools/fixture-gen/generate.py --out fixtures/media --force",
+    "ffmpeg_version": "9.0.2",
+    "ffprobe_version": "9.0.2",
+    "locale": "C",
+    "presets": "rust/tools/fixture-gen/presets.json",
+    "python_version": "3.11.15",
+    "reproducibility_command": "bash rust/tools/fixture-gen/check-reproducible.sh",
+    "samples": "rust/tools/fixture-gen/samples.json",
+    "script": "rust/tools/fixture-gen/generate.py",
+    "timezone": "UTC",
+    "verify_command": "python3.11 rust/tools/fixture-gen/verify.py --manifest fixtures/media/MANIFEST.json"
+  },
+  "inputs_sha256": {
+    "presets.json": "5fcd024bb88115afc3866b7b009e82ca7dc04361567937b4c594a28a87ca8602",
+    "samples.json": "61a9df64da5fa9e04e68ba958ce85d36d80e56b0e7525a40f01c0cbc36bbe6cf"
+  },
+  "limits": {
+    "largest_file_bytes": 16852,
+    "max_file_bytes": 1048576
+  },
+  "reproducibility": {
+    "bitexact_both_sides": true,
+    "fixed_mtime_epoch": 1577836800,
+    "fixed_mtime_iso_utc": "2020-01-01T00:00:00Z",
+    "map_metadata": "-1",
+    "note": "所有 FFmpeg 输出都做字节级复现；mtime 显式固定，不依赖生成时刻",
+    "protocol_whitelist": "file,pipe",
+    "single_threaded": true
+  },
+  "schema_version": 1,
+  "summary": {
+    "total_bytes": 417134,
+    "total_directories": 36,
+    "total_files": 46
+  }
+}

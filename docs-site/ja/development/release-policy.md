@@ -1,49 +1,61 @@
 # リリースポリシー
 
-MediaTree は通常コミット、アプリパッケージ更新、完全 Docker イメージ更新を区別します。
+このページはメンテナー向けです。利用者は[更新とロールバック](/ja/guide/updates)を見てください。
 
-## 通常コミット
+## 2 種類のリリース
 
-通常の push でリリースを公開してはいけません。現在の release workflow は `workflow_dispatch` の手動実行専用なので、通常コミットはタグ、GitHub Releases、DockerHub を変更しません。
+| 種類 | 使う場面 |
+| --- | --- |
+| アプリパッケージ | プログラム、フロントエンド、組み込みプラグインだけを変えた |
+| 完全なイメージ | `Dockerfile`、システムの部品、ffmpeg、フォント、実行ユーザー、起動層を変えた。またはパッケージだけの入れ替えでは安全でない |
 
-## アプリパッケージ更新
+どちらも同じバージョン番号を使います。形式は `0.0.00` で、`v` は付けず、順番に増やします。
 
-変更がアプリコード、ビルド済みフロントエンド、ドキュメント、またはベース実行レイヤーを変更しない挙動に限られる場合は、アプリパッケージ更新を使います。
+ふつうの push ではリリースされません。リリースするときだけ `.github/workflows/release-tag.yml` を手動で実行します。
 
-アプリパッケージリリースは次を生成します。
+`.github/release-metadata.json` に、完全なイメージが必要かどうかと、その理由を書きます。利用者の更新ページに表示されます。
 
-- `mediatree-app-<version>.tar.gz`
-- `mediatree-app-<version>.manifest.json`
-- `mediatree-app-<version>.sha256`
+## アプリパッケージ
 
-メンテナーは DockerHub の `zasenjc/mediatree:latest` もローカルで更新し、新規インストールが最新のアプリケーション基準から始まるようにします。
+`scripts/build-rust-package.sh` で作ります。別の手順を作らないでください。
 
-アプリパッケージは必ず `scripts/build-app-package.sh` で作成します。GitHub Actions やローカルリリース手順で別の打包ロジックを重複させないでください。共有ビルダーは bytecode、`__pycache__`、source map、ローカルメタデータを除去し、安定した圧縮設定でアーカイブを生成します。
+```bash
+SIGNING_KEY=/path/to/key.pk8 scripts/build-rust-package.sh dist
+```
 
-## 完全 Docker イメージ更新
+できるもの:
 
-次の場合は完全イメージ更新を使います。
+| ファイル | 内容 |
+| --- | --- |
+| `mediatree-app-<バージョン>-linux-amd64.tar.gz` | x86_64 用パッケージ |
+| `mediatree-app-<バージョン>-linux-arm64.tar.gz` | ARM64 用パッケージ |
+| `mediatree-app-<バージョン>.manifest.json` | 完全なイメージが必要か、各パッケージのチェックサム |
+| `mediatree-app-<バージョン>.manifest.json.sig` | マニフェストの署名。`SIGNING_KEY` を指定したときだけ |
+| `mediatree-app-<バージョン>.sha256` | 各パッケージのチェックサム |
 
-- Dockerfile、システムパッケージ、Python バージョン、依存レイヤーの変更。
-- ffmpeg、フォント、実行時バイナリの変更。
-- コンテナユーザー、権限、entrypoint、起動処理の変更。
-- アプリパッケージの差し替えだけでは安全に配布できない変更。
+すべてを GitHub Release にアップロードします。足りないと、更新できない利用者が出ることがあります。
 
-完全イメージ更新では、バージョンタグと `latest` の両方を公開します。
+イメージに公開鍵が入っているときは、署名がない、または合わないパッケージはインストールできません。秘密鍵をリポジトリに入れないでください。
 
-Docker ビルドは既定で軽量構成を維持します。完全な `fonts-noto-cjk` と `fonts-noto-color-emoji` は含めず、`fonts-wqy-microhei` とフロントエンド同梱の字幕フォールバックフォントを使います。リリースで完全な Noto CJK または絵文字フォントが明示的に必要な場合だけ、ローカルビルドで `INCLUDE_FULL_CJK_FONTS=true` または `INCLUDE_EMOJI_FONT=true` を設定します。これらの引数を有効化する場合や Dockerfile/runtime のフォント方針を変更する場合は、完全 Docker イメージ更新として扱います。
+## イメージ
 
-## ドキュメントサイトのデプロイ
+リリースのたびに、手元のマシンで `scripts/push-docker-release.sh` を使って `zasenjc/mediatree:latest` をビルドして push します。新しい利用者が最新版を入れられるようにするためです。完全なイメージのリリースでは、バージョン番号のタグも push します。GitHub Actions はイメージを push しません。
 
-ドキュメントサイトは `.github/workflows/docs-pages.yml` により GitHub Pages へデプロイされます。この workflow は `docs-site` だけをビルドし、GitHub Releases の作成、DockerHub 更新、アプリパッケージバージョン変更は行いません。
+イメージに入れるのは、WenQuanYi Micro Hei と、フロントエンドに付属する Source Han Sans だけです。Noto CJK 全体や emoji フォントが本当に必要なときだけ、`INCLUDE_FULL_CJK_FONTS=true` または `INCLUDE_EMOJI_FONT=true` を指定します。
 
-## リリース前チェック
+## リリースノート
 
-公開前に確認します。
+- GitHub Release は利用者向けです。何が変わったか、どう更新するかを書きます。
+- 実装の詳細、設定の変更、テストの記録は `CHANGELOG.md` と `CHANGELOG_zh-CN.md` に書きます。
 
-- バックエンドテストが通る。
-- バックエンドがコンパイルできる。
-- フロントエンドがビルドできる。
-- Docs と README が現在の挙動と一致している。
-- アプリパッケージは `scripts/build-app-package.sh` で生成し、Docker イメージは完全フォントが明示的に必要な場合を除いて `scripts/push-docker-release.sh` の軽量既定値で構築する。
-- `git diff` に意図した変更だけが含まれている。
+## リリース前の確認
+
+- バックエンドとフロントエンドの検査がすべて通っている。[開発ガイド](/ja/development/#検査)を見てください。
+- 新しいイメージで `scripts/test-rust-image.py` が通っている。
+- 前のバージョンから更新しても、元に戻しても、データに問題がない。
+- 新しいバージョンが使ったデータベースを、前のバージョンが開ける。元に戻せるのはこのためです。
+- README、更新履歴、このサイトが今の動作と合っている。
+
+## ドキュメントサイト
+
+このサイトは `.github/workflows/docs-pages.yml` が GitHub Pages に公開します。リリースは作らず、イメージにも影響しません。

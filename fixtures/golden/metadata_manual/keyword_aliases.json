@@ -1,0 +1,306 @@
+[
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "keyword_alias_tv",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {
+      "fixtures/media/Edge Cases/单视频目录/单视频.mkv": {
+        "cast": {
+          "after": null,
+          "before": "[]"
+        },
+        "crew": {
+          "after": null,
+          "before": "[]"
+        },
+        "title": {
+          "after": "Offline title match",
+          "before": "单视频"
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2026-10-20 20:57:00"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "query": "The Matrix"
+      },
+      "method": "POST",
+      "path": "/api/movies/11/manual-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true,
+        "source": "tmdb_tv_search",
+        "title": "Offline title match"
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {},
+    "stub_title_search_args": [
+      [
+        "The Matrix",
+        "The Matrix",
+        "单视频",
+        "tv"
+      ]
+    ],
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": null,
+        "cover_remote": null,
+        "fanart_local": null
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": null,
+        "cover_remote": null,
+        "fanart_local": null
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": null,
+        "cover_remote": null,
+        "fanart_local": null
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "keyword_alias_movie",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "cast": {
+          "after": null,
+          "before": {
+            "text_sha256": "ddc7f57c4a80227ca8de7d4825be498367639b501e6b9bf0c2cb6c0ab1e82421"
+          }
+        },
+        "cover_local": {
+          "after": null,
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": null,
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        },
+        "crew": {
+          "after": null,
+          "before": {
+            "text_sha256": "58ddff6dcc2cbde35d74e691516539cb66ceacdf3e1e573a555d034f59e8955f"
+          }
+        },
+        "duration": {
+          "after": null,
+          "before": 136
+        },
+        "episode_still_local": {
+          "after": null,
+          "before": "old-still-key"
+        },
+        "fanart_local": {
+          "after": null,
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        },
+        "javdb_likes": {
+          "after": null,
+          "before": 29003
+        },
+        "javdb_score": {
+          "after": null,
+          "before": 8.26
+        },
+        "original_title": {
+          "after": null,
+          "before": "The Matrix"
+        },
+        "overview": {
+          "after": null,
+          "before": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。"
+        },
+        "release_date": {
+          "after": null,
+          "before": "1999-03-31"
+        },
+        "scraper_raw": {
+          "after": null,
+          "before": {
+            "text_sha256": "b8ab422732db675aa8eec0a17ecd05d722d41da968120e6cd64a906856cf77c8"
+          }
+        },
+        "scraper_source": {
+          "after": null,
+          "before": "tmdb"
+        },
+        "source_id": {
+          "after": null,
+          "before": "603"
+        },
+        "title": {
+          "after": "Offline title match",
+          "before": "Before replacement"
+        },
+        "tmdb_id": {
+          "after": null,
+          "before": 603
+        },
+        "tmdb_type": {
+          "after": null,
+          "before": "movie"
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2026-10-20 20:57:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "cast": {
+          "after": null,
+          "before": "[]"
+        },
+        "cover_local": {
+          "after": null,
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": null,
+          "before": ""
+        },
+        "crew": {
+          "after": null,
+          "before": "[]"
+        },
+        "fanart_local": {
+          "after": null,
+          "before": "old-fanart"
+        },
+        "title": {
+          "after": "Offline title match",
+          "before": "Initial main"
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "cast": {
+          "after": null,
+          "before": "[]"
+        },
+        "cover_local": {
+          "after": null,
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": null,
+          "before": ""
+        },
+        "crew": {
+          "after": null,
+          "before": "[]"
+        },
+        "fanart_local": {
+          "after": null,
+          "before": "old-fanart"
+        },
+        "title": {
+          "after": "Offline title match",
+          "before": "Initial main"
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media",
+        "query": "The Matrix"
+      },
+      "method": "POST",
+      "path": "/api/rescrape-folder-manual"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true,
+        "source": "tmdb_movie_search",
+        "title": "Offline title match"
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {},
+    "stub_title_search_args": [
+      [
+        "The Matrix",
+        "The Matrix",
+        "Movie tmdbid=603",
+        "tv"
+      ],
+      [
+        "The Matrix",
+        "The Matrix",
+        "Movie tmdbid=603",
+        "movie"
+      ]
+    ],
+    "upstream_hits": [],
+    "upstream_misses": []
+  }
+]

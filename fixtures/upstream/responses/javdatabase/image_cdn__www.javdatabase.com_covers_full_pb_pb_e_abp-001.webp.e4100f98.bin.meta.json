@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "javdatabase",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://www.javdatabase.com/covers/full/pb/pb_e_abp-001.webp",
+    "params": {},
+    "replay_key": "GET https://www.javdatabase.com/covers/full/pb/pb_e_abp-001.webp",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:35:11Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/webp",
+  "response_headers": {
+    "content-type": "image/webp",
+    "content-length": "174744",
+    "cache-control": "public, max-age=43200",
+    "etag": "\"2aa98-6a0cd025-4e52be;;;\"",
+    "last-modified": "Tue, 19 May 2026 21:03:33 GMT"
+  },
+  "body_file": "image_cdn__www.javdatabase.com_covers_full_pb_pb_e_abp-001.webp.e4100f98.bin",
+  "body_sha256": "0132fc87d98db3ea5b5e3c95b4565d486dd356e780f8ddcc7e0abfbf684a9339",
+  "body_size": 174744,
+  "status_class": "real_response",
+  "note": "round3 Javdatabase 封面（javdb.py:169-179 的 cover_remote，取证自已录制详情 /movies/abp/）",
+  "round": 3,
+  "for": "B3a/cover-cache-input (javdatabase)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "storage-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# D3 owns this crate. Placeholder body, real dependency set - see storaged's
+# manifest for why the dependencies land here at merge time rather than later.
+# No rusqlite and no SQL (red line 3: check-sql allows SQL only in
+# services/storaged, crates/mt-store and services/host).
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

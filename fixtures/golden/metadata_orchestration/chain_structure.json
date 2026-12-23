@@ -1,0 +1,227 @@
+{
+ "auto_manual_search_chain": [
+  [
+   "tmdb_movie",
+   "movie"
+  ],
+  [
+   "tmdb_tv",
+   "tv"
+  ],
+  [
+   "tmdb_collection",
+   "collection"
+  ],
+  [
+   "bangumi",
+   null
+  ],
+  [
+   "javdatabase",
+   "movie"
+  ]
+ ],
+ "builtin_scraper_names_sorted": [
+  "auto",
+  "bangumi",
+  "javdatabase",
+  "none",
+  "tmdb_collection",
+  "tmdb_movie",
+  "tmdb_tv"
+ ],
+ "default_scraper_name": "auto",
+ "notes": {
+  "auto_is_opaque": "build_fallback_chain('auto') == ['auto']; the real cross-source order lives inside AutoScraper.full_scrape (auto_scraper.py:19-101), not in the chain.",
+  "bangumi_tail": "bangumi appends tmdb_tv_search / tmdb_movie_search only when the builtin tmdb_tv / tmdb_movie plugins are available (scanner.py:212-218).",
+  "source": "scanner.py:187-232 (normalize_scraper_name / build_fallback_chain / build_configured_rescrape_chain), scraper_plugins.py:23-36 (name sets)",
+  "tmdb_collection": "defaults to [] in the library chain (scanner.py:210-211) but is a one-element chain in the rescrape chain (scanner.py:228-229).",
+  "unknown_names": "an unknown name normalizes to default_scraper_name_sync(), which is 'auto' while the auto builtin row is enabled (scraper_plugins.py:126-141)."
+ },
+ "reserved_scraper_aliases_sorted": [
+  "tmdb",
+  "tmdb_movie_search",
+  "tmdb_tv_search"
+ ],
+ "rows": [
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": null,
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "",
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "auto",
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "AUTO",
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "  auto  ",
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  },
+  {
+   "chain": [
+    "tmdb_movie"
+   ],
+   "input": "tmdb",
+   "normalized": "tmdb_movie",
+   "rescrape_chain": [
+    "tmdb_movie"
+   ]
+  },
+  {
+   "chain": [
+    "tmdb_movie"
+   ],
+   "input": "TMDB",
+   "normalized": "tmdb_movie",
+   "rescrape_chain": [
+    "tmdb_movie"
+   ]
+  },
+  {
+   "chain": [
+    "tmdb_movie"
+   ],
+   "input": "tmdb_movie",
+   "normalized": "tmdb_movie",
+   "rescrape_chain": [
+    "tmdb_movie"
+   ]
+  },
+  {
+   "chain": [
+    "tmdb_tv"
+   ],
+   "input": "tmdb_tv",
+   "normalized": "tmdb_tv",
+   "rescrape_chain": [
+    "tmdb_tv"
+   ]
+  },
+  {
+   "chain": [],
+   "input": "tmdb_collection",
+   "normalized": "tmdb_collection",
+   "rescrape_chain": [
+    "tmdb_collection"
+   ]
+  },
+  {
+   "chain": [
+    "bangumi",
+    "tmdb_tv_search",
+    "tmdb_movie_search"
+   ],
+   "input": "bangumi",
+   "normalized": "bangumi",
+   "rescrape_chain": [
+    "bangumi"
+   ]
+  },
+  {
+   "chain": [
+    "javdatabase"
+   ],
+   "input": "javdatabase",
+   "normalized": "javdatabase",
+   "rescrape_chain": [
+    "javdatabase"
+   ]
+  },
+  {
+   "chain": [],
+   "input": "none",
+   "normalized": "none",
+   "rescrape_chain": []
+  },
+  {
+   "chain": [],
+   "input": "None",
+   "normalized": "none",
+   "rescrape_chain": []
+  },
+  {
+   "chain": [],
+   "input": "  none  ",
+   "normalized": "none",
+   "rescrape_chain": []
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "bogus",
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "plugin_x",
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "tmdb_tv_search",
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  },
+  {
+   "chain": [
+    "auto"
+   ],
+   "input": "tmdb_movie_search",
+   "normalized": "auto",
+   "rescrape_chain": [
+    "auto"
+   ]
+  }
+ ],
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

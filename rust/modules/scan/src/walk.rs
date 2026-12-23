@@ -1,0 +1,150 @@
+//! The walk over a media library (Python: `scanner.scan_media`).
+
+use std::ops::ControlFlow;
+use std::sync::Arc;
+
+use mt_localmeta::{
+    detect_special_parent_levels, join, should_skip_dir, split_path, CoverFinder, DirCache,
+    EntryKind, Listing, MediaFs,
+};
+use mt_naming::py::lower_suffix;
+use mt_naming::VIDEO_EXTS;
+
+use storage_api::args::UpsertItem;
+
+use crate::item::Folder;
+use crate::time::local_zone;
+
+/// A media library to scan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Library {
+    /// The path as configured; it is the library's key in every table.
+    pub media_root: String,
+    /// The scraper in effect for the library.
+    pub scraper: String,
+}
+
+impl Library {
+    /// `javdatabase` wants explicit codes.
+    pub(crate) fn uses_javdatabase(&self) -> bool {
+        self.scraper == "javdatabase"
+    }
+}
+
+/// A folder that holds videos.
+pub(crate) struct VideoFolder<'a> {
+    pub path: &'a str,
+    /// Relative to the media root, `.` for the root itself.
+    pub levels: &'a str,
+    pub special_parent_levels: Option<String>,
+    pub listing: &'a Listing,
+    pub videos: Vec<&'a str>,
+}
+
+/// Visits every video until `emit` breaks: a folder's own files, then its subfolders, by name.
+pub(crate) fn walk_library(
+    fs: &dyn MediaFs,
+    library: &Library,
+    emit: &mut dyn FnMut(UpsertItem) -> ControlFlow<()>,
+) {
+    let root = normalize(&library.media_root);
+    let zone = local_zone();
+    let mut covers = CoverFinder::default();
+    walk_folders(&mut DirCache::new(fs), &root, &mut |dirs, found| {
+        let folder = Folder {
+            library,
+            zone: &zone,
+            root: &root,
+            name: split_path(found.path).1,
+            path: found.path,
+            levels: found.levels,
+            special_parent_levels: found.special_parent_levels,
+        };
+        folder.emit_items(dirs, &mut covers, found.listing, &found.videos, emit)
+    });
+}
+
+/// Where a walk gets the listings from.
+pub(crate) trait Folders {
+    /// `None` when the folder cannot be read.
+    fn list(&mut self, path: &str) -> Option<Arc<Listing>>;
+}
+
+impl Folders for DirCache<'_> {
+    fn list(&mut self, path: &str) -> Option<Arc<Listing>> {
+        DirCache::list(self, path)
+    }
+}
+
+/// Extras directly under the media root are left out, and so are hidden and system folders.
+/// Links to directories are not followed.
+pub(crate) fn walk_folders<F: Folders>(
+    dirs: &mut F,
+    root: &str,
+    visit: &mut dyn FnMut(&mut F, VideoFolder<'_>) -> ControlFlow<()>,
+) {
+    let mut pending = vec![(root.to_owned(), String::from("."))];
+    while let Some((path, levels)) = pending.pop() {
+        let Some(listing) = dirs.list(&path) else {
+            continue;
+        };
+        let videos = videos(&listing);
+        let special_parent_levels = detect_special_parent_levels(&levels);
+        if special_parent_levels.as_deref() == Some("") {
+            if !videos.is_empty() {
+                tracing::info!(
+                    "Scan skip root-level sp folder: media_root='{root}' folder='{levels}'"
+                );
+            }
+            continue;
+        }
+        pending.extend(subfolders(&listing).rev().map(|name| {
+            // Stored levels never contain a backslash, even when the folder's name does.
+            let level = name.replace('\\', "/");
+            let child = match levels.as_str() {
+                "." => level,
+                _ => format!("{levels}/{level}"),
+            };
+            (join(&path, name), child)
+        }));
+        if videos.is_empty() {
+            continue;
+        }
+        let folder = VideoFolder {
+            path: &path,
+            levels: &levels,
+            special_parent_levels,
+            listing: &listing,
+            videos,
+        };
+        if visit(dirs, folder).is_break() {
+            break;
+        }
+    }
+}
+
+fn videos(listing: &Listing) -> Vec<&str> {
+    listing
+        .files()
+        .filter(|name| VIDEO_EXTS.contains(&lower_suffix(name).as_str()))
+        .collect()
+}
+
+pub(crate) fn subfolders(listing: &Listing) -> impl DoubleEndedIterator<Item = &str> {
+    listing
+        .entries()
+        .iter()
+        .filter(|entry| entry.kind == EntryKind::Dir && !entry.is_symlink)
+        .map(|entry| entry.name.as_str())
+        .filter(|name| !should_skip_dir(name))
+}
+
+/// `str(Path(path))`, except that an empty path stays empty and so matches nothing.
+pub(crate) fn normalize(path: &str) -> String {
+    let parts: Vec<_> = path
+        .split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    let prefix = if path.starts_with('/') { "/" } else { "" };
+    format!("{prefix}{}", parts.join("/"))
+}

@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w300/rX44Vfd0iiZDIJWHYZg9j4yLSP9.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w300/rX44Vfd0iiZDIJWHYZg9j4yLSP9.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:44:41Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "10494",
+    "cache-control": "public, max-age=31919000",
+    "etag": "\"67f880bf-28fe\"",
+    "last-modified": "Fri, 11 Apr 2025 02:38:55 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w300_rX44Vfd0iiZDIJWHYZg9j4yLSP9.jpg.bbe73c77.bin",
+  "body_sha256": "106b23e3c96344ce2a4c65d89f663333b03737d2947e28740feb039ecafaf4db",
+  "body_size": 10494,
+  "status_class": "real_response",
+  "note": "image.tmdb.org w300 剧照（still_path=/rX44Vfd0iiZDIJWHYZg9j4yLSP9.jpg）",
+  "round": 2,
+  "for": "B4/episode-still",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

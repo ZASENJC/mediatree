@@ -1,6 +1,24 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  // Workspace members live next to each other; keep the globs relative to this
+  // config file so moving a workspace only means editing this list.
+  content: {
+    relative: true,
+    files: [
+      './index.html',
+      './shell/**/*.{js,ts,jsx,tsx}',
+      './sdk/**/*.{js,ts,jsx,tsx}',
+      './components/**/*.{js,ts,jsx,tsx}',
+      './features/**/*.{js,ts,jsx,tsx}',
+      './extensions/**/*.{js,ts,jsx,tsx}',
+      // `theme.test.ts` asserts on expected class names as bare strings, and the
+      // pre-workspace build scanned it as part of `src/**`. Scanning only that
+      // one file keeps the emitted CSS identical to the old layout without
+      // picking up prose words from the path table. F7 drops the source-text
+      // assertions and then this entry can go.
+      './test/theme.test.ts',
+    ],
+  },
   theme: {
     extend: {
       colors: {

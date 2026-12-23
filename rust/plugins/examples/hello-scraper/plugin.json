@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "hello",
+  "kind": "wasm-plugin",
+  "version": "0.0.0",
+  "label": "Hello",
+  "description": "示例插件，返回固定的资料",
+  "supported_media_types": ["movie", "tv"],
+  "wit": "mediatree:scraper@1",
+  "entry": "hello_scraper.wasm",
+  "permissions": {
+    "net": ["127.0.0.1:8080", "api.example.test"]
+  },
+  "config_keys": ["hello.api_key"],
+  "cache": {
+    "max_ttl_secs": 3600
+  },
+  "net": {
+    "min_interval_ms": 0,
+    "max_response_bytes": 8388608,
+    "max_redirects": 5
+  },
+  "resources": {
+    "memory_bytes": 67108864,
+    "call_timeout_ms": 30000,
+    "max_concurrency": 4
+  }
+}

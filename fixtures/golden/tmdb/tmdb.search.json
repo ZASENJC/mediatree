@@ -1,0 +1,305 @@
+{
+ "cases": [
+  {
+   "case": "movie_en",
+   "count": 5,
+   "media_type": "movie",
+   "query": "Dune",
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/qVgZu5BTx6pu4owCvVOm4zjTfOi.jpg",
+     "genre_ids": [
+      878,
+      12
+     ],
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "电影《沙丘》为观众呈现了一段神秘而感人至深的英雄之旅。天赋异禀的少年保罗·厄崔迪（提莫西·查拉梅 饰）被命运指引，为了保卫自己的家族和人民，决心前往浩瀚宇宙间最危险的星球，开启一场惊心动魄的冒险。与此同时，各路势力为了抢夺这颗星球上一种能够释放人类最大潜力的珍贵资源而纷纷加入战场。最终，唯有那些能够战胜内心恐惧的人才能生存下去。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/6hsJknqlPceFxExOe87z5VGgNG9.jpg",
+     "release_date": "2021-09-15",
+     "score": 7.8,
+     "source": "tmdb",
+     "source_id": "438631",
+     "title": "沙丘",
+     "votes": 15753
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/i5E9H7Ik0u61ylDDTbmUpTL3Yw.jpg",
+     "genre_ids": [
+      878,
+      12
+     ],
+     "media_type": "movie",
+     "original_title": "Dune: Part Three",
+     "overview": "保罗·厄崔迪成为宇宙皇帝后，虽拥有预知未来的能力，却无法阻止以他之名发动的圣战席卷星系。在权力、信仰与个人命运的夹缝中，他逐渐走向无法回头的抉择与代价。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/f4Lk7UiJeiB3blJqQperI5HoxYY.jpg",
+     "release_date": "2026-12-15",
+     "score": 0.0,
+     "source": "tmdb",
+     "source_id": "1170608",
+     "title": "沙丘3",
+     "votes": 0
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg",
+     "genre_ids": [
+      878,
+      12
+     ],
+     "media_type": "movie",
+     "original_title": "Dune: Part Two",
+     "overview": "《沙丘2》承接第一部剧情，讲述保罗·厄崔迪（提莫西·查拉梅 Timothée Chalamet 饰）被帕迪沙皇帝和哈克南人联手灭族后，在厄拉科斯星球遇到弗雷曼女战士契妮（赞达亚 Zendaya 饰）以及加入弗雷曼人后展开的传奇旅程。保罗与让他家破人亡的阴谋家们开战，同时面临着一生所爱与已知宇宙命运的两难选择。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9uaCR4HEZqxUqgORq0uZqTNm43G.jpg",
+     "release_date": "2024-02-27",
+     "score": 8.1,
+     "source": "tmdb",
+     "source_id": "693134",
+     "title": "沙丘2",
+     "votes": 8778
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/5wJ2tckpvwcxGCAgZiccodwEJpf.jpg",
+     "genre_ids": [
+      28,
+      878,
+      12
+     ],
+     "media_type": "movie",
+     "original_title": "Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵在敌人哈肯南男爵的袭击下，被抢夺了沙丘星球的管理所有权。 浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。 公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震汤的挑战....",
+     "poster_url": "https://image.tmdb.org/t/p/w500/tiWTNR4f6oMYB09059YH8nDke5K.jpg",
+     "release_date": "1984-12-14",
+     "score": 6.197,
+     "source": "tmdb",
+     "source_id": "841",
+     "title": "沙丘",
+     "votes": 3582
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lDVl2jf6VB8ODl1olZ6FLvOV1gX.jpg",
+     "genre_ids": [
+      53,
+      9648,
+      80
+     ],
+     "media_type": "movie",
+     "original_title": "Anatomie d'une chute",
+     "overview": "在贾斯汀·特里耶这部荣获奥斯卡奖的杰作中，我们看得越近，却知得越少。这部诡谲迷人的法庭惊悚片，审视着真实与虚构彼此侵蚀的边界。作家桑德拉·沃伊特（桑德拉·惠勒，摄人心魄的演绎）擅长将自身经历转化为自虚构文学，当她因丈夫坠楼身亡的疑案受审时——这究竟是谋杀还是自杀？——一场审判逐渐揭开一个破碎家庭的层层内幕。特里耶以室内心理剧的极简张力为核心，通过复杂而灵动的剪辑，构筑出一桩悬案；其终极指向并非死亡本身，而是我们每个人隐匿的生存真相。[标准收藏]",
+     "poster_url": "https://image.tmdb.org/t/p/w500/64sltz8tKvDxpIT7GHhFCyOVBKH.jpg",
+     "release_date": "2023-08-23",
+     "score": 7.5,
+     "source": "tmdb",
+     "source_id": "915935",
+     "title": "坠落的审判",
+     "votes": 3530
+    }
+   ]
+  },
+  {
+   "case": "tv_en",
+   "count": 5,
+   "media_type": "tv",
+   "query": "Dune",
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/lBoHzOgft2QfpjkVVvZCqeM4ttT.jpg",
+     "genre_ids": [
+      10765,
+      18,
+      10759
+     ],
+     "media_type": "tv",
+     "original_title": "Dune: Prophecy",
+     "overview": "秘密女性组织姐妹会的成员经过身体和心灵的严苛训练，有极强大的能量，是有力的政治和社会力量。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/7KFlApfTLNMNh0y5Zp1ufsgfN0J.jpg",
+     "release_date": "2024-11-17",
+     "score": 7.204,
+     "source": "tmdb",
+     "source_id": "90228",
+     "title": "沙丘：预言",
+     "votes": 668
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/rAJmWCqmEeRwlV5CxzbeQ3lSN5N.jpg",
+     "genre_ids": [
+      10765,
+      10759,
+      18
+     ],
+     "media_type": "tv",
+     "original_title": "Frank Herbert's Dune",
+     "overview": "电影《沙丘魔堡》是美国的科幻电影，故事发生在一个遥远的未来世界，那时人类的文明是由帝国、垄断恒星间运输的宇宙协会、掌握行星领土的领主共同支撑。沙丹四世是已知宇宙的帝王，他凭借索多长突击队控制着帝国，使反抗势力不敢妄动。凯勒丹因具威慑力而被送到沙的行星，这里出产能让宇航员具备特殊能力的香料，大部分香料开采被他和儿子保罗所控制，并组织费瑞曼人向全宇宙进行圣战，获得帝国的绝对权力。另有游戏《沙丘魔堡》。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/iIf5XeuuBKPtG6H7MfWLirbJGrQ.jpg",
+     "release_date": "2000-12-03",
+     "score": 6.779,
+     "source": "tmdb",
+     "source_id": "19566",
+     "title": "沙丘魔堡2000",
+     "votes": 390
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/l6bFb6gurrDwja9w7wcyhZPBBpG.jpg",
+     "genre_ids": [
+      18
+     ],
+     "media_type": "tv",
+     "original_title": "Le temps d'une paix",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/9ohxN0ekXsLzKgOG9op46axpyEY.jpg",
+     "release_date": "1980-10-29",
+     "score": 9.0,
+     "source": "tmdb",
+     "source_id": "86046",
+     "title": "Le temps d'une paix",
+     "votes": 1
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/8tko4lM3VE6Rpye7IbilDpdHsWh.jpg",
+     "genre_ids": [
+      10765,
+      10759,
+      18
+     ],
+     "media_type": "tv",
+     "original_title": "Frank Herbert's Children of Dune",
+     "overview": "在未来的世界里，两大世仇王朝家族相互觊觎。艾崔德斯公爵遭到敌人哈肯南男爵的袭击，失去了沙丘星球的管理所有权。浩瀚广大的沙漠，几乎无人可生存，而水源是唯一上帝所赋予的最大财富。在广阔银河系帝国中，沙丘星球仍是一个非常富裕的地方。为了生存，为了能拥有更美好的生活，战争是他们唯一的选择。公爵和他的妻子及儿子保罗，深知他们抗争、叛变的时刻即将到来，因为他们即将被指派分发到一项新的任务，但未来却充满了许多无法预知及强大震荡的挑战……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/yCP8lKXBMtcG1CU9K3NsWlu1RgF.jpg",
+     "release_date": "2003-03-16",
+     "score": 6.9,
+     "source": "tmdb",
+     "source_id": "9156",
+     "title": "沙丘之子",
+     "votes": 253
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/4t9gRAssk8Ol6sbdTWIcvT76Ebn.jpg",
+     "genre_ids": [
+      35,
+      18,
+      10751
+     ],
+     "media_type": "tv",
+     "original_title": "Be Dune Teen",
+     "overview": "",
+     "poster_url": "https://image.tmdb.org/t/p/w500/eP3sReaCV2BUkc4bEEslaCb0Kww.jpg",
+     "release_date": "2025-12-05",
+     "score": 0.0,
+     "source": "tmdb",
+     "source_id": "307531",
+     "title": "Be Dune Teen",
+     "votes": 0
+    }
+   ]
+  },
+  {
+   "case": "movie_cjk",
+   "count": 3,
+   "media_type": "movie",
+   "query": "千与千寻",
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/dyJvKsNs2KP8qQnAXbRwDjblViy.jpg",
+     "genre_ids": [
+      16,
+      10751,
+      14
+     ],
+     "media_type": "movie",
+     "original_title": "千と千尋の神隠し",
+     "overview": "10岁的千寻跟随父母搬家途中，意外穿过一条神秘隧道，闯入了一个属于神灵的奇异世界。父母因为擅自吃下供奉给神灵的食物而被变成猪，惊慌失措的千寻则在神秘少年白龙的帮助下得以留下。为了在这个世界生存并寻找救回父母的方法，她不得不到汤婆婆掌管的“油屋”浴场工作。在形形色色的神灵与不可思议的遭遇中，原本胆小任性的千寻开始学会独自面对困难，而她也必须找到离开这里、带父母重返人类世界的方法……",
+     "poster_url": "https://image.tmdb.org/t/p/w500/dnwMqbndJpOEhoVqjlMU9U7LFle.jpg",
+     "release_date": "2001-07-20",
+     "score": 8.537,
+     "source": "tmdb",
+     "source_id": "129",
+     "title": "千与千寻",
+     "votes": 19075
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/3or4Lkg4EMWDV4oJKXSEfYsCBF3.jpg",
+     "genre_ids": [
+      18,
+      12,
+      14
+     ],
+     "media_type": "movie",
+     "original_title": "舞台『千と千尋の神隠し』",
+     "overview": "壮大且独创的的世界观使得《千与千寻》不仅在日本，也在全世界被观众们持续喜爱着。如今这部宫崎骏执导的动画电影杰作，将首次以舞台剧的形式，在帝国剧场刻下历史。  此次舞台剧的改编和导演将由英国皇家莎士比亚公司的荣誉副导演、执导过音乐剧《悲惨世界》世界首演且手笔精湛的约翰·凯尔德担任。而主角将由在众多电影和电视剧中凭借其人气和实力出演，并且这次是备受期待的初舞台的桥本环奈，以及在电视剧和舞台上不断拓宽演艺领域，兼为声优和歌手的上白石萌音以双主演的形式演绎。  这个故事的起点是女孩千寻在前往新家的途中，偶然走入了一个通向八百万神灵世界的隧道中。为了回到人类的世界，千寻在一系列的遭遇中觉醒生存之力并奋力拼搏的画面是观赏的重点。被变作澡堂的帝国剧场将把观众们引入到一个神奇的城镇。全世界都在期待的盛大项目，敬请期待吧。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/pHupcW1jMjM0dyVUIA6ynORGllh.jpg",
+     "release_date": "2023-04-23",
+     "score": 8.0,
+     "source": "tmdb",
+     "source_id": "1001196",
+     "title": "千与千寻（舞台剧）",
+     "votes": 21
+    },
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/pN5AaSdGBpMIUptwY6ZpyNeqpzc.jpg",
+     "genre_ids": [
+      10770,
+      99
+     ],
+     "media_type": "movie",
+     "original_title": "千と千尋の神隠し 公開直前スペシャル！",
+     "overview": "日本电视台(日本テレビ)于2001年吉卜力新作「千と千尋の神隠し」上映前夕制作播出的宣传纪录片，由千寻及父亲的配音演员柊瑠美、内藤刚志作客主持。\r 目前流传网络最多的42分钟剪辑版不包含片头5分钟的电影宣传片、主持人对话片段，以及最后内藤刚志随宫崎骏探访开馆前夕的三鹰吉卜力美术馆章节。\r 56分钟完整版包含主持人片段与三鹰美术馆部分，但不包含片头5分钟的电影宣传片。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/uvjE8iVZZ2EbQrP4gIQNHivaTjn.jpg",
+     "release_date": "2001-07-15",
+     "score": 10.0,
+     "source": "tmdb",
+     "source_id": "535075",
+     "title": "千与千寻诞生秘话",
+     "votes": 1
+    }
+   ]
+  },
+  {
+   "case": "collection",
+   "count": 1,
+   "media_type": "collection",
+   "query": "The Matrix",
+   "results": [
+    {
+     "backdrop_url": "https://image.tmdb.org/t/p/w1280/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+     "media_type": "collection",
+     "original_title": "The Matrix Collection",
+     "overview": "《黑客帝国》系列是经典科幻动作片，以 “现实是人工智能构建的虚拟矩阵，人类沦为能量来源” 为核心设定，讲述尼奥觉醒后，与崔妮蒂、墨菲斯等反抗军并肩作战，对抗矩阵和机械文明，探寻人类自由与存在真相的故事。系列融合赛博朋克、哲学思辨与极致动作设计，构建了虚拟与现实交织的世界观，探讨了命运、选择、人工智能与人类的对抗共生，成为科幻影史的里程碑之作。",
+     "poster_url": "https://image.tmdb.org/t/p/w500/8IUe3YGUqaghR7rWksBiqNNiJDd.jpg",
+     "raw": {
+      "adult": false,
+      "backdrop_path": "/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+      "id": 2344,
+      "name": "黑客帝国（系列）",
+      "original_language": "en",
+      "original_name": "The Matrix Collection",
+      "overview": "《黑客帝国》系列是经典科幻动作片，以 “现实是人工智能构建的虚拟矩阵，人类沦为能量来源” 为核心设定，讲述尼奥觉醒后，与崔妮蒂、墨菲斯等反抗军并肩作战，对抗矩阵和机械文明，探寻人类自由与存在真相的故事。系列融合赛博朋克、哲学思辨与极致动作设计，构建了虚拟与现实交织的世界观，探讨了命运、选择、人工智能与人类的对抗共生，成为科幻影史的里程碑之作。",
+      "poster_path": "/8IUe3YGUqaghR7rWksBiqNNiJDd.jpg"
+     },
+     "release_date": "",
+     "score": null,
+     "source": "tmdb_collection",
+     "source_id": "2344",
+     "title": "黑客帝国（系列）"
+    }
+   ]
+  }
+ ],
+ "guards": [
+  {
+   "case": "empty_query",
+   "result": []
+  },
+  {
+   "case": "whitespace_query",
+   "result": []
+  },
+  {
+   "case": "invalid_media_type",
+   "result": []
+  },
+  {
+   "case": "collection_empty_query",
+   "result": []
+  }
+ ],
+ "schema": "mediatree.golden.tmdb/1"
+}

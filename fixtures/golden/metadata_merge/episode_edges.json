@@ -1,0 +1,187 @@
+{
+  "insert_into_movies": [
+    {
+      "actress": "旧-actress",
+      "bangumi_id": "旧-bangumi_id",
+      "cast": "[{\"name\": \"旧演员\"}]",
+      "clean_title": "本地片名",
+      "code": "B3B",
+      "content_rating": "旧-content_rating",
+      "cover_local": "old-key",
+      "cover_remote": "旧-cover_remote",
+      "created_at": "2000-01-01 00:00:00",
+      "crew": "[{\"name\": \"旧职员\"}]",
+      "display_title": "本地显示名",
+      "duration": 17,
+      "episode_number": 88,
+      "episode_overview": "旧集简介",
+      "episode_still": "旧-episode_still",
+      "episode_still_local": "/old/still.jpg",
+      "episode_title": "旧-episode_title",
+      "external_audio_tracks": "[\"track\"]",
+      "fanart_local": "旧-fanart_local",
+      "folder_levels": "剧场/Season 1",
+      "genre": "旧-genre",
+      "javdb_id": "旧-javdb_id",
+      "javdb_likes": 17,
+      "javdb_score": 17,
+      "javdb_thumbnails": "旧-javdb_thumbnails",
+      "javdb_url": "旧-javdb_url",
+      "keywords": "旧-keywords",
+      "local_metadata": "{\"local\": true}",
+      "media_root": "/media/b3b",
+      "original_title": "旧-original_title",
+      "overview": "旧-overview",
+      "path": "/media/b3b/剧场/Season 1/E01.mkv",
+      "pending_review": 1,
+      "release_date": "旧-release_date",
+      "review_candidates": "{\"old\": true}",
+      "scraper_raw": "旧-scraper_raw",
+      "scraper_source": "旧-scraper_source",
+      "source_id": "旧-source_id",
+      "status": "旧-status",
+      "studios": "旧-studios",
+      "tagline": "旧-tagline",
+      "title": "旧-title",
+      "tmdb_episode": 17,
+      "tmdb_id": 17,
+      "tmdb_season": 17,
+      "tmdb_type": "旧-tmdb_type",
+      "updated_at": "2000-01-01 00:00:00"
+    },
+    {
+      "code": "B3B",
+      "content_role": null,
+      "created_at": "2000-01-01 00:00:00",
+      "folder_levels": "剧场/Season 1",
+      "media_root": "/media/b3b",
+      "path": "/media/b3b/剧场/Season 1/E02.mkv",
+      "updated_at": "2000-01-01 00:00:00"
+    },
+    {
+      "code": "B3B",
+      "created_at": "2000-01-01 00:00:00",
+      "folder_levels": "剧场/Season 1/子",
+      "media_root": "/media/b3b",
+      "path": "/media/b3b/剧场/Season 1/子/E03.mkv",
+      "updated_at": "2000-01-01 00:00:00"
+    },
+    {
+      "code": "B3B",
+      "content_role": "special",
+      "created_at": "2000-01-01 00:00:00",
+      "folder_levels": "剧场/Season 1",
+      "media_root": "/media/b3b",
+      "path": "/media/b3b/剧场/Season 1/bonus.mkv",
+      "updated_at": "2000-01-01 00:00:00"
+    },
+    {
+      "code": "B3B",
+      "cover_local": "sibling-key",
+      "created_at": "2000-01-01 00:00:00",
+      "folder_levels": "剧场/Season 2",
+      "media_root": "/media/b3b",
+      "path": "/media/b3b/剧场/Season 2/E01.mkv",
+      "updated_at": "2000-01-01 00:00:00"
+    },
+    {
+      "code": "B3B",
+      "created_at": "2000-01-01 00:00:00",
+      "folder_levels": "剧场",
+      "media_root": "/media/b3b",
+      "path": "/media/b3b/剧场/parent.mkv",
+      "updated_at": "2000-01-01 00:00:00"
+    },
+    {
+      "code": "B3B",
+      "created_at": "2000-01-01 00:00:00",
+      "folder_levels": "剧场/Season 1",
+      "media_root": "/media/b3b-other",
+      "path": "/media/b3b-other/剧场/Season 1/E01.mkv",
+      "updated_at": "2000-01-01 00:00:00"
+    },
+    {
+      "code": "B3B",
+      "created_at": "2000-01-01 00:00:00",
+      "folder_levels": "剧场外/Season 1",
+      "media_root": "/media/b3b",
+      "path": "/media/b3b/剧场外/Season 1/E01.mkv",
+      "updated_at": "2000-01-01 00:00:00"
+    }
+  ],
+  "normalized_inputs_by_step": [
+    {
+      "episode_detail": {
+        "cast": [],
+        "crew": [
+          {
+            "name": "职员"
+          }
+        ]
+      },
+      "season": {
+        "episodes": [
+          {
+            "episode_number": 1,
+            "name": "",
+            "overview": null,
+            "still_path": "https://image.tmdb.org/t/p/w500/b3b-unrecorded.jpg"
+          },
+          {
+            "episode_number": 1,
+            "name": "后一个重复项"
+          },
+          {
+            "episode_number": "2"
+          }
+        ]
+      }
+    },
+    {
+      "season": null
+    }
+  ],
+  "steps": [
+    {
+      "call": "match_episodes_in_folder",
+      "hits": [],
+      "input": {
+        "folder_levels": "剧场/Season 1",
+        "media_root": "/media/b3b",
+        "season_number": 1,
+        "series_id": "1399"
+      },
+      "misses": [
+        "GET https://image.tmdb.org/t/p/w500/b3b-unrecorded.jpg"
+      ],
+      "movies_delta_by_path": {
+        "/media/b3b/剧场/Season 1/E01.mkv": {
+          "cast": "[]",
+          "crew": "[{\"name\": \"职员\"}]",
+          "episode_still": "https://image.tmdb.org/t/p/w500/b3b-unrecorded.jpg",
+          "tmdb_episode": 1,
+          "tmdb_id": 1399,
+          "tmdb_season": 1,
+          "tmdb_type": "tv",
+          "updated_at": "2030-01-01 00:00:00"
+        }
+      },
+      "result": 1,
+      "sqlite_now_utc": "2030-01-01 00:00:00"
+    },
+    {
+      "call": "match_episodes_in_folder",
+      "hits": [],
+      "input": {
+        "folder_levels": "剧场/Season 1",
+        "media_root": "/media/b3b",
+        "season_number": 0,
+        "series_id": "1399"
+      },
+      "misses": [],
+      "movies_delta_by_path": {},
+      "result": 0,
+      "sqlite_now_utc": "2030-01-01 00:00:01"
+    }
+  ]
+}

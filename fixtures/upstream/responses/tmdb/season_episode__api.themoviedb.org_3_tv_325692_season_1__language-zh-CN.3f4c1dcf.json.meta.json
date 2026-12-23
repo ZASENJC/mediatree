@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "season_episode",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/325692/season/1",
+    "params": {
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/325692/season/1?language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:32:52Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"6cfa49c7b8cb0e2e7ea99abe80df9ea23c750c9d6243c1750ac15951fac92c48\"",
+    "cache-control": "public, max-age=21870"
+  },
+  "body_file": "season_episode__api.themoviedb.org_3_tv_325692_season_1__language-zh-CN.3f4c1dcf.json",
+  "body_sha256": "6cfa49c7b8cb0e2e7ea99abe80df9ea23c750c9d6243c1750ac15951fac92c48",
+  "body_size": 453,
+  "status_class": "real_response",
+  "note": "round3 结构缺口：tv/325692 只有 season 1，infer_season_number 必然返回它 → 季汇总必被请求",
+  "round": 3,
+  "for": "B3a/bangumi-tail-season",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

@@ -1,0 +1,602 @@
+{
+ "algorithm": {
+  "commit": "commit only when updated > 0 (tmdb.py:802-803); the direct path commits unconditionally (tmdb.py:635)",
+  "credits": "the merge path never re-fetches episode credits; only the direct path does (tmdb.py:621-632 vs 773-801)",
+  "entry": "tmdb.match_episodes_in_folder:540 — only when fetch_tv_season returns no episodes and season_number > 0 (tmdb.py:549-563)",
+  "local_episode_extraction": "extract_episode_number(stem) first, then the inline ep_pattern as a fallback (tmdb.py:763-766 / 587-590)",
+  "step_1_parse_parent": "Path(folder_levels).parent; bail out when it is '.', '' or equal to folder_levels (tmdb.py:661-663)",
+  "step_2_siblings": "SELECT DISTINCT folder_levels LIKE '<parent>/%' AND media_root=? AND not special ORDER BY folder_levels (tmdb.py:668-675); kept only at depth parent_slashes+1 (tmdb.py:677-682)",
+  "step_3_sort": "sibling folders sorted by the first integer found in the folder name, missing → 9999 (tmdb.py:689-694)",
+  "step_4_offset": "for each sibling whose number < current season: COUNT(*) of rows with tmdb_episode NOT NULL; cnt>0 adds to cumulative_offset and the FIRST matched sibling's tmdb_season becomes target_season (tmdb.py:700-730)",
+  "step_5_bail": "target_season is None or cumulative_offset == 0 → return 0 (tmdb.py:732-733)",
+  "step_6_match": "adjusted_ep = local_ep + cumulative_offset, matched against the TARGET season's episode list (tmdb.py:771-774)",
+  "step_7_write": "UPDATE movies SET tmdb_id, tmdb_type='tv', tmdb_season=target_season, tmdb_episode=adjusted_ep, episode_* COALESCE(NULLIF(...)) (tmdb.py:785-798)"
+ },
+ "auto_season_merge_season_2": {
+  "expected_log": "  TMDB: season-merge matched 3 episodes in 'Show/Season 2' → S1 (offset 3)",
+  "offset_proof": "the matched rows carry tmdb_episode 4/5/6 (local 1/2/3 + offset 3) and tmdb_season=1",
+  "rows": [
+   {
+    "cast_count": 40,
+    "crew_count": 5,
+    "episode_still": "https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg",
+    "episode_title": "凛冬将至",
+    "folder_levels": "Show/Season 1",
+    "path": "/media/golden/Show/Season 1/Show.S01E01.mkv",
+    "tmdb_episode": 1,
+    "tmdb_id": 1399,
+    "tmdb_season": 1,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 34,
+    "crew_count": 5,
+    "episode_still": "https://image.tmdb.org/t/p/w300/l0GJx3IR8YasbztTJi5uK0XqkEo.jpg",
+    "episode_title": "国王大道",
+    "folder_levels": "Show/Season 1",
+    "path": "/media/golden/Show/Season 1/Show.S01E02.mkv",
+    "tmdb_episode": 2,
+    "tmdb_id": 1399,
+    "tmdb_season": 1,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 43,
+    "crew_count": 5,
+    "episode_still": "https://image.tmdb.org/t/p/w300/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg",
+    "episode_title": "雪诺大人",
+    "folder_levels": "Show/Season 1",
+    "path": "/media/golden/Show/Season 1/Show.S01E03.mkv",
+    "tmdb_episode": 3,
+    "tmdb_id": 1399,
+    "tmdb_season": 1,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 64,
+    "crew_count": 25,
+    "episode_still": "https://image.tmdb.org/t/p/w300/gGHtlTvHpSGZ8DIrxMyK3Ewkc1Y.jpg",
+    "episode_title": "北境不忘",
+    "folder_levels": "Show/Season 2",
+    "path": "/media/golden/Show/Season 2/Show.S02E01.mkv",
+    "tmdb_episode": 1,
+    "tmdb_id": 1399,
+    "tmdb_season": 2,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 53,
+    "crew_count": 27,
+    "episode_still": "https://image.tmdb.org/t/p/w300/3EW7wYNXUVaHT4XRuIoNFrqhZh5.jpg",
+    "episode_title": "夜之国度",
+    "folder_levels": "Show/Season 2",
+    "path": "/media/golden/Show/Season 2/Show.S02E02.mkv",
+    "tmdb_episode": 2,
+    "tmdb_id": 1399,
+    "tmdb_season": 2,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 51,
+    "crew_count": 35,
+    "episode_still": "https://image.tmdb.org/t/p/w300/neKkHgfX7dgi4E47GKT7bYciq93.jpg",
+    "episode_title": "逝者未亡",
+    "folder_levels": "Show/Season 2",
+    "path": "/media/golden/Show/Season 2/Show.S02E03.mkv",
+    "tmdb_episode": 3,
+    "tmdb_id": 1399,
+    "tmdb_season": 2,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 0,
+    "crew_count": 0,
+    "episode_still": null,
+    "episode_title": null,
+    "folder_levels": "Show/sp",
+    "path": "/media/golden/Show/sp/Show.OVA01.mkv",
+    "tmdb_episode": null,
+    "tmdb_id": null,
+    "tmdb_season": null,
+    "tmdb_type": null
+   }
+  ],
+  "updated": 3
+ },
+ "direct_season_1": {
+  "rows": [
+   {
+    "cast_count": 40,
+    "crew_count": 5,
+    "episode_still": "https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg",
+    "episode_title": "凛冬将至",
+    "folder_levels": "Show/Season 1",
+    "path": "/media/golden/Show/Season 1/Show.S01E01.mkv",
+    "tmdb_episode": 1,
+    "tmdb_id": 1399,
+    "tmdb_season": 1,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 34,
+    "crew_count": 5,
+    "episode_still": "https://image.tmdb.org/t/p/w300/l0GJx3IR8YasbztTJi5uK0XqkEo.jpg",
+    "episode_title": "国王大道",
+    "folder_levels": "Show/Season 1",
+    "path": "/media/golden/Show/Season 1/Show.S01E02.mkv",
+    "tmdb_episode": 2,
+    "tmdb_id": 1399,
+    "tmdb_season": 1,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 43,
+    "crew_count": 5,
+    "episode_still": "https://image.tmdb.org/t/p/w300/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg",
+    "episode_title": "雪诺大人",
+    "folder_levels": "Show/Season 1",
+    "path": "/media/golden/Show/Season 1/Show.S01E03.mkv",
+    "tmdb_episode": 3,
+    "tmdb_id": 1399,
+    "tmdb_season": 1,
+    "tmdb_type": "tv"
+   },
+   {
+    "cast_count": 0,
+    "crew_count": 0,
+    "episode_still": null,
+    "episode_title": null,
+    "folder_levels": "Show/Season 2",
+    "path": "/media/golden/Show/Season 2/Show.S02E01.mkv",
+    "tmdb_episode": null,
+    "tmdb_id": null,
+    "tmdb_season": null,
+    "tmdb_type": null
+   },
+   {
+    "cast_count": 0,
+    "crew_count": 0,
+    "episode_still": null,
+    "episode_title": null,
+    "folder_levels": "Show/Season 2",
+    "path": "/media/golden/Show/Season 2/Show.S02E02.mkv",
+    "tmdb_episode": null,
+    "tmdb_id": null,
+    "tmdb_season": null,
+    "tmdb_type": null
+   },
+   {
+    "cast_count": 0,
+    "crew_count": 0,
+    "episode_still": null,
+    "episode_title": null,
+    "folder_levels": "Show/Season 2",
+    "path": "/media/golden/Show/Season 2/Show.S02E03.mkv",
+    "tmdb_episode": null,
+    "tmdb_id": null,
+    "tmdb_season": null,
+    "tmdb_type": null
+   },
+   {
+    "cast_count": 0,
+    "crew_count": 0,
+    "episode_still": null,
+    "episode_title": null,
+    "folder_levels": "Show/sp",
+    "path": "/media/golden/Show/sp/Show.OVA01.mkv",
+    "tmdb_episode": null,
+    "tmdb_id": null,
+    "tmdb_season": null,
+    "tmdb_type": null
+   }
+  ],
+  "updated": 3
+ },
+ "episode_number_regex_cases": [
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "[VCB-Studio] Show [01][Ma10p_1080p][x265_flac].mkv",
+   "stem": "[VCB-Studio] Show [01][Ma10p_1080p][x265_flac]",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    "01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "Show EP01.mkv",
+   "stem": "Show EP01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    "01",
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "Show e01.mkv",
+   "stem": "Show e01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    "01",
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": null,
+   "input": "Show - 01.mkv",
+   "stem": "Show - 01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    "01",
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": null,
+   "input": "Show_01.mkv",
+   "stem": "Show_01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    "01",
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": null,
+   "input": "Show.01.mkv",
+   "stem": "Show.01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    "01",
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "Show 第01集.mkv",
+   "stem": "Show 第01集",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    null,
+    "01",
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": null,
+   "extract_episode_number": null,
+   "input": "01.mkv",
+   "stem": "01",
+   "tmdb_pattern_fallback": null,
+   "tmdb_pattern_groups": null
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "#01.mkv",
+   "stem": "#01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    "01",
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "＃01.mkv",
+   "stem": "＃01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    "01",
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": null,
+   "input": "No.01.mkv",
+   "stem": "No.01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "01"
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": null,
+   "input": "no01.mkv",
+   "stem": "no01",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "01"
+   ]
+  },
+  {
+   "effective": 5,
+   "extract_episode_number": null,
+   "input": "Show.S01E05.mkv",
+   "stem": "Show.S01E05",
+   "tmdb_pattern_fallback": 5,
+   "tmdb_pattern_groups": [
+    null,
+    "05",
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 5,
+   "extract_episode_number": 5,
+   "input": "Show 1x05.mkv",
+   "stem": "Show 1x05",
+   "tmdb_pattern_fallback": null,
+   "tmdb_pattern_groups": null
+  },
+  {
+   "effective": 5,
+   "extract_episode_number": 5,
+   "input": "Show 第5话.mkv",
+   "stem": "Show 第5话",
+   "tmdb_pattern_fallback": 5,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    null,
+    "5",
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": null,
+   "input": "[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv",
+   "stem": "[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    "01",
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 2,
+   "extract_episode_number": 2,
+   "input": "葬送的芙莉莲 S01E02.mkv",
+   "stem": "葬送的芙莉莲 S01E02",
+   "tmdb_pattern_fallback": 2,
+   "tmdb_pattern_groups": [
+    null,
+    "02",
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": null,
+   "extract_episode_number": null,
+   "input": "Movie [tmdbid=603].mkv",
+   "stem": "Movie [tmdbid=603]",
+   "tmdb_pattern_fallback": null,
+   "tmdb_pattern_groups": null
+  },
+  {
+   "effective": null,
+   "extract_episode_number": null,
+   "input": "ABP123.mp4",
+   "stem": "ABP123",
+   "tmdb_pattern_fallback": null,
+   "tmdb_pattern_groups": null
+  },
+  {
+   "effective": null,
+   "extract_episode_number": null,
+   "input": "Show.Name.1080p.mkv",
+   "stem": "Show.Name.1080p",
+   "tmdb_pattern_fallback": null,
+   "tmdb_pattern_groups": null
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "Show [01][02].mkv",
+   "stem": "Show [01][02]",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    "01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "Show [1][2][3][4].mkv",
+   "stem": "Show [1][2][3][4]",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    "1",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effective": 1,
+   "extract_episode_number": 1,
+   "input": "Show ＃０１.mkv",
+   "stem": "Show ＃０１",
+   "tmdb_pattern_fallback": 1,
+   "tmdb_pattern_groups": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    "０１",
+    null
+   ]
+  },
+  {
+   "effective": null,
+   "extract_episode_number": null,
+   "input": "Show",
+   "stem": "Show",
+   "tmdb_pattern_fallback": null,
+   "tmdb_pattern_groups": null
+  }
+ ],
+ "schema": "mediatree.golden.tmdb/1",
+ "seed_rows": [
+  {
+   "folder_levels": "Show/Season 1",
+   "media_root": "/media/golden",
+   "path": "/media/golden/Show/Season 1/Show.S01E01.mkv",
+   "tmdb_episode": 1,
+   "tmdb_id": 1399,
+   "tmdb_season": 1,
+   "tmdb_type": "tv"
+  },
+  {
+   "folder_levels": "Show/Season 1",
+   "media_root": "/media/golden",
+   "path": "/media/golden/Show/Season 1/Show.S01E02.mkv",
+   "tmdb_episode": 2,
+   "tmdb_id": 1399,
+   "tmdb_season": 1,
+   "tmdb_type": "tv"
+  },
+  {
+   "folder_levels": "Show/Season 1",
+   "media_root": "/media/golden",
+   "path": "/media/golden/Show/Season 1/Show.S01E03.mkv",
+   "tmdb_episode": 3,
+   "tmdb_id": 1399,
+   "tmdb_season": 1,
+   "tmdb_type": "tv"
+  },
+  {
+   "folder_levels": "Show/Season 2",
+   "media_root": "/media/golden",
+   "path": "/media/golden/Show/Season 2/Show.S02E01.mkv",
+   "tmdb_episode": null,
+   "tmdb_id": null,
+   "tmdb_season": null,
+   "tmdb_type": null
+  },
+  {
+   "folder_levels": "Show/Season 2",
+   "media_root": "/media/golden",
+   "path": "/media/golden/Show/Season 2/Show.S02E02.mkv",
+   "tmdb_episode": null,
+   "tmdb_id": null,
+   "tmdb_season": null,
+   "tmdb_type": null
+  },
+  {
+   "folder_levels": "Show/Season 2",
+   "media_root": "/media/golden",
+   "path": "/media/golden/Show/Season 2/Show.S02E03.mkv",
+   "tmdb_episode": null,
+   "tmdb_id": null,
+   "tmdb_season": null,
+   "tmdb_type": null
+  },
+  {
+   "folder_levels": "Show/sp",
+   "media_root": "/media/golden",
+   "path": "/media/golden/Show/sp/Show.OVA01.mkv",
+   "tmdb_episode": null,
+   "tmdb_id": null,
+   "tmdb_season": null,
+   "tmdb_type": null
+  }
+ ],
+ "specials_season_0": {
+  "updated": 0
+ }
+}

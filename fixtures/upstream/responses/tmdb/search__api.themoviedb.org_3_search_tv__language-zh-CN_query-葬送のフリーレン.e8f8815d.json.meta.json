@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/tv",
+    "params": {
+      "query": "葬送のフリーレン",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E8%91%AC%E9%80%81%E3%81%AE%E3%83%95%E3%83%AA%E3%83%BC%E3%83%AC%E3%83%B3",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:29:08Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"39c9d36d8a564d27ab704fec54e308a493053b266fa4896a8e48218ae6b2af70\"",
+    "cache-control": "public, max-age=15504"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_tv__language-zh-CN_query-葬送のフリーレン.e8f8815d.json",
+  "body_sha256": "39c9d36d8a564d27ab704fec54e308a493053b266fa4896a8e48218ae6b2af70",
+  "body_size": 823,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：bangumi 候选标题 '葬送のフリーレン'（subject 305429,400602）→ tmdb search/tv",
+  "round": 3,
+  "for": "B3a/bangumi-tail-tmdb-search (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

@@ -1,0 +1,129 @@
+{
+ "auto_manual_search_chain": [
+  [
+   "tmdb_movie",
+   "movie"
+  ],
+  [
+   "tmdb_tv",
+   "tv"
+  ],
+  [
+   "tmdb_collection",
+   "collection"
+  ],
+  [
+   "bangumi",
+   null
+  ],
+  [
+   "javdatabase",
+   "movie"
+  ]
+ ],
+ "auto_scrape_limits": {
+  "auto_scrape_exts_sorted": [
+   ".ass",
+   ".avi",
+   ".jpeg",
+   ".jpg",
+   ".m2ts",
+   ".mkv",
+   ".mov",
+   ".mp4",
+   ".nfo",
+   ".png",
+   ".srt",
+   ".ssa",
+   ".ts",
+   ".vtt",
+   ".webm",
+   ".webp"
+  ],
+  "default_watch_poll_delay_ms": 1000,
+  "max_concurrent_auto_scrapes": 3,
+  "structure_change_types_sorted": [
+   "added",
+   "deleted"
+  ]
+ },
+ "entry_points": [
+  {
+   "bypass_cache": false,
+   "caller": "main.run_startup_scan",
+   "python": "main.py:75-101",
+   "reason": "run_scan_for_root defaults bypass_cache to trigger == 'manual' (scanner.py:909-910); 'startup' is not 'manual'.",
+   "scrape_entry": "scanner.scrape_for_library (scanner.py:957)",
+   "trigger": "startup"
+  },
+  {
+   "bypass_cache": true,
+   "caller": "main.api_scan",
+   "python": "main.py:178-186",
+   "reason": "trigger == 'manual' -> recovers into bypass_scraper_cache() and re-enters with bypass_cache=False (scanner.py:911-913).",
+   "scrape_entry": "scanner.scrape_for_library",
+   "trigger": "manual"
+  },
+  {
+   "bypass_cache": false,
+   "caller": "watcher -> auto_scrape.AutoScrapeScheduler.schedule_roots",
+   "python": "watcher.py:98,127,135 -> auto_scrape.py:122-145",
+   "reason": "same default rule; the scheduler only drops roots when more than MAX_CONCURRENT_AUTO_SCRAPES (=3, auto_scrape.py:15) tasks are active.",
+   "scrape_entry": "scanner.scrape_for_library",
+   "trigger": "watcher"
+  },
+  {
+   "bypass_cache": true,
+   "caller": "main.api_movie_rescrape -> scanner.rescrape_movie",
+   "python": "main.py:428-433 -> scanner.py:1015-1018",
+   "reason": "rescrape_movie(bypass_cache=True) wraps the recursive call (scanner.py:1015-1018); the chain is build_configured_rescrape_chain (one source only).",
+   "scrape_entry": "scanner.rescrape_movie loop (scanner.py:1083-1176)",
+   "trigger": "manual"
+  },
+  {
+   "bypass_cache": true,
+   "caller": "main.api_movie_manual_scrape -> scanner.rescrape_movie_manual",
+   "python": "main.py:436-447 -> scanner.py:1179-1197",
+   "reason": "bypass_cache=True default; a source_id + preferred_scraper pair skips the chain entirely (scanner.py:1220-1251).",
+   "scrape_entry": "scanner.rescrape_movie_manual",
+   "trigger": "manual"
+  },
+  {
+   "bypass_cache": true,
+   "caller": "main.api_rescrape_folder -> scanner.rescrape_folder",
+   "python": "main.py:452-465 -> scanner.py:1369-1372",
+   "reason": "delegates to rescrape_movie for a representative id, so the single-source chain applies to every row in the folder.",
+   "scrape_entry": "scanner.rescrape_movie",
+   "trigger": "manual"
+  },
+  {
+   "bypass_cache": true,
+   "caller": "main.api_rescrape_folder_manual -> scanner.rescrape_folder_manual",
+   "python": "main.py:486-503 -> scanner.py:1541-1557",
+   "reason": "bypass_cache=True default; uses build_fallback_chain (library value) or ['tmdb_movie', 'bangumi'] when the library is 'none' (scanner.py:1585-1588).",
+   "scrape_entry": "scanner.rescrape_folder_manual",
+   "trigger": "manual"
+  },
+  {
+   "bypass_cache": true,
+   "caller": "main.api_apply_folder_scrape -> scanner.apply_folder_scrape_result",
+   "python": "main.py:507-523 -> scanner.py:1648-1666",
+   "reason": "bypass_cache=True default; detail fetch only, no title search.",
+   "scrape_entry": "scanner._fetch_detail_legacy",
+   "trigger": "manual"
+  },
+  {
+   "bypass_cache": false,
+   "caller": "main.api_search_scrape -> scanner.search_for_scrape",
+   "python": "main.py:468-483 -> scanner.py:1468-1497",
+   "reason": "search_for_scrape has no cache wrapper; it relies on whichever ContextVar state the request task inherited, and a route task starts with the default False.",
+   "scrape_entry": "registry.get_scraper(...).search",
+   "trigger": "manual"
+  }
+ ],
+ "library_settings_roundtrip": {
+  "note": "save_library_settings / get_library_settings both run _valid_scraper (database.py:99-104,1303-1313,1278-1288), so an invalid stored value is silently rewritten to default_scraper_name_sync().",
+  "source": "database.py:99-104,1278-1313"
+ },
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

@@ -1,0 +1,22 @@
+[package]
+name = "mt-fs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "MediaTree path safety: containment by directory handle, atomic writes, safe archive extraction"
+
+[dependencies]
+# The default backend is pure Rust, which keeps the musl image free of a C zlib.
+flate2.workspace = true
+# `openat` and friends: `std` cannot open a file relative to a directory handle.
+rustix = { workspace = true, features = ["fs"] }
+tar.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

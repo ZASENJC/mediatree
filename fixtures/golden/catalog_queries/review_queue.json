@@ -1,0 +1,41 @@
+{
+  "movies": [
+    {
+      "actress": "Actress C",
+      "cast": "[]",
+      "clean_title": "Beta",
+      "code": "BETA-002",
+      "cover_local": "cover-beta",
+      "cover_remote": null,
+      "created_at": "2024-06-15 12:00:00",
+      "crew": "[]",
+      "display_title": "Beta",
+      "duration": 95,
+      "episode_number": null,
+      "episode_overview": null,
+      "episode_still": null,
+      "episode_still_local": null,
+      "episode_title": null,
+      "external_audio_tracks": "[]",
+      "folder_levels": "Beta",
+      "id": 2,
+      "javdb_likes": null,
+      "javdb_score": null,
+      "media_root": "/media/library",
+      "original_title": null,
+      "overview": "beta overview",
+      "path": "/media/library/Beta/beta.mkv",
+      "pending_review": 1,
+      "review_candidates": {
+        "code": "BETA-002",
+        "search_name": "review me"
+      },
+      "title": "Beta Title",
+      "tmdb_episode": null,
+      "tmdb_season": null,
+      "tmdb_type": "movie",
+      "updated_at": "2024-06-15 12:00:00"
+    }
+  ],
+  "total": 1
+}

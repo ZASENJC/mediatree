@@ -1,0 +1,95 @@
+{
+ "count": 21,
+ "notes": {
+  "empty_string": "'' does not start with '.' and is not in SKIP_DIRS → False",
+  "rule": "name in SKIP_DIRS or name.startswith('.') — case sensitive, no strip(), no normcase",
+  "source": "services/folders.py:37-38"
+ },
+ "results": [
+  {
+   "input": ".hidden",
+   "should_skip": true
+  },
+  {
+   "input": ".DS_Store",
+   "should_skip": true
+  },
+  {
+   "input": "__MACOSX",
+   "should_skip": true
+  },
+  {
+   "input": "__macosx",
+   "should_skip": false
+  },
+  {
+   "input": "Thumbs.db",
+   "should_skip": true
+  },
+  {
+   "input": ".Trashes",
+   "should_skip": true
+  },
+  {
+   "input": ".trashes",
+   "should_skip": true
+  },
+  {
+   "input": "sp",
+   "should_skip": false
+  },
+  {
+   "input": "SP",
+   "should_skip": false
+  },
+  {
+   "input": ".",
+   "should_skip": true
+  },
+  {
+   "input": "..",
+   "should_skip": true
+  },
+  {
+   "input": "",
+   "should_skip": false
+  },
+  {
+   "input": "Subs",
+   "should_skip": false
+  },
+  {
+   "input": "..hidden",
+   "should_skip": true
+  },
+  {
+   "input": " DS_Store",
+   "should_skip": false
+  },
+  {
+   "input": "node_modules",
+   "should_skip": false
+  },
+  {
+   "input": "@eaDir",
+   "should_skip": false
+  },
+  {
+   "input": "#recycle",
+   "should_skip": false
+  },
+  {
+   "input": "lost+found",
+   "should_skip": false
+  },
+  {
+   "input": "normal",
+   "should_skip": false
+  },
+  {
+   "input": "中文目录",
+   "should_skip": false
+  }
+ ],
+ "schema": "mediatree.golden.scan/1"
+}

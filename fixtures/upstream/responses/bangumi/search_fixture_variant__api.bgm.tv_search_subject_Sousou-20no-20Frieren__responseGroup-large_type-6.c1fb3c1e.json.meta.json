@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "search_fixture_variant",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/search/subject/Sousou%20no%20Frieren",
+    "params": {
+      "responseGroup": "large",
+      "type": 6
+    },
+    "replay_key": "GET https://api.bgm.tv/search/subject/Sousou%20no%20Frieren?responseGroup=large&type=6",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:41:40Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json; charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-cache, must-revalidate"
+  },
+  "body_file": "search_fixture_variant__api.bgm.tv_search_subject_Sousou-20no-20Frieren__responseGroup-large_type-6.c1fb3c1e.json",
+  "body_sha256": "3b06b6ae7e26c317d71dedefc94b948fac41ee5d1b41e61c94962a4dec6ee0d3",
+  "body_size": 112,
+  "status_class": "real_response",
+  "note": "bangumi.search_bangumi('Sousou no Frieren', bangumi_type=6) —— 真人剧 fallback",
+  "round": 2,
+  "for": "B5/fixture-derived-search-type6",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

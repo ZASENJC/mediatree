@@ -6,7 +6,84 @@ All notable changes to MediaTree are documented here.
 
 ---
 
-## Unreleased
+## 1.2.00 (2026-12-23)
+
+The backend was rewritten from Python to Rust. The database schema and configuration file are unchanged, so you can go back to 1.1.03 with the same data.
+
+### Added
+
+- **Pinyin search**: typing `zangsong` or `zsdfll` finds “葬送的芙莉莲”
+- **Library health check**: lists missing episodes, unmatched titles, missing covers and likely duplicates
+- **Automatic backups**: back up the database on a schedule, choose how many copies to keep, and restore from Settings
+- **Task center**: follow scans, scrapes and backups, and cancel them
+- **Service status**: see whether each service is running and restart one from Settings
+- **New episodes fill themselves in**: episodes added to a matched series get their details automatically. If a title or still is not available on air day, it is checked again daily
+- **Unmark as watched**
+- **Subtitle fonts**: upload and delete subtitle fonts in Settings instead of copying files by hand
+
+### Data safety
+
+- Renaming or moving a file keeps its progress, favorites and tags
+- A disconnected disk, a replaced disk or a failed mount no longer deletes movie records. Records removed by a scan are kept for 180 days and return when the file does
+- A failed restore is undone instead of leaving a damaged database
+- With a damaged database the app still starts and can restore a backup; the old files are kept
+- If a new version fails to start, the last working version is started again and the reason is shown
+- If files of the installed app package are damaged, the last working version is used. A service that was stopped after repeated errors is tried again when the container restarts
+- Folder actions no longer affect other folders with similar names
+- If a new cover fails to download, the old one is kept
+- A scan no longer replaces a cover you chose, and an episode still no longer replaces the real cover
+- When a scan keeps records because files could not be found, it says why
+
+### Fixed
+
+- Movies stored directly in a library's root folder are now scraped and listed on the home page
+- Downloading a backup from Settings works. Downloaded backups no longer pile up on the server
+- Replacing the full Docker image from Settings keeps ports, networks, resource limits and passwords containing `$`. If a setting cannot be kept, nothing is changed and the manual command is shown
+- If the new image cannot serve the web page or one of its services does not start, the previous container is used again
+- Logs use the local time zone (set `TZ` in `.env`)
+- Title, year, duration and movie IDs from NFO files are used. Movies with an NFO and a poster also get cast, ratings and descriptions online, and what the NFO says is kept
+- External subtitles in GBK and Big5 are readable
+- Covers can be replaced from an image link
+- When a file or folder name contains a year, titles from that year are preferred, so remakes are no longer mixed up
+- Episode numbers written as “Title - 01” or in full-width digits are recognized, and technical tags no longer stay in titles
+- Transcoded playback shows the full duration and supports seeking and resuming
+- Rolling back to the version built into the image takes effect
+- Errors from a metadata source are explained instead of being shown as “not found”
+- When a sign-in expires, you sign in again on the same page. Playback is not interrupted, and unsaved progress is stored after you sign in
+- When the network is unstable or the service is restarting, the page retries and explains the problem instead of staying blank
+- The episode list can be opened in full screen and no longer closes by itself
+- Dialogs, menus and movie cards work with the keyboard. Ctrl+click opens a card in a new tab
+- Folder and Browse pages with many movies respond much faster while opening
+
+### Security
+
+- Repeated wrong passwords require a wait before trying again
+- Changing the password signs out other devices immediately
+- Uploaded plugins run in isolation and can only reach the sites they declare
+- Update packages are signed. Packages with a missing or wrong signature are refused
+- Dangerous paths in update packages and backups are rejected
+
+### Before you upgrade
+
+- A full Docker image update is required; the app package cannot be used. Replace the image on the host. Do not use the full image update in the old version's settings, which loses some container settings
+- Before upgrading, stop the container and copy the whole data directory. A "full" backup made by the old version can miss recent data, so do not rely on it
+- Uploaded Python scraper plugins stop working and must be rewritten in the new format. Libraries that used one switch to the default source, Settings says so, and existing details stay. Built-in sources are not affected
+- The first metadata run after upgrading completes movies that used to be skipped. In a large library this takes a while; the task center shows its progress and can cancel it
+- The first scan after upgrading records file identities. Renames and moves are recognized from the second scan on
+- Memory use is higher: about 150-180 MB when idle, and about 280 MB with 10,000 movies (about 85 MB before), up to about 400 MB after many scans. Check that small devices have room
+
+### Known limits
+
+In these rare cases, progress may not follow a file that was renamed, moved or replaced, or may go to another title:
+
+- A file under 1 MB is renamed while it moves to another disk, or any file is renamed while it moves to a FAT or exFAT disk
+- Two movies have exactly the same size and modification time
+- The file of one movie record was replaced more than once, and an earlier file comes back
+- A watched file is deleted while the disk with its copy is not connected. Putting the original file back restores the progress
+- Two files with the same title and episode number but different words in the leading brackets count as the same episode, such as “[动画] 三体 第1集” and “[真人] 三体 第1集”
+- After you restore an older backup and clear a movie's progress, deleting its file and putting it back brings the old progress back
+
+The “show specials” setting of a folder does not follow when the folder is renamed. Set it again.
 
 ---
 

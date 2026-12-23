@@ -1,0 +1,166 @@
+# Rust 版新增的公开接口。与 Python 一一对应的 103 条在 routes.yaml，那一份是冻结的。
+# 改完运行 rust/crates/contracts/tools/generate_routes.py。模块的 module.json 必须同时覆盖两份清单。
+schema: 1
+routes:
+  - id: gateway.download_token
+    method: POST
+    path: /api/download-token
+    owner: gateway
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: json-object
+    notes: "签发 60 秒内有效、只能用一次的下载链接令牌（DIFF-003）"
+  - id: host.modules.list
+    method: GET
+    path: /api/modules
+    owner: host
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: none
+    notes: "各模块的状态、代次、最近错误"
+  - id: host.modules.enable
+    method: POST
+    path: "/api/modules/{id}/enable"
+    owner: host
+    auth: app
+    timeout_ms: 30000
+    stream: false
+    body: none
+    notes: "启用模块"
+  - id: host.modules.disable
+    method: POST
+    path: "/api/modules/{id}/disable"
+    owner: host
+    auth: app
+    timeout_ms: 30000
+    stream: false
+    body: none
+    notes: "停用模块；核心服务返回 409"
+  - id: host.modules.restart
+    method: POST
+    path: "/api/modules/{id}/restart"
+    owner: host
+    auth: app
+    timeout_ms: 30000
+    stream: false
+    body: none
+    notes: "重启模块"
+  - id: host.capabilities
+    method: GET
+    path: /api/capabilities
+    owner: host
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: none
+    notes: "各能力由哪个模块提供、是否可用"
+  - id: host.tasks.list
+    method: GET
+    path: /api/tasks
+    owner: host
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: none
+    notes: "任务列表，active=1 只看未结束的"
+  - id: host.tasks.get
+    method: GET
+    path: "/api/tasks/{id}"
+    owner: host
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: none
+    notes: "单个任务"
+  - id: host.tasks.cancel
+    method: POST
+    path: "/api/tasks/{id}/cancel"
+    owner: host
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: none
+    notes: "请求取消任务"
+  - id: host.events
+    method: GET
+    path: /api/events
+    owner: host
+    auth: app
+    timeout_ms: 0
+    stream: true
+    body: none
+    notes: "界面事件流（NDJSON）"
+  - id: backup.schedule.get
+    method: GET
+    path: /api/backup/schedule
+    owner: backup
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: none
+    notes: "自动备份设置与上次结果"
+  - id: backup.schedule.save
+    method: POST
+    path: /api/backup/schedule
+    owner: backup
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: json-object
+    notes: "保存自动备份设置"
+  - id: backup.files.list
+    method: GET
+    path: /api/backups
+    owner: backup
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: none
+    notes: "服务器上保存的备份"
+  - id: backup.files.create
+    method: POST
+    path: /api/backups
+    owner: backup
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: json-object
+    notes: "立即备份到服务器，返回任务"
+  - id: backup.files.delete
+    method: DELETE
+    path: "/api/backups/{name}"
+    owner: backup
+    auth: app
+    timeout_ms: 5000
+    stream: false
+    body: none
+    notes: "删除一份备份"
+  - id: backup.files.restore
+    method: POST
+    path: "/api/backups/{name}/restore"
+    owner: backup
+    auth: app
+    timeout_ms: 0
+    stream: false
+    body: none
+    notes: "用服务器上的备份恢复"
+  - id: catalog.library_health
+    method: GET
+    path: /api/library/health
+    owner: catalog
+    auth: app
+    timeout_ms: 30000
+    stream: false
+    body: none
+    notes: "媒体库健康检查：重复影片、疑似缺集、未刮削、缺封面、待确认。summary=1 只返回计数"
+  - id: catalog.loose_movies
+    method: GET
+    path: /api/loose-movies
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    body: none
+    notes: "直接放在媒体库根目录的影片，参数与响应同 /api/movies（DIFF-122）"

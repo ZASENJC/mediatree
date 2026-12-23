@@ -1,0 +1,583 @@
+{
+ "gate_source": "javdatabase_scraper.py:71-72,151-165",
+ "layer": "app.scrapers.javdatabase_scraper.full_scrape",
+ "scenarios": [
+  {
+   "hit_count": 2,
+   "legacy": {
+    "_exact_match": true,
+    "_raw_sha256": "0c09b4a1aba6061425a179911170a487a91c644a63e4e1c3614ca5c9896453df",
+    "actress": "Sayaka Otoshiro, Tsukasa Aoi",
+    "backdrop_url": "",
+    "bangumi_id": null,
+    "cast": [
+     {
+      "department": "",
+      "job": "",
+      "name": "Sayaka Otoshiro",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "",
+      "name": "Tsukasa Aoi",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "content_rating": "",
+    "cover_remote": "https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp",
+    "crew": [
+     {
+      "department": "",
+      "job": "Director",
+      "name": "Ichigohara",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "Studio",
+      "name": "S1 NO.1 STYLE",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "duration": 147,
+    "episode_still": "",
+    "episode_title": "",
+    "genre": "Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome",
+    "imdb_id": null,
+    "javdb_id": "SSIS-001",
+    "javdb_likes": null,
+    "javdb_score": null,
+    "javdb_thumbnails": "[\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\"]",
+    "javdb_url": "https://www.javdatabase.com/movies/ssis-001/",
+    "keywords": "",
+    "original_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "overview": "SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)",
+    "release_date": "2021-02-18",
+    "scraper_raw": "{\"javdb_url\": \"https://www.javdatabase.com/movies/ssis-001/\", \"title\": \"SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro\", \"dvd_id\": \"SSIS-001\", \"release_date\": \"2021-02-18\", \"duration\": 147, \"studio\": \"S1 NO.1 STYLE\", \"genre\": \"Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome\", \"actress\": \"Sayaka Otoshiro, Tsukasa Aoi\", \"director\": \"Ichigohara\", \"series\": \"\", \"cover_remote\": \"https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp\", \"javdb_thumbnails\": \"[\\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\\\"]\", \"overview\": \"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\", \"javdb_comments\": [\"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\"], \"source_id\": \"SSIS-001\"}",
+    "scraper_source": "javdatabase",
+    "seasons": [],
+    "source": "javdatabase",
+    "source_id": "SSIS-001",
+    "status": "",
+    "studios": "S1 NO.1 STYLE",
+    "tagline": "",
+    "title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "tmdb_id": null,
+    "tmdb_type": ""
+   },
+   "miss_count": 0,
+   "note": "movie=None → _explicit_jav_code_flag is None → the gate passes",
+   "raised": null,
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "returned_none": false,
+   "scenario": "javdb.full_scrape.SSIS-001"
+  },
+  {
+   "hit_count": 6,
+   "legacy": null,
+   "miss_count": 0,
+   "note": "no page anywhere → None after the whole fuzzy chain",
+   "raised": null,
+   "request_count": 6,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ-999"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz-999/"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz999/"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ999"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz/"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ"
+    }
+   ],
+   "result": null,
+   "returned_none": true,
+   "scenario": "javdb.full_scrape.ZZZZ-999"
+  },
+  {
+   "hit_count": 2,
+   "legacy": {
+    "_exact_match": true,
+    "_raw_sha256": "0c09b4a1aba6061425a179911170a487a91c644a63e4e1c3614ca5c9896453df",
+    "actress": "Sayaka Otoshiro, Tsukasa Aoi",
+    "backdrop_url": "",
+    "bangumi_id": null,
+    "cast": [
+     {
+      "department": "",
+      "job": "",
+      "name": "Sayaka Otoshiro",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "",
+      "name": "Tsukasa Aoi",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "content_rating": "",
+    "cover_remote": "https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp",
+    "crew": [
+     {
+      "department": "",
+      "job": "Director",
+      "name": "Ichigohara",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "Studio",
+      "name": "S1 NO.1 STYLE",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "duration": 147,
+    "episode_still": "",
+    "episode_title": "",
+    "genre": "Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome",
+    "imdb_id": null,
+    "javdb_id": "SSIS-001",
+    "javdb_likes": null,
+    "javdb_score": null,
+    "javdb_thumbnails": "[\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\"]",
+    "javdb_url": "https://www.javdatabase.com/movies/ssis-001/",
+    "keywords": "",
+    "original_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "overview": "SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)",
+    "release_date": "2021-02-18",
+    "scraper_raw": "{\"javdb_url\": \"https://www.javdatabase.com/movies/ssis-001/\", \"title\": \"SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro\", \"dvd_id\": \"SSIS-001\", \"release_date\": \"2021-02-18\", \"duration\": 147, \"studio\": \"S1 NO.1 STYLE\", \"genre\": \"Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome\", \"actress\": \"Sayaka Otoshiro, Tsukasa Aoi\", \"director\": \"Ichigohara\", \"series\": \"\", \"cover_remote\": \"https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp\", \"javdb_thumbnails\": \"[\\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\\\"]\", \"overview\": \"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\", \"javdb_comments\": [\"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\"], \"source_id\": \"SSIS-001\"}",
+    "scraper_source": "javdatabase",
+    "seasons": [],
+    "source": "javdatabase",
+    "source_id": "SSIS-001",
+    "status": "",
+    "studios": "S1 NO.1 STYLE",
+    "tagline": "",
+    "title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "tmdb_id": null,
+    "tmdb_type": ""
+   },
+   "miss_count": 0,
+   "note": "local_metadata.jav_code_explicit=true → gate passes",
+   "raised": null,
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "returned_none": false,
+   "scenario": "javdb.full_scrape.gate.explicit_true"
+  },
+  {
+   "hit_count": 0,
+   "legacy": null,
+   "miss_count": 0,
+   "note": "local_metadata.jav_code_explicit=false → returns None with ZERO requests",
+   "raised": null,
+   "request_count": 0,
+   "requests": [],
+   "result": null,
+   "returned_none": true,
+   "scenario": "javdb.full_scrape.gate.explicit_false"
+  },
+  {
+   "hit_count": 2,
+   "legacy": {
+    "_exact_match": true,
+    "_raw_sha256": "0c09b4a1aba6061425a179911170a487a91c644a63e4e1c3614ca5c9896453df",
+    "actress": "Sayaka Otoshiro, Tsukasa Aoi",
+    "backdrop_url": "",
+    "bangumi_id": null,
+    "cast": [
+     {
+      "department": "",
+      "job": "",
+      "name": "Sayaka Otoshiro",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "",
+      "name": "Tsukasa Aoi",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "content_rating": "",
+    "cover_remote": "https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp",
+    "crew": [
+     {
+      "department": "",
+      "job": "Director",
+      "name": "Ichigohara",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "Studio",
+      "name": "S1 NO.1 STYLE",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "duration": 147,
+    "episode_still": "",
+    "episode_title": "",
+    "genre": "Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome",
+    "imdb_id": null,
+    "javdb_id": "SSIS-001",
+    "javdb_likes": null,
+    "javdb_score": null,
+    "javdb_thumbnails": "[\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\"]",
+    "javdb_url": "https://www.javdatabase.com/movies/ssis-001/",
+    "keywords": "",
+    "original_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "overview": "SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)",
+    "release_date": "2021-02-18",
+    "scraper_raw": "{\"javdb_url\": \"https://www.javdatabase.com/movies/ssis-001/\", \"title\": \"SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro\", \"dvd_id\": \"SSIS-001\", \"release_date\": \"2021-02-18\", \"duration\": 147, \"studio\": \"S1 NO.1 STYLE\", \"genre\": \"Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome\", \"actress\": \"Sayaka Otoshiro, Tsukasa Aoi\", \"director\": \"Ichigohara\", \"series\": \"\", \"cover_remote\": \"https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp\", \"javdb_thumbnails\": \"[\\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\\\"]\", \"overview\": \"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\", \"javdb_comments\": [\"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\"], \"source_id\": \"SSIS-001\"}",
+    "scraper_source": "javdatabase",
+    "seasons": [],
+    "source": "javdatabase",
+    "source_id": "SSIS-001",
+    "status": "",
+    "studios": "S1 NO.1 STYLE",
+    "tagline": "",
+    "title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "tmdb_id": null,
+    "tmdb_type": ""
+   },
+   "miss_count": 0,
+   "note": "local_metadata present but no jav_code_explicit → flag None → gate passes",
+   "raised": null,
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "returned_none": false,
+   "scenario": "javdb.full_scrape.gate.missing_key"
+  },
+  {
+   "hit_count": 2,
+   "legacy": {
+    "_exact_match": true,
+    "_raw_sha256": "0c09b4a1aba6061425a179911170a487a91c644a63e4e1c3614ca5c9896453df",
+    "actress": "Sayaka Otoshiro, Tsukasa Aoi",
+    "backdrop_url": "",
+    "bangumi_id": null,
+    "cast": [
+     {
+      "department": "",
+      "job": "",
+      "name": "Sayaka Otoshiro",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "",
+      "name": "Tsukasa Aoi",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "content_rating": "",
+    "cover_remote": "https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp",
+    "crew": [
+     {
+      "department": "",
+      "job": "Director",
+      "name": "Ichigohara",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "Studio",
+      "name": "S1 NO.1 STYLE",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "duration": 147,
+    "episode_still": "",
+    "episode_title": "",
+    "genre": "Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome",
+    "imdb_id": null,
+    "javdb_id": "SSIS-001",
+    "javdb_likes": null,
+    "javdb_score": null,
+    "javdb_thumbnails": "[\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\"]",
+    "javdb_url": "https://www.javdatabase.com/movies/ssis-001/",
+    "keywords": "",
+    "original_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "overview": "SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)",
+    "release_date": "2021-02-18",
+    "scraper_raw": "{\"javdb_url\": \"https://www.javdatabase.com/movies/ssis-001/\", \"title\": \"SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro\", \"dvd_id\": \"SSIS-001\", \"release_date\": \"2021-02-18\", \"duration\": 147, \"studio\": \"S1 NO.1 STYLE\", \"genre\": \"Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome\", \"actress\": \"Sayaka Otoshiro, Tsukasa Aoi\", \"director\": \"Ichigohara\", \"series\": \"\", \"cover_remote\": \"https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp\", \"javdb_thumbnails\": \"[\\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\\\"]\", \"overview\": \"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\", \"javdb_comments\": [\"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\"], \"source_id\": \"SSIS-001\"}",
+    "scraper_source": "javdatabase",
+    "seasons": [],
+    "source": "javdatabase",
+    "source_id": "SSIS-001",
+    "status": "",
+    "studios": "S1 NO.1 STYLE",
+    "tagline": "",
+    "title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "tmdb_id": null,
+    "tmdb_type": ""
+   },
+   "miss_count": 0,
+   "note": "jav_code_explicit='yes' (not a bool) → flag None → gate passes",
+   "raised": null,
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "returned_none": false,
+   "scenario": "javdb.full_scrape.gate.not_a_bool"
+  },
+  {
+   "hit_count": 2,
+   "legacy": {
+    "_exact_match": true,
+    "_raw_sha256": "0c09b4a1aba6061425a179911170a487a91c644a63e4e1c3614ca5c9896453df",
+    "actress": "Sayaka Otoshiro, Tsukasa Aoi",
+    "backdrop_url": "",
+    "bangumi_id": null,
+    "cast": [
+     {
+      "department": "",
+      "job": "",
+      "name": "Sayaka Otoshiro",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "",
+      "name": "Tsukasa Aoi",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "content_rating": "",
+    "cover_remote": "https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp",
+    "crew": [
+     {
+      "department": "",
+      "job": "Director",
+      "name": "Ichigohara",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     },
+     {
+      "department": "",
+      "job": "Studio",
+      "name": "S1 NO.1 STYLE",
+      "person_id": "",
+      "profile_path": "",
+      "role": "",
+      "source": "javdatabase"
+     }
+    ],
+    "duration": 147,
+    "episode_still": "",
+    "episode_title": "",
+    "genre": "Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome",
+    "imdb_id": null,
+    "javdb_id": "SSIS-001",
+    "javdb_likes": null,
+    "javdb_score": null,
+    "javdb_thumbnails": "[\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\"]",
+    "javdb_url": "https://www.javdatabase.com/movies/ssis-001/",
+    "keywords": "",
+    "original_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "overview": "SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)",
+    "release_date": "2021-02-18",
+    "scraper_raw": "{\"javdb_url\": \"https://www.javdatabase.com/movies/ssis-001/\", \"title\": \"SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro\", \"dvd_id\": \"SSIS-001\", \"release_date\": \"2021-02-18\", \"duration\": 147, \"studio\": \"S1 NO.1 STYLE\", \"genre\": \"Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome\", \"actress\": \"Sayaka Otoshiro, Tsukasa Aoi\", \"director\": \"Ichigohara\", \"series\": \"\", \"cover_remote\": \"https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp\", \"javdb_thumbnails\": \"[\\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\\\", \\\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\\\"]\", \"overview\": \"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\", \"javdb_comments\": [\"SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)\"], \"source_id\": \"SSIS-001\"}",
+    "scraper_source": "javdatabase",
+    "seasons": [],
+    "source": "javdatabase",
+    "source_id": "SSIS-001",
+    "status": "",
+    "studios": "S1 NO.1 STYLE",
+    "tagline": "",
+    "title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+    "tmdb_id": null,
+    "tmdb_type": ""
+   },
+   "miss_count": 0,
+   "note": "local_metadata is not valid JSON → flag None → gate passes",
+   "raised": null,
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "returned_none": false,
+   "scenario": "javdb.full_scrape.gate.corrupt_json"
+  },
+  {
+   "hit_count": 0,
+   "legacy": null,
+   "miss_count": 0,
+   "note": "local_metadata already a dict → same extraction path",
+   "raised": null,
+   "request_count": 0,
+   "requests": [],
+   "result": null,
+   "returned_none": true,
+   "scenario": "javdb.full_scrape.gate.dict_metadata"
+  },
+  {
+   "hit_count": 0,
+   "legacy": null,
+   "miss_count": 0,
+   "note": "local_metadata parses to a list/number/null → AttributeError propagates out of full_scrape (scanner.process_folder catches it, so the folder is silently failed)",
+   "raised": "AttributeError: 'list' object has no attribute 'get'",
+   "request_count": 0,
+   "requests": [],
+   "result": null,
+   "returned_none": true,
+   "scenario": "javdb.full_scrape.gate.non_object_json"
+  }
+ ],
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "source": "javdatabase"
+}

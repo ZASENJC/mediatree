@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/603",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:32:54Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"b14296d84e1fe7cb7b39f4f4de76cbf6\"",
+    "cache-control": "public, max-age=22519"
+  },
+  "body_file": "detail__api.themoviedb.org_3_tv_603__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_language-zh.8e9dfb14.json",
+  "body_sha256": "b14296d84e1fe7cb7b39f4f4de76cbf65e08f3d8e5730fd3db3fb0fd4c3155d1",
+  "body_size": 5271,
+  "status_class": "real_response",
+  "note": "round3 结构缺口：`[tmdbid=603]` 的类型探测会同时问 tv/603（auto_scraper.py:152-154；404 是真实上游行为，表示该 id 没有这一侧）",
+  "round": 3,
+  "for": "B3a/auto-type-probe",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

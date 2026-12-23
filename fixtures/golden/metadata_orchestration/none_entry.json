@@ -1,0 +1,63 @@
+{
+ "cancel_function": "scanner.py:807-809 (request_cancel_scan)",
+ "clear_function": "scanner.py:982-1012 (clear_library_scraped_data)",
+ "notes": {
+  "cancel_is_cooperative": "request_cancel_scan only adds to a set; the running scrape_for_library checks it at the START of each folder (scanner.py:572-577) and _cancel_scans.discard() in clear_library_scraped_data (scanner.py:1007) removes the flag again — so folders already past the check keep scraping, and once the route's clear has run the flag is gone, letting the run finish as 'done' rather than 'cancelled'.",
+  "cleared_columns": "title/actress/release_date/duration/cover_local/cover_remote/fanart_local/javdb_*/tmdb_*/scraper_source/source_id/bangumi_id/javdb_id/original_title/overview/scraper_raw/episode_*/cast/crew (scanner.py:991-1003).",
+  "double_channel": "the flag-and-clear is triggered ONLY in the route; database.save_library_settings itself does nothing (database.py:1303-1313), so an internal caller that writes scraper='none' does not cancel anything.",
+  "not_cleared": "pending_review and review_candidates are NOT in the UPDATE, and neither are clean_title / display_title / episode_number / genre / keywords / studios / tagline / status / content_rating. A row cleared from 'none' therefore keeps its review flag and any non-scraped metadata.",
+  "special_untouched": "the UPDATE carries COALESCE(content_role,'main') != 'special', so special rows keep everything."
+ },
+ "observed": {
+  "cancel_flag_after_clear": false,
+  "cancel_flag_after_request": true,
+  "library_scraper": "none",
+  "progress_present_after_clear": false,
+  "rows": [
+   {
+    "content_role": "main",
+    "cover_local": null,
+    "cover_remote": null,
+    "duration": null,
+    "folder_levels": "Show",
+    "pending_review": 1,
+    "review_candidates": "{\"k\":1}",
+    "scraper_source": null,
+    "source_id": null,
+    "title": null,
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   {
+    "content_role": "main",
+    "cover_local": null,
+    "cover_remote": null,
+    "duration": null,
+    "folder_levels": "Show/Extra",
+    "pending_review": 1,
+    "review_candidates": "{\"k\":1}",
+    "scraper_source": null,
+    "source_id": null,
+    "title": null,
+    "tmdb_id": null,
+    "tmdb_type": null
+   },
+   {
+    "content_role": "special",
+    "cover_local": null,
+    "cover_remote": "http://x/y.jpg",
+    "duration": 90,
+    "folder_levels": "Show/sp",
+    "pending_review": 1,
+    "review_candidates": "{\"k\":1}",
+    "scraper_source": null,
+    "source_id": null,
+    "title": "Special",
+    "tmdb_id": null,
+    "tmdb_type": null
+   }
+  ]
+ },
+ "route": "main.py:268-283 (api_save_library_setting)",
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

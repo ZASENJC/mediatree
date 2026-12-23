@@ -1,0 +1,167 @@
+[
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "<data_dir>/covers/f751bee70c0110bf.jpg",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "handler_url_downloaded",
+    "entry": "handler",
+    "files_after": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "files_before": {},
+    "movie_delta_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "cover_local": {
+          "after": "<data_dir>/covers/f751bee70c0110bf.jpg",
+          "before": "old-cover-key"
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2026-10-20 20:57:00"
+        }
+      }
+    },
+    "request": {
+      "args": {
+        "data": {
+          "url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        },
+        "file": null,
+        "movie_id": 1
+      },
+      "handler": "app.main.api_movie_change_cover"
+    },
+    "response": {
+      "return": {
+        "cover_local": "<data_dir>/covers/f751bee70c0110bf.jpg",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "ok": true
+      }
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [
+      "GET https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+    ],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "",
+        "cover_remote": "https://www.javdatabase.com/movies/zzzz-999/",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "handler_url_download_failed",
+    "entry": "handler",
+    "files_after": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "files_before": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "movie_delta_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "cover_local": {
+          "after": "",
+          "before": "<data_dir>/covers/f751bee70c0110bf.jpg"
+        },
+        "cover_remote": {
+          "after": "https://www.javdatabase.com/movies/zzzz-999/",
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        }
+      }
+    },
+    "request": {
+      "args": {
+        "data": {
+          "url": "https://www.javdatabase.com/movies/zzzz-999/"
+        },
+        "file": null,
+        "movie_id": 1
+      },
+      "handler": "app.main.api_movie_change_cover"
+    },
+    "response": {
+      "return": {
+        "cover_local": null,
+        "cover_remote": "https://www.javdatabase.com/movies/zzzz-999/",
+        "ok": true
+      }
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [
+      "GET https://www.javdatabase.com/movies/zzzz-999/"
+    ],
+    "upstream_misses": []
+  }
+]

@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "Show",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=Show",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:11Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"df3f9c5f75f75273352b35acf7dd3a638f48d66391b4f297fee3b072768e66ae\"",
+    "cache-control": "public, max-age=24782"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-Show.d70ed8a3.json",
+  "body_sha256": "df3f9c5f75f75273352b35acf7dd3a638f48d66391b4f297fee3b072768e66ae",
+  "body_size": 13675,
+  "status_class": "real_response",
+  "note": "round3 搜索缺口：B3a miss 的 tmdb search/movie query='Show'",
+  "round": 3,
+  "for": "B3a/search-matrix (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

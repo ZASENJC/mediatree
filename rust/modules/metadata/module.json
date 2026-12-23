@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "metadata",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-metadata",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["metadata@1"],
+  "requires": [{ "cap": "artwork.fetch@1", "optional": true }],
+  "routes": [
+    { "id": "metadata.library_clear", "method": "POST", "path": "/api/library/clear", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.movie_rescrape", "method": "POST", "path": "/api/movies/{movie_id}/rescrape", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.movie_manual_scrape", "method": "POST", "path": "/api/movies/{movie_id}/manual-scrape", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.rescrape_folder", "method": "POST", "path": "/api/rescrape-folder", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.search_scrape", "method": "POST", "path": "/api/search-scrape", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.rescrape_folder_manual", "method": "POST", "path": "/api/rescrape-folder-manual", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.apply_folder_scrape", "method": "POST", "path": "/api/apply-folder-scrape", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.search_backdrops", "method": "POST", "path": "/api/search-backdrops", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.alternative_covers", "method": "GET", "path": "/api/movies/{movie_id}/alternative-covers", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.javdb_fetch", "method": "POST", "path": "/api/javdb/fetch", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.folder_backdrops", "method": "GET", "path": "/api/folder-backdrops", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.tmdb_images", "method": "GET", "path": "/api/tmdb-images/{tmdb_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.tmdb_videos", "method": "GET", "path": "/api/tmdb-videos/{tmdb_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.person_detail", "method": "GET", "path": "/api/person/{person_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.person_credits", "method": "GET", "path": "/api/person/{person_id}/credits", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.person_images", "method": "GET", "path": "/api/person-images/{person_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.tmdb_reviews", "method": "GET", "path": "/api/tmdb-reviews/{tmdb_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.tmdb_keywords", "method": "GET", "path": "/api/tmdb-keywords/{tmdb_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.release_dates", "method": "GET", "path": "/api/release-dates/{tmdb_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.season_images", "method": "GET", "path": "/api/season-images/{series_id}/{season_num}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.episode_images", "method": "GET", "path": "/api/episode-images/{series_id}/{season_num}/{ep_num}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.scrapers", "method": "GET", "path": "/api/scrapers", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.scraper_plugins.list", "method": "GET", "path": "/api/scraper-plugins", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.scraper_plugins.install", "method": "POST", "path": "/api/scraper-plugins/install", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.scraper_plugins.enable", "method": "POST", "path": "/api/scraper-plugins/{name}/enable", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.scraper_plugins.disable", "method": "POST", "path": "/api/scraper-plugins/{name}/disable", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "metadata.scraper_plugins.delete", "method": "DELETE", "path": "/api/scraper-plugins/{name}", "auth": "app", "timeout_ms": 120000, "stream": false }
+  ],
+  "events": {
+    "publish": ["metadata.applied", "plugins.changed"],
+    "subscribe": ["scan.completed", "library.settings_changed", "database.restored"]
+  },
+  "storage": {
+    "read": {
+      "movies": ["*"],
+      "library_settings": ["*"],
+      "scraper_plugins": ["*"],
+      "javdb_cache": ["*"]
+    },
+    "commands": ["metadata.*", "lease.*"]
+  },
+  "permissions": {
+    "fs": [
+      { "path": "$MEDIA_ROOT", "mode": "ro" },
+      { "path": "$DATA_DIR/plugins", "mode": "rw" }
+    ],
+    "net": [],
+    "exec": []
+  },
+  "config_keys": [
+    "media_root",
+    "scrape_concurrency_per_library",
+    "scrape_global_concurrency",
+    "scraper_api_concurrency",
+    "enable_builtin_scraper_plugins",
+    "tmdb_access_token",
+    "tmdb_api_key"
+  ],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 128 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "tasks", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

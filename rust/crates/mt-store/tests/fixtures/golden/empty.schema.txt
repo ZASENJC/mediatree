@@ -1,0 +1,349 @@
+# mt-store schema dump v1
+# source: python 1.1.01 init_schema on an empty database
+[objects]
+--- index idx_javdb_cache_code
+CREATE INDEX idx_javdb_cache_code ON javdb_cache(code)
+--- index idx_movies_code
+CREATE INDEX idx_movies_code ON movies(code)
+--- index idx_movies_content_role
+CREATE INDEX idx_movies_content_role ON movies(content_role)
+--- index idx_movies_folder
+CREATE INDEX idx_movies_folder ON movies(folder_levels)
+--- index idx_movies_media_root
+CREATE INDEX idx_movies_media_root ON movies(media_root)
+--- index idx_movies_path
+CREATE INDEX idx_movies_path ON movies(path)
+--- index idx_movies_special_parent
+CREATE INDEX idx_movies_special_parent ON movies(media_root, special_parent_levels)
+--- index idx_scraper_cache_query
+CREATE INDEX idx_scraper_cache_query ON scraper_cache(source, query)
+--- index idx_tags_movie
+CREATE INDEX idx_tags_movie ON tags(movie_id)
+--- index idx_user_data_item
+CREATE INDEX idx_user_data_item ON user_data(item_id)
+--- index sqlite_autoindex_config_1
+<NULL>
+--- index sqlite_autoindex_folder_special_settings_1
+<NULL>
+--- index sqlite_autoindex_javdb_cache_1
+<NULL>
+--- index sqlite_autoindex_library_passwords_1
+<NULL>
+--- index sqlite_autoindex_library_settings_1
+<NULL>
+--- index sqlite_autoindex_movies_1
+<NULL>
+--- index sqlite_autoindex_scraper_cache_1
+<NULL>
+--- index sqlite_autoindex_scraper_plugins_1
+<NULL>
+--- index sqlite_autoindex_tags_1
+<NULL>
+--- index sqlite_autoindex_user_data_1
+<NULL>
+--- table categories
+CREATE TABLE categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            movie_ids TEXT DEFAULT '[]',
+            created_at TEXT DEFAULT (datetime('now'))
+        )
+--- table config
+CREATE TABLE config (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+--- table folder_special_settings
+CREATE TABLE folder_special_settings (
+            media_root TEXT NOT NULL,
+            folder_levels TEXT NOT NULL,
+            show_specials INTEGER DEFAULT 0,
+            updated_at TEXT DEFAULT (datetime('now')),
+            PRIMARY KEY (media_root, folder_levels)
+        )
+--- table javdb_cache
+CREATE TABLE javdb_cache (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT UNIQUE NOT NULL,
+            data TEXT NOT NULL,
+            fetched_at TEXT DEFAULT (datetime('now'))
+        )
+--- table library_passwords
+CREATE TABLE library_passwords (
+            media_root TEXT PRIMARY KEY,
+            password_hash TEXT NOT NULL
+        )
+--- table library_settings
+CREATE TABLE library_settings (
+            media_root TEXT PRIMARY KEY,
+            scraper TEXT DEFAULT 'auto',
+            tmdb_key TEXT DEFAULT '',
+            password_hash TEXT,
+            enabled INTEGER DEFAULT 1
+        )
+--- table movies
+CREATE TABLE movies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            path TEXT UNIQUE NOT NULL,
+            code TEXT NOT NULL,
+            title TEXT,
+            actress TEXT,
+            release_date TEXT,
+            duration INTEGER,
+            cover_local TEXT,
+            cover_remote TEXT,
+            fanart_local TEXT,
+            javdb_url TEXT,
+            javdb_score REAL,
+            javdb_likes INTEGER,
+            javdb_thumbnails TEXT,
+            folder_levels TEXT,
+            local_metadata TEXT DEFAULT '{}',
+            tmdb_id INTEGER,
+            tmdb_type TEXT,
+            tmdb_season INTEGER,
+            tmdb_episode INTEGER,
+            episode_title TEXT,
+            episode_overview TEXT,
+            episode_still TEXT,
+            episode_still_local TEXT,
+            clean_title TEXT,
+            episode_number INTEGER,
+            display_title TEXT,
+            external_audio_tracks TEXT DEFAULT '[]',
+            "cast" TEXT DEFAULT '[]',
+            crew TEXT DEFAULT '[]',
+            scraper_source TEXT,
+            source_id TEXT,
+            bangumi_id TEXT,
+            javdb_id TEXT,
+            original_title TEXT,
+            overview TEXT,
+            scraper_raw TEXT,
+            pending_review INTEGER DEFAULT 0,
+            review_candidates TEXT,
+            genre TEXT,
+            keywords TEXT,
+            studios TEXT,
+            tagline TEXT,
+            status TEXT,
+            content_rating TEXT,
+            content_role TEXT DEFAULT 'main',
+            special_parent_levels TEXT,
+            media_root TEXT DEFAULT '',
+            created_at TEXT DEFAULT (datetime('now')),
+            updated_at TEXT DEFAULT (datetime('now'))
+        )
+--- table scraper_cache
+CREATE TABLE scraper_cache (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source TEXT NOT NULL,
+            query TEXT NOT NULL,
+            data TEXT NOT NULL,
+            fetched_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(source, query)
+        )
+--- table scraper_plugins
+CREATE TABLE scraper_plugins (
+            name TEXT PRIMARY KEY,
+            version TEXT NOT NULL,
+            label TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            supported_media_types TEXT DEFAULT '[]',
+            entrypoint TEXT NOT NULL,
+            class_name TEXT NOT NULL,
+            installed_path TEXT NOT NULL,
+            enabled INTEGER DEFAULT 0,
+            builtin INTEGER DEFAULT 0,
+            deleted INTEGER DEFAULT 0,
+            installed_at TEXT DEFAULT (datetime('now')),
+            updated_at TEXT DEFAULT (datetime('now')),
+            error TEXT
+        )
+--- table sqlite_sequence
+CREATE TABLE sqlite_sequence(name,seq)
+--- table tags
+CREATE TABLE tags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            movie_id INTEGER NOT NULL,
+            tag TEXT NOT NULL,
+            created_at TEXT,
+            FOREIGN KEY (movie_id) REFERENCES movies(id) ON DELETE CASCADE,
+            UNIQUE(movie_id, tag)
+        )
+--- table user_data
+CREATE TABLE user_data (
+            user_id TEXT NOT NULL,
+            item_id TEXT NOT NULL,
+            playback_position_ticks INTEGER DEFAULT 0,
+            play_count INTEGER DEFAULT 0,
+            is_favorite INTEGER DEFAULT 0,
+            played INTEGER DEFAULT 0,
+            last_played_date TEXT,
+            updated_at TEXT DEFAULT (datetime('now')),
+            PRIMARY KEY (user_id, item_id)
+        )
+[columns]
+--- categories
+cid=0 name=id type=INTEGER notnull=0 dflt=<NULL> pk=1
+cid=1 name=name type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=movie_ids type=TEXT notnull=0 dflt='[]' pk=0
+cid=3 name=created_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+--- config
+cid=0 name=key type=TEXT notnull=0 dflt=<NULL> pk=1
+cid=1 name=value type=TEXT notnull=1 dflt=<NULL> pk=0
+--- folder_special_settings
+cid=0 name=media_root type=TEXT notnull=1 dflt=<NULL> pk=1
+cid=1 name=folder_levels type=TEXT notnull=1 dflt=<NULL> pk=2
+cid=2 name=show_specials type=INTEGER notnull=0 dflt=0 pk=0
+cid=3 name=updated_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+--- javdb_cache
+cid=0 name=id type=INTEGER notnull=0 dflt=<NULL> pk=1
+cid=1 name=code type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=data type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=fetched_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+--- library_passwords
+cid=0 name=media_root type=TEXT notnull=0 dflt=<NULL> pk=1
+cid=1 name=password_hash type=TEXT notnull=1 dflt=<NULL> pk=0
+--- library_settings
+cid=0 name=media_root type=TEXT notnull=0 dflt=<NULL> pk=1
+cid=1 name=scraper type=TEXT notnull=0 dflt='auto' pk=0
+cid=2 name=tmdb_key type=TEXT notnull=0 dflt='' pk=0
+cid=3 name=password_hash type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=4 name=enabled type=INTEGER notnull=0 dflt=1 pk=0
+--- movies
+cid=0 name=id type=INTEGER notnull=0 dflt=<NULL> pk=1
+cid=1 name=path type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=code type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=title type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=4 name=actress type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=5 name=release_date type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=6 name=duration type=INTEGER notnull=0 dflt=<NULL> pk=0
+cid=7 name=cover_local type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=8 name=cover_remote type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=9 name=fanart_local type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=10 name=javdb_url type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=11 name=javdb_score type=REAL notnull=0 dflt=<NULL> pk=0
+cid=12 name=javdb_likes type=INTEGER notnull=0 dflt=<NULL> pk=0
+cid=13 name=javdb_thumbnails type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=14 name=folder_levels type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=15 name=local_metadata type=TEXT notnull=0 dflt='{}' pk=0
+cid=16 name=tmdb_id type=INTEGER notnull=0 dflt=<NULL> pk=0
+cid=17 name=tmdb_type type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=18 name=tmdb_season type=INTEGER notnull=0 dflt=<NULL> pk=0
+cid=19 name=tmdb_episode type=INTEGER notnull=0 dflt=<NULL> pk=0
+cid=20 name=episode_title type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=21 name=episode_overview type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=22 name=episode_still type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=23 name=episode_still_local type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=24 name=clean_title type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=25 name=episode_number type=INTEGER notnull=0 dflt=<NULL> pk=0
+cid=26 name=display_title type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=27 name=external_audio_tracks type=TEXT notnull=0 dflt='[]' pk=0
+cid=28 name=cast type=TEXT notnull=0 dflt='[]' pk=0
+cid=29 name=crew type=TEXT notnull=0 dflt='[]' pk=0
+cid=30 name=scraper_source type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=31 name=source_id type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=32 name=bangumi_id type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=33 name=javdb_id type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=34 name=original_title type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=35 name=overview type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=36 name=scraper_raw type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=37 name=pending_review type=INTEGER notnull=0 dflt=0 pk=0
+cid=38 name=review_candidates type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=39 name=genre type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=40 name=keywords type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=41 name=studios type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=42 name=tagline type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=43 name=status type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=44 name=content_rating type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=45 name=content_role type=TEXT notnull=0 dflt='main' pk=0
+cid=46 name=special_parent_levels type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=47 name=media_root type=TEXT notnull=0 dflt='' pk=0
+cid=48 name=created_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+cid=49 name=updated_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+--- scraper_cache
+cid=0 name=id type=INTEGER notnull=0 dflt=<NULL> pk=1
+cid=1 name=source type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=query type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=data type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=4 name=fetched_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+--- scraper_plugins
+cid=0 name=name type=TEXT notnull=0 dflt=<NULL> pk=1
+cid=1 name=version type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=label type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=description type=TEXT notnull=0 dflt='' pk=0
+cid=4 name=supported_media_types type=TEXT notnull=0 dflt='[]' pk=0
+cid=5 name=entrypoint type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=6 name=class_name type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=7 name=installed_path type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=8 name=enabled type=INTEGER notnull=0 dflt=0 pk=0
+cid=9 name=builtin type=INTEGER notnull=0 dflt=0 pk=0
+cid=10 name=deleted type=INTEGER notnull=0 dflt=0 pk=0
+cid=11 name=installed_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+cid=12 name=updated_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+cid=13 name=error type=TEXT notnull=0 dflt=<NULL> pk=0
+--- sqlite_sequence
+cid=0 name=name type= notnull=0 dflt=<NULL> pk=0
+cid=1 name=seq type= notnull=0 dflt=<NULL> pk=0
+--- tags
+cid=0 name=id type=INTEGER notnull=0 dflt=<NULL> pk=1
+cid=1 name=movie_id type=INTEGER notnull=1 dflt=<NULL> pk=0
+cid=2 name=tag type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=created_at type=TEXT notnull=0 dflt=<NULL> pk=0
+--- user_data
+cid=0 name=user_id type=TEXT notnull=1 dflt=<NULL> pk=1
+cid=1 name=item_id type=TEXT notnull=1 dflt=<NULL> pk=2
+cid=2 name=playback_position_ticks type=INTEGER notnull=0 dflt=0 pk=0
+cid=3 name=play_count type=INTEGER notnull=0 dflt=0 pk=0
+cid=4 name=is_favorite type=INTEGER notnull=0 dflt=0 pk=0
+cid=5 name=played type=INTEGER notnull=0 dflt=0 pk=0
+cid=6 name=last_played_date type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=7 name=updated_at type=TEXT notnull=0 dflt=datetime('now') pk=0
+[indexes]
+--- categories
+--- config
+name=sqlite_autoindex_config_1 unique=1 origin=pk partial=0
+--- folder_special_settings
+name=sqlite_autoindex_folder_special_settings_1 unique=1 origin=pk partial=0
+--- javdb_cache
+name=idx_javdb_cache_code unique=0 origin=c partial=0
+name=sqlite_autoindex_javdb_cache_1 unique=1 origin=u partial=0
+--- library_passwords
+name=sqlite_autoindex_library_passwords_1 unique=1 origin=pk partial=0
+--- library_settings
+name=sqlite_autoindex_library_settings_1 unique=1 origin=pk partial=0
+--- movies
+name=idx_movies_code unique=0 origin=c partial=0
+name=idx_movies_content_role unique=0 origin=c partial=0
+name=idx_movies_folder unique=0 origin=c partial=0
+name=idx_movies_media_root unique=0 origin=c partial=0
+name=idx_movies_path unique=0 origin=c partial=0
+name=idx_movies_special_parent unique=0 origin=c partial=0
+name=sqlite_autoindex_movies_1 unique=1 origin=u partial=0
+--- scraper_cache
+name=idx_scraper_cache_query unique=0 origin=c partial=0
+name=sqlite_autoindex_scraper_cache_1 unique=1 origin=u partial=0
+--- scraper_plugins
+name=sqlite_autoindex_scraper_plugins_1 unique=1 origin=pk partial=0
+--- sqlite_sequence
+--- tags
+name=idx_tags_movie unique=0 origin=c partial=0
+name=sqlite_autoindex_tags_1 unique=1 origin=u partial=0
+--- user_data
+name=idx_user_data_item unique=0 origin=c partial=0
+name=sqlite_autoindex_user_data_1 unique=1 origin=pk partial=0
+[foreign_keys]
+--- categories
+--- config
+--- folder_special_settings
+--- javdb_cache
+--- library_passwords
+--- library_settings
+--- movies
+--- scraper_cache
+--- scraper_plugins
+--- sqlite_sequence
+--- tags
+id=0 seq=0 table=movies from=movie_id to=id on_update=NO ACTION on_delete=CASCADE match=NONE
+--- user_data

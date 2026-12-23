@@ -1,0 +1,47 @@
+[package]
+name = "plugin-runner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "MediaTree Wasm plugin host: one process per scraper component (ADR-005 / ADR-008)"
+
+[features]
+# Off by default: the plugin's requests are answered from recordings (see mt-net).
+online = ["mt-net/online"]
+
+[dependencies]
+axum.workspace = true
+clap.workspace = true
+contracts.workspace = true
+mt-fs.workspace = true
+mt-net.workspace = true
+sdk.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wasmtime.workspace = true
+# A `wasm32-wasip2` component imports WASI for its own `std` even when its WIT world does
+# not mention it.
+wasmtime-wasi.workspace = true
+
+# Reads requests on stdin; for conformance runs and plugin development.
+[[bin]]
+name = "plugin-runner"
+path = "src/main.rs"
+
+# Serves the same requests on `MT_SOCKET`; this is what the host starts.
+[[bin]]
+name = "mt-plugin-runner"
+path = "src/module.rs"
+
+[dev-dependencies]
+sdk = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }
+
+[lints]
+workspace = true

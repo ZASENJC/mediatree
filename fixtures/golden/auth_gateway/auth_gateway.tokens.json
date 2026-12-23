@@ -1,0 +1,316 @@
+{
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "cases": [
+    {
+      "expected": true,
+      "id": "session.valid",
+      "kind": "auth",
+      "measured": true,
+      "note": "auth:<now+7d>:<nonce>:<sig> — the exact string /api/auth/login returns.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "auth:1704672000:b8Nonce0-_abcdefghijklm:16be36f8b2ff14d2daa5ee743ac1602a871512a8964d6129f5f0ff9d182b032b"
+    },
+    {
+      "expected": false,
+      "id": "session.rejected-as-media",
+      "kind": "media",
+      "measured": false,
+      "note": "kind must match: an auth token is not accepted on a media route.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "auth:1704672000:b8Nonce0-_abcdefghijklm:16be36f8b2ff14d2daa5ee743ac1602a871512a8964d6129f5f0ff9d182b032b"
+    },
+    {
+      "expected": true,
+      "id": "media.valid",
+      "kind": "media",
+      "measured": true,
+      "note": "media:<now+6h>:<nonce>:<sig> — the exact string /api/media-token returns.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252bd"
+    },
+    {
+      "expected": false,
+      "id": "media.rejected-as-session",
+      "kind": "auth",
+      "measured": false,
+      "note": "kind must match in the other direction as well.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252bd"
+    },
+    {
+      "expected": true,
+      "id": "media.expiry-equal-now",
+      "kind": "media",
+      "measured": true,
+      "note": "`expiry < int(time.time())` is STRICT: expiry == now still passes. Rust must use `<`, not `<=`.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704067200:b8Nonce0-_abcdefghijklm:53f94f3ace53d39d98052ad891f56007056d6a5bcd8fcf84487e52c2106ce13d"
+    },
+    {
+      "expected": false,
+      "id": "media.expiry-one-second-past",
+      "kind": "media",
+      "measured": false,
+      "note": "one second earlier is rejected.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704067199:b8Nonce0-_abcdefghijklm:4448533ffa63aec8e5466b35523703b6250c67205fe713323f3e0f195c2aeb87"
+    },
+    {
+      "expected": true,
+      "id": "media.expiry-far-future",
+      "kind": "media",
+      "measured": true,
+      "note": "12-digit expiry still verifies: there is no maximum lifetime check, only expiry >= now. DIFF-004 does not change this; it only refuses to sign/verify while auth_configured is false.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1101215694976:b8Nonce0-_abcdefghijklm:7933328c7737fabe122ca356811d08868dc838ff3da7c9201942aa20fa528528"
+    },
+    {
+      "expected": false,
+      "id": "media.sig-uppercase-hex",
+      "kind": "media",
+      "measured": false,
+      "note": "Signature comparison is a plain string compare against lowercase hexdigest: uppercase is REJECTED.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800:b8Nonce0-_abcdefghijklm:CD1BA356DA86063B97011531D95FDAAE51131B5B5F9FA9B47315CE4B729252BD"
+    },
+    {
+      "expected": false,
+      "id": "media.sig-truncated",
+      "kind": "media",
+      "measured": false,
+      "note": "31 bytes of signature.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252b"
+    },
+    {
+      "expected": false,
+      "id": "media.sig-flipped-bit",
+      "kind": "media",
+      "measured": false,
+      "note": "One hex character changed.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252b0"
+    },
+    {
+      "expected": false,
+      "id": "media.three-parts",
+      "kind": "media",
+      "measured": false,
+      "note": "len(parts) != 4 -> False, no exception.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800:b8Nonce0-_abcdefghijklm"
+    },
+    {
+      "expected": false,
+      "id": "media.five-parts",
+      "kind": "media",
+      "measured": false,
+      "note": "A fifth segment (e.g. a download-token style payload) is rejected by the 4-part rule.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252bd:extra"
+    },
+    {
+      "expected": false,
+      "id": "media.nonce-empty",
+      "kind": "media",
+      "measured": false,
+      "note": "`not nonce` -> False even though the signature would be valid for the empty nonce.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800::86af2b2f497758a649ba1eea766bd1e5cd626afcd2fa80732dbebe3196f8cc42"
+    },
+    {
+      "expected": false,
+      "id": "media.nonce-with-colon",
+      "kind": "media",
+      "measured": false,
+      "note": "The nonce is NOT escaped; a colon inside it makes the payload 5 parts and the token unusable.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800:a:b:2f2eb417fe4d5af80265df9d87672d3acf9a292dc3234a1d8229fe4193611899"
+    },
+    {
+      "expected": true,
+      "id": "media.expiry-plus-sign",
+      "kind": "media",
+      "measured": true,
+      "note": "Python int('+1704...') == 1704... and the signature is computed over the SAME payload string, so a '+' prefix verifies. Rust i64::from_str accepts '+' too.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:+1704088800:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252bd"
+    },
+    {
+      "expected": false,
+      "id": "media.expiry-underscore",
+      "kind": "media",
+      "measured": false,
+      "note": "Re-signing changes the payload, so this only shows int() accepting underscores would matter if the signature covered a normalised form. It does not. Kept as a negative vector.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1_704_067_200:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252bd"
+    },
+    {
+      "expected": false,
+      "id": "media.expiry-float",
+      "kind": "media",
+      "measured": false,
+      "note": "int('1704...0.0') raises ValueError -> False.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800.0:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252bd"
+    },
+    {
+      "expected": false,
+      "id": "media.expiry-fullwidth-digit",
+      "kind": "media",
+      "measured": false,
+      "note": "Python int() accepts Unicode digits; Rust does not. Both reach False here because the payload changes, but the parse must not panic.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "media:1704088800０:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252bd"
+    },
+    {
+      "expected": false,
+      "id": "media.empty",
+      "kind": "media",
+      "measured": false,
+      "note": "Empty token: split gives [''] -> 1 part.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": ""
+    },
+    {
+      "expected": false,
+      "id": "media.garbage",
+      "kind": "media",
+      "measured": false,
+      "note": "1 part.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "not-a-token"
+    },
+    {
+      "expected": false,
+      "id": "media.none-like",
+      "kind": "media",
+      "measured": false,
+      "note": "String 'None' is not special-cased anywhere.",
+      "now": 1704067200,
+      "secret": "b8admin:b8hash",
+      "token": "None"
+    }
+  ],
+  "clock": 1704067200,
+  "f04_forgery": {
+    "python_precondition": "settings.auth_configured == False",
+    "root_cause": "auth_secret() returns a PUBLIC constant when the credential material is empty, and _verify_media_token() never checks auth_configured",
+    "scenarios": [
+      {
+        "affected_routes": [
+          "/api/stream/",
+          "/api/cover/",
+          "/api/continue-cover/",
+          "/api/episode-still/",
+          "/api/thumbnail/",
+          "/api/subtitle-tracks/",
+          "/api/subtitle/",
+          "/api/subtitle-content/",
+          "/api/subtitle-file/",
+          "/api/external-play/",
+          "/api/media-info/",
+          "/api/media/"
+        ],
+        "id": "F-04-1",
+        "impact": "媒体挂载下任意文件可被未认证方读取（/api/media/{path}、/api/stream/{id}、封面、字幕、外部播放列表）",
+        "kind": "media",
+        "python_accepts": true,
+        "rust": "拒绝（DIFF-004）",
+        "secret": "mediatree-uninitialized-token-secret",
+        "title": "未初始化时用公开默认密钥伪造媒体 token（?token=）",
+        "token": "media:1704070800:attacker-chosen-nonce:4f89ba49dc9fff9a7482af5ff639f6b4f3d44753b270094a23a3d7881af1a3b9"
+      },
+      {
+        "carrier": "X-MediaTree-Media-Token",
+        "id": "F-04-2",
+        "impact": "与 F-04-1 等价，但不需要在 URL 里留痕（不会出现在访问日志的 query 中）",
+        "python_accepts": true,
+        "rust": "拒绝（DIFF-004）",
+        "secret": "mediatree-uninitialized-token-secret",
+        "title": "同一默认密钥通过 X-MediaTree-Media-Token 头投递",
+        "token": "media:1704070800:attacker-chosen-nonce:4f89ba49dc9fff9a7482af5ff639f6b4f3d44753b270094a23a3d7881af1a3b9"
+      },
+      {
+        "id": "F-04-3",
+        "impact": ".env.example 没有列出这个变量，所以绝大多数部署用的是默认字符串；若运维设成弱值，风险从“公开”变成“可枚举”",
+        "note": "auth.py:12 的 `os.environ.get(...) or 'mediatree-uninitialized-token-secret'` 只在 secret == ':' 时生效。",
+        "python_accepts": true,
+        "rust": "DIFF-004 后该变量不再能绕过 auth_configured 检查；保留变量仅用于多实例共享签名材料",
+        "secret": "operator-chosen-but-guessable",
+        "title": "MEDIATREE_MEDIA_TOKEN_SECRET 环境变量可预测时",
+        "token": "media:1704070800:n1:168c5e9775ea6acf474417f37f6e2da057d284548bdd1fa9c0b7b4f425c1c97d"
+      },
+      {
+        "id": "F-04-4",
+        "impact": "config.json 里只剩 auth_user（半写、手工编辑、或 `auth_pass` 被清空）时同样可伪造；此时 auth_configured 也是 False",
+        "note": "auth.py:11 的判据是 `secret == ':'`，不是 `not auth_configured`。改密码时 auth.py:24-25 会先置 auth_pass='' 再写 hash，中途崩溃就落到这个状态。",
+        "python_accepts": true,
+        "rust": "拒绝（DIFF-004）",
+        "secret": "admin:",
+        "title": "auth_user 有值但密码材料为空 → secret 退化为 'user:'",
+        "token": "media:1704070800:n2:c4fa056ae9865672789e673c8637c7de00ec1c81debe1bf91142dcffd7cadf0f"
+      },
+      {
+        "accepted_by_middleware": false,
+        "id": "F-04-5",
+        "impact": "会话 token 今天已被挡住：_verify_auth_session_token 在 security.py:92-93 先检查 auth_configured。这条场景存在的意义是**证明差别只在 media 分支**，Rust 不要顺手把会话分支的检查删掉。",
+        "python_accepts": true,
+        "rust": "保持拒绝（现状已正确）",
+        "secret": "mediatree-uninitialized-token-secret",
+        "title": "伪造的 auth（会话）token 不能直接当 Bearer 用，但可用于 kind 混淆攻击面探测",
+        "token": "auth:1704070800:attacker-chosen-nonce:759631da68c68e736f698c5d50b329d6710dc66e782c3d320f3199e5b239112e"
+      }
+    ],
+    "source": "01-findings.md F-04 · auth.py:8-13 · security.py:97-102,127-133 · main.py:911-933"
+  },
+  "media_expiry": 1704088800,
+  "media_token": "media:1704088800:b8Nonce0-_abcdefghijklm:cd1ba356da86063b97011531d95fdaae51131b5b5f9fa9b47315ce4b729252bd",
+  "nonce": "b8Nonce0-_abcdefghijklm",
+  "schema": "mediatree.golden.auth_gateway/1",
+  "secret": "b8admin:b8hash",
+  "session_expiry": 1704672000,
+  "session_token": "auth:1704672000:b8Nonce0-_abcdefghijklm:16be36f8b2ff14d2daa5ee743ac1602a871512a8964d6129f5f0ff9d182b032b",
+  "sign_steps": [
+    "payload = f\"{kind}:{expiry}:{nonce}\"  (security.py:63)",
+    "signature = hmac.new(secret.encode('utf-8'), payload.encode('utf-8'), 'sha256').hexdigest()  (security.py:64)",
+    "token = f\"{payload}:{signature}\"  (security.py:65)",
+    "secret = auth_secret() = f\"{auth_user}:{auth_password_hash or auth_pass}\"  (auth.py:8-13)"
+  ],
+  "verify_edge_summary": {
+    "expiry_comparison": "strict `<`: expiry == now is accepted",
+    "integer_parse": "Python int() accepts '+42', ' 42 ', '1_000' and Unicode digits; all of them still have to match the signature, so the only behavioural difference is that Rust must not PANIC on them — it must return false",
+    "no_revocation": "there is no server-side session store: logout cannot invalidate a token, and a password change does NOT invalidate existing session tokens (the secret changes but old tokens keep verifying their own signature? no — see note)",
+    "nonce_escaping": "none; a colon in the nonce breaks the 4-part split",
+    "signature_encoding": "hexdecode is not attempted: the raw hex string is compared, so uppercase fails",
+    "timing": "hmac.compare_digest on both the kind and the signature (constant time on equal-length inputs)"
+  },
+  "verify_steps": [
+    "parts = (token or '').split(':'); if len(parts) != 4 -> False  (security.py:69-71)",
+    "unpack (token_kind, expiry_raw, nonce, signature); kind must equal the expected kind via hmac.compare_digest  (security.py:72-74)",
+    "expiry = int(expiry_raw); ValueError -> False  (security.py:75-78)",
+    "if expiry < int(time.time()) or not nonce -> False  (security.py:79-80)",
+    "expected = recompute the signature and take rsplit(':', 1)[-1]  (security.py:81)",
+    "hmac.compare_digest(signature, expected)  (security.py:82) — case sensitive, hexdigest is lowercase"
+  ]
+}

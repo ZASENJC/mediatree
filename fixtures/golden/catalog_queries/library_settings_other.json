@@ -1,0 +1,7 @@
+{
+  "enabled": 0,
+  "media_root": "/media/library2",
+  "password_hash": null,
+  "scraper": "tmdb_movie",
+  "tmdb_key": "key2"
+}

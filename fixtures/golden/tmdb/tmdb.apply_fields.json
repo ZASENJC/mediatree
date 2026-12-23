@@ -1,0 +1,273 @@
+{
+ "contract": "docs/rust-refactor/03-contracts.md §8 apply-fields",
+ "extra_keys_beyond_contract": {
+  "_exact_match": "utils.py:100 — scanner acceptance flag",
+  "_raw": "utils.py:101 — the whole normalised dict, same content as scraper_raw",
+  "_search_match_passed": "tmdb_scraper.py:394 — scanner acceptance flag",
+  "imdb_id": "utils.py:91 — carried in the legacy dict but not in apply-fields",
+  "seasons": "utils.py:88 — used by infer_season_number, not persisted"
+ },
+ "field_count_in_contract": 31,
+ "filled_by_tmdb": 22,
+ "not_filled_by_tmdb": [
+  "actress",
+  "javdb-url",
+  "tmdb-season",
+  "tmdb-episode",
+  "episode-title",
+  "episode-still",
+  "bangumi-id",
+  "javdb-id",
+  "keywords"
+ ],
+ "rows": [
+  {
+   "field": "title",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:287 -> ScrapeResult.title -> utils.py:72",
+   "tmdb_filled": true,
+   "upstream": "title (movie) / name (tv)"
+  },
+  {
+   "field": "original-title",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:288 -> utils.py:73",
+   "tmdb_filled": true,
+   "upstream": "original_title / original_name"
+  },
+  {
+   "field": "overview",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:289 -> utils.py:74",
+   "tmdb_filled": true,
+   "upstream": "overview"
+  },
+  {
+   "field": "actress",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:64-66 only fills it for source=='javdatabase'",
+   "tmdb_filled": false,
+   "upstream": "—",
+   "value_for_tmdb": ""
+  },
+  {
+   "field": "release-date",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:292 -> utils.py:60",
+   "tmdb_filled": true,
+   "upstream": "release_date / first_air_date"
+  },
+  {
+   "field": "duration",
+   "note": "movie/603 → 136; tv/1399 → 0 because runtime is absent and episode_run_time is []",
+   "nullable": "COALESCE(?, duration) — 0 is stored as 0, not NULL",
+   "python": "tmdb.py:259-263 -> utils.py:61",
+   "tmdb_filled": true,
+   "upstream": "runtime, else episode_run_time[0], else 0"
+  },
+  {
+   "field": "javdb-url",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:80 falls back to raw bgm_url",
+   "tmdb_filled": false,
+   "upstream": "—",
+   "value_for_tmdb": ""
+  },
+  {
+   "field": "javdb-score",
+   "note": "TMDB reuses the javdb_* columns for its own score/votes",
+   "nullable": "COALESCE(?, javdb_score)",
+   "python": "tmdb.py:293 (score) -> utils.py:81 (raw score)",
+   "tmdb_filled": true,
+   "upstream": "vote_average"
+  },
+  {
+   "field": "javdb-likes",
+   "nullable": "COALESCE(?, javdb_likes)",
+   "python": "tmdb.py:294 (votes) -> utils.py:82",
+   "tmdb_filled": true,
+   "upstream": "vote_count"
+  },
+  {
+   "field": "javdb-thumbnails",
+   "note": "thumbnail_url = backdrop_url or poster_url (tmdb_scraper.py:185)",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:41-50 (_thumbnail_json)",
+   "tmdb_filled": true,
+   "upstream": "thumbnail_url / still_url / episode_still_url as a JSON array"
+  },
+  {
+   "field": "cover-remote",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:232 -> tmdb_scraper.py:182-183 -> utils.py:57",
+   "tmdb_filled": true,
+   "upstream": "poster_path at w500"
+  },
+  {
+   "field": "backdrop-url",
+   "note": "_apply_scraped_data writes it into fanart_local (scanner.py:318)",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:233 -> utils.py:79",
+   "tmdb_filled": true,
+   "upstream": "backdrop_path at w1280"
+  },
+  {
+   "field": "tmdb-id",
+   "note": "collections leave it None (source='tmdb_collection')",
+   "nullable": "COALESCE(?, tmdb_id)",
+   "python": "utils.py:84 — int(result.tmdb_id) only when the source is tmdb",
+   "tmdb_filled": true,
+   "upstream": "id (stringified)"
+  },
+  {
+   "field": "tmdb-type",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:85 — '' unless source=='tmdb'",
+   "tmdb_filled": true,
+   "upstream": "media_type passed to fetch_tmdb_detail"
+  },
+  {
+   "field": "tmdb-season",
+   "nullable": "COALESCE(?, tmdb_season)",
+   "python": "utils.py:109-110 only when ScrapeResult.season is not None; TMDBScraper never sets it",
+   "tmdb_filled": false,
+   "upstream": "— (set later by match_episodes_in_folder)"
+  },
+  {
+   "field": "tmdb-episode",
+   "nullable": "COALESCE(?, tmdb_episode)",
+   "python": "utils.py:111-112",
+   "tmdb_filled": false,
+   "upstream": "— (set later by match_episodes_in_folder)"
+  },
+  {
+   "field": "episode-title",
+   "note": "the folder-level detail never carries an episode title",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:92; match_episodes_in_folder writes it directly (tmdb.py:610)",
+   "tmdb_filled": false,
+   "upstream": "episode name (only on the episode path)"
+  },
+  {
+   "field": "episode-still",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:93; the episode matcher writes it directly (tmdb.py:612)",
+   "tmdb_filled": false,
+   "upstream": "still_path at w300"
+  },
+  {
+   "field": "scraper-source",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:69-70",
+   "tmdb_filled": true,
+   "upstream": "constant 'tmdb' / 'tmdb_collection'"
+  },
+  {
+   "field": "source-id",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:59,71",
+   "tmdb_filled": true,
+   "upstream": "id as string"
+  },
+  {
+   "field": "bangumi-id",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:86 (result.bangumi_id, always None for TMDB)",
+   "tmdb_filled": false,
+   "upstream": "—"
+  },
+  {
+   "field": "javdb-id",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:87",
+   "tmdb_filled": false,
+   "upstream": "—"
+  },
+  {
+   "field": "scraper-raw",
+   "note": "~110 KB for movie/603; the golden stores head+length+sha256 instead of the payload",
+   "nullable": "NULLIF(?, '')",
+   "python": "utils.py:102",
+   "tmdb_filled": true,
+   "upstream": "the whole normalised detail dict, json.dumps(ensure_ascii=False)"
+  },
+  {
+   "field": "cast",
+   "note": "compact_staff drops entries without a name; profile_path is w185",
+   "nullable": "NULLIF(?, '[]')",
+   "python": "tmdb.py:235-239 / 502-512 -> compact_staff -> utils.py:62",
+   "shape": [
+    "name",
+    "role",
+    "job",
+    "department",
+    "person_id",
+    "profile_path",
+    "source"
+   ],
+   "tmdb_filled": true,
+   "upstream": "credits.cast[] (episode path: credits.cast + guest_stars, name-deduped)"
+  },
+  {
+   "field": "crew",
+   "nullable": "NULLIF(?, '[]')",
+   "python": "tmdb.py:240-244 -> compact_staff -> utils.py:63",
+   "tmdb_filled": true,
+   "upstream": "credits.crew[]"
+  },
+  {
+   "field": "genre",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:228,296 -> tmdb_scraper.py:169-171 -> utils.py:103",
+   "tmdb_filled": true,
+   "upstream": "genres[].name joined with ', '"
+  },
+  {
+   "field": "keywords",
+   "note": "fetch_tmdb_detail builds a STRING; ScrapeResult.tags only accepts a list, so the keywords are always dropped",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:229-231 -> tmdb_scraper.py:190 (only when raw keywords is a list) -> utils.py:104",
+   "tmdb_filled": false,
+   "upstream": "keywords.keywords[] / keywords.results[].name joined with ', '",
+   "value_for_tmdb": ""
+  },
+  {
+   "field": "studios",
+   "note": "joined with ', ' — the contract type is list<string>, the DB column is TEXT",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:247 -> tmdb_scraper.py:188-189 -> utils.py:105",
+   "tmdb_filled": true,
+   "upstream": "production_companies[].name"
+  },
+  {
+   "field": "tagline",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:298 -> utils.py:95/106",
+   "tmdb_filled": true,
+   "upstream": "tagline"
+  },
+  {
+   "field": "status",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:299 -> utils.py:96/107",
+   "tmdb_filled": true,
+   "upstream": "status"
+  },
+  {
+   "field": "content-rating",
+   "note": "'' when no US entry carries a certification",
+   "nullable": "NULLIF(?, '')",
+   "python": "tmdb.py:265-281 -> utils.py:97",
+   "tmdb_filled": true,
+   "upstream": "movie: release_dates.results[US].release_dates[0].certification; tv: content_ratings.results[US].rating"
+  }
+ ],
+ "schema": "mediatree.golden.tmdb/1",
+ "write_path": {
+  "commit": "scanner.py:500 — one commit at the end; the cover download at :477-498 happens inside the same transaction (DIFF-008)",
+  "insert": "scanner._apply_scraped_data:306-338 builds the field dict",
+  "merge_sql": "scanner.py:377-410 (replace=False: COALESCE(NULLIF(?, ''), col))",
+  "replace_sql": "scanner.py:340-375 (replace=True: every column is overwritten, episode_overview/episode_still_local forced to NULL)",
+  "where": "scanner.py:422-435 — (folder_levels=? OR folder_levels LIKE ?) AND media_root=? AND COALESCE(content_role,'main') != 'special'"
+ }
+}

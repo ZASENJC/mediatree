@@ -1,0 +1,316 @@
+{
+ "cast_keys": [
+  "声优",
+  "主演",
+  "演员",
+  "Cast"
+ ],
+ "corpus": [
+  {
+   "cast": [
+    {
+     "name": "田中敦子",
+     "role": "",
+     "source": "bangumi"
+    },
+    {
+     "name": "大塚明夫",
+     "role": "",
+     "source": "bangumi"
+    }
+   ],
+   "crew": [
+    {
+     "department": "导演",
+     "job": "Director",
+     "name": "押井守",
+     "source": "bangumi"
+    }
+   ],
+   "infobox": [
+    {
+     "key": "声优",
+     "value": [
+      {
+       "v": "田中敦子"
+      },
+      {
+       "v": "大塚明夫"
+      }
+     ]
+    },
+    {
+     "key": "导演",
+     "value": "押井守"
+    }
+   ],
+   "label": "voice actors as list of dicts"
+  },
+  {
+   "cast": [
+    {
+     "name": "A",
+     "role": "",
+     "source": "bangumi"
+    },
+    {
+     "name": "B",
+     "role": "",
+     "source": "bangumi"
+    }
+   ],
+   "crew": [],
+   "infobox": [
+    {
+     "key": "声优",
+     "value": [
+      "A",
+      "B"
+     ]
+    }
+   ],
+   "label": "voice actors as plain string list"
+  },
+  {
+   "cast": [
+    {
+     "name": "某人",
+     "role": "",
+     "source": "bangumi"
+    }
+   ],
+   "crew": [],
+   "infobox": [
+    {
+     "key": "主演",
+     "value": "某人"
+    }
+   ],
+   "label": "single string value"
+  },
+  {
+   "cast": [],
+   "crew": [
+    {
+     "department": "监督",
+     "job": "Supervisor",
+     "name": "新海誠",
+     "source": "bangumi"
+    },
+    {
+     "department": "脚本",
+     "job": "Writer",
+     "name": "新海誠",
+     "source": "bangumi"
+    },
+    {
+     "department": "原作",
+     "job": "Original Creator",
+     "name": "某原作",
+     "source": "bangumi"
+    },
+    {
+     "department": "动画制作",
+     "job": "Studio",
+     "name": "CoMix Wave",
+     "source": "bangumi"
+    },
+    {
+     "department": "制作",
+     "job": "Studio",
+     "name": "東宝",
+     "source": "bangumi"
+    },
+    {
+     "department": "系列导演",
+     "job": "Series Director",
+     "name": "某人",
+     "source": "bangumi"
+    },
+    {
+     "department": "动画监督",
+     "job": "Animation Director",
+     "name": "某人2",
+     "source": "bangumi"
+    },
+    {
+     "department": "编剧",
+     "job": "Writer",
+     "name": "某人3",
+     "source": "bangumi"
+    }
+   ],
+   "infobox": [
+    {
+     "key": "监督",
+     "value": "新海誠"
+    },
+    {
+     "key": "脚本",
+     "value": "新海誠"
+    },
+    {
+     "key": "原作",
+     "value": "某原作"
+    },
+    {
+     "key": "动画制作",
+     "value": "CoMix Wave"
+    },
+    {
+     "key": "制作",
+     "value": "東宝"
+    },
+    {
+     "key": "系列导演",
+     "value": "某人"
+    },
+    {
+     "key": "动画监督",
+     "value": "某人2"
+    },
+    {
+     "key": "编剧",
+     "value": "某人3"
+    }
+   ],
+   "label": "crew keys map"
+  },
+  {
+   "cast": [],
+   "crew": [],
+   "infobox": [
+    {
+     "key": "中文名",
+     "value": "某"
+    },
+    {
+     "key": "话数",
+     "value": "12"
+    }
+   ],
+   "label": "unmapped keys are ignored"
+  },
+  {
+   "cast": [
+    {
+     "name": "命名形式",
+     "role": "",
+     "source": "bangumi"
+    }
+   ],
+   "crew": [],
+   "infobox": [
+    {
+     "key": "声优",
+     "value": [
+      {
+       "name": "命名形式"
+      }
+     ]
+    }
+   ],
+   "label": "dict value with name key"
+  },
+  {
+   "cast": [],
+   "crew": [],
+   "infobox": [
+    {
+     "key": "声优",
+     "value": [
+      {
+       "v": "  "
+      },
+      {
+       "v": ""
+      }
+     ]
+    }
+   ],
+   "label": "empty name values dropped"
+  },
+  {
+   "cast": [],
+   "crew": [],
+   "infobox": {
+    "key": "声优",
+    "value": "x"
+   },
+   "label": "non-list infobox"
+  },
+  {
+   "cast": [
+    {
+     "name": "OK",
+     "role": "",
+     "source": "bangumi"
+    }
+   ],
+   "crew": [],
+   "infobox": [
+    "junk",
+    42,
+    {
+     "key": "声优",
+     "value": "OK"
+    }
+   ],
+   "label": "infobox with non-dict members"
+  },
+  {
+   "cast": [],
+   "crew": [],
+   "infobox": [
+    {
+     "value": "无键"
+    },
+    {
+     "key": "声优"
+    }
+   ],
+   "label": "missing key / missing value"
+  },
+  {
+   "cast": [],
+   "crew": [],
+   "infobox": [
+    {
+     "key": "声优",
+     "value": null
+    }
+   ],
+   "label": "value is None"
+  },
+  {
+   "cast": [
+    {
+     "name": "English Cast",
+     "role": "",
+     "source": "bangumi"
+    }
+   ],
+   "crew": [],
+   "infobox": [
+    {
+     "key": "Cast",
+     "value": "English Cast"
+    }
+   ],
+   "label": "Cast is an English key"
+  }
+ ],
+ "crew_map": {
+  "制作": "Studio",
+  "动画制作": "Studio",
+  "动画监督": "Animation Director",
+  "原作": "Original Creator",
+  "导演": "Director",
+  "监督": "Supervisor",
+  "系列导演": "Series Director",
+  "编剧": "Writer",
+  "脚本": "Writer"
+ },
+ "function": "bangumi._bangumi_staff_from_infobox (bangumi.py:40-76)",
+ "schema": "mediatree.golden.bangumi_javdb/1"
+}

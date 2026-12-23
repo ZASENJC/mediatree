@@ -1,0 +1,229 @@
+{
+  "app_auth_sources": {
+    "basic_decoding": "base64.b64decode(strict=False) then .decode() (UTF-8, strict); any exception -> False, no 500.",
+    "basic_split": "decoded.partition(':') — the FIRST colon splits; a password may contain colons.",
+    "bearer_payload": "auth[7:] — everything after the single space, including any further spaces.",
+    "case_sensitivity": "startswith is case sensitive: 'basic ', 'BASIC ' and 'bearer ' are all rejected (measured).",
+    "order": [
+      "settings.auth_configured must be true, else False immediately (security.py:106-107)",
+      "Authorization starts with 'Bearer ' and _verify_auth_session_token(payload) (security.py:109-110)",
+      "Authorization starts with 'Basic ' -> base64 decode -> decode() -> partition(':') -> verify_auth_credentials (security.py:111-117)"
+    ],
+    "source": "backend/app/security.py:105-118"
+  },
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "constants": {
+    "auth_session_ttl_human": "7d",
+    "auth_session_ttl_seconds": 604800,
+    "media_token_ttl_human": "6h",
+    "media_token_ttl_seconds": 21600,
+    "nonce_rule": "secrets.token_urlsafe(18) -> 24 base64url characters",
+    "signature_encoding": "lowercase hex, 64 characters",
+    "sources": {
+      "layout": "backend/app/security.py:62-65",
+      "nonce": "backend/app/security.py:87, backend/app/routers/auth.py:52",
+      "ttls": "backend/app/security.py:16-17"
+    },
+    "token_layout": "{kind}:{expiry_unix}:{nonce}:{hex(hmac_sha256(secret, 'kind:expiry:nonce'))}",
+    "token_parts": 4
+  },
+  "diff_004_uninitialized": {
+    "python": "auth_secret() falls back to the public string 'mediatree-uninitialized-token-secret' when auth_user and the password material are both empty (auth.py:11-12); _verify_media_token() does not consult auth_configured (security.py:101-102)",
+    "rust": "refuse to sign or verify ANY token while auth_configured is false",
+    "scope": "media tokens AND session tokens (session tokens already fail today because _verify_auth_session_token checks auth_configured at security.py:92-93; media tokens do not)"
+  },
+  "diff_011_library_password": {
+    "decision": "OPEN-2 / DIFF-011: library passwords stay non-functional on the server",
+    "evidence": "backend/app/main.py:913 calls require_media_access() first, so the inner `if not valid` branch at main.py:921-928 is dead code",
+    "rust": "keep a no-op; only the frontend shows the prompt"
+  },
+  "diff_013_gzip": {
+    "decision": "OPEN-6 / DIFF-013: gzip JSON and text responses when the client sends Accept-Encoding: gzip",
+    "excluded": [
+      "/api/stream/*",
+      "/api/media/*",
+      "/api/subtitle-file/*",
+      "/api/backup",
+      "/api/restore/upload",
+      "/api/fonts/* (byte streams)"
+    ],
+    "why_excluded": "byte streams and Range responses must keep their exact bytes and Content-Length"
+  },
+  "download_token": {
+    "carrier": "?dl=",
+    "format": "download:{expiry}:{nonce}:{sha256(method+path)[:16]}:{sig}",
+    "note": "5 parts, so it cannot be parsed by _verify_signed_token (which demands exactly 4). The gateway needs a separate parser.",
+    "single_use": true,
+    "source": "03-contracts.md §7, 09-diff-registry.md DIFF-003",
+    "status": "new in Rust (DIFF-003); no Python implementation",
+    "ttl_seconds": 60
+  },
+  "media_route_prefixes": {
+    "count": 12,
+    "matching": "path.startswith(MEDIA_ROUTE_PREFIXES) — a tuple, so startswith semantics (security.py:54-55)",
+    "prefixes": [
+      "/api/stream/",
+      "/api/cover/",
+      "/api/continue-cover/",
+      "/api/episode-still/",
+      "/api/thumbnail/",
+      "/api/subtitle-tracks/",
+      "/api/subtitle/",
+      "/api/subtitle-content/",
+      "/api/subtitle-file/",
+      "/api/external-play/",
+      "/api/media-info/",
+      "/api/media/"
+    ],
+    "source": "backend/app/security.py:18-31",
+    "token_carriers": {
+      "header": "X-MediaTree-Media-Token",
+      "measured": "valid header + garbage query -> False; valid query + garbage header -> True",
+      "precedence": "request.query_params.get(\"token\") or request.headers.get(\"X-MediaTree-Media-Token\", \"\")",
+      "precedence_note": "Python `or` short-circuits on truthiness: a NON-EMPTY but invalid ?token= wins over a valid header and the request is rejected. Empty string falls through to the header.",
+      "query": "?token=",
+      "source": "backend/app/security.py:130"
+    }
+  },
+  "middleware_decision_tree": {
+    "important": "A media route NEVER accepts app auth failures plus media success by falling through: it is an if/else on _is_media_route, so a media route cannot be satisfied by anything else.",
+    "shape": "BaseHTTPMiddleware subclass; dispatch() returns a JSONResponse instead of raising",
+    "source": "backend/app/security.py:34-51",
+    "steps": [
+      {
+        "action": "path = request.url.path",
+        "line": "security.py:36",
+        "note": "Already percent-decoded by uvicorn (h11_impl.py:201); Rust sees the same decoded path only if the gateway decodes the same way.",
+        "order": 1
+      },
+      {
+        "action": "if any public predicate -> call_next()",
+        "line": "security.py:37-44",
+        "order": 2,
+        "result": "no credential check at all"
+      },
+      {
+        "action": "elif _is_media_route(path): if has_media_access(request) -> call_next() else return 401",
+        "line": "security.py:45-48",
+        "order": 3,
+        "result": "401 {\"detail\": \"Unauthorized\"}"
+      },
+      {
+        "action": "elif has_app_auth(request) -> call_next()",
+        "line": "security.py:49-50",
+        "order": 4,
+        "result": "pass-through"
+      },
+      {
+        "action": "else return 401",
+        "line": "security.py:51",
+        "order": 5,
+        "result": "401 {\"detail\": \"Unauthorized\"}"
+      }
+    ]
+  },
+  "public_allowlist": {
+    "evaluated_before": "任何凭据检查；命中即 await call_next，不再看 Authorization",
+    "evaluated_in_order": true,
+    "notes": [
+      "The allowlist is a boolean OR of 7 predicates, checked before _is_media_route().",
+      "GET/HEAD limitation is expressed twice (predicate 6 and 7) because the exact list path and the catch-all path are separate predicates; Rust must keep both.",
+      "POST /api/subtitle-fonts/upload matches neither method-limited predicate, so it falls to has_app_auth (security.py:49).",
+      "Nothing else is public: /api/setup/status, /api/setup/save and /api/update/check all require a session."
+    ],
+    "predicate_count": 7,
+    "predicates": [
+      {
+        "index": 1,
+        "kind": "assets_prefix",
+        "match": "prefix",
+        "method_limited": false,
+        "note": "No trailing slash: /assetsfoo is public too (measured).",
+        "python": "path.startswith(\"/assets\")",
+        "source": "backend/app/security.py:37",
+        "value": "/assets"
+      },
+      {
+        "index": 2,
+        "kind": "frontend_brand_file",
+        "match": "exact",
+        "method_limited": false,
+        "note": "Exact set from PUBLIC_FRONTEND_FILES (security.py:13-14); case sensitive.",
+        "python": "path in PUBLIC_FRONTEND_PATHS",
+        "source": "backend/app/security.py:38",
+        "values": [
+          "/login-logo.png",
+          "/site-logo.png"
+        ]
+      },
+      {
+        "index": 3,
+        "kind": "fixed_api_paths",
+        "match": "exact",
+        "method_limited": false,
+        "note": "All five methods are public: POST /api/health reaches routing and returns 405, not 401 (measured).",
+        "python": "path in (\"/api/auth/login\", \"/api/auth/setup\", \"/api/auth/status\", \"/api/health\", \"/api/version\")",
+        "source": "backend/app/security.py:39",
+        "values": [
+          "/api/auth/login",
+          "/api/auth/setup",
+          "/api/auth/status",
+          "/api/health",
+          "/api/version"
+        ]
+      },
+      {
+        "index": 4,
+        "kind": "cached_cover_prefix",
+        "match": "prefix",
+        "method_limited": false,
+        "note": "Trailing slash is part of the predicate: bare /api/cached-cover is 401 (measured).",
+        "python": "path.startswith(\"/api/cached-cover/\")",
+        "source": "backend/app/security.py:40",
+        "value": "/api/cached-cover/"
+      },
+      {
+        "index": 5,
+        "kind": "fonts_prefix",
+        "match": "prefix",
+        "method_limited": false,
+        "note": "Trailing slash is part of the predicate: bare /fonts is 401 (measured).",
+        "python": "path.startswith(\"/fonts/\")",
+        "source": "backend/app/security.py:41",
+        "value": "/fonts/"
+      },
+      {
+        "index": 6,
+        "kind": "subtitle_fonts_list",
+        "match": "exact",
+        "method_limited": true,
+        "note": "Exact path only. POST /api/subtitle-fonts is 401, and /api/subtitle-fonts/ (trailing slash) falls into predicate 7.",
+        "public_methods": [
+          "GET",
+          "HEAD"
+        ],
+        "python": "path == \"/api/subtitle-fonts\" and request.method in (\"GET\", \"HEAD\")",
+        "source": "backend/app/security.py:42",
+        "values": [
+          "/api/subtitle-fonts"
+        ]
+      },
+      {
+        "index": 7,
+        "kind": "subtitle_fonts_member",
+        "match": "prefix",
+        "method_limited": true,
+        "note": "This is why GET of a single font is public but POST /api/subtitle-fonts/upload is not: upload is a POST, so it fails the method test and falls through to the app-auth check.",
+        "public_methods": [
+          "GET",
+          "HEAD"
+        ],
+        "python": "path.startswith(\"/api/subtitle-fonts/\") and request.method in (\"GET\", \"HEAD\")",
+        "source": "backend/app/security.py:43",
+        "value": "/api/subtitle-fonts/"
+      }
+    ],
+    "source": "backend/app/security.py:37-44"
+  },
+  "schema": "mediatree.golden.auth_gateway/1"
+}

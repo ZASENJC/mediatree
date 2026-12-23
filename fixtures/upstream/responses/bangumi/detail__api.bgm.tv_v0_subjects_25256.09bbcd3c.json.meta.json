@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/v0/subjects/25256",
+    "params": {},
+    "replay_key": "GET https://api.bgm.tv/v0/subjects/25256",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:24Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json",
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=3600",
+    "last-modified": "Wed, 21 Oct 2026 12:12:17 GMT"
+  },
+  "body_file": "detail__api.bgm.tv_v0_subjects_25256.09bbcd3c.json",
+  "body_sha256": "603b806e2b3097badce77969ccf577e4aa09b894fcb72223464c6a8b0978042c",
+  "body_size": 5464,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='攻壳机动队' → subject 25256（搜索第 1 名、title-match 放行 → 会被选中；404=搜索索引残留、详情已删除）",
+  "round": 3,
+  "for": "B3a/search-result-detail (bangumi)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

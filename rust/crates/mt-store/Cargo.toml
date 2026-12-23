@@ -1,0 +1,27 @@
+[package]
+name = "mt-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "MediaTree storage layer: schema migration (D1) and typed read access (D2)"
+
+# ADR-004 fixes the SQLite stack: `rusqlite` with `bundled`, `hooks` and
+# `backup`. D1 only needs `bundled`, but the authorizer (D2, `hooks`) and the
+# online snapshot API (D3, `backup`) live in the same crate, and enabling the
+# features here keeps the dependency declaration identical to the ADR instead of
+# quietly drifting when D2/D3 add them.
+[dependencies]
+mt-localmeta.workspace = true
+mt-naming.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+storage-api.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

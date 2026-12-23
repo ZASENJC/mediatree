@@ -1,0 +1,210 @@
+{
+ "direct_probes": [
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "detail page probe used by the fuzzy fallback (status + size gate)",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz-999/"
+    }
+   ],
+   "result": {
+    "body_len": 56752,
+    "passes_size_gate": false,
+    "status": 404
+   },
+   "scenario": "javdb.direct.zzzz-999"
+  },
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "detail page probe used by the fuzzy fallback (status + size gate)",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz999/"
+    }
+   ],
+   "result": {
+    "body_len": 56751,
+    "passes_size_gate": false,
+    "status": 404
+   },
+   "scenario": "javdb.direct.zzzz999"
+  },
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "detail page probe used by the fuzzy fallback (status + size gate)",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz/"
+    }
+   ],
+   "result": {
+    "body_len": 56748,
+    "passes_size_gate": false,
+    "status": 404
+   },
+   "scenario": "javdb.direct.zzzz"
+  }
+ ],
+ "layer": "app.javdb.search_javdb",
+ "scenarios": [
+  {
+   "hit_count": 2,
+   "miss_count": 0,
+   "note": "search page → direct /movies/ssis-001/ ; 2 requests, page reused as detail",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": {
+    "actress": "Sayaka Otoshiro, Tsukasa Aoi",
+    "cover_remote": "https://www.javdatabase.com/covers/full/ss/ssis00001pl.webp",
+    "director": "Ichigohara",
+    "duration": 147,
+    "dvd_id": "SSIS-001",
+    "genre": "Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome",
+    "javdb_comments": [
+     "SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)"
+    ],
+    "javdb_thumbnails": "[\"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-2.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-3.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-4.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-5.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-6.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-7.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-8.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-9.jpg\", \"https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-10.jpg\"]",
+    "javdb_url": "https://www.javdatabase.com/movies/ssis-001/",
+    "overview": "SSIS-001 is a JAV porn movie released 2021-02-18. After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro is a JAV porn movie starring Sayaka Otoshiro, Tsukasa Aoi. SSIS-001 is a movie by the JAV studio S1 NO.1 STYLE, and features Beautiful Girl, Beautiful Tits, Cheating Wife, Drama, Hi-Def, Minimal Mosaic, Threesome / Foursome. The runtime of SSIS-001 is 147 (HD: 147) minutes. JAV Database only provides official, legitimate & legal links to download, stream or purchase JAV videos. 5 Stars 4 Stars 3 Stars 2 Stars 1 Star (No Ratings Yet)",
+    "release_date": "2021-02-18",
+    "series": "",
+    "studio": "S1 NO.1 STYLE",
+    "title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro"
+   },
+   "scenario": "javdb.search.SSIS-001"
+  },
+  {
+   "hit_count": 6,
+   "miss_count": 0,
+   "note": "end-to-end fuzzy chain: search, direct, fuzzy-direct, fuzzy-search, fuzzy-direct, fuzzy-search",
+   "request_count": 6,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ-999"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz-999/"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz999/"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ999"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz/"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ"
+    }
+   ],
+   "result": null,
+   "scenario": "javdb.search.ZZZZ-999"
+  },
+  {
+   "hit_count": 4,
+   "miss_count": 0,
+   "note": "no dash → only the letter prefix variant is produced",
+   "request_count": 4,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ999"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz999/"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz/"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ"
+    }
+   ],
+   "result": null,
+   "scenario": "javdb.search.ZZZZ999"
+  },
+  {
+   "hit_count": 2,
+   "miss_count": 0,
+   "note": "letters only → no variants at all",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=ZZZZ"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://www.javdatabase.com/movies/zzzz/"
+    }
+   ],
+   "result": null,
+   "scenario": "javdb.search.ZZZZ"
+  }
+ ],
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "source": "javdatabase"
+}

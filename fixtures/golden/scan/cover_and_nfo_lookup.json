@@ -1,0 +1,590 @@
+{
+ "directories": [
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": ".",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/Movie [tmdbid=603]",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 1,
+   "cover_name_candidates": [
+    "poster.jpg"
+   ],
+   "dir": "Anime/葬送的芙莉莲",
+   "find_cover": "Anime/葬送的芙莉莲/poster.jpg",
+   "find_nfo_file": "Anime/葬送的芙莉莲/tvshow.nfo",
+   "jpg_glob": [
+    "poster.jpg"
+   ],
+   "nfo_glob": [
+    "tvshow.nfo"
+   ],
+   "nfo_name_candidates": [
+    "tvshow.nfo"
+   ],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/葬送的芙莉莲/Season 1",
+   "find_cover": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg",
+   "find_nfo_file": null,
+   "jpg_glob": [
+    "葬送的芙莉莲 S01E01.still.jpg"
+   ],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/葬送的芙莉莲/Season 1/Subs",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/葬送的芙莉莲/Specials",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/葬送的芙莉莲/Subs",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Anime/葬送的芙莉莲/sp",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/.hidden",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/__MACOSX",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/单视频目录",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/同目录双集",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/损坏NFO",
+   "find_cover": null,
+   "find_nfo_file": "Edge Cases/损坏NFO/movie.nfo",
+   "jpg_glob": [],
+   "nfo_glob": [
+    "movie.nfo"
+   ],
+   "nfo_name_candidates": [
+    "movie.nfo"
+   ],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/跳过目录",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/跳过目录/.hidden",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/跳过目录/__MACOSX",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Edge Cases/跳过目录/正常子目录",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "JAV",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "JAV/ABP123",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 1,
+   "cover_name_candidates": [
+    "poster.jpg"
+   ],
+   "dir": "JAV/SNIS-001",
+   "find_cover": "JAV/SNIS-001/poster.jpg",
+   "find_nfo_file": null,
+   "jpg_glob": [
+    "poster.jpg"
+   ],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Long Names",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Movies",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Movies/2019",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 1,
+   "cover_name_candidates": [
+    "poster.jpg"
+   ],
+   "dir": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264",
+   "find_cover": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/poster.jpg",
+   "find_nfo_file": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/movie.nfo",
+   "jpg_glob": [
+    "The.Matrix.1999.1080p.BluRay.x264.still.jpg",
+    "poster.jpg"
+   ],
+   "nfo_glob": [
+    "movie.nfo"
+   ],
+   "nfo_name_candidates": [
+    "movie.nfo"
+   ],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Movies/2021",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 1,
+   "cover_name_candidates": [
+    "fanart.jpg"
+   ],
+   "dir": "Movies/2021/沙丘 Dune (2021)",
+   "find_cover": "Movies/2021/沙丘 Dune (2021)/fanart.jpg",
+   "find_nfo_file": null,
+   "jpg_glob": [
+    "fanart.jpg"
+   ],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "Movies/TV [tmdbid=tv:1399]",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "sp",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "中文目录",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "中文目录/电视剧",
+   "find_cover": null,
+   "find_nfo_file": null,
+   "jpg_glob": [],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  },
+  {
+   "cover_name_candidate_count": 0,
+   "cover_name_candidates": [],
+   "dir": "中文目录/电视剧/第一季",
+   "find_cover": "中文目录/电视剧/第一季/中文剧名 第一集.jpg",
+   "find_nfo_file": null,
+   "jpg_glob": [
+    "中文剧名 第一集.jpg"
+   ],
+   "nfo_glob": [],
+   "nfo_name_candidates": [],
+   "png_glob": []
+  }
+ ],
+ "notes": {
+  "find_cover_order": "1) iterate the COVER_NAMES set and return the first existing candidate → hash-seeded, unstable; 2) sorted(glob('*.jpg')) first hit; 3) sorted(glob('*.png')) first hit",
+  "find_cover_recursive_semantics": "walks current → parent until `current >= root` Path comparison (component-wise), so it stops AT the media root and never escapes it; every ancestor gets find_cover applied, i.e. the same unstable set iteration",
+  "find_cover_recursive_source": "services/folders.py:53-63",
+  "find_cover_source": "services/folders.py:41-50",
+  "find_nfo_file_order": "1) iterate the NFO_NAMES set (2 entries) → hash-seeded; 2) sorted(glob('*.nfo')) first hit",
+  "find_nfo_file_source": "services/folders.py:66-73",
+  "fixture_guarantee": "A4 built the fixtures so each directory holds at most one COVER_NAMES candidate; cover_name_candidate_count > 1 anywhere is a fixture bug",
+  "legacy_style": "Python's dict/list order is preserved in the JSON via sort_keys but the underlying list order here is sorted explicitly"
+ },
+ "recursive_from_each_dir": [
+  {
+   "dir": ".",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Anime",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Anime/Movie [tmdbid=603]",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲",
+   "find_cover_recursive": "Anime/葬送的芙莉莲/poster.jpg"
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/Season 1",
+   "find_cover_recursive": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg"
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/Season 1/Subs",
+   "find_cover_recursive": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.still.jpg"
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/Specials",
+   "find_cover_recursive": "Anime/葬送的芙莉莲/poster.jpg"
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/Subs",
+   "find_cover_recursive": "Anime/葬送的芙莉莲/poster.jpg"
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/sp",
+   "find_cover_recursive": "Anime/葬送的芙莉莲/poster.jpg"
+  },
+  {
+   "dir": "Edge Cases",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/.hidden",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/__MACOSX",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/单视频目录",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/同目录双集",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/损坏NFO",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/跳过目录",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/跳过目录/.hidden",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/跳过目录/__MACOSX",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Edge Cases/跳过目录/正常子目录",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "JAV",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "JAV/ABP123",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "JAV/SNIS-001",
+   "find_cover_recursive": "JAV/SNIS-001/poster.jpg"
+  },
+  {
+   "dir": "Long Names",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Movies",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Movies/2019",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264",
+   "find_cover_recursive": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/poster.jpg"
+  },
+  {
+   "dir": "Movies/2021",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "Movies/2021/沙丘 Dune (2021)",
+   "find_cover_recursive": "Movies/2021/沙丘 Dune (2021)/fanart.jpg"
+  },
+  {
+   "dir": "Movies/TV [tmdbid=tv:1399]",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "sp",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "中文目录",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "中文目录/电视剧",
+   "find_cover_recursive": null
+  },
+  {
+   "dir": "中文目录/电视剧/第一季",
+   "find_cover_recursive": "中文目录/电视剧/第一季/中文剧名 第一集.jpg"
+  }
+ ],
+ "schema": "mediatree.golden.scan/1"
+}

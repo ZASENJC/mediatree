@@ -1,0 +1,4299 @@
+{
+ "count": 477,
+ "results": [
+  {
+   "clean_folder_name": "葬送的芙莉莲 mkv",
+   "extract_alpha": "ani  pbahawebdlaac avcmkv",
+   "extract_cjk": "葬送的芙莉莲",
+   "extract_romaji": "ani baha web dl aac avc mkv",
+   "generate_folder_identifier": "葬送的芙莉莲 mkv",
+   "input": "[ANi] 葬送的芙莉莲 [01][1080P][Baha][WEB-DL][AAC AVC].mkv",
+   "remove_tmdb_id_token": "葬送的芙莉莲 [01][1080P][Baha][WEB-DL][AAC AVC].mkv"
+  },
+  {
+   "clean_folder_name": "某电影 mkv",
+   "extract_alpha": "ani  phevcaacmkv",
+   "extract_cjk": "某电影",
+   "extract_romaji": "ani hevc aac mkv",
+   "generate_folder_identifier": "某电影 mkv",
+   "input": "[ANi] 某电影 [1080P][HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "某电影 [1080P][HEVC][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "某番剧 mkv",
+   "extract_alpha": "ani  bitphevcmkv",
+   "extract_cjk": "某番剧",
+   "extract_romaji": "ani bit hevc mkv",
+   "generate_folder_identifier": "某番剧 mkv",
+   "input": "[ANi] 某番剧 [10bit][1080P][HEVC].mkv",
+   "remove_tmdb_id_token": "某番剧 [10bit][1080P][HEVC].mkv"
+  },
+  {
+   "clean_folder_name": "某电影 mkv",
+   "extract_alpha": "ani  phevcmkv",
+   "extract_cjk": "某电影",
+   "extract_romaji": "ani hevc mkv",
+   "generate_folder_identifier": "某电影 mkv",
+   "input": "[ANi] 某电影 [2024][1080P][HEVC].mkv",
+   "remove_tmdb_id_token": "某电影 [2024][1080P][HEVC].mkv"
+  },
+  {
+   "clean_folder_name": "进击的巨人 mkv",
+   "extract_alpha": "lilithraws  epphevcaacmkv",
+   "extract_cjk": "进击的巨人",
+   "extract_romaji": "lilith raws ep hevc aac mkv",
+   "generate_folder_identifier": "进击的巨人 mkv",
+   "input": "[Lilith-Raws] 进击的巨人 [EP12][1080P][HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "进击的巨人 [EP12][1080P][HEVC][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "孤独摇滚 mkv",
+   "extract_alpha": "ncraws  phevcaacmkv",
+   "extract_cjk": "孤独摇滚",
+   "extract_romaji": "nc raws hevc aac mkv",
+   "generate_folder_identifier": "孤独摇滚 mkv",
+   "input": "[NC-Raws] 孤独摇滚 [1080p][HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "孤独摇滚 [1080p][HEVC][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "anime vol 03 mkv",
+   "extract_alpha": "release anime vol  hdmkv",
+   "extract_cjk": "",
+   "extract_romaji": "release anime vol hd mkv",
+   "generate_folder_identifier": "Anime VOL 03 mkv",
+   "input": "[Release] Anime VOL 03 [HD].mkv",
+   "remove_tmdb_id_token": "Anime VOL 03 [HD].mkv"
+  },
+  {
+   "clean_folder_name": "anime vol 12 mkv",
+   "extract_alpha": "release anime vol  pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "release anime vol mkv",
+   "generate_folder_identifier": "Anime Vol 12 mkv",
+   "input": "[Release] Anime Vol 12 [1080p].mkv",
+   "remove_tmdb_id_token": "Anime Vol 12 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "anime vol 01 mkv",
+   "extract_alpha": "release anime vol pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "release anime vol mkv",
+   "generate_folder_identifier": "Anime Vol 01 mkv",
+   "input": "[Release] Anime Vol.01 [1080p].mkv",
+   "remove_tmdb_id_token": "Anime Vol.01 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "anime vol01 mkv",
+   "extract_alpha": "release anime vol pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "release anime vol mkv",
+   "generate_folder_identifier": "Anime Vol01 mkv",
+   "input": "[Release] Anime Vol01 [1080p].mkv",
+   "remove_tmdb_id_token": "Anime Vol01 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "release show x hdmkv",
+   "extract_cjk": "",
+   "extract_romaji": "release show hd mkv",
+   "generate_folder_identifier": "Show 10x100 mkv",
+   "input": "[Release] Show 10x100 [HD].mkv",
+   "remove_tmdb_id_token": "Show 10x100 [HD].mkv"
+  },
+  {
+   "clean_folder_name": "show 06 mkv",
+   "extract_alpha": "release show e hdmkv",
+   "extract_cjk": "",
+   "extract_romaji": "release show hd mkv",
+   "generate_folder_identifier": "Show E05 06 mkv",
+   "input": "[Release] Show E05-06 [HD].mkv",
+   "remove_tmdb_id_token": "Show E05-06 [HD].mkv"
+  },
+  {
+   "clean_folder_name": "show 02 mkv",
+   "extract_alpha": "release show se pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "release show mkv",
+   "generate_folder_identifier": "Show S01E01 02 mkv",
+   "input": "[Release] Show S01E01-02 [1080p].mkv",
+   "remove_tmdb_id_token": "Show S01E01-02 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show s100e mkv",
+   "extract_alpha": "release show se pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "release show mkv",
+   "generate_folder_identifier": "Show S100E1000 mkv",
+   "input": "[Release] Show S100E1000 [1080p].mkv",
+   "remove_tmdb_id_token": "Show S100E1000 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko mkv",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac mkv",
+   "generate_folder_identifier": "Senpai wa Otokonoko mkv",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [09][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [09][Ma10p_1080p][x265_flac].mkv"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko mka",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflacmka",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac mka",
+   "generate_folder_identifier": "Senpai wa Otokonoko mka",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].mka",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].mka"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko zh ass",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflaczhass",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac zh ass",
+   "generate_folder_identifier": "Senpai wa Otokonoko zh ass",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].zh.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].zh.ass"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko mkv",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac mkv",
+   "generate_folder_identifier": "Senpai wa Otokonoko mkv",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].mkv"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko zh ass",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflaczhass",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac zh ass",
+   "generate_folder_identifier": "Senpai wa Otokonoko zh ass",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh.ass"
+  },
+  {
+   "clean_folder_name": "some movie mkv",
+   "extract_alpha": "vcbstudio some movie mappxflacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio some movie ma flac mkv",
+   "generate_folder_identifier": "Some Movie mkv",
+   "input": "[VCB-Studio] Some Movie [Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Some Movie [Ma10p_1080p][x265_flac].mkv"
+  },
+  {
+   "clean_folder_name": "movie name mkv",
+   "extract_alpha": "movie name mkv",
+   "extract_cjk": "",
+   "extract_romaji": "movie name mkv",
+   "generate_folder_identifier": "Movie Name mkv",
+   "input": "Movie Name (2024).mkv",
+   "remove_tmdb_id_token": "Movie Name (2024).mkv"
+  },
+  {
+   "clean_folder_name": "movie chs srt",
+   "extract_alpha": "moviechssrt",
+   "extract_cjk": "",
+   "extract_romaji": "movie chs srt",
+   "generate_folder_identifier": "Movie chs srt",
+   "input": "Movie.chs.srt",
+   "remove_tmdb_id_token": "Movie.chs.srt"
+  },
+  {
+   "clean_folder_name": "english srt",
+   "extract_alpha": "englishsrt",
+   "extract_cjk": "",
+   "extract_romaji": "english srt",
+   "generate_folder_identifier": "English srt",
+   "input": "English.srt",
+   "remove_tmdb_id_token": "English.srt"
+  },
+  {
+   "clean_folder_name": "简体中文 ass",
+   "extract_alpha": "ass",
+   "extract_cjk": "简体中文",
+   "extract_romaji": "ass",
+   "generate_folder_identifier": "简体中文 ass",
+   "input": "简体中文.ass",
+   "remove_tmdb_id_token": "简体中文.ass"
+  },
+  {
+   "clean_folder_name": "show/s01/ mkv",
+   "extract_alpha": "showsemkv",
+   "extract_cjk": "",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show/S01/E01 mkv",
+   "input": "Show/S01/E01.mkv",
+   "remove_tmdb_id_token": "Show/S01/E01.mkv"
+  },
+  {
+   "clean_folder_name": "show/s01/ mkv",
+   "extract_alpha": "showsemkv",
+   "extract_cjk": "",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show/S01/E02 mkv",
+   "input": "Show/S01/E02.mkv",
+   "remove_tmdb_id_token": "Show/S01/E02.mkv"
+  },
+  {
+   "clean_folder_name": "show/s02/ mkv",
+   "extract_alpha": "showsemkv",
+   "extract_cjk": "",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show/S02/E03 mkv",
+   "input": "Show/S02/E03.mkv",
+   "remove_tmdb_id_token": "Show/S02/E03.mkv"
+  },
+  {
+   "clean_folder_name": "show/sp/bonus mkv",
+   "extract_alpha": "showspbonusmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show sp bonus mkv",
+   "generate_folder_identifier": "Show/sp/bonus mkv",
+   "input": "Show/sp/bonus.mkv",
+   "remove_tmdb_id_token": "Show/sp/bonus.mkv"
+  },
+  {
+   "clean_folder_name": "show/specials/ova mkv",
+   "extract_alpha": "showspecialsovamkv",
+   "extract_cjk": "",
+   "extract_romaji": "show specials ova mkv",
+   "generate_folder_identifier": "Show/Specials/OVA mkv",
+   "input": "Show/Specials/OVA.mkv",
+   "remove_tmdb_id_token": "Show/Specials/OVA.mkv"
+  },
+  {
+   "clean_folder_name": "show/sps/menu mkv",
+   "extract_alpha": "showspsmenumkv",
+   "extract_cjk": "",
+   "extract_romaji": "show sps menu mkv",
+   "generate_folder_identifier": "Show/SPs/menu mkv",
+   "input": "Show/SPs/menu.mkv",
+   "remove_tmdb_id_token": "Show/SPs/menu.mkv"
+  },
+  {
+   "clean_folder_name": "show one/main mkv",
+   "extract_alpha": "showonemainmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show one main mkv",
+   "generate_folder_identifier": "Show One/main mkv",
+   "input": "Show_One/main.mkv",
+   "remove_tmdb_id_token": "Show_One/main.mkv"
+  },
+  {
+   "clean_folder_name": "showxone/main mkv",
+   "extract_alpha": "showxonemainmkv",
+   "extract_cjk": "",
+   "extract_romaji": "showxone main mkv",
+   "generate_folder_identifier": "ShowXOne/main mkv",
+   "input": "ShowXOne/main.mkv",
+   "remove_tmdb_id_token": "ShowXOne/main.mkv"
+  },
+  {
+   "clean_folder_name": "hidden mkv",
+   "extract_alpha": "hiddenmkv",
+   "extract_cjk": "",
+   "extract_romaji": "hidden mkv",
+   "generate_folder_identifier": "hidden mkv",
+   "input": ".hidden.mkv",
+   "remove_tmdb_id_token": ".hidden.mkv"
+  },
+  {
+   "clean_folder_name": "menu mkv",
+   "extract_alpha": "menumkv",
+   "extract_cjk": "",
+   "extract_romaji": "menu mkv",
+   "generate_folder_identifier": "menu mkv",
+   "input": "menu.mkv",
+   "remove_tmdb_id_token": "menu.mkv"
+  },
+  {
+   "clean_folder_name": "episode mkv",
+   "extract_alpha": "episodemkv",
+   "extract_cjk": "",
+   "extract_romaji": "episode mkv",
+   "generate_folder_identifier": "episode mkv",
+   "input": "episode.mkv",
+   "remove_tmdb_id_token": "episode.mkv"
+  },
+  {
+   "clean_folder_name": "behind mkv",
+   "extract_alpha": "behindmkv",
+   "extract_cjk": "",
+   "extract_romaji": "behind mkv",
+   "generate_folder_identifier": "behind mkv",
+   "input": "behind.mkv",
+   "remove_tmdb_id_token": "behind.mkv"
+  },
+  {
+   "clean_folder_name": "gone mkv",
+   "extract_alpha": "gonemkv",
+   "extract_cjk": "",
+   "extract_romaji": "gone mkv",
+   "generate_folder_identifier": "gone mkv",
+   "input": "gone.mkv",
+   "remove_tmdb_id_token": "gone.mkv"
+  },
+  {
+   "clean_folder_name": "main mkv",
+   "extract_alpha": "mainmkv",
+   "extract_cjk": "",
+   "extract_romaji": "main mkv",
+   "generate_folder_identifier": "main mkv",
+   "input": "main.mkv",
+   "remove_tmdb_id_token": "main.mkv"
+  },
+  {
+   "clean_folder_name": "movie/movie mkv",
+   "extract_alpha": "moviemoviemkv",
+   "extract_cjk": "",
+   "extract_romaji": "movie movie mkv",
+   "generate_folder_identifier": "Movie/movie mkv",
+   "input": "Movie/movie.mkv",
+   "remove_tmdb_id_token": "Movie/movie.mkv"
+  },
+  {
+   "clean_folder_name": "showxone/sp/bonus mkv",
+   "extract_alpha": "showxonespbonusmkv",
+   "extract_cjk": "",
+   "extract_romaji": "showxone sp bonus mkv",
+   "generate_folder_identifier": "ShowXOne/sp/bonus mkv",
+   "input": "ShowXOne/sp/bonus.mkv",
+   "remove_tmdb_id_token": "ShowXOne/sp/bonus.mkv"
+  },
+  {
+   "clean_folder_name": "我推的孩子 / oshi no ko 01 mkv",
+   "extract_alpha": "lolihouse   oshi no ko   webrip p hevcbit aac assxmkv",
+   "extract_cjk": "我推的孩子",
+   "extract_romaji": "lolihouse oshi no ko webrip hevc bit aac assx mkv",
+   "generate_folder_identifier": "我推的孩子 / Oshi no Ko 01 mkv",
+   "input": "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv",
+   "remove_tmdb_id_token": "我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv"
+  },
+  {
+   "clean_folder_name": "葬送的芙莉莲 / sousou no frieren 01v2 mkv",
+   "extract_alpha": "lolihouse   sousou no frieren  v webrip p hevcbit aacmkv",
+   "extract_cjk": "葬送的芙莉莲简繁日内封字幕",
+   "extract_romaji": "lolihouse sousou no frieren webrip hevc bit aac mkv",
+   "generate_folder_identifier": "葬送的芙莉莲 / Sousou no Frieren 01v2 mkv",
+   "input": "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "remove_tmdb_id_token": "葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv"
+  },
+  {
+   "clean_folder_name": "喵萌奶茶屋&lolihouse] 葬送的芙莉莲 / sousou no frieren 03 mkv",
+   "extract_alpha": "lolihouse   sousou no frieren   webrip p hevcbit aacmkv",
+   "extract_cjk": "喵萌奶茶屋葬送的芙莉莲简繁日内封字幕",
+   "extract_romaji": "lolihouse sousou no frieren webrip hevc bit aac mkv",
+   "generate_folder_identifier": "喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren 03 mkv",
+   "input": "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "remove_tmdb_id_token": "喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv"
+  },
+  {
+   "clean_folder_name": "喵萌奶茶屋&lolihouse] 药屋少女的呢喃 / kusuriya no hitorigoto 12 mkv",
+   "extract_alpha": "lolihouse   kusuriya no hitorigoto   webrip p hevcbit aacmkv",
+   "extract_cjk": "喵萌奶茶屋药屋少女的呢喃简繁日内封字幕",
+   "extract_romaji": "lolihouse kusuriya no hitorigoto webrip hevc bit aac mkv",
+   "generate_folder_identifier": "喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto 12 mkv",
+   "input": "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "remove_tmdb_id_token": "喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren] mp4",
+   "extract_alpha": "nekomoe kissatensousou no frierenpjpscmp",
+   "extract_cjk": "",
+   "extract_romaji": "nekomoe kissaten sousou no frieren jpsc mp",
+   "generate_folder_identifier": "Sousou no Frieren] mp4",
+   "input": "[Nekomoe kissaten][Sousou no Frieren][01][1080p][JPSC].mp4",
+   "remove_tmdb_id_token": "Sousou no Frieren][01][1080p][JPSC].mp4"
+  },
+  {
+   "clean_folder_name": "nekomoe kissaten&lolihouse] kusuriya no hitorigoto 12 mkv",
+   "extract_alpha": "nekomoe kissatenlolihouse kusuriya no hitorigoto   webrip p hevcbit aacchsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "nekomoe kissaten lolihouse kusuriya no hitorigoto webrip hevc bit aac chs mkv",
+   "generate_folder_identifier": "Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto 12 mkv",
+   "input": "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv",
+   "remove_tmdb_id_token": "Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv"
+  },
+  {
+   "clean_folder_name": "bocchi the rock ] mp4",
+   "extract_alpha": "sweetsubbocchi the rockwebrippavc bitchsmp",
+   "extract_cjk": "",
+   "extract_romaji": "sweetsub bocchi the rock webrip avc bit chs mp",
+   "generate_folder_identifier": "Bocchi the Rock!] mp4",
+   "input": "[SweetSub][Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4",
+   "remove_tmdb_id_token": "Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4"
+  },
+  {
+   "clean_folder_name": "bocchi the rock ] mp4",
+   "extract_alpha": "sweetsubbocchi the rockwebripphevc bitchtmp",
+   "extract_cjk": "",
+   "extract_romaji": "sweetsub bocchi the rock webrip hevc bit cht mp",
+   "generate_folder_identifier": "Bocchi the Rock!] mp4",
+   "input": "[SweetSub][Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4",
+   "remove_tmdb_id_token": "Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4"
+  },
+  {
+   "clean_folder_name": "jujutsu kaisen 2nd season mp4",
+   "extract_alpha": "sakurato jujutsu kaisen nd season avcbit p aacchsmp",
+   "extract_cjk": "",
+   "extract_romaji": "sakurato jujutsu kaisen nd season avc bit aac chs mp",
+   "generate_folder_identifier": "Jujutsu Kaisen 2nd Season mp4",
+   "input": "[Sakurato] Jujutsu Kaisen 2nd Season [01][AVC-8bit 1080p AAC][CHS].mp4",
+   "remove_tmdb_id_token": "Jujutsu Kaisen 2nd Season [01][AVC-8bit 1080p AAC][CHS].mp4"
+  },
+  {
+   "clean_folder_name": "tensei shitara slime datta ken 3rd season mp4",
+   "extract_alpha": "sakurato tensei shitara slime datta ken rd season avcbit p aacchtmp",
+   "extract_cjk": "",
+   "extract_romaji": "sakurato tensei shitara slime datta ken rd season avc bit aac cht mp",
+   "generate_folder_identifier": "Tensei shitara Slime Datta Ken 3rd Season mp4",
+   "input": "[Sakurato] Tensei shitara Slime Datta Ken 3rd Season [01][AVC-8bit 1080p AAC][CHT].mp4",
+   "remove_tmdb_id_token": "Tensei shitara Slime Datta Ken 3rd Season [01][AVC-8bit 1080p AAC][CHT].mp4"
+  },
+  {
+   "clean_folder_name": "千夏字幕组&lolihouse] 孤独摇滚 / bocchi the rock 01 mkv",
+   "extract_alpha": "lolihouse   bocchi the rock   webrip p hevcbit aacmkv",
+   "extract_cjk": "千夏字幕组孤独摇滚简繁内封字幕",
+   "extract_romaji": "lolihouse bocchi the rock webrip hevc bit aac mkv",
+   "generate_folder_identifier": "千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! 01 mkv",
+   "input": "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv",
+   "remove_tmdb_id_token": "千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv"
+  },
+  {
+   "clean_folder_name": "千夏字幕组] 摇曳露营△ / yuru camp 05 mp4",
+   "extract_alpha": "yuru camp   webrip p avcbit aacmp",
+   "extract_cjk": "千夏字幕组摇曳露营简体",
+   "extract_romaji": "yuru camp webrip avc bit aac mp",
+   "generate_folder_identifier": "千夏字幕组] 摇曳露营△ / Yuru Camp 05 mp4",
+   "input": "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4",
+   "remove_tmdb_id_token": "千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4"
+  },
+  {
+   "clean_folder_name": "桜都字幕组] 药屋少女的呢喃 / kusuriya no hitorigoto mp4",
+   "extract_alpha": "kusuriya no hitorigoto pmp",
+   "extract_cjk": "桜都字幕组药屋少女的呢喃简体内嵌",
+   "extract_romaji": "kusuriya no hitorigoto mp",
+   "generate_folder_identifier": "桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto mp4",
+   "input": "[桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4",
+   "remove_tmdb_id_token": "桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4"
+  },
+  {
+   "clean_folder_name": "桜都字幕组] 无职转生 / mushoku tensei mp4",
+   "extract_alpha": "mushoku tensei pmp",
+   "extract_cjk": "桜都字幕组无职转生繁体内嵌",
+   "extract_romaji": "mushoku tensei mp",
+   "generate_folder_identifier": "桜都字幕组] 无职转生 / Mushoku Tensei mp4",
+   "input": "[桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4",
+   "remove_tmdb_id_token": "桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4"
+  },
+  {
+   "clean_folder_name": "澄空学园&华盟字幕社] 名侦探柯南 / detective conan mkv",
+   "extract_alpha": "detective conan pmkv",
+   "extract_cjk": "澄空学园华盟字幕社名侦探柯南简日双语",
+   "extract_romaji": "detective conan mkv",
+   "generate_folder_identifier": "澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan mkv",
+   "input": "[澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv",
+   "remove_tmdb_id_token": "澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv"
+  },
+  {
+   "clean_folder_name": "极影字幕社] 咒术回战 / jujutsu kaisen mp4",
+   "extract_alpha": "jujutsu kaisen pmp",
+   "extract_cjk": "极影字幕社咒术回战简繁外挂",
+   "extract_romaji": "jujutsu kaisen mp",
+   "generate_folder_identifier": "极影字幕社] 咒术回战 / Jujutsu Kaisen mp4",
+   "input": "[极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4",
+   "remove_tmdb_id_token": "极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4"
+  },
+  {
+   "clean_folder_name": "银光字幕组] 孤独摇滚 / bocchi the rock mp4",
+   "extract_alpha": "bocchi the rock pmp",
+   "extract_cjk": "银光字幕组孤独摇滚简体",
+   "extract_romaji": "bocchi the rock mp",
+   "generate_folder_identifier": "银光字幕组] 孤独摇滚 / Bocchi the Rock! mp4",
+   "input": "[银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4",
+   "remove_tmdb_id_token": "银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4"
+  },
+  {
+   "clean_folder_name": "幻樱字幕组] 葬送的芙莉莲 mp4",
+   "extract_alpha": "pmp",
+   "extract_cjk": "幻樱字幕组葬送的芙莉莲简繁",
+   "extract_romaji": "mp",
+   "generate_folder_identifier": "幻樱字幕组] 葬送的芙莉莲 mp4",
+   "input": "[幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4",
+   "remove_tmdb_id_token": "幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4"
+  },
+  {
+   "clean_folder_name": "动漫国字幕组] 芙莉莲 mkv",
+   "extract_alpha": "pbdripmkv",
+   "extract_cjk": "动漫国字幕组芙莉莲简体内嵌",
+   "extract_romaji": "bdrip mkv",
+   "generate_folder_identifier": "动漫国字幕组] 芙莉莲 mkv",
+   "input": "[动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv",
+   "remove_tmdb_id_token": "动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv"
+  },
+  {
+   "clean_folder_name": "葬送的芙莉莲] mkv",
+   "extract_alpha": "dbdrawspbdriphevcbitflacmkv",
+   "extract_cjk": "葬送的芙莉莲",
+   "extract_romaji": "dbd raws bdrip hevc bit flac mkv",
+   "generate_folder_identifier": "葬送的芙莉莲] mkv",
+   "input": "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv",
+   "remove_tmdb_id_token": "葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv"
+  },
+  {
+   "clean_folder_name": "k on ] mkv",
+   "extract_alpha": "dbdrawskonpbdriphevcbitflacmkv",
+   "extract_cjk": "简繁外挂",
+   "extract_romaji": "dbd raws on bdrip hevc bit flac mkv",
+   "generate_folder_identifier": "K ON!] mkv",
+   "input": "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv",
+   "remove_tmdb_id_token": "K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv"
+  },
+  {
+   "clean_folder_name": "spy x family 01 (tx x720 aac) mp4",
+   "extract_alpha": "ohysraws spy x family   tx x x aacmp",
+   "extract_cjk": "",
+   "extract_romaji": "ohys raws spy family tx aac mp",
+   "generate_folder_identifier": "Spy x Family 01 mp4",
+   "input": "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4",
+   "remove_tmdb_id_token": "Spy x Family - 01 (TX 1280x720 x264 AAC).mp4"
+  },
+  {
+   "clean_folder_name": "yuru camp 05 (at x x720 aac) mp4",
+   "extract_alpha": "ohysraws yuru camp   atx x x aacmp",
+   "extract_cjk": "",
+   "extract_romaji": "ohys raws yuru camp at aac mp",
+   "generate_folder_identifier": "Yuru Camp 05 mp4",
+   "input": "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4",
+   "remove_tmdb_id_token": "Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4"
+  },
+  {
+   "clean_folder_name": "kimetsu no yaiba 01 mkv",
+   "extract_alpha": "erairaws kimetsu no yaiba   pmultiple subtitlemkv",
+   "extract_cjk": "",
+   "extract_romaji": "erai raws kimetsu no yaiba multiple subtitle mkv",
+   "generate_folder_identifier": "Kimetsu no Yaiba 01 mkv",
+   "input": "[Erai-raws] Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv",
+   "remove_tmdb_id_token": "Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 28 mkv",
+   "extract_alpha": "erairaws sousou no frieren   pmultiple subtitlemkv",
+   "extract_cjk": "",
+   "extract_romaji": "erai raws sousou no frieren multiple subtitle mkv",
+   "generate_folder_identifier": "Sousou no Frieren 28 mkv",
+   "input": "[Erai-raws] Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv"
+  },
+  {
+   "clean_folder_name": "one piece mkv",
+   "extract_alpha": "horriblesubs one piece   pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "horriblesubs one piece mkv",
+   "generate_folder_identifier": "One Piece 1000 mkv",
+   "input": "[HorribleSubs] One Piece - 1000 [1080p].mkv",
+   "remove_tmdb_id_token": "One Piece - 1000 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "boku no hero academia 01 mkv",
+   "extract_alpha": "horriblesubs boku no hero academia   pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "horriblesubs boku no hero academia mkv",
+   "generate_folder_identifier": "Boku no Hero Academia 01 mkv",
+   "input": "[HorribleSubs] Boku no Hero Academia - 01 [480p].mkv",
+   "remove_tmdb_id_token": "Boku no Hero Academia - 01 [480p].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 p) mkv",
+   "extract_alpha": "subsplease sousou no frieren   p abcdmkv",
+   "extract_cjk": "",
+   "extract_romaji": "subsplease sousou no frieren abcd mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 (1080p) [ABCD1234].mkv"
+  },
+  {
+   "clean_folder_name": "spy x family 12 p) mkv",
+   "extract_alpha": "subsplease spy x family   p efabmkv",
+   "extract_cjk": "",
+   "extract_romaji": "subsplease spy family mkv",
+   "generate_folder_identifier": "Spy x Family 12 mkv",
+   "input": "[SubsPlease] Spy x Family - 12 (1080p) [E5F6A7B8].mkv",
+   "remove_tmdb_id_token": "Spy x Family - 12 (1080p) [E5F6A7B8].mkv"
+  },
+  {
+   "clean_folder_name": "chainsaw man 01 mkv",
+   "extract_alpha": "ember chainsaw man   phevc bitaacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "ember chainsaw man hevc bit aac mkv",
+   "generate_folder_identifier": "Chainsaw Man 01 mkv",
+   "input": "[EMBER] Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv",
+   "remove_tmdb_id_token": "Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "bleach sennen kessen hen 01 mkv",
+   "extract_alpha": "ember bleach  sennen kessenhen   phevc bitaacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "ember bleach sennen kessen hen hevc bit aac mkv",
+   "generate_folder_identifier": "Bleach Sennen Kessen hen 01 mkv",
+   "input": "[EMBER] Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv",
+   "remove_tmdb_id_token": "Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "tensei shitara slime datta ken 3rd season 01 (bd x 10bit flac) mkv",
+   "extract_alpha": "moozzi tensei shitara slime datta ken rd season   bd x xbit flacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "moozzi tensei shitara slime datta ken rd season bd bit flac mkv",
+   "generate_folder_identifier": "Tensei shitara Slime Datta Ken 3rd Season 01 mkv",
+   "input": "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv",
+   "remove_tmdb_id_token": "Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv"
+  },
+  {
+   "clean_folder_name": "no game no life tv sp (bd x flac) mkv",
+   "extract_alpha": "moozzi no game no life  tv sp bd x x flacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "moozzi no game no life tv sp bd flac mkv",
+   "generate_folder_identifier": "No Game No Life TV SP mkv",
+   "input": "[Moozzi2] No Game No Life - TV SP (BD 1920x1080 x264 Flac).mkv",
+   "remove_tmdb_id_token": "No Game No Life - TV SP (BD 1920x1080 x264 Flac).mkv"
+  },
+  {
+   "clean_folder_name": "k on 01 (bd x yuv10 flac) mkv",
+   "extract_alpha": "snowraws kon   bd x hevcyuvp flacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "snow raws on bd hevc yuv flac mkv",
+   "generate_folder_identifier": "K ON! 01 mkv",
+   "input": "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv",
+   "remove_tmdb_id_token": "K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren] mkv",
+   "extract_alpha": "uhawingssousou no frierenx pchsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "uha wings sousou no frieren chs mkv",
+   "generate_folder_identifier": "Sousou no Frieren] mkv",
+   "input": "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren][01][x264 1080p][CHS].mkv"
+  },
+  {
+   "clean_folder_name": "yuru camp] mkv",
+   "extract_alpha": "uhawingsyuru campx pchtmkv",
+   "extract_cjk": "",
+   "extract_romaji": "uha wings yuru camp cht mkv",
+   "generate_folder_identifier": "Yuru Camp] mkv",
+   "input": "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv",
+   "remove_tmdb_id_token": "Yuru Camp][05][x264 1080p][CHT].mkv"
+  },
+  {
+   "clean_folder_name": "violet evergarden mkv",
+   "extract_alpha": "vcbstudio violet evergarden mappxflacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio violet evergarden ma flac mkv",
+   "generate_folder_identifier": "Violet Evergarden mkv",
+   "input": "[VCB-Studio] Violet Evergarden [01][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Violet Evergarden [01][Ma10p_1080p][x265_flac].mkv"
+  },
+  {
+   "clean_folder_name": "violet evergarden mkv",
+   "extract_alpha": "vcbstudio violet evergarden exmappxflacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio violet evergarden ex ma flac mkv",
+   "generate_folder_identifier": "Violet Evergarden mkv",
+   "input": "[VCB-Studio] Violet Evergarden [EX][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Violet Evergarden [EX][Ma10p_1080p][x265_flac].mkv"
+  },
+  {
+   "clean_folder_name": "koe no katachi mkv",
+   "extract_alpha": "vcbstudio koe no katachi mappxflacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio koe no katachi ma flac mkv",
+   "generate_folder_identifier": "Koe no Katachi mkv",
+   "input": "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Koe no Katachi [Ma10p_1080p][x265_flac].mkv"
+  },
+  {
+   "clean_folder_name": "re zero kara hajimeru isekai seikatsu 01 mkv",
+   "extract_alpha": "beatriceraws re zero kara hajimeru isekai seikatsu   bdrip x hevc flacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "beatrice raws re zero kara hajimeru isekai seikatsu bdrip hevc flac mkv",
+   "generate_folder_identifier": "Re Zero kara Hajimeru Isekai Seikatsu 01 mkv",
+   "input": "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv",
+   "remove_tmdb_id_token": "Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv"
+  },
+  {
+   "clean_folder_name": "fate stay night mkv",
+   "extract_alpha": "beatriceraws fate stay night bdrip x hevc flacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "beatrice raws fate stay night bdrip hevc flac mkv",
+   "generate_folder_identifier": "Fate stay night mkv",
+   "input": "[Beatrice-Raws] Fate -stay night- [01][BDRip 1920x1080 HEVC FLAC].mkv",
+   "remove_tmdb_id_token": "Fate -stay night- [01][BDRip 1920x1080 HEVC FLAC].mkv"
+  },
+  {
+   "clean_folder_name": "kaguya sama wa kokurasetai 01 mkv",
+   "extract_alpha": "judas kaguyasama wa kokurasetai   phevc x bitmultisubsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "judas kaguya sama wa kokurasetai hevc bit multi subs mkv",
+   "generate_folder_identifier": "Kaguya sama wa Kokurasetai 01 mkv",
+   "input": "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv",
+   "remove_tmdb_id_token": "Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv"
+  },
+  {
+   "clean_folder_name": "horimiya 01 mkv",
+   "extract_alpha": "judas horimiya   phevc x bitmultisubsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "judas horimiya hevc bit multi subs mkv",
+   "generate_folder_identifier": "Horimiya 01 mkv",
+   "input": "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv",
+   "remove_tmdb_id_token": "Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv"
+  },
+  {
+   "clean_folder_name": "liar liar 01 mkv",
+   "extract_alpha": "asw liar liar   p hevcaacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "asw liar liar hevc aac mkv",
+   "generate_folder_identifier": "Liar Liar 01 mkv",
+   "input": "[ASW] Liar Liar - 01 [1080p HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "Liar Liar - 01 [1080p HEVC][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "ragna crimson 01 mkv",
+   "extract_alpha": "asw ragna crimson   p hevcaacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "asw ragna crimson hevc aac mkv",
+   "generate_folder_identifier": "Ragna Crimson 01 mkv",
+   "input": "[ASW] Ragna Crimson - 01 [1080p HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "Ragna Crimson - 01 [1080p HEVC][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "葬送的芙莉莲 01 mkv",
+   "extract_alpha": "kxdf    pchsmkv",
+   "extract_cjk": "葬送的芙莉莲",
+   "extract_romaji": "kxdf chs mkv",
+   "generate_folder_identifier": "葬送的芙莉莲 01 mkv",
+   "input": "[KXDF] 葬送的芙莉莲 - 01 [1080p][CHS].mkv",
+   "remove_tmdb_id_token": "葬送的芙莉莲 - 01 [1080p][CHS].mkv"
+  },
+  {
+   "clean_folder_name": "葬送的芙莉莲 mp4",
+   "extract_alpha": "skymoonraws  avc pchsmp",
+   "extract_cjk": "葬送的芙莉莲",
+   "extract_romaji": "skymoon raws avc chs mp",
+   "generate_folder_identifier": "葬送的芙莉莲 mp4",
+   "input": "[Skymoon-Raws] 葬送的芙莉莲 [01][AVC 1080p][CHS].mp4",
+   "remove_tmdb_id_token": "葬送的芙莉莲 [01][AVC 1080p][CHS].mp4"
+  },
+  {
+   "clean_folder_name": "葬送的芙莉莲 mp4",
+   "extract_alpha": "airota  pchsmp",
+   "extract_cjk": "葬送的芙莉莲",
+   "extract_romaji": "airota chs mp",
+   "generate_folder_identifier": "葬送的芙莉莲 mp4",
+   "input": "[Airota] 葬送的芙莉莲 [01][1080p][CHS].mp4",
+   "remove_tmdb_id_token": "葬送的芙莉莲 [01][1080p][CHS].mp4"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "anime time sousou no frieren   phevc bitmultisubsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "anime time sousou no frieren hevc bit multi subs mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[Anime Time] Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv"
+  },
+  {
+   "clean_folder_name": "oshi no ko 01 mkv",
+   "extract_alpha": "anime time oshi no ko   phevc bitmultisubsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "anime time oshi no ko hevc bit multi subs mkv",
+   "generate_folder_identifier": "Oshi no Ko 01 mkv",
+   "input": "[Anime Time] Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv",
+   "remove_tmdb_id_token": "Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv"
+  },
+  {
+   "clean_folder_name": "one piece mkv",
+   "extract_alpha": "smokeraws one piece   phevcmkv",
+   "extract_cjk": "",
+   "extract_romaji": "smokeraws one piece hevc mkv",
+   "generate_folder_identifier": "One Piece 1000 mkv",
+   "input": "[SmokeRaws] One Piece - 1000 [1080p][HEVC].mkv",
+   "remove_tmdb_id_token": "One Piece - 1000 [1080p][HEVC].mkv"
+  },
+  {
+   "clean_folder_name": "jujutsu kaisen 01 mkv",
+   "extract_alpha": "ttga jujutsu kaisen   paacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "ttga jujutsu kaisen aac mkv",
+   "generate_folder_identifier": "Jujutsu Kaisen 01 mkv",
+   "input": "[TTGA] Jujutsu Kaisen - 01 [1080p][AAC].mkv",
+   "remove_tmdb_id_token": "Jujutsu Kaisen - 01 [1080p][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "oshi no ko p aac2 0 h 264 mkv",
+   "extract_alpha": "oshinokosepwebdlaachmkv",
+   "extract_cjk": "",
+   "extract_romaji": "oshi no ko web dl aac mkv",
+   "generate_folder_identifier": "Oshi no Ko S01E01 WEB DL AAC2 0 H 264 mkv",
+   "input": "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "remove_tmdb_id_token": "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren p aac2 0 h 264 mkv",
+   "extract_alpha": "sousounofrierensepwebdlaachmkv",
+   "extract_cjk": "",
+   "extract_romaji": "sousou no frieren web dl aac mkv",
+   "generate_folder_identifier": "Sousou no Frieren S01E01 WEB DL AAC2 0 H 264 mkv",
+   "input": "Sousou.no.Frieren.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "remove_tmdb_id_token": "Sousou.no.Frieren.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren p aac2 0 h 264 mkv",
+   "extract_alpha": "sousounofrierensepwebdlaachmkv",
+   "extract_cjk": "",
+   "extract_romaji": "sousou no frieren web dl aac mkv",
+   "generate_folder_identifier": "Sousou no Frieren S01E28 WEB DL AAC2 0 H 264 mkv",
+   "input": "Sousou.no.Frieren.S01E28.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "remove_tmdb_id_token": "Sousou.no.Frieren.S01E28.1080p.WEB-DL.AAC2.0.H.264.mkv"
+  },
+  {
+   "clean_folder_name": "frieren beyond journeys end p amzn ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "frierenbeyondjourneysendsepamznwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "frieren beyond journeys end amzn web dl ddp varyg mkv",
+   "generate_folder_identifier": "Frieren Beyond Journeys End S01E01 AMZN WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Frieren.Beyond.Journeys.End.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Frieren.Beyond.Journeys.End.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "bocchi the rock p amzn ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "bocchitherocksepamznwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "bocchi the rock amzn web dl ddp varyg mkv",
+   "generate_folder_identifier": "Bocchi the Rock S01E01 AMZN WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Bocchi.the.Rock.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Bocchi.the.Rock.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "jujutsu kaisen p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "jujutsukaisensepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "jujutsu kaisen cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "Jujutsu Kaisen S02E01 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Jujutsu.Kaisen.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Jujutsu.Kaisen.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "attack on titan p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "attackontitansepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "attack on titan cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "Attack on Titan S04E28 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Attack.on.Titan.S04E28.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Attack.on.Titan.S04E28.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "one piece s01e p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "onepiecesepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "one piece cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "One Piece S01E1000 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "One.Piece.S01E1000.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "One.Piece.S01E1000.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "kimetsu no yaiba p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "kimetsunoyaibasepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "kimetsu no yaiba cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "Kimetsu no Yaiba S04E01 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Kimetsu.no.Yaiba.S04E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Kimetsu.no.Yaiba.S04E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "spy x family p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "spyxfamilysepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "spy family cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "Spy x Family S02E01 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Spy.x.Family.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Spy.x.Family.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "chainsaw man p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "chainsawmansepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "chainsaw man cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "Chainsaw Man S01E01 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Chainsaw.Man.S01E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Chainsaw.Man.S01E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "mushoku tensei p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "mushokutenseisepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "mushoku tensei cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "Mushoku Tensei S02E01 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Mushoku.Tensei.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Mushoku.Tensei.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "tensei shitara slime datta ken p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "tenseishitaraslimedattakensepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "tensei shitara slime datta ken cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "Tensei shitara Slime Datta Ken S03E01 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "boku no hero academia p cr ddp2 0 h 264 varyg mkv",
+   "extract_alpha": "bokunoheroacademiasepcrwebdlddphvarygmkv",
+   "extract_cjk": "",
+   "extract_romaji": "boku no hero academia cr web dl ddp varyg mkv",
+   "generate_folder_identifier": "Boku no Hero Academia S07E01 CR WEB DL DDP2 0 H 264 VARYG mkv",
+   "input": "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv"
+  },
+  {
+   "clean_folder_name": "show s01e01e02 p mkv",
+   "extract_alpha": "showseepwebdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show web dl mkv",
+   "generate_folder_identifier": "Show S01E01E02 WEB DL mkv",
+   "input": "Show.S01E01E02.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.S01E01E02.1080p.WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "show p mkv",
+   "extract_alpha": "showseepwebdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show web dl mkv",
+   "generate_folder_identifier": "Show S01E01 E02 WEB DL mkv",
+   "input": "Show.S01E01-E02.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.S01E01-E02.1080p.WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "show p mkv",
+   "extract_alpha": "showsepwebdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show web dl mkv",
+   "generate_folder_identifier": "Show S01 E01 WEB DL mkv",
+   "input": "Show.S01.E01.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.S01.E01.1080p.WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "show s01 p mkv",
+   "extract_alpha": "shows eppwebdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show ep web dl mkv",
+   "generate_folder_identifier": "Show S01 EP01 WEB DL mkv",
+   "input": "Show.S01 EP01.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.S01 EP01.1080p.WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "show episode title mkv",
+   "extract_alpha": "show  se  episode titlemkv",
+   "extract_cjk": "",
+   "extract_romaji": "show episode title mkv",
+   "generate_folder_identifier": "Show S01E01 Episode Title mkv",
+   "input": "Show - S01E01 - Episode Title.mkv",
+   "remove_tmdb_id_token": "Show - S01E01 - Episode Title.mkv"
+  },
+  {
+   "clean_folder_name": "show season 1 mkv",
+   "extract_alpha": "show season  episode mkv",
+   "extract_cjk": "",
+   "extract_romaji": "show season episode mkv",
+   "generate_folder_identifier": "Show Season 1 Episode 5 mkv",
+   "input": "Show Season 1 Episode 5.mkv",
+   "remove_tmdb_id_token": "Show Season 1 Episode 5.mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "showepmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show ep mkv",
+   "generate_folder_identifier": "Show Ep 05 mkv",
+   "input": "Show.Ep.05.mkv",
+   "remove_tmdb_id_token": "Show.Ep.05.mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "showxhdtvmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show hdtv mkv",
+   "generate_folder_identifier": "Show 1x05 HDTV mkv",
+   "input": "Show.1x05.HDTV.mkv",
+   "remove_tmdb_id_token": "Show.1x05.HDTV.mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show mkv",
+   "extract_cjk": "第话",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show 第5话 mkv",
+   "input": "Show 第5话.mkv",
+   "remove_tmdb_id_token": "Show 第5话.mkv"
+  },
+  {
+   "clean_folder_name": "show p mkv",
+   "extract_alpha": "showpmkv",
+   "extract_cjk": "第集",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show 第05集 mkv",
+   "input": "Show.第05集.1080p.mkv",
+   "remove_tmdb_id_token": "Show.第05集.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "show #05 mkv",
+   "extract_alpha": "show mkv",
+   "extract_cjk": "",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show #05 mkv",
+   "input": "Show #05.mkv",
+   "remove_tmdb_id_token": "Show #05.mkv"
+  },
+  {
+   "clean_folder_name": "show ＃05 mkv",
+   "extract_alpha": "show mkv",
+   "extract_cjk": "",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show ＃05 mkv",
+   "input": "Show ＃05.mkv",
+   "remove_tmdb_id_token": "Show ＃05.mkv"
+  },
+  {
+   "clean_folder_name": "show no 05 mkv",
+   "extract_alpha": "show nomkv",
+   "extract_cjk": "",
+   "extract_romaji": "show no mkv",
+   "generate_folder_identifier": "Show No 05 mkv",
+   "input": "Show No.05.mkv",
+   "remove_tmdb_id_token": "Show No.05.mkv"
+  },
+  {
+   "clean_folder_name": "show vol 02 mkv",
+   "extract_alpha": "show volmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show vol mkv",
+   "generate_folder_identifier": "Show Vol 02 mkv",
+   "input": "Show Vol.02.mkv",
+   "remove_tmdb_id_token": "Show Vol.02.mkv"
+  },
+  {
+   "clean_folder_name": "show vol 12 mkv",
+   "extract_alpha": "showvolmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show vol mkv",
+   "generate_folder_identifier": "Show VOL 12 mkv",
+   "input": "Show.VOL.12.mkv",
+   "remove_tmdb_id_token": "Show.VOL.12.mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show mappxflacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show ma flac mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "Show [01][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Show [01][Ma10p_1080p][x265_flac].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show mappxflacchsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show ma flac chs mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "Show [12][Ma10p_1080p][x265_flac][CHS].mkv",
+   "remove_tmdb_id_token": "Show [12][Ma10p_1080p][x265_flac][CHS].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "group show pchsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show chs mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "[Group] Show [01][1080p][CHS].mkv",
+   "remove_tmdb_id_token": "Show [01][1080p][CHS].mkv"
+  },
+  {
+   "clean_folder_name": "show 01 mkv",
+   "extract_alpha": "group show   pchsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show chs mkv",
+   "generate_folder_identifier": "Show 01 mkv",
+   "input": "[Group] Show - 01 [1080p][CHS].mkv",
+   "remove_tmdb_id_token": "Show - 01 [1080p][CHS].mkv"
+  },
+  {
+   "clean_folder_name": "show] mkv",
+   "extract_alpha": "groupshowpchsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show chs mkv",
+   "generate_folder_identifier": "Show] mkv",
+   "input": "[Group][Show][01][1080p][CHS].mkv",
+   "remove_tmdb_id_token": "Show][01][1080p][CHS].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "group show vpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "[Group] Show [01v2][1080p].mkv",
+   "remove_tmdb_id_token": "Show [01v2][1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "group show ovapmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show ova mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "[Group] Show [OVA][1080p].mkv",
+   "remove_tmdb_id_token": "Show [OVA][1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "group show ncoppmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show ncop mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "[Group] Show [NCOP][1080p].mkv",
+   "remove_tmdb_id_token": "Show [NCOP][1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "group show ncedpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show nced mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "[Group] Show [NCED][1080p].mkv",
+   "remove_tmdb_id_token": "Show [NCED][1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "group show menupmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show menu mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "[Group] Show [Menu][1080p].mkv",
+   "remove_tmdb_id_token": "Show [Menu][1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "group show pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "[Group] Show [01-12][1080p].mkv",
+   "remove_tmdb_id_token": "Show [01-12][1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "group show spbdripmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group show sp bdrip mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "[Group] Show [01-12+SP][BDRip].mkv",
+   "remove_tmdb_id_token": "Show [01-12+SP][BDRip].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "Show [1080p].mkv",
+   "remove_tmdb_id_token": "Show [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show xflacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show flac mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "Show [x265_flac].mkv",
+   "remove_tmdb_id_token": "Show [x265_flac].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show hevcaacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show hevc aac mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "Show [HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "Show [HEVC][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show bitphevcmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show bit hevc mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "Show [10bit][1080P][HEVC].mkv",
+   "remove_tmdb_id_token": "Show [10bit][1080P][HEVC].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show bitpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show bit mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "Show [8bit][720p].mkv",
+   "remove_tmdb_id_token": "Show [8bit][720p].mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show bitpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show bit mkv",
+   "generate_folder_identifier": "Show mkv",
+   "input": "Show [12bit][2160p].mkv",
+   "remove_tmdb_id_token": "Show [12bit][2160p].mkv"
+  },
+  {
+   "clean_folder_name": "show ma10p mkv",
+   "extract_alpha": "show mapmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show ma mkv",
+   "generate_folder_identifier": "Show MA10P mkv",
+   "input": "Show MA10P.mkv",
+   "remove_tmdb_id_token": "Show MA10P.mkv"
+  },
+  {
+   "clean_folder_name": "show hi10p mkv",
+   "extract_alpha": "show hipmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show hi mkv",
+   "generate_folder_identifier": "Show Hi10P mkv",
+   "input": "Show Hi10P.mkv",
+   "remove_tmdb_id_token": "Show Hi10P.mkv"
+  },
+  {
+   "clean_folder_name": "show 4k mkv",
+   "extract_alpha": "show kmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show 4K mkv",
+   "input": "Show 4K.mkv",
+   "remove_tmdb_id_token": "Show 4K.mkv"
+  },
+  {
+   "clean_folder_name": "show 8k mkv",
+   "extract_alpha": "show kmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show 8K mkv",
+   "input": "Show 8K.mkv",
+   "remove_tmdb_id_token": "Show 8K.mkv"
+  },
+  {
+   "clean_folder_name": "show mkv",
+   "extract_alpha": "show webdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show web dl mkv",
+   "generate_folder_identifier": "Show WEB DL mkv",
+   "input": "Show WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "show p mkv",
+   "extract_alpha": "showbdrippxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show bdrip mkv",
+   "generate_folder_identifier": "Show BDRip x265 mkv",
+   "input": "Show.BDRip.1080p.x265.mkv",
+   "remove_tmdb_id_token": "Show.BDRip.1080p.x265.mkv"
+  },
+  {
+   "clean_folder_name": "show p mkv",
+   "extract_alpha": "showpwebdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show web dl mkv",
+   "generate_folder_identifier": "Show 2024 WEB DL mkv",
+   "input": "Show.2024.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.2024.1080p.WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "喵萌奶茶屋 ★10月新番★ mp4",
+   "extract_alpha": "pmp",
+   "extract_cjk": "喵萌奶茶屋月新番葬送的芙莉莲简日双语",
+   "extract_romaji": "mp",
+   "generate_folder_identifier": "【喵萌奶茶屋】★10月新番★ mp4",
+   "input": "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语].mp4",
+   "remove_tmdb_id_token": "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语].mp4"
+  },
+  {
+   "clean_folder_name": "喵萌奶茶屋 ★01月新番★ mp4",
+   "extract_alpha": "pmp",
+   "extract_cjk": "喵萌奶茶屋月新番我推的孩子简繁内封",
+   "extract_romaji": "mp",
+   "generate_folder_identifier": "【喵萌奶茶屋】★01月新番★ mp4",
+   "input": "【喵萌奶茶屋】★01月新番★[我推的孩子][01][1080p][简繁内封].mp4",
+   "remove_tmdb_id_token": "【喵萌奶茶屋】★01月新番★[我推的孩子][01][1080p][简繁内封].mp4"
+  },
+  {
+   "clean_folder_name": "lolihouse 葬送的芙莉莲 01 mkv",
+   "extract_alpha": "lolihouse   webrip p hevcbit aacmkv",
+   "extract_cjk": "葬送的芙莉莲",
+   "extract_romaji": "lolihouse webrip hevc bit aac mkv",
+   "generate_folder_identifier": "【LoliHouse】葬送的芙莉莲 01 mkv",
+   "input": "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv",
+   "remove_tmdb_id_token": "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv"
+  },
+  {
+   "clean_folder_name": "oshi no ko] mp4",
+   "extract_alpha": "skymoonrawsoshi no koavc pchsmp",
+   "extract_cjk": "",
+   "extract_romaji": "skymoon raws oshi no ko avc chs mp",
+   "generate_folder_identifier": "Oshi no Ko] mp4",
+   "input": "[Skymoon-Raws][Oshi no Ko][01][AVC 1080p][CHS].mp4",
+   "remove_tmdb_id_token": "Oshi no Ko][01][AVC 1080p][CHS].mp4"
+  },
+  {
+   "clean_folder_name": "sousou no frieren] mp4",
+   "extract_alpha": "airotasousou no frierenpchsmp",
+   "extract_cjk": "",
+   "extract_romaji": "airota sousou no frieren chs mp",
+   "generate_folder_identifier": "Sousou no Frieren] mp4",
+   "input": "[Airota][Sousou no Frieren][01][1080p][CHS].mp4",
+   "remove_tmdb_id_token": "Sousou no Frieren][01][1080p][CHS].mp4"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "kuramori sousou no frieren   paacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "kuramori sousou no frieren aac mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[Kuramori] Sousou no Frieren - 01 [1080p][AAC].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p][AAC].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "yameii sousou no frieren   english dub cr webdl p h aacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "yameii sousou no frieren english dub cr web dl aac mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "golumpa sousou no frieren   english dub cr webdl p h aacmkv",
+   "extract_cjk": "",
+   "extract_romaji": "golumpa sousou no frieren english dub cr web dl aac mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "scy sousou no frieren   pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "scy sousou no frieren mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[SCY] Sousou no Frieren - 01 [1080p].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "pas sousou no frieren   phevcmkv",
+   "extract_cjk": "",
+   "extract_romaji": "pas sousou no frieren hevc mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[PAS] Sousou no Frieren - 01 [1080p][HEVC].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p][HEVC].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "reza sousou no frieren   pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "reza sousou no frieren mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[Reza] Sousou no Frieren - 01 [1080p].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "zer sousou no frieren   pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "zer sousou no frieren mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[Zer0] Sousou no Frieren - 01 [1080p].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 mkv",
+   "extract_alpha": "mtbb sousou no frieren   pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "mtbb sousou no frieren mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "[MTBB] Sousou no Frieren - 01 [1080p].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 (cr x aac) mp4",
+   "extract_alpha": "tsundereraws sousou no frieren   cr x x aacmp",
+   "extract_cjk": "",
+   "extract_romaji": "tsundere raws sousou no frieren cr aac mp",
+   "generate_folder_identifier": "Sousou no Frieren 01 mp4",
+   "input": "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4"
+  },
+  {
+   "clean_folder_name": "sousou no frieren 01 p) mkv",
+   "extract_alpha": "sousou no frieren   p multisubmkv",
+   "extract_cjk": "",
+   "extract_romaji": "sousou no frieren multi sub mkv",
+   "generate_folder_identifier": "Sousou no Frieren 01 mkv",
+   "input": "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv"
+  },
+  {
+   "clean_folder_name": "the matrix p uhd terminal mkv",
+   "extract_alpha": "thematrixpuhdblurayxterminalmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix uhd bluray terminal mkv",
+   "generate_folder_identifier": "The Matrix 1999 UHD BluRay x265 TERMiNAL mkv",
+   "input": "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv",
+   "remove_tmdb_id_token": "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv"
+  },
+  {
+   "clean_folder_name": "the matrix mkv",
+   "extract_alpha": "the matrix  tmdbidmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix tmdbid mkv",
+   "generate_folder_identifier": "The Matrix mkv",
+   "input": "The Matrix (1999) [tmdbid=603].mkv",
+   "remove_tmdb_id_token": "The Matrix (1999) .mkv"
+  },
+  {
+   "clean_folder_name": "the matrix p group mkv",
+   "extract_alpha": "thematrixpblurayxgroupmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix bluray group mkv",
+   "generate_folder_identifier": "The Matrix 1999 BluRay x264 GROUP mkv",
+   "input": "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv",
+   "remove_tmdb_id_token": "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv"
+  },
+  {
+   "clean_folder_name": "inception p group mkv",
+   "extract_alpha": "inceptionpblurayxgroupmkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception bluray group mkv",
+   "generate_folder_identifier": "Inception 2010 BluRay x264 GROUP mkv",
+   "input": "Inception.2010.1080p.BluRay.x264-GROUP.mkv",
+   "remove_tmdb_id_token": "Inception.2010.1080p.BluRay.x264-GROUP.mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inception  tmdbidmkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdbid mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception (2010) [tmdbid=27205].mkv",
+   "remove_tmdb_id_token": "Inception (2010) .mkv"
+  },
+  {
+   "clean_folder_name": "interstellar mkv",
+   "extract_alpha": "interstellar  tmdbpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "interstellar tmdb mkv",
+   "generate_folder_identifier": "Interstellar mkv",
+   "input": "Interstellar (2014) [tmdb-157336][1080p].mkv",
+   "remove_tmdb_id_token": "Interstellar (2014) [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "the dark knight mkv",
+   "extract_alpha": "group the dark knight  bluray p x dtsmkv",
+   "extract_cjk": "",
+   "extract_romaji": "group the dark knight bluray dts mkv",
+   "generate_folder_identifier": "The Dark Knight mkv",
+   "input": "[Group] The Dark Knight (2008) [BluRay 1080p x264 DTS].mkv",
+   "remove_tmdb_id_token": "The Dark Knight (2008) [BluRay 1080p x264 DTS].mkv"
+  },
+  {
+   "clean_folder_name": "the dark knight p mkv",
+   "extract_alpha": "thedarkknightpblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the dark knight bluray mkv",
+   "generate_folder_identifier": "The Dark Knight 2008 BluRay x264 mkv",
+   "input": "The.Dark.Knight.2008.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "The.Dark.Knight.2008.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "流浪地球2 the wandering earth ii p h265 mkv",
+   "extract_alpha": "thewanderingearthiipwebdlhmkv",
+   "extract_cjk": "流浪地球",
+   "extract_romaji": "the wandering earth ii web dl mkv",
+   "generate_folder_identifier": "流浪地球2 The Wandering Earth II 2023 WEB DL H265 mkv",
+   "input": "流浪地球2.The.Wandering.Earth.II.2023.2160p.WEB-DL.H265.mkv",
+   "remove_tmdb_id_token": "流浪地球2.The.Wandering.Earth.II.2023.2160p.WEB-DL.H265.mkv"
+  },
+  {
+   "clean_folder_name": "流浪地球 mkv",
+   "extract_alpha": "tmdbidmkv",
+   "extract_cjk": "流浪地球",
+   "extract_romaji": "tmdbid mkv",
+   "generate_folder_identifier": "流浪地球 mkv",
+   "input": "流浪地球 (2019) [tmdbid=535167].mkv",
+   "remove_tmdb_id_token": "流浪地球 (2019) .mkv"
+  },
+  {
+   "clean_folder_name": "满江红 mkv",
+   "extract_alpha": "tmdbid mkv",
+   "extract_cjk": "满江红",
+   "extract_romaji": "tmdbid mkv",
+   "generate_folder_identifier": "满江红 mkv",
+   "input": "满江红 (2023) [tmdbid 1000000].mkv",
+   "remove_tmdb_id_token": "满江红 (2023) .mkv"
+  },
+  {
+   "clean_folder_name": "寄生虫 parasite korean p aaa mkv",
+   "extract_alpha": "parasitekoreanpblurayxaaamkv",
+   "extract_cjk": "寄生虫",
+   "extract_romaji": "parasite korean bluray aaa mkv",
+   "generate_folder_identifier": "寄生虫 Parasite 2019 KOREAN BluRay x264 AAA mkv",
+   "input": "寄生虫.Parasite.2019.KOREAN.1080p.BluRay.x264-AAA.mkv",
+   "remove_tmdb_id_token": "寄生虫.Parasite.2019.KOREAN.1080p.BluRay.x264-AAA.mkv"
+  },
+  {
+   "clean_folder_name": "spider man across the spider verse p mkv",
+   "extract_alpha": "spidermanacrossthespiderversepwebripxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "spider man across the spider verse webrip mkv",
+   "generate_folder_identifier": "Spider Man Across the Spider Verse 2023 WEBRip x264 mkv",
+   "input": "Spider-Man.Across.the.Spider-Verse.2023.1080p.WEBRip.x264.mkv",
+   "remove_tmdb_id_token": "Spider-Man.Across.the.Spider-Verse.2023.1080p.WEBRip.x264.mkv"
+  },
+  {
+   "clean_folder_name": "spider man homecoming mkv",
+   "extract_alpha": "spiderman homecomingmkv",
+   "extract_cjk": "",
+   "extract_romaji": "spider man homecoming mkv",
+   "generate_folder_identifier": "Spider Man Homecoming mkv",
+   "input": "Spider-Man Homecoming.mkv",
+   "remove_tmdb_id_token": "Spider-Man Homecoming.mkv"
+  },
+  {
+   "clean_folder_name": "oppenheimer p ddp5 1 atmos h 265 flux mkv",
+   "extract_alpha": "oppenheimerpwebdlddpatmoshfluxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "oppenheimer web dl ddp atmos flux mkv",
+   "generate_folder_identifier": "Oppenheimer 2023 WEB DL DDP5 1 Atmos H 265 FLUX mkv",
+   "input": "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv",
+   "remove_tmdb_id_token": "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv"
+  },
+  {
+   "clean_folder_name": "你的名字。 mkv",
+   "extract_alpha": "bdrip pmkv",
+   "extract_cjk": "你的名字",
+   "extract_romaji": "bdrip mkv",
+   "generate_folder_identifier": "你的名字。 mkv",
+   "input": "你的名字。 (2016) [BDRip 1080p].mkv",
+   "remove_tmdb_id_token": "你的名字。 (2016) [BDRip 1080p].mkv"
+  },
+  {
+   "clean_folder_name": "千与千寻 mkv",
+   "extract_alpha": "tmdbidpmkv",
+   "extract_cjk": "千与千寻",
+   "extract_romaji": "tmdbid mkv",
+   "generate_folder_identifier": "千与千寻 mkv",
+   "input": "千与千寻 [tmdbid=129][1080p].mkv",
+   "remove_tmdb_id_token": "千与千寻 [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "avatar extended mkv",
+   "extract_alpha": "avatar  extended imdbidttmkv",
+   "extract_cjk": "",
+   "extract_romaji": "avatar extended imdbid tt mkv",
+   "generate_folder_identifier": "Avatar Extended mkv",
+   "input": "Avatar (2009) Extended [imdbid-tt0499549].mkv",
+   "remove_tmdb_id_token": "Avatar (2009) Extended [imdbid-tt0499549].mkv"
+  },
+  {
+   "clean_folder_name": "avatar extended p mkv",
+   "extract_alpha": "avatarextendedpblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "avatar extended bluray mkv",
+   "generate_folder_identifier": "Avatar 2009 Extended BluRay x264 mkv",
+   "input": "Avatar.2009.Extended.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Avatar.2009.Extended.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "imdbidtt inceptionmkv",
+   "extract_cjk": "",
+   "extract_romaji": "imdbid tt inception mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "[imdbid-tt1375666] Inception.mkv",
+   "remove_tmdb_id_token": "Inception.mkv"
+  },
+  {
+   "clean_folder_name": "blade runner p mkv",
+   "extract_alpha": "bladerunnerpblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "blade runner bluray mkv",
+   "generate_folder_identifier": "Blade Runner 2049 2017 BluRay x264 mkv",
+   "input": "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "blade runner p uhd mkv",
+   "extract_alpha": "bladerunnerpuhdblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "blade runner uhd bluray mkv",
+   "generate_folder_identifier": "Blade Runner 2049 2017 UHD BluRay x265 mkv",
+   "input": "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv",
+   "remove_tmdb_id_token": "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv"
+  },
+  {
+   "clean_folder_name": "a space odyssey p mkv",
+   "extract_alpha": "aspaceodysseypmkv",
+   "extract_cjk": "",
+   "extract_romaji": "space odyssey mkv",
+   "generate_folder_identifier": "2001 A Space Odyssey 1968 mkv",
+   "input": "2001.A.Space.Odyssey.1968.1080p.mkv",
+   "remove_tmdb_id_token": "2001.A.Space.Odyssey.1968.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "p mkv",
+   "extract_alpha": "pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "mkv",
+   "generate_folder_identifier": "1917 2019 mkv",
+   "input": "1917.2019.1080p.mkv",
+   "remove_tmdb_id_token": "1917.2019.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "alien directors cut p mkv",
+   "extract_alpha": "aliendirectorscutpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "alien directors cut mkv",
+   "generate_folder_identifier": "Alien 1979 Directors Cut mkv",
+   "input": "Alien.1979.Directors.Cut.1080p.mkv",
+   "remove_tmdb_id_token": "Alien.1979.Directors.Cut.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "alien p uhd mkv",
+   "extract_alpha": "alienpuhdmkv",
+   "extract_cjk": "",
+   "extract_romaji": "alien uhd mkv",
+   "generate_folder_identifier": "Alien 1979 UHD mkv",
+   "input": "Alien.1979.2160p.UHD.mkv",
+   "remove_tmdb_id_token": "Alien.1979.2160p.UHD.mkv"
+  },
+  {
+   "clean_folder_name": "the lord of the rings the fellowship of the ring extended p mkv",
+   "extract_alpha": "thelordoftheringsthefellowshipoftheringextendedpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the lord of the rings the fellowship of the ring extended mkv",
+   "generate_folder_identifier": "The Lord of the Rings The Fellowship of the Ring 2001 EXTENDED mkv",
+   "input": "The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.EXTENDED.1080p.mkv",
+   "remove_tmdb_id_token": "The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.EXTENDED.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "the lord of the rings the two towers extended p mkv",
+   "extract_alpha": "thelordoftheringsthetwotowersextendedpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the lord of the rings the two towers extended mkv",
+   "generate_folder_identifier": "The Lord of the Rings The Two Towers 2002 EXTENDED mkv",
+   "input": "The.Lord.of.the.Rings.The.Two.Towers.2002.EXTENDED.1080p.mkv",
+   "remove_tmdb_id_token": "The.Lord.of.the.Rings.The.Two.Towers.2002.EXTENDED.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "dune part two p mkv",
+   "extract_alpha": "duneparttwopwebdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "dune part two web dl mkv",
+   "generate_folder_identifier": "Dune Part Two 2024 WEB DL mkv",
+   "input": "Dune.Part.Two.2024.2160p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Dune.Part.Two.2024.2160p.WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "dune p mkv",
+   "extract_alpha": "dunepblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "dune bluray mkv",
+   "generate_folder_identifier": "Dune 2021 BluRay x264 mkv",
+   "input": "Dune.2021.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Dune.2021.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "everything everywhere all at once p mkv",
+   "extract_alpha": "everythingeverywhereallatoncepwebdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "everything everywhere all at once web dl mkv",
+   "generate_folder_identifier": "Everything Everywhere All at Once 2022 WEB DL mkv",
+   "input": "Everything.Everywhere.All.at.Once.2022.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Everything.Everywhere.All.at.Once.2022.1080p.WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "top gun maverick p mkv",
+   "extract_alpha": "topgunmaverickpblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "top gun maverick bluray mkv",
+   "generate_folder_identifier": "Top Gun Maverick 2022 BluRay x264 mkv",
+   "input": "Top.Gun.Maverick.2022.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Top.Gun.Maverick.2022.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "john wick 4 p mkv",
+   "extract_alpha": "johnwickpwebdlmkv",
+   "extract_cjk": "",
+   "extract_romaji": "john wick web dl mkv",
+   "generate_folder_identifier": "John Wick 4 2023 WEB DL mkv",
+   "input": "John.Wick.4.2023.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "John.Wick.4.2023.1080p.WEB-DL.mkv"
+  },
+  {
+   "clean_folder_name": "the grand budapest hotel p mkv",
+   "extract_alpha": "thegrandbudapesthotelpblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the grand budapest hotel bluray mkv",
+   "generate_folder_identifier": "The Grand Budapest Hotel 2014 BluRay x264 mkv",
+   "input": "The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "whiplash p mkv",
+   "extract_alpha": "whiplashpblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "whiplash bluray mkv",
+   "generate_folder_identifier": "Whiplash 2014 BluRay x264 mkv",
+   "input": "Whiplash.2014.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Whiplash.2014.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "pulp fiction p mkv",
+   "extract_alpha": "pulpfictionpblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "pulp fiction bluray mkv",
+   "generate_folder_identifier": "Pulp Fiction 1994 BluRay x264 mkv",
+   "input": "Pulp.Fiction.1994.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Pulp.Fiction.1994.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "forrest gump p mkv",
+   "extract_alpha": "forrestgumppblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "forrest gump bluray mkv",
+   "generate_folder_identifier": "Forrest Gump 1994 BluRay x264 mkv",
+   "input": "Forrest.Gump.1994.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Forrest.Gump.1994.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "the shawshank redemption p mkv",
+   "extract_alpha": "theshawshankredemptionpblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the shawshank redemption bluray mkv",
+   "generate_folder_identifier": "The Shawshank Redemption 1994 BluRay x264 mkv",
+   "input": "The.Shawshank.Redemption.1994.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "The.Shawshank.Redemption.1994.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "spirited away p mkv",
+   "extract_alpha": "spiritedawaypblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "spirited away bluray mkv",
+   "generate_folder_identifier": "Spirited Away 2001 BluRay x264 mkv",
+   "input": "Spirited.Away.2001.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Spirited.Away.2001.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "princess mononoke p mkv",
+   "extract_alpha": "princessmononokepblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "princess mononoke bluray mkv",
+   "generate_folder_identifier": "Princess Mononoke 1997 BluRay x264 mkv",
+   "input": "Princess.Mononoke.1997.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Princess.Mononoke.1997.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "my neighbor totoro p mkv",
+   "extract_alpha": "myneighbortotoropblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "my neighbor totoro bluray mkv",
+   "generate_folder_identifier": "My Neighbor Totoro 1988 BluRay x264 mkv",
+   "input": "My.Neighbor.Totoro.1988.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "My.Neighbor.Totoro.1988.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "your name p mkv",
+   "extract_alpha": "yournamepblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "your name bluray mkv",
+   "generate_folder_identifier": "Your Name 2016 BluRay x264 mkv",
+   "input": "Your.Name.2016.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Your.Name.2016.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "weathering with you p mkv",
+   "extract_alpha": "weatheringwithyoupblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "weathering with you bluray mkv",
+   "generate_folder_identifier": "Weathering with You 2019 BluRay x264 mkv",
+   "input": "Weathering.with.You.2019.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Weathering.with.You.2019.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "suzume p mkv",
+   "extract_alpha": "suzumepblurayxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "suzume bluray mkv",
+   "generate_folder_identifier": "Suzume 2022 BluRay x264 mkv",
+   "input": "Suzume.2022.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Suzume.2022.1080p.BluRay.x264.mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "tmdbid inception mkv",
+   "extract_cjk": "",
+   "extract_romaji": "tmdbid inception mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "[tmdbid=27205] Inception (2010).mkv",
+   "remove_tmdb_id_token": "Inception (2010).mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "tmdb inceptionmkv",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb inception mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "[tmdb=27205] Inception.mkv",
+   "remove_tmdb_id_token": "Inception.mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "tmdb inceptionmkv",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb inception mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "[TMDB-27205] Inception.mkv",
+   "remove_tmdb_id_token": "Inception.mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "tmdbid inceptionmkv",
+   "extract_cjk": "",
+   "extract_romaji": "tmdbid inception mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "[TMDBID:27205] Inception.mkv",
+   "remove_tmdb_id_token": "Inception.mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inception tmdbidimdbidttmkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdbid imdbid tt mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception [tmdbid=27205][imdbid-tt1375666].mkv",
+   "remove_tmdb_id_token": "Inception [imdbid-tt1375666].mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inception tmdbid tmdbidmkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdbid tmdbid mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception [tmdbid=27205] [tmdbid=27206].mkv",
+   "remove_tmdb_id_token": "Inception .mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inceptiontmdbmkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdb mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception.tmdb=27205.mkv",
+   "remove_tmdb_id_token": "Inception. .mkv"
+  },
+  {
+   "clean_folder_name": "inception p mkv",
+   "extract_alpha": "inception tmdb  pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdb mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception tmdb 27205 1080p.mkv",
+   "remove_tmdb_id_token": "Inception 1080p.mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inception tmdbmoviemkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdb movie mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception tmdb:movie:27205.mkv",
+   "remove_tmdb_id_token": "Inception .mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inception tmdbmoviemkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdb movie mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception tmdb.movie.27205.mkv",
+   "remove_tmdb_id_token": "Inception .mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inception tmdbid mkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdbid mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception [tmdbid 27205].mkv",
+   "remove_tmdb_id_token": "Inception .mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inception tmdbidmkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdb id mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception [tmdb_id=27205].mkv",
+   "remove_tmdb_id_token": "Inception [ _id=27205].mkv"
+  },
+  {
+   "clean_folder_name": "inception mkv",
+   "extract_alpha": "inception tmdbidmkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception tmdbid mkv",
+   "generate_folder_identifier": "Inception mkv",
+   "input": "Inception [tmdbid-27205].mkv",
+   "remove_tmdb_id_token": "Inception .mkv"
+  },
+  {
+   "clean_folder_name": "inception p dts hd ma 5 1 mkv",
+   "extract_alpha": "inception  p bluray x dtshd ma mkv",
+   "extract_cjk": "",
+   "extract_romaji": "inception bluray dts hd ma mkv",
+   "generate_folder_identifier": "Inception BluRay x264 DTS HD MA 5 1 mkv",
+   "input": "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv",
+   "remove_tmdb_id_token": "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv"
+  },
+  {
+   "clean_folder_name": "movie name p mkv",
+   "extract_alpha": "movienamepmkv",
+   "extract_cjk": "",
+   "extract_romaji": "movie name mkv",
+   "generate_folder_identifier": "Movie Name 2024 mkv",
+   "input": "Movie.Name.2024.1080p.mkv",
+   "remove_tmdb_id_token": "Movie.Name.2024.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "movie mkv",
+   "extract_alpha": "movie  pmkv",
+   "extract_cjk": "",
+   "extract_romaji": "movie mkv",
+   "generate_folder_identifier": "Movie mkv",
+   "input": "Movie (2024) [1080p].mkv",
+   "remove_tmdb_id_token": "Movie (2024) [1080p].mkv"
+  },
+  {
+   "clean_folder_name": "movie name mkv",
+   "extract_alpha": "movienamemkv",
+   "extract_cjk": "",
+   "extract_romaji": "movie name mkv",
+   "generate_folder_identifier": "Movie Name 1999 mkv",
+   "input": "Movie.Name.1999.mkv",
+   "remove_tmdb_id_token": "Movie.Name.1999.mkv"
+  },
+  {
+   "clean_folder_name": "movie name mkv",
+   "extract_alpha": "movienamemkv",
+   "extract_cjk": "",
+   "extract_romaji": "movie name mkv",
+   "generate_folder_identifier": "Movie Name 1888 mkv",
+   "input": "Movie.Name.1888.mkv",
+   "remove_tmdb_id_token": "Movie.Name.1888.mkv"
+  },
+  {
+   "clean_folder_name": "movie name mkv",
+   "extract_alpha": "movienamemkv",
+   "extract_cjk": "",
+   "extract_romaji": "movie name mkv",
+   "generate_folder_identifier": "Movie Name 2100 mkv",
+   "input": "Movie.Name.2100.mkv",
+   "remove_tmdb_id_token": "Movie.Name.2100.mkv"
+  },
+  {
+   "clean_folder_name": "the matrix p mkv",
+   "extract_alpha": "thematrixpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix mkv",
+   "generate_folder_identifier": "The Matrix 1999 mkv",
+   "input": "The.Matrix.1999.1080p.mkv",
+   "remove_tmdb_id_token": "The.Matrix.1999.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "the matrix mkv",
+   "extract_alpha": "the matrixmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix mkv",
+   "generate_folder_identifier": "The Matrix mkv",
+   "input": "The Matrix.mkv",
+   "remove_tmdb_id_token": "The Matrix.mkv"
+  },
+  {
+   "clean_folder_name": "the matrix mkv",
+   "extract_alpha": "the matrixmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix mkv",
+   "generate_folder_identifier": "THE MATRIX mkv",
+   "input": "THE MATRIX.mkv",
+   "remove_tmdb_id_token": "THE MATRIX.mkv"
+  },
+  {
+   "clean_folder_name": "the matrix mkv",
+   "extract_alpha": "the matrixmkv",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix mkv",
+   "generate_folder_identifier": "the matrix mkv",
+   "input": "the matrix.mkv",
+   "remove_tmdb_id_token": "the matrix.mkv"
+  },
+  {
+   "clean_folder_name": "matrix mkv",
+   "extract_alpha": "matrix mkv",
+   "extract_cjk": "",
+   "extract_romaji": "matrix mkv",
+   "generate_folder_identifier": "Matrix mkv",
+   "input": "Matrix [1999].mkv",
+   "remove_tmdb_id_token": "Matrix [1999].mkv"
+  },
+  {
+   "clean_folder_name": "a space odyssey mkv",
+   "extract_alpha": "aspaceodysseymkv",
+   "extract_cjk": "",
+   "extract_romaji": "space odyssey mkv",
+   "generate_folder_identifier": "A Space Odyssey 1968 mkv",
+   "input": "A.Space.Odyssey.1968.mkv",
+   "remove_tmdb_id_token": "A.Space.Odyssey.1968.mkv"
+  },
+  {
+   "clean_folder_name": "sirius p mkv",
+   "extract_alpha": "siriuspmkv",
+   "extract_cjk": "",
+   "extract_romaji": "sirius mkv",
+   "generate_folder_identifier": "Sirius 2013 mkv",
+   "input": "Sirius.2013.1080p.mkv",
+   "remove_tmdb_id_token": "Sirius.2013.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "up p mkv",
+   "extract_alpha": "uppmkv",
+   "extract_cjk": "",
+   "extract_romaji": "up mkv",
+   "generate_folder_identifier": "Up 2009 mkv",
+   "input": "Up.2009.1080p.mkv",
+   "remove_tmdb_id_token": "Up.2009.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "it p mkv",
+   "extract_alpha": "itpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "it mkv",
+   "generate_folder_identifier": "It 2017 mkv",
+   "input": "It.2017.1080p.mkv",
+   "remove_tmdb_id_token": "It.2017.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "her p mkv",
+   "extract_alpha": "herpmkv",
+   "extract_cjk": "",
+   "extract_romaji": "her mkv",
+   "generate_folder_identifier": "Her 2013 mkv",
+   "input": "Her.2013.1080p.mkv",
+   "remove_tmdb_id_token": "Her.2013.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "us p mkv",
+   "extract_alpha": "uspmkv",
+   "extract_cjk": "",
+   "extract_romaji": "us mkv",
+   "generate_folder_identifier": "Us 2019 mkv",
+   "input": "Us.2019.1080p.mkv",
+   "remove_tmdb_id_token": "Us.2019.1080p.mkv"
+  },
+  {
+   "clean_folder_name": "abp 123 mp4",
+   "extract_alpha": "abpmp",
+   "extract_cjk": "",
+   "extract_romaji": "abp mp",
+   "generate_folder_identifier": "ABP 123 mp4",
+   "input": "ABP-123.mp4",
+   "remove_tmdb_id_token": "ABP-123.mp4"
+  },
+  {
+   "clean_folder_name": "abp 123 c mp4",
+   "extract_alpha": "abpcmp",
+   "extract_cjk": "",
+   "extract_romaji": "abp mp",
+   "generate_folder_identifier": "ABP 123 C mp4",
+   "input": "ABP-123-C.mp4",
+   "remove_tmdb_id_token": "ABP-123-C.mp4"
+  },
+  {
+   "clean_folder_name": "abp 123 p mp4",
+   "extract_alpha": "abppmp",
+   "extract_cjk": "",
+   "extract_romaji": "abp mp",
+   "generate_folder_identifier": "ABP 123 mp4",
+   "input": "ABP-123_1080p.mp4",
+   "remove_tmdb_id_token": "ABP-123_1080p.mp4"
+  },
+  {
+   "clean_folder_name": "abp 123 mp4",
+   "extract_alpha": "abpmp",
+   "extract_cjk": "",
+   "extract_romaji": "abp mp",
+   "generate_folder_identifier": "abp 123 mp4",
+   "input": "abp-123.mp4",
+   "remove_tmdb_id_token": "abp-123.mp4"
+  },
+  {
+   "clean_folder_name": "abp123 mp4",
+   "extract_alpha": "abpmp",
+   "extract_cjk": "",
+   "extract_romaji": "abp mp",
+   "generate_folder_identifier": "ABP123 mp4",
+   "input": "ABP123.mp4",
+   "remove_tmdb_id_token": "ABP123.mp4"
+  },
+  {
+   "clean_folder_name": "abp123c mp4",
+   "extract_alpha": "abpcmp",
+   "extract_cjk": "",
+   "extract_romaji": "abp mp",
+   "generate_folder_identifier": "ABP123C mp4",
+   "input": "ABP123C.mp4",
+   "remove_tmdb_id_token": "ABP123C.mp4"
+  },
+  {
+   "clean_folder_name": "ssis 001 mp4",
+   "extract_alpha": "ssismp",
+   "extract_cjk": "",
+   "extract_romaji": "ssis mp",
+   "generate_folder_identifier": "SSIS 001 mp4",
+   "input": "SSIS-001.mp4",
+   "remove_tmdb_id_token": "SSIS-001.mp4"
+  },
+  {
+   "clean_folder_name": "ssis001 mp4",
+   "extract_alpha": "ssismp",
+   "extract_cjk": "",
+   "extract_romaji": "ssis mp",
+   "generate_folder_identifier": "SSIS001 mp4",
+   "input": "SSIS001.mp4",
+   "remove_tmdb_id_token": "SSIS001.mp4"
+  },
+  {
+   "clean_folder_name": "ipx 999 c mp4",
+   "extract_alpha": "ipxcmp",
+   "extract_cjk": "",
+   "extract_romaji": "ipx mp",
+   "generate_folder_identifier": "IPX 999 C mp4",
+   "input": "IPX-999-C.mp4",
+   "remove_tmdb_id_token": "IPX-999-C.mp4"
+  },
+  {
+   "clean_folder_name": "mide 123 mp4",
+   "extract_alpha": "midemp",
+   "extract_cjk": "",
+   "extract_romaji": "mide mp",
+   "generate_folder_identifier": "MIDE 123 mp4",
+   "input": "MIDE-123.mp4",
+   "remove_tmdb_id_token": "MIDE-123.mp4"
+  },
+  {
+   "clean_folder_name": "stars 234 mp4",
+   "extract_alpha": "starsmp",
+   "extract_cjk": "",
+   "extract_romaji": "stars mp",
+   "generate_folder_identifier": "STARS 234 mp4",
+   "input": "STARS-234.mp4",
+   "remove_tmdb_id_token": "STARS-234.mp4"
+  },
+  {
+   "clean_folder_name": "fsdss 456 mp4",
+   "extract_alpha": "fsdssmp",
+   "extract_cjk": "",
+   "extract_romaji": "fsdss mp",
+   "generate_folder_identifier": "FSDSS 456 mp4",
+   "input": "FSDSS-456.mp4",
+   "remove_tmdb_id_token": "FSDSS-456.mp4"
+  },
+  {
+   "clean_folder_name": "jufe 789 mp4",
+   "extract_alpha": "jufemp",
+   "extract_cjk": "",
+   "extract_romaji": "jufe mp",
+   "generate_folder_identifier": "JUFE 789 mp4",
+   "input": "JUFE-789.mp4",
+   "remove_tmdb_id_token": "JUFE-789.mp4"
+  },
+  {
+   "clean_folder_name": "vec 001 mp4",
+   "extract_alpha": "vecmp",
+   "extract_cjk": "",
+   "extract_romaji": "vec mp",
+   "generate_folder_identifier": "VEC 001 mp4",
+   "input": "VEC-001.mp4",
+   "remove_tmdb_id_token": "VEC-001.mp4"
+  },
+  {
+   "clean_folder_name": "cawd 123 mp4",
+   "extract_alpha": "cawdmp",
+   "extract_cjk": "",
+   "extract_romaji": "cawd mp",
+   "generate_folder_identifier": "CAWD 123 mp4",
+   "input": "CAWD-123.mp4",
+   "remove_tmdb_id_token": "CAWD-123.mp4"
+  },
+  {
+   "clean_folder_name": "hmn 456 mp4",
+   "extract_alpha": "hmnmp",
+   "extract_cjk": "",
+   "extract_romaji": "hmn mp",
+   "generate_folder_identifier": "HMN 456 mp4",
+   "input": "HMN-456.mp4",
+   "remove_tmdb_id_token": "HMN-456.mp4"
+  },
+  {
+   "clean_folder_name": "dasd 789 mp4",
+   "extract_alpha": "dasdmp",
+   "extract_cjk": "",
+   "extract_romaji": "dasd mp",
+   "generate_folder_identifier": "DASD 789 mp4",
+   "input": "DASD-789.mp4",
+   "remove_tmdb_id_token": "DASD-789.mp4"
+  },
+  {
+   "clean_folder_name": "adn 123 mp4",
+   "extract_alpha": "adnmp",
+   "extract_cjk": "",
+   "extract_romaji": "adn mp",
+   "generate_folder_identifier": "ADN 123 mp4",
+   "input": "ADN-123.mp4",
+   "remove_tmdb_id_token": "ADN-123.mp4"
+  },
+  {
+   "clean_folder_name": "atid 456 mp4",
+   "extract_alpha": "atidmp",
+   "extract_cjk": "",
+   "extract_romaji": "atid mp",
+   "generate_folder_identifier": "ATID 456 mp4",
+   "input": "ATID-456.mp4",
+   "remove_tmdb_id_token": "ATID-456.mp4"
+  },
+  {
+   "clean_folder_name": "juq 789 mp4",
+   "extract_alpha": "juqmp",
+   "extract_cjk": "",
+   "extract_romaji": "juq mp",
+   "generate_folder_identifier": "JUQ 789 mp4",
+   "input": "JUQ-789.mp4",
+   "remove_tmdb_id_token": "JUQ-789.mp4"
+  },
+  {
+   "clean_folder_name": "midv 123 mp4",
+   "extract_alpha": "midvmp",
+   "extract_cjk": "",
+   "extract_romaji": "midv mp",
+   "generate_folder_identifier": "MIDV 123 mp4",
+   "input": "MIDV-123.mp4",
+   "remove_tmdb_id_token": "MIDV-123.mp4"
+  },
+  {
+   "clean_folder_name": "pred 456 mp4",
+   "extract_alpha": "predmp",
+   "extract_cjk": "",
+   "extract_romaji": "pred mp",
+   "generate_folder_identifier": "PRED 456 mp4",
+   "input": "PRED-456.mp4",
+   "remove_tmdb_id_token": "PRED-456.mp4"
+  },
+  {
+   "clean_folder_name": "start 789 mp4",
+   "extract_alpha": "startmp",
+   "extract_cjk": "",
+   "extract_romaji": "start mp",
+   "generate_folder_identifier": "START 789 mp4",
+   "input": "START-789.mp4",
+   "remove_tmdb_id_token": "START-789.mp4"
+  },
+  {
+   "clean_folder_name": "suke 123 mp4",
+   "extract_alpha": "sukemp",
+   "extract_cjk": "",
+   "extract_romaji": "suke mp",
+   "generate_folder_identifier": "SUKE 123 mp4",
+   "input": "SUKE-123.mp4",
+   "remove_tmdb_id_token": "SUKE-123.mp4"
+  },
+  {
+   "clean_folder_name": "t28 456 mp4",
+   "extract_alpha": "tmp",
+   "extract_cjk": "",
+   "extract_romaji": "mp",
+   "generate_folder_identifier": "T28 456 mp4",
+   "input": "T28-456.mp4",
+   "remove_tmdb_id_token": "T28-456.mp4"
+  },
+  {
+   "clean_folder_name": "fc2 ppv 567 mp4",
+   "extract_alpha": "fcppvmp",
+   "extract_cjk": "",
+   "extract_romaji": "fc ppv mp",
+   "generate_folder_identifier": "FC2 PPV 1234567 mp4",
+   "input": "FC2-PPV-1234567.mp4",
+   "remove_tmdb_id_token": "FC2-PPV-1234567.mp4"
+  },
+  {
+   "clean_folder_name": "1pondo 56 mp4",
+   "extract_alpha": "pondomp",
+   "extract_cjk": "",
+   "extract_romaji": "pondo mp",
+   "generate_folder_identifier": "1pondo 123456 mp4",
+   "input": "1pondo_123456.mp4",
+   "remove_tmdb_id_token": "1pondo_123456.mp4"
+  },
+  {
+   "clean_folder_name": "heydouga mp4",
+   "extract_alpha": "heydougamp",
+   "extract_cjk": "",
+   "extract_romaji": "heydouga mp",
+   "generate_folder_identifier": "heydouga 1234 mp4",
+   "input": "heydouga-1234.mp4",
+   "remove_tmdb_id_token": "heydouga-1234.mp4"
+  },
+  {
+   "clean_folder_name": "hello pack 123 mp4",
+   "extract_alpha": "hellopackmp",
+   "extract_cjk": "",
+   "extract_romaji": "hello pack mp",
+   "generate_folder_identifier": "Hello pack 123 mp4",
+   "input": "Hello_pack_123.mp4",
+   "remove_tmdb_id_token": "Hello_pack_123.mp4"
+  },
+  {
+   "clean_folder_name": "s2m 001 mp4",
+   "extract_alpha": "smmp",
+   "extract_cjk": "",
+   "extract_romaji": "mp",
+   "generate_folder_identifier": "S2M 001 mp4",
+   "input": "S2M-001.mp4",
+   "remove_tmdb_id_token": "S2M-001.mp4"
+  },
+  {
+   "clean_folder_name": "s2m001 mp4",
+   "extract_alpha": "smmp",
+   "extract_cjk": "",
+   "extract_romaji": "mp",
+   "generate_folder_identifier": "S2M001 mp4",
+   "input": "S2M001.mp4",
+   "remove_tmdb_id_token": "S2M001.mp4"
+  },
+  {
+   "clean_folder_name": "xxx av 5 mp4",
+   "extract_alpha": "xxxavmp",
+   "extract_cjk": "",
+   "extract_romaji": "xxx av mp",
+   "generate_folder_identifier": "xxx av 12345 mp4",
+   "input": "xxx-av-12345.mp4",
+   "remove_tmdb_id_token": "xxx-av-12345.mp4"
+  },
+  {
+   "clean_folder_name": "abp 123 mp4",
+   "extract_alpha": "thzuccabpmp",
+   "extract_cjk": "",
+   "extract_romaji": "thzu cc abp mp",
+   "generate_folder_identifier": "ABP 123 mp4",
+   "input": "[ThZu.Cc]ABP-123.mp4",
+   "remove_tmdb_id_token": "ABP-123.mp4"
+  },
+  {
+   "clean_folder_name": "hhd800 com@abp 123 mp4",
+   "extract_alpha": "hhdcomabpmp",
+   "extract_cjk": "",
+   "extract_romaji": "hhd com abp mp",
+   "generate_folder_identifier": "hhd800 com@ABP 123 mp4",
+   "input": "hhd800.com@ABP-123.mp4",
+   "remove_tmdb_id_token": "hhd800.com@ABP-123.mp4"
+  },
+  {
+   "clean_folder_name": "abp 123@hhd800 com mp4",
+   "extract_alpha": "abphhdcommp",
+   "extract_cjk": "",
+   "extract_romaji": "abp hhd com mp",
+   "generate_folder_identifier": "ABP 123@hhd800 com mp4",
+   "input": "ABP-123@hhd800.com.mp4",
+   "remove_tmdb_id_token": "ABP-123@hhd800.com.mp4"
+  },
+  {
+   "clean_folder_name": "abp 123 中文字幕 mp4",
+   "extract_alpha": "abp mp",
+   "extract_cjk": "中文字幕",
+   "extract_romaji": "abp mp",
+   "generate_folder_identifier": "ABP 123 中文字幕 mp4",
+   "input": "ABP-123 中文字幕.mp4",
+   "remove_tmdb_id_token": "ABP-123 中文字幕.mp4"
+  },
+  {
+   "clean_folder_name": "abp 123 c 中文字幕 mp4",
+   "extract_alpha": "abpcmp",
+   "extract_cjk": "中文字幕",
+   "extract_romaji": "abp mp",
+   "generate_folder_identifier": "ABP 123 C 中文字幕 mp4",
+   "input": "ABP-123-C_中文字幕.mp4",
+   "remove_tmdb_id_token": "ABP-123-C_中文字幕.mp4"
+  },
+  {
+   "clean_folder_name": "ssis 001 uc mp4",
+   "extract_alpha": "ssisucmp",
+   "extract_cjk": "",
+   "extract_romaji": "ssis uc mp",
+   "generate_folder_identifier": "SSIS 001 UC mp4",
+   "input": "SSIS-001-UC.mp4",
+   "remove_tmdb_id_token": "SSIS-001-UC.mp4"
+  },
+  {
+   "clean_folder_name": "abcd 56 mp4",
+   "extract_alpha": "abcdmp",
+   "extract_cjk": "",
+   "extract_romaji": "abcd mp",
+   "generate_folder_identifier": "ABCD 123456 mp4",
+   "input": "ABCD-123456.mp4",
+   "remove_tmdb_id_token": "ABCD-123456.mp4"
+  },
+  {
+   "clean_folder_name": "ab 123 4k mp4",
+   "extract_alpha": "ab kmp",
+   "extract_cjk": "",
+   "extract_romaji": "ab mp",
+   "generate_folder_identifier": "AB 123 4K mp4",
+   "input": "AB-123 4K.mp4",
+   "remove_tmdb_id_token": "AB-123 4K.mp4"
+  },
+  {
+   "clean_folder_name": "mird 123 4k mp4",
+   "extract_alpha": "mirdkmp",
+   "extract_cjk": "",
+   "extract_romaji": "mird mp",
+   "generate_folder_identifier": "MIRD 123 4K mp4",
+   "input": "MIRD-123-4K.mp4",
+   "remove_tmdb_id_token": "MIRD-123-4K.mp4"
+  },
+  {
+   "clean_folder_name": "snis 123 mp4",
+   "extract_alpha": "snis pmp",
+   "extract_cjk": "",
+   "extract_romaji": "snis mp",
+   "generate_folder_identifier": "SNIS 123 mp4",
+   "input": "SNIS-123 [1080p].mp4",
+   "remove_tmdb_id_token": "SNIS-123 [1080p].mp4"
+  },
+  {
+   "clean_folder_name": "jul 123 c mp4",
+   "extract_alpha": "julcmp",
+   "extract_cjk": "",
+   "extract_romaji": "jul mp",
+   "generate_folder_identifier": "JUL 123 C mp4",
+   "input": "JUL-123-C.mp4",
+   "remove_tmdb_id_token": "JUL-123-C.mp4"
+  },
+  {
+   "clean_folder_name": "pred 456 中文字幕 mp4",
+   "extract_alpha": "pred mp",
+   "extract_cjk": "中文字幕",
+   "extract_romaji": "pred mp",
+   "generate_folder_identifier": "PRED 456 中文字幕 mp4",
+   "input": "PRED-456 中文字幕.mp4",
+   "remove_tmdb_id_token": "PRED-456 中文字幕.mp4"
+  },
+  {
+   "clean_folder_name": "stars 234 c mp4",
+   "extract_alpha": "starscmp",
+   "extract_cjk": "",
+   "extract_romaji": "stars mp",
+   "generate_folder_identifier": "STARS 234 C mp4",
+   "input": "STARS-234-C.mp4",
+   "remove_tmdb_id_token": "STARS-234-C.mp4"
+  },
+  {
+   "clean_folder_name": "ssis 123 mp4",
+   "extract_alpha": "ssismp",
+   "extract_cjk": "",
+   "extract_romaji": "ssis mp",
+   "generate_folder_identifier": "SSIS 123 mp4",
+   "input": "SSIS-123.mp4",
+   "remove_tmdb_id_token": "SSIS-123.mp4"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko zh cn ass",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflaczhcnass",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac zh cn ass",
+   "generate_folder_identifier": "Senpai wa Otokonoko zh CN ass",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-CN.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-CN.ass"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko zh tw ass",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflaczhtwass",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac zh tw ass",
+   "generate_folder_identifier": "Senpai wa Otokonoko zh TW ass",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-TW.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-TW.ass"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko chs ass",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflacchsass",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac chs ass",
+   "generate_folder_identifier": "Senpai wa Otokonoko CHS ass",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHS.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHS.ass"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko cht ass",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflacchtass",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac cht ass",
+   "generate_folder_identifier": "Senpai wa Otokonoko CHT ass",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHT.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHT.ass"
+  },
+  {
+   "clean_folder_name": "senpai wa otokonoko en srt",
+   "extract_alpha": "vcbstudio senpai wa otokonoko mappxflacensrt",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio senpai wa otokonoko ma flac en srt",
+   "generate_folder_identifier": "Senpai wa Otokonoko en srt",
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].en.srt",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].en.srt"
+  },
+  {
+   "clean_folder_name": "show zh hans ass",
+   "extract_alpha": "showsezhhansass",
+   "extract_cjk": "",
+   "extract_romaji": "show zh hans ass",
+   "generate_folder_identifier": "Show S01E01 zh Hans ass",
+   "input": "Show.S01E01.zh-Hans.ass",
+   "remove_tmdb_id_token": "Show.S01E01.zh-Hans.ass"
+  },
+  {
+   "clean_folder_name": "show zh hant ass",
+   "extract_alpha": "showsezhhantass",
+   "extract_cjk": "",
+   "extract_romaji": "show zh hant ass",
+   "generate_folder_identifier": "Show S01E01 zh Hant ass",
+   "input": "Show.S01E01.zh-Hant.ass",
+   "remove_tmdb_id_token": "Show.S01E01.zh-Hant.ass"
+  },
+  {
+   "clean_folder_name": "show chs&cht ass",
+   "extract_alpha": "showsechschtass",
+   "extract_cjk": "",
+   "extract_romaji": "show chs cht ass",
+   "generate_folder_identifier": "Show S01E01 chs&cht ass",
+   "input": "Show.S01E01.chs&cht.ass",
+   "remove_tmdb_id_token": "Show.S01E01.chs&cht.ass"
+  },
+  {
+   "clean_folder_name": "show zh ass",
+   "extract_alpha": "showsezhass",
+   "extract_cjk": "",
+   "extract_romaji": "show zh ass",
+   "generate_folder_identifier": "Show S01E01 zh ass",
+   "input": "Show.S01E01.zh.ass",
+   "remove_tmdb_id_token": "Show.S01E01.zh.ass"
+  },
+  {
+   "clean_folder_name": "show sc ass",
+   "extract_alpha": "showsescass",
+   "extract_cjk": "",
+   "extract_romaji": "show sc ass",
+   "generate_folder_identifier": "Show S01E01 sc ass",
+   "input": "Show.S01E01.sc.ass",
+   "remove_tmdb_id_token": "Show.S01E01.sc.ass"
+  },
+  {
+   "clean_folder_name": "show tc ass",
+   "extract_alpha": "showsetcass",
+   "extract_cjk": "",
+   "extract_romaji": "show tc ass",
+   "generate_folder_identifier": "Show S01E01 tc ass",
+   "input": "Show.S01E01.tc.ass",
+   "remove_tmdb_id_token": "Show.S01E01.tc.ass"
+  },
+  {
+   "clean_folder_name": "show hans ass",
+   "extract_alpha": "showsehansass",
+   "extract_cjk": "",
+   "extract_romaji": "show hans ass",
+   "generate_folder_identifier": "Show S01E01 hans ass",
+   "input": "Show.S01E01.hans.ass",
+   "remove_tmdb_id_token": "Show.S01E01.hans.ass"
+  },
+  {
+   "clean_folder_name": "show hant ass",
+   "extract_alpha": "showsehantass",
+   "extract_cjk": "",
+   "extract_romaji": "show hant ass",
+   "generate_folder_identifier": "Show S01E01 hant ass",
+   "input": "Show.S01E01.hant.ass",
+   "remove_tmdb_id_token": "Show.S01E01.hant.ass"
+  },
+  {
+   "clean_folder_name": "show eng srt",
+   "extract_alpha": "showseengsrt",
+   "extract_cjk": "",
+   "extract_romaji": "show eng srt",
+   "generate_folder_identifier": "Show S01E01 eng srt",
+   "input": "Show.S01E01.eng.srt",
+   "remove_tmdb_id_token": "Show.S01E01.eng.srt"
+  },
+  {
+   "clean_folder_name": "show jp srt",
+   "extract_alpha": "showsejpsrt",
+   "extract_cjk": "",
+   "extract_romaji": "show jp srt",
+   "generate_folder_identifier": "Show S01E01 jp srt",
+   "input": "Show.S01E01.jp.srt",
+   "remove_tmdb_id_token": "Show.S01E01.jp.srt"
+  },
+  {
+   "clean_folder_name": "show jpn srt",
+   "extract_alpha": "showsejpnsrt",
+   "extract_cjk": "",
+   "extract_romaji": "show jpn srt",
+   "generate_folder_identifier": "Show S01E01 jpn srt",
+   "input": "Show.S01E01.jpn.srt",
+   "remove_tmdb_id_token": "Show.S01E01.jpn.srt"
+  },
+  {
+   "clean_folder_name": "show cht zh cn ass",
+   "extract_alpha": "showsechtzhcnass",
+   "extract_cjk": "",
+   "extract_romaji": "show cht zh cn ass",
+   "generate_folder_identifier": "Show S01E01 cht zh cn ass",
+   "input": "Show.S01E01.cht.zh-cn.ass",
+   "remove_tmdb_id_token": "Show.S01E01.cht.zh-cn.ass"
+  },
+  {
+   "clean_folder_name": "show chs srt",
+   "extract_alpha": "showchssrt",
+   "extract_cjk": "",
+   "extract_romaji": "show chs srt",
+   "generate_folder_identifier": "Show chs srt",
+   "input": "Show.chs.srt",
+   "remove_tmdb_id_token": "Show.chs.srt"
+  },
+  {
+   "clean_folder_name": "show zh cn srt",
+   "extract_alpha": "showzhcnsrt",
+   "extract_cjk": "",
+   "extract_romaji": "show zh cn srt",
+   "generate_folder_identifier": "Show zh cn srt",
+   "input": "Show.zh-cn.srt",
+   "remove_tmdb_id_token": "Show.zh-cn.srt"
+  },
+  {
+   "clean_folder_name": "show english srt",
+   "extract_alpha": "showenglishsrt",
+   "extract_cjk": "",
+   "extract_romaji": "show english srt",
+   "generate_folder_identifier": "Show English srt",
+   "input": "Show.English.srt",
+   "remove_tmdb_id_token": "Show.English.srt"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show",
+   "input": "Show",
+   "remove_tmdb_id_token": "Show"
+  },
+  {
+   "clean_folder_name": "show s01",
+   "extract_alpha": "shows",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show S01",
+   "input": "Show.S01",
+   "remove_tmdb_id_token": "Show.S01"
+  },
+  {
+   "clean_folder_name": "show s01",
+   "extract_alpha": "show s",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show S01",
+   "input": "Show S01",
+   "remove_tmdb_id_token": "Show S01"
+  },
+  {
+   "clean_folder_name": "s01",
+   "extract_alpha": "s",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "S01",
+   "input": "S01",
+   "remove_tmdb_id_token": "S01"
+  },
+  {
+   "clean_folder_name": "s1",
+   "extract_alpha": "s",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "S1",
+   "input": "S1",
+   "remove_tmdb_id_token": "S1"
+  },
+  {
+   "clean_folder_name": "s02",
+   "extract_alpha": "s",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "S02",
+   "input": "S02",
+   "remove_tmdb_id_token": "S02"
+  },
+  {
+   "clean_folder_name": "season 3",
+   "extract_alpha": "season",
+   "extract_cjk": "",
+   "extract_romaji": "season",
+   "generate_folder_identifier": "Season 3",
+   "input": "Season 3",
+   "remove_tmdb_id_token": "Season 3"
+  },
+  {
+   "clean_folder_name": "season 03",
+   "extract_alpha": "season",
+   "extract_cjk": "",
+   "extract_romaji": "season",
+   "generate_folder_identifier": "Season 03",
+   "input": "Season 03",
+   "remove_tmdb_id_token": "Season 03"
+  },
+  {
+   "clean_folder_name": "第4季",
+   "extract_alpha": "",
+   "extract_cjk": "第季",
+   "extract_romaji": "",
+   "generate_folder_identifier": "第4季",
+   "input": "第4季",
+   "remove_tmdb_id_token": "第4季"
+  },
+  {
+   "clean_folder_name": "第 4 期",
+   "extract_alpha": "",
+   "extract_cjk": "第期",
+   "extract_romaji": "",
+   "generate_folder_identifier": "第 4 期",
+   "input": "第 4 期",
+   "remove_tmdb_id_token": "第 4 期"
+  },
+  {
+   "clean_folder_name": "specials",
+   "extract_alpha": "specials",
+   "extract_cjk": "",
+   "extract_romaji": "specials",
+   "generate_folder_identifier": "Specials",
+   "input": "Specials",
+   "remove_tmdb_id_token": "Specials"
+  },
+  {
+   "clean_folder_name": "special",
+   "extract_alpha": "special",
+   "extract_cjk": "",
+   "extract_romaji": "special",
+   "generate_folder_identifier": "Special",
+   "input": "Special",
+   "remove_tmdb_id_token": "Special"
+  },
+  {
+   "clean_folder_name": "sps",
+   "extract_alpha": "sps",
+   "extract_cjk": "",
+   "extract_romaji": "sps",
+   "generate_folder_identifier": "SPs",
+   "input": "SPs",
+   "remove_tmdb_id_token": "SPs"
+  },
+  {
+   "clean_folder_name": "cour 2",
+   "extract_alpha": "cour",
+   "extract_cjk": "",
+   "extract_romaji": "cour",
+   "generate_folder_identifier": "Cour 2",
+   "input": "Cour 2",
+   "remove_tmdb_id_token": "Cour 2"
+  },
+  {
+   "clean_folder_name": "cour2",
+   "extract_alpha": "cour",
+   "extract_cjk": "",
+   "extract_romaji": "cour",
+   "generate_folder_identifier": "Cour2",
+   "input": "Cour2",
+   "remove_tmdb_id_token": "Cour2"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show (2019",
+   "input": "Show (2019)",
+   "remove_tmdb_id_token": "Show (2019"
+  },
+  {
+   "clean_folder_name": "show [p",
+   "extract_alpha": "show  p",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show [",
+   "input": "Show (2019) [1080p]",
+   "remove_tmdb_id_token": "Show (2019) [1080p"
+  },
+  {
+   "clean_folder_name": "show [ma10p p",
+   "extract_alpha": "vcbstudio show mapp",
+   "extract_cjk": "",
+   "extract_romaji": "vcb studio show ma",
+   "generate_folder_identifier": "Show [Ma10p",
+   "input": "[VCB-Studio] Show [Ma10p_1080p]",
+   "remove_tmdb_id_token": "Show [Ma10p_1080p"
+  },
+  {
+   "clean_folder_name": "葬送的芙莉莲",
+   "extract_alpha": "",
+   "extract_cjk": "葬送的芙莉莲",
+   "extract_romaji": "",
+   "generate_folder_identifier": "葬送的芙莉莲",
+   "input": "葬送的芙莉莲",
+   "remove_tmdb_id_token": "葬送的芙莉莲"
+  },
+  {
+   "clean_folder_name": "孤独摇滚",
+   "extract_alpha": "",
+   "extract_cjk": "孤独摇滚",
+   "extract_romaji": "",
+   "generate_folder_identifier": "孤独摇滚",
+   "input": "孤独摇滚",
+   "remove_tmdb_id_token": "孤独摇滚"
+  },
+  {
+   "clean_folder_name": "我推的孩子",
+   "extract_alpha": "",
+   "extract_cjk": "我推的孩子",
+   "extract_romaji": "",
+   "generate_folder_identifier": "我推的孩子",
+   "input": "我推的孩子",
+   "remove_tmdb_id_token": "我推的孩子"
+  },
+  {
+   "clean_folder_name": "葬送的芙莉莲 season 1",
+   "extract_alpha": "season",
+   "extract_cjk": "葬送的芙莉莲",
+   "extract_romaji": "season",
+   "generate_folder_identifier": "葬送的芙莉莲 Season 1",
+   "input": "葬送的芙莉莲 Season 1",
+   "remove_tmdb_id_token": "葬送的芙莉莲 Season 1"
+  },
+  {
+   "clean_folder_name": "the idolm@ster",
+   "extract_alpha": "the idolmster",
+   "extract_cjk": "",
+   "extract_romaji": "the idolm ster",
+   "generate_folder_identifier": "THE IDOLM@STER",
+   "input": "THE IDOLM@STER",
+   "remove_tmdb_id_token": "THE IDOLM@STER"
+  },
+  {
+   "clean_folder_name": "k on",
+   "extract_alpha": "kon",
+   "extract_cjk": "",
+   "extract_romaji": "on",
+   "generate_folder_identifier": "K ON!",
+   "input": "K-ON!",
+   "remove_tmdb_id_token": "K-ON!"
+  },
+  {
+   "clean_folder_name": "fate/stay night",
+   "extract_alpha": "fatestay night",
+   "extract_cjk": "",
+   "extract_romaji": "fate stay night",
+   "generate_folder_identifier": "Fate/stay night",
+   "input": "Fate/stay night",
+   "remove_tmdb_id_token": "Fate/stay night"
+  },
+  {
+   "clean_folder_name": "re zero kara hajimeru isekai seikatsu",
+   "extract_alpha": "rezero kara hajimeru isekai seikatsu",
+   "extract_cjk": "",
+   "extract_romaji": "re zero kara hajimeru isekai seikatsu",
+   "generate_folder_identifier": "Re:Zero kara Hajimeru Isekai Seikatsu",
+   "input": "Re:Zero kara Hajimeru Isekai Seikatsu",
+   "remove_tmdb_id_token": "Re:Zero kara Hajimeru Isekai Seikatsu"
+  },
+  {
+   "clean_folder_name": "86 eighty six",
+   "extract_alpha": "eighty six",
+   "extract_cjk": "",
+   "extract_romaji": "eighty six",
+   "generate_folder_identifier": "86 Eighty Six",
+   "input": "86 -Eighty Six-",
+   "remove_tmdb_id_token": "86 -Eighty Six"
+  },
+  {
+   "clean_folder_name": "5 toubun no hanayome",
+   "extract_alpha": "toubun no hanayome",
+   "extract_cjk": "",
+   "extract_romaji": "toubun no hanayome",
+   "generate_folder_identifier": "5 toubun no Hanayome",
+   "input": "5-toubun no Hanayome",
+   "remove_tmdb_id_token": "5-toubun no Hanayome"
+  },
+  {
+   "clean_folder_name": "steins;gate",
+   "extract_alpha": "steinsgate",
+   "extract_cjk": "",
+   "extract_romaji": "steins gate",
+   "generate_folder_identifier": "STEINS;GATE",
+   "input": "STEINS;GATE",
+   "remove_tmdb_id_token": "STEINS;GATE"
+  },
+  {
+   "clean_folder_name": "ef a tale of memories",
+   "extract_alpha": "ef  a tale of memories",
+   "extract_cjk": "",
+   "extract_romaji": "ef tale of memories",
+   "generate_folder_identifier": "ef a tale of memories",
+   "input": "ef - a tale of memories",
+   "remove_tmdb_id_token": "ef - a tale of memories"
+  },
+  {
+   "clean_folder_name": "the matrix",
+   "extract_alpha": "the matrix",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix",
+   "generate_folder_identifier": "The Matrix",
+   "input": "The Matrix",
+   "remove_tmdb_id_token": "The Matrix"
+  },
+  {
+   "clean_folder_name": "the matrix",
+   "extract_alpha": "the matrix",
+   "extract_cjk": "",
+   "extract_romaji": "the matrix",
+   "generate_folder_identifier": "The Matrix (1999",
+   "input": "The Matrix (1999)",
+   "remove_tmdb_id_token": "The Matrix (1999"
+  },
+  {
+   "clean_folder_name": "inception",
+   "extract_alpha": "inception",
+   "extract_cjk": "",
+   "extract_romaji": "inception",
+   "generate_folder_identifier": "Inception",
+   "input": "Inception",
+   "remove_tmdb_id_token": "Inception"
+  },
+  {
+   "clean_folder_name": "inception",
+   "extract_alpha": "inception",
+   "extract_cjk": "",
+   "extract_romaji": "inception",
+   "generate_folder_identifier": "Inception 2010",
+   "input": "Inception 2010",
+   "remove_tmdb_id_token": "Inception 2010"
+  },
+  {
+   "clean_folder_name": "spider man homecoming",
+   "extract_alpha": "spiderman homecoming",
+   "extract_cjk": "",
+   "extract_romaji": "spider man homecoming",
+   "generate_folder_identifier": "Spider Man Homecoming",
+   "input": "Spider-Man Homecoming",
+   "remove_tmdb_id_token": "Spider-Man Homecoming"
+  },
+  {
+   "clean_folder_name": "spider man homecoming",
+   "extract_alpha": "spider man  homecoming",
+   "extract_cjk": "",
+   "extract_romaji": "spider man homecoming",
+   "generate_folder_identifier": "Spider Man Homecoming",
+   "input": "Spider Man - Homecoming",
+   "remove_tmdb_id_token": "Spider Man - Homecoming"
+  },
+  {
+   "clean_folder_name": "attack on titan the final season",
+   "extract_alpha": "attack on titan the final season",
+   "extract_cjk": "",
+   "extract_romaji": "attack on titan the final season",
+   "generate_folder_identifier": "Attack on Titan The Final Season",
+   "input": "Attack on Titan The Final Season",
+   "remove_tmdb_id_token": "Attack on Titan The Final Season"
+  },
+  {
+   "clean_folder_name": "attack on titan season 3",
+   "extract_alpha": "attack on titan season",
+   "extract_cjk": "",
+   "extract_romaji": "attack on titan season",
+   "generate_folder_identifier": "Attack on Titan Season 3",
+   "input": "Attack on Titan Season 3",
+   "remove_tmdb_id_token": "Attack on Titan Season 3"
+  },
+  {
+   "clean_folder_name": "shingeki no kyojin",
+   "extract_alpha": "shingeki no kyojin",
+   "extract_cjk": "",
+   "extract_romaji": "shingeki no kyojin",
+   "generate_folder_identifier": "Shingeki no Kyojin",
+   "input": "Shingeki no Kyojin",
+   "remove_tmdb_id_token": "Shingeki no Kyojin"
+  },
+  {
+   "clean_folder_name": "shingeki no kyojin season 3",
+   "extract_alpha": "shingeki no kyojin season",
+   "extract_cjk": "",
+   "extract_romaji": "shingeki no kyojin season",
+   "generate_folder_identifier": "Shingeki no Kyojin Season 3",
+   "input": "Shingeki no Kyojin Season 3",
+   "remove_tmdb_id_token": "Shingeki no Kyojin Season 3"
+  },
+  {
+   "clean_folder_name": "one piece",
+   "extract_alpha": "one piece",
+   "extract_cjk": "",
+   "extract_romaji": "one piece",
+   "generate_folder_identifier": "One Piece",
+   "input": "One Piece",
+   "remove_tmdb_id_token": "One Piece"
+  },
+  {
+   "clean_folder_name": "one piece",
+   "extract_alpha": "one piece",
+   "extract_cjk": "",
+   "extract_romaji": "one piece",
+   "generate_folder_identifier": "One Piece 1000",
+   "input": "One Piece 1000",
+   "remove_tmdb_id_token": "One Piece 1000"
+  },
+  {
+   "clean_folder_name": "jojo stone ocean",
+   "extract_alpha": "jojo stone ocean",
+   "extract_cjk": "",
+   "extract_romaji": "jojo stone ocean",
+   "generate_folder_identifier": "JoJo Stone Ocean",
+   "input": "JoJo Stone Ocean",
+   "remove_tmdb_id_token": "JoJo Stone Ocean"
+  },
+  {
+   "clean_folder_name": "jo",
+   "extract_alpha": "jo",
+   "extract_cjk": "",
+   "extract_romaji": "jo",
+   "generate_folder_identifier": "Jo",
+   "input": "Jo",
+   "remove_tmdb_id_token": "Jo"
+  },
+  {
+   "clean_folder_name": "your name",
+   "extract_alpha": "your name",
+   "extract_cjk": "",
+   "extract_romaji": "your name",
+   "generate_folder_identifier": "Your Name",
+   "input": "Your Name.",
+   "remove_tmdb_id_token": "Your Name."
+  },
+  {
+   "clean_folder_name": "你的名字。",
+   "extract_alpha": "",
+   "extract_cjk": "你的名字",
+   "extract_romaji": "",
+   "generate_folder_identifier": "你的名字。",
+   "input": "你的名字。",
+   "remove_tmdb_id_token": "你的名字。"
+  },
+  {
+   "clean_folder_name": "千与千寻",
+   "extract_alpha": "",
+   "extract_cjk": "千与千寻",
+   "extract_romaji": "",
+   "generate_folder_identifier": "千与千寻",
+   "input": "千与千寻",
+   "remove_tmdb_id_token": "千与千寻"
+  },
+  {
+   "clean_folder_name": "the lord of the rings the fellowship",
+   "extract_alpha": "the lord of the rings the fellowship",
+   "extract_cjk": "",
+   "extract_romaji": "the lord of the rings the fellowship",
+   "generate_folder_identifier": "The Lord of the Rings The Fellowship",
+   "input": "The Lord of the Rings The Fellowship",
+   "remove_tmdb_id_token": "The Lord of the Rings The Fellowship"
+  },
+  {
+   "clean_folder_name": "the lord of the rings the two towers",
+   "extract_alpha": "the lord of the rings the two towers",
+   "extract_cjk": "",
+   "extract_romaji": "the lord of the rings the two towers",
+   "generate_folder_identifier": "The Lord of the Rings The Two Towers",
+   "input": "The Lord of the Rings The Two Towers",
+   "remove_tmdb_id_token": "The Lord of the Rings The Two Towers"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "",
+   "input": "",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "",
+   "input": " ",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "",
+   "input": "   ",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "",
+   "input": "\t",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": ".",
+   "input": ".",
+   "remove_tmdb_id_token": "."
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "..",
+   "input": "..",
+   "remove_tmdb_id_token": ".."
+  },
+  {
+   "clean_folder_name": "a",
+   "extract_alpha": "a",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "a",
+   "input": "a",
+   "remove_tmdb_id_token": "a"
+  },
+  {
+   "clean_folder_name": "a",
+   "extract_alpha": "a",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "A",
+   "input": "A",
+   "remove_tmdb_id_token": "A"
+  },
+  {
+   "clean_folder_name": "ab 1",
+   "extract_alpha": "ab",
+   "extract_cjk": "",
+   "extract_romaji": "ab",
+   "generate_folder_identifier": "AB 1",
+   "input": "AB-1",
+   "remove_tmdb_id_token": "AB-1"
+  },
+  {
+   "clean_folder_name": "ab 12",
+   "extract_alpha": "ab",
+   "extract_cjk": "",
+   "extract_romaji": "ab",
+   "generate_folder_identifier": "AB 12",
+   "input": "AB-12",
+   "remove_tmdb_id_token": "AB-12"
+  },
+  {
+   "clean_folder_name": "abcdef 56",
+   "extract_alpha": "abcdef",
+   "extract_cjk": "",
+   "extract_romaji": "abcdef",
+   "generate_folder_identifier": "ABCDEF 123456",
+   "input": "ABCDEF-123456",
+   "remove_tmdb_id_token": "ABCDEF-123456"
+  },
+  {
+   "clean_folder_name": "1",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "1",
+   "input": "1",
+   "remove_tmdb_id_token": "1"
+  },
+  {
+   "clean_folder_name": "01",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "01",
+   "input": "01",
+   "remove_tmdb_id_token": "01"
+  },
+  {
+   "clean_folder_name": "001",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "001",
+   "input": "001",
+   "remove_tmdb_id_token": "001"
+  },
+  {
+   "clean_folder_name": "0",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "0",
+   "input": "0",
+   "remove_tmdb_id_token": "0"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "9999",
+   "input": "9999",
+   "remove_tmdb_id_token": "9999"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "1000",
+   "input": "1000",
+   "remove_tmdb_id_token": "1000"
+  },
+  {
+   "clean_folder_name": "0",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "10000",
+   "input": "10000",
+   "remove_tmdb_id_token": "10000"
+  },
+  {
+   "clean_folder_name": "p",
+   "extract_alpha": "p",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "1080p",
+   "input": "1080p",
+   "remove_tmdb_id_token": "1080p"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "p",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "720p",
+   "input": "720p",
+   "remove_tmdb_id_token": "720p"
+  },
+  {
+   "clean_folder_name": "p",
+   "extract_alpha": "p",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "2160p",
+   "input": "2160p",
+   "remove_tmdb_id_token": "2160p"
+  },
+  {
+   "clean_folder_name": "4k",
+   "extract_alpha": "k",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "4k",
+   "input": "4k",
+   "remove_tmdb_id_token": "4k"
+  },
+  {
+   "clean_folder_name": "8k",
+   "extract_alpha": "k",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "8k",
+   "input": "8k",
+   "remove_tmdb_id_token": "8k"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "x",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "x264",
+   "input": "x264",
+   "remove_tmdb_id_token": "x264"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "x",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "x265",
+   "input": "x265",
+   "remove_tmdb_id_token": "x265"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "h",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "h264",
+   "input": "h264",
+   "remove_tmdb_id_token": "h264"
+  },
+  {
+   "clean_folder_name": "h265",
+   "extract_alpha": "h",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "h265",
+   "input": "h265",
+   "remove_tmdb_id_token": "h265"
+  },
+  {
+   "clean_folder_name": "h 264",
+   "extract_alpha": "h",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "h 264",
+   "input": "h.264",
+   "remove_tmdb_id_token": "h.264"
+  },
+  {
+   "clean_folder_name": "h 265",
+   "extract_alpha": "h",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "h 265",
+   "input": "h.265",
+   "remove_tmdb_id_token": "h.265"
+  },
+  {
+   "clean_folder_name": "aac",
+   "extract_alpha": "aac",
+   "extract_cjk": "",
+   "extract_romaji": "aac",
+   "generate_folder_identifier": "aac",
+   "input": "aac",
+   "remove_tmdb_id_token": "aac"
+  },
+  {
+   "clean_folder_name": "flac",
+   "extract_alpha": "flac",
+   "extract_cjk": "",
+   "extract_romaji": "flac",
+   "generate_folder_identifier": "flac",
+   "input": "flac",
+   "remove_tmdb_id_token": "flac"
+  },
+  {
+   "clean_folder_name": "10bit",
+   "extract_alpha": "bit",
+   "extract_cjk": "",
+   "extract_romaji": "bit",
+   "generate_folder_identifier": "10bit",
+   "input": "10bit",
+   "remove_tmdb_id_token": "10bit"
+  },
+  {
+   "clean_folder_name": "8bit",
+   "extract_alpha": "bit",
+   "extract_cjk": "",
+   "extract_romaji": "bit",
+   "generate_folder_identifier": "8bit",
+   "input": "8bit",
+   "remove_tmdb_id_token": "8bit"
+  },
+  {
+   "clean_folder_name": "12bit",
+   "extract_alpha": "bit",
+   "extract_cjk": "",
+   "extract_romaji": "bit",
+   "generate_folder_identifier": "12bit",
+   "input": "12bit",
+   "remove_tmdb_id_token": "12bit"
+  },
+  {
+   "clean_folder_name": "ma10p",
+   "extract_alpha": "map",
+   "extract_cjk": "",
+   "extract_romaji": "ma",
+   "generate_folder_identifier": "ma10p",
+   "input": "ma10p",
+   "remove_tmdb_id_token": "ma10p"
+  },
+  {
+   "clean_folder_name": "hi10p",
+   "extract_alpha": "hip",
+   "extract_cjk": "",
+   "extract_romaji": "hi",
+   "generate_folder_identifier": "hi10p",
+   "input": "hi10p",
+   "remove_tmdb_id_token": "hi10p"
+  },
+  {
+   "clean_folder_name": "abp 123",
+   "extract_alpha": "abp",
+   "extract_cjk": "",
+   "extract_romaji": "abp",
+   "generate_folder_identifier": "ABP 123",
+   "input": "ABP-123",
+   "remove_tmdb_id_token": "ABP-123"
+  },
+  {
+   "clean_folder_name": "abp123",
+   "extract_alpha": "abp",
+   "extract_cjk": "",
+   "extract_romaji": "abp",
+   "generate_folder_identifier": "ABP123",
+   "input": "ABP123",
+   "remove_tmdb_id_token": "ABP123"
+  },
+  {
+   "clean_folder_name": "ab 123",
+   "extract_alpha": "ab",
+   "extract_cjk": "",
+   "extract_romaji": "ab",
+   "generate_folder_identifier": "AB 123",
+   "input": "AB-123",
+   "remove_tmdb_id_token": "AB-123"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "p",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "",
+   "input": "[1080p]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "xflac",
+   "extract_cjk": "",
+   "extract_romaji": "flac",
+   "generate_folder_identifier": "",
+   "input": "[x265_flac]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "",
+   "input": "[01]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "",
+   "input": "[02]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "02",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "02",
+   "input": "[01][02]",
+   "remove_tmdb_id_token": "02"
+  },
+  {
+   "clean_folder_name": "p",
+   "extract_alpha": "p",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "1080p",
+   "input": "[01][1080p]",
+   "remove_tmdb_id_token": "1080p"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdb",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb",
+   "generate_folder_identifier": "",
+   "input": "[tmdb]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdb",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb",
+   "generate_folder_identifier": "",
+   "input": "tmdb",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdb",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb",
+   "generate_folder_identifier": "",
+   "input": "tmdb=",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdbm",
+   "extract_cjk": "",
+   "extract_romaji": "tmdbm",
+   "generate_folder_identifier": "",
+   "input": "tmdbm",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdb",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb",
+   "generate_folder_identifier": "",
+   "input": "tmdb 123",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdbmovie",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb movie",
+   "generate_folder_identifier": "",
+   "input": "tmdb:movie:456",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdbid",
+   "extract_cjk": "",
+   "extract_romaji": "tmdbid",
+   "generate_folder_identifier": "",
+   "input": "[tmdbid=789]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdb",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb",
+   "generate_folder_identifier": "",
+   "input": "[tmdb=789]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdb",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb",
+   "generate_folder_identifier": "",
+   "input": "[TMDB-123]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdbtv",
+   "extract_cjk": "",
+   "extract_romaji": "tmdbtv",
+   "generate_folder_identifier": "",
+   "input": "tmdbtv",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdb",
+   "extract_cjk": "",
+   "extract_romaji": "tmdb",
+   "generate_folder_identifier": "",
+   "input": "TMDB",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "tmdbid",
+   "extract_cjk": "",
+   "extract_romaji": "tmdbid",
+   "generate_folder_identifier": "",
+   "input": "TmdbId",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "tt567",
+   "extract_alpha": "tt",
+   "extract_cjk": "",
+   "extract_romaji": "tt",
+   "generate_folder_identifier": "tt1234567",
+   "input": "tt1234567",
+   "remove_tmdb_id_token": "tt1234567"
+  },
+  {
+   "clean_folder_name": "tt",
+   "extract_alpha": "tt",
+   "extract_cjk": "",
+   "extract_romaji": "tt",
+   "generate_folder_identifier": "tt12345678",
+   "input": "tt12345678",
+   "remove_tmdb_id_token": "tt12345678"
+  },
+  {
+   "clean_folder_name": "imdbid tt567",
+   "extract_alpha": "imdbidtt",
+   "extract_cjk": "",
+   "extract_romaji": "imdbid tt",
+   "generate_folder_identifier": "imdbid tt1234567",
+   "input": "imdbid-tt1234567",
+   "remove_tmdb_id_token": "imdbid-tt1234567"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "imdbidtt",
+   "extract_cjk": "",
+   "extract_romaji": "imdbid tt",
+   "generate_folder_identifier": "",
+   "input": "[imdbid-tt1234567]",
+   "remove_tmdb_id_token": ""
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "第话",
+   "extract_romaji": "",
+   "generate_folder_identifier": "第1话",
+   "input": "第1话",
+   "remove_tmdb_id_token": "第1话"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "第集",
+   "extract_romaji": "",
+   "generate_folder_identifier": "第 12 集",
+   "input": "第 12 集",
+   "remove_tmdb_id_token": "第 12 集"
+  },
+  {
+   "clean_folder_name": "",
+   "extract_alpha": "",
+   "extract_cjk": "第話",
+   "extract_romaji": "",
+   "generate_folder_identifier": "第12話",
+   "input": "第12話",
+   "remove_tmdb_id_token": "第12話"
+  },
+  {
+   "clean_folder_name": "＃01",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "＃01",
+   "input": "＃01",
+   "remove_tmdb_id_token": "＃01"
+  },
+  {
+   "clean_folder_name": "#01",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "#01",
+   "input": "#01",
+   "remove_tmdb_id_token": "#01"
+  },
+  {
+   "clean_folder_name": "#1",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "#1",
+   "input": "#1",
+   "remove_tmdb_id_token": "#1"
+  },
+  {
+   "clean_folder_name": "no 05",
+   "extract_alpha": "no",
+   "extract_cjk": "",
+   "extract_romaji": "no",
+   "generate_folder_identifier": "No 05",
+   "input": "No.05",
+   "remove_tmdb_id_token": "No.05"
+  },
+  {
+   "clean_folder_name": "no01",
+   "extract_alpha": "no",
+   "extract_cjk": "",
+   "extract_romaji": "no",
+   "generate_folder_identifier": "no01",
+   "input": "no01",
+   "remove_tmdb_id_token": "no01"
+  },
+  {
+   "clean_folder_name": "oad",
+   "extract_alpha": "oad",
+   "extract_cjk": "",
+   "extract_romaji": "oad",
+   "generate_folder_identifier": "OAD",
+   "input": "OAD",
+   "remove_tmdb_id_token": "OAD"
+  },
+  {
+   "clean_folder_name": "ova",
+   "extract_alpha": "ova",
+   "extract_cjk": "",
+   "extract_romaji": "ova",
+   "generate_folder_identifier": "OVA",
+   "input": "OVA",
+   "remove_tmdb_id_token": "OVA"
+  },
+  {
+   "clean_folder_name": "ncop",
+   "extract_alpha": "ncop",
+   "extract_cjk": "",
+   "extract_romaji": "ncop",
+   "generate_folder_identifier": "NCOP",
+   "input": "NCOP",
+   "remove_tmdb_id_token": "NCOP"
+  },
+  {
+   "clean_folder_name": "nced",
+   "extract_alpha": "nced",
+   "extract_cjk": "",
+   "extract_romaji": "nced",
+   "generate_folder_identifier": "NCED",
+   "input": "NCED",
+   "remove_tmdb_id_token": "NCED"
+  },
+  {
+   "clean_folder_name": "menu",
+   "extract_alpha": "menu",
+   "extract_cjk": "",
+   "extract_romaji": "menu",
+   "generate_folder_identifier": "menu",
+   "input": "menu",
+   "remove_tmdb_id_token": "menu"
+  },
+  {
+   "clean_folder_name": "sp",
+   "extract_alpha": "sp",
+   "extract_cjk": "",
+   "extract_romaji": "sp",
+   "generate_folder_identifier": "SP",
+   "input": "SP",
+   "remove_tmdb_id_token": "SP"
+  },
+  {
+   "clean_folder_name": "sp",
+   "extract_alpha": "sp",
+   "extract_cjk": "",
+   "extract_romaji": "sp",
+   "generate_folder_identifier": "sp",
+   "input": "sp",
+   "remove_tmdb_id_token": "sp"
+  },
+  {
+   "clean_folder_name": "ex",
+   "extract_alpha": "ex",
+   "extract_cjk": "",
+   "extract_romaji": "ex",
+   "generate_folder_identifier": "EX",
+   "input": "EX",
+   "remove_tmdb_id_token": "EX"
+  },
+  {
+   "clean_folder_name": "extra",
+   "extract_alpha": "extra",
+   "extract_cjk": "",
+   "extract_romaji": "extra",
+   "generate_folder_identifier": "extra",
+   "input": "extra",
+   "remove_tmdb_id_token": "extra"
+  },
+  {
+   "clean_folder_name": "@#$%^&*",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "!@#$%^&*",
+   "input": "!@#$%^&*()",
+   "remove_tmdb_id_token": "!@#$%^&*"
+  },
+  {
+   "clean_folder_name": "show\\",
+   "extract_alpha": "showse",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show\\S01E01",
+   "input": "Show\\S01E01",
+   "remove_tmdb_id_token": "Show\\S01E01"
+  },
+  {
+   "clean_folder_name": "season 1/show",
+   "extract_alpha": "season showse",
+   "extract_cjk": "",
+   "extract_romaji": "season show",
+   "generate_folder_identifier": "Season 1/Show S01E01",
+   "input": "Season 1/Show.S01E01",
+   "remove_tmdb_id_token": "Season 1/Show.S01E01"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show  s  e",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "show S01 E01",
+   "input": "show . S01 . E01",
+   "remove_tmdb_id_token": "show . S01 . E01"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show s e",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show S01 E01",
+   "input": "Show S01 E01",
+   "remove_tmdb_id_token": "Show S01 E01"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show se",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show S1E1",
+   "input": "Show S1E1",
+   "remove_tmdb_id_token": "Show S1E1"
+  },
+  {
+   "clean_folder_name": "show s001e",
+   "extract_alpha": "show se",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show S001E0001",
+   "input": "Show S001E0001",
+   "remove_tmdb_id_token": "Show S001E0001"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show x",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 1x1",
+   "input": "Show 1x1",
+   "remove_tmdb_id_token": "Show 1x1"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show x",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 1x05",
+   "input": "Show 1x05",
+   "remove_tmdb_id_token": "Show 1x05"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show x",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 10x100",
+   "input": "Show 10x100",
+   "remove_tmdb_id_token": "Show 10x100"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show ep",
+   "extract_cjk": "",
+   "extract_romaji": "show ep",
+   "generate_folder_identifier": "Show EP 1",
+   "input": "Show EP 1",
+   "remove_tmdb_id_token": "Show EP 1"
+  },
+  {
+   "clean_folder_name": "show 2",
+   "extract_alpha": "show ep",
+   "extract_cjk": "",
+   "extract_romaji": "show ep",
+   "generate_folder_identifier": "Show EP1 2",
+   "input": "Show EP1-2",
+   "remove_tmdb_id_token": "Show EP1-2"
+  },
+  {
+   "clean_folder_name": "show 2",
+   "extract_alpha": "show e",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show E1 2",
+   "input": "Show E1-2",
+   "remove_tmdb_id_token": "Show E1-2"
+  },
+  {
+   "clean_folder_name": "show e01e02",
+   "extract_alpha": "show ee",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show E01E02",
+   "input": "Show E01E02",
+   "remove_tmdb_id_token": "Show E01E02"
+  },
+  {
+   "clean_folder_name": "show 01",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 01",
+   "input": "Show - 01",
+   "remove_tmdb_id_token": "Show - 01"
+  },
+  {
+   "clean_folder_name": "show 01v2",
+   "extract_alpha": "show  v",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 01v2",
+   "input": "Show - 01v2",
+   "remove_tmdb_id_token": "Show - 01v2"
+  },
+  {
+   "clean_folder_name": "show[01",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show[01",
+   "input": "Show[01]",
+   "remove_tmdb_id_token": "Show[01"
+  },
+  {
+   "clean_folder_name": "show 01",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show【01】",
+   "input": "Show【01】",
+   "remove_tmdb_id_token": "Show【01】"
+  },
+  {
+   "clean_folder_name": "show（01）",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show（01）",
+   "input": "Show（01）",
+   "remove_tmdb_id_token": "Show（01）"
+  },
+  {
+   "clean_folder_name": "show〔01〕",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show〔01〕",
+   "input": "Show〔01〕",
+   "remove_tmdb_id_token": "Show〔01〕"
+  },
+  {
+   "clean_folder_name": "show[ma10p p",
+   "extract_alpha": "showmapp",
+   "extract_cjk": "",
+   "extract_romaji": "show ma",
+   "generate_folder_identifier": "Show[Ma10p",
+   "input": "Show[01][Ma10p_1080p]",
+   "remove_tmdb_id_token": "Show[01][Ma10p_1080p"
+  },
+  {
+   "clean_folder_name": "show p",
+   "extract_alpha": "showp",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 2024",
+   "input": "Show.2024.1080p",
+   "remove_tmdb_id_token": "Show.2024.1080p"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 1999",
+   "input": "Show.1999",
+   "remove_tmdb_id_token": "Show.1999"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 1888",
+   "input": "Show.1888",
+   "remove_tmdb_id_token": "Show.1888"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 2099",
+   "input": "Show.2099",
+   "remove_tmdb_id_token": "Show.2099"
+  },
+  {
+   "clean_folder_name": "show",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show 2100",
+   "input": "Show.2100",
+   "remove_tmdb_id_token": "Show.2100"
+  },
+  {
+   "clean_folder_name": "show [",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Show [2024",
+   "input": "Show.[2024]",
+   "remove_tmdb_id_token": "Show.[2024"
+  },
+  {
+   "clean_folder_name": "p] show",
+   "extract_alpha": "p show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "] Show",
+   "input": "[2024][1080p] Show",
+   "remove_tmdb_id_token": "1080p] Show"
+  },
+  {
+   "clean_folder_name": "show p 10bit",
+   "extract_alpha": "show p bit",
+   "extract_cjk": "",
+   "extract_romaji": "show bit",
+   "generate_folder_identifier": "Show 10bit",
+   "input": "Show 1080p 10bit",
+   "remove_tmdb_id_token": "Show 1080p 10bit"
+  },
+  {
+   "clean_folder_name": "０１",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "０１",
+   "input": "０１",
+   "remove_tmdb_id_token": "０１"
+  },
+  {
+   "clean_folder_name": "ｓｈｏｗ ｓ０１ｅ０１",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "Ｓｈｏｗ Ｓ０１Ｅ０１",
+   "input": "Ｓｈｏｗ Ｓ０１Ｅ０１",
+   "remove_tmdb_id_token": "Ｓｈｏｗ Ｓ０１Ｅ０１"
+  },
+  {
+   "clean_folder_name": "ｓｈｏｗ",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "ＳＨＯＷ",
+   "input": "ＳＨＯＷ",
+   "remove_tmdb_id_token": "ＳＨＯＷ"
+  },
+  {
+   "clean_folder_name": "＃０１",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "＃０１",
+   "input": "＃０１",
+   "remove_tmdb_id_token": "＃０１"
+  },
+  {
+   "clean_folder_name": "show 🎬",
+   "extract_alpha": "show  episode",
+   "extract_cjk": "",
+   "extract_romaji": "show episode",
+   "generate_folder_identifier": "Show 🎬 Episode 01",
+   "input": "Show 🎬 Episode 01",
+   "remove_tmdb_id_token": "Show 🎬 Episode 01"
+  },
+  {
+   "clean_folder_name": "🎬",
+   "extract_alpha": "",
+   "extract_cjk": "",
+   "extract_romaji": "",
+   "generate_folder_identifier": "🎬",
+   "input": "🎬",
+   "remove_tmdb_id_token": "🎬"
+  },
+  {
+   "clean_folder_name": "show ​ zero width",
+   "extract_alpha": "show  zero width",
+   "extract_cjk": "",
+   "extract_romaji": "show zero width",
+   "generate_folder_identifier": "Show ​ Zero Width",
+   "input": "Show ​ Zero Width",
+   "remove_tmdb_id_token": "Show ​ Zero Width"
+  },
+  {
+   "clean_folder_name": "שלום show 01",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "שלום Show 01",
+   "input": "שלום Show 01",
+   "remove_tmdb_id_token": "שלום Show 01"
+  },
+  {
+   "clean_folder_name": "привет show 01",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "Привет Show 01",
+   "input": "Привет Show 01",
+   "remove_tmdb_id_token": "Привет Show 01"
+  },
+  {
+   "clean_folder_name": "안녕하세요 show 01",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "안녕하세요 Show 01",
+   "input": "안녕하세요 Show 01",
+   "remove_tmdb_id_token": "안녕하세요 Show 01"
+  },
+  {
+   "clean_folder_name": "नमस्ते show 01",
+   "extract_alpha": "show",
+   "extract_cjk": "",
+   "extract_romaji": "show",
+   "generate_folder_identifier": "नमस्ते Show 01",
+   "input": "नमस्ते Show 01",
+   "remove_tmdb_id_token": "नमस्ते Show 01"
+  },
+  {
+   "clean_folder_name": "shoẃ épisode 01",
+   "extract_alpha": "show episode",
+   "extract_cjk": "",
+   "extract_romaji": "show pisode",
+   "generate_folder_identifier": "Shoẃ Épisode 01",
+   "input": "Shoẃ Épisode 01",
+   "remove_tmdb_id_token": "Shoẃ Épisode 01"
+  },
+  {
+   "clean_folder_name": "show café 01",
+   "extract_alpha": "show caf",
+   "extract_cjk": "",
+   "extract_romaji": "show caf",
+   "generate_folder_identifier": "Show Café 01",
+   "input": "Show Café 01",
+   "remove_tmdb_id_token": "Show Café 01"
+  },
+  {
+   "clean_folder_name": "show ñandú 01",
+   "extract_alpha": "show and",
+   "extract_cjk": "",
+   "extract_romaji": "show and",
+   "generate_folder_identifier": "Show Ñandú 01",
+   "input": "Show Ñandú 01",
+   "remove_tmdb_id_token": "Show Ñandú 01"
+  },
+  {
+   "clean_folder_name": "show i̇stanbul 01",
+   "extract_alpha": "show stanbul",
+   "extract_cjk": "",
+   "extract_romaji": "show stanbul",
+   "generate_folder_identifier": "Show İstanbul 01",
+   "input": "Show İstanbul 01",
+   "remove_tmdb_id_token": "Show İstanbul 01"
+  },
+  {
+   "clean_folder_name": "show kelvin 01",
+   "extract_alpha": "show elvin",
+   "extract_cjk": "",
+   "extract_romaji": "show elvin",
+   "generate_folder_identifier": "Show Kelvin 01",
+   "input": "Show Kelvin 01",
+   "remove_tmdb_id_token": "Show Kelvin 01"
+  },
+  {
+   "clean_folder_name": "show aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa mkv",
+   "extract_alpha": "show aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaamkv",
+   "extract_cjk": "",
+   "extract_romaji": "show aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa mkv",
+   "generate_folder_identifier": "Show AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA mkv",
+   "input": "Show AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.mkv",
+   "remove_tmdb_id_token": "Show AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.mkv"
+  },
+  {
+   "clean_folder_name": "show ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ 01 mkv",
+   "extract_alpha": "show  mkv",
+   "extract_cjk": "ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ",
+   "extract_romaji": "show mkv",
+   "generate_folder_identifier": "Show ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ 01 mkv",
+   "input": "Show ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ 01.mkv",
+   "remove_tmdb_id_token": "Show ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ 01.mkv"
+  },
+  {
+   "clean_folder_name": "tag] show mkv",
+   "extract_alpha": "grouptagtagtagtagtagtagtagtagtagtagtagtagtagtagtagtagtagtagtagtag show mkv",
+   "extract_cjk": "",
+   "extract_romaji": "group tag tag tag tag tag tag tag tag tag tag tag tag tag tag tag tag tag tag tag tag show mkv",
+   "generate_folder_identifier": "Tag] Show mkv",
+   "input": "[Group][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv",
+   "remove_tmdb_id_token": "Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv"
+  },
+  {
+   "clean_folder_name": "show xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx mkv",
+   "extract_alpha": "showxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxmkv",
+   "extract_cjk": "",
+   "extract_romaji": "show xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx mkv",
+   "generate_folder_identifier": "Show xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx mkv",
+   "input": "Show.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mkv",
+   "remove_tmdb_id_token": "Show.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mkv"
+  }
+ ],
+ "schema": "mediatree.golden.naming/1"
+}

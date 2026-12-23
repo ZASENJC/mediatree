@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "labels",
+  "kind": "native-module",
+  "version": "0.0.1",
+  "platform": ["linux-amd64", "linux-arm64"],
+  "entry": "bin/mod-labels",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["labels.read@1"],
+  "requires": [{ "cap": "storage.write@1" }, { "cap": "events@1" }],
+  "routes": [
+    { "id": "labels.categories", "method": "GET", "path": "/api/labels/categories", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "labels.add", "method": "POST", "path": "/api/labels/movies/{movie_id}", "auth": "app", "timeout_ms": 120000, "stream": false }
+  ],
+  "events": { "publish": [], "subscribe": ["scan.completed"] },
+  "storage": { "read": { "categories": ["*"] }, "commands": ["labels.*"] },
+  "permissions": { "fs": [], "net": [], "exec": [] },
+  "config_keys": [],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "requests", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

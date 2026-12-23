@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/v0/subjects/400602",
+    "params": {},
+    "replay_key": "GET https://api.bgm.tv/v0/subjects/400602",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:27Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json",
+  "response_headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=3600",
+    "last-modified": "Wed, 21 Oct 2026 11:35:15 GMT"
+  },
+  "body_file": "detail__api.bgm.tv_v0_subjects_400602.8bcee47a.json",
+  "body_sha256": "8582996568f1833096c1d2f6f27f062e2fe31c628628990808afbadf398af973",
+  "body_size": 7877,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='葬送的芙莉莲' → subject 400602（搜索第 1 名、title-match 放行 → 会被选中；404=搜索索引残留、详情已删除）",
+  "round": 3,
+  "for": "B3a/search-result-detail (bangumi)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

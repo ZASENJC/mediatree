@@ -1,0 +1,111 @@
+{
+ "bypass_semantics": {
+  "call_sites": [
+   "scanner.run_scan_for_root:908-913 (trigger=manual)",
+   "scanner.rescrape_movie:1015-1017",
+   "scanner.rescrape_movie_manual:1189",
+   "scanner.rescrape_folder:1371",
+   "scanner.rescrape_folder_manual:1550",
+   "scanner.apply_folder_scrape_result:1658"
+  ],
+  "in_process_dedup": "BaseScraper.cached_task skips the single-flight cache too",
+  "read": "get_scraper_cache returns None before touching the DB",
+  "write": "set_scraper_cache still writes (bypass is read-only)"
+ },
+ "cases": [
+  {
+   "case": "set_none",
+   "is_empty": true,
+   "payload": null,
+   "rows_after_set": 0
+  },
+  {
+   "case": "set_empty_dict",
+   "is_empty": true,
+   "payload": {},
+   "rows_after_set": 0
+  },
+  {
+   "case": "set_empty_list",
+   "is_empty": true,
+   "payload": [],
+   "rows_after_set": 0
+  },
+  {
+   "case": "set_empty_string",
+   "is_empty": false,
+   "payload": "",
+   "rows_after_set": 1
+  },
+  {
+   "case": "set_zero",
+   "is_empty": false,
+   "payload": 0,
+   "rows_after_set": 1
+  },
+  {
+   "case": "set_false",
+   "is_empty": false,
+   "payload": false,
+   "rows_after_set": 1
+  },
+  {
+   "case": "set_payload",
+   "read": {
+    "a": 1,
+    "b": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "case": "expired_200h",
+   "read": null
+  },
+  {
+   "case": "fresh",
+   "read": {
+    "a": 1,
+    "b": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "case": "bypass_read",
+   "read": null,
+   "should_bypass": true
+  },
+  {
+   "case": "after_bypass_read",
+   "read": {
+    "a": 1,
+    "b": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "case": "legacy_empty_read",
+   "read": null
+  },
+  {
+   "case": "legacy_empty_rows_after_read",
+   "rows": 0
+  },
+  {
+   "case": "bad_json_read",
+   "read": null
+  },
+  {
+   "case": "bad_json_rows_after_read",
+   "rows": 1
+  }
+ ],
+ "schema": "mediatree.golden.tmdb/1",
+ "ttl_hours": 168,
+ "ttl_is_internal_policy": true
+}

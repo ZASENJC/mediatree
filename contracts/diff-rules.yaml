@@ -1,0 +1,2573 @@
+# contracts/diff-rules.yaml - machine-readable comparison rules (task card A9)
+#
+# 08-verification.md section 2 is the specification this file implements: the
+# contract-harness replays the same request corpus against a frozen Python
+# baseline (left) and the Rust rewrite (right), normalizes the non-deterministic
+# parts, compares, and may only waive a difference that is backed by an
+# APPROVED DIFF in docs/rust-refactor/09-diff-registry.md.
+#
+# Read order for an implementer of the harness:
+#   pipeline      -> the order of the four stages (normalize, compare, waive, report)
+#   policy        -> fail-closed defaults, what may and may not waive
+#   normalization -> timestamps, identifiers, unordered collections, headers
+#   comparison    -> structural comparison rules (int vs float, null vs missing)
+#   primitives    -> the named comparison modes referenced by diff_rules
+#   diff_rules    -> one entry per DIFF (69 entries), the only source of waivers
+#   db_export     -> per-table alignment keys, normalized columns, per-DIFF row rules
+#   report        -> JSON and HTML report contract
+#   known_gaps    -> what this file cannot express and who has to decide
+#
+# Validated by tools/golden/validate_diff_rules.py (no third-party dependencies,
+# runs under python3.11 -I, parses this file with tools/golden/yaml_subset.py):
+#
+#   python3.11 tools/golden/validate_diff_rules.py
+#   python3.11 tools/golden/validate_diff_rules.py --coverage
+#   python3.11 tools/golden/validate_diff_rules.py --self-test
+#
+# The file deliberately stays inside the YAML subset that tools/golden/yaml_subset.py
+# understands: block mappings and sequences, flow collections, quoted scalars,
+# and "#" comments only after whitespace. No anchors, no aliases, no block
+# scalars (| or >). Keep it that way; the golden tooling has no PyYAML.
+
+schema: 1
+contract_version: 1.0.0
+owner: contract-owner
+baseline_commit: 7975fff6be395f3505728a189ac67b1c86ff1b74
+generated_from: docs/rust-refactor/09-diff-registry.md
+diff_registry: docs/rust-refactor/09-diff-registry.md
+routes_contract: contracts/routes.yaml
+spec: docs/rust-refactor/08-verification.md
+validated_by: tools/golden/validate_diff_rules.py
+consumed_by: rust/tools/contract-harness/
+
+# --------------------------------------------------------------------------- #
+# Pipeline
+# --------------------------------------------------------------------------- #
+pipeline:
+  stages:
+    - normalize
+    - compare
+    - waive
+    - report
+  order_note: "归一化先于比较，比较先于放行。放行只能作用在“比较已经判定为差异”的对象上，不能让比较阶段少看字段。"
+  pairing:
+    left: "Python 冻结基线，数据库副本 A"
+    right: "Rust 实现，数据库副本 B（与 A 完全相同）"
+    request_order: same
+    state: "写请求会改变状态，两侧必须从同一副本开始、按语料顺序执行同一条请求"
+
+# --------------------------------------------------------------------------- #
+# Policy (fail closed)
+# --------------------------------------------------------------------------- #
+policy:
+  default_verdict: fail
+  percent_tolerance: forbidden
+  similarity_scoring: forbidden
+  unregistered_difference: fail
+  unknown_rule_reference: fail
+  waiver_requires:
+    - "diff id 存在于 09-diff-registry.md"
+    - "该 DIFF 的登记状态为 已批准"
+    - "对应规则条目同时声明 registry_status 并与登记文件一致"
+    - "规则条目 enforcement 为 waive"
+  pending_diffs:
+    enforcement: refuse-pass
+    comparison: python-behavior
+    note: "待批准的 DIFF 可以在本文件中登记精确规则，但 harness 读取后必须拒绝放行，按 Python 原行为比较；一经批准只需把 status 改成 approved。"
+  left_is_authoritative_unless_waived: true
+  waived_difference_still_reported: true
+  waiver_is_scoped: "放行只对规则声明的 scope 与 surface 生效，同一 DIFF 编号不得外溢到其他路由或表"
+
+# --------------------------------------------------------------------------- #
+# Normalization (08-verification.md section 2)
+# --------------------------------------------------------------------------- #
+normalization:
+  timestamps:
+    mode: relative-token
+    applies_to: [http-json, db-export, text-lines]
+    formats:
+      sqlite_datetime: "%Y-%m-%d %H:%M:%S"
+      iso_date: "%Y-%m-%d"
+      iso_datetime: "%Y-%m-%dT%H:%M:%SZ"
+      epoch_seconds: int
+    algorithm:
+      - "把可解析的时间戳换成相对标记：与本次运行的 now_epoch 相差 abs(delta) <= now_window_seconds 记为 <now>"
+      - "abs(delta) <= window_days 的：delta 能被 86400 整除记 <now+Nd>，能被 3600 整除记 <now+Nh>，否则记 <now+Ns>"
+      - "abs(delta) > window_days 的值不归一化，按原文比较（避免误伤剧情里的日期）"
+      - "两侧各自归一化到相对标记后再比较，因此两侧的绝对时刻不同也算相同"
+    window_days: 60
+    now_window_seconds: 300
+    evidence: "算法与 tools/golden/build_golden_db.py 的 _rel_token 以及 tools/golden/catalog_queries.py 的 _relative_token 完全一致，两者已在 A5/B6 通过重复生成校验"
+    http_paths:
+      - path: "$.created_at"
+        routes: [catalog.detail]
+      - path: "$.updated_at"
+        routes: [catalog.detail]
+      - path: "$.created_max"
+        routes: [catalog.folders]
+      - path: "$.movies[*].created_at"
+        routes: [catalog.movies, catalog.favorites, catalog.search, catalog.review_queue.list, catalog.folder_specials.get, user_state.recent_watched]
+      - path: "$.movies[*].updated_at"
+        routes: [catalog.movies, catalog.favorites, catalog.search, catalog.review_queue.list, catalog.folder_specials.get, user_state.recent_watched]
+      - path: "$[*].created_at"
+        routes: [catalog.categories.list]
+      - path: "$.items[*].installed_at"
+        routes: [metadata.scraper_plugins.list]
+      - path: "$.items[*].updated_at"
+        routes: [metadata.scraper_plugins.list]
+      - path: "$.versions[*].published_at"
+        routes: [updater.check]
+      - path: "$.release_published_at"
+        routes: [updater.check]
+      - path: "$.dockerhub_latest_updated_at"
+        routes: [updater.check]
+      - path: "$.updated_at"
+        routes: [updater.status]
+        value_is: epoch_seconds
+    http_by_key:
+      depth: any
+      keys: [created_at, updated_at, installed_at, fetched_at, last_played_date, created_max]
+      precedence: "显式 http_paths 优先；http_by_key 兜底同一批字段在未列出的信封里出现（例如详情里补进来的缓存字段）"
+    db_columns:
+      - table: movies
+        column: updated_at
+      - table: user_data
+        column: updated_at
+      - table: user_data
+        column: last_played_date
+      - table: tags
+        column: created_at
+      - table: categories
+        column: created_at
+      - table: folder_special_settings
+        column: updated_at
+      - table: scraper_cache
+        column: fetched_at
+      - table: javdb_cache
+        column: fetched_at
+      - table: scraper_plugins
+        column: installed_at
+      - table: scraper_plugins
+        column: updated_at
+    db_not_normalized:
+      - table: movies
+        column: created_at
+        expected: "2020-01-01 00:00:00"
+        why: "夹具 mtime 固定为 1577836800，created_at 必须逐字相等，这是 UTC 时区行为的金标证据（build_golden_db.py 对它有硬断言）"
+    header_paths:
+      - header: Content-Disposition
+        pattern: "mediatree_full_<ts>.tar.gz"
+        normalize: "<ts>"
+        routes: [backup.create]
+    text_paths:
+      - path: "$.lines[*]"
+        routes: [scan.log]
+        mode: mask-timestamps
+        pattern: "[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}:[0-9]{2}"
+        replace: "<ts>"
+        why: "日志行内嵌墙钟时间；08-verification.md 第 2 节没有列这条，但它是同一条“时间戳归一化”的直接推论"
+
+  identifiers:
+    mode: format-only
+    note: "只比较格式与长度，不比较取值；取值不同的原因（随机 nonce、签名、随机盐）不在业务语义内"
+    patterns:
+      auth_session_token: "^auth:[0-9]{10}:[A-Za-z0-9_-]{24}:[0-9a-f]{64}$"
+      media_token: "^media:[0-9]{10}:[A-Za-z0-9_-]{24}:[0-9a-f]{64}$"
+      download_token: "^download:[0-9]{10}:[A-Za-z0-9_-]{24}:[0-9a-f]{16}:[0-9a-f]{64}$"
+      ulid: "^[0-9A-HJKMNP-TV-Z]{26}$"
+      nonce: "^[A-Za-z0-9_-]{24}$"
+      pbkdf2_hash: "^pbkdf2:[0-9a-f]{32}:[0-9a-f]{64}$"
+      md5_16: "^[0-9a-f]{16}$"
+    paths:
+      - path: "$.token"
+        routes: [gateway.auth_login, gateway.auth_setup]
+        pattern: auth_session_token
+      - path: "$.token"
+        routes: [gateway.media_token]
+        pattern: media_token
+      - path: "$.token"
+        routes: [gateway.download_token]
+        pattern: download_token
+        source: "new route from DIFF-003, not yet in contracts/routes.yaml"
+      - path: "$[*].password_hash"
+        routes: [catalog.library_settings.list]
+        pattern: pbkdf2_hash
+        note: "PBKDF2 带 16 字节随机盐，两侧盐不同是正常的；只比较格式。library-passwords 的哈希不出现在响应里，只在数据库导出侧比较（db_export.library_passwords）"
+      - path: "$.expires_at"
+        routes: [gateway.media_token]
+        mode: window
+        expected_offset_seconds: 21600
+        window_seconds: 120
+        note: "MEDIA_TOKEN_TTL_SECONDS = 6h (security.py:16)；只允许执行耗时带来的秒级漂移"
+      - path: "$.expires_at"
+        routes: [gateway.download_token]
+        mode: window
+        expected_offset_seconds: 60
+        window_seconds: 60
+        source: "03-contracts.md section 7: 下载 token 有效期 60 秒"
+      - path: "$.error"
+        routes: [metadata.scraper_plugins.list]
+        mode: text-equal
+        note: "DIFF-014 的 error 文案按 DIFF 规则处理，不在这里放宽"
+    ulid_note: "当前 Python 的对外响应里没有 ULID；03-contracts.md section 5 的事件 id 和新接口（/api/tasks、/api/events）会出现，因此保留 ulid 模式供 A10 使用"
+
+  unordered:
+    note: "ORDER BY RANDOM() 的接口只比较元素集合：先按对齐键排序再比较，顺序差异不算差异"
+    routes:
+      - route: catalog.movies
+        when: {query: {sort: random}}
+        collection: "$.movies[*]"
+        mode: set-equal
+        key: path
+        total: "$.total"
+      - route: catalog.favorites
+        when: {query: {sort: random}}
+        collection: "$.movies[*]"
+        mode: set-equal
+        key: path
+        total: "$.total"
+    evidence: "backend/app/database.py:336 sort_map.random = ORDER BY RANDOM()；goldens 用 tools/golden/catalog_queries.py 的 _install_deterministic_random 钉死随机源"
+
+  nondeterministic_choice:
+    note: "不是 SQL 排序、而是代码里随机挑选的字段：不比较具体取值，只要求取值来自同一候选集合。这是可判定的正确性约束，不是容错。"
+    choices:
+      - path: "$.tree[*].random_cover"
+        routes: [catalog.folders]
+        mode: member-of-candidates
+        candidates: "$.tree[*].children[*].cover"
+        also_allow: ["$.tree[*].cover"]
+        evidence: "backend/app/database.py:927 node_data['random_cover'] = random.choice(all_covers)，只在有子目录且自身没有 cover 时触发"
+        fail_when: "取值既不是自己的 cover，也不在任何子目录的 cover 里"
+
+  response_headers:
+    mode: whitelist
+    unmatched: ignore
+    whitelist:
+      - name: Content-Type
+        compare: exact
+      - name: Content-Range
+        compare: exact
+        routes: [playback.stream]
+      - name: Content-Length
+        compare: exact
+        exceptions: [backup.create]
+        exception_reason: "DIFF-002 改为流式输出，归档长度本身会变；该例外由 R-002 的 scope 开启，不是全局放宽"
+      - name: Accept-Ranges
+        compare: exact
+      - name: Cache-Control
+        compare: exact
+      - name: Content-Disposition
+        compare: exact-after-timestamp-token
+      - name: X-Content-Duration
+        compare: exact
+      - name: X-Transcode-*
+        compare: exact
+        family: [X-Transcode-Start, X-Transcode-Mode]
+      - name: Access-Control-*
+        compare: set-of-lines
+    ignored:
+      - Date
+      - Server
+      - Set-Cookie
+      - ETag
+      - Last-Modified
+      - X-MT-Request-Id
+      - X-MT-Gen
+      - X-MT-Auth
+      - X-MT-Internal-Token
+    count: 9
+
+# --------------------------------------------------------------------------- #
+# Structural comparison (08-verification.md section 2)
+# --------------------------------------------------------------------------- #
+comparison:
+  status_code: exact
+  json:
+    mode: recursive
+    int_vs_float: distinct
+    null_vs_missing: distinct
+    object_key_order: ignore
+    array_order: preserve
+    number_repr: "按 JSON 类型比较，1 与 1.0 不同（progress_percent 在 _attach_progress 是 int，在 save_progress 是 float 表达式的结果）"
+    unicode: "按解码后的字符串比较，不比较转义形式"
+  bytes:
+    mode: sha256-and-length
+    note: "字节流先比长度再比 sha256，失败时报告首个不同字节的偏移，便于定位"
+  json_text_columns:
+    mode: byte-equal
+    note: "03-contracts.md section 1.2：cast / crew / local_metadata / external_audio_tracks / review_candidates / categories.movie_ids 必须与 json.dumps(ensure_ascii=False) 逐字节一致（分隔符 ', ' 与 ': '）"
+    columns: [cast, crew, local_metadata, external_audio_tracks, review_candidates, movie_ids, javdb_thumbnails, scraper_raw]
+  db_export:
+    mode: per-table
+    see: db_export
+  sampling:
+    mode: full
+    note: "不做抽样、不做比例门槛；全量比较"
+
+# --------------------------------------------------------------------------- #
+# Primitives used by diff_rules
+# --------------------------------------------------------------------------- #
+primitives:
+  modes:
+    identical:
+      grants: nothing
+      meaning: "两侧必须完全相同；登记该规则只是为了覆盖表完整，harness 不放宽任何东西"
+    right-authoritative:
+      grants: waiver
+      meaning: "left 的行为被 DIFF 认定为缺陷，left 的取值不参与判定；right 必须满足规则里声明的 require"
+      requirement: "必须给出 require（状态码、字段值或结构），否则整条规则无效"
+    right-only:
+      grants: waiver
+      meaning: "左侧没有对应请求（新路由），只断言 right 的结果"
+    subset-by-key:
+      grants: waiver
+      meaning: "right 的行集合必须是 left 的行集合的子集，按 key 对齐；left 多出来的行被允许，right 多出来的行判失败"
+      direction: "left >= right"
+      requires: "声明 key（movies 用 path，tags 用 (movie_path, tag)）"
+    set-equal:
+      grants: waiver
+      meaning: "两侧元素集合相同，顺序不比较"
+    key-aligned:
+      grants: waiver
+      meaning: "数组按 key 对齐后逐元素比较，顺序不比较"
+    conditional:
+      grants: waiver
+      meaning: "按条件切换子模式；条件不成立时必须退回 identical"
+    conditional-db:
+      grants: waiver
+      meaning: "数据库导出的行级条件规则"
+    state-invariant:
+      grants: waiver
+      meaning: "对某个写请求，声明一批行在操作前后必须不变；left 若改变了这些行，按 DIFF 放行"
+      snapshot: before-request
+    archive-content:
+      grants: waiver
+      meaning: "容器格式（tar.gz）的字节不比较，比较解包后的内容"
+    exact:
+      grants: nothing
+      meaning: "同 identical"
+
+# --------------------------------------------------------------------------- #
+# Harness API - the reader contract the harness must implement
+#
+# tools/golden/validate_diff_rules.py contains the reference implementation
+# (Ruleset.verdict_for) and --self-test exercises every branch below.
+# --------------------------------------------------------------------------- #
+harness_api:
+  entrypoints:
+    - name: load_rules
+      args: {path: contracts/diff-rules.yaml, registry: docs/rust-refactor/09-diff-registry.md}
+      returns: {rules_by_diff: "map of DIFF id to rule", routes_by_diff: "map of DIFF id to route ids", policy: policy-block}
+    - name: verdict_for
+      args: {diff: "DIFF-id or null", route_id: "route id or null", difference: "bool"}
+      returns: {verdict: "pass | waived | fail", rule: "R-xxx or null", diff: "DIFF-xxx or null", reason: string}
+  decisions:
+    - {condition: "difference == false", verdict: pass, why: "no difference observed"}
+    - {condition: "diff == null", verdict: fail, why: "unregistered difference"}
+    - {condition: "diff not in 09-diff-registry.md", verdict: fail, why: "unknown DIFF id"}
+    - {condition: "registry status != 已批准", verdict: fail, why: "a pending DIFF never waives"}
+    - {condition: "no rule for diff", verdict: fail, why: "the DIFF is registered but not expressible"}
+    - {condition: "rule.enforcement != waive", verdict: fail, why: "identical / do-not-waive rules grant nothing"}
+    - {condition: "rule.registry_status != registry status", verdict: fail, why: "drifted rule"}
+    - {condition: "route_id given and not in rule.scope.routes", verdict: fail, why: "waiver is scoped"}
+    - {condition: "otherwise", verdict: waived, why: "approved DIFF with a scoped waiver"}
+  reference_implementation: tools/golden/validate_diff_rules.py
+
+# --------------------------------------------------------------------------- #
+# Per-DIFF rules - one entry per DIFF in 09-diff-registry.md
+#
+# Fields
+#   id               本文件的规则编号
+#   diff             引用的 DIFF 编号（必须存在于 09-diff-registry.md）
+#   registry_status  登记文件里的状态，必须与登记文件一致（validator 交叉校验）
+#   harness          applicable | partial | not_applicable | pending
+#   enforcement      waive | do-not-waive | refuse-pass
+#   scope            规则生效范围（routes / tables / process）
+#   compare          比较方式
+#   verify           harness 覆盖不到时由什么验证（not_applicable / partial 必填）
+#   reason           为什么需要这条规则（可追溯性）
+# --------------------------------------------------------------------------- #
+diff_rules:
+
+  # ---- Range / backup / auth -------------------------------------------------
+  - id: R-001
+    diff: DIFF-001
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [playback.stream]}
+    compare:
+      mode: right-authoritative
+      left_status_ignored: true
+      left_headers_ignored: [Content-Range, Content-Length]
+      cases:
+        - when: {header: {Range: "bytes=-N"}}
+          require: {status: 206, content_range: suffix-last-n-bytes}
+        - when: {header: {Range: "bytes=S-E"}, condition: "S > E"}
+          require: {status: 416, content_range: "bytes */size"}
+        - when: {header: {Range: "bytes=S-"}, condition: "S >= size"}
+          require: {status: 416, content_range: "bytes */size"}
+        - when: {header: {Range: "bytes=S-E"}, condition: "E >= size"}
+          require: {status: 206, content_range: end-clamped-to-size-1}
+        - when: {header: {Range: "bytes=S-E,G-H"}}
+          require: {status: 200, body: whole-file, headers: {Accept-Ranges: bytes}}
+        - when: {header: {Range: malformed}}
+          require: {status: 200, body: whole-file}
+    verify: "08-verification.md section 4.4 的 Range 矩阵（行为测试）覆盖 416 与 200 分支；语料只覆盖字节级可复现的部分"
+    reason: "Python 的 Range 解析对后缀、反向、越界、多段都错；Rust 按 RFC 9110。左侧响应不可作为期望值。"
+
+  - id: R-002
+    diff: DIFF-002
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [backup.create]}
+    compare:
+      mode: archive-content
+      body: {kind: tar-gz, compare: db-export, ignore_archive_metadata: true}
+      headers:
+        Content-Length: ignore
+        Content-Disposition: normalize-timestamp
+    reason: "Python 在内存里拼整包且不含未 checkpoint 的 WAL；Rust 用在线备份 API 生成一致性快照后流式写出。归档字节必然不同，语义应按解包后的数据库导出比较。"
+
+  - id: R-003
+    diff: DIFF-003
+    registry_status: approved
+    harness: partial
+    enforcement: waive
+    scope:
+      kind: route
+      routes: [backup.create]
+      new_routes: [gateway.download_token]
+    compare:
+      mode: right-only
+      routes: [gateway.download_token]
+      require: {status: 200, fields: [token, expires_at], token_pattern: download_token}
+      additional: "backup.create 新增 ?dl=<token> 入口：带合法 dl 时 200，不带或过期时 401"
+    verify: "语料新增两条请求（POST /api/download-token、GET /api/backup?dl=...）；A6 语料目前没有这两条，A10 需要补"
+    reason: "Python 现状是 401（前端用 a href，没有 Authorization 头），新路由在旧语料里没有对应条目。"
+
+  - id: R-004
+    diff: DIFF-004
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope:
+      kind: route
+      routes: [playback.media_file, playback.stream, playback.external_playlist, media_probe.media_info, artwork.cover, artwork.continue_cover, artwork.episode_still, artwork.thumbnail, subtitles.tracks, subtitles.subtitle, subtitles.subtitle_content, subtitles.subtitle_file, gateway.media_token]
+      scenario: no-admin-configured
+    compare:
+      mode: right-authoritative
+      left_status_ignored: true
+      require: {status: 401, body: {detail: Unauthorized}}
+    verify: "08-verification.md section 4.5 用默认密钥伪造媒体 token 的行为测试"
+    reason: "auth_configured 为假时 Python 仍可用默认密钥伪造 token；Rust 一律 401。仅在未初始化场景放行。"
+
+  - id: R-005
+    diff: DIFF-005
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: scan-watcher}
+    verify: "行为测试：连续制造 >3 个媒体库的变化事件，断言排队被合并补扫、无事件丢失（E5）"
+    reason: "watcher 溢出合并是调度行为，不产生可比较的 HTTP 响应或数据库行。"
+
+  - id: R-006
+    diff: DIFF-006
+    registry_status: approved
+    harness: partial
+    enforcement: waive
+    scope: {kind: route, routes: [gateway.auth_setup, host.config.save], scenario: config-corrupt}
+    compare:
+      mode: right-authoritative
+      left_status_ignored: true
+      require: {status: 409, body: {detail: Authentication is already initialized}}
+    verify: "行为测试：config.json 内容损坏后启动 host，断言启动被拒绝且 /api/auth/setup 不会重新开放（C4）"
+    reason: "原子写与启动拒绝属于进程级行为；可比较的部分只有“损坏后 setup 不重开”这一个状态码。"
+
+  - id: R-007
+    diff: DIFF-007
+    registry_status: approved
+    harness: partial
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [backup.restore, backup.restore_upload]}
+    compare:
+      mode: identical
+    verify: "行为测试：恢复期间并发触发扫描/刮削，断言被暂停或中止，恢复后 integrity_check 为 ok（E15、D3；08-verification.md section 4.3）"
+    reason: "返回体与文案必须逐字保持不变，因此这里不授予任何放行；差异只出现在并发时序上。"
+
+  - id: R-008
+    diff: DIFF-008
+    registry_status: approved
+    harness: partial
+    enforcement: do-not-waive
+    scope: {kind: db, tables: [movies]}
+    compare:
+      mode: identical
+      note: "只比较最终数据库导出；中间状态（字段先提交、封面后写）不比较"
+      intermediate_state: ignore
+    verify: "刮削吞吐基准 + 事件顺序断言（E10、E11）"
+    reason: "最终导出必须相同，因此不放宽；差异只在事务边界和事件时序。"
+
+  - id: R-009
+    diff: DIFF-009
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: db, tables: [movies], column: media_root}
+    compare:
+      mode: identical
+      note: "harness 只做一次启动，两侧都会清掉 media_root='' 的行，导出相同"
+    verify: "行为测试：连续启动两次，断言第二次不再执行 DELETE（runtime.db 标记）"
+    reason: "差异只在第二次启动之后出现，单次 harness 运行观察不到。"
+
+  - id: R-010
+    diff: DIFF-010
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: media-probe}
+    compare:
+      mode: identical
+    verify: "行为测试：制造卡死的 ffprobe，断言接口仍能响应且残留进程数为 0（08-verification.md section 4.4）"
+    reason: "响应内容必须相同；差异在事件循环占用与并发上限。"
+
+  - id: R-011
+    diff: DIFF-011
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [catalog.library_verify, playback.media_file]}
+    compare:
+      mode: identical
+    reason: "Rust 与 Python 都保持“媒体库密码服务端不生效”，没有可观察差异，因此不需要放行。"
+
+  - id: R-012
+    diff: DIFF-012
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: global, surface: normalization}
+    compare:
+      mode: identical
+      materializes_as: normalization
+      covered_by: [timestamps, identifiers, unordered, nondeterministic_choice, response_headers]
+    reason: "这条本身就是归一化总则：时间戳、nonce、随机排序按字段路径归一化后再比较。归一化发生在比较之前，比较阶段仍然严格，因此它不授予任何放行。"
+
+  - id: R-013
+    diff: DIFF-013
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: global, surface: http-json}
+    compare:
+      mode: conditional
+      when: {request_header: {Accept-Encoding: gzip}}
+      then:
+        mode: identical
+        decompress: [gzip, deflate]
+        ignore_headers: [Content-Encoding, Content-Length]
+        compressed_content_types: [application/json, text/plain, text/vtt, text/html]
+        note: "解压后再按 comparison.json 递归比较：只放过 Content-Encoding 与 Content-Length 两个头，解压后的内容必须逐字段相同"
+      else:
+        mode: identical
+      excluded_routes:
+        - playback.stream
+        - playback.media_file
+        - playback.external_playlist
+        - subtitles.subtitle
+        - subtitles.subtitle_file
+        - subtitles.fonts.serve.get
+        - subtitles.fonts.serve.head
+        - subtitles.fonts.default.get
+        - subtitles.fonts.default.head
+        - artwork.cover
+        - artwork.continue_cover
+        - artwork.episode_still
+        - artwork.thumbnail
+        - artwork.cached_cover
+        - backup.create
+      note: "字节流一律不压缩（09 DIFF-013 的 Rust 行为栏）；因此这些路由即使收到 Accept-Encoding: gzip 也必须逐字节比较"
+    reason: "JSON/文本响应在客户端声明 Accept-Encoding: gzip 时压缩，左侧（Python）不压缩。放行边界仅限 Content-Encoding 与 Content-Length 两个头：解压后的 body 必须逐字段相同，字节流路由不压缩、不进这条规则。"
+
+  - id: R-014
+    diff: DIFF-014
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope:
+      kind: route
+      routes: [metadata.scraper_plugins.list, metadata.scraper_plugins.install, metadata.scraper_plugins.enable, metadata.scraper_plugins.disable, metadata.scraper_plugins.delete, metadata.scrapers, catalog.library_settings.save]
+    compare:
+      mode: right-authoritative
+      left_ignored_fields: ["items[*].error", "items[*].enabled", "plugin.error", "plugin.enabled"]
+      require:
+        items[*].error: "需要迁移到 Wasm 插件"
+        items[*].enabled: false
+      when: {plugin_origin: legacy-python}
+    reason: "旧 Python 插件在 Rust 不再动态加载，error/enabled 两个字段必然不同；其余字段仍按 identical 比较。"
+
+  - id: R-015
+    diff: DIFF-015
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [host.version]}
+    compare:
+      mode: identical
+    reason: "字段完全相同，只是实现从 updater 挪到 host。契约要求零差异，因此不放宽。"
+
+  - id: R-016
+    diff: DIFF-016
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [subtitles.fonts.upload, metadata.scraper_plugins.install]}
+    compare:
+      mode: right-authoritative
+      left_ignored_fields: ["name"]
+      cases:
+        - when: {request: {body_fields: [file]}, file_is: valid-font}
+          require: {status: 200, name: sanitized-original-filename}
+        - when: {request: {body_fields: [file]}, file_is: non-font-bytes}
+          require: {status: 400, detail: "文件内容不是有效的字体"}
+    verify: "语料里有 POST /api/subtitle-fonts/upload 200 与 400 两条；B7 实测 Python 按 tmpXXXXXXXX.ttf 存、25 字节非字体也被接受"
+    reason: "Rust 保留经过清理的原始文件名并校验 magic bytes；Python 存临时文件名且不校验内容。放行边界只有响应里的 name 字段与非法文件的 400，status 200 的其余字段（ok/family）仍按 identical 比较。"
+
+  - id: R-017
+    diff: DIFF-017
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: db, tables: [user_data], column: is_favorite}
+    compare:
+      mode: identical
+    reason: "收藏语义来自 tags；保存播放进度继续写 0，查询不读取 is_favorite。"
+
+  - id: R-018
+    diff: DIFF-018
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: mixed, routes: [catalog.movie_tags.remove, catalog.folder_watched, catalog.detail, user_state.progress.get], tables: [user_data], columns: [played, playback_position_ticks]}
+    compare:
+      mode: conditional-db
+      snapshot: before-request
+      when: "成功删除单片 watched 标签或对文件夹设置 watched:false；从操作前快照选出该请求命中的已有 Web 用户记录"
+      align: [user_id, item_path]
+      require:
+        played: 0
+        playback_position_ticks: "操作前有效时长大于零且进度 ≥90% 时为 0，否则精确等于原值"
+        other_columns_identical: true
+        other_rows_identical: true
+        write_response_identical: true
+      readback:
+        when: "同一成功请求命中同一影片与 Web 用户，且已分别验证左侧符合冻结 Python 后态、右侧符合本条的清零规则；仅核对此后对该影片和用户的读取"
+        catalog.detail: [tags, playback_position, progress_percent]
+        user_state.progress.get: [played, position, progress_percent]
+        require: "tags 仅可失去 Python 由 played 补回的 watched，其他标签及顺序一致；位置、百分比依照各读路由原有时长换算与舍入计算；其他字段和 HTTP 状态精确相同"
+      else: {mode: identical}
+    verify: "A9c-G2。E1c/E2 对单片和文件夹覆盖低于、等于、超过 90% 及无有效时长，核对原响应、其他用户/影片/列；重读详情和进度。A10 接线前，库导出或回读的真实差异一律判失败。"
+    reason: "ADR-017 只允许可追溯到成功取消已看的变化。E1c 参照 CCR-003 补齐跨列组写入。"
+
+  # ---- specials filtering / folder tree --------------------------------------
+  - id: R-019
+    diff: DIFF-019
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [catalog.review_queue.list, catalog.review_queue.approve, catalog.review_queue.clear]}
+    compare:
+      mode: subset-by-key
+      collections:
+        - path: "$.movies[*]"
+          key: path
+          direction: left-superset
+      scalars:
+        - path: "$.total"
+          mode: equals-right-collection-length
+      rows_excluded_by_right_condition: "COALESCE(content_role,'main') != 'special'"
+    reason: "Rust 加了特殊集过滤，右侧行数变少、total 变小，右侧必须是左侧的子集，方向不可反转。"
+  - id: R-020
+    diff: DIFF-020
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [metadata.folder_backdrops]}
+    compare:
+      mode: right-authoritative
+      left_all_fields_ignored: true
+      require: {backdrops: [], logos: []}
+      when: {movies_in_folder_are_all_special: true}
+      also: "只有特殊集命中 tmdb_id 的目录，Python 会返回该 tmdb_id 的图片；Rust 返回空数组"
+    reason: "左侧命中了特殊集的 tmdb_id，属于缺陷；右侧的空数组是正确的期望值。"
+
+  - id: R-021
+    diff: DIFF-021
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [catalog.folders]}
+    compare:
+      mode: conditional
+      when: {response_spans_multiple_media_root: true}
+      then: {mode: right-authoritative, require: {group_by: "(media_root, folder_levels)"}}
+      else: {mode: identical}
+    reason: "单库场景（harness 主要语料）两侧结果相同，不放宽；多库场景 Python 按 folder_levels 单键聚合会串味，Rust 按 (media_root, folder_levels) 聚合。"
+
+  - id: R-022
+    diff: DIFF-022
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [user_state.progress.save]}
+    compare:
+      mode: identical
+    reason: "stopped 可传入，保存结果与持久化行为均不受其值影响。"
+
+  - id: R-023
+    diff: DIFF-023
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail, catalog.folders, catalog.folder_specials.get, user_state.recent_watched]}
+    compare:
+      mode: identical
+    reason: "仅 Python 调用 round 的百分比按 ties-to-even 精确取整，.5 也不得差 1。"
+
+  - id: R-024
+    diff: DIFF-024
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [catalog.movies, catalog.favorites, user_state.recent_watched]}
+    compare: {mode: identical}
+    verify: "E1c/E2：B6 夹具上收藏 limit=-1、offset=-3 与 limit=50、offset=0 的结果逐项相同；limit=0 时列表为空、total 不变。"
+    reason: "movies 与 favorites 同用 get_movies，沿用 SQLite 的负 limit / offset 语义；recent_watched 将两者夹到 0。"
+
+  - id: R-025
+    diff: DIFF-025
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: route, routes: [catalog.movies]}
+    compare:
+      mode: conditional
+      when: {query: {category_id: nonzero}, category_row: "不存在或 movie_ids 为空数组"}
+      then:
+        mode: right-authoritative
+        require: {status: 200, body: {movies: [], total: 0}, other_fields_identical: true}
+      else: {mode: identical}
+    verify: "A9c-G1。E1c 用 movies_category_missing / movies_category_empty_ids 验证批准结果；A10 接线前应观察到两个正确空列表也被严格拒绝。用有成员分类、错误 total、额外键做反例。"
+    reason: "启用分类筛选后，缺失的分类和空分类都没有成员。"
+
+  - id: R-026
+    diff: DIFF-026
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [catalog.search]}
+    compare:
+      mode: identical
+    reason: "路由层空 q 返回 movies=[]、total=0；底层 search_movies 空串保留 Python 查询行为。"
+
+  - id: R-027
+    diff: DIFF-027
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [catalog.detail]}
+    compare:
+      mode: identical
+    reason: "按缓存命中与字段补全规则精确比较键集和值，缺省与 null 仍有区别。"
+
+  - id: R-028
+    diff: DIFF-028
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [user_state.recent_watched]}
+    compare:
+      mode: identical
+    reason: "继续观看的主查询保留 14 天窗口，同季兄弟查询保留原有范围。"
+
+  - id: R-029
+    diff: DIFF-029
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail, catalog.folder_specials.get, user_state.recent_watched, catalog.library_settings.list], tables: [tags, library_settings]}
+    compare:
+      mode: identical
+    reason: "读取 tags 和 library_settings 沿用 Python 查询顺序。HTTP 和 DB 导出沿用各自原有比较方式。"
+
+  - id: R-030
+    diff: DIFF-030
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [artwork.folder_cover, artwork.folder_backdrop, catalog.folder_edit], tables: [movies]}
+    compare:
+      mode: state-invariant
+      snapshot: before-request
+      rows: "movies WHERE content_role = 'special'"
+      columns: [title, release_date, duration, cover_local, cover_remote, fanart_local, updated_at]
+      require: {unchanged: true}
+      opposite_note: "delete_folder_movies 仍会删特殊集，这是正确行为，不在本规则内放宽"
+    reason: "Python 按 (folder_levels=? OR LIKE ?) 全量 UPDATE，把 Show/sp 与 S01/Extras 也改了；Rust 加 content_role 过滤。判定方式是“特殊集行前后不变”，不是比较左右响应（响应都是 {ok: true}）。"
+
+  # ---- naming (pure functions, B1) ------------------------------------------
+  - id: R-031
+    diff: DIFF-031
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: extract_code}
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-031}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
+
+  - id: R-032
+    diff: DIFF-032
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: clean_anime_title}
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-032}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
+
+  - id: R-033
+    diff: DIFF-033
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: extract_jav_code}
+    compare:
+      mode: conditional
+      when: {explicit_match: preceded-by-whitespace}
+      then: {mode: right-authoritative, require: {result: "同一输入上既有紧凑模式的匹配结果，未命中为 None"}}
+      else: {mode: identical}
+    verify: "E3 的 mt-naming 测试对照 title_match.code.json；输入 hello ABP-123 ABC456 应继续匹配 ABC-456，只有 hello ABP-123 时紧凑模式仍未命中。"
+    reason: "仅放行原本因显式番号前有空白而提前返回的分支。"
+
+  - id: R-034
+    diff: DIFF-034
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: remove_tmdb_id_token}
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-034}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
+
+  - id: R-035
+    diff: DIFF-035
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: clean_folder_name}
+    compare:
+      mode: conditional
+      when: {removed_four_digits: part-of-title}
+      then: {mode: right-authoritative, require: {result: "按 E3 的用例期望保留属于片名的数字，其他清洗步骤照旧"}}
+      else: {mode: identical}
+    verify: "E3 的 mt-naming 金标测试分别对 1917、2001.A.Space.Odyssey、Blade.Runner.2049 断言保留数字及正确匹配，其他命名金标除已登记项外相同。"
+    reason: "保留数字片名中的数字；具体清洗规则与案例期望由 E3 设计。"
+
+  - id: R-036
+    diff: DIFF-036
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: clean_folder_name}
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-036}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
+
+  - id: R-037
+    diff: DIFF-037
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: remove_tmdb_id_token}
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-037}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
+
+  - id: R-038
+    diff: DIFF-038
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: strip_known_extension}
+    compare:
+      mode: conditional
+      when: {listed_in: rust/crates/mt-naming/src/tests/approved.txt, diff: DIFF-038}
+      then: {mode: right-authoritative, require: {result: "与清单中的新值相同"}}
+      else: {mode: identical}
+    verify: "cargo test -p mt-naming：金标不改，差异逐条列在 approved.txt。"
+    reason: "已批准修正，规则见登记表。"
+
+  - id: R-039
+    diff: DIFF-039
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: pure-function, crate: mt-naming, function: strip_language_suffix}
+    compare:
+      mode: identical
+    verify: "E3：用 anime_naming.parse.json 和 title_match.cleaning.json 对照 LF、CRLF 的清洗结果。"
+    reason: "保留 Python 对末尾单个换行的匹配与保留行为。"
+
+  - id: R-040
+    diff: DIFF-040
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: pure-function, crate: mt-naming, function: MEDIA_NOISE_PATTERN}
+    compare:
+      mode: identical
+    verify: "E3：用 title_match.cleaning.json 检查连续技术标签、分隔符与两次替换后的清洗结果。"
+    reason: "保留 verbose 模式及两次替换顺序。"
+
+  - id: R-041
+    diff: DIFF-041
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: pure-function, crate: mt-naming, function: title_matches}
+    compare:
+      mode: identical
+    verify: "E3：title_match.matching.json 逐项比较，包含 Aliens 与 Alien 仍互认。"
+    reason: "ADR-017 暂缓修改；复现 Python 的 romaji 子串匹配。"
+
+  - id: R-042
+    diff: DIFF-042
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: db, tables: [movies], columns: [tmdb_id, cast, crew, genre, overview]}
+    compare:
+      mode: conditional
+      when: {movie_has: [nfo, cover_local], cover_file: missing}
+      then: {mode: right-authoritative, require: {result: "照常联网刮削"}}
+      else: {mode: identical}
+    verify: "metadata 的 tests/nfo.rs（diff_042）：封面文件在或丢失，都会刮削。"
+    reason: "Python 只看封面路径的长度。判断已由 DIFF-130 取代，封面不再影响要不要刮削。"
+
+  - id: R-043
+    diff: DIFF-043
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: pure-function, crate: mt-naming, function: generate_keyword_queries}
+    compare:
+      mode: identical
+    verify: "E3：title_match.search.json 逐项对照 generate_keyword_queries 的返回列表。"
+    reason: "已干净的名字不额外生成关键词。"
+
+  - id: R-044
+    diff: DIFF-044
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: pure-function, crate: mt-naming, function: extract_episode_number}
+    compare:
+      mode: identical
+    verify: "E3：anime_naming.parse.json 与 anime_naming.tokens.json 按值比较全角和半角集号。"
+    reason: "复现 Python 对全角数字集号的识别。"
+
+  # ---- NFO / subtitles / scanner / routes -----------------------------------
+  - id: R-045
+    diff: DIFF-045
+    registry_status: approved
+    harness: partial
+    enforcement: waive
+    scope: {kind: mixed, tables: [movies], routes: [], scenario: scan-with-nfo}
+    compare:
+      mode: conditional-db
+      surface: db-export
+      tables:
+        - table: movies
+          align: path
+          columns: [local_metadata, title, release_date, duration, updated_at]
+          left_condition: "parse_nfo 返回 {}（NFO 内容被丢弃）"
+          right_condition: "NFO 解析出 title/year/premiered/runtime"
+          require: {right_must_match_nfo: true}
+      note: "harness 的常规语料不触发扫描，因此差异只在“扫描回放”场景出现；常规语料下这条规则不生效"
+    verify: "纯函数金标（parse_nfo，B2）+ A4 的 movie.nfo / tvshow.nfo 夹具；金标按 Python 的意图（能解析出内容）而非当前空结果判定"
+    reason: "Python 调用 ET.XMLParser(resolve_entities=...) 恒抛 TypeError 并吞掉异常，任何合法 NFO 都解析为空。这条差异落在数据库导出侧（local_metadata 与 movies 的四个列），不在 HTTP 响应侧。"
+
+  - id: R-046
+    diff: DIFF-046
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [subtitles.subtitle, subtitles.subtitle_content, subtitles.subtitle_file], scenario: external-subtitle-gbk-big5}
+    compare:
+      mode: right-authoritative
+      left_body_ignored: true
+      require:
+        right_encoding: utf-8
+        right_text: "与 A4 夹具的原文字幕逐行一致"
+      when: {external_subtitle_encoding: [gbk, gb18030, big5, utf16-bomless]}
+    verify: "A4 的 4 种外挂字幕编码夹具逐项覆盖；金标按 DIFF 后的行为判定"
+    reason: "Python 把偶数长度 GBK 与全部 Big5 判成 utf-16，返回满屏乱码；Rust 先按 BOM 识别再严格解码。左侧字节不可作为期望值。"
+
+  - id: R-047
+    diff: DIFF-047
+    registry_status: approved
+    harness: partial
+    enforcement: waive
+    scope: {kind: mixed, tables: [movies], scenario: scan-with-skip-dirs}
+    compare:
+      mode: conditional-db
+      surface: db-export
+      tables:
+        - table: movies
+          align: path
+          direction: left-superset
+          left_only_allowed_when: "path 含 .hidden / __MACOSX / SKIP_DIRS 段"
+          require: {right_rows_subset_of_left: true}
+    verify: "A4 的 bypassed / effective 两组夹具；扫描结果按 path 对齐比较"
+    reason: "Python 的剪枝在“父目录无视频”时被 continue 跳过，会把隐藏目录当媒体扫进来；Rust 无条件剪枝。差异表现为 movies 行在左侧多出来，因此按子集方向放行。"
+
+  - id: R-048
+    diff: DIFF-048
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [subtitles.fonts.serve.get, subtitles.fonts.serve.head]}
+    compare:
+      mode: right-authoritative
+      left_status_ignored: true
+      require: {status: 404}
+      when: {path_param: {name: ""}}
+    reason: "空名在 Python 触发 FileResponse 对目录的 RuntimeError，未捕获变成 500；Rust 返回 404。"
+
+  - id: R-049
+    diff: DIFF-049
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [artwork.movie_cover]}
+    compare: {mode: identical}
+    verify: "E11/D3d：记录 JSON 正文的 url、取图结果及所选影片前态。成功时逐键核对 200、ok=true、cover_remote=正文 url、cover_local=该 URL 的缓存裸键；行内两列须一致，缓存 GET 须读回对应图片。失败按 080 核对错误、原行和旧文件字节。multipart 按原上传字节派生键，200 只回 ok 与 cover_local，目标行 cover_remote 为 NULL；空输入仍为 400 No cover source provided。"
+    reason: "049 批准按 Content-Type 分派，081 规定 JSON 成功的裸键。A10 能报告左右 HTTP、DB 和显式 GET 的差异，却没有 049 候选，也未使用请求体图片 URL 和下载见证作条件裁决。接线前本编号不豁免差异（A9d-G1）。"
+
+  - id: R-050
+    diff: DIFF-050
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: db, tables: [tags], column: created_at}
+    compare:
+      mode: conditional-db
+      when: {column_created_at_exists: true, rows_with_null_created_at: ">0"}
+      then: {right_authoritative: true, require: {created_at: "<now>"}}
+      else: {mode: identical}
+      note: "与 normalization.db_columns 的 tags.created_at 相对标记配合使用；放行边界仅限 tags.created_at 这一列由 NULL 变成 <now>，其余列仍逐列比较"
+    reason: "ALTER 与 UPDATE 在同一个 try 里，列已存在时 UPDATE 永不执行，存量行的 NULL 永久残留。批准后仅放行该列 NULL→<now> 的差异。"
+
+  # ---- routes: input validation and status codes (A6 / B9 / B3a / B8) --------
+  - id: R-051
+    diff: DIFF-051
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [catalog.categories.create, catalog.categories.update]}
+    compare:
+      mode: conditional
+      when: {request_body: {name: missing-or-non-string}}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {status: 400, body_has: [detail]}
+        require_not: {status: 500}
+      else: {mode: identical}
+    verify: "语料 error.jsonl 的 catalog.categories.create.missing-name（Python 500）；update 侧无缺 name 语料"
+    reason: "Python 在 save_category 里直接取 data['name']，缺键抛 KeyError 变成 500。放行边界只有“name 缺失或非字符串 → 400 且带 detail”这一类请求；带合法 name 的 create/update 必须逐字段相同（status 200 与 id/name/movie_ids 都比）。"
+
+  - id: R-052
+    diff: DIFF-052
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [user_state.progress.save]}
+    compare:
+      mode: conditional
+      when: {request_body: {position: non-numeric}}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {status: 400, body_has: [detail]}
+        require_not: {status: 500}
+      else: {mode: identical}
+    verify: "语料 error.jsonl 的 user_state.progress.save.bad-position（body {position: 'abc'}，Python 500）"
+    reason: "Python 用 float(data.get('position') or 0)，遇 'abc' 抛 ValueError 未捕获变 500；duration 同病。放行边界只有 position/duration 无法转成数字的请求，正常进度写入必须逐字段相同（含 played、progress_percent 的 int/float 类型）。"
+
+  - id: R-053
+    diff: DIFF-053
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.perform]}
+    compare:
+      mode: conditional
+      when: {outcome: update-failure}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {status: [409, 502, 503], body_has: [detail]}
+        sub_cases:
+          - when: {failure: upstream-unreachable}
+            require: {status: [502, 503]}
+          - when: {failure: no-matching-release}
+            require: {status: 409}
+        not_waived:
+          - outcome: internal-error
+            why: "真正的内部错误两边都必须是 500，因此不需要也不允许放行"
+      else: {mode: identical}
+      unchanged_cases:
+        - when: {request_body: {version: missing}}
+          require: {status: 400, body: {detail: version required}}
+        - when: {request_body: {mode: bogus}}
+          require: {status: 500, body_has: [detail]}
+    verify: "语料 boundary.jsonl 的 updater.perform.unsupported-mode（500）、error.jsonl 的 updater.perform.missing-version（400）与 updater.perform.no-release（500）；正常路径离线不可得，不参与 harness"
+    reason: "Python 把“上游不可达”“无可用版本”“内部错误”一律映射成 500。放行边界只有失败路径上的 3 个新状态码（409 无可用版本、502/503 上游不可达），且必须保留 detail 字段；500 不在放行集合内（内部错误两侧本就相同）。unsupported-mode 仍按 Python 的 500 比较，若 E16 想改 400 必须另立 DIFF。"
+
+  - id: R-054
+    diff: DIFF-054
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [subtitles.fonts.delete]}
+    compare:
+      mode: conditional
+      when: {path_param: {name: ""}}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {status: 404}
+        require_not: {status: 405}
+      else: {mode: identical}
+    verify: "语料 boundary.jsonl 的 subtitles.fonts.delete.empty-name（Python 405 且 Allow: GET）"
+    reason: "Python 的 {name} 模板匹配不到空串，落到 GET 路由上返回 405。放行边界只有“空名 DELETE → 404”这一条路径；非空名的删除仍按 Python 比较（存在 → 200 {ok: true}，不存在 → 404）。含 '/' 的名字属于 A1 的 path_mapping 决策（routes.yaml notes 要求 404），未登记为 DIFF，因此这里不放行。"
+
+  - id: R-055
+    diff: DIFF-055
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: mod-updater, function: safe_extract_tar}
+    verify: "行为测试（E16）：归档含 link -> 外部目录 与 link/escaped.txt，断言解包被拒绝、目标外落地 0 个文件；金标 fixtures/golden/updater_delivery/app_package.fs_flow.json 的 safe_extract_tar[symlink_parent_escape] 记录 Python 的 wrote_outside_target=true"
+    reason: "安全问题：Python 的 _safe_extract_tar 只校验 member.name，extractall 会跟随已落盘的符号链接写出目标目录。Rust 必须拒绝 linkname 逃逸与链接成员本身。这是必须修的行为，不存在“放行”，因此 do-not-waive；harness 不经过解包路径。"
+
+  - id: R-056
+    diff: DIFF-056
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: docker-entrypoint, function: version_weight}
+    verify: "金标 fixtures/golden/updater_delivery/entrypoint.selection.json 的 version_weight 表（14 个输入，其中 1.0.08 / 1.0.09 / 1.1.09 在 Python 侧为 null）与 version_gt 的 6 组比较"
+    reason: "POSIX shell 的 printf %d 把 08/09 当八进制，dash 与 bash 都失败，version_weight 退化成 1000000。Rust 用 u32 十进制解析即自然修正，属于用户可见修复，没有可放行的差异。"
+
+  - id: R-057
+    diff: DIFF-057
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.status]}
+    compare:
+      mode: conditional
+      when: {right_field: {update_type: hot-swap}}
+      then:
+        mode: right-authoritative
+        left_ignored_fields: ["update_type"]
+        require: {update_type: hot-swap, other_fields_identical: true}
+      else: {mode: identical}
+    verify: "语料 normal.jsonl 的 GET /api/update/status（update_type 为既有取值）；A/B/C 判定本身由 E16 的行为测试覆盖"
+    reason: "新增 A 档后 /api/update/status 的 update_type 多出 hot-swap。放行边界只有“右侧为 hot-swap 时忽略左侧的 update_type”这一点；既有取值（app-package / docker-image / docker-image-required / 空串）必须逐字不变，status、message、logs、can_rollback 等其余字段一律 identical。"
+
+  - id: R-058
+    diff: DIFF-058
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: db, tables: [movies], columns: [keywords, genre, studios]}
+    compare:
+      mode: identical
+    reason: "三个字段只来自 ScrapeResult 的对应列表；raw 中的同名值被覆盖。"
+
+  - id: R-059
+    diff: DIFF-059
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, component: mod-metadata, tables: [scraper_cache, javdb_cache], column: fetched_at}
+    compare:
+      mode: conditional
+      when: {check: cache-ttl}
+      then: {mode: right-authoritative, require: {expired: "当前 UTC 时刻减去 UTC fetched_at 严格大于该缓存现有 TTL"}}
+      else: {mode: identical}
+    verify: "E7/E8/E9：固定时钟，对同一 UTC fetched_at 在 UTC 与 Asia/Shanghai 下检查 TTL 前、等于及刚超过 TTL；scraper_cache 与 javdb_cache 均沿用各自时限与旁路语义。"
+    reason: "修正 UTC 存储时间与本地时间直接相减导致的过期偏移。"
+
+  - id: R-060
+    diff: DIFF-060
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: mixed, routes: [catalog.detail], tables: [movies], columns: [content_rating, genre, javdb_thumbnails, status, studios, tagline]}
+    compare:
+      mode: conditional-db
+      snapshot: before-request
+      when: {scraper: auto, match: exact-tmdb-id, replace: true}
+      align: path
+      require:
+        columns: [content_rating, genre, javdb_thumbnails, status, studios, tagline]
+        value: "仅本次操作的目标影片、且原路径因缺键写空的列可变；以同一录制源记录的标题路径 apply-fields 独立算出每列期望值，按存储序列化逐列比较"
+        other_columns_identical: true
+        other_rows_identical: true
+      readback:
+        when: "已核实上述来源、操作与后态，且随后读取同一影片"
+        catalog.detail: [content_rating, genre, javdb_thumbnails, status, studios, tagline]
+        require: "只比较已验证的变列按冻结 detail 投影后的确切值，包括缩略图 JSON 解码与适用的原有缓存补全；其余字段、键集、状态精确相同"
+      else: {mode: identical}
+    verify: "A9c-G2。E7/E10 用 tmdb.auto_path.json 的 movie_603 核对同一源值、错误值、其他行列、无先行操作的回读；标题路径和空源值作对照。当前 A10 未实现该豁免。"
+    reason: "ADR-017 只补齐 auto 精确 ID 路径缺失的六列。"
+
+  - id: R-061
+    diff: DIFF-061
+    registry_status: approved
+    harness: applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [catalog.movies, catalog.favorites, catalog.search, catalog.detail]}
+    compare:
+      mode: identical
+      fields: [cast, crew]
+      note: "列表接口的 cast/crew 必须保持原始 TEXT 字符串（不解析），catalog.detail 必须保持已解析数组；两侧逐字节相同"
+    reason: "Rust 必须与 Python 完全一致，这是一条“不许漂移”的登记而不是放行：前端 SDK 按端点分别声明 string 与 StaffMember[]，后端一旦统一解码，所有列表接口都会偏离 Python。因此 do-not-waive。"
+
+  - id: R-062
+    diff: DIFF-062
+    registry_status: approved
+    harness: partial
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [catalog.library_settings.save], component: mod-metadata, tables: [movies]}
+    compare:
+      mode: identical
+      note: "保存接口的响应 {ok: true} 与 400 分支必须逐字不变；差异只出现在“取消后是否还有写入”这一时序上"
+    verify: "任务状态机行为测试（E10/E5）：切到 none 后立刻重复读取 movies，断言 cancelled 之后新增写入次数为 0，且 pending_review / review_candidates 也被清空、特殊集按 DIFF-019/030 跳过。B3a 实测 Python 清空后仍有 6 次写入、终态 done"
+    reason: "Python 的立即取消会把取消标志自己抹掉，在飞刮削继续写回。这是必须修的行为，harness 从响应上看不出差异，因此 do-not-waive + 行为测试。"
+
+  - id: R-063
+    diff: DIFF-063
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: mod-metadata, field: scraper_api_concurrency}
+    verify: "行为测试（C4/E10）：进程启动后把 scraper_api_concurrency 从 8 改成 2，断言在飞请求的并发上限立即变化；同时复核三层并发 min(L1,L2) 的嵌套语义（B3a 8 组实测）"
+    reason: "Python 在模块导入时把并发数快照成常量，运行时不生效。Rust 必须改成读配置服务并立即生效，这是修复，不放行。"
+
+  - id: R-064
+    diff: DIFF-064
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [catalog.library_settings.list]}
+    compare:
+      mode: conditional
+      when: {right_extra_field: scraper_fallback_from}
+      then:
+        mode: right-authoritative
+        left_ignored_fields: ["$[*].scraper_fallback_from"]
+        require: {scraper_fallback_from: "<不可用的原 scraper 名或 null>", other_fields_identical: true}
+      else: {mode: identical}
+    verify: "语料 normal.jsonl 的 GET /api/library-settings（Python 无该字段）；回退提示本身由 E10 行为测试覆盖"
+    reason: "none 插件被隐藏后使用它的库静默回退到 auto。放行边界只有“响应里多出 scraper_fallback_from 这一个键”；media_root、scraper（仍是回退后的 auto）、tmdb_key、password_hash、enabled 必须逐字段相同，且该字段只能出现在发生过回退的库上。"
+
+  - id: R-065
+    diff: DIFF-065
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [scan.status, metadata.search_scrape]}
+    compare:
+      mode: conditional
+      when: {right_extra_field: [scrape_errors, errors]}
+      then:
+        mode: right-authoritative
+        left_ignored_fields: ["scrape_errors", "errors"]
+        require: {scrape_errors: "整数计数", errors: "只在有来源出错时出现，每项含 scraper 和 detail", other_fields_identical: true}
+      else: {mode: identical}
+    verify: "语料 normal.jsonl / boundary.jsonl 的 GET /api/scan/status（Python 无 scrape_errors）；计数准确性由 E10 行为测试覆盖"
+    reason: "搜索候选时 except Exception 静默返回空列表，故障与“没搜到”不可区分。放行边界只有 scan.status 多出 scrape_errors 计数，以及 search_scrape 在来源出错时多出 errors 数组；status、done、total、success、failed、skipped、active_concurrency、各并发数与 trigger 必须逐字段相同。"
+
+  - id: R-066
+    diff: DIFF-066
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [backup.restore, backup.restore_upload]}
+    compare:
+      mode: conditional
+      when: {request: {archive: expansion-over-limit}}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {status: 400, body_has: [detail], files_written: 0}
+        limits: {expanded_bytes_max: "2 GiB、当前库大小的 10 倍、备份文件大小的 10 倍中最大的，且不超过磁盘余量", members_max: "100000 与备份文件每 1 KiB 一个中较大的"}
+      else: {mode: identical}
+      unchanged_cases:
+        - when: {request: {archive: symlink-or-hardlink-or-device-member}}
+          require: {status: 400, body: {detail: Unsupported backup member type}}
+        - when: {request: {archive: path-escape}}
+          require: {status: 400, body: {detail: Invalid backup archive path}}
+    verify: "语料 boundary.jsonl 的 POST /api/restore（400）与 error.jsonl 的三条 400；金标 fixtures/golden/backup/archive_traversal.json 记录 Python 对 archive.compression_bomb 返回 200 并落地 52,428,800 B"
+    reason: "B10 实测 51,057 B 的归档膨胀 1026.9 倍后落盘 52 MB 并返回 200。放行边界只有“超过体积/成员数上限 → 400 且零文件落地”；symlink/hardlink/device 与路径穿越的既有 400 必须逐字保持（DIFF-066 不改变它们），正常备份恢复仍按 identical 比较。"
+
+  - id: R-067
+    diff: DIFF-067
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: mod-backup, tables: [movies, user_data, tags]}
+    verify: "行为测试（E15，反向断言）：上传 2100 字节垃圾 .db 与 0 字节 .db，断言返回错误且 data/browser.db 的 sha256 与失败前完全相同；金标 fixtures/golden/backup/restore_matrix.json 记录 Python 的 500 + 库已被覆盖、200 + 库被换成空库"
+    reason: "Python 的恢复顺序是先覆盖再 init_db，失败路径没有回滚，垃圾 .db 会把线上库毁掉。Rust 必须先校验（integrity_check + 表结构 + page_size）再原子替换。这是数据安全修复，不能放行，且 harness 的响应比较看不出库是否被毁，因此 do-not-waive + 反向断言。"
+
+  - id: R-068
+    diff: DIFF-068
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: mt-gateway, middleware: auth, surface: public-allowlist}
+    compare:
+      mode: identical
+      note: "白名单判定必须改用规范化后的路径并给 /assets 加分隔符边界；/assets 与 /assets/<真实资源> 的公开性、以及所有 /api 路由的 401 基线必须完全不变；只有 /assetsfoo 这类误入白名单的路径从 404 变成 401"
+    verify: "行为测试（C5）：GET /assetsfoo/api/folders 断言 401（Python 是 404）；GET /assets 与 /assets/<真实资源> 断言仍公开；GET /api/folders 断言仍 401。金标 fixtures/golden/auth_gateway/auth_gateway.policy.json 记录 Python 的前缀匹配，fixtures/golden/auth_gateway.middleware.json 记录中间件顺序"
+    reason: "Python 用原始路径做 startswith('/assets') 前缀判断，/assetsfoo 也命中白名单，于是“跳过鉴权”的请求被静态层挡成 404 而不是 401。**不可利用**（总协调端到端实测：所有穿越路径最终都被静态层挡成 404，拿不到受保护数据），因此这不是放行、而是必须修对的判定顺序问题 → do-not-waive。A6 语料里没有任何非 /api 路径，harness 观察不到，故 harness: not_applicable。"
+
+  - id: R-069
+    diff: DIFF-069
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: mt-gateway, middleware: spa-fallback}
+    compare:
+      mode: identical
+      note: "SPA 改写后的响应必须同样不带 Access-Control-Allow-Origin；中间件顺序也必须保持 SPA 在最外层"
+    verify: "行为测试（C5/F8）：GET /nonexistent-page 带 Origin 头，断言 200 且响应头中没有 Access-Control-Allow-Origin；再用同源深链断言仍改写成 index.html"
+    reason: "Python 的 SPA 在最外层，把 401/404 改写成 index.html 时返回新 Response，不经过内层 CORS，因此没有 CORS 头。Rust 严格复现这一现状（现状复现，不是修复）。既然要求完全一致，这条不放行；若 F8 的 Android 跨源实测因此失败，应按 09 的说明另立新 DIFF。"
+
+# --------------------------------------------------------------------------- #
+# Database export comparison
+# --------------------------------------------------------------------------- #
+  - id: R-070
+    diff: DIFF-070
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: process, component: plugin-javdatabase, fields: [javdb_score, javdb_likes]}
+    compare:
+      mode: identical
+    verify: "E9：离线回放 fixtures/golden/bangumi_javdb/javdb.parse.json 的评分和点赞，两者均按原样比较。"
+    reason: "ADR-017 暂缓修改，保留 Python 在录制页面上的空值。"
+
+  - id: R-071
+    diff: DIFF-071
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, component: plugin-javdatabase, function: search_javdb}
+    compare:
+      mode: conditional
+      when: {element: search-result-card, href: "绝对 HTTP(S) URL 且路径匹配既有 /movies/ 规则"}
+      then: {mode: right-authoritative, require: {candidate: "同一录制页将该链接写成相对路径时得到的候选"}}
+      else: {mode: identical}
+    verify: "E9：离线对照 javdb.fuzzy.json、javdb.search.json，分别回放相对、等价绝对、无影片链接的卡片，核对候选与降级顺序；追加真实录制须先获用户授权。"
+    reason: "仅扩展卡片 href 的 URL 形式，降级顺序不变；候选能否接受另见 R-100。"
+
+  - id: R-090
+    diff: DIFF-090
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: route, routes: [scan.run]}
+    compare:
+      mode: conditional
+      when: {request: accepted-scan, response_contract: approved-E4-CCR}
+      then:
+        mode: right-authoritative
+        require: {status: 200, body: "每个受理的媒体库多一个可查询的 task_id；在等待时间内扫描完的，其余字段与旧版相同"}
+      else: {mode: identical}
+    verify: "scan 具名测试；新旧版逐接口对比（tools/parity）。非法参数保持同步错误。"
+    reason: "ADR-017 允许受理后先返回。旧客户端读返回的数字，所以默认等文件扫描，最多 5 秒。回退 Python 后客户端仍可轮询 /api/scan/status。"
+
+  - id: R-091
+    diff: DIFF-091
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-net, plugin-runner], surface: outbound-connect}
+    compare:
+      mode: conditional
+      when: {plugin_origin: third-party-upload, check: outbound-connection}
+      then:
+        mode: right-authoritative
+        require: {destination: "白名单域名解析到受限地址时拒绝；每次连接及重定向都复核目标，只连接已审核的地址"}
+      else: {mode: identical}
+    verify: "C7b/E6b：离线假解析器与传输层分别验证首跳及各次重定向拒绝回环、局域网和链路本地地址，连接使用审核地址；三个内置源通过本地代理仍按 Python 行为。"
+    reason: "ADR-018 将出网目标地址检查限定为第三方上传插件，内置刮削器保留 hosts 和局域网代理兼容性。"
+
+  - id: R-092
+    diff: DIFF-092
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: route, routes: [backup.restore, backup.restore_upload]}
+    compare:
+      mode: conditional
+      when: {restore: succeeded, left_status: 200, right_status: 200, left_field_missing: "$.orphan_count"}
+      then:
+        mode: right-authoritative
+        require:
+          added_field: "$.orphan_count"
+          type: nonnegative-integer
+          value: "按 CCR-007 对兼容迁移后、切换前的同一候选库视图独立计数，精确等于以下三类源表行数之和（含 0）"
+          tags: "每条 movie_id 找不到 movies.id 的标签计一行，不重复计外键错误"
+          user_data: "所有用户逐行比较 item_id 与 CAST(movies.id AS TEXT) 的精确文本；未命中各计一行"
+          categories: "movie_ids 数组只要有一个可无损解释为整数的成员按 SQLite 数值语义找不到影片，该分类计一行；重复成员不重复计。坏 JSON、非数组、非 ID 自身不计，混合数组中有效 ID 照查"
+          existing_body: "按入口与备份类型保留原有 ok=true 与 message 原文；仅允许该顶层新增键，其他键、类型、值及状态不变"
+          other_fields_identical: true
+          restored_rows_identical: true
+      else: {mode: identical}
+    verify: "A9c-G3。FX-5a 核对 0 与 1+2+1=4、文本 01 与数值字符串 01、保留源行原值及计数失败中止；E15 两个成功响应都须有顶层整数字段，旧响应缺字段表示未统计。错误计数、附加键、行内容变化、失败响应均不能获豁免。"
+    reason: "ADR-018 / CCR-007：只新增经独立验证的孤立行计数，仍核对原 ok、message、完整键集与所有恢复行；DIFF-007/067 的结构校验和失败保全继续适用。"
+
+  - id: R-093
+    diff: DIFF-093
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-localmeta, function: find_nfo_file}
+    compare:
+      mode: conditional
+      when: {videos_in_folder: more-than-one, folder_nfo: absent}
+      then: {mode: right-authoritative, require: {result: "不使用任何 NFO"}}
+      else: {mode: identical}
+    verify: "mt-localmeta 单元测试覆盖单视频、多视频、有无 tvshow.nfo 三种情况；扫描测试断言多视频文件夹的 local_metadata 不含单集 NFO。"
+    reason: "DIFF-045 修好 NFO 解析后，单集 NFO 会被套用到同文件夹的所有影片。"
+
+  - id: R-094
+    diff: DIFF-094
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-localmeta, function: find_cover}
+    compare:
+      mode: conditional
+      when: {candidates: more-than-one}
+      then: {mode: right-authoritative, require: {result: "属于 Python 可能给出的结果之一，且重复运行相同"}}
+      else: {mode: identical}
+    verify: "fixtures/golden/scan 的多候选用例；同一输入重复运行结果相同。find_local_episode_still 与番号推导适用同一规则。"
+    reason: "Python 的结果取决于哈希种子和 readdir 顺序，不能作为基准。"
+
+  - id: R-096
+    diff: DIFF-096
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: login_throttle}
+    compare:
+      mode: conditional
+      when: {consecutive_failures_from_one_source: at-least-five}
+      then: {mode: right-authoritative, require: {result: "429，带 detail 与 Retry-After"}}
+      else: {mode: identical}
+    verify: "网关测试覆盖第 5、6 次失败、成功清零、私网与公网上限、已登录会话不受影响。"
+    reason: "Python 没有登录限速。"
+
+  - id: R-097
+    diff: DIFF-097
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: sdk, function: "RouteTable::get"}
+    compare:
+      mode: conditional
+      when: {method: HEAD, get_route_exists: true}
+      then: {mode: right-authoritative, require: {result: "与同路径 GET 的状态和响应头一致，正文为空"}}
+      else: {mode: identical}
+    verify: "sdk 测试覆盖声明了 GET 的路由，网关测试比较 HEAD 与 GET 的状态和响应头。"
+    reason: "FastAPI 对 GET 路由的 HEAD 返回 405，播放器常用 HEAD 查询大小。"
+
+  - id: R-098
+    diff: DIFF-098
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: trailing_slash_redirect}
+    compare:
+      mode: conditional
+      when: {status: 307}
+      then: {mode: right-authoritative, require: {result: "Location 去掉协议和主机后与 Python 相同"}}
+      else: {mode: identical}
+    verify: "网关测试断言 Location 以单个斜杠开头。"
+    reason: "绝对地址由客户端给出的 Host 拼成，可被用来跳转到外站。"
+
+  - id: R-099
+    diff: DIFF-099
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: gateway, function: static_cache_headers}
+    compare:
+      mode: conditional
+      when: {path_prefix: /assets, hashed_name: true}
+      then: {mode: right-authoritative, require: {result: "Cache-Control 为一年并带 immutable"}}
+      else: {mode: identical}
+    verify: "网关静态文件测试；不带哈希的文件不得长期缓存。"
+    reason: "文件名随内容变化，可以安全地长期缓存。"
+
+  - id: R-100
+    diff: DIFF-100
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: plugin-javdatabase, function: find_movie}
+    compare:
+      mode: conditional
+      when: {result_code_equals_requested_code: false}
+      then: {mode: right-authoritative, require: {result: "无结果"}}
+      else: {mode: identical}
+    verify: "插件测试覆盖同系列相邻编号、系列页、前导零与分隔符写法。"
+    reason: "Python 会接受编号相近或同系列的影片，结果直接落库且不进待审。"
+
+  - id: R-101
+    diff: DIFF-101
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: storaged, function: catalog_folder_edit_and_delete}
+    compare:
+      mode: conditional
+      when: {folder_name_contains_like_wildcard_or_differs_only_in_case: true}
+      then: {mode: right-authoritative, require: {result: "只影响字面目录及其后代"}}
+      else: {mode: identical}
+    verify: "storaged 测试用含百分号、下划线和仅大小写不同的目录名核对受影响的行。"
+    reason: "Python 的 LIKE 没有转义，也不分大小写，删除操作会误伤别的目录且不可恢复。"
+
+  - id: R-102
+    diff: DIFF-102
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: storaged, function: catalog_setup_save}
+    compare:
+      mode: conditional
+      when: {request_has_invalid_library: true}
+      then: {mode: right-authoritative, require: {result: "不写入任何媒体库"}}
+      else: {mode: identical}
+    verify: "storaged 测试覆盖第二项无效时第一项也不落库。"
+    reason: "逐库提交会在出错时留下只存了一半的设置。"
+
+  - id: R-103
+    diff: DIFF-103
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-net, plugin-runner], surface: outbound-proxy}
+    compare:
+      mode: conditional
+      when: {plugin_origin: third-party-upload, proxy_configured: true}
+      then: {mode: right-authoritative, require: {result: "不经代理直接连接；失败时提示说明原因"}}
+      else: {mode: identical}
+    verify: "mt-net 与 plugin-runner 测试：本地代理只收到内置插件的请求。"
+    reason: "经过代理时本机无法检查最终地址，会绕开 ADR-018 的局域网限制。"
+
+  - id: R-104
+    diff: DIFF-104
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: sdk, function: "ByteRange::parse"}
+    compare:
+      mode: conditional
+      when: {range_header: multi-part-or-malformed}
+      then: {mode: right-authoritative, require: {result: "200 完整内容"}}
+      else: {mode: identical}
+    verify: "sdk 与 playback 测试对照 Range 矩阵。"
+    reason: "Python 有两套实现，同一请求头在不同路由上结果不同。"
+
+  - id: R-105
+    diff: DIFF-105
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: artwork, function: cover}
+    compare:
+      mode: conditional
+      when: {cached_file_missing: true, key_matches_remote_url: true}
+      then: {mode: right-authoritative, require: {result: "返回处理后的 JPEG，并存回 covers/"}}
+      else: {mode: identical}
+    verify: "artwork 测试：第二次请求不再联网，存盘失败仍返回图片。"
+    reason: "Python 每次都重新下载，只恢复核心备份后页面一直很慢。"
+
+  - id: R-106
+    diff: DIFF-106
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-store, function: build_title_map}
+    compare:
+      mode: conditional
+      when: {folder_has_release_tags: true, code_is_catalog_number: false, folder_titles_identical: true}
+      then: {mode: right-authoritative, require: {result: "显示整理后的片名"}}
+      else: {mode: identical}
+    verify: "catalog 测试覆盖发布组命名、单集、整季、混放、番号、部分已刮削与分类目录中的散片。"
+    reason: "修好 DIFF-031 后，未刮削的文件夹会退回显示原始名称。"
+
+  - id: R-107
+    diff: DIFF-107
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: metadata, function: season_offset}
+    compare:
+      mode: conditional
+      when: {previous_season_incomplete_or_duplicated: true}
+      then: {mode: right-authoritative, require: {result: "按最大集号计算偏移"}}
+      else: {mode: identical}
+    verify: "与 Python 对照完整场景，差异逐个列明。"
+    reason: "按文件数计算会让两个文件对到同一集。"
+
+  - id: R-108
+    diff: DIFF-108
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [tmdb, bangumi, javdatabase, metadata], surface: scrape}
+    compare:
+      mode: conditional
+      when: {upstream_error: true}
+      then: {mode: right-authoritative, require: {result: "报告错误；不合并季，不改用别的结果，下次重试"}}
+      else: {mode: identical}
+    verify: "具名测试覆盖限流与恢复。"
+    reason: "出错不代表没有结果，继续处理会写错集号或认错影片。"
+
+  - id: R-109
+    diff: DIFF-109
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: metadata, function: run_chain}
+    compare:
+      mode: conditional
+      when: {tmdb_token_rejected: true}
+      then: {mode: right-authoritative, require: {result: "停止并提示，不改用 Bangumi"}}
+      else: {mode: identical}
+    verify: "metadata 测试覆盖令牌失效、未配置和连不上三种情况。"
+    reason: "悄悄换来源会把较差的结果作为已完成保存。"
+
+  - id: R-110
+    diff: DIFF-110
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [scan], surface: cleanup}
+    compare:
+      mode: conditional
+      when: {storage_unavailable_or_replaced: true}
+      then: {mode: right-authoritative, require: {result: "保留记录，并说明是哪个目录"}}
+      else: {mode: identical}
+    verify: "scan 测试与真实安装流程覆盖目录改名、换盘、子挂载与链接掉线、小库和检查途中掉盘。"
+    reason: "误删记录会让进度和收藏永久失联。"
+
+  - id: R-111
+    diff: DIFF-111
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [scan, mt-storaged], surface: rename-detection}
+    compare:
+      mode: conditional
+      when: {file_renamed_or_moved: true, match_is_unique: true}
+      then: {mode: right-authoritative, require: {result: "影片 ID 不变；识别结果变了才重新刮削"}}
+      else: {mode: identical}
+    verify: "scan 测试与真实安装流程覆盖单个改名、移动、整季改名和有歧义的情况。"
+    reason: "Python 把改名后的文件当成新影片，进度和收藏失联。"
+
+  - id: R-112
+    diff: DIFF-112
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [playback, media-probe, subtitles], surface: limits-and-edge-cases}
+    compare:
+      mode: conditional
+      when: {request_hits_documented_limit: true}
+      then: {mode: right-authoritative, require: {result: "按登记表的上限与边界处理"}}
+      else: {mode: identical}
+    verify: "三个模块的具名测试。"
+    reason: "Python 没有上限，或会返回目录之外的文件。"
+
+  - id: R-113
+    diff: DIFF-113
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [artwork], surface: cover-compression}
+    compare:
+      mode: conditional
+      when: {source_color_space: cmyk}
+      then: {mode: right-authoritative, require: {result: "输出 RGB 的 JPEG"}}
+      else: {mode: identical}
+    verify: "artwork 图片对照，单独统计。"
+    reason: "部分浏览器和电视不能正确显示 CMYK 的 JPEG。"
+
+  - id: R-114
+    diff: DIFF-114
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata, mt-store], surface: automatic-scrape}
+    compare:
+      mode: conditional
+      when: {folder_has_scraped_movie: true, folder_has_unscraped_movie: true}
+      then: {mode: right-authoritative, require: {result: "沿用文件夹已有的匹配，只补空缺"}}
+      else: {mode: identical}
+    verify: "metadata 测试覆盖加新集、改名后重新刮削和无变化时不发请求。"
+    reason: "Python 跳过整个文件夹，新加的集一直没有资料。"
+
+  - id: R-115
+    diff: DIFF-115
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: javdatabase, function: explicit_jav_code_flag}
+    compare:
+      mode: conditional
+      when: {local_metadata_is_not_an_object: true}
+      then: {mode: right-authoritative, require: {result: "当作没有指定番号，继续刮削"}}
+      else: {mode: identical}
+    verify: "javdatabase 具名测试。"
+    reason: "Python 抛异常，整个文件夹刮削失败。"
+
+  - id: R-116
+    diff: DIFF-116
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: mt-naming, function: parse_anime_filename}
+    compare:
+      mode: conditional
+      when: {has_release_tags: true, has_dash_episode_number: true}
+      then: {mode: right-authoritative, require: {result: "识别集号，片名不含集号、校验码和标签"}}
+      else: {mode: identical}
+    verify: "mt-naming 逐条测试与 5 万对文件名对照。"
+    reason: "Python 认不出最常见的动画发布组写法。"
+
+  - id: R-117
+    diff: DIFF-117
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [artwork], surface: cache-cleanup}
+    compare:
+      mode: conditional
+      when: {cached_image_unreferenced: true, age_days: ">7"}
+      then: {mode: right-authoritative, require: {result: "删除这张缓存图"}}
+      else: {mode: identical}
+    verify: "artwork 具名测试。"
+    reason: "Python 从不清理，数据目录只增不减。"
+
+  - id: R-118
+    diff: DIFF-118
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [artwork], surface: image-limits-and-formats}
+    compare:
+      mode: conditional
+      when: {image_hits_documented_limit: true}
+      then: {mode: right-authoritative, require: {result: "按登记表的边界处理"}}
+      else: {mode: identical}
+    verify: "artwork 与 Pillow 的对照和具名测试。"
+    reason: "Python 对这些图会断开连接、显示错误或返回 500。"
+
+  - id: R-119
+    diff: DIFF-119
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata], surface: episode-backfill}
+    compare:
+      mode: conditional
+      when: {episode_title_missing: true, added_within_days: "30"}
+      then: {mode: right-authoritative, require: {result: "每天最多重查一次，只补空缺"}}
+      else: {mode: identical}
+    verify: "metadata 具名测试。"
+    reason: "Python 不会再查，新集一直缺标题和剧照。"
+
+  - id: R-120
+    diff: DIFF-120
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata], surface: plugin-install}
+    compare:
+      mode: conditional
+      when: {package_exceeds_python_limit_or_lacks_wit: true}
+      then: {mode: right-authoritative, require: {result: "按新上限和 wit 版本判断"}}
+      else: {mode: identical}
+    verify: "mt-fs 与 metadata 具名测试，hello-scraper 全流程。"
+    reason: "Wasm 插件单个约 1.8 MiB，超过 Python 的上限。"
+
+  - id: R-121
+    diff: DIFF-121
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-storaged, scan], surface: cleanup-archive}
+    compare:
+      mode: conditional
+      when: {file_reappears_within_days: "180"}
+      then: {mode: right-authoritative, require: {result: "恢复原 ID、进度、收藏、标签和资料"}}
+      else: {mode: identical}
+    verify: "storaged 与 scan 的具名测试，覆盖每个中断时间点。"
+    reason: "Python 删除后无法恢复，文件回来只会成为新影片。"
+
+  - id: R-122
+    diff: DIFF-122
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [metadata, catalog, frontend], surface: loose-films}
+    compare:
+      mode: conditional
+      when: {folder_holds_distinct_films: true}
+      then: {mode: right-authoritative, require: {result: "每个文件按自己的片名刮削，根目录的影片在首页可见"}}
+      else: {mode: identical}
+    verify: "metadata、catalog 与前端的具名测试。"
+    reason: "Python 不刮削根目录的影片，并把一个文件夹里的不同电影写成同一部。"
+
+  - id: R-123
+    diff: DIFF-123
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.check]}
+    compare:
+      mode: conditional
+      when: {right_extra_field: [error]}
+      then:
+        mode: right-authoritative
+        left_ignored_fields: ["error"]
+        require: {error: "只在查询来源失败时出现，中文说明，不含凭据", other_fields_identical: true}
+      else: {mode: identical}
+    verify: "updater 与前端的具名测试。"
+    reason: "Python 查询失败时返回空的版本列表，页面显示已是最新版本。"
+
+  - id: R-124
+    diff: DIFF-124
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-gateway], surface: connection-limits}
+    compare:
+      mode: conditional
+      when: {client_stalls: true}
+      then: {mode: right-authoritative, require: {result: "超时返回 408 或断开；播放、事件流和空闲长连接不受影响"}}
+      else: {mode: identical}
+    verify: "网关具名测试。"
+    reason: "Python 没有限制，半开的连接能占满服务器。"
+
+  - id: R-125
+    diff: DIFF-125
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [updater], surface: image-update-script}
+    compare:
+      mode: conditional
+      when: {image_update_fails: true}
+      then: {mode: right-authoritative, require: {result: "旧镜像重新启动，状态说明原因"}}
+      else: {mode: identical}
+    verify: "updater 具名测试，用 dash 真实执行脚本。"
+    reason: "Python 在 Compose 更新失败后停在新镜像。"
+
+  - id: R-126
+    diff: DIFF-126
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.perform, backup.restore, backup.restore_upload]}
+    compare:
+      mode: conditional
+      when: {request: {invalid_version_or_concurrent_update_or_empty_archive: true}}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {status: [400, 409], body_has: [detail]}
+      else: {mode: identical}
+    verify: "updater 与 backup 的具名测试。"
+    reason: "Python 对无效版本号返回 500，允许同时更新，对没有可恢复内容的归档返回 200。"
+
+  - id: R-127
+    diff: DIFF-127
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-host], surface: release-selection}
+    compare:
+      mode: conditional
+      when: {current_pointer: absent, previous_pointer: usable}
+      then: {mode: right-authoritative, require: {result: "运行镜像版本；previous 为 __base__ 时代表镜像版本，状态接口据此给出 rollback_version"}}
+      else: {mode: identical}
+    verify: "host 具名测试；更新器的真实更新演练。"
+    reason: "Python 回滚到镜像版本后，入口脚本又选中刚离开的应用包。"
+
+  - id: R-128
+    diff: DIFF-128
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.status, updater.rollback]}
+    compare:
+      mode: conditional
+      when: {previous_release: python-package}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {result: "can_rollback 为 false；回滚返回 400"}
+      else: {mode: identical}
+    verify: "updater 具名测试；tools/parity。"
+    reason: "Rust 镜像里没有 Python 运行时。"
+
+  - id: R-129
+    diff: DIFF-129
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [metadata.javdb_fetch, metadata.search_scrape]}
+    compare:
+      mode: conditional
+      when: {response: {scrape_lookup: true}}
+      then: {mode: right-authoritative, require: {result: "可多出 source_id；整数评分可写成 7.0；不写 scraper_cache 和 javdb_cache"}}
+      else: {mode: identical}
+    verify: "metadata 具名测试；tools/parity。"
+    reason: "缓存归插件自己保存，查询不改数据库。"
+
+  - id: R-130
+    diff: DIFF-130
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: db, tables: [movies], columns: [tmdb_id, cast, crew, genre, overview]}
+    compare:
+      mode: conditional
+      when: {movie_has: [nfo, local_poster]}
+      then: {mode: right-authoritative, require: {result: "NFO 与本地海报优先，联网资料补空缺"}}
+      else: {mode: identical}
+    verify: "metadata 具名测试，用真实扫描的数据。"
+    reason: "修好 NFO 后，原规则会让这类影片跳过联网刮削。"
+
+  - id: R-131
+    diff: DIFF-131
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: global}
+    compare:
+      mode: conditional
+      when: {request: [invalid-input-python-500, nan-in-body]}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "编号超界按不存在或空列表处理；其余为 400、404 或 422，附中文说明，不写库"}}
+      else: {mode: identical}
+    verify: "具名测试；tools/parity。"
+    reason: "旧版没有处理这些输入，多数直接报 500；含 NaN 的正文在登录、改密、重复建号和配置接口上当作普通请求处理。"
+
+  - id: R-132
+    diff: DIFF-132
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [catalog.movie_edit]}
+    compare:
+      mode: conditional
+      when: {numeric_field: not-a-number}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "400，中文说明是哪一项，不写库"}}
+      else: {mode: identical}
+    verify: "catalog 具名测试。"
+    reason: "旧版存进去以后打不开这部影片。"
+
+  - id: R-133
+    diff: DIFF-133
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: global}
+    compare:
+      mode: conditional
+      when: {request: [empty-id-in-path, wrong-method-external-play, two-invalid-ids, invalid-config-body]}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "405、307 或 422；detail 可以是一句中文"}}
+      else: {mode: identical}
+    verify: "tools/parity。"
+    reason: "路由由网关匹配，正常使用碰不到。"
+
+  - id: R-134
+    diff: DIFF-134
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: db, tables: [movies], columns: [cover_local]}
+    compare:
+      mode: conditional
+      when: {folder_images: any}
+      then: {mode: right-authoritative, require: {result: "用户选的、约定名或与电影同名的、来源、其他图片，依次优先"}}
+      else: {mode: identical}
+    verify: "scan 与 storaged 具名测试。"
+    reason: "旧版会盖掉用户上传的封面和来源封面。"
+
+  - id: R-135
+    diff: DIFF-135
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {new_version: fails-to-start}
+      then: {mode: right-authoritative, require: {result: "退回上一个能用的版本，更新页写明原因"}}
+      else: {mode: identical}
+    verify: "updater 的 rehearsal 与 host 具名测试。"
+    reason: "旧版会让容器一直重启。"
+
+  - id: R-136
+    diff: DIFF-136
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {container_setting: contains-dollar-or-newline}
+      then: {mode: right-authoritative, require: {result: "值逐字保留"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版写 Compose 文件时不转义。"
+
+  - id: R-137
+    diff: DIFF-137
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {container_setting: not-in-python-list}
+      then: {mode: right-authoritative, require: {result: "保留，或返回 409 并给出手动命令"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版丢掉没有列出的设置并报告成功。"
+
+  - id: R-138
+    diff: DIFF-138
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {new_container: cannot-be-created-or-does-not-work}
+      then: {mode: right-authoritative, require: {result: "旧容器没有动过，或者换回旧容器并写明原因"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版先停旧容器再新建，新容器没有立即退出就算成功。"
+
+  - id: R-139
+    diff: DIFF-139
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {name_has_year: true, same_title_results: many}
+      then: {mode: right-authoritative, require: {result: "优先选年份相同的，都不符时按原规则"}}
+      else: {mode: identical}
+    verify: "插件与 metadata 具名测试。"
+    reason: "旧版搜索时不看年份。"
+
+  - id: R-140
+    diff: DIFF-140
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {image_host: declared-by-enabled-plugin}
+      then: {mode: right-authoritative, require: {result: "可以下载；停用或删除后立即收回"}}
+      else: {mode: identical}
+    verify: "host、mt-net 与 artwork 具名测试。"
+    reason: "旧版只认内置来源的网站。"
+
+  - id: R-141
+    diff: DIFF-141
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {downloaded_backup: core}
+      then: {mode: right-authoritative, require: {result: "传完或中断后服务器上没有副本"}}
+      else: {mode: identical}
+    verify: "backup 具名测试。"
+    reason: "旧版从不清理下载过的核心备份。"
+
+  - id: R-142
+    diff: DIFF-142
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.perform, updater.rollback, updater.status, updater.check]}
+    compare:
+      mode: conditional
+      when: {target_version: older-than-image}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {result: "安装和回滚返回 400；其余两个接口只有 can_rollback、rollback_version、rollback_note 和版本条目的 requires_image_update、update_type、reason 可以不同"}
+      else: {mode: identical}
+    verify: "updater 具名测试。"
+    reason: "旧版报告成功，重启后仍运行镜像里的版本。"
+
+  - id: R-143
+    diff: DIFF-143
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {scraper_http_timeout: outside-1-to-60-seconds}
+      then: {mode: right-authoritative, require: {result: "按 1 或 60 秒；无效时按 10 秒"}}
+      else: {mode: identical}
+    verify: "plugin-runner 具名测试。"
+    reason: "旧版照填的值用，时限写错时刮削一直失败或卡住。"
+
+  - id: R-144
+    diff: DIFF-144
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {title: too-short-or-in-another-script, bracketed_year: present}
+      then: {mode: right-authoritative, require: {result: "搜索，只接受片名完全相同且年份相同或差一年的结果"}}
+      else: {mode: identical}
+    verify: "mt-naming、插件与 metadata 具名测试。"
+    reason: "旧版不搜索很短的片名。"
+
+  - id: R-145
+    diff: DIFF-145
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-gateway], surface: damaged-database}
+    compare:
+      mode: conditional
+      when: {database: damaged}
+      then: {mode: right-authoritative, require: {status: 503, body_has: [detail, code]}}
+      else: {mode: identical}
+    verify: "网关具名测试与真实进程测试。"
+    reason: "旧版返回 500 和内部错误，用户不知道怎么办。"
+
+  - id: R-146
+    diff: DIFF-146
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-host]}
+    compare:
+      mode: conditional
+      when: {start: after-repeated-failures-or-with-damaged-package-files}
+      then: {mode: right-authoritative, require: {result: "模块再试一次；文件损坏的应用包退回上一个能用的版本并写明原因"}}
+      else: {mode: identical}
+    verify: "host 具名测试。"
+    reason: "旧版没有模块与校验值；应用包损坏时一直重启。"
+
+  - id: R-095
+    diff: DIFF-095
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: pure-function, crate: catalog, function: search}
+    compare:
+      mode: conditional
+      when: {extra_movies_after_like_matches: true}
+      then: {mode: right-authoritative, require: {result: "多出的影片都由拼音命中，且排在原有命中之后"}}
+      else: {mode: identical}
+    verify: "catalog 搜索测试覆盖全拼、首字母、多音字、不命中的反例，以及原有命中的顺序。"
+    reason: "Python 没有拼音搜索。"
+
+  - id: R-072
+    diff: DIFF-072
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape], tables: [movies]}
+    verify: "E10b/D3c：movie_review、movie_manual 按 path 对齐字段、逐集、待审与延迟封面回写。自动成功的 affected 只数选中行，手动响应仍无该键；同层另一片、后代、兄弟季、特殊集及其他库逐列保留。"
+    reason: "按 ID 自动重刮、手动选 ID 或关键词命中时，仅更新所选普通影片；目录重刮仍按目录处理。"
+
+  - id: R-073
+    diff: DIFF-073
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: db, tables: [movies]}
+    verify: "D3c/E10/E11：按 path 核对目录字段、逐集与延迟写键的目标。M5 偏移须从同库字面父目录枚举真实直接兄弟季，仅在合格较早兄弟自身及其字面后代中数已匹配普通行、读取目标 TMDB 季号。分别放入仅相似目录、仅真实兄弟、两者并存，核对候选目录、计数来源行、季号来源行、请求的季和选中片最终季/集/标题；其他行保旧。手动代表项与显式换图归 085。"
+    reason: "刮削、逐集与封面写入受同库字面子树及 072、074 约束。偏移允许读真正的较早兄弟季；相似目录既不能被写，也不能为目标片提供偏移或季号。"
+
+  - id: R-074
+    diff: DIFF-074
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape, metadata.rescrape_folder, metadata.rescrape_folder_manual, metadata.apply_folder_scrape], tables: [movies]}
+    columns: [cover_remote, cover_local]
+    verify: "D3c/E10/E11：artwork 对照目标季、父层、兄弟季、特殊集及其他库的 cover_remote、cover_local 和原始 updated_at；核对下载后的最终键。单片重刮同时受 072 限制；空季的反馈及文件归 084。"
+    reason: "有海报的季只更新本库目标季的普通影片；无目标时保留所有封面。"
+
+  - id: R-075
+    diff: DIFF-075
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.rescrape_folder], tables: [movies]}
+    copy_columns: [title, original_title, overview, release_date, cover_remote, fanart_local, tmdb_id, tmdb_type, scraper_source, source_id, bangumi_id, cast, crew]
+    verify: "E10b/D3c：siblings 按 path 和原始 TEXT 字节比较 cast、crew 及其顺序。复制列见规则；另验未提供的 genre、tagline、episode_overview 等逐列保旧，逐集及封面操作各自核验。"
+    reason: "首个子目录向其他子目录传播时，只复制投影中实际提供的字段；演职员数组编码一次，所有未提供的列保留目标旧值。"
+
+  - id: R-076
+    diff: DIFF-076
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.library_clear, catalog.library_settings.save], tables: [movies]}
+    columns: [genre, keywords, studios, tagline, status, content_rating]
+    verify: "D3c/E10：两入口分别与 clear 的 Python 后态比较，六列旧值→SQL NULL。按 path 验普通片、特殊集、其他库全行及 tags、user_data、缓存等旁表；其余列按基线，切 none 的待审和取消另归 062。"
+    reason: "显式清除或将本库刮削器设为 none 时，目标库普通影片额外清空 genre、keywords、studios、tagline、status、content_rating 六列。"
+
+  - id: R-077
+    diff: DIFF-077
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [catalog.detail, metadata.alternative_covers, metadata.folder_backdrops], tables: [movies]}
+    old_source_id_columns: [tmdb_id, bangumi_id, javdb_id]
+    verify: "D3c/E10a：按 path 核对确认换源时只清该行旧源专用 ID。旧源专用 URL 原非空时，可清其原值，也可保留作历史值并使其在读取和使用时失效。核对详情投影、UI 来源识别、可用链接和取图请求均不再使用旧目标；仅清 ID 而旧 URL 仍生效须失败。同源、任一来源缺失或不能确认切换时沿用原合并；第三源 ID、通用 source_id、本次无关的字段及旁表按原规则。保留目录名显式 ID 回退和其他影片的有效 ID。"
+    reason: "增量合并只有在确认旧来源和新来源不同后，才清除该行旧来源的专用 ID，并使旧来源的专用链接失效。通用来源字段和新源 ID 仍按输入合并。"
+
+  - id: R-078
+    diff: DIFF-078
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, catalog.review_queue.list], tables: [movies]}
+    columns: [pending_review, review_candidates]
+    verify: "D3c/E10：movie_review 在审批前核对同一 path 的两列为 0、SQL NULL，以及队列成员和计数。放宽接受、失败、其他待审片和特殊集作对照；特殊集过滤另归 019。"
+    reason: "已待审的普通影片重新精确匹配成功，只清该影片的 pending_review 与 review_candidates。"
+
+  - id: R-079
+    diff: DIFF-079
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape], tables: [movies]}
+    verify: "D3c/E10：B3b §4.3；分别核对请求根和行内归属。拒绝时所有库原行、文件、租约、事件和后继写入零变化；有效库内的空 folder_levels 另按原入口校验。"
+    reason: "归属库未确定时先终止批量写并提示。单片命令在事务内复核所选行的库；确认后仍只写 072 规定的行。"
+
+  - id: R-080
+    diff: DIFF-080
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [artwork.folder_cover, artwork.movie_cover], tables: [movies]}
+    columns: [cover_remote, cover_local, updated_at]
+    verify: "D3d/E11：对照 folder_cover_download_failed 与 handler_url_download_failed。失败时逐行核对旧 cover_remote、cover_local、updated_at、旧文件内容及失败反馈。049 仅决定 HTTP 分派，JSON 分支的成功断言不能用于下载失败；成功裸键归 081，multipart 与背景图按原契约。"
+    reason: "目标存在，显式为文件夹或单片 URL 换封面且下载失败时，向用户报错并保留旧封面。"
+
+  - id: R-081
+    diff: DIFF-081
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [artwork.movie_cover, artwork.cached_cover], tables: [movies]}
+    columns: [cover_local]
+    verify: "D3d/E11：对照 direct_movie_cover 的成功函数分支与 049 的 HTTP 入口。核对所选行及响应的同一 URL 派生键、缓存 GET 的实际图片；下载失败按 080；multipart 按原契约。"
+    reason: "单片 JSON URL 选图成功时，数据库与响应的 cover_local 同为可读取的裸缓存键，cover_remote 仍是所选 URL。"
+
+  - id: R-082
+    diff: DIFF-082
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [metadata.apply_folder_scrape]}
+    verify: "E10b：search_apply 对照缺键与显式 null，整份响应为 400 {detail: folder and source_id required}，不取上游详情或写库。数字 0、非零合法 ID、正常上游失败按原分支。"
+    reason: "文件夹应用候选时，显式 null、缺少或空字符串 source_id 统一返回 400 和既有缺参提示，数字 ID 仍兼容。"
+
+  - id: R-083
+    diff: DIFF-083
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.rescrape_folder_manual, metadata.apply_folder_scrape], tables: [movies]}
+    verify: "E10b：season_zero 同看上游调用和匹配后的逐集列；Bonus 无集号只能证明调用。另用有集号普通片、无集号、特殊集、其他季对照；原单片入口为严格对照。"
+    reason: "手动目录刮削和应用候选对合法的 TMDB TV 第 0 季按已有逐集流程处理，只匹配可识别集号的普通剧集。"
+
+  - id: R-084
+    diff: DIFF-084
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.apply_folder_scrape, artwork.folder_cover, artwork.folder_backdrop], tables: [movies]}
+    verify: "E10b/E11/D3d：empty_folder 对照三入口的反馈、所有影片原始列及文件清单；核对兄弟季按 074 保留。目标存在仍用正常入口；具体错误信封待契约定稿。"
+    reason: "文件夹应用资料、换海报或换背景前核实目标；没有可更新影片先提示没有目标，保留库内图片且不留下无引用文件。"
+
+  - id: R-085
+    diff: DIFF-085
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.rescrape_folder, metadata.rescrape_folder_manual, artwork.folder_cover, artwork.folder_backdrop], tables: [movies]}
+    verify: "E10b/E11/D3c/D3d：literal_folder 对照目标集合、代表项及更新的 path；相似目录、特殊集和其他库保留。底层字段合并、逐集和自动写键归 073。"
+    reason: "手动目录计数、代表项及兄弟传播目标选择，以及显式换海报/背景，均只匹配本库字面目录及其后代。"
+
+  - id: R-086
+    diff: DIFF-086
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: mixed, routes: [metadata.rescrape_folder], tables: [movies]}
+    response_fields: [rescraped, total]
+    verify: "E10b：folder_rescrape 与 recursive_failure 分别覆盖直接和递归路径。按不同目标 path 和实际提交的成功集合独立计数，排除失败片及重复传播；不能用影片字段是否变值来判断是否成功写入。"
+    reason: "目录重刮 total 数实际目标影片，rescraped 数实际成功写入的目标影片；每片各计一次，部分失败按已成功范围报告。"
+
+  - id: R-087
+    diff: DIFF-087
+    registry_status: approved
+    harness: not_applicable
+    enforcement: do-not-waive
+    scope: {kind: route, routes: [metadata.movie_rescrape, metadata.movie_manual_scrape]}
+    primary_diff: DIFF-072
+    verify: "E10b/D3c：同一组单片样本交由 072 验收；旧行缺库归 079，跨季海报归 074。单独引用 087 对任何响应或列差异均拒绝。"
+    reason: "仅交叉引用 DIFF-072。B3c 两条按 ID 发起的路由和响应沿用该主决议，本编号不授予额外差异。"
+
+db_export:
+  source: "两侧数据库副本的 SQLite 导出"
+  order: "按对齐键排序后逐行比较，行内逐列比较"
+  encoding: utf-8
+  json_text_columns: byte-equal
+  tables:
+    - table: movies
+      align: [path]
+      unique: true
+      compare: columns
+      timestamps: [updated_at]
+      exact_columns: [created_at]
+      rule: "按 08-verification.md section 2：movies 用 path 对齐（不用 id，因为 AUTOINCREMENT 的 id 在重扫后会变）"
+    - table: user_data
+      align: [user_id, item_path]
+      primary_key: [user_id, item_id]
+      align_map:
+        column: item_id
+        to: item_path
+        via: "movies.path WHERE movies.id = CAST(user_data.item_id AS TEXT)"
+        sql: "(SELECT m.path FROM movies m WHERE CAST(m.id AS TEXT) = t.item_id) AS item_path"
+      timestamps: [updated_at, last_played_date]
+      note: "item_id 是 movies.id 的文本形式（没有外键），必须映射成 path 才能跨实现对齐；映射不上的行标记 orphan，两侧都必须报同一条 orphan 列表"
+    - table: tags
+      align: [movie_path, tag]
+      align_map:
+        column: movie_id
+        to: movie_path
+        via: "movies.path WHERE movies.id = tags.movie_id"
+        sql: "(SELECT m.path FROM movies m WHERE m.id = t.movie_id) AS movie_path"
+      timestamps: [created_at]
+      order: "按集合比较 (movie_path, tag)，tag 的物理顺序不参与判定（对应 R-029）"
+    - table: categories
+      align: [id]
+      primary_key: [id]
+      timestamps: [created_at]
+      json_text_columns: [movie_ids]
+      note: "movie_ids 存的是自增 id，导出时替换成按 path 排序的 path 列表，否则重扫后无法对齐"
+      derived: "movie_ids -> sorted(path) via movies.id"
+    - table: config
+      align: [key]
+      primary_key: [key]
+    - table: library_passwords
+      align: [media_root]
+      primary_key: [media_root]
+      identifiers: {password_hash: pbkdf2_hash}
+    - table: library_settings
+      align: [media_root]
+      primary_key: [media_root]
+      identifiers: {password_hash: pbkdf2_hash}
+      note: "SELECT * 没有 ORDER BY（DIFF-029），行顺序不参与判定"
+    - table: folder_special_settings
+      align: [media_root, folder_levels]
+      primary_key: [media_root, folder_levels]
+      timestamps: [updated_at]
+    - table: scraper_cache
+      align: [source, query]
+      primary_key: [id]
+      ignored_columns: [id]
+      timestamps: [fetched_at]
+      note: "并发刮削时行号的先后每次不同，所以按唯一键 (source, query) 对齐"
+    - table: scraper_plugins
+      align: [name]
+      primary_key: [name]
+      timestamps: [installed_at, updated_at]
+      note: "installed_path 含安装目录与版本号，若 Rust 安装路径不同则属于未登记差异（必须失败）"
+    - table: javdb_cache
+      align: [code]
+      primary_key: [id]
+      ignored_columns: [id]
+      timestamps: [fetched_at]
+      json_text_columns: [data]
+    - table: sqlite_sequence
+      align: [name]
+      primary_key: [name]
+      mode: compare
+      note: "AUTOINCREMENT 的计数器必须一致，否则“Python -> Rust -> Python”往返（G6）会分叉"
+  excluded_tables:
+    tables: [rtree_shadow_tables, fts_shadow_tables]
+    reason: "SQLite 内部影子表不是业务数据，且没有稳定对齐键"
+  cross_check:
+    order_insensitive_tables: [tags, library_settings]
+    per_diff_rules: [R-017, R-030, R-045, R-047, R-050]
+
+# --------------------------------------------------------------------------- #
+# Report contract
+# --------------------------------------------------------------------------- #
+report:
+  formats: [json, html]
+  output_dir_flag: --report
+  json:
+    schema: 1
+    fields:
+      run: [started_at, finished_at, baseline_commit, left_base_url, right_base_url, corpus, rules_sha256]
+      summary: [requests, passed, failed, waived, unregistered, rules_applied]
+      entries: [request, left, right, normalized, differences, matched_rules, verdict]
+    verdict_enum: [pass, waived, fail]
+  html:
+    per_difference:
+      - request
+      - left_response
+      - right_response
+      - matched_rule
+      - diff_id
+      - reason
+  gate:
+    unregistered_differences_must_be_zero: true
+    waived_differences_listed_separately: true
+    percent_tolerance_report: forbidden
+
+# --------------------------------------------------------------------------- #
+# Known gaps (contract owner findings, need a decision)
+# --------------------------------------------------------------------------- #
+known_gaps:
+  - id: A9d-G1
+    about: [DIFF-049, DIFF-072, DIFF-073, DIFF-074, DIFF-075, DIFF-076, DIFF-077, DIFF-078, DIFF-079, DIFF-080, DIFF-081, DIFF-082, DIFF-083, DIFF-084, DIFF-085, DIFF-086]
+    owner: A10 / D3c / D3d / E10a / E10b / E11
+    issue: "A10 能报告 HTTP、数据库和显式缓存 GET 的左右差异。049 未进入候选；现有 request.url 指 API 请求地址，不能证明 JSON 正文的图片 url、真实下载结果、正确裸键或文件可读。073 的间接读取和 077 的详情/UI 旧链接也缺操作级见证。087 仅索引 072。"
+    action: "业务卡按 verify 串联输入、原始前后态、提交、上游与文件。E11/D3d 独立核对正文图片 URL、下载结果、目标原行、缓存键和可读图片；A10 完成请求级条件裁决及反例前继续严格比较。D3c/D3d、E10/E11 通过 CCR 约定清理原因、持久操作标识、逐行目标、字段写序与事件恢复；未定的错误信封另走 CCR。"
+  - id: A9-G1
+    about: DIFF-027
+    status: resolved
+    action: "ADR-017：catalog.detail 复现缓存命中与补字段行为，键集和值精确比较，区分 null 与缺省。"
+  - id: A9-G2
+    about: contracts/routes.yaml
+    issue: "A9-G2 已消解：DIFF-016 已批准，routes.yaml 里 subtitles.fonts.upload / metadata.scraper_plugins.install 的 diffs 引用不再指向待批准项。保留本条目作为记录。"
+    owner: contract-owner
+    action: "无需处理。"
+  - id: A9-G3
+    about: contracts/routes.yaml
+    issue: "已批准且影响路由、但对应路由的 diffs 字段里还没列出的 pair，共 15 组，全部是本卡新增的：DIFF-051（catalog.categories.create/update）、DIFF-052（user_state.progress.save）、DIFF-053（updater.perform）、DIFF-054（subtitles.fonts.delete）、DIFF-057（updater.status）、DIFF-061（catalog.movies/favorites/search/detail）、DIFF-062（catalog.library_settings.save）、DIFF-064（catalog.library_settings.list）、DIFF-065（scan.status）、DIFF-066（backup.restore/restore_upload）。A9 时代登记的 19 组已由 A1 的 owner 补齐，本项不再是 A9 遗留。"
+    action: "本文件是权威的 DIFF 到路由映射；A10 以本文件为准。routes.yaml 的 diffs 待其 owner 补齐（本卡不改 routes.yaml）。"
+  - id: A9-G4
+    about: DIFF-003
+    issue: "POST /api/download-token 是新增路由，routes.yaml 里还没有条目。"
+    action: "A10 回放时按 right-only 处理；A1 的 owner 在 CCR 通过后补路由条目。"
+  - id: A9-G5
+    about: 08-verification.md section 2
+    issue: "归一化清单没有覆盖两类真实存在的非确定性：(a) GET /api/scan/log 的日志行内嵌墙钟时间；(b) 备份文件名里的时间戳。"
+    action: "本文件按同一条“时间戳归一化”原则补了 text_paths 与 header_paths 两处，建议 A10 接受后回写 08 section 2。"
+  - id: A9-G6
+    about: DIFF-046
+    issue: "08-verification.md section 4.4 声称“GBK / Big5 / UTF-16 字幕都能正确识别编码”，09 的 DIFF-046 证明 Python 基线做不到。"
+    action: "以 DIFF-046 为准；建议 A10 出报告时把该句标注为“切换后成立，切换前不成立”。"
+  - id: A9-G7
+    about: DIFF-023
+    status: resolved
+    action: "ADR-017：DIFF-023 复现 Python 的 round-half-to-even，结果精确相等。"
+  - id: A9b-G1
+    about: tools/golden/validate_diff_rules.py
+    issue: "A9 的 parse_registry 用裸 str.split('|') 切 GFM 表格行，把合法的转义管道 \\| 当成分隔符。09 的 DIFF-061 行含 `string \\| StaffMember[]`，被切成 10 列，状态列因此读成单元格 8（‘F2、F5、C2’），status_kind 返回 unknown，于是“已批准”的 DIFF 被判成不可放行。"
+    owner: contract-owner
+    action: "已修：新增 _split_row() 做转义感知切分；parse_registry 只在恰好 9 列时登记；negative_test 增加一条独立守卫（escaped pipe 不得当列分隔符）。09-diff-registry.md 的 DIFF-061 行本身已由总协调修好，本卡不改它。"
+  - id: A9b-G2
+    about: tools/golden/validate_diff_rules.py
+    issue: "A9 的 self_test 与 negative_test 把 DIFF-013 / 016 / 050 硬编码成“待批准”样本。这三条现在都已批准，硬编码会让自测断言一个不再成立的判定。"
+    owner: contract-owner
+    action: "A9c：在内存副本中注入 DIFF-998 / R-998，检查样本路由存在；两项负测分别断言 enforcement 与 harness 的错误。正式规则和登记文件不含样本。"
+  - id: A9b-G3
+    about: DIFF-058
+    issue: "任务卡的建议归类把 DIFF-058 写成“纯函数 mt-naming”，但 scrape_result_to_legacy 属于 scrapers/utils.py，是 mod-metadata 的 ScrapeResult→apply-fields 映射，与 mt-naming（anime_naming/title_match）无关。"
+    owner: contract-owner
+    action: "ADR-017：按 movies 中 keywords、genre、studios 三列精确比较映射结果，E7/E10 同时核对映射函数。"
+  - id: A9b-G4
+    about: DIFF-053
+    issue: "语料里 updater.perform 有三条用例：missing-version（400）、unsupported-mode（500）、no-release（500）。R-053 只放行“无可用版本 → 409 / 上游不可达 → 502-503”，unsupported-mode 的 500 不在放行集合内。"
+    owner: contract-owner
+    action: "若 E16 决定把 unsupported-mode 也改成 400，必须另立 DIFF，不能借用 R-053；否则 unsupported-mode 仍按 Python 的 500 判定。"
+  - id: A9c-G1
+    about: DIFF-025
+    owner: A10 / E1c
+    issue: "候选选择与裁决尚不能证明指定分类为空或缺失，正确的空列表也会失败。"
+    action: "E1c 验证产品，A10 后续经授权用请求与库前态证明非零分类的成员条件，严格检查 200、空列表、整型 total=0 与整份响应键集；此前只作严格比较。"
+  - id: A9c-G2
+    about: [DIFF-018, DIFF-060]
+    owner: A10 / E1c / E2 / E7 / E10
+    issue: "DB 对比只能报告逐列差异；读取器未关联先行操作、前态、行自然键或刮削来源，合法后态和派生回读当前均会失败。"
+    action: "业务卡校验写入与回读，A10 后续经授权串联请求序号、操作前后快照及同一源记录，逐列/字段验证。缺少关联、错值、无关行列、任意其他列表或聚合变化均不得借本条放行。"
+  - id: A9c-G3
+    about: DIFF-092
+    owner: A10 / FX-5a / E15
+    issue: "两个入口新增 orphan_count 仍触发 HTTP 差异。DB 导出将 categories.movie_ids 替换为已匹配影片的有序路径；仅影片 1 存在时，[1,90,90,91] 改成 [1] 或 [1,999] 都可得到 DB 零差异。HTTP 两侧相同时两种损坏均可 pass、waived=0。"
+    action: "FX-5a 对迁移后、切换前同一候选视图独立计数；E15 分别用独立备份验证路径恢复和上传恢复。两者都须把候选与已恢复库中的 tags、user_data、categories 按主键对齐全列，并逐字节比较 categories.movie_ids 原始 TEXT。A10 负责将这两份原始快照与相应恢复操作绑定；只有原值保全、计数准确、原有成功字段相同才可放行精确计数键，缺证据仍拒绝豁免。"
+    cases: "原样恢复并正确报告 0 或 4 应通过专用验收，旧报告缺键仍为未统计。四行样本在两入口分别改写分类为 [1]（实际 4→3）或 [1,999]（4→4），无论两侧 HTTP 报告相同还是新增计数，都必须判原始行保全失败；普通回放的 pass 或独立计数相等均不足以证明保全。"

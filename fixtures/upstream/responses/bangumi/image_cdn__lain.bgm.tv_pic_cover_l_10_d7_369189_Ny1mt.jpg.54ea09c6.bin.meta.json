@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://lain.bgm.tv/pic/cover/l/10/d7/369189_Ny1mt.jpg",
+    "params": {},
+    "replay_key": "GET https://lain.bgm.tv/pic/cover/l/10/d7/369189_Ny1mt.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:32:57Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "95240",
+    "last-modified": "Fri, 29 Sep 2023 14:21:25 GMT",
+    "etag": "\"6516dd65-24541\"",
+    "cache-control": "max-age=2592000"
+  },
+  "body_file": "image_cdn__lain.bgm.tv_pic_cover_l_10_d7_369189_Ny1mt.jpg.54ea09c6.bin",
+  "body_sha256": "a0487ce7fba1df9dfdba52ae2f14f58878fb049da71ee278aed0155cdb2a2b15",
+  "body_size": 95240,
+  "status_class": "real_response",
+  "note": "round3 lain.bgm.tv 海报（images.large，取证自已录制 subject 369189 详情）",
+  "round": 3,
+  "for": "B3a/cover-cache-input (bangumi)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

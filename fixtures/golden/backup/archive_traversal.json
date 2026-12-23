@@ -1,0 +1,151 @@
+[
+  {
+    "archive_members": [
+      {
+        "kind": "file",
+        "name": "browser.db"
+      },
+      {
+        "kind": "file",
+        "name": "../outside/escaped.txt"
+      }
+    ],
+    "case": "archive.parent_escape",
+    "lost_files": [],
+    "new_files": [],
+    "outside_written": [],
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "4003fa8c88819173eff8c6676548e5f7769969e34dd441ba215dffedb28215e3",
+      "body_text": "{\"detail\":\"Invalid backup archive path\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "archive_members": [
+      {
+        "kind": "file",
+        "name": "${WORKDIR}/outside/abs_escaped.txt"
+      }
+    ],
+    "case": "archive.absolute_path",
+    "lost_files": [],
+    "new_files": [],
+    "outside_written": [],
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "4003fa8c88819173eff8c6676548e5f7769969e34dd441ba215dffedb28215e3",
+      "body_text": "{\"detail\":\"Invalid backup archive path\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "archive_members": [
+      {
+        "kind": "sym",
+        "name": "link"
+      },
+      {
+        "kind": "file",
+        "name": "link/symlink_escaped.txt"
+      }
+    ],
+    "case": "archive.symlink_traversal",
+    "lost_files": [],
+    "new_files": [],
+    "outside_written": [],
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "761e01e3ced36ea059e1708c0acccb79beaec76585b2d85dfa6c6c6ae9a29a6c",
+      "body_text": "{\"detail\":\"Unsupported backup member type\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "archive_members": [
+      {
+        "kind": "file",
+        "name": "browser.db"
+      },
+      {
+        "kind": "lnk",
+        "name": "hard"
+      }
+    ],
+    "case": "archive.hardlink_traversal",
+    "lost_files": [],
+    "new_files": [],
+    "outside_written": [],
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "761e01e3ced36ea059e1708c0acccb79beaec76585b2d85dfa6c6c6ae9a29a6c",
+      "body_text": "{\"detail\":\"Unsupported backup member type\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "archive_members": [
+      {
+        "kind": "sym",
+        "name": "link2"
+      }
+    ],
+    "case": "archive.symlink_only",
+    "lost_files": [],
+    "new_files": [],
+    "outside_written": [],
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "761e01e3ced36ea059e1708c0acccb79beaec76585b2d85dfa6c6c6ae9a29a6c",
+      "body_text": "{\"detail\":\"Unsupported backup member type\"}",
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 400
+    }
+  },
+  {
+    "archive_bytes": 51057,
+    "case": "archive.compression_bomb",
+    "expanded_bytes": 52428800,
+    "expansion_ratio": 1026.9,
+    "landed_bytes": 52428800,
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "74416eede9337cd607f087644e3d9739bda104d795e25eff2c678fb1d483318a",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    }
+  },
+  {
+    "case": "archive.after_malicious_uploads",
+    "data_state_after": {
+      "browser.db": true,
+      "covers": true
+    },
+    "integrity_after": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 0,
+      "movies": 0,
+      "tags": 0,
+      "user_data": 0
+    }
+  }
+]

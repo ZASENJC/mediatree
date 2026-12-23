@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "search_fixture_variant",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/search/subject/Sousou%20no%20Frieren",
+    "params": {
+      "responseGroup": "large"
+    },
+    "replay_key": "GET https://api.bgm.tv/search/subject/Sousou%20no%20Frieren?responseGroup=large",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:41:39Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json; charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "max-age=3600"
+  },
+  "body_file": "search_fixture_variant__api.bgm.tv_search_subject_Sousou-20no-20Frieren__responseGroup-large.190f907f.json",
+  "body_sha256": "e8b25c0fa99001ee7d5794aaccddf1b58fb3aee16d2a388ab8f8a70a9d43b712",
+  "body_size": 7825,
+  "status_class": "real_response",
+  "note": "bangumi.search_bangumi('Sousou no Frieren') —— A4 夹具目录派生 term",
+  "round": 2,
+  "for": "B5/fixture-derived-search",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

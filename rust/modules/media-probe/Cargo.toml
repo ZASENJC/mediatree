@@ -1,0 +1,34 @@
+[package]
+name = "media-probe"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "ffprobe media information"
+
+[dependencies]
+axum.workspace = true
+mt-fs.workspace = true
+mt-localmeta.workspace = true
+mt-naming.workspace = true
+mt-proc.workspace = true
+mt-store.workspace = true
+sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+sdk = { workspace = true, features = ["testkit"] }
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+
+[[bin]]
+name = "mod-media-probe"
+path = "src/main.rs"
+
+[lints]
+workspace = true

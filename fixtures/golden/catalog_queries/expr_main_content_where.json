@@ -1,0 +1,14 @@
+{
+  "aliased": "COALESCE(m.content_role, 'main') != 'special'",
+  "constants": {
+    "CONTENT_ROLE_MAIN": "main",
+    "CONTENT_ROLE_SPECIAL": "special",
+    "CONTINUE_WATCHING_MAX_AGE_DAYS": 14,
+    "CONTINUE_WATCHING_MIN_SECONDS": 60,
+    "WATCHED_THRESHOLD": 0.9,
+    "WEB_USER_ID": "web"
+  },
+  "movie_response_columns": "id, path, code, title, original_title, overview, actress, release_date, duration, cover_local, cover_remote, javdb_score, javdb_likes, folder_levels, created_at, updated_at, media_root, tmdb_id, tmdb_type, tmdb_season, tmdb_episode, episode_title, episode_overview, episode_still, episode_still_local, clean_title, episode_number, display_title, external_audio_tracks, genre, content_rating, \"cast\", crew, content_role, special_parent_levels",
+  "movie_response_columns_m": "m.id, m.path, m.code, m.title, m.original_title, m.overview, m.actress, m.release_date, m.duration, m.cover_local, m.cover_remote, m.javdb_score, m.javdb_likes, m.folder_levels, m.created_at, m.updated_at, m.media_root, m.tmdb_id, m.tmdb_type, m.tmdb_season, m.tmdb_episode, m.episode_title, m.episode_overview, m.episode_still, m.episode_still_local, m.clean_title, m.episode_number, m.display_title, m.external_audio_tracks, m.genre, m.content_rating, m.\"cast\", m.crew, m.content_role, m.special_parent_levels",
+  "plain": "COALESCE(content_role, 'main') != 'special'"
+}

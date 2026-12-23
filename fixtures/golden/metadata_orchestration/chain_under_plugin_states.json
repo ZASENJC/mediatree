@@ -1,0 +1,696 @@
+{
+ "notes": {
+  "deleted_builtin": "deleted=1 makes the row invisible AND falls back to the next built-in in default_scraper_name_sync (scraper_plugins.py:126-141).",
+  "none_is_not_special_cased_in_valid_scraper": "database._valid_scraper (database.py:99-104) resolves an invalid library value through the same default_scraper_name_sync, so hiding the 'none' row turns a library that was explicitly set to 'none' back into 'auto'.",
+  "source": "scanner.py:187-221 + scraper_plugins.py:114-141",
+  "why_it_matters": "each availability probe opens a new sync sqlite3 connection (F-02: scraper_plugins.py:323-348); build_fallback_chain('bangumi') makes 3 of them, normalize_scraper_name 1, so a single folder costs several blocking connections inside the event loop."
+ },
+ "schema": "mediatree.golden.metadata_orchestration/1",
+ "states": [
+  {
+   "available": {
+    "auto": true,
+    "bangumi": true,
+    "javdatabase": true,
+    "none": true,
+    "tmdb_collection": true,
+    "tmdb_movie": true,
+    "tmdb_tv": true
+   },
+   "chains": {
+    "auto": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "bangumi": {
+     "chain": [
+      "bangumi",
+      "tmdb_tv_search",
+      "tmdb_movie_search"
+     ],
+     "normalized": "bangumi"
+    },
+    "bogus": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "javdatabase": {
+     "chain": [
+      "javdatabase"
+     ],
+     "normalized": "javdatabase"
+    },
+    "none": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "tmdb": {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "normalized": "tmdb_movie"
+    },
+    "tmdb_collection": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb_movie": {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "normalized": "tmdb_movie"
+    },
+    "tmdb_tv": {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "normalized": "tmdb_tv"
+    }
+   },
+   "control_rows": {
+    "auto": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "bangumi": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "javdatabase": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "none": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_collection": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_movie": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_tv": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    }
+   },
+   "default_scraper_name": "auto",
+   "state": "all_enabled"
+  },
+  {
+   "available": {
+    "auto": true,
+    "bangumi": true,
+    "javdatabase": true,
+    "none": true,
+    "tmdb_collection": true,
+    "tmdb_movie": false,
+    "tmdb_tv": true
+   },
+   "chains": {
+    "auto": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "bangumi": {
+     "chain": [
+      "bangumi",
+      "tmdb_tv_search"
+     ],
+     "normalized": "bangumi"
+    },
+    "bogus": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "javdatabase": {
+     "chain": [
+      "javdatabase"
+     ],
+     "normalized": "javdatabase"
+    },
+    "none": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "tmdb": {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "normalized": "tmdb_movie"
+    },
+    "tmdb_collection": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb_movie": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "tmdb_tv": {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "normalized": "tmdb_tv"
+    }
+   },
+   "control_rows": {
+    "auto": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "bangumi": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "javdatabase": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "none": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_collection": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_movie": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "tmdb_tv": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    }
+   },
+   "default_scraper_name": "auto",
+   "state": "tmdb_movie_disabled"
+  },
+  {
+   "available": {
+    "auto": true,
+    "bangumi": false,
+    "javdatabase": true,
+    "none": true,
+    "tmdb_collection": true,
+    "tmdb_movie": false,
+    "tmdb_tv": true
+   },
+   "chains": {
+    "auto": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "bangumi": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "bogus": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "javdatabase": {
+     "chain": [
+      "javdatabase"
+     ],
+     "normalized": "javdatabase"
+    },
+    "none": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "tmdb": {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "normalized": "tmdb_movie"
+    },
+    "tmdb_collection": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb_movie": {
+     "chain": [
+      "auto"
+     ],
+     "normalized": "auto"
+    },
+    "tmdb_tv": {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "normalized": "tmdb_tv"
+    }
+   },
+   "control_rows": {
+    "auto": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "bangumi": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "javdatabase": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "none": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_collection": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_movie": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "tmdb_tv": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    }
+   },
+   "default_scraper_name": "auto",
+   "state": "bangumi_disabled"
+  },
+  {
+   "available": {
+    "auto": false,
+    "bangumi": false,
+    "javdatabase": true,
+    "none": true,
+    "tmdb_collection": true,
+    "tmdb_movie": false,
+    "tmdb_tv": true
+   },
+   "chains": {
+    "auto": {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "normalized": "tmdb_tv"
+    },
+    "bangumi": {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "normalized": "tmdb_tv"
+    },
+    "bogus": {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "normalized": "tmdb_tv"
+    },
+    "javdatabase": {
+     "chain": [
+      "javdatabase"
+     ],
+     "normalized": "javdatabase"
+    },
+    "none": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "tmdb": {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "normalized": "tmdb_movie"
+    },
+    "tmdb_collection": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb_movie": {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "normalized": "tmdb_tv"
+    },
+    "tmdb_tv": {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "normalized": "tmdb_tv"
+    }
+   },
+   "control_rows": {
+    "auto": {
+     "builtin": true,
+     "deleted": true,
+     "enabled": true
+    },
+    "bangumi": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "javdatabase": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "none": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_collection": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_movie": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "tmdb_tv": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    }
+   },
+   "default_scraper_name": "tmdb_tv",
+   "state": "auto_deleted"
+  },
+  {
+   "available": {
+    "auto": false,
+    "bangumi": false,
+    "javdatabase": true,
+    "none": true,
+    "tmdb_collection": true,
+    "tmdb_movie": false,
+    "tmdb_tv": false
+   },
+   "chains": {
+    "auto": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "bangumi": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "bogus": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "javdatabase": {
+     "chain": [
+      "javdatabase"
+     ],
+     "normalized": "javdatabase"
+    },
+    "none": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "tmdb": {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "normalized": "tmdb_movie"
+    },
+    "tmdb_collection": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb_movie": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb_tv": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    }
+   },
+   "control_rows": {
+    "auto": {
+     "builtin": true,
+     "deleted": true,
+     "enabled": true
+    },
+    "bangumi": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "javdatabase": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "none": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_collection": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_movie": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "tmdb_tv": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    }
+   },
+   "default_scraper_name": "tmdb_collection",
+   "state": "tmdb_tv_disabled"
+  },
+  {
+   "available": {
+    "auto": false,
+    "bangumi": false,
+    "javdatabase": true,
+    "none": false,
+    "tmdb_collection": true,
+    "tmdb_movie": false,
+    "tmdb_tv": false
+   },
+   "chains": {
+    "auto": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "bangumi": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "bogus": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "javdatabase": {
+     "chain": [
+      "javdatabase"
+     ],
+     "normalized": "javdatabase"
+    },
+    "none": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb": {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "normalized": "tmdb_movie"
+    },
+    "tmdb_collection": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb_movie": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    },
+    "tmdb_tv": {
+     "chain": [],
+     "normalized": "tmdb_collection"
+    }
+   },
+   "control_rows": {
+    "auto": {
+     "builtin": true,
+     "deleted": true,
+     "enabled": true
+    },
+    "bangumi": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "javdatabase": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "none": {
+     "builtin": true,
+     "deleted": true,
+     "enabled": true
+    },
+    "tmdb_collection": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": true
+    },
+    "tmdb_movie": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "tmdb_tv": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    }
+   },
+   "default_scraper_name": "tmdb_collection",
+   "state": "none_deleted"
+  },
+  {
+   "available": {
+    "auto": false,
+    "bangumi": false,
+    "javdatabase": false,
+    "none": false,
+    "tmdb_collection": false,
+    "tmdb_movie": false,
+    "tmdb_tv": false
+   },
+   "chains": {
+    "auto": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "bangumi": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "bogus": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "javdatabase": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "none": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "tmdb": {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "normalized": "tmdb_movie"
+    },
+    "tmdb_collection": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "tmdb_movie": {
+     "chain": [],
+     "normalized": "none"
+    },
+    "tmdb_tv": {
+     "chain": [],
+     "normalized": "none"
+    }
+   },
+   "control_rows": {
+    "auto": {
+     "builtin": true,
+     "deleted": true,
+     "enabled": false
+    },
+    "bangumi": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "javdatabase": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "none": {
+     "builtin": true,
+     "deleted": true,
+     "enabled": false
+    },
+    "tmdb_collection": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "tmdb_movie": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    },
+    "tmdb_tv": {
+     "builtin": true,
+     "deleted": false,
+     "enabled": false
+    }
+   },
+   "default_scraper_name": "none",
+   "state": "all_disabled"
+  }
+ ]
+}

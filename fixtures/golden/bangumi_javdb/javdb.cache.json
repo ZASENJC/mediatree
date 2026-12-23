@@ -1,0 +1,184 @@
+{
+ "rows_read_by": "javdb._get_cached (javdb.py:57-76) and database.get_movie_detail (database.py:1087-1122)",
+ "rows_written_by": "javdb._set_cache (javdb.py:79-89)",
+ "scenarios": [
+  {
+   "hit_count": 2,
+   "miss_count": 0,
+   "note": "cold read: miss, fetch, INSERT OR REPLACE",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "result_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+   "rows": [
+    {
+     "code": "SSIS-001",
+     "data_bytes": 2730,
+     "data_sha256": "b02278d12df85676314edea90105aef776f871e60a12f37a5456d6e7355547c6",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "scenario": "javdb.cache.cold"
+  },
+  {
+   "hit_count": 0,
+   "identical_to_cold_result": true,
+   "miss_count": 0,
+   "note": "warm read: hit, ZERO upstream requests",
+   "request_count": 0,
+   "requests": [],
+   "result": null,
+   "result_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+   "scenario": "javdb.cache.warm"
+  },
+  {
+   "hit_count": 2,
+   "miss_count": 0,
+   "note": "TTL is javdb_cache_hours=24 → stale row ignored",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "result_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+   "rows": [
+    {
+     "code": "SSIS-001",
+     "data_bytes": 2730,
+     "data_sha256": "b02278d12df85676314edea90105aef776f871e60a12f37a5456d6e7355547c6",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "scenario": "javdb.cache.expired_25h",
+   "stale_sentinel_survived": false
+  },
+  {
+   "hit_count": 2,
+   "miss_count": 0,
+   "note": "data=={} → DELETE then re-fetch (javdb.py:72-75)",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "result_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+   "rows": [
+    {
+     "code": "SSIS-001",
+     "data_bytes": 2730,
+     "data_sha256": "b02278d12df85676314edea90105aef776f871e60a12f37a5456d6e7355547c6",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "scenario": "javdb.cache.empty_dict"
+  },
+  {
+   "hit_count": 2,
+   "miss_count": 0,
+   "note": "json.loads failure returns None WITHOUT deleting the row (javdb.py:68-71)",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "result_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+   "rows_after": [
+    {
+     "code": "SSIS-001",
+     "data_bytes": 2730,
+     "data_sha256": "b02278d12df85676314edea90105aef776f871e60a12f37a5456d6e7355547c6",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "scenario": "javdb.cache.corrupt_json"
+  },
+  {
+   "compared_with": "datetime.fromisoformat(row['fetched_at']) vs datetime.now()",
+   "note": "fetched_at is written with SQLite datetime('now') (UTC) but compared with Python datetime.now() (local, naive) at javdb.py:65-66 — the comparison is only correct when TZ=UTC.",
+   "scenario": "javdb.cache.clock_basis",
+   "stored_format": "YYYY-MM-DD HH:MM:SS (UTC, no timezone suffix)",
+   "ttl_hours_setting": 24
+  },
+  {
+   "hit_count": 2,
+   "miss_count": 0,
+   "note": "bypass_scraper_cache() forces a miss and still writes the row back",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SSIS-001"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://www.javdatabase.com/movies/ssis-001/"
+    }
+   ],
+   "result": null,
+   "result_title": "SSIS-001 - After Abstaining From Sex For A Month, I Lost My Mind Having Nothing But Infidelity Sex With My Girlfriend's 2 Roommates While She Was Away For 3 Days. Tsukasa Aoi Sayaka Otoshiro",
+   "rows": [
+    {
+     "code": "SSIS-001",
+     "data_bytes": 2730,
+     "data_sha256": "b02278d12df85676314edea90105aef776f871e60a12f37a5456d6e7355547c6",
+     "fetched_at_shape": "YYYY-MM-DD HH:MM:SS"
+    }
+   ],
+   "scenario": "javdb.cache.bypass"
+  }
+ ],
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "schema_source": "backend/app/db/migrations.py:138-145",
+ "source": "javdatabase",
+ "table": "javdb_cache"
+}

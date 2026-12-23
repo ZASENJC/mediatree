@@ -1,0 +1,490 @@
+{
+ "ENCODING_GUESS": [
+  "utf-8-sig",
+  "utf-8",
+  "utf-16",
+  "utf-16-le",
+  "utf-16-be",
+  "gb18030",
+  "gbk",
+  "big5",
+  "shift_jis",
+  "euc-jp",
+  "cp949",
+  "latin-1"
+ ],
+ "charset_normalizer_available": false,
+ "fixtures": [
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "gb18030",
+    "gbk",
+    "big5",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": true,
+   "content_length": 0,
+   "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "decoded_preview": "",
+   "detected_encoding": "utf-16",
+   "even_length": true,
+   "first4_hex": "310a3030",
+   "first_accepted": "utf-16",
+   "has_utf16_be_bom": false,
+   "has_utf16_le_bom": false,
+   "has_utf8_bom": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+   "size": 100
+  },
+  {
+   "accepted_by_guess_chain": [
+    "gb18030",
+    "gbk",
+    "big5",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_length": 141,
+   "content_sha256": "78e081add48d0f5af58f0e0b00ef5a7b5eb735c2a7517f8e908cd6396fde45e8",
+   "decoded_preview": "1\n00:00:00,100 --> 00:00:01,900\n简体中文 GBK 外挂字幕\n\n2\n00:00:02,000 --> 00:00:03,000\n第二行对白。\n\n3\n00:00:03,100 --> 00:00:04,000\nG",
+   "detected_encoding": "gb18030",
+   "even_length": false,
+   "first4_hex": "310a3030",
+   "first_accepted": "gb18030",
+   "has_utf16_be_bom": false,
+   "has_utf16_le_bom": false,
+   "has_utf8_bom": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+   "size": 155
+  },
+  {
+   "accepted_by_guess_chain": [
+    "gb18030",
+    "big5",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_length": 87,
+   "content_sha256": "59b246d616815b47cf54c45fb0915efb8527978fb9ac48c046976ce3baa08aeb",
+   "decoded_preview": "1\n00:00:00,100 --> 00:00:01,900\n羉砰いゅ Big5 本辊\n\n2\n00:00:02,000 --> 00:00:03,000\n材︽癸フ\n",
+   "detected_encoding": "gb18030",
+   "even_length": false,
+   "first4_hex": "310a3030",
+   "first_accepted": "gb18030",
+   "has_utf16_be_bom": false,
+   "has_utf16_le_bom": false,
+   "has_utf8_bom": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+   "size": 101
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_length": 44,
+   "content_sha256": "f483be07f3313f769a448ac8955758066d0f5630d25a8f22f1840bc9e2807d5b",
+   "decoded_preview": "1\n00:00:00,100 --> 00:00:01,900\nUTF-16 外挂字幕\n",
+   "detected_encoding": "utf-16",
+   "even_length": true,
+   "first4_hex": "fffe3100",
+   "first_accepted": "utf-16",
+   "has_utf16_be_bom": false,
+   "has_utf16_le_bom": true,
+   "has_utf8_bom": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+   "size": 90
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-8-sig",
+    "utf-8",
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_length": 47,
+   "content_sha256": "82dc64c85fcb9e54dd538792e98f751e7781d5653916ffacee0748798b1abcb4",
+   "decoded_preview": "1\n00:00:00,100 --> 00:00:01,900\nUTF-8 BOM 外挂字幕\n",
+   "detected_encoding": "utf-8-sig",
+   "even_length": true,
+   "first4_hex": "efbbbf31",
+   "first_accepted": "utf-8-sig",
+   "has_utf16_be_bom": false,
+   "has_utf16_le_bom": false,
+   "has_utf8_bom": true,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+   "size": 58
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-8-sig",
+    "utf-8",
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_length": 612,
+   "content_sha256": "5e6d6364091cad3431f60b0531576b15c3603f6a9af137219bb52965238e5c13",
+   "decoded_preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nForma",
+   "detected_encoding": "utf-8-sig",
+   "even_length": true,
+   "first4_hex": "5b536372",
+   "first_accepted": "utf-8-sig",
+   "has_utf16_be_bom": false,
+   "has_utf16_le_bom": false,
+   "has_utf8_bom": false,
+   "path": "fixtures/media/Edge Cases/单视频目录/单视频.chs.ass",
+   "size": 626
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-8-sig",
+    "utf-8",
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_length": 612,
+   "content_sha256": "de5d2860473d807f9c8210638504f17610dcd358ba506ef349fc565b480312e0",
+   "decoded_preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nForma",
+   "detected_encoding": "utf-8-sig",
+   "even_length": true,
+   "first4_hex": "5b536372",
+   "first_accepted": "utf-8-sig",
+   "has_utf16_be_bom": false,
+   "has_utf16_le_bom": false,
+   "has_utf8_bom": false,
+   "path": "fixtures/media/Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass",
+   "size": 624
+  }
+ ],
+ "notes": {
+  "diff_046": "Approved target: BOM first (UTF-8 / UTF-16), exclude utf-16 when no BOM is present, then utf-8 → gb18030/gbk → big5, resolving the GB/Big5 ambiguity with a second signal"
+ },
+ "probes": [
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "gb18030",
+    "gbk",
+    "big5",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": true,
+   "content_matches_source": false,
+   "detected_encoding": "utf-16",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "gbk_even",
+   "size": 58,
+   "true_encoding": "gbk"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "gb18030",
+    "gbk",
+    "big5",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": true,
+   "detected_encoding": "gb18030",
+   "detection_correct": false,
+   "even_length": false,
+   "probe": "gbk_odd",
+   "size": 63,
+   "true_encoding": "gbk"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "gb18030",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": true,
+   "detected_encoding": "gb18030",
+   "detection_correct": true,
+   "even_length": false,
+   "probe": "gb18030",
+   "size": 67,
+   "true_encoding": "gb18030"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "gb18030",
+    "big5",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": false,
+   "detected_encoding": "gb18030",
+   "detection_correct": false,
+   "even_length": false,
+   "probe": "big5",
+   "size": 55,
+   "true_encoding": "big5"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-8-sig",
+    "utf-8",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": true,
+   "detected_encoding": "utf-8-sig",
+   "detection_correct": false,
+   "even_length": false,
+   "probe": "utf8",
+   "size": 53,
+   "true_encoding": "utf-8"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-8-sig",
+    "utf-8",
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": true,
+   "detected_encoding": "utf-8-sig",
+   "detection_correct": true,
+   "even_length": true,
+   "probe": "utf8_bom",
+   "size": 52,
+   "true_encoding": "utf-8-sig"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-8-sig",
+    "utf-8",
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "gb18030",
+    "gbk",
+    "big5",
+    "shift_jis",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": true,
+   "detected_encoding": "utf-8-sig",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "ascii",
+   "size": 52,
+   "true_encoding": "ascii"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "latin-1"
+   ],
+   "content_is_none": true,
+   "content_matches_source": false,
+   "detected_encoding": "utf-16",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "latin1",
+   "size": 54,
+   "true_encoding": "latin-1"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "gb18030",
+    "gbk",
+    "shift_jis",
+    "latin-1"
+   ],
+   "content_is_none": true,
+   "content_matches_source": false,
+   "detected_encoding": "utf-16",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "shift_jis",
+   "size": 50,
+   "true_encoding": "shift_jis"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-16-be",
+    "gb18030",
+    "gbk",
+    "big5",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": false,
+   "detected_encoding": "utf-16-be",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "euc_jp",
+   "size": 50,
+   "true_encoding": "euc-jp"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "gb18030",
+    "gbk",
+    "big5",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": true,
+   "content_matches_source": false,
+   "detected_encoding": "utf-16",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "cp949",
+   "size": 44,
+   "true_encoding": "cp949"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": true,
+   "detected_encoding": "utf-16",
+   "detection_correct": true,
+   "even_length": true,
+   "probe": "utf16_bom_le",
+   "size": 94,
+   "true_encoding": "utf-16"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": true,
+   "detected_encoding": "utf-16",
+   "detection_correct": true,
+   "even_length": true,
+   "probe": "utf16_bom_be",
+   "size": 94,
+   "true_encoding": "utf-16"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-8-sig",
+    "utf-8",
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "gb18030",
+    "gbk",
+    "big5",
+    "shift_jis",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": false,
+   "detected_encoding": "utf-8-sig",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "utf16le_nobom",
+   "size": 92,
+   "true_encoding": "utf-16-le"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-8-sig",
+    "utf-8",
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "gb18030",
+    "gbk",
+    "big5",
+    "shift_jis",
+    "euc-jp",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": false,
+   "content_matches_source": false,
+   "detected_encoding": "utf-8-sig",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "utf16be_nobom",
+   "size": 92,
+   "true_encoding": "utf-16-be"
+  },
+  {
+   "accepted_by_guess_chain": [
+    "utf-16",
+    "utf-16-le",
+    "utf-16-be",
+    "gb18030",
+    "big5",
+    "cp949",
+    "latin-1"
+   ],
+   "content_is_none": true,
+   "content_matches_source": false,
+   "detected_encoding": "utf-16",
+   "detection_correct": false,
+   "even_length": true,
+   "probe": "gbk_big5_ambiguous",
+   "size": 12,
+   "true_encoding": "big5"
+  }
+ ],
+ "rules": {
+  "gb18030_beats_big5": "every 2-byte Big5 sequence is also a valid gb18030 sequence, and gb18030 is tried first (DIFF-046 measurement: 0 exceptions over all 65536 combinations)",
+  "latin1_always_wins_at_the_end": "latin-1 accepts every byte string, so the charset_normalizer fallback (subtitles.py:83-89) is dead code",
+  "order": "subtitles.py:43-56, tried top to bottom, first successful decode wins",
+  "read_text_requires_bom": "subtitles.py:727 `Path.read_text(encoding=enc)` — the incremental utf-16 codec *does* require a BOM, so a utf-16 verdict without a BOM raises UnicodeError → get_subtitle_content returns None → route answers 404",
+  "shift_jis_and_euc_jp_are_reachable_never": "both appear after gb18030 in the list, and gb18030 accepts the overwhelming majority of their byte sequences, so Japanese subtitles are decoded as mojibake gb18030, not as shift_jis",
+  "truncation": "subtitles.py:74 reads at most 8192 bytes; detection never looks past that, but decoding (read_text) reads the whole file",
+  "utf16_even_length": "Python's utf-16 decoder needs an even number of bytes but **not** a BOM, so it claims any even-length file whose bytes happen to be valid code units (utf-16-le / utf-16-be need only even length too)"
+ },
+ "schema": "mediatree.golden.playback_subtitles/1"
+}

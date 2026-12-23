@@ -1,0 +1,302 @@
+{
+ "cases": [
+  {
+   "base_packages": [
+    "1.1.01"
+   ],
+   "base_version": "1.1.01",
+   "case": "base_only",
+   "choice": {
+    "app_dir": "<ROOT>/base",
+    "base_version": "1.1.01",
+    "current": "",
+    "rewrote_current_pointer": null,
+    "source": "base"
+   },
+   "current": null,
+   "previous": null
+  },
+  {
+   "base_packages": [
+    "1.1.01"
+   ],
+   "base_version": "1.1.01",
+   "case": "current_valid_and_newer",
+   "choice": {
+    "app_dir": "<ROOT>/base",
+    "base_version": "1.1.01",
+    "current": "1.1.02",
+    "rewrote_current_pointer": null,
+    "source": "base"
+   },
+   "current": "1.1.02",
+   "previous": null
+  },
+  {
+   "base_packages": [
+    "1.1.02"
+   ],
+   "base_version": "1.1.02",
+   "case": "current_valid_but_older",
+   "choice": {
+    "app_dir": "<ROOT>/base",
+    "base_version": "1.1.02",
+    "current": "1.1.01",
+    "rewrote_current_pointer": null,
+    "source": "base"
+   },
+   "current": "1.1.01",
+   "previous": null
+  },
+  {
+   "base_packages": [
+    "1.1.01"
+   ],
+   "base_version": "1.1.01",
+   "case": "current_equal_to_base",
+   "choice": {
+    "app_dir": "<ROOT>/releases/1.1.01",
+    "base_version": "1.1.01",
+    "current": "1.1.01",
+    "current_version": "1.1.01",
+    "rewrote_current_pointer": null,
+    "source": "app-package"
+   },
+   "current": "1.1.01",
+   "previous": null
+  },
+  {
+   "base_packages": [
+    "1.1.01",
+    "1.1.02"
+   ],
+   "base_version": "1.1.01",
+   "case": "current_invalid_falls_to_previous",
+   "choice": {
+    "app_dir": "<ROOT>/releases/1.1.02",
+    "base_version": "1.1.01",
+    "current": "1.1.03",
+    "previous": "1.1.02",
+    "previous_version": "1.1.02",
+    "rewrote_current_pointer": "1.1.02",
+    "source": "app-package"
+   },
+   "current": "1.1.03",
+   "previous": "1.1.02"
+  },
+  {
+   "base_packages": [
+    "1.1.01"
+   ],
+   "base_version": "1.1.01",
+   "case": "current_invalid_previous_invalid_falls_to_base",
+   "choice": {
+    "app_dir": "<ROOT>/base",
+    "base_version": "1.1.01",
+    "current": "1.1.03",
+    "rewrote_current_pointer": null,
+    "source": "base"
+   },
+   "current": "1.1.03",
+   "previous": "1.1.04"
+  },
+  {
+   "base_packages": [
+    "1.1.03"
+   ],
+   "base_version": "1.1.01",
+   "case": "previous_newer_than_base",
+   "choice": {
+    "app_dir": "<ROOT>/releases/1.1.03",
+    "base_version": "1.1.01",
+    "current": "",
+    "previous": "1.1.03",
+    "previous_version": "1.1.03",
+    "rewrote_current_pointer": "1.1.03",
+    "source": "app-package"
+   },
+   "current": null,
+   "previous": "1.1.03"
+  },
+  {
+   "base_packages": [],
+   "base_version": null,
+   "case": "no_base_version_file",
+   "choice": {
+    "app_dir": "<ROOT>/base",
+    "base_version": "",
+    "current": "1.1.02",
+    "rewrote_current_pointer": null,
+    "source": "base"
+   },
+   "current": "1.1.02",
+   "previous": null
+  },
+  {
+   "base_packages": [
+    "1.1.02",
+    "1.1.03"
+   ],
+   "base_version": "1.1.03",
+   "case": "current_pointer_points_to_running_python_package",
+   "choice": {
+    "app_dir": "<ROOT>/base",
+    "base_version": "1.1.03",
+    "current": "1.1.02",
+    "current_version": "1.1.02",
+    "rewrote_current_pointer": null,
+    "source": "base"
+   },
+   "current": "1.1.02",
+   "previous": null
+  },
+  {
+   "base_packages": [
+    "1.1.08"
+   ],
+   "base_version": "1.1.01",
+   "case": "version_with_leading_zero_patch",
+   "choice": {
+    "app_dir": "<ROOT>/base",
+    "base_version": "1.1.01",
+    "current": "1.1.08",
+    "current_version": "1.1.08",
+    "rewrote_current_pointer": null,
+    "source": "base"
+   },
+   "current": "1.1.08",
+   "previous": null
+  },
+  {
+   "base_packages": [
+    "1.1.01"
+   ],
+   "base_version": "1.0.09",
+   "case": "version_with_leading_zero_patch_reverse",
+   "choice": {
+    "app_dir": "<ROOT>/base",
+    "base_version": "1.0.09",
+    "current": "1.1.08",
+    "rewrote_current_pointer": null,
+    "source": "base"
+   },
+   "current": "1.1.08",
+   "previous": null
+  }
+ ],
+ "choose_app_dir_sha256": "83d53fccc2558d172b0ce935696e6d090122db2b54aeb17fee715ea7201bedf9",
+ "known_defect": {
+  "detail": "printf '%d' parses a leading zero as octal, so patch 08/09 fails and version_weight returns 1000000 (major, 0, 0)",
+  "id": "D-02"
+ },
+ "schema": "mediatree.golden.updater_delivery/1",
+ "source_path": "docker/entrypoint.sh",
+ "source_sha256": "fba2ffab728291801f43e57dd15fe8ee19e0922fc71c93ec44c2cd669b425063",
+ "valid_app_dir_requires": [
+  "app/main.py",
+  "frontend/dist/index.html",
+  "VERSION"
+ ],
+ "version_gt": [
+  {
+   "gt": true,
+   "left": "1.1.02",
+   "left_weight": 1001002,
+   "right": "1.1.01",
+   "right_weight": 1001001
+  },
+  {
+   "gt": false,
+   "left": "1.0.09",
+   "left_weight": null,
+   "right": "1.0.08",
+   "right_weight": null
+  },
+  {
+   "gt": false,
+   "left": "1.1.01",
+   "left_weight": 1001001,
+   "right": "1.1.01",
+   "right_weight": 1001001
+  },
+  {
+   "gt": true,
+   "left": "2.0.0",
+   "left_weight": 2000000,
+   "right": "1.99.99",
+   "right_weight": 1099099
+  },
+  {
+   "gt": true,
+   "left": "1.10.0",
+   "left_weight": 1010000,
+   "right": "1.2.0",
+   "right_weight": 1002000
+  },
+  {
+   "gt": false,
+   "left": "1.1.08",
+   "left_weight": null,
+   "right": "1.1.01",
+   "right_weight": 1001001
+  }
+ ],
+ "version_weight": [
+  {
+   "version": "1.1.01",
+   "weight": 1001001
+  },
+  {
+   "version": "1.0.08",
+   "weight": null
+  },
+  {
+   "version": "1.0.09",
+   "weight": null
+  },
+  {
+   "version": "1.1.0",
+   "weight": 1001000
+  },
+  {
+   "version": "1.1",
+   "weight": 1001000
+  },
+  {
+   "version": "1",
+   "weight": 1000000
+  },
+  {
+   "version": "1.2.00",
+   "weight": 1002000
+  },
+  {
+   "version": "2.0.0",
+   "weight": 2000000
+  },
+  {
+   "version": "1.10.0",
+   "weight": 1010000
+  },
+  {
+   "version": "1.1.01-beta",
+   "weight": 1001001
+  },
+  {
+   "version": "v1.1.01",
+   "weight": 1001001
+  },
+  {
+   "version": "V1.1.01",
+   "weight": 1001001
+  },
+  {
+   "version": "1.1.09",
+   "weight": null
+  },
+  {
+   "version": "10.20.30",
+   "weight": 10020030
+  }
+ ]
+}

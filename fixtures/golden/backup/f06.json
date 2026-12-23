@@ -1,0 +1,97 @@
+[
+  {
+    "app_view_before": {
+      "categories": [
+        {
+          "created_at": "${DATETIME}",
+          "id": 1,
+          "movie_ids": [],
+          "name": "b10wal"
+        }
+      ]
+    },
+    "candidate": {
+      "integrity_check": "ok",
+      "movie_rows": 0,
+      "page_size": 4096,
+      "pages": 35,
+      "path_name": "f06_empty.db",
+      "size": 593920
+    },
+    "case": "restore.f06_external_connection_holds_wal",
+    "data_state_after": {
+      "-shm": 32768,
+      "-wal": 20632,
+      "db": 143360
+    },
+    "data_state_before": {
+      "-shm": 32768,
+      "-wal": 20632,
+      "db": 593920
+    },
+    "held_connection": {
+      "held": true,
+      "value": [
+        24
+      ]
+    },
+    "integrity_after": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "wrong # of entries in index idx_user_data_item",
+      "library_settings": 0,
+      "movies": 0,
+      "tags": "error: database disk image is malformed",
+      "user_data": 1
+    },
+    "integrity_before": {
+      "categories": 1,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 1,
+      "movies": 24,
+      "tags": 0,
+      "user_data": 1
+    },
+    "reads_after": {
+      "/api/categories": {
+        "body": "[]",
+        "status": 200
+      },
+      "/api/detail/1": {
+        "body": "{\"detail\":\"Movie not found\"}",
+        "status": 404
+      },
+      "/api/folders": {
+        "body": "{\"tree\":[]}",
+        "status": 200
+      },
+      "/api/movies?limit=1": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      },
+      "/api/recent-watched": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      },
+      "/api/review-queue": {
+        "body": "{\"movies\":[],\"total\":0}",
+        "status": 200
+      }
+    },
+    "released": {
+      "released": true
+    },
+    "response": {
+      "body_length_band": "10^1",
+      "body_sha256": "1e16b4fef200f80c09dd4d3e48d1568b9b8c1bb14812770182a65d43d397c633",
+      "body_text": null,
+      "content_disposition": null,
+      "content_length_present": true,
+      "content_type": "application/json",
+      "status": 200
+    },
+    "writer_can_still_write": true,
+    "writer_failed": false
+  }
+]

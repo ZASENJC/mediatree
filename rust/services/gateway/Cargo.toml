@@ -1,0 +1,42 @@
+[package]
+name = "gateway"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "MediaTree gateway: the only public listener. Access control, reverse proxy, web pages"
+
+[dependencies]
+contracts.workspace = true
+mt-auth.workspace = true
+arc-swap.workspace = true
+axum = { workspace = true, features = ["http1", "json", "tokio"] }
+bytes.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+hmac.workspace = true
+http-body-util.workspace = true
+httpdate.workspace = true
+hyper = { workspace = true, features = ["server"] }
+hyper-util = { workspace = true, features = ["service"] }
+rustix = { workspace = true, features = ["fs", "process"] }
+serde.workspace = true
+# `preserve_order`: the key order of JSON answers is part of the contract.
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["fmt", "json"] }
+
+[[bin]]
+name = "mt-gateway"
+path = "src/main.rs"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["full", "test-util"] }
+tower.workspace = true
+
+[lints]
+workspace = true

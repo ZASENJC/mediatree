@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/438631",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/movie/438631?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:05Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"870408066fa5840900702e1c8b64ba94\"",
+    "cache-control": "public, max-age=4846"
+  },
+  "body_file": "detail__api.themoviedb.org_3_movie_438631__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_langua.5802e667.json",
+  "body_sha256": "870408066fa5840900702e1c8b64ba94bd1f300c67a1f10fa5869b9d4db95581",
+  "body_size": 99464,
+  "status_class": "real_response",
+  "note": "round3 B3a 点名缺口 → 电影：search/movie?query=Dune 第 1 名（沙丘 Dune 2021）",
+  "round": 3,
+  "for": "B3a/named-gap",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

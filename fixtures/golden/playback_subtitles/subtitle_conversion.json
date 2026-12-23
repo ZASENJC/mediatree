@@ -1,0 +1,155 @@
+{
+ "embedded": [
+  {
+   "codec": "ass",
+   "content_length": 578,
+   "content_sha256": "eef4a431f5955e9ba3df8370b0929ac03b87fc566dcf13eb7a919e9f8d346950",
+   "index": 2,
+   "language": "jpn",
+   "movie_id": 4,
+   "passthrough": true,
+   "path": "fixtures/media/Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv",
+   "preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColo",
+   "route_media_type": "text/plain",
+   "stream_index": 2,
+   "title": "jpn",
+   "webvtt_alternative_length": 7,
+   "webvtt_alternative_media_type": "text/vtt",
+   "webvtt_alternative_preview": "WEBVTT\n",
+   "webvtt_alternative_sha256": "73420fdc06730575e08b8a09b5b3824e0f2a9d2dd742640613490ef3abac2bd0"
+  },
+  {
+   "codec": "ass",
+   "content_length": 582,
+   "content_sha256": "eaf08774e82dba9e4c24245e0ddfa6a039e7022050ab00ec3bfe14f375090518",
+   "index": 2,
+   "language": "chi",
+   "movie_id": 20,
+   "passthrough": true,
+   "path": "fixtures/media/Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv",
+   "preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColo",
+   "route_media_type": "text/plain",
+   "stream_index": 2,
+   "title": "chi",
+   "webvtt_alternative_length": 7,
+   "webvtt_alternative_media_type": "text/vtt",
+   "webvtt_alternative_preview": "WEBVTT\n",
+   "webvtt_alternative_sha256": "73420fdc06730575e08b8a09b5b3824e0f2a9d2dd742640613490ef3abac2bd0"
+  },
+  {
+   "codec": "subrip",
+   "content_length": 67,
+   "content_sha256": "6f9624d65eacaff943deb865f46a278dc05131569a2d49fdbc4e9e93705d1dca",
+   "index": 2,
+   "language": "eng",
+   "movie_id": 21,
+   "passthrough": false,
+   "path": "fixtures/media/Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv",
+   "preview": "WEBVTT\n\n00:00.100 --> 00:01.900\n[A4 fixture] embedded SRT subtitle\n",
+   "route_media_type": "text/vtt",
+   "stream_index": 2,
+   "title": "eng",
+   "webvtt_alternative_length": 67,
+   "webvtt_alternative_media_type": "text/vtt",
+   "webvtt_alternative_preview": "WEBVTT\n\n00:00.100 --> 00:01.900\n[A4 fixture] embedded SRT subtitle\n",
+   "webvtt_alternative_sha256": "6f9624d65eacaff943deb865f46a278dc05131569a2d49fdbc4e9e93705d1dca"
+  }
+ ],
+ "external": [
+  {
+   "content_is_none": true,
+   "content_length": 0,
+   "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "ext": ".srt",
+   "passthrough": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/Subs/葬送的芙莉莲 S01E01.chs.srt",
+   "preview": "",
+   "route_media_type": "text/vtt",
+   "starts_with_webvtt": false
+  },
+  {
+   "content_is_none": false,
+   "content_length": 149,
+   "content_sha256": "04b614c66569242b05b33f9951a533954b97f7d840eac64b5957d80006e6bbb8",
+   "ext": ".srt",
+   "passthrough": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.chs.srt",
+   "preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\n简体中文 GBK 外挂字幕\n\n2\n00:00:02.000 --> 00:00:03.000\n第二行对白。\n\n3\n00:00:03.100 --> 00:00:04.000\nGBK odd-length sample\n",
+   "route_media_type": "text/vtt",
+   "starts_with_webvtt": true
+  },
+  {
+   "content_is_none": false,
+   "content_length": 95,
+   "content_sha256": "0f9d0910d60e0c328301976b143bf68f9bbacf80a0261d1ad655c14aa32d8694",
+   "ext": ".srt",
+   "passthrough": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.cht.srt",
+   "preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\n羉砰いゅ Big5 本辊\n\n2\n00:00:02.000 --> 00:00:03.000\n材︽癸フ\n",
+   "route_media_type": "text/vtt",
+   "starts_with_webvtt": true
+  },
+  {
+   "content_is_none": false,
+   "content_length": 52,
+   "content_sha256": "978f421abfa593083855b7a3270af8f748e1f6c1f4c6e984189b186efabe465e",
+   "ext": ".srt",
+   "passthrough": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf16.srt",
+   "preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\nUTF-16 外挂字幕\n",
+   "route_media_type": "text/vtt",
+   "starts_with_webvtt": true
+  },
+  {
+   "content_is_none": false,
+   "content_length": 55,
+   "content_sha256": "15fa210ab55f6f84b99c934d7dad34fcef82aa8a623fd3a9e04db46673e20e6c",
+   "ext": ".srt",
+   "passthrough": false,
+   "path": "fixtures/media/Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.utf8bom.srt",
+   "preview": "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\nUTF-8 BOM 外挂字幕\n",
+   "route_media_type": "text/vtt",
+   "starts_with_webvtt": true
+  },
+  {
+   "content_is_none": false,
+   "content_length": 612,
+   "content_sha256": "5e6d6364091cad3431f60b0531576b15c3603f6a9af137219bb52965238e5c13",
+   "ext": ".ass",
+   "passthrough": true,
+   "path": "fixtures/media/Edge Cases/单视频目录/单视频.chs.ass",
+   "preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColo",
+   "route_media_type": "text/plain",
+   "starts_with_webvtt": false
+  },
+  {
+   "content_is_none": false,
+   "content_length": 612,
+   "content_sha256": "de5d2860473d807f9c8210638504f17610dcd358ba506ef349fc565b480312e0",
+   "ext": ".ass",
+   "passthrough": true,
+   "path": "fixtures/media/Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.chi.ass",
+   "preview": "[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColo",
+   "route_media_type": "text/plain",
+   "starts_with_webvtt": false
+  }
+ ],
+ "pure_functions": {
+  "ensure_webvtt_already": "WEBVTT\n\nhi\n",
+  "ensure_webvtt_bom": "WEBVTT\n\nhi\n",
+  "ensure_webvtt_plain": "WEBVTT\n\nhello\n",
+  "normalize_ass_styles": "斜体 x",
+  "post_process_vtt": "WEBVTT\n\nhi\n",
+  "srt_to_webvtt": "WEBVTT\n\n1\n00:00:01.500 --> 00:00:02.250\nHi\n"
+ },
+ "rules": {
+  "ass_passthrough": "subtitles.py:713-714 — read as text, media type text/plain, **no** style stripping; the frontend renders it with libass",
+  "ass_style_stripping": "subtitles.py:758-762 — the regex `{\\...}` and <font> tags are removed from VTT output only, never from a passthrough ASS file",
+  "dispatch": "subtitles.load_external_subtitle (subtitles.py:711-718): .ass/.ssa → raw passthrough with SUBTITLE_CONTENT_TYPES; .vtt → decoded + _ensure_webvtt; everything else → convert_external_to_webvtt",
+  "embedded_ass": "subtitles.py:640-661 — `-c:s copy -f ass|ssa` and media type text/plain when ffmpeg exits 0 with output; otherwise falls back to the webvtt conversion at :621-637",
+  "embedded_other": "subtitles.py:621-637 — `-c:s webvtt -f webvtt -`, then _post_process_vtt, media type text/vtt",
+  "other_to_webvtt": "subtitles.py:682-708 — ffmpeg with `-c:s webvtt -f webvtt`; `-sub_charenc <detected>` is added **only for .sub**",
+  "srt_to_webvtt": "subtitles.py:751-755 — regex rewrite of `,mmm` to `.mmm` on cue timestamps only (lines starting with a timestamp), then _ensure_webvtt"
+ },
+ "schema": "mediatree.golden.playback_subtitles/1"
+}

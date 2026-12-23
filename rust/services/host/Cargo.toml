@@ -1,0 +1,48 @@
+[package]
+name = "host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "MediaTree host: launcher, supervisor, configuration, tasks and events"
+
+[dependencies]
+contracts.workspace = true
+# Python's float and JSON formatting for `config.json`, and the schema of the ledger of
+# one-time data migrations.
+mt-store.workspace = true
+mt-proc.workspace = true
+mt-ipc.workspace = true
+mt-fs.workspace = true
+mt-auth.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+rusqlite.workspace = true
+jiff.workspace = true
+rustix = { workspace = true, features = ["fs", "termios"] }
+# The hashes and signatures of hot-swap packages.
+ring.workspace = true
+sha2.workspace = true
+base64.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["full"] }
+tempfile.workspace = true
+tar.workspace = true
+tower.workspace = true
+http-body-util.workspace = true
+
+[lib]
+name = "host"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mt-host"
+path = "src/main.rs"
+
+[lints]
+workspace = true

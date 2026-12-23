@@ -1,0 +1,715 @@
+//! 整个媒体库的刮削任务：扫描完成后启动，可以取消，中断后从检查点继续。
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Display;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use futures_util::{stream, FutureExt as _, StreamExt as _};
+use mt_store::Row;
+use sdk::{ClientError, NewTask, Started, StorageError, TaskHandle};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use storage_api::args::EpisodeEntry;
+use tokio::sync::mpsc;
+
+use crate::checkpoint::{Checkpoint, Counts, Planned, Recovered};
+use crate::episodes::{season_of, Season, Source};
+use crate::fill::gaps;
+use crate::gate::bounded;
+use crate::missing::{Missing, Search};
+use crate::module::Metadata;
+use crate::outage::Outages;
+use crate::plugin::{display_name, plugin_of, PluginError, Reason, TMDB};
+use crate::resolve::{Attempt, Clues, Found, Options, Subject};
+use crate::scrapers::{Scrapers, NONE};
+use crate::targets::{is_complete, targets, Target};
+use crate::write::{seen, FolderWrite};
+
+pub const KIND: &str = "scrape";
+/// 一次提交的目录数。中断时最多重做这么多。
+const COMMIT_FOLDERS: usize = 16;
+/// storaged 重启或租约被接管之后，隔多久再提交一次。
+const COMMIT_RETRIES: [u64; 5] = [1, 2, 5, 15, 30];
+/// 大媒体库的扫描会长时间占着租约，每次等一分钟，总共等这么多次。
+const LEASE_ATTEMPTS: u32 = 15;
+/// 任务总结里最多列出这么多种带插件说明的原因。
+const MAX_REASONS: usize = 20;
+
+/// 任务的参数。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Request {
+    pub media_root: String,
+    pub trigger: String,
+}
+
+impl Request {
+    /// 只有用户手动触发的扫描不读刮削缓存。
+    fn bypass_cache(&self) -> bool {
+        self.trigger == "manual"
+    }
+}
+
+pub(crate) enum Outcome {
+    Skipped,
+    /// 上次中断前已经写入，已计过数。
+    Recovered,
+    NotFound,
+    /// 出过错。什么都不写，下次刮削才会重试。
+    Broken,
+    Fatal(String),
+    Write(Box<FolderWrite>),
+    /// TMDB 没有这一季，等前面的季写完再写。
+    Merge(Box<FolderWrite>, Season),
+}
+
+struct Scraped {
+    id: i64,
+    folder: String,
+    outcome: Outcome,
+}
+
+/// 一个任务里不变的部分。
+pub(crate) struct Job<'a> {
+    request: &'a Request,
+    pub scrapers: Scrapers,
+    chain: Vec<String>,
+    /// 按番号刮削的库。
+    pub has_codes: bool,
+    recovered: Recovered,
+    outages: Outages,
+    pub board: Board,
+}
+
+/// 进度。丢弃时把并发数归零，取消和中断都会走到这里。
+pub(crate) struct Board {
+    task: TaskHandle,
+    pub limits: (usize, usize),
+    state: Mutex<BoardState>,
+}
+
+#[derive(Default)]
+struct BoardState {
+    total: u64,
+    active: u64,
+    counts: Counts,
+    reasons: BTreeMap<String, u64>,
+    missing: Missing,
+}
+
+impl Board {
+    fn state(&self) -> MutexGuard<'_, BoardState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn update(&self, change: impl FnOnce(&mut BoardState)) {
+        let mut state = self.state();
+        change(&mut state);
+        let counts = state.counts;
+        self.task.progress(json!({
+            "done": counts.success + counts.failed + counts.skipped,
+            "total": state.total,
+            "success": counts.success,
+            "failed": counts.failed,
+            "skipped": counts.skipped,
+            "active_concurrency": state.active,
+            "per_library_concurrency": self.limits.0,
+            "global_concurrency": self.limits.1,
+            "scrape_errors": counts.scrape_errors,
+        }));
+    }
+
+    fn report(&self, errors: &[PluginError]) {
+        if !errors.is_empty() {
+            self.update(|state| {
+                state.counts.scrape_errors += errors.len() as u64;
+                for error in errors {
+                    let mut reason = error.to_string();
+                    let is_new = !state.reasons.contains_key(&reason);
+                    // 插件的说明可能部部不同，种类多了就只留原因。
+                    if is_new && state.reasons.len() >= MAX_REASONS {
+                        reason = error.summary();
+                    }
+                    *state.reasons.entry(reason).or_default() += 1;
+                }
+            });
+        }
+    }
+
+    /// 最近找过，来源里没有。
+    pub fn is_missing(&self, (movie, search): (i64, Search)) -> bool {
+        let state = self.state();
+        let earlier = state.missing.get(&movie);
+        earlier.is_some_and(|earlier| search.repeats(earlier))
+    }
+
+    pub fn enter(&self) -> Active<'_> {
+        self.update(|state| state.active += 1);
+        Active(self)
+    }
+}
+
+impl Drop for Board {
+    fn drop(&mut self) {
+        self.update(|state| state.active = 0);
+    }
+}
+
+pub(crate) struct Active<'a>(&'a Board);
+
+impl Drop for Active<'_> {
+    fn drop(&mut self) {
+        self.0
+            .update(|state| state.active = state.active.saturating_sub(1));
+    }
+}
+
+impl Metadata {
+    /// 为媒体库启动刮削。已有任务在跑时，等它结束再开始。
+    pub async fn start_library(self: Arc<Self>, request: Request) -> Result<(), ClientError> {
+        let library = request.media_root.clone();
+        self.queued().insert(library.clone(), request);
+        self.start_queued(library).await
+    }
+
+    async fn start_queued(self: Arc<Self>, library: String) -> Result<(), ClientError> {
+        let Some(request) = self.queued().get(&library).cloned() else {
+            return Ok(());
+        };
+        let payload = serde_json::to_value(&request).unwrap_or_default();
+        let scope = format!("library:{library}");
+        let new = NewTask::new(KIND, scope, &request.trigger).payload(payload);
+        if let Started::Created(task) = self.platform.tasks().start(new).await? {
+            // 任务从头读数据库，创建期间排上的扫描也包含在内。
+            self.queued().remove(&library);
+            tokio::spawn(self.run_library(task, request, Value::Null));
+        }
+        Ok(())
+    }
+
+    /// 执行一个任务，结束后接着处理期间排队的扫描。
+    pub fn run_library(
+        self: Arc<Self>,
+        task: TaskHandle,
+        request: Request,
+        checkpoint: Value,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(async move {
+            let checkpoint = serde_json::from_value(checkpoint).unwrap_or_default();
+            let this = &*self;
+            let request = &request;
+            let work = |task: TaskHandle| async move {
+                let work = this.scrape_library(task.clone(), request, checkpoint);
+                match this.until_restored(work).await {
+                    Some(result) => result,
+                    None => {
+                        task.cancelled().await;
+                        Err(String::new())
+                    }
+                }
+            };
+            task.run(work).await;
+            let library = request.media_root.clone();
+            if let Err(error) = Arc::clone(&self).start_queued(library.clone()).await {
+                tracing::warn!(library, %error, "排队的刮削没有启动");
+            }
+        })
+    }
+
+    async fn scrape_library(
+        &self,
+        task: TaskHandle,
+        request: &Request,
+        mut checkpoint: Checkpoint,
+    ) -> Result<Value, String> {
+        let library = request.media_root.as_str();
+        let (scrapers, settings) = self.library(library).await.map_err(internal)?;
+        if !settings.enabled || settings.scraper == NONE {
+            let mut result = json!({ "total": 0, "scraper": settings.scraper });
+            if let Some(notice) = settings.notice() {
+                result["errors"] = json!([reason(&notice, 1)]);
+            }
+            return Ok(result);
+        }
+        let config = self.platform.config().snapshot();
+        let parallel = bounded(config.get("scrape_concurrency_per_library"), 4);
+        let global = bounded(config.get("scrape_global_concurrency"), 8);
+        let (root, scraper) = (library.to_owned(), settings.scraper.clone());
+        let read = self
+            .database
+            .read(move |store| targets(store, &root, &scraper));
+        let mut targets = read.await.map_err(internal)?;
+        if checkpoint.after == 0 {
+            checkpoint.missing = self.last_missing(library, task.id()).await;
+        }
+        let wanted = targets.iter().filter(|target| !target.is_complete);
+        let wanted: BTreeSet<_> = wanted.flat_map(|target| &target.movies).copied().collect();
+        checkpoint.missing.retain(|movie, _| wanted.contains(movie));
+        targets.retain(|target| {
+            target.id() > checkpoint.after || checkpoint.waiting.contains(&target.folder)
+        });
+        // 必须在读目录之后：被中断的提交可能刚刚才落库，反过来读会漏掉它的通知。
+        let recovered = self.recover(library, &mut checkpoint).await?;
+        let job = &Job {
+            request,
+            chain: scrapers.chain(Some(&settings.scraper)),
+            has_codes: scrapers.uses_codes(&settings),
+            scrapers,
+            recovered,
+            outages: Outages::new(self.outage_pause),
+            board: Board {
+                task,
+                limits: (parallel, global),
+                state: Mutex::default(),
+            },
+        };
+        tracing::info!(library, scraper = settings.scraper, chain = ?job.chain, "开始刮削");
+        let remaining = targets.iter().filter(|target| !job.recovered.has(target));
+        let remaining = remaining.count() as u64;
+        job.board.update(|state| {
+            let counts = checkpoint.counts;
+            state.total = counts.success + counts.failed + counts.skipped + remaining;
+            state.counts = counts;
+            state.reasons.clone_from(&checkpoint.reasons);
+            state
+                .reasons
+                .extend(settings.notice().map(|text| (text, 1)));
+            state.missing.clone_from(&checkpoint.missing);
+        });
+
+        let (sender, mut receiver) = mpsc::channel(COMMIT_FOLDERS);
+        let scraping = async move {
+            let outcomes =
+                stream::iter(targets).map(|target| self.scrape_target(job, target).boxed());
+            let mut outcomes = std::pin::pin!(outcomes.buffered(parallel));
+            while let Some(outcome) = outcomes.next().await {
+                let _ = sender.send(outcome).await;
+            }
+        };
+        let mut merges = Vec::new();
+        let committing = async {
+            let mut chunk = Vec::new();
+            while receiver.recv_many(&mut chunk, COMMIT_FOLDERS).await > 0 {
+                let scraped = std::mem::take(&mut chunk);
+                merges.extend(self.commit(job, &mut checkpoint, scraped).await?);
+            }
+            Ok::<_, String>(())
+        };
+        // 等租约提交时，刮削继续进行。提交失败则不再等还没回来的请求。
+        tokio::select! {
+            result = committing => result?,
+            () = async { scraping.await; std::future::pending().await } => {}
+        }
+        self.commit_merges(job, &mut checkpoint, merges).await?;
+        Ok(job.result())
+    }
+
+    async fn scrape_target(&self, job: &Job<'_>, target: Target) -> Scraped {
+        Scraped {
+            id: target.id(),
+            folder: target.folder.clone(),
+            outcome: self.scrape(job, target).await,
+        }
+    }
+
+    async fn scrape(&self, job: &Job<'_>, target: Target) -> Outcome {
+        if job.recovered.has(&target) {
+            return Outcome::Recovered;
+        }
+        if target.is_complete {
+            return Outcome::Skipped;
+        }
+        let wanted = target.clone();
+        let rows = match self.database.read(move |store| wanted.read(store)).await {
+            Ok(rows) => rows,
+            Err(error) => return Outcome::Fatal(internal(error)),
+        };
+        match rows.first() {
+            Some(_) if target.is_loose() => self.scrape_loose(job, &target, &rows).await,
+            Some(row) => self.scrape_folder(job, &target.folder, row, &rows).await,
+            None => Outcome::Skipped,
+        }
+    }
+
+    async fn scrape_folder(&self, job: &Job<'_>, folder: &str, row: &Row, rows: &[Row]) -> Outcome {
+        if let Some(outcome) = self.fill(job, folder, rows).await {
+            return outcome;
+        }
+        if is_complete(row) {
+            return Outcome::Skipped;
+        }
+        let subject = Subject::new(row, &Clues::Folder).await;
+        if subject.local.is_offline(row) || job.board.is_missing(job.search_of(&subject)) {
+            return Outcome::Skipped;
+        }
+        let _permit = self.global.enter(job.board.limits.1).await;
+        let _active = job.board.enter();
+        match self.search(job, &subject).await {
+            Ok(found) => self.prepare(job, folder, rows, subject, found).await,
+            Err(outcome) => outcome,
+        }
+    }
+
+    /// 走一遍媒体库的回退链。没有可用的结果时，返回这个目标的结局。
+    pub(crate) async fn search(&self, job: &Job<'_>, subject: &Subject) -> Result<Found, Outcome> {
+        let options = Options {
+            library: job.library(),
+            bypass_cache: job.request.bypass_cache(),
+            check_title: true,
+            outages: Some(&job.outages),
+        };
+        let attempt = self
+            .run_chain(&job.scrapers, &job.chain, subject, options)
+            .await;
+        job.board.report(&attempt.errors);
+        job.report_paused(&attempt);
+        attempt.found.ok_or_else(|| {
+            let failures = attempt.failures.join("; ");
+            tracing::info!(search_name = subject.search_name, failures, "没有刮削到");
+            match attempt.errors.first() {
+                Some(error) if attempt.fatal => Outcome::Fatal(error.to_string()),
+                None if attempt.paused.is_empty() => {
+                    if subject.local.nfo.is_some() {
+                        let (movie, search) = job.search_of(subject);
+                        job.board.state().missing.insert(movie, search);
+                    }
+                    Outcome::NotFound
+                }
+                _ => Outcome::Broken,
+            }
+        })
+    }
+
+    /// 补上分集资料，得到要写的内容。
+    async fn prepare(
+        &self,
+        job: &Job<'_>,
+        folder: &str,
+        rows: &[Row],
+        subject: Subject,
+        found: Found,
+    ) -> Outcome {
+        let library = &job.request.media_root;
+        let source = job.source();
+        let mut write = FolderWrite {
+            folder: folder.to_owned(),
+            javdb_cache: found.scraped.javdb_cache(&subject.code),
+            review: found.review,
+            seen: seen(rows),
+            ..FolderWrite::default()
+        };
+        let mut merge = None;
+        let stored = (
+            rows[0].integer("tmdb_season"),
+            rows[0].integer("tmdb_episode"),
+        );
+        let season = season_of(&found.scraped, folder, stored.0);
+        let mut fields = found.scraped.fields.clone();
+        if let (Some(series), (Some(number), Some(episode))) = (found.scraped.series(), stored) {
+            let season = Season { series, number };
+            if let Some(credits) = self.episode_credits(source, season, episode).await {
+                let people = |text: &str| serde_json::from_str(text).unwrap_or_else(|_| json!([]));
+                fields.insert("cast".to_owned(), people(&credits.cast));
+                fields.insert("crew".to_owned(), people(&credits.crew));
+            }
+        }
+        if subject.local.nfo.is_some() {
+            // 以前从不刮削，用户可能自己写过资料，所以只补空缺（DIFF-130）。
+            let own = rows.iter();
+            let own = own.filter_map(|row| Some((row.id()?, gaps(&fields, row))));
+            write.movies = own.collect();
+        }
+        if let Some(season) = season {
+            let files = write.own(self.files(library, folder).await);
+            match self.match_season(source, season, &files, true).await {
+                Ok(Some(episodes)) => write.episodes = episodes,
+                Ok(None) => merge = Some(season),
+                Err(error) => return job.failed(folder, &error),
+            }
+        }
+        tracing::info!(
+            folder,
+            step = found.step,
+            source_id = found.scraped.source_id(),
+            title = found.scraped.title(),
+            pending_review = write.review.is_some(),
+            "刮削到结果"
+        );
+        write.fields = fields;
+        let write = Box::new(write);
+        match merge {
+            Some(season) => Outcome::Merge(write, season),
+            None => Outcome::Write(write),
+        }
+    }
+
+    /// 写入一批结果，返回要等到最后才能写的季。
+    async fn commit(
+        &self,
+        job: &Job<'_>,
+        checkpoint: &mut Checkpoint,
+        scraped: Vec<Scraped>,
+    ) -> Result<Vec<(FolderWrite, Season)>, String> {
+        let last = scraped.last().map_or(0, |scraped| scraped.id);
+        let (mut skipped, mut failed, mut fatal) = (0, 0, None);
+        let (mut writes, mut merges) = (Vec::new(), Vec::new());
+        let mut broken = Vec::new();
+        for Scraped {
+            folder, outcome, ..
+        } in scraped
+        {
+            // 续跑时重新刮削的目录，这里才有了结果。
+            checkpoint.waiting.remove(&folder);
+            match outcome {
+                Outcome::Skipped => skipped += 1,
+                Outcome::Recovered => {}
+                Outcome::NotFound => failed += 1,
+                Outcome::Broken => {
+                    failed += 1;
+                    broken.push(folder);
+                }
+                // 之后的目录留给下一次，续跑位置不再前进。
+                Outcome::Fatal(reason) => {
+                    fatal = Some(reason);
+                    break;
+                }
+                Outcome::Write(write) => writes.push(*write),
+                Outcome::Merge(write, season) => {
+                    checkpoint.waiting.insert(folder);
+                    merges.push((*write, season));
+                }
+            }
+        }
+        self.write_planned(job, checkpoint, writes).await?;
+        checkpoint.broken.extend(broken);
+        job.board.update(|state| {
+            state.counts.failed += failed;
+            state.counts.skipped += skipped;
+        });
+        if let Some(reason) = fatal {
+            return Err(reason);
+        }
+        checkpoint.after = checkpoint.after.max(last);
+        job.board.task.checkpoint(job.saved(checkpoint)).await;
+        Ok(merges)
+    }
+
+    /// 前面的季都写完之后，才算得出并季的偏移。
+    async fn commit_merges(
+        &self,
+        job: &Job<'_>,
+        checkpoint: &mut Checkpoint,
+        mut merges: Vec<(FolderWrite, Season)>,
+    ) -> Result<(), String> {
+        merges.sort_by_key(|(_, season)| season.number);
+        for (mut write, season) in merges {
+            let folder = write.folder.clone();
+            if checkpoint.is_after_broken(&folder, season) {
+                tracing::warn!(folder, "前面的季没有刮削成功，这个目录留给下一次");
+                checkpoint.broken.insert(folder.clone());
+                job.board.update(|state| state.counts.failed += 1);
+            } else {
+                match self.merged_episodes(job, &write, season).await? {
+                    Ok(episodes) => {
+                        write.episodes = episodes;
+                        self.write_planned(job, checkpoint, vec![write]).await?;
+                    }
+                    Err(error) => {
+                        tracing::warn!(folder, %error, "没有取到分集资料，这个目录留给下一次");
+                        job.board.report(&[error]);
+                        checkpoint.broken.insert(folder.clone());
+                        job.board.update(|state| state.counts.failed += 1);
+                    }
+                }
+            }
+            checkpoint.waiting.remove(&folder);
+            job.board.task.checkpoint(job.saved(checkpoint)).await;
+        }
+        Ok(())
+    }
+
+    async fn merged_episodes(
+        &self,
+        job: &Job<'_>,
+        write: &FolderWrite,
+        season: Season,
+    ) -> Result<Result<Vec<EpisodeEntry>, PluginError>, String> {
+        let (library, folder) = (job.library(), &write.folder);
+        let target = self.merge_target(library, folder, season).await;
+        let Some(merge) = target.map_err(internal)? else {
+            return Ok(Ok(Vec::new()));
+        };
+        let files = write.own(self.files(library, folder).await);
+        let matched = self.match_merged(job.source(), merge, &files);
+        Ok(job.ask(TMDB, matched).await)
+    }
+
+    /// 先记下要写的目录再写，中断后才认得出哪些已经写进去了。
+    async fn write_planned(
+        &self,
+        job: &Job<'_>,
+        checkpoint: &mut Checkpoint,
+        writes: Vec<FolderWrite>,
+    ) -> Result<(), String> {
+        let found = writes.len();
+        let writes = self.untouched(writes).await.map_err(internal)?;
+        let touched = (found - writes.len()) as u64;
+        job.board.update(|state| state.counts.skipped += touched);
+        if writes.is_empty() {
+            return Ok(());
+        }
+        checkpoint.writing = writes.iter().map(Planned::new).collect();
+        job.board.task.checkpoint(job.saved(checkpoint)).await;
+        let library = &job.request.media_root;
+        let results = self.write_with_retries(library, &writes).await?;
+        let planned = std::mem::take(&mut checkpoint.writing);
+        job.board.update(|state| {
+            for (planned, result) in planned.into_iter().zip(results) {
+                if let Err(reason) = result {
+                    state.counts.failed += 1;
+                    *state.reasons.entry(reason).or_default() += 1;
+                    checkpoint.broken.insert(planned.folder);
+                } else {
+                    state.counts.success += 1;
+                }
+            }
+        });
+        Ok(())
+    }
+
+    /// 命令可以重复执行，所以连不上或丢了租约时直接重来。
+    async fn write_with_retries(
+        &self,
+        library: &str,
+        writes: &[FolderWrite],
+    ) -> Result<Vec<crate::write::FolderResult>, String> {
+        let mut delays = COMMIT_RETRIES.into_iter();
+        let mut waited = 0;
+        loop {
+            let error = match self.write_folders(library, writes).await {
+                Ok(results) => return Ok(results),
+                Err(StorageError::LeaseBusy { .. }) => {
+                    waited += 1;
+                    if waited < LEASE_ATTEMPTS {
+                        continue;
+                    }
+                    return Err("媒体库一直被其他任务占用，刮削没有完成".to_owned());
+                }
+                Err(error) => error,
+            };
+            tracing::warn!(library, %error, "刮削结果没有提交成功");
+            match delays.next() {
+                Some(delay) => tokio::time::sleep(Duration::from_secs(delay)).await,
+                None => return Err("数据库服务不可用，刮削没有完成".to_owned()),
+            }
+        }
+    }
+}
+
+impl Job<'_> {
+    pub fn library(&self) -> &str {
+        &self.request.media_root
+    }
+
+    /// 今天这样找 `subject`，记在它代表的影片上。
+    pub fn search_of(&self, subject: &Subject) -> (i64, Search) {
+        let movie = subject.movie.get("id").and_then(Value::as_i64);
+        let search = Search::today(subject, &self.chain);
+        (movie.unwrap_or_default(), search)
+    }
+
+    /// 请求一个来源。它连不上而暂停时不请求，直接返回错误。
+    pub async fn ask<T>(
+        &self,
+        plugin: &str,
+        call: impl Future<Output = Result<T, PluginError>>,
+    ) -> Result<T, PluginError> {
+        if !self.outages.allows(plugin) {
+            return Err(PluginError {
+                plugin: plugin.to_owned(),
+                reason: Reason::Paused,
+                message: String::new(),
+            });
+        }
+        let answer = call.await;
+        let unreachable = |error: &PluginError| error.reason.is_unreachable();
+        self.outages
+            .record(plugin, !answer.as_ref().is_err_and(unreachable));
+        answer
+    }
+
+    /// 按编号取资料时出错。
+    pub fn failed(&self, folder: &str, error: &PluginError) -> Outcome {
+        tracing::warn!(folder, %error, "没有取到资料，这个目录留给下一次");
+        self.board.report(std::slice::from_ref(error));
+        if error.reason.is_fatal() {
+            Outcome::Fatal(error.to_string())
+        } else {
+            Outcome::Broken
+        }
+    }
+
+    pub fn source(&self) -> Source<'_> {
+        Source {
+            library: &self.request.media_root,
+            bypass_cache: self.request.bypass_cache(),
+        }
+    }
+
+    /// 总结里写明哪个来源连不上，次数是跳过它的影片数。
+    fn report_paused(&self, attempt: &Attempt) {
+        for plugin in &attempt.paused {
+            let mut steps = self.chain.iter().filter(|step| plugin_of(step) == plugin);
+            let instead = if attempt.held {
+                "指定了编号的影片留给下一次"
+            } else if steps.any(|step| self.scrapers.falls_back(step)) {
+                "已改用 Bangumi"
+            } else {
+                "已暂停使用"
+            };
+            let message = format!("{} 无法连接，{instead}", display_name(plugin));
+            *self.board.state().reasons.entry(message).or_default() += 1;
+        }
+    }
+
+    fn saved(&self, checkpoint: &Checkpoint) -> Value {
+        let state = self.board.state();
+        let saved = Checkpoint {
+            counts: state.counts,
+            reasons: state.reasons.clone(),
+            missing: state.missing.clone(),
+            ..checkpoint.clone()
+        };
+        serde_json::to_value(saved).unwrap_or_default()
+    }
+
+    /// 任务的结果，`errors` 是出过的故障和次数。
+    fn result(&self) -> Value {
+        let state = self.board.state();
+        let errors: Vec<_> = state
+            .reasons
+            .iter()
+            .map(|(message, count)| reason(message, *count))
+            .collect();
+        json!({
+            "total": state.total,
+            "success": state.counts.success,
+            "failed": state.counts.failed,
+            "skipped": state.counts.skipped,
+            "scrape_errors": state.counts.scrape_errors,
+            "errors": errors,
+        })
+    }
+}
+
+fn reason(message: &str, count: u64) -> Value {
+    json!({ "message": message, "count": count })
+}
+
+/// 任务失败时给用户看的话，细节进日志。
+pub(crate) fn internal(error: impl Display) -> String {
+    tracing::error!(%error, "刮削任务读不到数据库");
+    "读取数据库失败，刮削没有完成".to_owned()
+}

@@ -1,0 +1,312 @@
+{
+ "count": 36,
+ "entries": [
+  {
+   "dir": ".",
+   "dirnames": [
+    "sp",
+    "Edge Cases",
+    "Long Names",
+    "中文目录",
+    "Movies",
+    "JAV",
+    "Anime"
+   ],
+   "filenames": [
+    "MANIFEST.json"
+   ]
+  },
+  {
+   "dir": "sp",
+   "dirnames": [],
+   "filenames": [
+    "根本不应被扫描-01.mkv",
+    "根本不应被扫描-02.mkv"
+   ]
+  },
+  {
+   "dir": "Edge Cases",
+   "dirnames": [
+    ".hidden",
+    "单视频目录",
+    "跳过目录",
+    "同目录双集",
+    "__MACOSX",
+    "损坏NFO"
+   ],
+   "filenames": []
+  },
+  {
+   "dir": "Edge Cases/.hidden",
+   "dirnames": [],
+   "filenames": [
+    "隐藏目录里的视频.mkv"
+   ]
+  },
+  {
+   "dir": "Edge Cases/单视频目录",
+   "dirnames": [],
+   "filenames": [
+    "单视频.mkv",
+    "单视频.chs.ass"
+   ]
+  },
+  {
+   "dir": "Edge Cases/跳过目录",
+   "dirnames": [
+    ".hidden",
+    "__MACOSX",
+    "正常子目录"
+   ],
+   "filenames": [
+    "父目录视频.mkv"
+   ]
+  },
+  {
+   "dir": "Edge Cases/跳过目录/.hidden",
+   "dirnames": [],
+   "filenames": [
+    "隐藏目录视频.mkv"
+   ]
+  },
+  {
+   "dir": "Edge Cases/跳过目录/__MACOSX",
+   "dirnames": [],
+   "filenames": [
+    "资源分支视频.mkv"
+   ]
+  },
+  {
+   "dir": "Edge Cases/跳过目录/正常子目录",
+   "dirnames": [],
+   "filenames": [
+    "正常子目录视频.mkv"
+   ]
+  },
+  {
+   "dir": "Edge Cases/同目录双集",
+   "dirnames": [],
+   "filenames": [
+    "迷你系列 01.mkv",
+    "迷你系列 02.mkv"
+   ]
+  },
+  {
+   "dir": "Edge Cases/__MACOSX",
+   "dirnames": [],
+   "filenames": [
+    "资源分支视频.mkv"
+   ]
+  },
+  {
+   "dir": "Edge Cases/损坏NFO",
+   "dirnames": [],
+   "filenames": [
+    "movie.nfo",
+    "损坏NFO视频.mkv"
+   ]
+  },
+  {
+   "dir": "Long Names",
+   "dirnames": [],
+   "filenames": [
+    "Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv"
+   ]
+  },
+  {
+   "dir": "中文目录",
+   "dirnames": [
+    "电视剧"
+   ],
+   "filenames": []
+  },
+  {
+   "dir": "中文目录/电视剧",
+   "dirnames": [
+    "第一季"
+   ],
+   "filenames": []
+  },
+  {
+   "dir": "中文目录/电视剧/第一季",
+   "dirnames": [],
+   "filenames": [
+    "中文剧名 第一集.jpg",
+    "中文剧名 第二集.mkv",
+    "中文剧名 第一集.mkv"
+   ]
+  },
+  {
+   "dir": "Movies",
+   "dirnames": [
+    "TV [tmdbid=tv:1399]",
+    "2019",
+    "2021"
+   ],
+   "filenames": []
+  },
+  {
+   "dir": "Movies/TV [tmdbid=tv:1399]",
+   "dirnames": [],
+   "filenames": [
+    "Game.of.Thrones.S01E01.mkv"
+   ]
+  },
+  {
+   "dir": "Movies/2019",
+   "dirnames": [
+    "The.Matrix.1999.1080p.BluRay.x264"
+   ],
+   "filenames": []
+  },
+  {
+   "dir": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264",
+   "dirnames": [],
+   "filenames": [
+    "poster.jpg",
+    "movie.nfo",
+    "The.Matrix.1999.1080p.BluRay.x264.mkv",
+    "The.Matrix.1999.1080p.BluRay.x264.still.jpg"
+   ]
+  },
+  {
+   "dir": "Movies/2021",
+   "dirnames": [
+    "沙丘 Dune (2021)"
+   ],
+   "filenames": []
+  },
+  {
+   "dir": "Movies/2021/沙丘 Dune (2021)",
+   "dirnames": [],
+   "filenames": [
+    "沙丘 Dune (2021) - 2160p.mkv",
+    "fanart.jpg",
+    "沙丘 Dune (2021) - 2160p.chi.ass"
+   ]
+  },
+  {
+   "dir": "JAV",
+   "dirnames": [
+    "ABP123",
+    "SNIS-001"
+   ],
+   "filenames": []
+  },
+  {
+   "dir": "JAV/ABP123",
+   "dirnames": [],
+   "filenames": [
+    "ABP123.mp4"
+   ]
+  },
+  {
+   "dir": "JAV/SNIS-001",
+   "dirnames": [],
+   "filenames": [
+    "poster.jpg",
+    "SNIS-001.mkv"
+   ]
+  },
+  {
+   "dir": "Anime",
+   "dirnames": [
+    "葬送的芙莉莲",
+    "Movie [tmdbid=603]",
+    "[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+    "[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+    "[VCB-Studio] Sword Art Online [Ma10p_1080p]"
+   ],
+   "filenames": []
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲",
+   "dirnames": [
+    "sp",
+    "Subs",
+    "Specials",
+    "Season 1"
+   ],
+   "filenames": [
+    "tvshow.nfo",
+    "poster.jpg"
+   ]
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/sp",
+   "dirnames": [],
+   "filenames": [
+    "葬送的芙莉莲 NCED.mkv"
+   ]
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/Subs",
+   "dirnames": [],
+   "filenames": [
+    "README.txt"
+   ]
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/Specials",
+   "dirnames": [],
+   "filenames": [
+    "葬送的芙莉莲 SP01.mkv"
+   ]
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/Season 1",
+   "dirnames": [
+    "Subs"
+   ],
+   "filenames": [
+    "葬送的芙莉莲 S01E02.cht.srt",
+    "葬送的芙莉莲 S01E02.utf8bom.srt",
+    "葬送的芙莉莲 S01E02.chs.srt",
+    "葬送的芙莉莲 S01E01.still.jpg",
+    "葬送的芙莉莲 S01E02.utf16.srt",
+    "葬送的芙莉莲 S01E02.mkv",
+    "葬送的芙莉莲 S01E01.mkv"
+   ]
+  },
+  {
+   "dir": "Anime/葬送的芙莉莲/Season 1/Subs",
+   "dirnames": [],
+   "filenames": [
+    "葬送的芙莉莲 S01E01.chs.srt"
+   ]
+  },
+  {
+   "dir": "Anime/Movie [tmdbid=603]",
+   "dirnames": [],
+   "filenames": [
+    "Movie [tmdbid=603].mkv"
+   ]
+  },
+  {
+   "dir": "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "dirnames": [],
+   "filenames": [
+    "[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv"
+   ]
+  },
+  {
+   "dir": "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]",
+   "dirnames": [],
+   "filenames": [
+    "[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv"
+   ]
+  },
+  {
+   "dir": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]",
+   "dirnames": [],
+   "filenames": [
+    "[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv"
+   ]
+  }
+ ],
+ "notes": {
+  "portability": "readdir order is filesystem-defined. macOS APFS and Linux ext4/overlayfs do not guarantee the same order for the same set of names; the Rust port must therefore either (a) reproduce the host filesystem order, or (b) sort and accept a documented id-allocation difference (see spec §3.1).",
+  "source": "os.walk(MEDIA_DIR) with no sorting; recorder order == scanner.py:100 order"
+ },
+ "schema": "mediatree.golden.scan/1"
+}

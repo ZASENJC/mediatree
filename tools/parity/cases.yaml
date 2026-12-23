@@ -1,0 +1,262 @@
+# 录制的语料没有覆盖的请求，由 supplement.py 读取。`<id:文件名>` 是影片编号，`<token:…>` 是签名，
+# `<media>`、`<tricky>`、`<stills>`、`<empty>` 是媒体库路径。不写 auth 就用管理员账号。
+first_run:
+  - {id: first.health, do: GET /api/health, auth: none}
+  - {id: first.version, do: GET /api/version, auth: none}
+  - {id: first.status, do: GET /api/auth/status, auth: none}
+  - {id: first.movies-before-setup, do: GET /api/movies}
+  - {id: first.media-token-before-setup, do: POST /api/media-token}
+  - {id: first.setup-status-before-setup, do: GET /api/setup/status, auth: none}
+  - {id: first.login-before-setup, do: POST /api/auth/login, auth: none, json: {username: admin, password: CorpusPass123}}
+  - {id: first.setup-blank-name, do: POST /api/auth/setup, auth: none, json: {username: "   ", password: CorpusPass123}}
+  - {id: first.setup-short-password, do: POST /api/auth/setup, auth: none, json: {username: admin, password: "1234567"}}
+  - {id: first.setup-number-password, do: POST /api/auth/setup, auth: none, json: {username: admin, password: 12345678}}
+  - {id: first.setup, do: POST /api/auth/setup, auth: none, json: {username: " admin ", password: CorpusPass123}}
+  - {id: first.setup-again, do: POST /api/auth/setup, auth: none, json: {username: other, password: CorpusPass456}}
+  - {id: first.status-after, do: GET /api/auth/status, auth: none}
+  - {id: first.setup-status, do: GET /api/setup/status}
+  - {id: first.libraries, do: GET /api/library-settings}
+  - {id: first.folders, do: GET /api/folders}
+  - {id: first.movies, do: GET /api/movies}
+  - {id: first.search, do: GET /api/search, query: {q: a}}
+  - {id: first.favorites, do: GET /api/favorites}
+  - {id: first.recent, do: GET /api/recent-watched}
+  - {id: first.categories, do: GET /api/categories}
+  - {id: first.config, do: GET /api/config}
+  - {id: first.scan-status, do: GET /api/scan/status}
+  - {id: first.scrapers, do: GET /api/scrapers}
+  - {id: first.plugins, do: GET /api/scraper-plugins}
+  - {id: first.scan-unregistered, do: GET /api/scan, query: {media_root: <empty>}}
+  - {id: first.setup-save-none, do: POST /api/setup/save, json: {libraries: []}}
+  - {id: first.setup-status-still, do: GET /api/setup/status}
+  - {id: first.setup-save, do: POST /api/setup/save, json: {libraries: [{media_root: <media>, scraper: none, password: 库密码}]}}
+  - {id: first.setup-status-done, do: GET /api/setup/status}
+  - {id: first.libraries-done, do: GET /api/library-settings}
+  - {id: first.passwords-done, do: GET /api/library-passwords}
+  - {id: first.verify, do: POST /api/library-verify, json: {media_root: <media>, password: 库密码}}
+  - {id: first.scan-everything, do: GET /api/scan}
+  - {id: first.scan-status-done, do: GET /api/scan/status}
+
+extra:
+  # Range
+  - {id: range.first-byte, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: bytes=0-0}}
+  - {id: range.last-byte, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: bytes=-1}}
+  - {id: range.end-too-large, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: bytes=10-99999999}}
+  - {id: range.suffix-too-large, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: bytes=-99999999}}
+  - {id: range.suffix-zero, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: bytes=-0}}
+  - {id: range.several, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: "bytes=0-1,5-6"}}
+  - {id: range.no-numbers, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: bytes=-}}
+  - {id: range.garbage, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: bytes=abc}}
+  - {id: range.other-unit, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: items=0-1}}
+  - {id: range.spaces, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: "bytes= 0 - 9"}}
+  - {id: range.if-range-old, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {Range: bytes=0-9, If-Range: '"old"'}}
+  - {id: range.zero-byte-file, do: "GET /api/stream/<id:空文件.mkv>"}
+  - {id: range.zero-byte-file-range, do: "GET /api/stream/<id:空文件.mkv>", headers: {Range: bytes=0-}}
+  - {id: range.head-stream, do: "HEAD /api/stream/<id:SNIS-001.mkv>"}
+  - {id: range.media-file, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, headers: {Range: bytes=0-9}}
+  - {id: range.media-file-bad, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, headers: {Range: bytes=99999999-}}
+  - {id: range.cover, do: "GET /api/cover/<id:SNIS-001.mkv>", headers: {Range: bytes=0-9}}
+  - {id: range.font, do: GET /api/subtitle-fonts/CorpusDeleteMe.ttf, headers: {Range: bytes=0-3}}
+  # 转码参数
+  - {id: transcode.bad-start, do: "GET /api/stream/<id:SNIS-001.mkv>?transcode=audio&start=abc"}
+  - {id: transcode.negative-start, do: "GET /api/stream/<id:SNIS-001.mkv>?transcode=audio&start=-5"}
+  - {id: transcode.unknown, do: "GET /api/stream/<id:SNIS-001.mkv>?transcode=nope"}
+  - {id: transcode.zero-byte-file, do: "GET /api/stream/<id:空文件.mkv>?transcode=audio"}
+  - {id: probe.zero-byte-file, do: "GET /api/media-info/<id:空文件.mkv>"}
+  - {id: still.zero-byte-file, do: "GET /api/episode-still/<id:空文件.mkv>"}
+  # 令牌
+  - {id: token.media-query, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, query: {token: <token:media>}, auth: none}
+  - {id: token.media-header, do: "GET /api/stream/<id:SNIS-001.mkv>", headers: {X-MediaTree-Media-Token: <token:media>, Range: bytes=0-9}, auth: none}
+  - {id: token.media-expired, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, query: {token: <token:media-expired>}, auth: none}
+  - {id: token.media-expired-stream, do: "GET /api/stream/<id:SNIS-001.mkv>", query: {token: <token:media-expired>}, auth: none}
+  - {id: token.media-tampered, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, query: {token: <token:media>0}, auth: none}
+  - {id: token.media-on-app-route, do: GET /api/movies, query: {token: <token:media>}, auth: none}
+  - {id: token.media-as-bearer, do: GET /api/movies, headers: {Authorization: Bearer <token:media>}, auth: none}
+  - {id: token.session, do: GET /api/categories, headers: {Authorization: Bearer <token:auth>}, auth: none}
+  - {id: token.session-expired, do: GET /api/categories, headers: {Authorization: Bearer <token:auth-expired>}, auth: none}
+  - {id: token.session-as-media, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, query: {token: <token:auth>}, auth: none}
+  - {id: token.session-bearer-on-media, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, headers: {Authorization: Bearer <token:auth>}, auth: none}
+  - {id: token.lowercase-bearer, do: GET /api/categories, headers: {Authorization: bearer <token:auth>}, auth: none}
+  - {id: token.basic-garbage, do: GET /api/categories, headers: {Authorization: Basic !!!}, auth: none}
+  - {id: token.other-scheme, do: GET /api/categories, headers: {Authorization: Digest x}, auth: none}
+  # 字幕编码
+  - {id: subtitle.utf8, do: "GET /api/subtitle/<id:utf8-srt.mkv>/1000"}
+  - {id: subtitle.crlf, do: "GET /api/subtitle/<id:crlf-srt.mkv>/1000"}
+  - {id: subtitle.utf8-bom, do: "GET /api/subtitle/<id:utf8-bom-srt.mkv>/1000"}
+  - {id: subtitle.utf16le, do: "GET /api/subtitle/<id:utf16le-srt.mkv>/1000"}
+  - {id: subtitle.utf16be, do: "GET /api/subtitle/<id:utf16be-srt.mkv>/1000"}
+  - {id: subtitle.gbk, do: "GET /api/subtitle/<id:gbk-srt.mkv>/1000"}
+  - {id: subtitle.big5, do: "GET /api/subtitle/<id:big5-srt.mkv>/1000"}
+  - {id: subtitle.sjis, do: "GET /api/subtitle/<id:sjis-srt.mkv>/1000"}
+  - {id: subtitle.latin1, do: "GET /api/subtitle/<id:latin1-srt.mkv>/1000"}
+  - {id: subtitle.empty, do: "GET /api/subtitle/<id:empty-srt.mkv>/1000"}
+  - {id: subtitle.broken, do: "GET /api/subtitle/<id:broken-srt.mkv>/1000"}
+  - {id: subtitle.vtt, do: "GET /api/subtitle/<id:ready-vtt.mkv>/1000"}
+  - {id: subtitle.ass, do: "GET /api/subtitle/<id:utf8-ass.mkv>/1000"}
+  - {id: subtitle.ass-gbk, do: "GET /api/subtitle/<id:gbk-ass.mkv>/1000"}
+  - {id: subtitle.ssa, do: "GET /api/subtitle/<id:old-ssa.mkv>/1000"}
+  - {id: subtitle.content-gbk, do: "GET /api/subtitle-content/<id:gbk-srt.mkv>/1000"}
+  - {id: subtitle.content-ass-gbk, do: "GET /api/subtitle-content/<id:gbk-ass.mkv>/1000"}
+  - {id: subtitle.file-gbk, do: "GET /api/subtitle-file/<id:gbk-srt.mkv>/1000/gbk-srt.srt"}
+  - {id: subtitle.file-other-name, do: "GET /api/subtitle-file/<id:gbk-srt.mkv>/1000/别的名字.srt"}
+  - {id: subtitle.tracks, do: "GET /api/subtitle-tracks/<id:gbk-ass.mkv>"}
+  - {id: subtitle.negative-index, do: "GET /api/subtitle/<id:gbk-srt.mkv>/-1"}
+  # 特殊字符
+  - {id: name.folders, do: GET /api/folders, query: {media_root: <tricky>}}
+  - {id: name.movies, do: GET /api/movies, query: {media_root: <tricky>, limit: "100", sort: title_asc}}
+  - {id: name.folder-percent, do: GET /api/movies, query: {media_root: <tricky>, folder: 100% 完成}}
+  - {id: name.folder-spaces, do: GET /api/movies, query: {media_root: <tricky>, folder: "  前后空格  "}}
+  - {id: name.folder-backslash, do: GET /api/movies, query: {media_root: <tricky>, folder: '反斜杠\x'}}
+  - {id: name.playlist-percent, do: "GET /api/external-play/<id:100% 完成.mkv>.m3u"}
+  - {id: name.playlist-hash, do: "GET /api/external-play/<id:a#b.mkv>.m3u"}
+  - {id: name.playlist-question, do: "GET /api/external-play/<id:what?.mkv>.m3u"}
+  - {id: name.playlist-quotes, do: "GET /api/external-play/<id:引号\"'`.mkv>.m3u"}
+  - {id: name.playlist-emoji, do: "GET /api/external-play/<id:电影🎬.mkv>.m3u"}
+  - {id: name.playlist-backslash, do: "GET /api/external-play/<id:反斜杠\\x.mkv>.m3u"}
+  - {id: name.stream-quotes, do: "GET /api/stream/<id:引号\"'`.mkv>", headers: {Range: bytes=0-9}}
+  - {id: name.stream-percent, do: "GET /api/stream/<id:%2F编码.mkv>", headers: {Range: bytes=0-9}}
+  - {id: name.stream-spaces, do: "GET /api/stream/<id:  前后空格  .mkv>", headers: {Range: bytes=0-9}}
+  - {id: name.probe-emoji, do: "GET /api/media-info/<id:电影🎬.mkv>"}
+  - {id: name.subtitle-question, do: "GET /api/subtitle/<id:what?.mkv>/1000"}
+  - {id: name.tracks-percent, do: "GET /api/subtitle-tracks/<id:100% 完成.mkv>"}
+  - {id: name.cover-combining, do: "GET /api/cover/<id:e\u0301 组合字符.mkv>"}
+  - {id: name.media-percent, do: GET /api/media/%E5%88%81%E9%92%BB%20100%25/100%25%20%E5%AE%8C%E6%88%90/poster.jpg}
+  - {id: name.media-hash, do: GET /api/media/%E5%88%81%E9%92%BB%20100%25/a%23b/poster.jpg}
+  - {id: name.media-double-encoded, do: GET /api/media/%E5%88%81%E9%92%BB%20100%25/%252F%E7%BC%96%E7%A0%81/poster.jpg}
+  - {id: name.media-directory, do: GET /api/media/media/JAV}
+  - {id: name.media-not-media, do: GET /api/media/db/user-state.db}
+  - {id: name.media-nul, do: GET /api/media/a%00b}
+  - {id: name.media-invalid-utf8, do: GET /api/media/a%FFb}
+  - {id: name.detail, do: "GET /api/detail/<id:反斜杠\\x.mkv>"}
+  - {id: name.watched-percent, do: POST /api/folder/watched, json: {folder: 100% 完成, media_root: <tricky>, watched: true}}
+  - {id: name.edit-quotes, do: PUT /api/folder/edit, json: {folder: "引号\"'`", media_root: <tricky>, fields: {title: "它'\"%_\\"}}}
+  - {id: name.tag-slash, do: "DELETE /api/movies/<id:a#b.mkv>/tags/a%2Fb"}
+  - {id: name.tag-emoji, do: "POST /api/movies/<id:a#b.mkv>/tags", json: {tag: " 🎬 a/b "}}
+  - {id: name.tag-emoji-remove, do: "DELETE /api/movies/<id:a#b.mkv>/tags/%F0%9F%8E%AC%20a"}
+  # 查询参数
+  - {id: list.search-wildcard, do: GET /api/search, query: {q: "%"}}
+  - {id: list.search-underscore, do: GET /api/search, query: {q: _}}
+  - {id: list.search-quote, do: GET /api/search, query: {q: "'"}}
+  - {id: list.search-spaces, do: GET /api/search, query: {q: "   "}}
+  - {id: list.search-pinyin, do: GET /api/search, query: {q: heikediguo}}
+  - {id: list.search-field, do: GET /api/search, query: {q: a, field: title}}
+  - {id: list.search-bad-field, do: GET /api/search, query: {q: a, field: "x;drop"}}
+  - {id: list.search-other-root, do: GET /api/search, query: {q: a, media_root: /etc}}
+  - {id: list.bad-sort, do: GET /api/movies, query: {sort: nope, limit: "3"}}
+  - {id: list.sort-title, do: GET /api/movies, query: {sort: title_desc, limit: "3", offset: "2"}}
+  - {id: list.repeated, do: "GET /api/movies?limit=2&limit=3"}
+  - {id: list.plus-is-space, do: "GET /api/movies?folder=a+b&limit=2"}
+  - {id: list.plus-encoded, do: "GET /api/movies?folder=a%2Bb+%26+c"}
+  - {id: list.invalid-utf8, do: "GET /api/movies?folder=%FF"}
+  - {id: list.code, do: GET /api/movies, query: {code: SNIS-001}}
+  - {id: list.actress, do: GET /api/movies, query: {actress: 基努}}
+  - {id: list.staff, do: GET /api/movies, query: {staff: 沃卓斯基}}
+  - {id: list.bool-yes, do: GET /api/folder/specials, query: {folder: Anime/葬送的芙莉莲, media_root: <media>, include_movies: "yes"}}
+  - {id: list.bool-empty, do: GET /api/folder/specials, query: {folder: Anime/葬送的芙莉莲, media_root: <media>, include_movies: ""}}
+  - {id: list.unknown-path, do: GET /api/no-such-route}
+  - {id: list.trailing-slash, do: GET /api/movies/}
+  - {id: list.head, do: HEAD /api/movies}
+  - {id: list.thumbnail, do: "GET /api/thumbnail/<id:SNIS-001.mkv>/0"}
+  - {id: list.thumbnail-negative, do: "GET /api/thumbnail/<id:SNIS-001.mkv>/-1"}
+  # 压缩
+  - {id: gzip.movies, do: GET /api/movies, query: {limit: "20"}, headers: {Accept-Encoding: "gzip, deflate, br"}}
+  - {id: gzip.refused, do: GET /api/movies, query: {limit: "20"}, headers: {Accept-Encoding: "gzip;q=0, identity"}}
+  - {id: gzip.short, do: GET /api/health, headers: {Accept-Encoding: gzip}}
+  - {id: gzip.subtitle, do: "GET /api/subtitle/<id:utf8-srt.mkv>/1000", headers: {Accept-Encoding: gzip}}
+  - {id: gzip.media-range, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, headers: {Accept-Encoding: gzip, Range: bytes=0-9}}
+  - {id: gzip.error, do: GET /api/detail/999999, headers: {Accept-Encoding: gzip}}
+  - {id: gzip.page, do: GET /, auth: none, headers: {Accept-Encoding: gzip}}
+  - {id: page.root, do: GET /, auth: none}
+  - {id: page.deep-link, do: GET /detail/1, auth: none}
+  - {id: page.asset, do: GET /assets/app.js, auth: none}
+  - {id: page.asset-missing, do: GET /assets/none.js, auth: none}
+  - {id: page.font, do: GET /fonts/fallback.woff2, auth: none}
+  - {id: page.logo, do: GET /site-logo.png, auth: none}
+  # 正文的写法
+  - {id: json.bom, do: POST /api/library-verify, raw: "\uFEFF{\"media_root\": \"/x\", \"password\": \"y\"}"}
+  - {id: json.charset, do: POST /api/library-verify, raw: '{"media_root": "/x", "password": "y"}', content_type: application/json; charset=utf-8}
+  - {id: json.suffix, do: POST /api/library-verify, raw: '{"media_root": "/x", "password": "y"}', content_type: application/vnd.x+json}
+  - {id: json.no-type, do: POST /api/library-verify, raw: '{"media_root": "/x", "password": "y"}', content_type: ""}
+  - {id: json.form, do: POST /api/library-verify, raw: media_root=/x&password=y, content_type: application/x-www-form-urlencoded}
+  # 写入的边界
+  - {id: write.progress-negative, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: -5, duration: 100}}
+  - {id: write.progress-past-end, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 500, duration: 100}}
+  - {id: write.progress-90-percent, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 90, duration: 100}}
+  - {id: write.progress-text-number, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: "61.5", duration: "100"}}
+  - {id: write.progress-null, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: null, duration: null}}
+  - {id: write.progress-zero-duration, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 120, duration: 0}}
+  - {id: write.progress-59, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 59.9, duration: 8000}}
+  - {id: write.progress-61, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 61, duration: 8000}}
+  - {id: write.recent, do: GET /api/recent-watched}
+  - {id: write.tag-same-key-twice, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", raw: '{"tag": "前", "tag": "后"}'}
+  - {id: write.tag-twice-1, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 重复}}
+  - {id: write.tag-twice-2, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 重复}}
+  - {id: write.tag-number, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 5}}
+  - {id: write.tag-unknown-movie, do: POST /api/movies/999999/tags, json: {tag: x}}
+  - {id: write.category-duplicate, do: POST /api/categories, json: {name: 全部动画, movie_ids: [1, 1, 999999]}}
+  - {id: write.category-text-ids, do: PUT /api/categories/3, json: {name: 文字编号, movie_ids: ["1", "x"]}}
+  - {id: write.category-text-ids-shown, do: GET /api/movies, query: {category_id: "3"}}
+  - {id: write.category-list, do: GET /api/categories}
+  - {id: write.movie-null, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {title: null}}
+  - {id: write.movie-text-duration, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {duration: "120"}}
+  - {id: write.movie-text-duration-shown, do: "GET /api/detail/<id:SNIS-001.mkv>"}
+  - {id: write.movie-unknown-field, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {path: /etc/passwd}}
+  - {id: write.config-bad-number, do: POST /api/config, json: {scraper_http_timeout: abc}}
+  - {id: write.config-negative, do: POST /api/config, json: {scrape_global_concurrency: -3}}
+  - {id: write.config-unknown, do: POST /api/config, json: {data_dir: /etc}}
+  - {id: write.config-after, do: GET /api/config}
+  - {id: write.library-unknown-root, do: POST /api/library-settings, json: {media_root: /etc, scraper: auto}}
+  - {id: write.library-bad-scraper, do: POST /api/library-settings, json: {media_root: <tricky>, scraper: nope}}
+  - {id: write.library-disable, do: POST /api/library-settings, json: {media_root: <tricky>, scraper: none, enabled: 0}}
+  - {id: write.library-disabled-scan, do: GET /api/scan, query: {media_root: <tricky>}}
+  - {id: write.library-disabled-list, do: GET /api/movies, query: {media_root: <tricky>, limit: "3", sort: title_asc}}
+  - {id: write.library-enable, do: POST /api/library-settings, json: {media_root: <tricky>, scraper: none, enabled: 1}}
+  - {id: write.library-list, do: GET /api/library-settings}
+  - {id: write.password-chinese, do: POST /api/library-passwords, json: {media_root: <tricky>, password: 中文 密码🔒}}
+  - {id: write.password-chinese-verify, do: POST /api/library-verify, json: {media_root: <tricky>, password: 中文 密码🔒}}
+  - {id: write.password-clear, do: POST /api/library-passwords, json: {media_root: <tricky>, password: ""}}
+  - {id: write.password-clear-verify, do: POST /api/library-verify, json: {media_root: <tricky>, password: anything}}
+  - {id: write.cover-not-image, do: "POST /api/movies/<id:SNIS-001.mkv>/cover", file: corpus-upload.txt}
+  - {id: write.delete-folder-none, do: POST /api/folder/delete, json: {folder: 没有这个目录, media_root: <tricky>}}
+  - {id: write.delete-movie-twice-1, do: "DELETE /api/movies/<id:what?.mkv>"}
+  - {id: write.delete-movie-twice-2, do: "DELETE /api/movies/<id:what?.mkv>"}
+  - {id: scan.tricky-again, do: GET /api/scan, query: {media_root: <tricky>}}
+  - {id: scan.root-with-slash, do: GET /api/scan, query: {media_root: <tricky>/}}
+  # 不等扫描完就回答，放在另外两次扫描后面，免得它们排队
+  - {id: scan.no-wait, do: GET /api/scan, query: {media_root: <tricky>, wait: "0"}}
+  - {id: scan.log-negative, do: GET /api/scan/log, query: {lines: "-5"}}
+  # 备份与恢复
+  - {id: backup.unknown-type, do: GET /api/backup, query: {backup_type: nope}}
+  - {id: backup.outside, do: POST /api/restore, json: {path: /etc/hosts.db}}
+  - {id: backup.traversal, do: POST /api/restore, json: {path: "${DATA_DIR}/../x.db"}}
+  - {id: backup.directory, do: POST /api/restore, json: {path: "${DATA_DIR}/backups.db"}}
+  - {id: backup.not-gzip, do: POST /api/restore/upload, file: fake.tar.gz}
+  - {id: backup.nothing-inside, do: POST /api/restore/upload, file: nothing.tar.gz}
+  - {id: backup.after-failed-restore, do: GET /api/categories}
+
+# 放在最后：这些请求之后两边的数据就不同了，会影响后面的请求。
+last:
+  # 用户自己选的封面，重新扫描后还在
+  - {id: last.chosen-upload, do: "POST /api/movies/<id:a+b & c.mkv>/cover", file: cover.jpg}
+  - {id: last.chosen-url, do: "POST /api/movies/<id:分号;逗号,.mkv>/cover", json: {url: &picture "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"}}
+  - {id: last.chosen-folder, do: POST /api/folder/cover, json: {folder: a#b, media_root: <tricky>, url: *picture}}
+  - {id: last.chosen-scan, do: GET /api/scan, query: {media_root: <tricky>}}
+  - {id: last.chosen-upload-kept, do: "GET /api/detail/<id:a+b & c.mkv>"}
+  - {id: last.chosen-url-kept, do: "GET /api/detail/<id:分号;逗号,.mkv>"}
+  - {id: last.chosen-folder-kept, do: "GET /api/detail/<id:a#b.mkv>"}
+  # 剧照不盖过来源封面；与影片同名的图优先
+  - {id: last.still-scan, do: GET /api/scan, query: {media_root: <stills>}}
+  - {id: last.still-source, do: "GET /api/detail/<id:剧集 S01E01.mkv>"}
+  - {id: last.still-restored, do: "GET /api/detail/<id:剧集 S01E02.mkv>"}
+  - {id: last.still-named, do: "GET /api/detail/<id:电影.mkv>"}
+  - {id: last.delete-folder-percent, do: POST /api/folder/delete, json: {folder: "%", media_root: <tricky>}}
+  - {id: last.cover-unsafe-url, do: "POST /api/folder/cover", json: {folder: JAV/SNIS-001, media_root: <media>, url: "http://127.0.0.1/x.jpg"}}
+  - {id: last.movie-bad-duration, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {duration: abc}}
+  - {id: last.movies, do: GET /api/movies, query: {limit: "3"}}
+  - {id: last.detail, do: "GET /api/detail/<id:SNIS-001.mkv>"}
+  - {id: last.progress-as-text, do: "POST /api/progress/<id:SNIS-001.mkv>", raw: '{"position": 70}', content_type: text/plain}
+  - {id: last.category-empty-name, do: POST /api/categories, json: {name: "", movie_ids: []}}
+  - {id: last.font-upload, do: POST /api/subtitle-fonts/upload, file: 中文 字体.ttf}
+  - {id: last.font-list, do: GET /api/subtitle-fonts}
+  - {id: last.font-get, do: GET /api/subtitle-fonts/%E4%B8%AD%E6%96%87%20%E5%AD%97%E4%BD%93.ttf, auth: none}
+  - {id: last.font-delete, do: DELETE /api/subtitle-fonts/%E4%B8%AD%E6%96%87%20%E5%AD%97%E4%BD%93.ttf}

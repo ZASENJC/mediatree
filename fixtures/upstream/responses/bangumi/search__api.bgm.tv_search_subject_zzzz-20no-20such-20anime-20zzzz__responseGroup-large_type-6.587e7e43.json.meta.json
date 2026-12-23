@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz",
+    "params": {
+      "responseGroup": "large",
+      "type": 6
+    },
+    "replay_key": "GET https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:21Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json; charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-cache, must-revalidate"
+  },
+  "body_file": "search__api.bgm.tv_search_subject_zzzz-20no-20such-20anime-20zzzz__responseGroup-large_type-6.587e7e43.json",
+  "body_sha256": "292b9d0911320e36266515626c69f40b5ea544f8d088730a75cd2429765d2fb4",
+  "body_size": 122,
+  "status_class": "real_response",
+  "note": "round3 搜索缺口：B3a miss 的 bangumi search/subject（type=6 fallback） query='zzzz no such anime zzzz'",
+  "round": 3,
+  "for": "B3a/search-matrix (bgm6)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

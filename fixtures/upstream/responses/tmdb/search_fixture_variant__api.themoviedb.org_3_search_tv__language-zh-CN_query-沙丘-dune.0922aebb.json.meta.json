@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search_fixture_variant",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/tv",
+    "params": {
+      "query": "沙丘 dune",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=%E6%B2%99%E4%B8%98%20dune",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:48:16Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"01211cdb59ad941528a505a077e4df544c1fbc89821bee8bd66a9b58308890c6\"",
+    "cache-control": "public, max-age=25308"
+  },
+  "body_file": "search_fixture_variant__api.themoviedb.org_3_search_tv__language-zh-CN_query-沙丘-dune.0922aebb.json",
+  "body_sha256": "01211cdb59ad941528a505a077e4df544c1fbc89821bee8bd66a9b58308890c6",
+  "body_size": 2594,
+  "status_class": "real_response",
+  "note": "tmdb.search_tmdb(tv) query='沙丘 dune'",
+  "round": 2,
+  "for": "B4/a4-derived-search (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

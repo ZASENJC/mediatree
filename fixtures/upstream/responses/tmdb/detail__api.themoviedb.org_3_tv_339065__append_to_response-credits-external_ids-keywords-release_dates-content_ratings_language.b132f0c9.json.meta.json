@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/339065",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/339065?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:55Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"24552899968e7522031977bc90cb931b\"",
+    "cache-control": "public, max-age=9505"
+  },
+  "body_file": "detail__api.themoviedb.org_3_tv_339065__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_language.b132f0c9.json",
+  "body_sha256": "24552899968e7522031977bc90cb931bdb4eb08a2b89c3b4994083d755b5a1e1",
+  "body_size": 1863,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='Sword Art Online' → tv/339065（搜索第 1 名、title-match 放行 → 会被选中；404=该 id 在此类型下不存在，auto 的类型探测会真的问这一条）",
+  "round": 3,
+  "for": "B3a/search-result-detail (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

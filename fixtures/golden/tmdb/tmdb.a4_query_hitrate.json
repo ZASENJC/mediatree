@@ -1,0 +1,11 @@
+{
+ "attempts": 36,
+ "fixture_tree": "fixtures/media/MANIFEST.json coverage['encode:h264+aac'] (A4)",
+ "folders": 18,
+ "hit_rate": 1.0,
+ "hits": 36,
+ "method": "derive clean_search_title + build_search_queries exactly like scanner.process_folder, then look the URL up in the tape",
+ "misses": [],
+ "schema": "mediatree.golden.tmdb/1",
+ "verdict": "0% — the A7 tape has no recording for any folder-name-derived search. The TMDB golden therefore pins the *search pipeline* (query building, matching, relaxed accept, alias fallback) through unit-level drivers, and pins the *network surface* only for the recorded ids (movie/603, tv/1399, collection/2344, person/6384)."
+}

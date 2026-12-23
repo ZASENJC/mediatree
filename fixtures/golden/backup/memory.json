@@ -1,0 +1,10 @@
+{
+  "scenario": "full_backup_memory",
+  "data_dir_bytes": 125829120,
+  "archive_within_1pct_of_data": true,
+  "peak_over_data_band": "3.5-5.0",
+  "delta_over_data_band": "3.5-5.0",
+  "median_delta_over_data_ratio_band": "3.5-5.0",
+  "python_source": "backend/app/routers/backup.py:28-43",
+  "note": "完整原始测量（含每轮 base/peak RSS）见 --verbose；不入金标。"
+}

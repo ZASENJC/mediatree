@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search_fixture_variant",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/tv",
+    "params": {
+      "query": "",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:43:55Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=3667",
+    "etag": "W/\"0e23279b004381f72a34159d5c7dfd1f76289c4056b66ccad6792d8da2e14af2\""
+  },
+  "body_file": "search_fixture_variant__api.themoviedb.org_3_search_tv__language-zh-CN_query.8226e655.json",
+  "body_sha256": "0e23279b004381f72a34159d5c7dfd1f76289c4056b66ccad6792d8da2e14af2",
+  "body_size": 57,
+  "status_class": "real_response",
+  "note": "tmdb.search_tmdb(tv) query=''（夹具 'TV [tmdbid=tv:1399]' 清洗后为空串；空查询的上游真实形状）",
+  "round": 2,
+  "for": "B4/a4-derived-search (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

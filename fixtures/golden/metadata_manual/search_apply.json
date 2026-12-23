@@ -1,0 +1,915 @@
+[
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "search_missing_query",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {},
+      "method": "POST",
+      "path": "/api/search-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "query required"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "search_unavailable_library_scraper",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "media_root": "fixtures/media",
+        "query": "The Matrix",
+        "scraper": "javdatabase"
+      },
+      "method": "POST",
+      "path": "/api/search-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "Javdatabase is only available for libraries using the javdatabase scraper"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "search_movie_candidates",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "media_root": "fixtures/media",
+        "query": "The Matrix",
+        "scraper": "tmdb_movie"
+      },
+      "method": "POST",
+      "path": "/api/search-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "results": [
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+            "media_type": "movie",
+            "original_title": "The Matrix",
+            "overview": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。",
+            "poster_url": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+            "score": 8.26,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "603",
+            "title": "黑客帝国",
+            "year": "1999"
+          },
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg",
+            "media_type": "movie",
+            "original_title": "The Matrix Reloaded",
+            "overview": "上一部结尾，尼奥终于意识到自己的能力和使命，中弹复活后，变成了无所不能的“救世主”，他和女友崔妮蒂，舰长墨菲斯回到了人类的基地锡安，受到人们的热烈欢迎。此时，“母体”决定先下手为强，派出了两万五千只电子乌贼攻击锡安基地；墨菲斯、尼奥和崔妮蒂则再次进入“母体”，寻找“制钥者”，准备从内部破坏；而本该被尼奥消灭的特勤史密斯似乎出了点问题，脱离了“母体”的控制，拥有可怕的复制能力，阻碍尼奥他们的行动。",
+            "poster_url": "https://image.tmdb.org/t/p/w500/42seagWZYIF6bQ0bUL2YVyjgSwn.jpg",
+            "score": 7.086,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "604",
+            "title": "黑客帝国2：重装上阵",
+            "year": "2003"
+          },
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/533xAMhhVyjTy8hwMUFEt5TuDfR.jpg",
+            "media_type": "movie",
+            "original_title": "The Matrix Revolutions",
+            "overview": "在前一部中，尼奥没有能从摧毁内部“母体”，他的身体在真实世界的飞船上陷于昏迷，思想却被困在介于“母体”和真实世界的中间地带，这个地方由“火车人”控制。墨菲斯和崔妮蒂等人知道了尼奥的情况，在守护天使的带领下，找到了“火车人”的控制者梅罗纹加，经过一番激斗，将尼奥救了出来。此时，电子乌贼部队对锡安发起了猛烈的攻击，人类组织所有机甲战士展开顽强的抵抗，形势危在旦夕。尼奥和崔妮蒂驾驶了一艘飞船克服重重困难，到达机器城市，尼奥终于见到了机器世界的统治者“机器大帝”，双方谈判并达成了协议：尼奥除掉不受“母体”控制的史密斯，以换取锡安的和平。在“母体”中，尼奥和史密斯展开了关系人类生死存亡的最后决斗。",
+            "poster_url": "https://image.tmdb.org/t/p/w500/m8Jh9GFuo27pI4JbpekywFwKUd1.jpg",
+            "score": 6.76,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "605",
+            "title": "黑客帝国3：矩阵革命",
+            "year": "2003"
+          },
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/eNI7PtK6DEYgZmHWP9gQNuff8pv.jpg",
+            "media_type": "movie",
+            "original_title": "The Matrix Resurrections",
+            "overview": "影片承接《黑客帝国3：矩阵革命》的故事，尼奥和崔妮蒂联手归来，继续与AI世界的机械大军展开对抗。在这里，一个是矩阵创造出来、周而复始的日常世界，另一个则是隐藏其后、真实的人类世界。为了弄清楚自己所处的“现实”究竟是真是假，尼奥不得不再次做出选择。",
+            "poster_url": "https://image.tmdb.org/t/p/w500/iwUXebgKvYSUCfjtNRhjXR7CA7h.jpg",
+            "score": 6.3,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "624860",
+            "title": "黑客帝国4：矩阵重启",
+            "year": "2021"
+          },
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/4FuxMYW1E1LHqSkWov2YwaziID3.jpg",
+            "media_type": "movie",
+            "original_title": "Making \"The Matrix\"",
+            "overview": "",
+            "poster_url": "https://image.tmdb.org/t/p/w500/m2yIfRJYwpCgHON1Ig1pNKMWTxp.jpg",
+            "score": 7.414,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "684431",
+            "title": "Making \"The Matrix\"",
+            "year": "1999"
+          }
+        ]
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {
+      "tmdb/tmdb_search:movie:The Matrix": {
+        "inserted": {
+          "data": {
+            "text_sha256": "569022ee5dd068d54f93010c5e24dafa619719249d43e7d06ceeeffe807df9b2"
+          },
+          "fetched_at": "<now>",
+          "id": 7,
+          "query": "tmdb_search:movie:The Matrix",
+          "source": "tmdb"
+        }
+      }
+    },
+    "upstream_hits": [
+      "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=The%20Matrix"
+    ],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "search_from_warm_cache",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "media_root": "fixtures/media",
+        "query": "The Matrix",
+        "scraper": "tmdb_movie"
+      },
+      "method": "POST",
+      "path": "/api/search-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "results": [
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+            "media_type": "movie",
+            "original_title": "The Matrix",
+            "overview": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。",
+            "poster_url": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+            "score": 8.26,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "603",
+            "title": "黑客帝国",
+            "year": "1999"
+          },
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg",
+            "media_type": "movie",
+            "original_title": "The Matrix Reloaded",
+            "overview": "上一部结尾，尼奥终于意识到自己的能力和使命，中弹复活后，变成了无所不能的“救世主”，他和女友崔妮蒂，舰长墨菲斯回到了人类的基地锡安，受到人们的热烈欢迎。此时，“母体”决定先下手为强，派出了两万五千只电子乌贼攻击锡安基地；墨菲斯、尼奥和崔妮蒂则再次进入“母体”，寻找“制钥者”，准备从内部破坏；而本该被尼奥消灭的特勤史密斯似乎出了点问题，脱离了“母体”的控制，拥有可怕的复制能力，阻碍尼奥他们的行动。",
+            "poster_url": "https://image.tmdb.org/t/p/w500/42seagWZYIF6bQ0bUL2YVyjgSwn.jpg",
+            "score": 7.086,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "604",
+            "title": "黑客帝国2：重装上阵",
+            "year": "2003"
+          },
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/533xAMhhVyjTy8hwMUFEt5TuDfR.jpg",
+            "media_type": "movie",
+            "original_title": "The Matrix Revolutions",
+            "overview": "在前一部中，尼奥没有能从摧毁内部“母体”，他的身体在真实世界的飞船上陷于昏迷，思想却被困在介于“母体”和真实世界的中间地带，这个地方由“火车人”控制。墨菲斯和崔妮蒂等人知道了尼奥的情况，在守护天使的带领下，找到了“火车人”的控制者梅罗纹加，经过一番激斗，将尼奥救了出来。此时，电子乌贼部队对锡安发起了猛烈的攻击，人类组织所有机甲战士展开顽强的抵抗，形势危在旦夕。尼奥和崔妮蒂驾驶了一艘飞船克服重重困难，到达机器城市，尼奥终于见到了机器世界的统治者“机器大帝”，双方谈判并达成了协议：尼奥除掉不受“母体”控制的史密斯，以换取锡安的和平。在“母体”中，尼奥和史密斯展开了关系人类生死存亡的最后决斗。",
+            "poster_url": "https://image.tmdb.org/t/p/w500/m8Jh9GFuo27pI4JbpekywFwKUd1.jpg",
+            "score": 6.76,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "605",
+            "title": "黑客帝国3：矩阵革命",
+            "year": "2003"
+          },
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/eNI7PtK6DEYgZmHWP9gQNuff8pv.jpg",
+            "media_type": "movie",
+            "original_title": "The Matrix Resurrections",
+            "overview": "影片承接《黑客帝国3：矩阵革命》的故事，尼奥和崔妮蒂联手归来，继续与AI世界的机械大军展开对抗。在这里，一个是矩阵创造出来、周而复始的日常世界，另一个则是隐藏其后、真实的人类世界。为了弄清楚自己所处的“现实”究竟是真是假，尼奥不得不再次做出选择。",
+            "poster_url": "https://image.tmdb.org/t/p/w500/iwUXebgKvYSUCfjtNRhjXR7CA7h.jpg",
+            "score": 6.3,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "624860",
+            "title": "黑客帝国4：矩阵重启",
+            "year": "2021"
+          },
+          {
+            "backdrop_url": "https://image.tmdb.org/t/p/w1280/4FuxMYW1E1LHqSkWov2YwaziID3.jpg",
+            "media_type": "movie",
+            "original_title": "Making \"The Matrix\"",
+            "overview": "",
+            "poster_url": "https://image.tmdb.org/t/p/w500/m2yIfRJYwpCgHON1Ig1pNKMWTxp.jpg",
+            "score": 7.414,
+            "scraper": "tmdb_movie",
+            "source": "tmdb",
+            "source_id": "684431",
+            "title": "Making \"The Matrix\"",
+            "year": "1999"
+          }
+        ]
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "apply_missing_source_id",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media"
+      },
+      "method": "POST",
+      "path": "/api/apply-folder-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "folder and source_id required"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "apply_null_source_id",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media",
+        "source": "none",
+        "source_id": null
+      },
+      "method": "POST",
+      "path": "/api/apply-folder-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "Failed to fetch detail from none"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "apply_detail_not_found",
+    "entry": "asgi",
+    "files_after": {},
+    "files_before": {},
+    "movie_delta_by_path": {},
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media",
+        "source_id": "999999999"
+      },
+      "method": "POST",
+      "path": "/api/apply-folder-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "detail": "Failed to fetch detail from tmdb"
+      },
+      "status": 400
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [
+      "GET https://api.themoviedb.org/3/movie/999999999?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN"
+    ],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "content_role": "main",
+        "cover_local": "4bcf61ea241051a2",
+        "cover_remote": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "content_role": "main",
+        "cover_local": "4bcf61ea241051a2",
+        "cover_remote": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "content_role": "main",
+        "cover_local": "4bcf61ea241051a2",
+        "cover_remote": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/sp/bonus.mkv": {
+        "content_role": "special",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      },
+      "fixtures/neighbor/Anime/Movie [tmdbid=603]/neighbor.mkv": {
+        "content_role": "main",
+        "cover_local": "old-cover-key",
+        "cover_remote": "",
+        "fanart_local": "old-fanart"
+      }
+    },
+    "case": "apply_selected_search_result",
+    "entry": "asgi",
+    "files_after": {
+      "covers/4bcf61ea241051a2.jpg": {
+        "format": "JPEG",
+        "height": 750,
+        "key": "4bcf61ea241051a2",
+        "width": 500
+      }
+    },
+    "files_before": {},
+    "movie_delta_by_path": {
+      "fixtures/media/Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv": {
+        "cast": {
+          "after": {
+            "text_sha256": "68b14aacd6024129676740a0d1d8e95b8a6ba1e59e2b0177ced4268380dc8807"
+          },
+          "before": {
+            "text_sha256": "ddc7f57c4a80227ca8de7d4825be498367639b501e6b9bf0c2cb6c0ab1e82421"
+          }
+        },
+        "content_rating": {
+          "after": "R",
+          "before": null
+        },
+        "cover_local": {
+          "after": "4bcf61ea241051a2",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+          "before": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "123a41cb49bbbc414c5b551ec6a1de7efd834bde7e18576a8d35782e2cf0a77c"
+          },
+          "before": {
+            "text_sha256": "58ddff6dcc2cbde35d74e691516539cb66ceacdf3e1e573a555d034f59e8955f"
+          }
+        },
+        "episode_still_local": {
+          "after": null,
+          "before": "old-still-key"
+        },
+        "genre": {
+          "after": "动作, 科幻",
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg\"]",
+          "before": null
+        },
+        "status": {
+          "after": "Released",
+          "before": null
+        },
+        "studios": {
+          "after": "Village Roadshow Pictures, Groucho II Film Partnership, Silver Pictures, Warner Bros. Pictures",
+          "before": null
+        },
+        "tagline": {
+          "after": "欢迎来到现实世界",
+          "before": null
+        },
+        "title": {
+          "after": "黑客帝国",
+          "before": "Before replacement"
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2026-10-20 20:57:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/A [tmdbid=603]/part-a.mkv": {
+        "cast": {
+          "after": {
+            "text_sha256": "68b14aacd6024129676740a0d1d8e95b8a6ba1e59e2b0177ced4268380dc8807"
+          },
+          "before": "[]"
+        },
+        "content_rating": {
+          "after": "R",
+          "before": null
+        },
+        "cover_local": {
+          "after": "4bcf61ea241051a2",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+          "before": ""
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "123a41cb49bbbc414c5b551ec6a1de7efd834bde7e18576a8d35782e2cf0a77c"
+          },
+          "before": "[]"
+        },
+        "duration": {
+          "after": 136,
+          "before": null
+        },
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": "old-fanart"
+        },
+        "genre": {
+          "after": "动作, 科幻",
+          "before": null
+        },
+        "javdb_likes": {
+          "after": 29003,
+          "before": null
+        },
+        "javdb_score": {
+          "after": 8.26,
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg\"]",
+          "before": null
+        },
+        "original_title": {
+          "after": "The Matrix",
+          "before": null
+        },
+        "overview": {
+          "after": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。",
+          "before": null
+        },
+        "release_date": {
+          "after": "1999-03-31",
+          "before": null
+        },
+        "scraper_raw": {
+          "after": {
+            "text_sha256": "b8ab422732db675aa8eec0a17ecd05d722d41da968120e6cd64a906856cf77c8"
+          },
+          "before": null
+        },
+        "scraper_source": {
+          "after": "tmdb",
+          "before": null
+        },
+        "source_id": {
+          "after": "603",
+          "before": null
+        },
+        "status": {
+          "after": "Released",
+          "before": null
+        },
+        "studios": {
+          "after": "Village Roadshow Pictures, Groucho II Film Partnership, Silver Pictures, Warner Bros. Pictures",
+          "before": null
+        },
+        "tagline": {
+          "after": "欢迎来到现实世界",
+          "before": null
+        },
+        "title": {
+          "after": "黑客帝国",
+          "before": "Initial main"
+        },
+        "tmdb_id": {
+          "after": 603,
+          "before": null
+        },
+        "tmdb_type": {
+          "after": "movie",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      },
+      "fixtures/media/Anime/Movie [tmdbid=603]/Parts/B/part-b.mkv": {
+        "cast": {
+          "after": {
+            "text_sha256": "68b14aacd6024129676740a0d1d8e95b8a6ba1e59e2b0177ced4268380dc8807"
+          },
+          "before": "[]"
+        },
+        "content_rating": {
+          "after": "R",
+          "before": null
+        },
+        "cover_local": {
+          "after": "4bcf61ea241051a2",
+          "before": "old-cover-key"
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+          "before": ""
+        },
+        "crew": {
+          "after": {
+            "text_sha256": "123a41cb49bbbc414c5b551ec6a1de7efd834bde7e18576a8d35782e2cf0a77c"
+          },
+          "before": "[]"
+        },
+        "duration": {
+          "after": 136,
+          "before": null
+        },
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": "old-fanart"
+        },
+        "genre": {
+          "after": "动作, 科幻",
+          "before": null
+        },
+        "javdb_likes": {
+          "after": 29003,
+          "before": null
+        },
+        "javdb_score": {
+          "after": 8.26,
+          "before": null
+        },
+        "javdb_thumbnails": {
+          "after": "[\"https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg\"]",
+          "before": null
+        },
+        "original_title": {
+          "after": "The Matrix",
+          "before": null
+        },
+        "overview": {
+          "after": "不久的将来，网络黑客尼奥对这个看似正常的现实世界产生了怀疑。他结识了黑客崔妮蒂，并见到了黑客组织的首领墨菲斯。墨菲斯告诉他，现实世界其实是由一个名叫“母体”的计算机人工智能系统控制，人们就像他们饲养的动物，没有自由和思想，而尼奥就是能够拯救人类的救世主。可是，救赎之路从来都不会一帆风顺，到底哪里才是真实的世界？如何才能打败那些超人一样的特勤？尼奥是不是人类的希望？这是黑客的帝国，程序和代码欢迎大家的到来。",
+          "before": null
+        },
+        "release_date": {
+          "after": "1999-03-31",
+          "before": null
+        },
+        "scraper_raw": {
+          "after": {
+            "text_sha256": "b8ab422732db675aa8eec0a17ecd05d722d41da968120e6cd64a906856cf77c8"
+          },
+          "before": null
+        },
+        "scraper_source": {
+          "after": "tmdb",
+          "before": null
+        },
+        "source_id": {
+          "after": "603",
+          "before": null
+        },
+        "status": {
+          "after": "Released",
+          "before": null
+        },
+        "studios": {
+          "after": "Village Roadshow Pictures, Groucho II Film Partnership, Silver Pictures, Warner Bros. Pictures",
+          "before": null
+        },
+        "tagline": {
+          "after": "欢迎来到现实世界",
+          "before": null
+        },
+        "title": {
+          "after": "黑客帝国",
+          "before": "Initial main"
+        },
+        "tmdb_id": {
+          "after": 603,
+          "before": null
+        },
+        "tmdb_type": {
+          "after": "movie",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      }
+    },
+    "request": {
+      "json": {
+        "folder": "Anime/Movie [tmdbid=603]",
+        "media_root": "fixtures/media",
+        "media_type": "movie",
+        "source": "tmdb",
+        "source_id": "603"
+      },
+      "method": "POST",
+      "path": "/api/apply-folder-scrape"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "affected": 3,
+        "ok": true,
+        "source": "tmdb",
+        "title": "黑客帝国"
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {
+      "tmdb/tmdb_id:v3:movie:603": {
+        "data": {
+          "after": {
+            "text_sha256": "b8ab422732db675aa8eec0a17ecd05d722d41da968120e6cd64a906856cf77c8"
+          },
+          "before": {
+            "text_sha256": "c0ae86934919f66294e7a8bb7baab33a8c1c4d504354fab9eebe34714a9a95d3"
+          }
+        },
+        "fetched_at": {
+          "after": "<now>",
+          "before": "2099-01-01 00:00:00"
+        },
+        "id": {
+          "after": 8,
+          "before": 2
+        }
+      }
+    },
+    "upstream_hits": [
+      "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+      "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"
+    ],
+    "upstream_misses": []
+  }
+]

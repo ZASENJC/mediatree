@@ -1,0 +1,34 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "javdatabase",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://www.javdatabase.com/movies/ssis-001/",
+    "params": {},
+    "replay_key": "GET https://www.javdatabase.com/movies/ssis-001/",
+    "headers_redacted": {
+      "accept": "text/html,application/xhtml+xml",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:20Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "text/html; charset=UTF-8",
+  "response_headers": {
+    "content-type": "text/html; charset=UTF-8",
+    "cache-control": "no-cache, must-revalidate, max-age=0, no-store, private",
+    "last-modified": "Tue, 20 Oct 2026 16:37:20 GMT"
+  },
+  "body_file": "detail__www.javdatabase.com_movies_ssis-001.9b6c35a4.html",
+  "body_sha256": "6aab8ee3f18a532deb6691e2c1d369e50f249f3232b16641e3ed03cf22fd1cd4",
+  "body_size": 112896,
+  "status_class": "real_response",
+  "note": "javdb._parse_movie_page 详情页（命中）",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

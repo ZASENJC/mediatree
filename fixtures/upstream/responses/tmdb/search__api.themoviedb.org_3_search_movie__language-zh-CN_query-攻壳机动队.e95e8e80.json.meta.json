@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "攻壳机动队",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:13Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"9e19e018ee6230742cbd8de71f2276af5b5c9cdd3dd45087608c11f33c9f58ec\"",
+    "cache-control": "public, max-age=8328"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-攻壳机动队.e95e8e80.json",
+  "body_sha256": "9e19e018ee6230742cbd8de71f2276af5b5c9cdd3dd45087608c11f33c9f58ec",
+  "body_size": 18061,
+  "status_class": "real_response",
+  "note": "round3 搜索缺口：B3a miss 的 tmdb search/movie query='攻壳机动队'",
+  "round": 3,
+  "for": "B3a/search-matrix (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

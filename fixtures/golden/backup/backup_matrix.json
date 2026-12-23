@@ -1,0 +1,144 @@
+[
+  {
+    "case": "backup.core.initial",
+    "data_state": {
+      "-shm": 32768,
+      "-wal": 0,
+      "db": 593920
+    },
+    "response": {
+      "body_length_band": "10^5",
+      "body_sha256": null,
+      "body_text": null,
+      "content_disposition": "attachment; filename=\"mediatree_backup_${TS}.db\"",
+      "content_length_present": true,
+      "content_type": "application/octet-stream",
+      "status": 200
+    }
+  },
+  {
+    "case": "backup.full.initial",
+    "data_state": {
+      "-shm": 32768,
+      "-wal": 0,
+      "db": 593920
+    },
+    "members": [
+      {
+        "name": "browser.db",
+        "size": 593920,
+        "type": "file"
+      },
+      {
+        "name": "covers",
+        "size": 0,
+        "type": "dir"
+      },
+      {
+        "name": "stills",
+        "size": 0,
+        "type": "dir"
+      }
+    ],
+    "response": {
+      "body_length_band": "10^4",
+      "body_sha256": null,
+      "body_text": null,
+      "content_disposition": "attachment; filename=mediatree_full_${TS}.tar.gz",
+      "content_length_present": true,
+      "content_type": "application/gzip",
+      "status": 200
+    }
+  },
+  {
+    "app_view": {
+      "categories": [
+        {
+          "created_at": "${DATETIME}",
+          "id": 1,
+          "movie_ids": [],
+          "name": "b10wal"
+        }
+      ],
+      "categories_count": 1
+    },
+    "case": "backup.core.with_uncheckpointed_wal",
+    "data_state": {
+      "-shm": 32768,
+      "-wal": 20632,
+      "db": 593920
+    },
+    "extracted_integrity": {
+      "categories": 1,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 1,
+      "movies": 24,
+      "tags": 0,
+      "user_data": 1
+    },
+    "response": {
+      "body_length_band": "10^5",
+      "body_sha256": null,
+      "body_text": null,
+      "content_disposition": "attachment; filename=\"mediatree_backup_${TS}.db\"",
+      "content_length_present": true,
+      "content_type": "application/octet-stream",
+      "status": 200
+    }
+  },
+  {
+    "app_view": {
+      "categories": [
+        {
+          "created_at": "${DATETIME}",
+          "id": 1,
+          "movie_ids": [],
+          "name": "b10wal"
+        }
+      ],
+      "categories_count": 1
+    },
+    "case": "backup.full.with_uncheckpointed_wal",
+    "data_state": {
+      "-shm": 32768,
+      "-wal": 20632,
+      "db": 593920
+    },
+    "extracted_integrity": {
+      "categories": 0,
+      "error": null,
+      "integrity_check": "ok",
+      "library_settings": 1,
+      "movies": 24,
+      "tags": 0,
+      "user_data": 0
+    },
+    "members": [
+      {
+        "name": "browser.db",
+        "size": 593920,
+        "type": "file"
+      },
+      {
+        "name": "covers",
+        "size": 0,
+        "type": "dir"
+      },
+      {
+        "name": "stills",
+        "size": 0,
+        "type": "dir"
+      }
+    ],
+    "response": {
+      "body_length_band": "10^4",
+      "body_sha256": null,
+      "body_text": null,
+      "content_disposition": "attachment; filename=mediatree_full_${TS}.tar.gz",
+      "content_length_present": true,
+      "content_type": "application/gzip",
+      "status": 200
+    }
+  }
+]

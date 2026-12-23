@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "version": "1.1.01",
+  "platform": [
+    "linux-amd64",
+    "linux-arm64"
+  ],
+  "protocol": {
+    "ipc": "http1-uds@1",
+    "contracts": ">=1.0.0, <2.0.0",
+    "sdk": "1"
+  },
+  "provides": [
+    "storage.write@1",
+    "storage.admin@1"
+  ],
+  "requires": [],
+  "routes": [],
+  "events": {
+    "publish": [],
+    "subscribe": []
+  },
+  "storage": {
+    "read": {},
+    "commands": [
+      "catalog.*",
+      "scan.*",
+      "metadata.*",
+      "artwork.*",
+      "user_state.*",
+      "lease.*",
+      "admin.*"
+    ]
+  },
+  "permissions": {
+    "fs": [
+      {
+        "path": "$DATA_DIR",
+        "mode": "rw"
+      }
+    ],
+    "net": [],
+    "exec": []
+  },
+  "config_keys": [],
+  "state_version": 1,
+  "resources": {
+    "rss_soft_mb": 64
+  },
+  "health": {
+    "ready_timeout_ms": 10000
+  },
+  "drain": {
+    "mode": "requests",
+    "timeout_ms": 30000
+  },
+  "hot_swap": "restart-only",
+  "files": [],
+  "id": "storaged",
+  "kind": "core-service",
+  "entry": "bin/mt-storaged"
+}

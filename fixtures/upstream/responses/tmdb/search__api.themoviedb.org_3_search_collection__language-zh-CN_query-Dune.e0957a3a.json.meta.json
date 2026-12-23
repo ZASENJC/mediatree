@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/collection",
+    "params": {
+      "query": "Dune",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/collection?language=zh-CN&query=Dune",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:05Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"e6fa00dede59e2a048997e084d9a7653e88b06d6046657833b3b316c11dd258a\"",
+    "cache-control": "public, max-age=25260"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_collection__language-zh-CN_query-Dune.e0957a3a.json",
+  "body_sha256": "e6fa00dede59e2a048997e084d9a7653e88b06d6046657833b3b316c11dd258a",
+  "body_size": 2194,
+  "status_class": "real_response",
+  "note": "round3 搜索缺口：B3a miss 的 tmdb search/collection query='Dune'",
+  "round": 3,
+  "for": "B3a/search-matrix (collection)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

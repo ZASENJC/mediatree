@@ -1,0 +1,1180 @@
+{
+ "cases": [
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-0",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "999",
+     "title": "Show"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": true
+   },
+   "folder_name": "Show",
+   "note": "title exact",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Show"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-1",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "999",
+     "title": "SHOW (2019)"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": true
+   },
+   "folder_name": "Show",
+   "note": "title cleaned",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "SHOW (2019)"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [],
+   "apply_reached": false,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "title mismatch",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 0,
+   "predicate_result": false,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-3",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "999",
+     "title": "Completely Different"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": true,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "original_title match",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "Show",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-4",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "999",
+     "title": "Completely Different"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": true,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "exact flag",
+   "payload": {
+    "_exact_match": true,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-5",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "999",
+     "title": "Completely Different"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": true,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "search flag",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": true,
+    "original_title": "",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 1,
+   "predicate_result": true,
+   "relaxed_accept_marked": true,
+   "review_candidates_after": "{\"search_name\": \"Show\", \"code\": \"X-01\", \"matched_title\": \"Completely Different\", \"matched_original_title\": \"\", \"scraper\": \"tmdb_movie\", \"source_id\": \"999\", \"source\": \"tmdb\"}",
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-6",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "999",
+     "title": "Completely Different"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": true,
+    "_search_match_passed": true,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "both flags",
+   "payload": {
+    "_exact_match": true,
+    "_search_match_passed": true,
+    "original_title": "",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-7",
+     "replace": false,
+     "source": "auto",
+     "source_id": "999",
+     "title": "Completely Different"
+    }
+   ],
+   "apply_reached": true,
+   "case": "auto",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": true,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "auto + exact",
+   "payload": {
+    "_exact_match": true,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "auto",
+    "source": "auto",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-8",
+     "replace": false,
+     "source": "bangumi",
+     "source_id": "999",
+     "title": "Completely Different"
+    }
+   ],
+   "apply_reached": true,
+   "case": "bangumi",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": true,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "bangumi + search flag",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": true,
+    "original_title": "",
+    "scraper_source": "bangumi",
+    "source": "bangumi",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 1,
+   "predicate_result": true,
+   "relaxed_accept_marked": true,
+   "review_candidates_after": "{\"search_name\": \"Show\", \"code\": \"X-01\", \"matched_title\": \"Completely Different\", \"matched_original_title\": \"\", \"scraper\": \"bangumi\", \"source_id\": \"999\", \"source\": \"bangumi\"}",
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-9",
+     "replace": false,
+     "source": "javdatabase",
+     "source_id": "999",
+     "title": "Completely Different"
+    }
+   ],
+   "apply_reached": true,
+   "case": "javdatabase",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": true,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "javdatabase bypasses title match",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "javdatabase",
+    "source": "javdatabase",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-10",
+     "replace": false,
+     "source": "plugin_x",
+     "source_id": "999",
+     "title": "Completely Different"
+    }
+   ],
+   "apply_reached": true,
+   "case": "plugin_x",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": true,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "plugin + search flag",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": true,
+    "original_title": "",
+    "scraper_source": "plugin_x",
+    "source": "plugin_x",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 1,
+   "predicate_result": true,
+   "relaxed_accept_marked": true,
+   "review_candidates_after": "{\"search_name\": \"Show\", \"code\": \"X-01\", \"matched_title\": \"Completely Different\", \"matched_original_title\": \"\", \"scraper\": \"plugin_x\", \"source_id\": \"999\", \"source\": \"plugin_x\"}",
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [],
+   "apply_reached": false,
+   "case": "plugin_x",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "plugin, no flag",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "plugin_x",
+    "source": "plugin_x",
+    "source_id": "999",
+    "title": "Completely Different"
+   },
+   "pending_review_after": 0,
+   "predicate_result": false,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-12",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "35024",
+     "title": "Show!音乐中心"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_tv_search",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": true
+   },
+   "folder_name": "Show",
+   "note": "tmdb_tv_search step",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "tmdb_tv_search",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Show"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-13",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "37165",
+     "title": "楚门的世界"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_movie_search",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": true
+   },
+   "folder_name": "Show",
+   "note": "tmdb_movie_search step",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "tmdb_movie_search",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Show"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [],
+   "apply_reached": false,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": true,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "empty title is rejected before the predicate",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "Show",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": ""
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [
+    {
+     "folder_levels": "Show",
+     "media_root": "/media/library-accept-15",
+     "replace": false,
+     "source": "tmdb",
+     "source_id": "999",
+     "title": "Show"
+    }
+   ],
+   "apply_reached": true,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": true
+   },
+   "folder_name": "Show",
+   "note": "code substring match",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "Show"
+   },
+   "pending_review_after": 0,
+   "predicate_result": true,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "ABC-123",
+      "Show"
+     ],
+     "code": "ABC-123",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  },
+  {
+   "applied": [],
+   "apply_reached": false,
+   "case": "tmdb_movie",
+   "db_title_after": null,
+   "expression": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "step_is_javdatabase": false,
+    "title_matches_original_title": false,
+    "title_matches_title": false
+   },
+   "folder_name": "Show",
+   "note": "CJK/romaji strategies",
+   "payload": {
+    "_exact_match": false,
+    "_search_match_passed": false,
+    "original_title": "",
+    "scraper_source": "tmdb_movie",
+    "source": "tmdb",
+    "source_id": "999",
+    "title": "其他名字"
+   },
+   "pending_review_after": 0,
+   "predicate_result": false,
+   "relaxed_accept_marked": false,
+   "review_candidates_after": null,
+   "scraper_calls": [
+    {
+     "candidate_names": [
+      "",
+      "Show",
+      "",
+      "movie",
+      "",
+      "",
+      "X-01",
+      "Show"
+     ],
+     "code": "X-01",
+     "movie_keys": [
+      "bangumi_id",
+      "clean_title",
+      "code",
+      "cover_local",
+      "cover_remote",
+      "display_title",
+      "episode_number",
+      "folder_levels",
+      "id",
+      "javdb_id",
+      "javdb_url",
+      "local_metadata",
+      "path",
+      "source_id",
+      "title",
+      "tmdb_episode",
+      "tmdb_id",
+      "tmdb_season",
+      "tmdb_type"
+     ],
+     "search_name": "Show"
+    }
+   ],
+   "scraper_source_after": null
+  }
+ ],
+ "notes": {
+  "empty_title_precedes_predicate": "`if not data or not data.get('title'): continue` (scanner.py:661-663) runs BEFORE the predicate, so a payload with title='' is treated as 'no result' and logged as such.",
+  "javdatabase_extra_gate": "javdatabase is additionally gated upstream by JavdatabaseScraper.full_scrape returning None when the row's local_metadata has jav_code_explicit=false (javdatabase_scraper.py:71-72,151-165), and libraries must have scraper='javdatabase' (scanner.py:235-242).",
+  "relaxed_accept": "a payload that passes only through _search_match_passed while title_matches() is false is still applied AND flagged pending_review=1 with a JSON review_candidates blob (scanner.py:712-736).",
+  "short_circuit_order": "`sb == 'javdatabase'` is first and therefore accepts ANY javdatabase payload that has a non-empty title; the other four terms are ORed with short-circuit, so the order only matters for logging, not for the result."
+ },
+ "predicate_source": "scanner.py:664-670 (library scrape) / scanner.py:1104-1110 (single movie rescrape)",
+ "relaxed_accept_source": "scanner.py:712-736 (library scrape) / scanner.py:1126-1150 (rescrape)",
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

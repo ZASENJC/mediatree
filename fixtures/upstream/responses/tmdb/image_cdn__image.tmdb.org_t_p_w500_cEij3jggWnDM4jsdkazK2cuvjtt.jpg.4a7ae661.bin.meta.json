@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w500/cEij3jggWnDM4jsdkazK2cuvjtt.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w500/cEij3jggWnDM4jsdkazK2cuvjtt.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:29:34Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "109805",
+    "cache-control": "public, max-age=31919000",
+    "last-modified": "Fri, 22 May 2026 15:53:01 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w500_cEij3jggWnDM4jsdkazK2cuvjtt.jpg.4a7ae661.bin",
+  "body_sha256": "e37f517e98801f6d82385f636b184c78a5610fd06d514dde7e3c9a535cbeda80",
+  "body_size": 109805,
+  "status_class": "real_response",
+  "note": "round3 w500 海报（poster_path=/cEij3jggWnDM4jsdkazK2cuvjtt.jpg，取证自已录制 detail /3/tv/290295）",
+  "round": 3,
+  "for": "B3a/cover-cache-input",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

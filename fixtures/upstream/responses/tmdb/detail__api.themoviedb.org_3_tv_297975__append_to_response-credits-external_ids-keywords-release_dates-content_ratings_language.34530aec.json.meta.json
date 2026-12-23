@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/297975",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits,external_ids,keywords,release_dates,content_ratings"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/297975?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:27:52Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"75e716e38eeab65556e1580532e3c21c\"",
+    "cache-control": "public, max-age=13998"
+  },
+  "body_file": "detail__api.themoviedb.org_3_tv_297975__append_to_response-credits-external_ids-keywords-release_dates-content_ratings_language.34530aec.json",
+  "body_sha256": "75e716e38eeab65556e1580532e3c21c013b8af940df717da539eaeb8324044f",
+  "body_size": 4057,
+  "status_class": "real_response",
+  "note": "round3 搜索→详情：query='the matrix p' → tv/297975（搜索第 1 名、首位候选（relaxed accept 分支）；404=该 id 在此类型下不存在，auto 的类型探测会真的问这一条）",
+  "round": 3,
+  "for": "B3a/search-result-detail (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

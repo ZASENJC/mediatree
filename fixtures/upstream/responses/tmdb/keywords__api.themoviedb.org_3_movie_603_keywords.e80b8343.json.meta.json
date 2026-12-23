@@ -1,0 +1,33 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "keywords",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/603/keywords",
+    "params": {},
+    "replay_key": "GET https://api.themoviedb.org/3/movie/603/keywords",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:51:04Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=14093",
+    "etag": "W/\"395a6314dd5a4d8ed0dc501cc72d387fe4ae7b30493bb5bed7728630121ed081\""
+  },
+  "body_file": "keywords__api.themoviedb.org_3_movie_603_keywords.e80b8343.json",
+  "body_sha256": "395a6314dd5a4d8ed0dc501cc72d387fe4ae7b30493bb5bed7728630121ed081",
+  "body_size": 652,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tmdb_keywords",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

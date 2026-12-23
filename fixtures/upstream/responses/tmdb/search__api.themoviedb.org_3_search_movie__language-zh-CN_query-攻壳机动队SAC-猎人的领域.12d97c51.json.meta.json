@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/movie",
+    "params": {
+      "query": "攻壳机动队SAC 猎人的领域",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/movie?language=zh-CN&query=%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9FSAC%20%E7%8C%8E%E4%BA%BA%E7%9A%84%E9%A2%86%E5%9F%9F",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:28:45Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"0e23279b004381f72a34159d5c7dfd1f76289c4056b66ccad6792d8da2e14af2\"",
+    "cache-control": "public, max-age=26869"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_movie__language-zh-CN_query-攻壳机动队SAC-猎人的领域.12d97c51.json",
+  "body_sha256": "0e23279b004381f72a34159d5c7dfd1f76289c4056b66ccad6792d8da2e14af2",
+  "body_size": 57,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：bangumi 候选标题 '攻壳机动队SAC 猎人的领域'（subject 80551）→ tmdb search/movie",
+  "round": 3,
+  "for": "B3a/bangumi-tail-tmdb-search (movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

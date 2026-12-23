@@ -1,0 +1,58 @@
+{
+ "cache_rows_after": [
+  {
+   "query": "season:1399:1",
+   "source": "tmdb"
+  },
+  {
+   "query": "tmdb_id:v3:movie:603",
+   "source": "tmdb"
+  },
+  {
+   "query": "tmdb_id:v3:tv:1399",
+   "source": "tmdb"
+  },
+  {
+   "query": "tmdb_id:v3:tv:603",
+   "source": "tmdb"
+  }
+ ],
+ "media_root": "<synthetic>",
+ "notes": {
+  "conclusion": "an automatic scan (trigger != 'manual') re-uses the scraper cache: run2 issues ZERO upstream requests while still writing the same rows, which is why run_scan_for_root only bypasses the cache for trigger == 'manual' (scanner.py:909-913).",
+  "per_upstream_cache": "TMDB / Bangumi detail endpoints also cache separately (tmdb_id:v3:*, bangumi_detail:anime:*), so even a cache-missed search can be answered by a cached detail.",
+  "run3": "run3 is identical to run2, proving the cache is not consumed by being read.",
+  "source": "database.get_scraper_cache (database.py:1405-1427) + tmdb.py:59-67"
+ },
+ "runs": [
+  {
+   "hits": [
+    "GET https://api.themoviedb.org/3/tv/1399?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "GET https://api.themoviedb.org/3/movie/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "GET https://api.themoviedb.org/3/tv/603?append_to_response=credits%2Cexternal_ids%2Ckeywords%2Crelease_dates%2Ccontent_ratings&language=zh-CN",
+    "GET https://image.tmdb.org/t/p/w500/38mXOIoDceMzlcbuNClVnVYvSiY.jpg",
+    "GET https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg",
+    "GET https://api.themoviedb.org/3/tv/1399/season/1?language=zh-CN"
+   ],
+   "misses": [],
+   "requests": 6,
+   "run": "run1",
+   "scraped_rows": 2
+  },
+  {
+   "hits": [],
+   "misses": [],
+   "requests": 0,
+   "run": "run2",
+   "scraped_rows": 2
+  },
+  {
+   "hits": [],
+   "misses": [],
+   "requests": 0,
+   "run": "run3",
+   "scraped_rows": 2
+  }
+ ],
+ "schema": "mediatree.golden.metadata_orchestration/1"
+}

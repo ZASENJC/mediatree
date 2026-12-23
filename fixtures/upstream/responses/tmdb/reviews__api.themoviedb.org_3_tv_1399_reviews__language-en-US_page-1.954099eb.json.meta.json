@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "reviews",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/reviews",
+    "params": {
+      "language": "en-US",
+      "page": 1
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/reviews?language=en-US&page=1",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:51:03Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"335be374882b61c99bbbd051910143fd7b02b828684fe4b04f5c40db9748f594\"",
+    "cache-control": "public, max-age=1552"
+  },
+  "body_file": "reviews__api.themoviedb.org_3_tv_1399_reviews__language-en-US_page-1.954099eb.json",
+  "body_sha256": "335be374882b61c99bbbd051910143fd7b02b828684fe4b04f5c40db9748f594",
+  "body_size": 24709,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tmdb_reviews(tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

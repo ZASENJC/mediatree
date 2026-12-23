@@ -1,0 +1,33 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "release_dates",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/603/release_dates",
+    "params": {},
+    "replay_key": "GET https://api.themoviedb.org/3/movie/603/release_dates",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:51:06Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=1158",
+    "etag": "W/\"8c9ad1f0bca8dbb03d42c20011e39bd95bb1ced1ec210c93b92dfb8d00092ff9\""
+  },
+  "body_file": "release_dates__api.themoviedb.org_3_movie_603_release_dates.62bb3919.json",
+  "body_sha256": "8c9ad1f0bca8dbb03d42c20011e39bd95bb1ced1ec210c93b92dfb8d00092ff9",
+  "body_size": 17744,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_release_dates",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

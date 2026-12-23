@@ -1,0 +1,459 @@
+{
+  "schema": "mediatree.upstream.manifest/1",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "generated_at": "2026-10-21T12:35:18Z",
+  "generator": "tools/golden/capture_upstream.py",
+  "tape": "tape.jsonl",
+  "tape_schema": "mediatree.upstream.tape/1",
+  "replay_loader": "tools/golden/upstream_replay.py",
+  "baseline_note": "所有真实录制都标 baseline_commit；标 status=captured_real 的记录是上游原始字节，未经改写，仅有凭据类头与个人化参数被移除。",
+  "sources": {
+    "bangumi": {
+      "status": "captured_real",
+      "recordings": 43,
+      "capabilities": [
+        "detail",
+        "image_cdn",
+        "search",
+        "search_backdrops",
+        "search_fixture_variant"
+      ],
+      "error_path_samples": 1,
+      "total_bytes": 3164381
+    },
+    "javdatabase": {
+      "status": "captured_real",
+      "recordings": 23,
+      "capabilities": [
+        "detail",
+        "image_cdn",
+        "search",
+        "search_fixture_variant"
+      ],
+      "error_path_samples": 6,
+      "total_bytes": 1780858
+    },
+    "tmdb": {
+      "status": "captured_real",
+      "recordings": 324,
+      "capabilities": [
+        "detail",
+        "episode_images",
+        "image_cdn",
+        "images",
+        "keywords",
+        "person",
+        "person_credits",
+        "person_images",
+        "release_dates",
+        "reviews",
+        "search",
+        "search_backdrops",
+        "search_fixture_variant",
+        "season_episode",
+        "season_images",
+        "videos"
+      ],
+      "error_path_samples": 4,
+      "total_bytes": 8552103
+    },
+    "tmdb_unauthorized": {
+      "status": "captured_real",
+      "recordings": 2,
+      "capabilities": [
+        "auth_error"
+      ],
+      "error_path_samples": 2,
+      "total_bytes": 206
+    }
+  },
+  "host_coverage": {
+    "api.themoviedb.org": {
+      "status": "captured_real",
+      "recordings": 260,
+      "capabilities": [
+        "auth_error",
+        "detail",
+        "episode_images",
+        "images",
+        "keywords",
+        "person",
+        "person_credits",
+        "person_images",
+        "release_dates",
+        "reviews",
+        "search",
+        "search_backdrops",
+        "search_fixture_variant",
+        "season_episode",
+        "season_images",
+        "videos"
+      ],
+      "note": ""
+    },
+    "image.tmdb.org": {
+      "status": "captured_real",
+      "recordings": 66,
+      "capabilities": [
+        "image_cdn"
+      ],
+      "note": ""
+    },
+    "api.bgm.tv": {
+      "status": "captured_real",
+      "recordings": 33,
+      "capabilities": [
+        "detail",
+        "search",
+        "search_backdrops",
+        "search_fixture_variant"
+      ],
+      "note": ""
+    },
+    "lain.bgm.tv": {
+      "status": "captured_real",
+      "recordings": 10,
+      "capabilities": [
+        "image_cdn"
+      ],
+      "note": ""
+    },
+    "bgm.tv": {
+      "status": "not_requested_by_python",
+      "recordings": 0,
+      "capabilities": [],
+      "note": "仅用于拼接展示 URL，冻结 Python 不向该主机发请求"
+    },
+    "www.javdatabase.com": {
+      "status": "captured_real",
+      "recordings": 23,
+      "capabilities": [
+        "detail",
+        "image_cdn",
+        "search",
+        "search_fixture_variant"
+      ],
+      "note": ""
+    }
+  },
+  "redaction": {
+    "policy": "fail-closed：落盘前扫描，命中凭据形态即中止且不写文件",
+    "removed_request_headers": [
+      "Authorization",
+      "Cookie",
+      "Set-Cookie",
+      "X-API-Key"
+    ],
+    "personal_params_replaced_with": "REDACTED",
+    "credential_representation": "只记录 len + sha256 前 8 位",
+    "tmdb_credential_fingerprint": "len=239 sha256:ba0ef8ae"
+  },
+  "totals": {
+    "recordings": 392,
+    "real_responses": 379,
+    "error_path_samples": 13,
+    "bytes": 13497548
+  },
+  "rounds": {
+    "round3": {
+      "recordings": 219,
+      "bytes": 9154439,
+      "capabilities": [
+        "detail",
+        "image_cdn",
+        "search",
+        "season_episode"
+      ],
+      "sources": [
+        "bangumi",
+        "javdatabase",
+        "tmdb"
+      ]
+    },
+    "round1": {
+      "recordings": 48,
+      "bytes": 1560886,
+      "capabilities": [
+        "auth_error",
+        "detail",
+        "episode_images",
+        "image_cdn",
+        "images",
+        "keywords",
+        "person",
+        "person_credits",
+        "person_images",
+        "release_dates",
+        "reviews",
+        "search",
+        "search_backdrops",
+        "season_episode",
+        "season_images",
+        "videos"
+      ],
+      "sources": [
+        "bangumi",
+        "javdatabase",
+        "tmdb",
+        "tmdb_unauthorized"
+      ]
+    },
+    "round2": {
+      "recordings": 125,
+      "bytes": 2782223,
+      "capabilities": [
+        "detail",
+        "image_cdn",
+        "search_fixture_variant",
+        "season_episode"
+      ],
+      "sources": [
+        "bangumi",
+        "javdatabase",
+        "tmdb"
+      ]
+    }
+  },
+  "for_downstream_cards": {
+    "B3a/search-result-detail (bangumi)": {
+      "recordings": 9,
+      "sources": [
+        "bangumi"
+      ],
+      "capabilities": [
+        "detail"
+      ]
+    },
+    "B3a/cover-cache-input (bangumi)": {
+      "recordings": 9,
+      "sources": [
+        "bangumi"
+      ],
+      "capabilities": [
+        "image_cdn"
+      ]
+    },
+    "B3a/search-matrix (bgm)": {
+      "recordings": 3,
+      "sources": [
+        "bangumi"
+      ],
+      "capabilities": [
+        "search"
+      ]
+    },
+    "B3a/search-matrix (bgm6)": {
+      "recordings": 2,
+      "sources": [
+        "bangumi"
+      ],
+      "capabilities": [
+        "search"
+      ]
+    },
+    "B5/fixture-derived-search": {
+      "recordings": 6,
+      "sources": [
+        "bangumi"
+      ],
+      "capabilities": [
+        "search_fixture_variant"
+      ]
+    },
+    "B5/fixture-derived-search-type6": {
+      "recordings": 6,
+      "sources": [
+        "bangumi"
+      ],
+      "capabilities": [
+        "search_fixture_variant"
+      ]
+    },
+    "B5/jav-fuzzy-chain": {
+      "recordings": 12,
+      "sources": [
+        "javdatabase"
+      ],
+      "capabilities": [
+        "detail",
+        "search_fixture_variant"
+      ]
+    },
+    "B3a/cover-cache-input (javdatabase)": {
+      "recordings": 3,
+      "sources": [
+        "javdatabase"
+      ],
+      "capabilities": [
+        "image_cdn"
+      ]
+    },
+    "B3a/auto-imdb-entry": {
+      "recordings": 36,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "detail"
+      ]
+    },
+    "B3a/search-result-detail (movie)": {
+      "recordings": 23,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "detail"
+      ]
+    },
+    "B3a/auto-type-probe": {
+      "recordings": 2,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "detail"
+      ]
+    },
+    "B4/detail-error-path": {
+      "recordings": 2,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "detail"
+      ]
+    },
+    "B3a/search-result-detail (tv)": {
+      "recordings": 21,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "detail"
+      ]
+    },
+    "B4/episode-still": {
+      "recordings": 20,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "image_cdn"
+      ]
+    },
+    "B3a/cover-cache-input": {
+      "recordings": 42,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "image_cdn"
+      ]
+    },
+    "B4/season-merge": {
+      "recordings": 8,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "image_cdn",
+        "season_episode"
+      ]
+    },
+    "B3a/search-matrix (collection)": {
+      "recordings": 4,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "search"
+      ]
+    },
+    "B3a/bangumi-tail-tmdb-search (movie)": {
+      "recordings": 27,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "search"
+      ]
+    },
+    "B3a/search-matrix (movie)": {
+      "recordings": 3,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "search"
+      ]
+    },
+    "B3a/bangumi-tail-tmdb-search (tv)": {
+      "recordings": 27,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "search"
+      ]
+    },
+    "B3a/search-matrix (tv)": {
+      "recordings": 3,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "search"
+      ]
+    },
+    "B4/a4-derived-search (movie)": {
+      "recordings": 29,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "search_fixture_variant"
+      ]
+    },
+    "B4/a4-derived-search (tv)": {
+      "recordings": 29,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "search_fixture_variant"
+      ]
+    },
+    "B3a/bangumi-tail-season": {
+      "recordings": 5,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "season_episode"
+      ]
+    },
+    "B4/season-merge+specials": {
+      "recordings": 1,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "season_episode"
+      ]
+    },
+    "B4/episode-credits": {
+      "recordings": 12,
+      "sources": [
+        "tmdb"
+      ],
+      "capabilities": [
+        "season_episode"
+      ]
+    }
+  },
+  "constraints": {
+    "single_file_limit_bytes": 1048576,
+    "red_line_13": "测试不得访问真实网络；由 tools/golden/upstream_replay.py 在离线模式下强制"
+  }
+}

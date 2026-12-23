@@ -1,0 +1,256 @@
+[
+  {
+    "form": "min_hold",
+    "preconditions": [
+      "服务已打开过连接池（GET /api/movies）",
+      "另有一条非池连接保持打开（等价：刮削期间 scraper_plugins.py:323-348 的同步连接）",
+      "存在已提交但未 checkpoint 的数据（POST /api/progress、POST /api/categories）"
+    ],
+    "steps": [
+      "POST /api/restore {path: <data_dir>/backups/empty.db}"
+    ],
+    "held_connection": {
+      "held": true,
+      "value": [
+        24
+      ]
+    },
+    "candidate": {
+      "page_size": 4096,
+      "page_count": 35,
+      "size": 143360,
+      "integrity_check": "ok",
+      "movie_rows": 0
+    },
+    "data_state_before": {
+      "browser.db": 593920,
+      "browser.db-wal": 20632,
+      "browser.db-shm": 32768
+    },
+    "integrity_before": {
+      "integrity_check": "ok",
+      "error": null,
+      "movies": 24,
+      "categories": 1,
+      "user_data": 1,
+      "integrity_check_first_lines": [
+        "ok"
+      ],
+      "integrity_check_line_count": 1
+    },
+    "restore": {
+      "status": 200,
+      "body": "{\"ok\":true,\"message\":\"Database restored successfully\"}"
+    },
+    "data_state_after": {
+      "browser.db": 143360,
+      "browser.db-wal": 20632,
+      "browser.db-shm": 32768
+    },
+    "integrity_after": {
+      "integrity_check": "wrong # of entries in index idx_user_data_item",
+      "error": null,
+      "movies": 0,
+      "categories": 0,
+      "user_data": 1,
+      "integrity_check_first_lines": [
+        "wrong # of entries in index idx_user_data_item"
+      ],
+      "integrity_check_line_count": 1
+    },
+    "reads_after": {
+      "/api/movies?limit=1": {
+        "status": 200,
+        "body": "{\"movies\":[],\"total\":0}"
+      },
+      "/api/categories": {
+        "status": 200,
+        "body": "[]"
+      },
+      "/api/folders": {
+        "status": 200,
+        "body": "{\"tree\":[]}"
+      },
+      "/api/detail/1": {
+        "status": 404,
+        "body": "{\"detail\":\"Movie not found\"}"
+      },
+      "/api/review-queue": {
+        "status": 200,
+        "body": "{\"movies\":[],\"total\":0}"
+      },
+      "/api/favorites": {
+        "status": 200,
+        "body": "{\"movies\":[],\"total\":0}"
+      }
+    },
+    "verdict": {
+      "wal_preserved_after_restore": true,
+      "integrity_degraded": true
+    }
+  },
+  {
+    "form": "scan_restore",
+    "preconditions": [
+      "媒体根已注册（POST /api/library-settings）",
+      "媒体根下 41 个库目录、1107 个 mkv（放大扫描窗口）",
+      "有一条非池连接保持打开（生产等价物：刮削插件的同步连接）"
+    ],
+    "steps": [
+      "后台 GET /api/scan?media_root=<library>",
+      "150 ms 后 POST /api/restore {path: <data_dir>/backups/empty.db}",
+      "等扫描返回后再读 /api/movies"
+    ],
+    "held_connection": {
+      "held": true,
+      "value": [
+        24
+      ]
+    },
+    "candidate": {
+      "page_size": 4096,
+      "page_count": 35,
+      "size": 143360,
+      "integrity_check": "ok",
+      "movie_rows": 0
+    },
+    "scan": {
+      "status": 200,
+      "body": "{\"total\":24,\"roots\":[{\"media_root\":\"${WORKDIR}/scan_restore/media_parent/library\",\"queued\":false,\"trigger\":\"manual\",\"runs\":1,\"total\":24,\"removed\""
+    },
+    "data_state_before_restore": {
+      "browser.db": 593920,
+      "browser.db-wal": 1001192,
+      "browser.db-shm": 32768
+    },
+    "restore": {
+      "status": 500,
+      "body": "Internal Server Error"
+    },
+    "data_state_after_scan": {
+      "browser.db": 143360,
+      "browser.db-wal": 1001192,
+      "browser.db-shm": 32768
+    },
+    "integrity_after_scan": {
+      "integrity_check": null,
+      "error": "DatabaseError: database disk image is malformed"
+    },
+    "reads_after_scan": {
+      "/api/movies?limit=1": {
+        "status": 500,
+        "body": "Internal Server Error"
+      },
+      "/api/categories": {
+        "status": 500,
+        "body": "Internal Server Error"
+      },
+      "/api/folders": {
+        "status": 500,
+        "body": "Internal Server Error"
+      },
+      "/api/detail/1": {
+        "status": 500,
+        "body": "Internal Server Error"
+      },
+      "/api/review-queue": {
+        "status": 500,
+        "body": "Internal Server Error"
+      },
+      "/api/favorites": {
+        "status": 500,
+        "body": "Internal Server Error"
+      }
+    },
+    "log_mentions_malformed": true,
+    "verdict": {
+      "read_api_500_after": true,
+      "integrity_degraded": true,
+      "malformed_in_log": true
+    }
+  },
+  {
+    "form": "page_size_mismatch",
+    "preconditions": [
+      "存在未 checkpoint 的 WAL（POST /api/progress）",
+      "有一条非池连接保持打开",
+      "恢复源是**合法** sqlite，但页大小是 1024（旧库 4096）"
+    ],
+    "steps": [
+      "POST /api/restore {path: <data_dir>/backups/empty_ps1024.db}"
+    ],
+    "held_connection": {
+      "held": true,
+      "value": [
+        24
+      ]
+    },
+    "candidate": {
+      "page_size": 1024,
+      "page_count": 41,
+      "size": 41984,
+      "integrity_check": "ok",
+      "movie_rows": 0
+    },
+    "data_state_before": {
+      "browser.db": 593920,
+      "browser.db-wal": 12392,
+      "browser.db-shm": 32768
+    },
+    "restore": {
+      "status": 200,
+      "body": "{\"ok\":true,\"message\":\"Database restored successfully\"}"
+    },
+    "data_state_after": {
+      "browser.db": 41984,
+      "browser.db-wal": 12392,
+      "browser.db-shm": 32768
+    },
+    "integrity_after": {
+      "integrity_check": "*** in database main ***",
+      "error": null,
+      "movies": 1,
+      "categories": 0,
+      "user_data": 0,
+      "integrity_check_first_lines": [
+        "*** in database main ***",
+        "Tree 35 page 35: free space corruption",
+        "Tree 34 page 34: free space corruption",
+        "Tree 33 page 33: free space corruption"
+      ],
+      "integrity_check_line_count": 4
+    },
+    "reads_after": {
+      "/api/movies?limit=1": {
+        "status": 200,
+        "body": "{\"movies\":[],\"total\":1}"
+      },
+      "/api/categories": {
+        "status": 200,
+        "body": "[]"
+      },
+      "/api/folders": {
+        "status": 500,
+        "body": "Internal Server Error"
+      },
+      "/api/detail/1": {
+        "status": 404,
+        "body": "{\"detail\":\"Movie not found\"}"
+      },
+      "/api/review-queue": {
+        "status": 200,
+        "body": "{\"movies\":[],\"total\":0}"
+      },
+      "/api/favorites": {
+        "status": 200,
+        "body": "{\"movies\":[],\"total\":0}"
+      }
+    },
+    "log_mentions_malformed": true,
+    "verdict": {
+      "restore_500": false,
+      "all_read_apis_500": false,
+      "malformed_in_log": true
+    }
+  }
+]

@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.03-blue?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.00-blue?style=flat-square" alt="Version"></a>
   <a href="https://github.com/ZASENJC/mediatree/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License"></a>
-  <img src="https://img.shields.io/badge/python-3.12+-blue?style=flat-square&logo=python" alt="Python">
+  <img src="https://img.shields.io/badge/rust-stable-B7410E?style=flat-square&logo=rust" alt="Rust">
   <img src="https://img.shields.io/badge/react-18-61DAFB?style=flat-square&logo=react" alt="React">
   <img src="https://img.shields.io/badge/docker-amd64|arm64-2496ED?style=flat-square&logo=docker" alt="Docker">
   <a href="https://github.com/ZASENJC/mediatree-app"><img src="https://img.shields.io/badge/android-app-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android App"></a>
@@ -24,15 +24,22 @@
 
 MediaTree is built for people who keep movies, TV shows, anime, and private niche libraries on their own disks. Point it at your folders, let it scan and enrich the files, then watch from the browser or stream to external players without running a heavy media stack.
 
+> **On 1.1.03 or earlier?** Version 1.2.00 moves the backend from Python to Rust and needs a new image. Your data and sign-ins are kept. Read the [upgrade steps](https://zasenjc.github.io/mediatree/en/guide/updates#from-the-python-version-to-the-rust-version) and make a backup first.
+
 ## Why MediaTree
 
 - **Your files stay where they are** - mount existing folders read-only and keep the original directory structure.
-- **Metadata without manual busywork** - scrape posters, titles, cast, seasons, episodes, and details from TMDB, Bangumi, and Javdatabase.
+- **Metadata without manual busywork** - get posters, titles, cast, seasons, episodes, and details from TMDB, Bangumi, and Javdatabase, and from NFO files next to your videos. New episodes are filled in automatically.
+- **Your progress stays with you** - watch progress, favorites, and tags follow a file when you rename or move it. A disk that goes offline does not cost you any records.
+- **Easy to find things** - search Chinese titles by pinyin, and let the health check list missing episodes, missing covers, and possible duplicates.
 - **Clearer folder browsing** - folder pages can show Chinese or English TMDB title logos, while episodes without stills fall back to shared landscape artwork.
-- **A player made for real libraries** - stream directly, seek with HTTP Range, transcode on demand, render ASS/SSA subtitles, show playback state in the browser tab, and open in IINA, mpv, VLC, or PiP.
-- **Useful from day one** - browse by library, folder tree, favorites, categories, or seasons; scan on startup or let the file watcher pick up changes.
-- **Works with more than the web UI** - the web player can generate external playback links and M3U playlists for VLC, IINA, and mpv.
+- **Extras stay out of the way** - put them in an `sp` folder inside the movie folder. They are hidden by default and shown on request.
+- **A player made for real libraries** - stream directly, seek, transcode on demand, render ASS/SSA subtitles, use picture-in-picture, or open in IINA, mpv, and VLC.
+- **Updates without worry** - back up the database automatically, and go back to the previous version by itself when a new one does not start.
 - **Simple to run at home** - Docker Compose, SQLite, persistent `./data`, linux/amd64 and linux/arm64 images.
+- **Extensible** - upload scraper plugins for more sites, and import themes to change the look.
+
+The web interface is in Chinese.
 
 For a mobile experience, pair it with the standalone Android client [ZASENJC/mediatree-app](https://github.com/ZASENJC/mediatree-app). It can connect to MediaTree, and it also works as an independent client for Jellyfin, Emby, SMB, and WebDAV.
 
@@ -50,7 +57,7 @@ For a mobile experience, pair it with the standalone Android client [ZASENJC/med
 
 ## Quick Deploy
 
-Create `.env` and `docker-compose.yml`, update the data and media paths in the comments, then start the container. You can either preset the admin account or create it on first launch.
+Create `.env` (it can be empty) and `docker-compose.yml`, update the data and media paths, then start the container.
 
 ```yaml
 services:
@@ -107,7 +114,7 @@ Start:
 docker compose up -d
 ```
 
-Open `http://localhost:27580`, sign in, scan your library, and start watching. If `AUTH_USER` / `AUTH_PASS` are not preset, the first launch asks you to create an admin account.
+Open `http://localhost:27580`, create the administrator account, and choose a scraper for each library. Scanning starts when you save.
 
 You can also clone the repo and use the example config:
 
@@ -123,7 +130,7 @@ docker compose up -d
 
 Docker Hub image: `zasenjc/mediatree:latest`
 
-The default image is size-optimized. It includes the lightweight `fonts-wqy-microhei` package and the bundled frontend subtitle fallback font, but it does not include full Noto CJK or emoji font packages by default. Upload custom fonts in Settings when you need wider subtitle coverage; maintainers only build with `INCLUDE_FULL_CJK_FONTS=true` or `INCLUDE_EMOJI_FONT=true` when a release explicitly needs those larger font packages.
+The image includes WenQuanYi Micro Hei and Source Han Sans. If ASS/SSA subtitles still miss characters, put the font files in `data/fonts/`.
 
 ## Configuration You Usually Need
 
@@ -131,35 +138,65 @@ The default image is size-optimized. It includes the lightweight `fonts-wqy-micr
 |---|---|
 | `AUTH_USER` / `AUTH_PASS` | Presets the admin login; leave empty to create it on first launch |
 | `PUID` / `PGID` | UID/GID used to run the container; on Linux/macOS check them with `id -u` and `id -g` |
+| `TZ` | Time zone, for example `Europe/London`; UTC when unset |
 | Media mounts | Configure in `docker-compose.yml` `volumes`, for example `/host/movies:/media/movies:ro` |
 | Data mount | Configure in `docker-compose.yml` `volumes`, for example `./data:/app/data` |
 | Web port | Configure in `docker-compose.yml` `ports`, for example `27580:80` |
-| `TMDB_ACCESS_TOKEN` | Optional, improves TMDB scraping; see the [docs](https://zasenjc.github.io/mediatree/en/guide/configuration#getting-a-tmdb-read-access-token) |
+| `TRUSTED_PROXIES` | IP address or network of your reverse proxy, such as Nginx or Caddy |
+| TMDB read access token | Enter it under Scrapers (刮削器) in the settings; see the [docs](https://zasenjc.github.io/mediatree/en/guide/configuration#getting-a-tmdb-read-access-token) |
 
-Javdatabase is now provided as a built-in scraper plugin; choose `Javdatabase` for the relevant library in Settings to use it. Scraper cache TTLs and the Javdatabase request interval are managed internally instead of being tuned from Settings or environment variables. Manual scans, rescrapes, and manual apply actions bypass cache, and empty results are not cached, so stale empty responses do not block later metadata fixes.
-
-See [.env.example](.env.example) for all options. Detailed setup, scraper behavior, playback, and troubleshooting live in the [Docs Site](https://zasenjc.github.io/mediatree/en/).
+Libraries, scrapers, automatic backup, and other everyday settings are in the web page. See [Configuration](https://zasenjc.github.io/mediatree/en/guide/configuration) and [.env.example](.env.example) for all options.
 
 ## Updates
 
-Most updates can be installed directly from Settings. MediaTree downloads a small app package into `./data`, so you usually do not need to pull a new Docker image. After an app-package update restarts successfully, MediaTree keeps the current package and one rollback package, then removes older packages. New installs that use `zasenjc/mediatree:latest` also start from the newest version.
+Open Data and updates (数据与更新) in the settings and click Check for updates (检查更新):
 
-For app-package releases, maintainers now build and push `zasenjc/mediatree:latest` locally instead of syncing DockerHub through GitHub Actions. Existing installs keep using the Settings app-package path, while new installs still start from the latest application baseline.
-
-Some releases show "full image update required". That usually means the runtime changed too, such as Python, ffmpeg, fonts, or startup behavior. The simplest path is to run the two host-side commands below. If you want Settings to perform full image updates automatically, mount `/var/run/docker.sock:/var/run/docker.sock` in `docker-compose.yml` and use an image that includes the Docker CLI; this gives the container control over Docker on the host, so leave it unmounted if you are unsure.
-
-For full image updates:
+- **App package update** (应用包更新): click Download and update (下载并更新). The service restarts by itself. If the new version does not start, MediaTree goes back automatically. You can also switch back yourself.
+- **Full image update needed** (需要完整镜像更新): run these two commands on the host.
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
 
+For backups, going back, and moving from the Python version, see [Updates & Rollback](https://zasenjc.github.io/mediatree/en/guide/updates).
+
+## Architecture
+
+The backend is written in Rust, the frontend in React and TypeScript. Both run in one container:
+
+- `mt-host` starts and watches the other processes. A service with a problem is restarted alone, and the rest keep running.
+- `mt-gateway` handles sign-ins and web requests. `mt-storaged` is the only writer of the SQLite database.
+- Scanning, metadata, playback, subtitles, backups, updates, and other features each run in their own process.
+- Scrapers are Wasm plugins. They run in isolation and can only reach the sites they declare.
+
+See the [architecture map](docs/ARCHITECTURE.md) (Chinese) for details.
+
+## Development
+
+You need Rust stable, Node.js 22 or newer, and Docker:
+
+```bash
+# Build the image
+docker build -t mediatree:local .
+
+# Backend checks
+cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace
+
+# Frontend
+cd frontend && npm ci --legacy-peer-deps && npm run dev
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the full requirements and checks (Chinese). To write a scraper plugin, see the [plugin guide](https://zasenjc.github.io/mediatree/development/scraper-plugin-guide) (Chinese).
+
 ## Documentation
 
 | Document | Description |
 |---|---|
 | [Docs Site](https://zasenjc.github.io/mediatree/en/) | Recommended entry for deployment, configuration, scraping, updates, API, and development docs |
+| [Documentation map](docs/README.md) | Index of repository docs (Chinese) |
+| [Architecture map](docs/ARCHITECTURE.md) | Processes, modules, and repository layout (Chinese) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, checks, and commit conventions (Chinese) |
 | [README.md](README.md) | 简体中文 README |
 | [CHANGELOG.md](CHANGELOG.md) | Version history and release notes |
 | [CLAUDE.md](CLAUDE.md) | Development and AI-assisted maintenance notes |

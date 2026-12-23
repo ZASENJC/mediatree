@@ -1,0 +1,38 @@
+[package]
+name = "mt-auth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "MediaTree auth primitives: token signing, PBKDF2 storage, download tokens"
+
+# C7's shared library for 05-data-compat.md section 2. Everything here is a pure
+# function of its inputs so the golden vectors can be replayed without a clock, a
+# config file or a network.
+#
+# The dependency set follows ADR-004 (RustCrypto for digests) and `rust/deny.toml`
+# (no OpenSSL, no fancy-regex). PBKDF2 itself is implemented in `src/password.rs`
+# rather than pulled in as a crate: the algorithm is ten lines of HMAC, the
+# iteration count is part of the storage format, and keeping it local makes the
+# format auditable in one screen.
+[dependencies]
+# hmac + sha2 + subtle are the standard RustCrypto combination for HMAC-SHA256 and
+# constant-time comparison. `subtle` is separate because `hmac` does not expose its
+# comparison primitive for arbitrary byte slices.
+hmac.workspace = true
+# `token_nonce` reproduces `secrets.token_urlsafe(18)`.
+base64.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+# OS entropy for salts: the same source `os.urandom` / `secrets` use.
+getrandom.workspace = true
+
+[dev-dependencies]
+# `serde_json` replays fixtures/golden/auth_gateway/*.json directly instead of
+# copying the vectors into Rust source, so a regenerated golden makes the test fail
+# loudly rather than silently keep testing stale values.
+serde_json.workspace = true
+
+[lints]
+workspace = true

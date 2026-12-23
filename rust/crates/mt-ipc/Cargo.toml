@@ -1,0 +1,25 @@
+[package]
+name = "mt-ipc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "MediaTree internal IPC: UDS client/server, X-MT-* headers, internal token, NDJSON streams"
+
+[dependencies]
+# Safe descriptor-relative filesystem operations, ownership checks and nonblocking probe.
+rustix = { workspace = true, features = ["fs", "net"] }
+# A cancellable request future shared by the async and blocking entry points.
+tokio = { workspace = true, features = ["rt", "time", "io-util", "net", "macros"] }
+# Constant-time comparison for `X-MT-Internal-Token`. A normal `==` on a 64-char hex
+# string leaks the length of the matching prefix through timing; it is a cheap fix and
+# the token is the only thing standing between a compromised process and the module.
+subtle.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,19 @@
+<movie>
+  <title>The Matrix (Fixture)</title>
+  <originaltitle>The Matrix</originaltitle>
+  <year>1999</year>
+  <premiered>1999-03-31</premiered>
+  <rating>8.2</rating>
+  <runtime>2</runtime>
+  <plot>A4 fixture NFO, not a real movie.</plot>
+  <genre>Action</genre>
+  <genre>Sci-Fi</genre>
+  <director>Fixture Director</director>
+  <studio>Fixture Studio</studio>
+  <actor>
+    <name>Actor One</name>
+  </actor>
+  <actor>
+    <name>Actor Two</name>
+  </actor>
+</movie>

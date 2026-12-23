@@ -1,0 +1,50 @@
+{
+ "aggregate_sha256": "73f4465598632468746ce728ffb98470324a49eca4d00eee85df20426abad04d",
+ "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+ "generator": "tools/golden/tmdb.py",
+ "offline": "1",
+ "outputs": {
+  "tmdb.a4_query_hitrate.json": "c68d4baf3f9c5b138b2bbf9a14f1b912419bab92a9c6076919d23c925fd0ea8f",
+  "tmdb.apply_fields.json": "48cf185ba7b4de8f21295b8efb8f22c3ceb256fcac9e22ef98a6d2664f5bf8f1",
+  "tmdb.apply_write.json": "103eef62faff4488ef58cdbfc779e17e73f30a9ffdc7dac07b1f92fc5779bcdf",
+  "tmdb.auto_path.json": "d48c7bd054872ccc28f79c4bc4e498838512eec897de50876993c0734ba18228",
+  "tmdb.cache.json": "1b58857384748249e3c20daf0908047f7000e6564a6edf0f36f7cb4be49a4ba2",
+  "tmdb.chain.json": "6ba3a8e059bae145aff9e6c4e698893d3a8c3e33500dfbd67d596e74ea92be75",
+  "tmdb.collection.json": "304e701e0ab8c20efc2e7c592dd105bb83561f02e89fae9db9222d9d5f48c947",
+  "tmdb.detail.json": "89ea1d83a2b7867a3fcc9cbf1d4491d7c9ff4a5682e913776cd998d49e64dffe",
+  "tmdb.extras.json": "511ec9381f30a2ba04a1c732496542156c026037c12d38ed6d92f9ceba33d23e",
+  "tmdb.logo.json": "35fe0abda365961c01871ab95880a9c83a83fd5d3417011619e5795032f57a69",
+  "tmdb.replay.json": "30d7927879e0c295cb9c3c36f2efbaac8b6fefb9f75d86a87598d17847e840ef",
+  "tmdb.search.json": "7e63919d4ba336531a30fb68b73419505d113ee96c38e36c498ba531532769ef",
+  "tmdb.season.json": "46138999368d962d350c34d440c0e15b4ef5f3daff304ae3a780250fb90bcfe6",
+  "tmdb.season_merge.json": "c3a82b1e8807a4a99cf7566fc58b8270147eda8e28984c5967351f48eac15f15",
+  "tmdb.transport.json": "fd7ef65ad8958b57169f3b26bd5478d3f7d7888bcd87923d01fb91187e2159eb"
+ },
+ "python_isolated": true,
+ "python_version": "Python 3.11.15",
+ "replay": {
+  "hits": 39,
+  "misses_total": 0,
+  "unique_hits": 39,
+  "unique_misses": []
+ },
+ "schema": "mediatree.golden.tmdb/1",
+ "source_sha256": {
+  "backend/app/config.py": "8cc0adb5b5e2937c96f6219feb11f457a0d5ca6f0de3d1d1c5cc742382f5f6e4",
+  "backend/app/database.py": "711676a2fb84786cdfb3983e6c43d915de412d077dfc4d2f43e5cb6169e14cae",
+  "backend/app/db/migrations.py": "113bad5d20ad5a0bba42b290b9d2dcc583d48afd3fe551b2dc7ec057dd77fded",
+  "backend/app/scraper_cache_policy.py": "1dbeceed00ae703e234a72b98d3e8e0c8e8cf9152c05582abf78a8341134e34b",
+  "backend/app/scrapers/auto_scraper.py": "54b59683f9ae07b227707f26c64fea13317a3adcf7cc4467a02abb1fc30a8b46",
+  "backend/app/scrapers/base.py": "e6af62c9457220a3b94c213941468eebfcc4e8c844911d42f2af1540d495ef69",
+  "backend/app/scrapers/registry.py": "ddd6ea27b5d5bfd32454ffad0e7ea62e6ed5cbc9a2892951979e961ea25f7978",
+  "backend/app/scrapers/tmdb_collection_scraper.py": "6dc52cd24f44d6dccfc61af31085a8059a1b850971c3bce79e028e7522b80c92",
+  "backend/app/scrapers/tmdb_scraper.py": "36ba666ac0975b9591916dbf0eb1d376b8628988bf2bb6bd7a27d2f718a9db4e",
+  "backend/app/scrapers/utils.py": "84c7759e92c50ccc5f9253b8ac1f8e0fbe9b6d206d3736c2cb25ac2d37701620",
+  "backend/app/title_match.py": "03053b43f29b53ad3f4aeaed257e4536c6558367b454079bcfd77f438066f4dd",
+  "backend/app/tmdb.py": "40998bcd9940448ce2b1c744c503aee252417bcadfe45a2aec098e4735112b58"
+ },
+ "task_card": "B4",
+ "topic": "tmdb",
+ "tz": "UTC",
+ "upstream_tape": "fixtures/upstream/tape.jsonl"
+}

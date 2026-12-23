@@ -1,0 +1,179 @@
+[
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Season 1/Film.mkv": {
+        "content_role": "main",
+        "cover_local": null,
+        "cover_remote": null,
+        "fanart_local": null
+      },
+      "fixtures/media/Season_1/Bonus/Film.mkv": {
+        "content_role": "main",
+        "cover_local": "f751bee70c0110bf",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": null
+      },
+      "fixtures/media/Season_1/Film.mkv": {
+        "content_role": "main",
+        "cover_local": "f751bee70c0110bf",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": null
+      },
+      "fixtures/neighbor/Season_1/Bonus/Film.mkv": {
+        "content_role": "main",
+        "cover_local": null,
+        "cover_remote": null,
+        "fanart_local": null
+      }
+    },
+    "case": "literal_name_cover",
+    "entry": "asgi",
+    "files_after": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "files_before": {},
+    "frozen_sql_predicate": "(folder_levels='Season_1' OR folder_levels LIKE 'Season_1/%') AND media_root='fixtures/media'",
+    "movie_delta_by_path": {
+      "fixtures/media/Season_1/Bonus/Film.mkv": {
+        "cover_local": {
+          "after": "f751bee70c0110bf",
+          "before": null
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      },
+      "fixtures/media/Season_1/Film.mkv": {
+        "cover_local": {
+          "after": "f751bee70c0110bf",
+          "before": null
+        },
+        "cover_remote": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": null
+        },
+        "updated_at": {
+          "after": "<now>",
+          "before": "2000-01-01 00:00:00"
+        }
+      }
+    },
+    "read_only_projection_by_path": {
+      "fixtures/media/Season 1/Bonus/Film.mkv": true
+    },
+    "request": {
+      "json": {
+        "folder": "Season_1",
+        "media_root": "fixtures/media",
+        "url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "method": "POST",
+      "path": "/api/folder/cover"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [
+      "GET https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+    ],
+    "upstream_misses": []
+  },
+  {
+    "artwork_after_by_path": {
+      "fixtures/media/Season 1/Film.mkv": {
+        "content_role": "main",
+        "cover_local": null,
+        "cover_remote": null,
+        "fanart_local": null
+      },
+      "fixtures/media/Season_1/Bonus/Film.mkv": {
+        "content_role": "main",
+        "cover_local": "f751bee70c0110bf",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/media/Season_1/Film.mkv": {
+        "content_role": "main",
+        "cover_local": "f751bee70c0110bf",
+        "cover_remote": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+        "fanart_local": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "fixtures/neighbor/Season_1/Bonus/Film.mkv": {
+        "content_role": "main",
+        "cover_local": null,
+        "cover_remote": null,
+        "fanart_local": null
+      }
+    },
+    "case": "literal_name_backdrop",
+    "entry": "asgi",
+    "files_after": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "files_before": {
+      "covers/f751bee70c0110bf.jpg": {
+        "format": "JPEG",
+        "height": 281,
+        "key": "f751bee70c0110bf",
+        "width": 500
+      }
+    },
+    "frozen_sql_predicate": "(folder_levels='Season_1' OR folder_levels LIKE 'Season_1/%') AND media_root='fixtures/media'",
+    "movie_delta_by_path": {
+      "fixtures/media/Season_1/Bonus/Film.mkv": {
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": null
+        }
+      },
+      "fixtures/media/Season_1/Film.mkv": {
+        "fanart_local": {
+          "after": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg",
+          "before": null
+        }
+      }
+    },
+    "read_only_projection_by_path": {
+      "fixtures/media/Season 1/Bonus/Film.mkv": true
+    },
+    "request": {
+      "json": {
+        "folder": "Season_1",
+        "media_root": "fixtures/media",
+        "url": "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg"
+      },
+      "method": "POST",
+      "path": "/api/folder/backdrop"
+    },
+    "response": {
+      "content_type": "application/json",
+      "json": {
+        "ok": true
+      },
+      "status": 200
+    },
+    "scraper_cache_delta": {},
+    "upstream_hits": [],
+    "upstream_misses": []
+  }
+]

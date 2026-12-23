@@ -1,0 +1,82 @@
+{
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "conventions": {
+    "concurrency": "并发场景只记录状态码、是否空结果、能否继续写、integrity_check",
+    "data_dir": "每个场景一个全新临时目录，用完删除；不触碰主仓库 data/",
+    "network": "MT_NET_OFFLINE=1，上游走 fixtures/upstream 回放",
+    "paths": "临时 DATA_DIR / WORKDIR 归一化为 ${WORKDIR}",
+    "sizes": "tar.gz 的压缩长度只记录量级（10^N），字节级长度不具可比性",
+    "timestamps": "响应头 date / last-modified / etag 不记录；content-disposition 里的 %Y%m%d_%H%M%S 归一化为 ${TS}；响应体里的 datetime 归一化为 ${DATETIME}"
+  },
+  "files": {
+    "archive_traversal.json": {
+      "bytes": 3895,
+      "sha256": "ca2d0f4e558680f60fa456c7127a0e90e4f64de284ae17abc65429118b975802"
+    },
+    "backup_matrix.json": {
+      "bytes": 3137,
+      "sha256": "96f12be1c309539adb0434b8c99e26248e4f833f9314bdd814fd5be2f9437630"
+    },
+    "f06.json": {
+      "bytes": 2239,
+      "sha256": "baf7213f3cd51a2ff7356f2e31bc7cd4cfdf8b7f8219f4c4a52b7b947fdfb531"
+    },
+    "f06_repro.json": {
+      "bytes": 6720,
+      "sha256": "074c939ab98e3cc614c705ed171dabf67c99c2f12d6a074b3931d35a5bf265b4"
+    },
+    "memory.json": {
+      "bytes": 382,
+      "sha256": "d21605dc2ee35a71a6cf0456783a84a56bea2cffe1adc1f6681cd2a7701ce542"
+    },
+    "path_validation.json": {
+      "bytes": 5833,
+      "sha256": "adca01662a2c2193c3294fa297ed17821e834ef4466deed1ae120663e9615ecc"
+    },
+    "restore_matrix.json": {
+      "bytes": 4990,
+      "sha256": "26abb911e7163ff252af3d7868b437722abb4f7512a85ebd7a5f1c16af06cff6"
+    },
+    "upload_validation.json": {
+      "bytes": 4213,
+      "sha256": "ecd85c76636580f06f2e4684595c66d1b40c45a7927b4c7b5062117a39acdc2a"
+    }
+  },
+  "generator": "tools/golden/backup.py",
+  "input_db": {
+    "path": "fixtures/db/golden.db",
+    "sha256": "9032163276062a3c37d32358b903ba4b3b284ffad6bae0c176a45508cca399b5"
+  },
+  "probes": [
+    "tools/golden/backup_f06_repro.py",
+    "tools/golden/backup_matrix.py",
+    "tools/golden/backup_f06.py",
+    "tools/golden/backup_memory.py"
+  ],
+  "python_sources": [
+    {
+      "path": "backend/app/routers/backup.py",
+      "scope": "全部 3 个路由 + 2 个辅助函数"
+    },
+    {
+      "path": "backend/app/database.py",
+      "scope": "get_db_pool / close_db_pool / init_db / upsert_movie"
+    },
+    {
+      "path": "backend/app/config.py",
+      "scope": "data_dir / db_path / covers_dir"
+    },
+    {
+      "path": "backend/app/security.py",
+      "scope": "AuthMiddleware 白名单"
+    },
+    {
+      "path": "backend/app/db/migrations.py",
+      "scope": "init_schema（restore 后重建池时调用）"
+    }
+  ],
+  "schema": "mediatree.golden.backup/1",
+  "servers": [
+    "tools/golden/backup_server.py"
+  ]
+}

@@ -1,0 +1,1044 @@
+{
+ "episode_1_1": {
+  "air_date": "2011-04-17",
+  "cast": [
+   {
+    "character": "Tyrion 'The Halfman' Lannister",
+    "id": 22970,
+    "name": "彼特·丁拉基",
+    "person_id": "22970",
+    "profile_path": "https://image.tmdb.org/t/p/w185/9CAd7wr8QZyIN0E7nm8v1B6WkGn.jpg"
+   },
+   {
+    "character": "Jon Snow",
+    "id": 239019,
+    "name": "基特·哈灵顿",
+    "person_id": "239019",
+    "profile_path": "https://image.tmdb.org/t/p/w185/iGXlJbExWwZmo9sUDsYuzf4Sv4y.jpg"
+   },
+   {
+    "character": "Lord Eddard 'Ned' Stark",
+    "id": 48,
+    "name": "肖恩·宾",
+    "person_id": "48",
+    "profile_path": "https://image.tmdb.org/t/p/w185/kTjiABk3TJ3yI0Cto5RsvyT6V3o.jpg"
+   },
+   {
+    "character": "Robert Baratheon",
+    "id": 13633,
+    "name": "马克·艾迪",
+    "person_id": "13633",
+    "profile_path": "https://image.tmdb.org/t/p/w185/4ao6jitEAxmQDlJheEOKT8lhJI8.jpg"
+   },
+   {
+    "character": "Robb Stark",
+    "id": 512991,
+    "name": "理查德·麦登",
+    "person_id": "512991",
+    "profile_path": "https://image.tmdb.org/t/p/w185/9QQFfVZ6PLe3WVmOL56wGNOnbGL.jpg"
+   },
+   {
+    "character": "Sir Jaime 'Kingslayer' Lannister",
+    "id": 12795,
+    "name": "尼古拉·科斯特-瓦尔道",
+    "person_id": "12795",
+    "profile_path": "https://image.tmdb.org/t/p/w185/rpFOERbHkj7GWxkinUNiQ76sSGk.jpg"
+   },
+   {
+    "character": "Cersei Lannister",
+    "id": 17286,
+    "name": "琳娜·海蒂",
+    "person_id": "17286",
+    "profile_path": "https://image.tmdb.org/t/p/w185/cDyZLf8ddz0EgoUjpv4jjzy7qxA.jpg"
+   },
+   {
+    "character": "Catelyn Stark",
+    "id": 20057,
+    "name": "米歇尔·费尔利",
+    "person_id": "20057",
+    "profile_path": "https://image.tmdb.org/t/p/w185/eBKT3hf2W2YRwqgcKU92zfEttKp.jpg"
+   },
+   {
+    "character": "Daenerys Targaryen",
+    "id": 1223786,
+    "name": "艾米莉亚·克拉克",
+    "person_id": "1223786",
+    "profile_path": "https://image.tmdb.org/t/p/w185/iFY6t7Ux9r70WB7Sp0TTVz6eGtm.jpg"
+   },
+   {
+    "character": "Arya Stark",
+    "id": 1181313,
+    "name": "麦茜·威廉姆斯",
+    "person_id": "1181313",
+    "profile_path": "https://image.tmdb.org/t/p/w185/zk1rlBVci2fmnFhMezaPpa4kwZF.jpg"
+   },
+   {
+    "character": "Ser Jorah Mormont",
+    "id": 20508,
+    "name": "伊恩·格雷",
+    "person_id": "20508",
+    "profile_path": "https://image.tmdb.org/t/p/w185/d9CKAAiV1HvSnzzmpDzD0mC0HlX.jpg"
+   },
+   {
+    "character": "Brandon 'Bran' Stark",
+    "id": 239020,
+    "name": "艾萨克·亨普斯特德·赖特",
+    "person_id": "239020",
+    "profile_path": "https://image.tmdb.org/t/p/w185/g6ZreLmGrrOzaUCGVFRNPAWfcso.jpg"
+   },
+   {
+    "character": "Petyr 'Littlefinger' Baelish",
+    "id": 49735,
+    "name": "艾丹·吉伦",
+    "person_id": "49735",
+    "profile_path": "https://image.tmdb.org/t/p/w185/fWWRgyJEGjOPcx43CaFiUCWMBLo.jpg"
+   },
+   {
+    "character": "Sansa Stark",
+    "id": 1001657,
+    "name": "苏菲·特纳",
+    "person_id": "1001657",
+    "profile_path": "https://image.tmdb.org/t/p/w185/8ur4aHFakVCinWk0cvrGO8qAUhv.jpg"
+   },
+   {
+    "character": "Viserys Targaryen",
+    "id": 205258,
+    "name": "哈里·劳埃德",
+    "person_id": "205258",
+    "profile_path": "https://image.tmdb.org/t/p/w185/qZSf6OzRpDaZdOCX6pynSRp6jVV.jpg"
+   },
+   {
+    "character": "Sandor 'The Hound' Clegane",
+    "id": 3075,
+    "name": "罗伊·麦克凯恩",
+    "person_id": "3075",
+    "profile_path": "https://image.tmdb.org/t/p/w185/meEHyiCRXTTCiYQMzP4VEdvEuD0.jpg"
+   },
+   {
+    "character": "Theon Greyjoy",
+    "id": 71586,
+    "name": "阿尔菲·艾伦",
+    "person_id": "71586",
+    "profile_path": "https://image.tmdb.org/t/p/w185/aF3SyXNd2JfktnYkUvC1tsFHJDu.jpg"
+   },
+   {
+    "character": "Joffrey Baratheon",
+    "id": 489467,
+    "name": "杰克·格里森",
+    "person_id": "489467",
+    "profile_path": "https://image.tmdb.org/t/p/w185/97NkocCiLUwNzMDYjngSm5soGlN.jpg"
+   },
+   {
+    "character": "Khal Drogo",
+    "id": 117642,
+    "name": "杰森·莫玛",
+    "person_id": "117642",
+    "profile_path": "https://image.tmdb.org/t/p/w185/3troAR6QbSb6nUFMDu61YCCWLKa.jpg"
+   },
+   {
+    "character": "Benjen Stark",
+    "id": 119783,
+    "name": "约瑟夫·马勒",
+    "person_id": "119783",
+    "profile_path": "https://image.tmdb.org/t/p/w185/1Ocb9v3h54beGVoJMm4w50UQhLf.jpg"
+   },
+   {
+    "character": "Rickon Stark",
+    "id": 1050248,
+    "name": "阿特·帕金森",
+    "person_id": "1050248",
+    "profile_path": "https://image.tmdb.org/t/p/w185/ejAKOJME1DsvHECLWdQ7dEtXyyc.jpg"
+   },
+   {
+    "character": "Hodor",
+    "id": 1223792,
+    "name": "克里斯蒂安·奈恩",
+    "person_id": "1223792",
+    "profile_path": "https://image.tmdb.org/t/p/w185/dlbq6cCW0xdpFY15q6flP6lDXWV.jpg"
+   },
+   {
+    "character": "Will",
+    "id": 75076,
+    "name": "布朗森·韦伯",
+    "person_id": "75076",
+    "profile_path": "https://image.tmdb.org/t/p/w185/foMvmr6ch16GGM1L413KA9UQKIO.jpg"
+   },
+   {
+    "character": "Jon Arryn",
+    "id": 11282,
+    "name": "约翰·斯坦丁",
+    "person_id": "11282",
+    "profile_path": "https://image.tmdb.org/t/p/w185/hQpTeZDljWR2F9n1PcL7sXilwCE.jpg"
+   },
+   {
+    "character": "Waymar Royce",
+    "id": 1864916,
+    "name": "罗伯·奥斯特莱尔",
+    "person_id": "1864916",
+    "profile_path": "https://image.tmdb.org/t/p/w185/wwsP4vXDWbClGiGOznSR4dJjim2.jpg"
+   },
+   {
+    "character": "Pentoshi Servant",
+    "id": 1864921,
+    "name": "拉尼亚·祖阿里",
+    "person_id": "1864921",
+    "profile_path": "https://image.tmdb.org/t/p/w185/vwV5Dp6rX38FjjgIBRNxPtmn8Ma.jpg"
+   },
+   {
+    "character": "Gared",
+    "id": 191751,
+    "name": "德莫特·基尼",
+    "person_id": "191751",
+    "profile_path": "https://image.tmdb.org/t/p/w185/nvXkSjiw3cgpGRmeKRwQkgdprb5.jpg"
+   },
+   {
+    "character": "White Walker #1",
+    "id": 946696,
+    "name": "伊恩·怀特",
+    "person_id": "946696",
+    "profile_path": "https://image.tmdb.org/t/p/w185/svlJyDgPbTHoGjbQKU4S2J6g5hi.jpg"
+   },
+   {
+    "character": "White Walker #2",
+    "id": 25451,
+    "name": "斯宾塞·怀尔丁",
+    "person_id": "25451",
+    "profile_path": "https://image.tmdb.org/t/p/w185/4NMcve4Nckpi653znyYOnoS4Mci.jpg"
+   },
+   {
+    "character": "Wight Wildling Girl",
+    "id": 3284663,
+    "name": "克莱尔·赖特",
+    "person_id": "3284663",
+    "profile_path": "https://image.tmdb.org/t/p/w185/rx6NoCpwoYQUy4VzMyYGA0R6k5V.jpg"
+   },
+   {
+    "character": "Jory Cassel",
+    "id": 1833,
+    "name": "杰米·西弗斯",
+    "person_id": "1833",
+    "profile_path": "https://image.tmdb.org/t/p/w185/bdEyp4f1VUEepihC6vyqCGP6k2s.jpg"
+   },
+   {
+    "character": "Septa Mordane",
+    "id": 438859,
+    "name": "苏珊·布朗",
+    "person_id": "438859",
+    "profile_path": "https://image.tmdb.org/t/p/w185/rbi81V4GUsOqjUfLvnoHj4lIAMf.jpg"
+   },
+   {
+    "character": "Illyrio Mopatis",
+    "id": 11279,
+    "name": "罗杰·阿拉姆",
+    "person_id": "11279",
+    "profile_path": "https://image.tmdb.org/t/p/w185/hrtVjATnltwatFCOjhtCZTnN2hW.jpg"
+   },
+   {
+    "character": "Qotho",
+    "id": 234907,
+    "name": "达尔·萨利姆",
+    "person_id": "234907",
+    "profile_path": "https://image.tmdb.org/t/p/w185/mqIH4exzdXXU47ykPohDTAkZ8tN.jpg"
+   },
+   {
+    "character": "Maester Luwin",
+    "id": 20425,
+    "name": "唐纳德·桑普特",
+    "person_id": "20425",
+    "profile_path": "https://image.tmdb.org/t/p/w185/jfdH7vojRZ3fRSesLF8K3tZwwtq.jpg"
+   },
+   {
+    "character": "Rodrik Cassel",
+    "id": 63141,
+    "name": "罗恩·多纳基",
+    "person_id": "63141",
+    "profile_path": "https://image.tmdb.org/t/p/w185/vnBM7idgiyXoat1E8IBKGekx2GS.jpg"
+   },
+   {
+    "character": "Myrcella Baratheon",
+    "id": 1600544,
+    "name": "艾米·理查森",
+    "person_id": "1600544",
+    "profile_path": "https://image.tmdb.org/t/p/w185/97wwITEknXx7MbQda71NegQvJtz.jpg"
+   },
+   {
+    "character": "Ros",
+    "id": 1014921,
+    "name": "埃斯梅·比安科",
+    "person_id": "1014921",
+    "profile_path": "https://image.tmdb.org/t/p/w185/3SV97kbZMdUmm6PvSGokM4pvLd4.jpg"
+   },
+   {
+    "character": "Tommen Baratheon",
+    "id": 1600543,
+    "name": "卡勒姆·瓦里",
+    "person_id": "1600543",
+    "profile_path": null
+   },
+   {
+    "character": "Dancer",
+    "id": 1488470,
+    "name": "Coral Messam",
+    "person_id": "1488470",
+    "profile_path": null
+   }
+  ],
+  "crew": [
+   {
+    "id": 44797,
+    "job": "Director",
+    "name": "蒂莫西·范·帕顿",
+    "person_id": "44797",
+    "profile_path": "https://image.tmdb.org/t/p/w185/vwcARZBg4PEzOwnPsXdjRWeUVrZ.jpg"
+   },
+   {
+    "id": 228068,
+    "job": "Writer",
+    "name": "D·B·威斯",
+    "person_id": "228068",
+    "profile_path": "https://image.tmdb.org/t/p/w185/6Wt006TIQoDSSnl0YaKihfn3w7K.jpg"
+   },
+   {
+    "id": 9813,
+    "job": "Writer",
+    "name": "大卫·贝尼奥夫",
+    "person_id": "9813",
+    "profile_path": "https://image.tmdb.org/t/p/w185/xvNN5huL0X8yJ7h3IZfGG4O2zBD.jpg"
+   },
+   {
+    "id": 18077,
+    "job": "Editor",
+    "name": "Oral Norrie Ottey",
+    "person_id": "18077",
+    "profile_path": null
+   },
+   {
+    "id": 1318704,
+    "job": "Director of Photography",
+    "name": "阿利克·萨哈罗夫",
+    "person_id": "1318704",
+    "profile_path": "https://image.tmdb.org/t/p/w185/nsawlXcvphwnzz66ULKwMl9sKUx.jpg"
+   }
+  ],
+  "episode_number": 1,
+  "guest_stars": [
+   {
+    "character": "Tyrion 'The Halfman' Lannister",
+    "id": 22970,
+    "name": "彼特·丁拉基",
+    "person_id": "22970",
+    "profile_path": "https://image.tmdb.org/t/p/w185/9CAd7wr8QZyIN0E7nm8v1B6WkGn.jpg"
+   },
+   {
+    "character": "Jon Snow",
+    "id": 239019,
+    "name": "基特·哈灵顿",
+    "person_id": "239019",
+    "profile_path": "https://image.tmdb.org/t/p/w185/iGXlJbExWwZmo9sUDsYuzf4Sv4y.jpg"
+   },
+   {
+    "character": "Lord Eddard 'Ned' Stark",
+    "id": 48,
+    "name": "肖恩·宾",
+    "person_id": "48",
+    "profile_path": "https://image.tmdb.org/t/p/w185/kTjiABk3TJ3yI0Cto5RsvyT6V3o.jpg"
+   },
+   {
+    "character": "Robert Baratheon",
+    "id": 13633,
+    "name": "马克·艾迪",
+    "person_id": "13633",
+    "profile_path": "https://image.tmdb.org/t/p/w185/4ao6jitEAxmQDlJheEOKT8lhJI8.jpg"
+   },
+   {
+    "character": "Robb Stark",
+    "id": 512991,
+    "name": "理查德·麦登",
+    "person_id": "512991",
+    "profile_path": "https://image.tmdb.org/t/p/w185/9QQFfVZ6PLe3WVmOL56wGNOnbGL.jpg"
+   },
+   {
+    "character": "Sir Jaime 'Kingslayer' Lannister",
+    "id": 12795,
+    "name": "尼古拉·科斯特-瓦尔道",
+    "person_id": "12795",
+    "profile_path": "https://image.tmdb.org/t/p/w185/rpFOERbHkj7GWxkinUNiQ76sSGk.jpg"
+   },
+   {
+    "character": "Cersei Lannister",
+    "id": 17286,
+    "name": "琳娜·海蒂",
+    "person_id": "17286",
+    "profile_path": "https://image.tmdb.org/t/p/w185/cDyZLf8ddz0EgoUjpv4jjzy7qxA.jpg"
+   },
+   {
+    "character": "Catelyn Stark",
+    "id": 20057,
+    "name": "米歇尔·费尔利",
+    "person_id": "20057",
+    "profile_path": "https://image.tmdb.org/t/p/w185/eBKT3hf2W2YRwqgcKU92zfEttKp.jpg"
+   },
+   {
+    "character": "Daenerys Targaryen",
+    "id": 1223786,
+    "name": "艾米莉亚·克拉克",
+    "person_id": "1223786",
+    "profile_path": "https://image.tmdb.org/t/p/w185/iFY6t7Ux9r70WB7Sp0TTVz6eGtm.jpg"
+   },
+   {
+    "character": "Arya Stark",
+    "id": 1181313,
+    "name": "麦茜·威廉姆斯",
+    "person_id": "1181313",
+    "profile_path": "https://image.tmdb.org/t/p/w185/zk1rlBVci2fmnFhMezaPpa4kwZF.jpg"
+   },
+   {
+    "character": "Ser Jorah Mormont",
+    "id": 20508,
+    "name": "伊恩·格雷",
+    "person_id": "20508",
+    "profile_path": "https://image.tmdb.org/t/p/w185/d9CKAAiV1HvSnzzmpDzD0mC0HlX.jpg"
+   },
+   {
+    "character": "Brandon 'Bran' Stark",
+    "id": 239020,
+    "name": "艾萨克·亨普斯特德·赖特",
+    "person_id": "239020",
+    "profile_path": "https://image.tmdb.org/t/p/w185/g6ZreLmGrrOzaUCGVFRNPAWfcso.jpg"
+   },
+   {
+    "character": "Petyr 'Littlefinger' Baelish",
+    "id": 49735,
+    "name": "艾丹·吉伦",
+    "person_id": "49735",
+    "profile_path": "https://image.tmdb.org/t/p/w185/fWWRgyJEGjOPcx43CaFiUCWMBLo.jpg"
+   },
+   {
+    "character": "Sansa Stark",
+    "id": 1001657,
+    "name": "苏菲·特纳",
+    "person_id": "1001657",
+    "profile_path": "https://image.tmdb.org/t/p/w185/8ur4aHFakVCinWk0cvrGO8qAUhv.jpg"
+   },
+   {
+    "character": "Viserys Targaryen",
+    "id": 205258,
+    "name": "哈里·劳埃德",
+    "person_id": "205258",
+    "profile_path": "https://image.tmdb.org/t/p/w185/qZSf6OzRpDaZdOCX6pynSRp6jVV.jpg"
+   },
+   {
+    "character": "Sandor 'The Hound' Clegane",
+    "id": 3075,
+    "name": "罗伊·麦克凯恩",
+    "person_id": "3075",
+    "profile_path": "https://image.tmdb.org/t/p/w185/meEHyiCRXTTCiYQMzP4VEdvEuD0.jpg"
+   },
+   {
+    "character": "Theon Greyjoy",
+    "id": 71586,
+    "name": "阿尔菲·艾伦",
+    "person_id": "71586",
+    "profile_path": "https://image.tmdb.org/t/p/w185/aF3SyXNd2JfktnYkUvC1tsFHJDu.jpg"
+   },
+   {
+    "character": "Joffrey Baratheon",
+    "id": 489467,
+    "name": "杰克·格里森",
+    "person_id": "489467",
+    "profile_path": "https://image.tmdb.org/t/p/w185/97NkocCiLUwNzMDYjngSm5soGlN.jpg"
+   },
+   {
+    "character": "Khal Drogo",
+    "id": 117642,
+    "name": "杰森·莫玛",
+    "person_id": "117642",
+    "profile_path": "https://image.tmdb.org/t/p/w185/3troAR6QbSb6nUFMDu61YCCWLKa.jpg"
+   },
+   {
+    "character": "Benjen Stark",
+    "id": 119783,
+    "name": "约瑟夫·马勒",
+    "person_id": "119783",
+    "profile_path": "https://image.tmdb.org/t/p/w185/1Ocb9v3h54beGVoJMm4w50UQhLf.jpg"
+   },
+   {
+    "character": "Rickon Stark",
+    "id": 1050248,
+    "name": "阿特·帕金森",
+    "person_id": "1050248",
+    "profile_path": "https://image.tmdb.org/t/p/w185/ejAKOJME1DsvHECLWdQ7dEtXyyc.jpg"
+   },
+   {
+    "character": "Hodor",
+    "id": 1223792,
+    "name": "克里斯蒂安·奈恩",
+    "person_id": "1223792",
+    "profile_path": "https://image.tmdb.org/t/p/w185/dlbq6cCW0xdpFY15q6flP6lDXWV.jpg"
+   },
+   {
+    "character": "Will",
+    "id": 75076,
+    "name": "布朗森·韦伯",
+    "person_id": "75076",
+    "profile_path": "https://image.tmdb.org/t/p/w185/foMvmr6ch16GGM1L413KA9UQKIO.jpg"
+   },
+   {
+    "character": "Jon Arryn",
+    "id": 11282,
+    "name": "约翰·斯坦丁",
+    "person_id": "11282",
+    "profile_path": "https://image.tmdb.org/t/p/w185/hQpTeZDljWR2F9n1PcL7sXilwCE.jpg"
+   },
+   {
+    "character": "Waymar Royce",
+    "id": 1864916,
+    "name": "罗伯·奥斯特莱尔",
+    "person_id": "1864916",
+    "profile_path": "https://image.tmdb.org/t/p/w185/wwsP4vXDWbClGiGOznSR4dJjim2.jpg"
+   },
+   {
+    "character": "Pentoshi Servant",
+    "id": 1864921,
+    "name": "拉尼亚·祖阿里",
+    "person_id": "1864921",
+    "profile_path": "https://image.tmdb.org/t/p/w185/vwV5Dp6rX38FjjgIBRNxPtmn8Ma.jpg"
+   },
+   {
+    "character": "Gared",
+    "id": 191751,
+    "name": "德莫特·基尼",
+    "person_id": "191751",
+    "profile_path": "https://image.tmdb.org/t/p/w185/nvXkSjiw3cgpGRmeKRwQkgdprb5.jpg"
+   },
+   {
+    "character": "White Walker #1",
+    "id": 946696,
+    "name": "伊恩·怀特",
+    "person_id": "946696",
+    "profile_path": "https://image.tmdb.org/t/p/w185/svlJyDgPbTHoGjbQKU4S2J6g5hi.jpg"
+   },
+   {
+    "character": "White Walker #2",
+    "id": 25451,
+    "name": "斯宾塞·怀尔丁",
+    "person_id": "25451",
+    "profile_path": "https://image.tmdb.org/t/p/w185/4NMcve4Nckpi653znyYOnoS4Mci.jpg"
+   },
+   {
+    "character": "Wight Wildling Girl",
+    "id": 3284663,
+    "name": "克莱尔·赖特",
+    "person_id": "3284663",
+    "profile_path": "https://image.tmdb.org/t/p/w185/rx6NoCpwoYQUy4VzMyYGA0R6k5V.jpg"
+   },
+   {
+    "character": "Jory Cassel",
+    "id": 1833,
+    "name": "杰米·西弗斯",
+    "person_id": "1833",
+    "profile_path": "https://image.tmdb.org/t/p/w185/bdEyp4f1VUEepihC6vyqCGP6k2s.jpg"
+   },
+   {
+    "character": "Septa Mordane",
+    "id": 438859,
+    "name": "苏珊·布朗",
+    "person_id": "438859",
+    "profile_path": "https://image.tmdb.org/t/p/w185/rbi81V4GUsOqjUfLvnoHj4lIAMf.jpg"
+   },
+   {
+    "character": "Illyrio Mopatis",
+    "id": 11279,
+    "name": "罗杰·阿拉姆",
+    "person_id": "11279",
+    "profile_path": "https://image.tmdb.org/t/p/w185/hrtVjATnltwatFCOjhtCZTnN2hW.jpg"
+   },
+   {
+    "character": "Qotho",
+    "id": 234907,
+    "name": "达尔·萨利姆",
+    "person_id": "234907",
+    "profile_path": "https://image.tmdb.org/t/p/w185/mqIH4exzdXXU47ykPohDTAkZ8tN.jpg"
+   },
+   {
+    "character": "Maester Luwin",
+    "id": 20425,
+    "name": "唐纳德·桑普特",
+    "person_id": "20425",
+    "profile_path": "https://image.tmdb.org/t/p/w185/jfdH7vojRZ3fRSesLF8K3tZwwtq.jpg"
+   },
+   {
+    "character": "Rodrik Cassel",
+    "id": 63141,
+    "name": "罗恩·多纳基",
+    "person_id": "63141",
+    "profile_path": "https://image.tmdb.org/t/p/w185/vnBM7idgiyXoat1E8IBKGekx2GS.jpg"
+   },
+   {
+    "character": "Myrcella Baratheon",
+    "id": 1600544,
+    "name": "艾米·理查森",
+    "person_id": "1600544",
+    "profile_path": "https://image.tmdb.org/t/p/w185/97wwITEknXx7MbQda71NegQvJtz.jpg"
+   },
+   {
+    "character": "Ros",
+    "id": 1014921,
+    "name": "埃斯梅·比安科",
+    "person_id": "1014921",
+    "profile_path": "https://image.tmdb.org/t/p/w185/3SV97kbZMdUmm6PvSGokM4pvLd4.jpg"
+   },
+   {
+    "character": "Tommen Baratheon",
+    "id": 1600543,
+    "name": "卡勒姆·瓦里",
+    "person_id": "1600543",
+    "profile_path": null
+   },
+   {
+    "character": "Dancer",
+    "id": 1488470,
+    "name": "Coral Messam",
+    "person_id": "1488470",
+    "profile_path": null
+   }
+  ],
+  "name": "凛冬将至",
+  "overview": "劳勃国王在一位忠臣死后，前往北方延请史塔克爵士投入自己麾下。同时，流亡王子韦塞里斯想把妹妹丹妮莉丝送去和番，只为巩固自己的兵力。",
+  "runtime": 62,
+  "season_number": 1,
+  "still_path": "https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg",
+  "vote_average": 8.173,
+  "vote_count": 541
+ },
+ "infer_season_number": [
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 1
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Season 1",
+   "folder_path": "Show/Season 1",
+   "result": 1
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 1
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Specials",
+   "folder_path": "Show/Specials",
+   "result": 0
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 1
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Special",
+   "folder_path": "Show/Special",
+   "result": 0
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 1
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "第二季",
+   "folder_path": "剧/第二季",
+   "result": 1
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 1
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "S02",
+   "folder_path": "Show/S02",
+   "result": 2
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 1
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "Show",
+   "result": 1
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     },
+     {
+      "season_number": 1
+     },
+     {
+      "season_number": 2
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": 3,
+   "folder_name": "Show",
+   "folder_path": "Show",
+   "result": 3
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 1
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "Show",
+   "result": 1
+  },
+  {
+   "data": {
+    "seasons": [],
+    "tmdb_type": "movie"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "Show",
+   "result": null
+  },
+  {
+   "data": {
+    "seasons": [],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "Show",
+   "result": 1
+  },
+  {
+   "data": {
+    "seasons": [],
+    "tmdb_type": "tv"
+   },
+   "existing_season": 7,
+   "folder_name": "Show",
+   "folder_path": "Show",
+   "result": 7
+  },
+  {
+   "data": {
+    "seasons": [
+     {
+      "season_number": 0
+     }
+    ],
+    "tmdb_type": "tv"
+   },
+   "existing_season": null,
+   "folder_name": "Show",
+   "folder_path": "Show",
+   "result": 0
+  },
+  {
+   "data": {
+    "seasons": [],
+    "tmdb_type": "movie"
+   },
+   "existing_season": null,
+   "folder_name": "Season 1",
+   "folder_path": "Show/Season 1",
+   "result": 1
+  }
+ ],
+ "schema": "mediatree.golden.tmdb/1",
+ "season_1": {
+  "air_date": "2011-04-17",
+  "episode_count": 10,
+  "episodes": [
+   {
+    "air_date": "2011-04-17",
+    "episode_number": 1,
+    "name": "凛冬将至",
+    "overview_length": 64,
+    "runtime": 62,
+    "still_path": "https://image.tmdb.org/t/p/w300/o4IX9Mm0kpLITVANJMx7inyEUaY.jpg",
+    "vote_average": 8.173,
+    "vote_count": 541
+   },
+   {
+    "air_date": "2011-04-24",
+    "episode_number": 2,
+    "name": "国王大道",
+    "overview_length": 45,
+    "runtime": 56,
+    "still_path": "https://image.tmdb.org/t/p/w300/l0GJx3IR8YasbztTJi5uK0XqkEo.jpg",
+    "vote_average": 7.971,
+    "vote_count": 327
+   },
+   {
+    "air_date": "2011-05-01",
+    "episode_number": 3,
+    "name": "雪诺大人",
+    "overview_length": 56,
+    "runtime": 58,
+    "still_path": "https://image.tmdb.org/t/p/w300/8HjOlb4slc1xusMgOtoNpxuTgSI.jpg",
+    "vote_average": 8.061,
+    "vote_count": 278
+   },
+   {
+    "air_date": "2011-05-08",
+    "episode_number": 4,
+    "name": "跛子、杂种、残缺之人",
+    "overview_length": 55,
+    "runtime": 56,
+    "still_path": "https://image.tmdb.org/t/p/w300/Ai2UPMWv38xGjOgNBuA1o8w8dUI.jpg",
+    "vote_average": 8.18,
+    "vote_count": 256
+   },
+   {
+    "air_date": "2011-05-15",
+    "episode_number": 5,
+    "name": "狮狼之争",
+    "overview_length": 55,
+    "runtime": 55,
+    "still_path": "https://image.tmdb.org/t/p/w300/u7e1qSWE6v8jfY9vGNrckX47DGN.jpg",
+    "vote_average": 8.526,
+    "vote_count": 254
+   },
+   {
+    "air_date": "2011-05-22",
+    "episode_number": 6,
+    "name": "黄金冠冕",
+    "overview_length": 50,
+    "runtime": 53,
+    "still_path": "https://image.tmdb.org/t/p/w300/eU7iftaj8ZTy4WADhEURDM75CSv.jpg",
+    "vote_average": 8.466,
+    "vote_count": 251
+   },
+   {
+    "air_date": "2011-05-29",
+    "episode_number": 7,
+    "name": "成王败寇",
+    "overview_length": 52,
+    "runtime": 58,
+    "still_path": "https://image.tmdb.org/t/p/w300/o6ldSDhIINGNKZR62mHf2m64dD.jpg",
+    "vote_average": 8.648,
+    "vote_count": 247
+   },
+   {
+    "air_date": "2011-06-05",
+    "episode_number": 8,
+    "name": "针锋相对",
+    "overview_length": 68,
+    "runtime": 59,
+    "still_path": "https://image.tmdb.org/t/p/w300/hH0U1QISWGGjoFutvCLdw28MGiq.jpg",
+    "vote_average": 8.28,
+    "vote_count": 245
+   },
+   {
+    "air_date": "2011-06-12",
+    "episode_number": 9,
+    "name": "贝勒大圣堂",
+    "overview_length": 47,
+    "runtime": 57,
+    "still_path": "https://image.tmdb.org/t/p/w300/fAmBhmw1pQc6fucrdmnRM5FOpXD.jpg",
+    "vote_average": 8.968,
+    "vote_count": 265
+   },
+   {
+    "air_date": "2011-06-19",
+    "episode_number": 10,
+    "name": "血火同源",
+    "overview_length": 57,
+    "runtime": 53,
+    "still_path": "https://image.tmdb.org/t/p/w300/y1BXkhEqBQS3ewQeqqdHpjhTts0.jpg",
+    "vote_average": 8.829,
+    "vote_count": 255
+   }
+  ],
+  "name": "第 1 季",
+  "poster_path": "https://image.tmdb.org/t/p/w500/1s8KblZdxNMggNrnE190q6R3g7v.jpg",
+  "season_number": 1
+ },
+ "season_2_missing": {
+  "air_date": "2012-04-01",
+  "episode_count": 10,
+  "episodes": [
+   {
+    "air_date": "2012-04-01",
+    "episode_number": 1,
+    "name": "北境不忘",
+    "overview": "提利昂抵达君临，在新旧威胁之下巩固乔佛里的王座，此时丹妮莉丝在红荒漠寻找盟友和水。",
+    "runtime": 53,
+    "still_path": "https://image.tmdb.org/t/p/w300/gGHtlTvHpSGZ8DIrxMyK3Ewkc1Y.jpg",
+    "vote_average": 8.209,
+    "vote_count": 244
+   },
+   {
+    "air_date": "2012-04-08",
+    "episode_number": 2,
+    "name": "夜之国度",
+    "overview": "艾莉亚和一名新任守夜人的好友分享秘密；斥候向丹妮莉丝带回令人困扰的消息；席恩回到家乡铁群岛；提利昂主持正义。",
+    "runtime": 54,
+    "still_path": "https://image.tmdb.org/t/p/w300/3EW7wYNXUVaHT4XRuIoNFrqhZh5.jpg",
+    "vote_average": 7.933,
+    "vote_count": 225
+   },
+   {
+    "air_date": "2012-04-15",
+    "episode_number": 3,
+    "name": "逝者未亡",
+    "overview": "提利昂铲除一名间谍；凯特琳与新任国王和王后见面；布兰有着无尽的梦境；席恩受洗于淹神。",
+    "runtime": 53,
+    "still_path": "https://image.tmdb.org/t/p/w300/neKkHgfX7dgi4E47GKT7bYciq93.jpg",
+    "vote_average": 8.26,
+    "vote_count": 217
+   },
+   {
+    "air_date": "2012-04-22",
+    "episode_number": 4,
+    "name": "骸骨花园",
+    "overview": "凯特琳试图从两位国王手中解救他们；提利昂利用胁迫手段；丹妮莉丝找到同盟。",
+    "runtime": 51,
+    "still_path": "https://image.tmdb.org/t/p/w300/5LhAdNG7NGipDOv2dF9ZPMAe2qh.jpg",
+    "vote_average": 8.267,
+    "vote_count": 217
+   },
+   {
+    "air_date": "2012-04-29",
+    "episode_number": 5,
+    "name": "赫伦堡幽灵",
+    "overview": "拜拉席恩的敌对行动终结；提利昂得知瑟曦的秘密武器；丹妮莉丝遭受损失；守夜人来到古老的要塞先民之地。",
+    "runtime": 55,
+    "still_path": "https://image.tmdb.org/t/p/w300/h7HHSQtEyf7cNBYR2G9DjQ78EgV.jpg",
+    "vote_average": 8.225,
+    "vote_count": 211
+   },
+   {
+    "air_date": "2012-05-06",
+    "episode_number": 6,
+    "name": "新旧诸神",
+    "overview": "艾莉亚有一个意料外的访客；丹妮莉丝誓言取回属于她的一切；乔佛里遭遇他的人民；科林给琼恩一个证明自己的机会。",
+    "runtime": 54,
+    "still_path": "https://image.tmdb.org/t/p/w300/zUgvLgKhI7XbjU4cAW9qffL6ImQ.jpg",
+    "vote_average": 8.286,
+    "vote_count": 217
+   },
+   {
+    "air_date": "2012-05-13",
+    "episode_number": 7,
+    "name": "毁誉之人",
+    "overview": "詹姆遇见远亲；席恩展开搜索；丹妮莉丝接到邀请。",
+    "runtime": 56,
+    "still_path": "https://image.tmdb.org/t/p/w300/oB8TBIIf0MT4W3oqZKEANHdS8rj.jpg",
+    "vote_average": 8.182,
+    "vote_count": 214
+   },
+   {
+    "air_date": "2012-05-20",
+    "episode_number": 8,
+    "name": "临冬城王子",
+    "overview": "席恩掌管一切；艾莉亚要求贾昆偿债；罗柏遭到背叛；史坦尼斯和戴佛斯接近目的地。",
+    "runtime": 54,
+    "still_path": "https://image.tmdb.org/t/p/w300/4W90HbZcVG54m8HoxaZmXc8rzjy.jpg",
+    "vote_average": 8.062,
+    "vote_count": 211
+   },
+   {
+    "air_date": "2012-05-27",
+    "episode_number": 9,
+    "name": "黑水河之战",
+    "overview": "史坦尼斯大军压境，君临城内提利昂与兰尼斯特家族准备奋战!",
+    "runtime": 55,
+    "still_path": "https://image.tmdb.org/t/p/w300/rX44Vfd0iiZDIJWHYZg9j4yLSP9.jpg",
+    "vote_average": 8.983,
+    "vote_count": 241
+   },
+   {
+    "air_date": "2012-06-03",
+    "episode_number": 10,
+    "name": "凡人终将一死",
+    "overview": "提利昂惊觉情势已变，乔佛里国王玩起悬赏的游戏。当席恩的人马占上风之时，鲁温学士提供了最后的建议。艾莉亚从贾昆那里获得礼物，丹尼莉斯走到了奇异之境，琼恩向断掌柯林证明自己的能耐。",
+    "runtime": 64,
+    "still_path": "https://image.tmdb.org/t/p/w300/u46jn12qEyaCOe1oqJBwPvL5d7R.jpg",
+    "vote_average": 8.768,
+    "vote_count": 222
+   }
+  ],
+  "name": "第 2 季",
+  "overview": "本季内容主要来自于冰与火之歌系列小说第二部《列王的纷争》。\n\n艾德·史塔克死后，其属臣拥戴他的长子罗柏·史塔克为北境之王。由罗柏率领的北境大军与兰尼斯特实力相互对峙，蓝礼·拜拉席恩的南境雄兵则不断朝君临开拔，还有动向不明的史坦尼斯·拜拉席恩，以及西北黑海之上的铁群岛诸民。戍守北疆的守夜人与境外蛮族一决生死。龙之母丹妮莉丝·坦格利安带着老弱残兵组成的卡拉萨，跟随彗星的轨迹，穿越茫茫洪荒，朝遥远渺茫的复国大业进发。凛冬将至，冷风渐起。随着第二季剧情进入阴暗梦魇，艾莉亚·史塔克仍然处于兰尼斯特家族的囚禁之中；泰瑞欧尽自己最大的努力在君临城清除险恶之徒；蓝礼和史坦尼斯处于战争的边缘，尽管凯特琳·史塔克恳求两人联手对付共同的敌人；珊莎·史塔克仍然受困于残忍且越来越疯狂的乔佛里·拜拉席恩及他渴望权力的母亲手中；史塔克家族的男丁们则各自分散于从河间地到绝境长城之间的广袤土地上。与此同时，龙母丹妮莉丝和她衣衫褴褛的多斯拉克人在魁尔斯城看到了一线新希望。",
+  "poster_path": "https://image.tmdb.org/t/p/w500/zCOeZnkoeK0bZ8CDsrf95eVLSRh.jpg",
+  "season_number": 2
+ }
+}

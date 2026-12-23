@@ -1,0 +1,351 @@
+{
+ "backend_data_source": {
+  "handler": "backend/app/main.py:941-987",
+  "logo_fields": [
+   "url",
+   "width",
+   "height",
+   "language"
+  ],
+  "logo_url_size": "w500 (tmdb.py:841)",
+  "route": "GET /api/folder-backdrops?path=&media_root= -> {backdrops, logos}",
+  "upstream": "GET /movie/{id}/images or GET /tv/{id}/images with include_image_language='zh,en,null'"
+ },
+ "implementation": {
+  "area_order": "descending (larger artwork wins inside the same language)",
+  "buildFolderLogoQueue": "filter(url truthy AND primary subtag in {zh, en}) -> stable sort by (language_priority, -pixel_area) -> de-dup by url",
+  "failed_url_reset": "useEffect resets failedUrls whenever the queue key changes",
+  "fallback_chain": "zh logo -> next zh logo -> en logo -> ... -> plain <h1> text (findAvailableFolderLogo skips urls that already failed to load)",
+  "file": "frontend/src/pages/folder/folderTitle.tsx:18-34 (baseline) / frontend/features/folder/folderTitle.tsx:18-34 (current tree)",
+  "language_priority": {
+   "en": 1,
+   "zh": 0
+  }
+ },
+ "movie_603": {
+  "language_histogram": {
+   "en": 17,
+   "zh": 8
+  },
+  "logo_count": 25,
+  "queue": [
+   {
+    "height": 935,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/6MtfgfRyIMmUXyQhOUGwUkymSAx.png",
+    "width": 1970
+   },
+   {
+    "height": 668,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/8t98zjv9YqTQ2hPvK8EHvaoYBG1.png",
+    "width": 1922
+   },
+   {
+    "height": 458,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/x6lIhCCeYpBzmFxUsPzYQrShX6E.png",
+    "width": 1348
+   },
+   {
+    "height": 271,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/dnH4eEECywzcyTcwwM7MxqmCLzQ.png",
+    "width": 1999
+   },
+   {
+    "height": 315,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/tmogqY2O6rzYGE6zIgreV8odId5.png",
+    "width": 1543
+   },
+   {
+    "height": 239,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/7MIM6u2aTsNPOKPWqVQylP69n2C.png",
+    "width": 745
+   },
+   {
+    "height": 197,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/lqdH6sN8GGt3hX82qDOiz1Y5P62.png",
+    "width": 800
+   },
+   {
+    "height": 221,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/9AnaRFMkgz5pMfgOFlnY3VUGAHv.png",
+    "width": 658
+   },
+   {
+    "height": 723,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/qcJrhyBonM2WvkPFc3aMxxUbdtT.png",
+    "width": 4320
+   },
+   {
+    "height": 335,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/diwwHcWgTMdb7hXbWVwrRluuoBL.png",
+    "width": 2000
+   },
+   {
+    "height": 280,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/3c3GhYcVesbU9HoMmsp321U3FMV.png",
+    "width": 1600
+   },
+   {
+    "height": 231,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/cA9NMuUv4M1z4ap6JmQeZG6wDtw.png",
+    "width": 1274
+   },
+   {
+    "height": 201,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/jCRAnQxCRLEIgrZnMWnMmDW9tH9.png",
+    "width": 799
+   },
+   {
+    "height": 201,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/s2RhdgMEeMCIO2Wre9OdRsbQGVE.png",
+    "width": 799
+   },
+   {
+    "height": 150,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/dLYBn0ZihE27veDspaz6VjhngoC.png",
+    "width": 797
+   },
+   {
+    "height": 150,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/3m4u0PHwCEz5Dv3a7cFlZpblClv.png",
+    "width": 797
+   },
+   {
+    "height": 149,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/sas6S70fOJIeMTtFUMyRn9GkIOU.png",
+    "width": 800
+   },
+   {
+    "height": 140,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/kIJCnEj1VeyFtcAMnjYnhZZYhJm.png",
+    "width": 788
+   },
+   {
+    "height": 137,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/k2BAZXCNHlG3amDpxuuHRZ8Lwb3.png",
+    "width": 784
+   },
+   {
+    "height": 137,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/2U2AQmypzrK2udmUoY6SEIQ6uCW.png",
+    "width": 784
+   },
+   {
+    "height": 124,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/iWxxHjuJ1vCLQcg3iiOMucvbrF1.png",
+    "width": 798
+   },
+   {
+    "height": 124,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/2hr9AucZ5GBo744Mzc7wNaH3Kf.png",
+    "width": 798
+   },
+   {
+    "height": 122,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/o5CPXG0G5QoNkO57NPZw4ZqvolE.png",
+    "width": 800
+   },
+   {
+    "height": 110,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/kyFMczUHVkua618LKjcJkefVyAm.png",
+    "width": 784
+   },
+   {
+    "height": 24,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/xslT5YyQOaqcVKAZxcoq2YbcbEf.svg",
+    "width": 143
+   }
+  ]
+ },
+ "problem": "folder pages prefer a TMDB Chinese title logo, then English, then the plain text title",
+ "schema": "mediatree.golden.tmdb/1",
+ "tv_1399": {
+  "language_histogram": {
+   "en": 14,
+   "zh": 12
+  },
+  "logo_count": 26,
+  "queue": [
+   {
+    "height": 1254,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/yjWtn2rIc2N7SUC4Emhd4oUK9vZ.png",
+    "width": 2305
+   },
+   {
+    "height": 1064,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/oYzZjfjdAxKRjdPHbf1BlvswvVe.png",
+    "width": 2580
+   },
+   {
+    "height": 1020,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/qMTnPfoVzaJVHp72PQ56wzeQeDr.png",
+    "width": 2515
+   },
+   {
+    "height": 426,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/n7d6IZlcPWpVHhlTZmdgIG7D49e.png",
+    "width": 2827
+   },
+   {
+    "height": 408,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/8yYoS1ZPIfVxZoEAetaIbZlVGo9.png",
+    "width": 2156
+   },
+   {
+    "height": 779,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/3n4M6rS03uPatubXKnxbf05pOH3.png",
+    "width": 1115
+   },
+   {
+    "height": 402,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/sTnOD9PLMfZbKTH8sjl7pOwqOgX.png",
+    "width": 1330
+   },
+   {
+    "height": 393,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/bxrDvfsQP3w692ecqXlM7c3bFPU.png",
+    "width": 1115
+   },
+   {
+    "height": 211,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/mNN7DDOTYep7XdAHd5W1QuRXOg2.png",
+    "width": 1413
+   },
+   {
+    "height": 164,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/55mwxyZpc0qakAHsaZZJKDi2dQJ.png",
+    "width": 995
+   },
+   {
+    "height": 211,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/n8Lcl53tNK8nKsdPXR4Au69CEuR.png",
+    "width": 765
+   },
+   {
+    "height": 209,
+    "language": "zh",
+    "url": "https://image.tmdb.org/t/p/w500/nzypZFXcdtNLEXqe6sxnEHeDsk0.png",
+    "width": 703
+   },
+   {
+    "height": 1262,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/mqOhYnLT7cRkYTY9dDEWfMxoQJS.png",
+    "width": 3389
+   },
+   {
+    "height": 525,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/9h2EzzhkWyC5g305xDZnd0dp6Ac.png",
+    "width": 4256
+   },
+   {
+    "height": 525,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/zTGSKzZktsPqzvd75KvByK5G54A.png",
+    "width": 4256
+   },
+   {
+    "height": 525,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/bcRwBJRcG3wqjY5ZnbMuclwcr1N.png",
+    "width": 4256
+   },
+   {
+    "height": 938,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/6pObznbCoxVpY1lPQwJxETd7Phe.png",
+    "width": 2000
+   },
+   {
+    "height": 567,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/tsoyQcn1zA15XTPahEwosTqSZDW.png",
+    "width": 1767
+   },
+   {
+    "height": 320,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/zlegZ8WCkr2xaovtv99QsjCUBrB.svg",
+    "width": 2500
+   },
+   {
+    "height": 320,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/s5CsWq6vmQDPnLtZB4siuXBNs5h.svg",
+    "width": 2500
+   },
+   {
+    "height": 369,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/8PS8QaEbgfiyWp6vftQjeJNJJzo.png",
+    "width": 1002
+   },
+   {
+    "height": 404,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/huXYbSsXMKDStsP6EI0crRGG6Oz.svg",
+    "width": 907
+   },
+   {
+    "height": 404,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/gJy9b17eXtrcIGG234AICLmn52L.svg",
+    "width": 907
+   },
+   {
+    "height": 290,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/wyuudwQlJGN4DOqEXzsawk7CeWM.png",
+    "width": 790
+   },
+   {
+    "height": 291,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/bWIugTKmUX5zuBCf4bSqNJ44nrn.png",
+    "width": 654
+   },
+   {
+    "height": 291,
+    "language": "en",
+    "url": "https://image.tmdb.org/t/p/w500/6WRrJB9l0tM40BfmOjhiIrBsCVT.png",
+    "width": 653
+   }
+  ]
+ }
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search_fixture_variant",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/tv",
+    "params": {
+      "query": "hidden",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=hidden",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:43:25Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"66d8e16e4f9e921aa263326162a3775ab4aa53997c80694f9db46547821dd6b4\"",
+    "cache-control": "public, max-age=28528"
+  },
+  "body_file": "search_fixture_variant__api.themoviedb.org_3_search_tv__language-zh-CN_query-hidden.d007f1c5.json",
+  "body_sha256": "66d8e16e4f9e921aa263326162a3775ab4aa53997c80694f9db46547821dd6b4",
+  "body_size": 9680,
+  "status_class": "real_response",
+  "note": "tmdb.search_tmdb(tv) query='hidden'",
+  "round": 2,
+  "for": "B4/a4-derived-search (tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

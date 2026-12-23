@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "season_episode",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/season/2/episode/2",
+    "params": {
+      "language": "zh-CN",
+      "append_to_response": "credits"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/season/2/episode/2?append_to_response=credits&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:44:36Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"34dc1f5c862018b69b5eb8d7831a7cfe\"",
+    "cache-control": "public, max-age=10491"
+  },
+  "body_file": "season_episode__api.themoviedb.org_3_tv_1399_season_2_episode_2__append_to_response-credits_language-zh-CN.2a666ce7.json",
+  "body_sha256": "34dc1f5c862018b69b5eb8d7831a7cfe50772bbbf197cec159182d68683e00ef",
+  "body_size": 38232,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tv_episode(1399, 2, 2) —— match_episodes_in_folder 的 credits 覆盖",
+  "round": 2,
+  "for": "B4/episode-credits",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

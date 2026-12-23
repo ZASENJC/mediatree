@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "javdatabase",
+  "capability": "search_fixture_variant",
+  "request": {
+    "method": "GET",
+    "url": "https://www.javdatabase.com/",
+    "params": {
+      "post_type": "movies,uncensored",
+      "s": "SNIS001"
+    },
+    "replay_key": "GET https://www.javdatabase.com/?post_type=movies%2Cuncensored&s=SNIS001",
+    "headers_redacted": {
+      "accept": "text/html,application/xhtml+xml",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:42:21Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "text/html; charset=UTF-8",
+  "response_headers": {
+    "content-type": "text/html; charset=UTF-8",
+    "cache-control": "no-cache, must-revalidate, max-age=0, no-store, private"
+  },
+  "body_file": "search_fixture_variant__www.javdatabase.com_root__post_type-movies-uncensored_s-SNIS001.06a505e9.html",
+  "body_sha256": "e5aed0a0728ba704bc5ccb9e1851869874fa0a3b145e17004f69c1d537a35aa7",
+  "body_size": 58212,
+  "status_class": "real_response",
+  "note": "javdb.search_javdb 搜索页 s='SNIS001'（fuzzy 变体，来自 SNIS-001）",
+  "round": 2,
+  "for": "B5/jav-fuzzy-chain",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

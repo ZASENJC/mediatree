@@ -17,5 +17,14 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src"]
+  "include": [
+    "shell",
+    "sdk",
+    "components",
+    "features",
+    "extensions",
+    "e2e",
+    "test",
+    "types"
+  ]
 }

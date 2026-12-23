@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w500/ur6GSomJqsmpkY16zvXi4q9CtRK.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w500/ur6GSomJqsmpkY16zvXi4q9CtRK.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:29:50Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "89333",
+    "cache-control": "public, max-age=31919000",
+    "etag": "\"67efcbb1-15cf5\"",
+    "last-modified": "Fri, 04 Apr 2025 12:08:17 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w500_ur6GSomJqsmpkY16zvXi4q9CtRK.jpg.4ca49bf4.bin",
+  "body_sha256": "86132a2c4d2fec4ca799fc7f77f1a9d06747aa7e3efddd1c75b28dd9a2194d69",
+  "body_size": 89333,
+  "status_class": "real_response",
+  "note": "round3 w500 海报（poster_path=/ur6GSomJqsmpkY16zvXi4q9CtRK.jpg，取证自已录制 detail /3/tv/116501）",
+  "round": 3,
+  "for": "B3a/cover-cache-input",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

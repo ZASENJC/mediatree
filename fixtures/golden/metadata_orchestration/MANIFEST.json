@@ -1,0 +1,86 @@
+{
+ "aggregate_sha256": "8f3779f0e86768c8bb5d0d17abdeacea6b13ff9fe61a2b1d0af12e5d4d7e5246",
+ "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+ "dataset_count": 14,
+ "datasets": [
+  "accept_predicate",
+  "cache_reuse",
+  "chain_structure",
+  "chain_under_plugin_states",
+  "concurrency",
+  "constants",
+  "entry_points",
+  "fixture_ladder",
+  "none_and_cache_policy",
+  "none_entry",
+  "registry",
+  "replay_coverage",
+  "scan_skip_rules",
+  "search_fanout"
+ ],
+ "diffs_recorded": {
+  "DIFF-008": "cover download happens inside _apply_scraped_data (scanner.py:477-498) while the write semaphore is held; this golden records that the orchestration reaches that call in order to prove the sequencing, not to bless it.",
+  "DIFF-014": "legacy Python plugins are loaded dynamically (registry.py:160-171, scraper_plugins.py:533-569); wasm-only Rust keeps them visible but unmigratable."
+ },
+ "fixtures": {
+  "media_manifest_sha256": "d78b5e540db1e18edf72c6656394fb5e1e67db0dbae466a7331ba28c26844532",
+  "media_mtime_restored": {
+   "applied": true,
+   "files": 46
+  },
+  "upstream_recordings": 392,
+  "upstream_tape": "fixtures/upstream/tape.jsonl"
+ },
+ "generation_command": "python3.11 rust/tools/fixture-gen/generate.py --out fixtures/media --restore-mtimes && PYTHONPATH=backend TZ=UTC MT_NET_OFFLINE=1 python3.11 -I tools/golden/metadata_orchestration.py --out fixtures/golden/metadata_orchestration/",
+ "generator": "tools/golden/metadata_orchestration.py",
+ "generator_sha256": "dbb11a7ee59da8560d0d33666f91d2c8384fcfc58d11d107caeeffb488977131",
+ "generator_version": 1,
+ "offline": "1",
+ "output_sha256": {
+  "accept_predicate.json": "effef7b5c253daa0950d59fdf43fce28157bd87eb67961eccdf15bb1d8516497",
+  "cache_reuse.json": "e8ec27812c9e8f684dc745be95f9b45bf26435e065094f9003e00ee12c4fccc5",
+  "chain_structure.json": "5ba5e38460b7c2a82c000c00b2741296dc7b0242e46e0e9a26e7f7c763131ae3",
+  "chain_under_plugin_states.json": "7fc28c5f517ee5cf428682b4faae10b9d472cb8d8adccab6de394cf57c2412c3",
+  "concurrency.json": "dd6fa96c47b7dd233fdc365f0f45db63a720712d52c615ecdd7182ed143b2509",
+  "constants.json": "ead569cdd69bbd3587c82233b00688d3b1f70e0a462b0f08e91037cc7b8cbe5e",
+  "entry_points.json": "c5c0e3b318936564005aa857de6b2b5ab7e5b7c4eee67dc85c83c5d37e86ee74",
+  "fixture_ladder.json": "bff60ed3d4eb64ec13734ad5004df427cc3778dda307d4d416c3d8d3d5aa6dd1",
+  "none_and_cache_policy.json": "4fe83a36416595a28bf52e84e72d6abdbb4b1d4f1c3b7d0c8653617a14f945e9",
+  "none_entry.json": "f2ec1ddc02420f439e8218ddd8f4a6991e52fdc5dc241fcd6eebaf3629eee478",
+  "registry.json": "f571ad93cbb4326878802aea8fb41eabe5352fd55aa363ca2d518ffffc560980",
+  "replay_coverage.json": "047406cdc1eae98471d054e6404a2355eea9f86d9537832f8fb074c62f57f117",
+  "scan_skip_rules.json": "4b96f36b364f12048e314cc648e2ab0d6f0730aa35642afa45eb9a66dec9673a",
+  "search_fanout.json": "31015c0a9eafde28550f3a99cb3b70980f94303ea24cc3d005e377584b8eca6c"
+ },
+ "python_implementation": "cpython",
+ "python_isolated": true,
+ "python_version": "3.11.15",
+ "replay_hit_rate": {
+  "hit_rate": 1.0,
+  "hits": 97,
+  "misses": 0
+ },
+ "schema": "mediatree.golden.metadata_orchestration/1",
+ "source_sha256": {
+  "backend/app/bangumi.py": "c13db770d66be103b9d43cfa7d333d8eb0cfe090083b2ba2bc267efcd07c00fb",
+  "backend/app/config.py": "8cc0adb5b5e2937c96f6219feb11f457a0d5ca6f0de3d1d1c5cc742382f5f6e4",
+  "backend/app/database.py": "711676a2fb84786cdfb3983e6c43d915de412d077dfc4d2f43e5cb6169e14cae",
+  "backend/app/javdb.py": "ed80f084fef1edbd07608cc0c86caf5b51946aed358087cf2ada15c8e4e96baf",
+  "backend/app/scanner.py": "679441143ef73ca7d35a89249d205ff7714befba712461b51c1fccb5f6a6cbf7",
+  "backend/app/scraper_cache_policy.py": "1dbeceed00ae703e234a72b98d3e8e0c8e8cf9152c05582abf78a8341134e34b",
+  "backend/app/scraper_plugins.py": "a344a58c69606b8fff8b1d973b8e7635f81419e08b80020ccbf02d6db4c8472b",
+  "backend/app/scrapers/auto_scraper.py": "54b59683f9ae07b227707f26c64fea13317a3adcf7cc4467a02abb1fc30a8b46",
+  "backend/app/scrapers/bangumi_scraper.py": "7acbcea0a56f6bbd02ec620b396817711cf86e1d2fdde3a6b34adcca2f71da16",
+  "backend/app/scrapers/base.py": "e6af62c9457220a3b94c213941468eebfcc4e8c844911d42f2af1540d495ef69",
+  "backend/app/scrapers/javdatabase_scraper.py": "2a5b2a1fea2652043c48a0e6860eddf735316cfc960eb4d42fb9fbc426335cc0",
+  "backend/app/scrapers/none_scraper.py": "9b6288784c0292cb9d79a441b539d0b4a87ea12db35cbafe337b605ec26cbbc4",
+  "backend/app/scrapers/registry.py": "ddd6ea27b5d5bfd32454ffad0e7ea62e6ed5cbc9a2892951979e961ea25f7978",
+  "backend/app/scrapers/tmdb_scraper.py": "36ba666ac0975b9591916dbf0eb1d376b8628988bf2bb6bd7a27d2f718a9db4e",
+  "backend/app/scrapers/utils.py": "84c7759e92c50ccc5f9253b8ac1f8e0fbe9b6d206d3736c2cb25ac2d37701620",
+  "backend/app/title_match.py": "03053b43f29b53ad3f4aeaed257e4536c6558367b454079bcfd77f438066f4dd",
+  "backend/app/tmdb.py": "40998bcd9940448ce2b1c744c503aee252417bcadfe45a2aec098e4735112b58"
+ },
+ "task_card": "B3a",
+ "topic": "metadata_orchestration",
+ "tz": "UTC"
+}

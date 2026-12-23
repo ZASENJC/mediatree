@@ -1,0 +1,194 @@
+{
+ "all_verified": true,
+ "not_on_event_loop": [
+  {
+   "file": "backend/app/scanner.py",
+   "function": "find_external_audio_tracks",
+   "line": 145,
+   "note": "no child process; directory walk only"
+  },
+  {
+   "file": "backend/app/scanner.py",
+   "function": "find_local_episode_still",
+   "line": 144,
+   "note": "filesystem probing only"
+  }
+ ],
+ "notes": {
+  "diff_010": "Approved target: run these through mt-proc asynchronously with a concurrency cap and a timeout; response content is unchanged",
+  "event_loop_blocking": "every entry above is called directly from an async def handler, so a stuck ffprobe stalls the whole event loop (F-03)"
+ },
+ "out_of_scope": [
+  "backend/app/updater.py:164,1251,1869,1904 — update path, B9/E16"
+ ],
+ "recovery_contract": {
+  "on_disconnect": "stream.py:225-226 `finally:` calls _kill_proc() as soon as the response generator is closed",
+  "process_group": "stream.py:181 `start_new_session=True` puts ffmpeg in its own process group so killpg reaches the whole tree",
+  "sigterm_then_sigkill": "stream.py:194-214 — killpg(SIGTERM) → proc.wait(timeout=2) → killpg(SIGKILL) on timeout; the 2 s constant is the whole budget",
+  "spawn_failure": "stream.py:183-192 — on Popen failure it killpg(SIGKILL)s the (still unset) pid and re-raises",
+  "verification_owner": "08 §4.4 measures 1 s / 10 s / 60 s disconnects; the actual process-reaping assertion belongs to E13, this card only records the mechanism"
+ },
+ "schema": "mediatree.golden.playback_subtitles/1",
+ "sites": [
+  {
+   "call": "subprocess.run(ffprobe ...)",
+   "diff": "DIFF-010",
+   "entered_from": [
+    "stream._probe_duration → _transcode_stream (routers/media.py:56 → /api/stream)",
+    "stream.get_media_info → routers/media.py:65 (/api/media-info/{id})"
+   ],
+   "file": "backend/app/stream.py",
+   "function": "_cached_probe",
+   "handler": "api_stream / api_media_info (both async)",
+   "line": 36,
+   "timeout": 10
+  },
+  {
+   "call": "subprocess.Popen(ffmpeg ...)",
+   "diff": "DIFF-010",
+   "entered_from": [
+    "routers/media.py:56 (/api/stream?transcode=)"
+   ],
+   "file": "backend/app/stream.py",
+   "function": "_transcode_stream",
+   "handler": "api_stream (async)",
+   "line": 177,
+   "note": "Popen itself is fast; the synchronous read is `proc.stdout.read(1 MiB)` inside iter_transcode (stream.py:221), which is a blocking read on the event loop for the whole duration of the transcode",
+   "timeout": null
+  },
+  {
+   "call": "subprocess.run(ffprobe ...)",
+   "diff": "DIFF-010",
+   "entered_from": [
+    "routers/subtitles.py:32 (/api/subtitle-tracks/{id})",
+    "routers/subtitles.py:92,125 (/api/subtitle, /api/subtitle-content)"
+   ],
+   "file": "backend/app/subtitles.py",
+   "function": "get_subtitle_tracks",
+   "handler": "api_subtitle_tracks / api_subtitle / api_subtitle_content (async)",
+   "line": 252,
+   "timeout": 15
+  },
+  {
+   "call": "subprocess.run(ffmpeg -c:s webvtt ...)",
+   "diff": "DIFF-010",
+   "entered_from": [
+    "routers/subtitles.py:95,128 → extract_subtitle_stream_raw (non-ASS path)",
+    "routers/subtitles.py:95,128 → extract_subtitle_stream_raw (ASS fallback)"
+   ],
+   "file": "backend/app/subtitles.py",
+   "function": "extract_subtitle_stream",
+   "handler": "api_subtitle / api_subtitle_content (async)",
+   "line": 623,
+   "timeout": 30
+  },
+  {
+   "call": "subprocess.run(ffmpeg -c:s copy ...)",
+   "diff": "DIFF-010",
+   "entered_from": [
+    "routers/subtitles.py:95,128 (embedded ASS/SSA passthrough)"
+   ],
+   "file": "backend/app/subtitles.py",
+   "function": "extract_subtitle_stream_raw",
+   "handler": "api_subtitle / api_subtitle_content (async)",
+   "line": 644,
+   "timeout": 30
+  },
+  {
+   "call": "subprocess.run(ffmpeg -c:s webvtt ...)",
+   "diff": "DIFF-010",
+   "entered_from": [
+    "routers/subtitles.py:84,117 → load_external_subtitle (non-ass/ssa/vtt)"
+   ],
+   "file": "backend/app/subtitles.py",
+   "function": "convert_external_to_webvtt",
+   "handler": "api_subtitle / api_subtitle_content (async)",
+   "line": 693,
+   "timeout": 30
+  },
+  {
+   "call": "subprocess.run(ffmpeg -frames:v 1 ...)",
+   "diff": "DIFF-010",
+   "entered_from": [
+    "main.py:342 through BackgroundTasks (POST /api/progress/{id})"
+   ],
+   "file": "backend/app/covers.py",
+   "function": "generate_continue_snapshot",
+   "handler": "api_save_progress (async)",
+   "line": 63,
+   "note": "runs in Starlette's background-task list, still on the event loop thread",
+   "timeout": 25
+  },
+  {
+   "call": "subprocess.run(ffmpeg -frames:v 1 ...)",
+   "diff": "DIFF-010",
+   "entered_from": [
+    "routers/media.py:97 (/api/cover/{id} last-resort still)",
+    "routers/media.py:157 (/api/episode-still/{id})"
+   ],
+   "file": "backend/app/covers.py",
+   "function": "generate_video_still",
+   "handler": "api_cover / api_episode_still (async)",
+   "line": 192,
+   "timeout": 20
+  }
+ ],
+ "verified_against_source": [
+  {
+   "enclosing_function": "_cached_probe",
+   "file": "backend/app/stream.py",
+   "line": 36,
+   "matches_declaration": true,
+   "source": "r = subprocess.run("
+  },
+  {
+   "enclosing_function": "_transcode_stream",
+   "file": "backend/app/stream.py",
+   "line": 177,
+   "matches_declaration": true,
+   "source": "proc = subprocess.Popen("
+  },
+  {
+   "enclosing_function": "get_subtitle_tracks",
+   "file": "backend/app/subtitles.py",
+   "line": 252,
+   "matches_declaration": true,
+   "source": "result = subprocess.run("
+  },
+  {
+   "enclosing_function": "extract_subtitle_stream",
+   "file": "backend/app/subtitles.py",
+   "line": 623,
+   "matches_declaration": true,
+   "source": "result = subprocess.run("
+  },
+  {
+   "enclosing_function": "extract_subtitle_stream_raw",
+   "file": "backend/app/subtitles.py",
+   "line": 644,
+   "matches_declaration": true,
+   "source": "result = subprocess.run("
+  },
+  {
+   "enclosing_function": "convert_external_to_webvtt",
+   "file": "backend/app/subtitles.py",
+   "line": 693,
+   "matches_declaration": true,
+   "source": "result = subprocess.run("
+  },
+  {
+   "enclosing_function": "generate_continue_snapshot",
+   "file": "backend/app/covers.py",
+   "line": 63,
+   "matches_declaration": true,
+   "source": "result = subprocess.run("
+  },
+  {
+   "enclosing_function": "generate_video_still",
+   "file": "backend/app/covers.py",
+   "line": 192,
+   "matches_declaration": true,
+   "source": "result = subprocess.run("
+  }
+ ]
+}

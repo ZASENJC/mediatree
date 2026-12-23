@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "bangumi",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.bgm.tv/search/subject/zzzz-no-such-anime-zzzz",
+    "params": {
+      "responseGroup": "large"
+    },
+    "replay_key": "GET https://api.bgm.tv/search/subject/zzzz-no-such-anime-zzzz?responseGroup=large",
+    "headers_redacted": {
+      "accept": "application/json",
+      "user-agent": "MediaTree/1.5 (https://github.com/mediatree)"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:09Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json; charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-cache, must-revalidate"
+  },
+  "body_file": "search__api.bgm.tv_search_subject_zzzz-no-such-anime-zzzz__responseGroup-large.897824e2.json",
+  "body_sha256": "8c6a323e8a4ac9cc9206c1eb4315f931c941c18d53ec5e50ebcc786348a8ad47",
+  "body_size": 107,
+  "status_class": "real_response",
+  "note": "空结果样本（无命中分支）",
+  "redaction": {
+    "credential_fingerprint": "none",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

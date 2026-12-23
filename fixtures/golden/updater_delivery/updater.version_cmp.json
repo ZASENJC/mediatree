@@ -1,0 +1,387 @@
+{
+ "comparisons": [
+  {
+   "eq": false,
+   "gt": true,
+   "left": "1.0.04",
+   "left_norm": [
+    1,
+    0,
+    4
+   ],
+   "lt": false,
+   "right": "1.0.03",
+   "right_norm": [
+    1,
+    0,
+    3
+   ]
+  },
+  {
+   "eq": true,
+   "gt": false,
+   "left": "1.0.03",
+   "left_norm": [
+    1,
+    0,
+    3
+   ],
+   "lt": false,
+   "right": "1.0.03",
+   "right_norm": [
+    1,
+    0,
+    3
+   ]
+  },
+  {
+   "eq": false,
+   "gt": false,
+   "left": "1.0.03",
+   "left_norm": [
+    1,
+    0,
+    3
+   ],
+   "lt": true,
+   "right": "1.0.04",
+   "right_norm": [
+    1,
+    0,
+    4
+   ]
+  },
+  {
+   "eq": false,
+   "gt": true,
+   "left": "1.0.09",
+   "left_norm": [
+    1,
+    0,
+    9
+   ],
+   "lt": false,
+   "right": "1.0.08",
+   "right_norm": [
+    1,
+    0,
+    8
+   ]
+  },
+  {
+   "eq": false,
+   "gt": false,
+   "left": "1.0.08",
+   "left_norm": [
+    1,
+    0,
+    8
+   ],
+   "lt": true,
+   "right": "1.0.09",
+   "right_norm": [
+    1,
+    0,
+    9
+   ]
+  },
+  {
+   "eq": false,
+   "gt": false,
+   "left": "unknown",
+   "left_norm": [
+    0,
+    0,
+    0
+   ],
+   "lt": true,
+   "right": "1.2.00",
+   "right_norm": [
+    1,
+    2,
+    0
+   ]
+  },
+  {
+   "eq": false,
+   "gt": true,
+   "left": "1.2.00",
+   "left_norm": [
+    1,
+    2,
+    0
+   ],
+   "lt": false,
+   "right": "unknown",
+   "right_norm": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "eq": true,
+   "gt": false,
+   "left": "1.2.3-beta",
+   "left_norm": [
+    1,
+    2,
+    3
+   ],
+   "lt": false,
+   "right": "1.2.3",
+   "right_norm": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "eq": false,
+   "gt": false,
+   "left": "1.1",
+   "left_norm": [
+    1,
+    1
+   ],
+   "lt": true,
+   "right": "1.1.0",
+   "right_norm": [
+    1,
+    1,
+    0
+   ]
+  },
+  {
+   "eq": false,
+   "gt": true,
+   "left": "1.1.0",
+   "left_norm": [
+    1,
+    1,
+    0
+   ],
+   "lt": false,
+   "right": "1.1",
+   "right_norm": [
+    1,
+    1
+   ]
+  },
+  {
+   "eq": true,
+   "gt": false,
+   "left": "1.2.3.4",
+   "left_norm": [
+    1,
+    2,
+    3
+   ],
+   "lt": false,
+   "right": "1.2.3",
+   "right_norm": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "eq": false,
+   "gt": false,
+   "left": "1.2.x",
+   "left_norm": [
+    0,
+    0,
+    0
+   ],
+   "lt": true,
+   "right": "1.2.0",
+   "right_norm": [
+    1,
+    2,
+    0
+   ]
+  }
+ ],
+ "normalize": [
+  {
+   "input": "1.1.01",
+   "normalized": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "input": "v1.1.01",
+   "normalized": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "input": "V1.1.01",
+   "normalized": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "input": "1.1.1",
+   "normalized": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "input": "1.1",
+   "normalized": [
+    1,
+    1
+   ]
+  },
+  {
+   "input": "1",
+   "normalized": [
+    1
+   ]
+  },
+  {
+   "input": "1.2.00",
+   "normalized": [
+    1,
+    2,
+    0
+   ]
+  },
+  {
+   "input": "1.10.0",
+   "normalized": [
+    1,
+    10,
+    0
+   ]
+  },
+  {
+   "input": "2.0.0",
+   "normalized": [
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "input": "1.0.08",
+   "normalized": [
+    1,
+    0,
+    8
+   ]
+  },
+  {
+   "input": "1.0.09",
+   "normalized": [
+    1,
+    0,
+    9
+   ]
+  },
+  {
+   "input": "1.2.3-beta.1",
+   "normalized": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "input": "1.2.3.4",
+   "normalized": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "input": " 1.0.4 ",
+   "normalized": [
+    1,
+    0,
+    4
+   ]
+  },
+  {
+   "input": "01.02.03",
+   "normalized": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "input": "unknown",
+   "normalized": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "input": "",
+   "normalized": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "input": "latest",
+   "normalized": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "input": "1.2.x",
+   "normalized": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "input": "v",
+   "normalized": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "input": "10.0.0",
+   "normalized": [
+    10,
+    0,
+    0
+   ]
+  },
+  {
+   "input": "9.99.99",
+   "normalized": [
+    9,
+    99,
+    99
+   ]
+  }
+ ],
+ "schema": "mediatree.golden.updater_delivery/1",
+ "unparseable_sentinel": [
+  0,
+  0,
+  0
+ ]
+}

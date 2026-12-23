@@ -8,8 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Before each push, sync `CLAUDE.md`, `AGENTS.md`, `CHANGELOG.md`, and `README.md` to reflect the current code state.
 - Include documentation updates in the same commit; do not commit them separately.
 - Include normative-document updates in the same commit whenever the implementation changes product behavior, architecture, workflows, release/update policy, or future agent instructions.
-- Version rule: use `0.0.00` three-level format without `v` prefix (e.g., `1.0.01`, `1.0.02`), increment sequentially, no more skipping major/minor version numbers. When updating the version number, also create a corresponding GitHub Release (`gh release create 1.0.00`) synced with the CHANGELOG entry for that version.
-- Default release decision rule: unless the user explicitly overrides it, automatically decide whether a change should ship as `app-package` or require a full Docker image update. Use `app-package` for pure application/frontend changes; require a full image update for Dockerfile/runtime/system-package/python/entrypoint/self-update capability changes or anything unsafe to deliver as an app package. Treat app-package and image releases as sharing one version baseline rather than two separate tracks. Ordinary pushes must not run the release workflow; manually trigger `.github/workflows/release-tag.yml` only when performing an app-package or full Docker image release. Every release refreshes DockerHub `zasenjc/mediatree:latest` from a local build/push (`scripts/push-docker-release.sh`), not GitHub Actions; only full Docker image updates also publish a versioned DockerHub tag such as `zasenjc/mediatree:1.0.10`.
+- Version rule: use `0.0.00` three-level format without `v` prefix (e.g., `1.0.01`, `1.0.02`), increment sequentially, no more skipping major/minor version numbers. A version number change also needs `SHELL_VERSION` in `frontend/shell/modules/shellInfo.ts`, a CHANGELOG entry, an entry in `.github/release-metadata.json`, and a GitHub Release. The release workflow creates the Release from the entry in `CHANGELOG_zh-CN.md`.
+- Default release decision rule: unless the user explicitly overrides it, automatically decide whether a change should ship as `app-package` or require a full Docker image update. Use `app-package` for pure application/frontend/built-in plugin changes; require a full image update for Dockerfile/runtime/system-package/launcher/self-update capability changes or anything unsafe to deliver as an app package. Treat app-package and image releases as sharing one version baseline rather than two separate tracks. Ordinary pushes must not run the release workflow; manually trigger `.github/workflows/release-tag.yml` only when performing an app-package or full Docker image release. Every release refreshes DockerHub `zasenjc/mediatree:latest` from a local build/push (`scripts/push-docker-release.sh`), not GitHub Actions; only full Docker image updates also publish a versioned DockerHub tag such as `zasenjc/mediatree:1.0.10`.
 - GitHub Release notes must stay user-facing: include concise functional changes and user upgrade guidance there; keep implementation details, configuration changes, test notes, and maintainer bookkeeping in `CHANGELOG.md` / `CHANGELOG_zh-CN.md`.
 
 ## Product Collaboration Rules
@@ -26,218 +26,113 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-### Backend (Python 3.12 + FastAPI)
+Requirements, the full list of checks and the commit format are in `CONTRIBUTING.md`. The short version:
 
 ```bash
-# Install dependencies
-cd backend && pip install -r requirements.txt -c constraints.txt
+# Backend
+cd rust && cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings
+cd rust && cargo test --locked -p <crate>          # one crate
+cd rust && cargo test --locked --workspace --no-fail-fast
+cd rust && cargo xtask check-all                   # architecture rules
 
-# Run backend locally (port 80, proxy from frontend Vite dev server)
-cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 80
+# Built-in plugins are separate workspaces
+cd rust/plugins/tmdb && cargo test --locked        # same for bangumi, javdatabase, support
 
-# Run a single test
-PYTHONPATH=backend python -m unittest backend.tests.test_anime_naming
+# Frontend
+cd frontend && npm ci --legacy-peer-deps
+cd frontend && npm run dev                         # proxies /api to localhost:80
+cd frontend && npm run typecheck && npm test && npm run theme:test && npm run build
 
-# Run all backend tests
-cd backend && PYTHONPATH=. python -m unittest discover -s tests -p 'test_*.py'
+# Contracts: after a change to contracts/, the DIFF registry or test names
+python3 -I tools/golden/validate_routes.py && python3 -I tools/golden/validate_diff_rules.py
+python3 -I tools/golden/check_diff_tests.py
+python3 -I rust/crates/contracts/tools/generate_routes.py   # rewrites the generated Rust route table
+
+# Image, and a full run against it
+docker build -t mediatree:local .
+scripts/test-rust-image.py mediatree:local
 ```
-
-### Frontend (React 18 + TypeScript 5 + Vite)
-
-```bash
-# Install dependencies
-cd frontend && npm install
-
-# Dev server (hot reload, proxies /api to localhost:80)
-cd frontend && npm run dev
-
-# Production build
-cd frontend && npm run build
-
-# Android native app (requires Capacitor + Android SDK)
-cd frontend && npm run android:build
-```
-
-### Docker
-
-```bash
-# Build and run locally
-docker compose up -d --build
-
-# Multi-arch build + push for the current VERSION
-scripts/push-docker-release.sh
-```
-
-Default Docker builds are size-optimized. Keep `INCLUDE_FULL_CJK_FONTS=false` and `INCLUDE_EMOJI_FONT=false` unless a release explicitly needs full Noto CJK or emoji packages; the base image keeps `fonts-wqy-microhei` plus the frontend bundled subtitle fallback font. Enabling those build args or changing Dockerfile/runtime font policy requires the full Docker image update path.
-
-Application update packages must be produced by `scripts/build-app-package.sh`. Keep GitHub Actions and local release work on that shared builder so archives strip bytecode, pycache, source maps, and local metadata consistently.
-
-### Configuration
-
-Copy `.env.example` to `.env` and configure:
-- `AUTH_USER` / `AUTH_PASS` — optional preconfigured web UI credentials; leave blank for first-run admin setup
-- `PUID` / `PGID` — Docker Compose runtime UID/GID used by `user: "${PUID:-1000}:${PGID:-1000}"`
-- `TMDB_ACCESS_TOKEN` (optional) — enables TMDB API; Settings exposes only the TMDB read access token. Keep legacy `TMDB_API_KEY` backend compatibility hidden from Settings unless a future migration explicitly removes or redesigns it.
-- Media mounts — configure directly in `docker-compose.yml` as `/host/path:/media/alias:ro`
-- Data mount — configure directly in `docker-compose.yml`, default `./data:/app/data`
-- Host port — configure directly in `docker-compose.yml`, default `27580:80`
-- Javdatabase is provided as a built-in scraper plugin. Select `Javdatabase` per library in Settings; there is no separate environment/config toggle for it. Scraper cache TTLs and the Javdatabase request interval are internal runtime policy, not user-facing env/config knobs.
 
 ## Architecture
 
-### Two-process development
-In production, the backend serves the built frontend at `/`. In development, run the backend on port 80 (`uvicorn --port 80`) and the Vite dev server on port 5173 — Vite proxies `/api/*` to `localhost:80` (configured in `vite.config.ts`).
+`docs/ARCHITECTURE.md` is the map. Every crate, module and service has a `README.md` with the rules that code must keep; read it before you change that directory.
 
-### All backend logic lives in `backend/app/`
-- `main.py` — FastAPI app, all 80+ route handlers, AuthMiddleware, lifespan hooks. This is a single large file (~1700 lines). No separate router modules. Middleware stack: `CORSMiddleware` (all origins), `AuthMiddleware` (Basic/Bearer signed sessions for `/api/*`), `SPAFallbackMiddleware` (serves `index.html` for SPA routing).
-- `scanner.py` — Core scanning and scraping engine (~1800 lines): `scan_media()` walks filesystem, `scrape_for_library()` runs the fallback chain, per-library lock prevents duplicate concurrent scans.
-- `auto_scrape.py` — Automatic scrape scheduling and watcher path policy. Coalesces affected media roots, filters relevant file/folder changes, and centralizes container-safe watcher polling defaults.
-- `database.py` — All SQLite CRUD (~1150 lines): `init_db()` with schema migrations, movie/folder/tag/category ops, and Web playback progress in `user_data`.
-- `config.py` — `pydantic-settings` + JSON config persistence. `Settings` class reads `.env`, then `load_persisted_config()` overlays `data/config.json` except for internal scraper cache/request policy keys. Runtime changes via `/api/config` POST write back to `config.json`.
-- `models.py` — Pydantic v2 models: `Movie`, `JavdbCache`, `Category`, `Tag`, `ScanResult`, `FolderNode`.
-- `stream.py` — Video streaming with HTTP Range support (byte-range seeking), ffmpeg transcoding, media info extraction via ffprobe.
-- `covers.py` — Cover image management: download, compress (Pillow, max 500px, JPEG q=80), episode still generation.
-- `title_match.py` — Title matching utilities: code extraction, TMDB ID token parsing, CJK/romaji extraction, season inference, folder clean name generation.
-- `updater.py` — Two-tier self-update system. App-package mode: downloads `mediatree-app-<version>.tar.gz` into `data/releases/`, supports rollback to previous version, and cleans older packages after successful restart. Docker mode: `get_available_versions()` polls DockerHub tags, `perform_update()` pulls target image then restarts via `docker compose up -d`. `fetch_github_release_body()` fetches full GitHub release notes for the CHANGELOG modal.
+| Directory | Contents |
+|---|---|
+| `rust/services/host` | `mt-host`: launcher (PID 1, picks the version, reverts a bad one) and supervisor (starts processes, owns `config.json`, `runtime.db`, tasks, events) |
+| `rust/services/gateway` | The only public process: sign-in, routing, static files |
+| `rust/services/storaged` | The only writer of `browser.db` |
+| `rust/services/plugin-runner` | Runs one Wasm scraper plugin per process |
+| `rust/modules/*` | One process per feature: `catalog`, `user-state`, `scan`, `watcher`, `metadata`, `artwork`, `media-probe`, `playback`, `subtitles`, `backup`, `updater` |
+| `rust/crates/*` | Shared libraries |
+| `rust/plugins/*` | Built-in scraper plugins, the WIT interface and an example |
+| `contracts/` | Routes, manifests, events. `routes.yaml` came from the Python version, `routes-native.yaml` holds later additions |
+| `frontend/` | npm workspaces: `shell`, `sdk`, `components`, `features/*`, `extensions/*`. See `frontend/README.md` |
 
-### Scraper plugin system
-- `base.py` — `BaseScraper` abstract class with `search() -> ScrapeCandidate` and `get_detail() -> ScrapeResult`. Dataclasses defined here.
-- `registry.py` — Maps scraper names to instances. Built-ins are loaded from `backend/app/builtin_plugins/scrapers/*/plugin.json` manifests. Built-in: `tmdb_movie`, `tmdb_tv`, `tmdb_collection`, `bangumi`, `javdatabase`, `auto` (IMDB/TMDB ID → TMDB title → Bangumi chain), `none` (no-op). Use `get_scraper()` and `list_scrapers()`.
-- `scraper_plugins.py` — Scraper plugin management service. Installs trusted local `.zip` plugins into `settings.data_dir/scraper_plugins/<name>/<version>/`, validates archive boundaries and manifests, keeps uploaded plugins disabled until explicitly enabled, prevents names reserved by built-ins/aliases, and stores Settings control state for built-in scrapers. Built-ins can be disabled or hidden from Settings without deleting application-shipped code.
-- `tmdb_scraper.py`, `bangumi_scraper.py`, `javdatabase_scraper.py` — Thin adapters wrapping `tmdb.py`, `bangumi.py`, `javdb.py`.
-- `auto_scraper.py`, `none_scraper.py` — Core classes used by the built-in `auto` and `none` plugin entrypoints.
-- `backend/app/builtin_plugins/scrapers/<name>/plugin.py` — Thin built-in plugin entrypoint that subclasses or configures the reusable scraper class.
-- `utils.py` — Shared helper functions for scraper result processing.
-- Scraper cache TTLs are internal defaults (TMDB/Bangumi 168h, Javdatabase 24h). Empty results are not cached; manual scans/rescrapes/manual apply bypass scraper cache. Javdatabase network requests are internally spaced at least 3s apart.
-- To add an application-shipped scraper: add the reusable class under `backend/app/scrapers/`, then add `plugin.json` and `plugin.py` under `backend/app/builtin_plugins/scrapers/<name>/`. To add a user-installed scraper: upload a valid plugin zip from Settings and enable it.
+Rules (`cargo xtask check-all` enforces the first three):
 
-### Subtitle rendering pipeline
-1. Backend: `subtitles.py` detects embedded (ffprobe) + external subtitles (basename + lang suffix matching). ASS passthrough; SRT/other converted to WebVTT via ffmpeg.
-2. Frontend: `artplayerPluginAss.ts` renders ASS/SSA via `@jellyfin/libass-wasm` canvas with CJK fallback font (`/fonts/SourceHanSansCN-Bold.woff2`). VTT/SRT use ArtPlayer's native subtitle layer.
-3. Font management: System CJK fonts (Noto/WenQuanYi in Docker) + user uploads exposed via `/api/subtitle-fonts`.
+1. Only `storaged`, `mt-store` and the host's `runtime.db` code contain SQL. Modules read through `mt-store` queries and write through `storage-api` commands.
+2. Modules do not depend on each other. They use internal APIs, events and the shared read-only crates.
+3. Whether a route is public is decided only in `rust/services/gateway/src/allowlist.rs`. Do not widen that list to fix a 401; use a media token (`?token=`) or a download token (`?dl=`).
+4. Start processes through `mt-proc`, use the network through `mt-net`, handle paths through `mt-fs`.
+5. No network access in tests. Upstream answers come from `fixtures/upstream/`.
 
-### Database (SQLite via aiosqlite)
-- WAL mode, `busy_timeout=5000ms`
-- Schema migrations live in `database.py:init_db()` — ALTER TABLE statements after initial CREATE
-- No `datetime('now')` defaults (SQLite limitation); timestamps set in application code
-- Single-writer semaphore serializes SQLite writes across concurrent scrapers
+### Data that must survive
 
-### Auth system
-- `AuthMiddleware` guards `/api/*` routes using Basic auth or signed Bearer session tokens from `/api/auth/login`
-- Media delivery routes require app auth or a short-lived media token from `/api/media-token`; this covers streams, subtitles, covers, thumbnails, external playlists, and `/api/media/*`
-- Public/limited bypasses remain intentionally narrow: SPA assets, fixed brand assets (`/login-logo.png`, `/site-logo.png`), `/api/auth/login`, `/api/auth/status`, `/api/setup/status`, `/api/health`, `/api/version`, cached covers, font reads, and `/api/update/check`
-- First-run `POST /api/setup/save` is allowed without a session only while no library settings exist
-- Library-level passwords stored in `library_settings` table, verified via `/api/library-verify`
+- The schema of `browser.db` and the fields of `config.json` are shared with the old Python image, so that users can go back. See `docs/rust-refactor/05-data-compat.md` before changing either.
+- The previous version must be able to open a database the new version has used (`rust/services/host/tests/databases.rs`).
+- Watch progress, favorites and tags hang on `movies.id`. Never delete movie rows on weak evidence. Only the commands listed in `rust/services/storaged/README.md` may delete them, and scans archive a row in `data/removed/` first.
+- An unmounted disk looks like deleted files. Keep the guards described in `rust/modules/scan/README.md`.
+- A damaged `config.json` stops the start. It must never reopen the setup page.
 
-### File watcher (`watcher.py`)
-- Uses `watchfiles.awatch()` with 15s debounce on enabled media roots
-- Defaults to watchfiles polling inside containers (`poll_delay_ms=1000`) so Docker Desktop bind-mounted libraries do not miss host-side file moves; override with `FILE_WATCHER_FORCE_POLLING` and `FILE_WATCHER_POLL_DELAY_MS`
-- Treats file/folder added and deleted events as media-library structure changes; modified events are filtered to video/subtitle/NFO/cover paths and real directories
-- Merges batched changes by media_root, triggers `run_scan_for_root(trigger="watcher")`
-- If a scan is already in progress for a root, marks "queued" and re-scans after current scan completes
+### Full-image rebuild fidelity (`rust/modules/updater/src/docker/`)
 
-### Update / self-upgrade system (`updater.py`)
-- Two-tier update strategy: lightweight app-package (default) and full Docker image (optional, requires Docker socket mount and a Docker-CLI-capable image)
-- GitHub Actions publishes the app package for every release. DockerHub sync is local-only: run `scripts/push-docker-release.sh` after release validation to refresh `zasenjc/mediatree:latest`; full image releases additionally publish `zasenjc/mediatree:<version>`
-- App-package archives must be built by `scripts/build-app-package.sh`; Docker image pushes use slim defaults unless full CJK or emoji fonts are required and documented for that release.
-- App-package flow: `GET /api/update/check` → `POST /api/update/perform` downloads `mediatree-app-<version>.tar.gz` into `data/releases/` → `mark_update_success_after_restart()` on next startup marks success and cleans older packages → `POST /api/update/rollback` to revert to previous version
-- Docker flow: `docker pull zasenjc/mediatree:<tag>` + `docker compose up -d` restart
-- `GET /api/version` — return the user-visible current version (highest installed version), plus runtime/image details for internal update decisions (public, no auth)
-- `GET /api/update/changelog?version=0.0.00` — fetch full GitHub release body for CHANGELOG modal
-- `GET /api/update/status` — return current app-package update status
-- Frontend auto-checks every 15 minutes in `App.tsx`, shows red dot on the Settings gear in the right action capsule when update available
-- Settings page update panel: version list with "更新日志" (modal), app-package "下载并更新", old-version "回滚此版本", and full-image "完整镜像更新" actions
-- CHANGELOG modal: full-screen darkened backdrop (`bg-black/60 backdrop-blur-sm`), centered `glass-modal` panel
-- Docker self-upgrade requires `docker.sock` access and a Docker-CLI-capable image; app-package mode does not require Docker socket access
-- Update comparisons must use the higher of the app-package version and image base version as the effective baseline, so image/package releases do not drift into separate version tracks
+A full-image update from Settings destroys and recreates the container. A setting that is not carried over is lost from the user's deployment, and it looks like data loss or a permission problem. `rust/modules/updater/README.md` has the details. Do not regress these:
 
-### Atomic scan flow
-```
-scan_media(root)
-  → upsert_movie() for each file (fills local fields: path, code, clean_title, episode_number, display_title, cover_local)
-  → mark files under `sp` directory segments as `content_role='special'` with `special_parent_levels`
-  → cleanup_deleted_files(root, scanned_count=...) (removes DB entries for missing files, behind mount-safety guards)
-  → scrape_for_library() (network metadata for unscraped non-special movies, using configured scraper + fallback chain)
-```
+- The user's settings are the `docker inspect` output minus the defaults of the old image. `options.rs` maps each one to a `docker create` argument. A setting that is neither in that table nor a default stops the update and gives the manual command. Never drop one silently. To support a new one, add a row there and extend the comparison in `real.rs`.
+- Containers made by Compose and by `docker run` are replaced the same way (DIFF-125). No Compose file is generated. The Compose labels are copied unchanged, so that `docker compose ps`, `up -d` and `down` still know the container.
+- The new container `<name>_mediatree_next` is created before the old one is stopped. The old one is kept as `<name>_mediatree_prev` until the new one serves pages and has had every built-in module ready for 15 seconds (`helper.sh`), and comes back otherwise.
+- The local `latest` tag moves to the new image only after that, and only if it named the old container's image.
+- Nothing is updated while another container shares MediaTree's network (`network_mode: service:…`).
+- `data/updates/docker-update.result` and the output and exit code of `mt-host ready` are read across versions. Do not change them.
+- Output for logs and status goes through `redact.rs`. Only the executed commands hold the real values.
+- `data/updates/docker-update.log` starts with the commands to recover by hand after a power cut.
+- Tests: `src/docker/tests.rs`, `src/docker/swap_tests.rs`, `tests/docker.rs`, and `cargo test -p updater --lib real -- --ignored --test-threads 1`, which rebuilds throwaway containers on a real Docker.
 
-- Root-level orphan `sp` folders are skipped; nested `sp` folders are treated as specials for their parent folder.
-- Specials stay out of home/search/favorites/recent/episode lists by default and are loaded through the folder specials API when shown.
+### Updates
 
-#### Cleanup safety guards (`scanner.py:cleanup_deleted_files`)
-An unmounted disk or an offline NAS makes every path under a media root vanish at once. Deleting those rows orphans watch progress and favorites for good, because a rescan mints new ids. Cleanup therefore skips the whole root when it is missing or unreadable, when the scan found no media files while the database still has rows, or when more than half of at least 20 rows disappeared at once. The reason is logged and returned as `cleanup_skipped`. Anything that deletes movie rows during a scan must go through these guards.
+- The release steps are in `docs-site/development/release-policy.md`, and those of the 1.2.00 cutover in `docs/RELEASE.md`.
+- App packages come from `scripts/build-rust-package.sh`, one per architecture (`linux-amd64`, `linux-arm64`), with a signed manifest. Do not add another packaging path. The format is in `docs/rust-refactor/05-data-compat.md` §7.
+- `data/releases/current` decides which version starts. Rewriting it is the single commit point of an update.
+- The launcher only changes with the image, so keep features out of it.
+- After changing pointers, restarts or update state, run the update rehearsal. The commands are at the top of `rust/modules/updater/tests/rehearsal/main.rs`.
+- Keep `INCLUDE_FULL_CJK_FONTS=false` and `INCLUDE_EMOJI_FONT=false` unless a release needs those fonts.
 
-#### Full-image update (`updater.py`)
-- `_format_command_for_logs()` is for logs only. The executed script is built by `_build_docker_run_script()` with the real values.
-- Named volumes, user, groups, security options, log settings and devices are replayed. For `docker run` containers the old container is parked as `<name>_mediatree_prev` until the new one has stayed up for 15 seconds.
+### Frontend
 
-### Fallback chain (in `scanner.py`)
-- `javdatabase` scraper: independent (only searches by JAV code, no fallback)
-- `javdatabase` should not run for specials, and should require an explicit local code rather than scraping noisy titles.
-- `tmdb_movie` scraper: TMDB movie ID/title → Bangumi → TMDB movie title search
-- `tmdb_tv` scraper: TMDB tv ID/title → Bangumi → TMDB tv title search
-- `bangumi` scraper: Bangumi → TMDB tv title search
-- `auto` scraper: TMDB ID exact match (with movie/tv inference) → Bangumi → TMDB title search
+- Use the classes in `frontend/shell/index.css` (`glass-panel`, `glass-card`, `glass-button`, `glass-input`, `glass-popover`, `glass-modal`, `glass-chip`, `apple-focus`) instead of raw Tailwind for panels, cards, buttons and dialogs.
+- Show request failures with `errorText()` from `frontend/sdk/api/errors.ts`.
+- `theme:test` compares source text. Renaming a component or moving a page can break it without a behavior change.
+- The Android app is in the separate repository `ZASENJC/mediatree-app`. The Capacitor shell here uses the same frontend.
 
-### Anime naming (`anime_naming.py`)
-- `parse_anime_filename()` strips release groups (e.g., `[ANi]`, `[VCB-Studio]`) and technical tags (`[1080P]`, `[x265_flac]`)
-- Extracts episode numbers from `[01]`, `[EP01]`, `S01E01`, `1x01`, `第1话` patterns
-- Returns `clean_title`, `episode_number`, `display_title`
-- Applied during `scan_media()` — local fields only, won't overwrite TMDB/Bangumi scraped data
+## Where to modify for common tasks
 
-### Cover image handling
-- `cover_local`: path-based cache key → served via `/api/cached-cover/{key}` (Pillow resized to max 500px, JPEG q=80)
-- `cover_remote`: direct URL, used as `<img src>`
-- `fanart_local`: folder hero background image
-- Episode stills stored in `data/stills/`
-- Folder headers prefer TMDB Chinese title logos, then English logos, and finally text. Folder episode cards prefer episode stills before shared landscape artwork; shared artwork must keep one cacheable URL and the responsive cards must retain a 16:9 intrinsic size.
+| Task | Start in |
+|---|---|
+| New API route | `contracts/routes-native.yaml`, the owning module, `frontend/sdk/api/` |
+| New query or write | `rust/crates/mt-store/`, `rust/crates/storage-api/` and `rust/services/storaged/` |
+| Scan, renames, missing files | `rust/modules/scan/` |
+| File name parsing | `rust/crates/mt-naming/` |
+| Scraping order, manual match, plugin management | `rust/modules/metadata/` |
+| A metadata source | `rust/plugins/<name>/` |
+| Playback and transcoding | `rust/modules/playback/`, `frontend/features/player/` |
+| Subtitles and fonts | `rust/modules/subtitles/`, `frontend/extensions/ass/` |
+| Covers | `rust/modules/artwork/` |
+| Settings page | `frontend/features/settings/` |
+| User documentation | `docs-site/`, Chinese first, then English and Japanese |
 
-### Frontend key patterns
-- API client in `api.ts`: single `request()` function with 120s TTL cache, auth token management, all typed methods. Supports `VITE_API_BASE_URL` env override for Capacitor native app.
-- `cache.ts`: `clearCache()` called after mutations (rescrape, delete, edit)
-- `store.ts`: excluded folders and UI preferences (e.g. `hideHomeTitleText`, `ambientMode`, `showSourceName`) persisted in localStorage
-- `scroll.ts`: scroll position save/restore in sessionStorage
-- `theater.tsx`: theater/cinema mode state management for immersive playback
-- `toast.ts`: toast notification system for transient messages
-- `taskProgress.ts`: task progress tracking for scrape/scan operations
-- All pages are in `src/pages/`, components in `src/components/`, utilities in `src/utils/`
-- `src/pages/`: `Home.tsx` (media grid), `Folder.tsx` (folder tree), `Browse.tsx` (seasonal tabs), `Detail.tsx`, `Favorites.tsx`, `Settings.tsx`, `Login.tsx`, `SetupWizard.tsx`
-- `src/components/`: `MovieCard.tsx`, `VideoPlayer.tsx`, `EditModal.tsx`, `ManualScrapeModal.tsx`, `CoverPickerModal.tsx`, `JavdbPanel.tsx`, `MovieInfoPanel.tsx`, `LibraryModal.tsx`, `PasswordModal.tsx`, `ContextMenu.tsx`, `Lightbox.tsx` (image lightbox with gesture navigation), `ScanToast.tsx`, `SortDropdown.tsx`, `WatchedBadge.tsx`, `ErrorBoundary.tsx`, `VRVideoLayer.tsx` (VR/360° video via Three.js)
-- `src/utils/`: `polling.ts`, `vttParser.ts` (WebVTT subtitle parser)
-- `src/hooks/`: `useSearch.ts`
-- `src/constants/`: `sortOptions.ts`
-- `App.tsx`: root component with glassmorphism nav bar, route definitions (`/`, `/folder`, `/browse`, `/detail/:id`, `/favorites`, `/settings`, `/login`, `/setup`), search overlay (desktop dropdown + mobile standalone bar), library modal. Modal/overlay backdrops generally use `bg-black/40 backdrop-blur-2xl z-[60]` to sit above sticky header (`z-50`); the Settings drawer is the exception and keeps a transparent click-capture backdrop so liquid glass applies only to the drawer panel.
-- `ContextMenu.tsx`: singleton right-click menu with glassmorphism inline styles (backdrop blur, rounded-2xl, semi-transparent background)
+## Refactor records
 
-### UI Design System (Glassmorphism + Apple style)
-- `tailwind.config.js` defines custom color palettes: `apple-*` (blue/purple/pink/mint/yellow), `glass-*` (surface/elevated/border/muted), `dark-*` (retained for legacy), plus custom shadows (`glass`, `glow`, `card`) and `aurora` background.
-- `index.css` defines reusable `@layer components` classes — use these instead of raw Tailwind classes for consistency:
-  - `glass-panel` — large container (rounded-3xl, heavy blur, shadow-glass)
-  - `glass-card` — card element (rounded-2xl, medium blur, shadow-card)
-  - `glass-button` / `glass-button-primary` — pill buttons (rounded-full, glass or apple-blue tinted)
-  - `glass-input` — form input (rounded-2xl, glass surface, apple-blue focus ring)
-  - `glass-popover` — dropdown/popover (rounded-2xl, white-based translucent glass, heavy blur)
-  - `glass-modal` — modal dialog (rounded-3xl, white-based translucent glass, heavy blur)
-  - `glass-chip` — inline tag/pill (rounded-full, translucent)
-  - `apple-focus` — card hover animation (translate-y -1, scale 1.02, glow shadow)
-  - `liquid-glass` — animated liquid glass background effect
-- Also includes: theater/cinema mode styles (`.theater-active`), player customizations, scroll optimization (content-visibility, will-change), markdown changelog rendering styles
-- Navigation header: two separate glass capsules (brand+nav left, actions right). Settings lives as a gear icon in the right action capsule next to search, with the update red dot anchored to that icon. On mobile (<380px), "MediaTree" abbreviates to "MT"; Favorites is hidden in the "..." dropdown on mobile.
-- Search: desktop inline search in actions capsule; mobile standalone search bar triggered by magnifying glass icon. Both share same results panel (`glass-popover`).
+`docs/rust-refactor/` explains why the Rust version behaves as it does. `09-diff-registry.md` lists every intended difference from the Python version (referred to as `DIFF-nnn` in code), and `specs/` describes the original behavior. Read the entry before you change code that cites one.
 
-### Android / Capacitor native app
-- `capacitor.config.ts` — Capacitor 8 config: `appId: com.zasenjc.mediatree`, web dir is `dist/`
-- `npm run android:sync` — build frontend + `cap sync android`
-- `npm run android:build` — sync + `sh scripts/build-android.sh`
-- `npm run android:open` — `cap open android`
-- Native app uses `VITE_API_BASE_URL` env to point to backend server (see `api.ts`)
-
-### Where to modify for common tasks
-- Style changes: `index.css` (`@layer components` for global glass-* / apple-focus classes) + `tailwind.config.js` (color palette, shadows, backgrounds) + `pages/*.tsx` / `components/*.tsx` (use predefined component classes)
-- Glass component class reference: `glass-panel` (large container), `glass-card` (card), `glass-button` (default button), `glass-button-primary` (primary button), `glass-input` (input field), `glass-popover` (popover), `glass-modal` (dialog), `glass-chip` (tag), `apple-focus` (hover animation)
-- New API: `main.py` (route) + `database.py` (CRUD) + `api.ts` (frontend client)
-- New built-in scraper: create the reusable class under `backend/app/scrapers/`, then add `plugin.json` and `plugin.py` under `backend/app/builtin_plugins/scrapers/<name>/`
-- Scan logic: `scanner.py` `scan_media()` / `scrape_for_library()`
-- Cover handling: `scanner.py:_apply_scraped_data()` + `database.py:_normalize_cover_path()`
-- Player/subtitles: `VideoPlayer.tsx` + `artplayerPluginAss.ts`; playback pages update `document.title` with `▶` / `⏸` plus the current title until the user leaves the page
-- File watching: `watcher.py`
-- Update / self-upgrade: `updater.py` + `main.py` (`/api/update/*` routes) + `Settings.tsx` (update panel). App-package mode (default) does not require Docker socket; Docker image mode requires `docker.sock` mount.
+The Python version is the tag `1.1.03`. `backend/…` paths in contracts, specs, golden data and code comments point there. The tools that run it read the checkout named by `MT_PARITY_PYTHON`, see `CONTRIBUTING.md`.

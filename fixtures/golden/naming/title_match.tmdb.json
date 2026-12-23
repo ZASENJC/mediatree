@@ -1,0 +1,4029 @@
+{
+ "count": 477,
+ "results": [
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[ANi] 葬送的芙莉莲 [01][1080P][Baha][WEB-DL][AAC AVC].mkv",
+   "remove_tmdb_id_token": "葬送的芙莉莲 [01][1080P][Baha][WEB-DL][AAC AVC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[ANi] 某电影 [1080P][HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "某电影 [1080P][HEVC][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[ANi] 某番剧 [10bit][1080P][HEVC].mkv",
+   "remove_tmdb_id_token": "某番剧 [10bit][1080P][HEVC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[ANi] 某电影 [2024][1080P][HEVC].mkv",
+   "remove_tmdb_id_token": "某电影 [2024][1080P][HEVC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Lilith-Raws] 进击的巨人 [EP12][1080P][HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "进击的巨人 [EP12][1080P][HEVC][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[NC-Raws] 孤独摇滚 [1080p][HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "孤独摇滚 [1080p][HEVC][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Release] Anime VOL 03 [HD].mkv",
+   "remove_tmdb_id_token": "Anime VOL 03 [HD].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Release] Anime Vol 12 [1080p].mkv",
+   "remove_tmdb_id_token": "Anime Vol 12 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Release] Anime Vol.01 [1080p].mkv",
+   "remove_tmdb_id_token": "Anime Vol.01 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Release] Anime Vol01 [1080p].mkv",
+   "remove_tmdb_id_token": "Anime Vol01 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Release] Show 10x100 [HD].mkv",
+   "remove_tmdb_id_token": "Show 10x100 [HD].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Release] Show E05-06 [HD].mkv",
+   "remove_tmdb_id_token": "Show E05-06 [HD].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Release] Show S01E01-02 [1080p].mkv",
+   "remove_tmdb_id_token": "Show S01E01-02 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Release] Show S100E1000 [1080p].mkv",
+   "remove_tmdb_id_token": "Show S100E1000 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [09][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [09][Ma10p_1080p][x265_flac].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].mka",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].mka",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].zh.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [11][Ma10p_1080p][x265_flac].zh.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Some Movie [Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Some Movie [Ma10p_1080p][x265_flac].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Movie Name (2024).mkv",
+   "remove_tmdb_id_token": "Movie Name (2024).mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Movie.chs.srt",
+   "remove_tmdb_id_token": "Movie.chs.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "English.srt",
+   "remove_tmdb_id_token": "English.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "简体中文.ass",
+   "remove_tmdb_id_token": "简体中文.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show/S01/E01.mkv",
+   "remove_tmdb_id_token": "Show/S01/E01.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show/S01/E02.mkv",
+   "remove_tmdb_id_token": "Show/S01/E02.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show/S02/E03.mkv",
+   "remove_tmdb_id_token": "Show/S02/E03.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show/sp/bonus.mkv",
+   "remove_tmdb_id_token": "Show/sp/bonus.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show/Specials/OVA.mkv",
+   "remove_tmdb_id_token": "Show/Specials/OVA.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show/SPs/menu.mkv",
+   "remove_tmdb_id_token": "Show/SPs/menu.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show_One/main.mkv",
+   "remove_tmdb_id_token": "Show_One/main.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ShowXOne/main.mkv",
+   "remove_tmdb_id_token": "ShowXOne/main.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": ".hidden.mkv",
+   "remove_tmdb_id_token": ".hidden.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "menu.mkv",
+   "remove_tmdb_id_token": "menu.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "episode.mkv",
+   "remove_tmdb_id_token": "episode.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "behind.mkv",
+   "remove_tmdb_id_token": "behind.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "gone.mkv",
+   "remove_tmdb_id_token": "gone.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "main.mkv",
+   "remove_tmdb_id_token": "main.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Movie/movie.mkv",
+   "remove_tmdb_id_token": "Movie/movie.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ShowXOne/sp/bonus.mkv",
+   "remove_tmdb_id_token": "ShowXOne/sp/bonus.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv",
+   "remove_tmdb_id_token": "我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "remove_tmdb_id_token": "葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "remove_tmdb_id_token": "喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "remove_tmdb_id_token": "喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Nekomoe kissaten][Sousou no Frieren][01][1080p][JPSC].mp4",
+   "remove_tmdb_id_token": "Sousou no Frieren][01][1080p][JPSC].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv",
+   "remove_tmdb_id_token": "Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[SweetSub][Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4",
+   "remove_tmdb_id_token": "Bocchi the Rock!][01][WebRip][1080P][AVC 8bit][CHS].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[SweetSub][Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4",
+   "remove_tmdb_id_token": "Bocchi the Rock!][08][WebRip][1080P][HEVC 10bit][CHT].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Sakurato] Jujutsu Kaisen 2nd Season [01][AVC-8bit 1080p AAC][CHS].mp4",
+   "remove_tmdb_id_token": "Jujutsu Kaisen 2nd Season [01][AVC-8bit 1080p AAC][CHS].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Sakurato] Tensei shitara Slime Datta Ken 3rd Season [01][AVC-8bit 1080p AAC][CHT].mp4",
+   "remove_tmdb_id_token": "Tensei shitara Slime Datta Ken 3rd Season [01][AVC-8bit 1080p AAC][CHT].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv",
+   "remove_tmdb_id_token": "千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4",
+   "remove_tmdb_id_token": "千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4",
+   "remove_tmdb_id_token": "桜都字幕组] 药屋少女的呢喃 / Kusuriya no Hitorigoto [01][1080p][简体内嵌].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4",
+   "remove_tmdb_id_token": "桜都字幕组] 无职转生 / Mushoku Tensei [12][1080p][繁体内嵌].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv",
+   "remove_tmdb_id_token": "澄空学园&华盟字幕社] 名侦探柯南 / Detective Conan [1000][1080P][简日双语].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4",
+   "remove_tmdb_id_token": "极影字幕社] 咒术回战 / Jujutsu Kaisen [24][1080P][简繁外挂].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4",
+   "remove_tmdb_id_token": "银光字幕组] 孤独摇滚 / Bocchi the Rock! [01][1080p][简体].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4",
+   "remove_tmdb_id_token": "幻樱字幕组] 葬送的芙莉莲 [01][1080p][简繁].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv",
+   "remove_tmdb_id_token": "动漫国字幕组] 芙莉莲 [01][1080P][BDRip][简体内嵌].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv",
+   "remove_tmdb_id_token": "葬送的芙莉莲][01][1080P][BDRip][HEVC-10bit][FLAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv",
+   "remove_tmdb_id_token": "K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4",
+   "remove_tmdb_id_token": "Spy x Family - 01 (TX 1280x720 x264 AAC).mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4",
+   "remove_tmdb_id_token": "Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Erai-raws] Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv",
+   "remove_tmdb_id_token": "Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Erai-raws] Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[HorribleSubs] One Piece - 1000 [1080p].mkv",
+   "remove_tmdb_id_token": "One Piece - 1000 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[HorribleSubs] Boku no Hero Academia - 01 [480p].mkv",
+   "remove_tmdb_id_token": "Boku no Hero Academia - 01 [480p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 (1080p) [ABCD1234].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[SubsPlease] Spy x Family - 12 (1080p) [E5F6A7B8].mkv",
+   "remove_tmdb_id_token": "Spy x Family - 12 (1080p) [E5F6A7B8].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[EMBER] Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv",
+   "remove_tmdb_id_token": "Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[EMBER] Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv",
+   "remove_tmdb_id_token": "Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv",
+   "remove_tmdb_id_token": "Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Moozzi2] No Game No Life - TV SP (BD 1920x1080 x264 Flac).mkv",
+   "remove_tmdb_id_token": "No Game No Life - TV SP (BD 1920x1080 x264 Flac).mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv",
+   "remove_tmdb_id_token": "K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren][01][x264 1080p][CHS].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[UHA-WINGS][Yuru Camp][05][x264 1080p][CHT].mkv",
+   "remove_tmdb_id_token": "Yuru Camp][05][x264 1080p][CHT].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Violet Evergarden [01][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Violet Evergarden [01][Ma10p_1080p][x265_flac].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Violet Evergarden [EX][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Violet Evergarden [EX][Ma10p_1080p][x265_flac].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Koe no Katachi [Ma10p_1080p][x265_flac].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv",
+   "remove_tmdb_id_token": "Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Beatrice-Raws] Fate -stay night- [01][BDRip 1920x1080 HEVC FLAC].mkv",
+   "remove_tmdb_id_token": "Fate -stay night- [01][BDRip 1920x1080 HEVC FLAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv",
+   "remove_tmdb_id_token": "Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv",
+   "remove_tmdb_id_token": "Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[ASW] Liar Liar - 01 [1080p HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "Liar Liar - 01 [1080p HEVC][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[ASW] Ragna Crimson - 01 [1080p HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "Ragna Crimson - 01 [1080p HEVC][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[KXDF] 葬送的芙莉莲 - 01 [1080p][CHS].mkv",
+   "remove_tmdb_id_token": "葬送的芙莉莲 - 01 [1080p][CHS].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Skymoon-Raws] 葬送的芙莉莲 [01][AVC 1080p][CHS].mp4",
+   "remove_tmdb_id_token": "葬送的芙莉莲 [01][AVC 1080p][CHS].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Airota] 葬送的芙莉莲 [01][1080p][CHS].mp4",
+   "remove_tmdb_id_token": "葬送的芙莉莲 [01][1080p][CHS].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Anime Time] Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Anime Time] Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv",
+   "remove_tmdb_id_token": "Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[SmokeRaws] One Piece - 1000 [1080p][HEVC].mkv",
+   "remove_tmdb_id_token": "One Piece - 1000 [1080p][HEVC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[TTGA] Jujutsu Kaisen - 01 [1080p][AAC].mkv",
+   "remove_tmdb_id_token": "Jujutsu Kaisen - 01 [1080p][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "remove_tmdb_id_token": "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Sousou.no.Frieren.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "remove_tmdb_id_token": "Sousou.no.Frieren.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Sousou.no.Frieren.S01E28.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "remove_tmdb_id_token": "Sousou.no.Frieren.S01E28.1080p.WEB-DL.AAC2.0.H.264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Frieren.Beyond.Journeys.End.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Frieren.Beyond.Journeys.End.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Bocchi.the.Rock.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Bocchi.the.Rock.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Jujutsu.Kaisen.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Jujutsu.Kaisen.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Attack.on.Titan.S04E28.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Attack.on.Titan.S04E28.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "One.Piece.S01E1000.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "One.Piece.S01E1000.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Kimetsu.no.Yaiba.S04E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Kimetsu.no.Yaiba.S04E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Spy.x.Family.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Spy.x.Family.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Chainsaw.Man.S01E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Chainsaw.Man.S01E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Mushoku.Tensei.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Mushoku.Tensei.S02E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "remove_tmdb_id_token": "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01E02.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.S01E01E02.1080p.WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01-E02.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.S01E01-E02.1080p.WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01.E01.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.S01.E01.1080p.WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01 EP01.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.S01 EP01.1080p.WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show - S01E01 - Episode Title.mkv",
+   "remove_tmdb_id_token": "Show - S01E01 - Episode Title.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show Season 1 Episode 5.mkv",
+   "remove_tmdb_id_token": "Show Season 1 Episode 5.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.Ep.05.mkv",
+   "remove_tmdb_id_token": "Show.Ep.05.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.1x05.HDTV.mkv",
+   "remove_tmdb_id_token": "Show.1x05.HDTV.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show 第5话.mkv",
+   "remove_tmdb_id_token": "Show 第5话.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.第05集.1080p.mkv",
+   "remove_tmdb_id_token": "Show.第05集.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show #05.mkv",
+   "remove_tmdb_id_token": "Show #05.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show ＃05.mkv",
+   "remove_tmdb_id_token": "Show ＃05.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show No.05.mkv",
+   "remove_tmdb_id_token": "Show No.05.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show Vol.02.mkv",
+   "remove_tmdb_id_token": "Show Vol.02.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.VOL.12.mkv",
+   "remove_tmdb_id_token": "Show.VOL.12.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show [01][Ma10p_1080p][x265_flac].mkv",
+   "remove_tmdb_id_token": "Show [01][Ma10p_1080p][x265_flac].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show [12][Ma10p_1080p][x265_flac][CHS].mkv",
+   "remove_tmdb_id_token": "Show [12][Ma10p_1080p][x265_flac][CHS].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show [01][1080p][CHS].mkv",
+   "remove_tmdb_id_token": "Show [01][1080p][CHS].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show - 01 [1080p][CHS].mkv",
+   "remove_tmdb_id_token": "Show - 01 [1080p][CHS].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group][Show][01][1080p][CHS].mkv",
+   "remove_tmdb_id_token": "Show][01][1080p][CHS].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show [01v2][1080p].mkv",
+   "remove_tmdb_id_token": "Show [01v2][1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show [OVA][1080p].mkv",
+   "remove_tmdb_id_token": "Show [OVA][1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show [NCOP][1080p].mkv",
+   "remove_tmdb_id_token": "Show [NCOP][1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show [NCED][1080p].mkv",
+   "remove_tmdb_id_token": "Show [NCED][1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show [Menu][1080p].mkv",
+   "remove_tmdb_id_token": "Show [Menu][1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show [01-12][1080p].mkv",
+   "remove_tmdb_id_token": "Show [01-12][1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] Show [01-12+SP][BDRip].mkv",
+   "remove_tmdb_id_token": "Show [01-12+SP][BDRip].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show [1080p].mkv",
+   "remove_tmdb_id_token": "Show [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show [x265_flac].mkv",
+   "remove_tmdb_id_token": "Show [x265_flac].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show [HEVC][AAC].mkv",
+   "remove_tmdb_id_token": "Show [HEVC][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show [10bit][1080P][HEVC].mkv",
+   "remove_tmdb_id_token": "Show [10bit][1080P][HEVC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show [8bit][720p].mkv",
+   "remove_tmdb_id_token": "Show [8bit][720p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show [12bit][2160p].mkv",
+   "remove_tmdb_id_token": "Show [12bit][2160p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show MA10P.mkv",
+   "remove_tmdb_id_token": "Show MA10P.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show Hi10P.mkv",
+   "remove_tmdb_id_token": "Show Hi10P.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show 4K.mkv",
+   "remove_tmdb_id_token": "Show 4K.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show 8K.mkv",
+   "remove_tmdb_id_token": "Show 8K.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.BDRip.1080p.x265.mkv",
+   "remove_tmdb_id_token": "Show.BDRip.1080p.x265.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.2024.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Show.2024.1080p.WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语].mp4",
+   "remove_tmdb_id_token": "【喵萌奶茶屋】★10月新番★[葬送的芙莉莲][01][1080p][简日双语].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "【喵萌奶茶屋】★01月新番★[我推的孩子][01][1080p][简繁内封].mp4",
+   "remove_tmdb_id_token": "【喵萌奶茶屋】★01月新番★[我推的孩子][01][1080p][简繁内封].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv",
+   "remove_tmdb_id_token": "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Skymoon-Raws][Oshi no Ko][01][AVC 1080p][CHS].mp4",
+   "remove_tmdb_id_token": "Oshi no Ko][01][AVC 1080p][CHS].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Airota][Sousou no Frieren][01][1080p][CHS].mp4",
+   "remove_tmdb_id_token": "Sousou no Frieren][01][1080p][CHS].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Kuramori] Sousou no Frieren - 01 [1080p][AAC].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p][AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[SCY] Sousou no Frieren - 01 [1080p].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[PAS] Sousou no Frieren - 01 [1080p][HEVC].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p][HEVC].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Reza] Sousou no Frieren - 01 [1080p].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Zer0] Sousou no Frieren - 01 [1080p].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[MTBB] Sousou no Frieren - 01 [1080p].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv",
+   "remove_tmdb_id_token": "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv",
+   "remove_tmdb_id_token": "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 603,
+   "extract_tmdb_ref": [
+    "603",
+    null
+   ],
+   "input": "The Matrix (1999) [tmdbid=603].mkv",
+   "remove_tmdb_id_token": "The Matrix (1999) .mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 603,
+    "media_type": null,
+    "raw": "tmdbid=603",
+    "source_name": "The Matrix (1999) [tmdbid=603].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv",
+   "remove_tmdb_id_token": "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Inception.2010.1080p.BluRay.x264-GROUP.mkv",
+   "remove_tmdb_id_token": "Inception.2010.1080p.BluRay.x264-GROUP.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "Inception (2010) [tmdbid=27205].mkv",
+   "remove_tmdb_id_token": "Inception (2010) .mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdbid=27205",
+    "source_name": "Inception (2010) [tmdbid=27205].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 157336,
+   "extract_tmdb_ref": [
+    "157336",
+    null
+   ],
+   "input": "Interstellar (2014) [tmdb-157336][1080p].mkv",
+   "remove_tmdb_id_token": "Interstellar (2014) [1080p].mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 157336,
+    "media_type": null,
+    "raw": "tmdb-157336",
+    "source_name": "Interstellar (2014) [tmdb-157336][1080p].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group] The Dark Knight (2008) [BluRay 1080p x264 DTS].mkv",
+   "remove_tmdb_id_token": "The Dark Knight (2008) [BluRay 1080p x264 DTS].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The.Dark.Knight.2008.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "The.Dark.Knight.2008.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "流浪地球2.The.Wandering.Earth.II.2023.2160p.WEB-DL.H265.mkv",
+   "remove_tmdb_id_token": "流浪地球2.The.Wandering.Earth.II.2023.2160p.WEB-DL.H265.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 535167,
+   "extract_tmdb_ref": [
+    "535167",
+    null
+   ],
+   "input": "流浪地球 (2019) [tmdbid=535167].mkv",
+   "remove_tmdb_id_token": "流浪地球 (2019) .mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 535167,
+    "media_type": null,
+    "raw": "tmdbid=535167",
+    "source_name": "流浪地球 (2019) [tmdbid=535167].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 1000000,
+   "extract_tmdb_ref": [
+    "1000000",
+    null
+   ],
+   "input": "满江红 (2023) [tmdbid 1000000].mkv",
+   "remove_tmdb_id_token": "满江红 (2023) .mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 1000000,
+    "media_type": null,
+    "raw": "tmdbid 1000000",
+    "source_name": "满江红 (2023) [tmdbid 1000000].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "寄生虫.Parasite.2019.KOREAN.1080p.BluRay.x264-AAA.mkv",
+   "remove_tmdb_id_token": "寄生虫.Parasite.2019.KOREAN.1080p.BluRay.x264-AAA.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Spider-Man.Across.the.Spider-Verse.2023.1080p.WEBRip.x264.mkv",
+   "remove_tmdb_id_token": "Spider-Man.Across.the.Spider-Verse.2023.1080p.WEBRip.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Spider-Man Homecoming.mkv",
+   "remove_tmdb_id_token": "Spider-Man Homecoming.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv",
+   "remove_tmdb_id_token": "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "你的名字。 (2016) [BDRip 1080p].mkv",
+   "remove_tmdb_id_token": "你的名字。 (2016) [BDRip 1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 129,
+   "extract_tmdb_ref": [
+    "129",
+    null
+   ],
+   "input": "千与千寻 [tmdbid=129][1080p].mkv",
+   "remove_tmdb_id_token": "千与千寻 [1080p].mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 129,
+    "media_type": null,
+    "raw": "tmdbid=129",
+    "source_name": "千与千寻 [tmdbid=129][1080p].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": "tt0499549",
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Avatar (2009) Extended [imdbid-tt0499549].mkv",
+   "remove_tmdb_id_token": "Avatar (2009) Extended [imdbid-tt0499549].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Avatar.2009.Extended.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Avatar.2009.Extended.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": "tt1375666",
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[imdbid-tt1375666] Inception.mkv",
+   "remove_tmdb_id_token": "Inception.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Blade.Runner.2049.2017.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv",
+   "remove_tmdb_id_token": "Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "2001.A.Space.Odyssey.1968.1080p.mkv",
+   "remove_tmdb_id_token": "2001.A.Space.Odyssey.1968.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "1917.2019.1080p.mkv",
+   "remove_tmdb_id_token": "1917.2019.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Alien.1979.Directors.Cut.1080p.mkv",
+   "remove_tmdb_id_token": "Alien.1979.Directors.Cut.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Alien.1979.2160p.UHD.mkv",
+   "remove_tmdb_id_token": "Alien.1979.2160p.UHD.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.EXTENDED.1080p.mkv",
+   "remove_tmdb_id_token": "The.Lord.of.the.Rings.The.Fellowship.of.the.Ring.2001.EXTENDED.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The.Lord.of.the.Rings.The.Two.Towers.2002.EXTENDED.1080p.mkv",
+   "remove_tmdb_id_token": "The.Lord.of.the.Rings.The.Two.Towers.2002.EXTENDED.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Dune.Part.Two.2024.2160p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Dune.Part.Two.2024.2160p.WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Dune.2021.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Dune.2021.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Everything.Everywhere.All.at.Once.2022.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "Everything.Everywhere.All.at.Once.2022.1080p.WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Top.Gun.Maverick.2022.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Top.Gun.Maverick.2022.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "John.Wick.4.2023.1080p.WEB-DL.mkv",
+   "remove_tmdb_id_token": "John.Wick.4.2023.1080p.WEB-DL.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "The.Grand.Budapest.Hotel.2014.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Whiplash.2014.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Whiplash.2014.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Pulp.Fiction.1994.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Pulp.Fiction.1994.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Forrest.Gump.1994.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Forrest.Gump.1994.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The.Shawshank.Redemption.1994.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "The.Shawshank.Redemption.1994.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Spirited.Away.2001.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Spirited.Away.2001.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Princess.Mononoke.1997.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Princess.Mononoke.1997.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "My.Neighbor.Totoro.1988.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "My.Neighbor.Totoro.1988.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Your.Name.2016.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Your.Name.2016.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Weathering.with.You.2019.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Weathering.with.You.2019.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Suzume.2022.1080p.BluRay.x264.mkv",
+   "remove_tmdb_id_token": "Suzume.2022.1080p.BluRay.x264.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "[tmdbid=27205] Inception (2010).mkv",
+   "remove_tmdb_id_token": "Inception (2010).mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdbid=27205",
+    "source_name": "[tmdbid=27205] Inception (2010).mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "[tmdb=27205] Inception.mkv",
+   "remove_tmdb_id_token": "Inception.mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdb=27205",
+    "source_name": "[tmdb=27205] Inception.mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "[TMDB-27205] Inception.mkv",
+   "remove_tmdb_id_token": "Inception.mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "TMDB-27205",
+    "source_name": "[TMDB-27205] Inception.mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "[TMDBID:27205] Inception.mkv",
+   "remove_tmdb_id_token": "Inception.mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "TMDBID:27205",
+    "source_name": "[TMDBID:27205] Inception.mkv"
+   }
+  },
+  {
+   "extract_imdb_id": "tt1375666",
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "Inception [tmdbid=27205][imdbid-tt1375666].mkv",
+   "remove_tmdb_id_token": "Inception [imdbid-tt1375666].mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdbid=27205",
+    "source_name": "Inception [tmdbid=27205][imdbid-tt1375666].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "Inception [tmdbid=27205] [tmdbid=27206].mkv",
+   "remove_tmdb_id_token": "Inception .mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdbid=27205",
+    "source_name": "Inception [tmdbid=27205] [tmdbid=27206].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "Inception.tmdb=27205.mkv",
+   "remove_tmdb_id_token": "Inception. .mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdb=27205",
+    "source_name": "Inception.tmdb=27205.mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "Inception tmdb 27205 1080p.mkv",
+   "remove_tmdb_id_token": "Inception 1080p.mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdb 27205",
+    "source_name": "Inception tmdb 27205 1080p.mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    "movie"
+   ],
+   "input": "Inception tmdb:movie:27205.mkv",
+   "remove_tmdb_id_token": "Inception .mkv",
+   "token": {
+    "confidence": "explicit",
+    "id": 27205,
+    "media_type": "movie",
+    "raw": "tmdb:movie:27205",
+    "source_name": "Inception tmdb:movie:27205.mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    "movie"
+   ],
+   "input": "Inception tmdb.movie.27205.mkv",
+   "remove_tmdb_id_token": "Inception .mkv",
+   "token": {
+    "confidence": "explicit",
+    "id": 27205,
+    "media_type": "movie",
+    "raw": "tmdb.movie.27205",
+    "source_name": "Inception tmdb.movie.27205.mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "Inception [tmdbid 27205].mkv",
+   "remove_tmdb_id_token": "Inception .mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdbid 27205",
+    "source_name": "Inception [tmdbid 27205].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Inception [tmdb_id=27205].mkv",
+   "remove_tmdb_id_token": "Inception [ _id=27205].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 27205,
+   "extract_tmdb_ref": [
+    "27205",
+    null
+   ],
+   "input": "Inception [tmdbid-27205].mkv",
+   "remove_tmdb_id_token": "Inception .mkv",
+   "token": {
+    "confidence": "unknown",
+    "id": 27205,
+    "media_type": null,
+    "raw": "tmdbid-27205",
+    "source_name": "Inception [tmdbid-27205].mkv"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv",
+   "remove_tmdb_id_token": "Inception (2010) 1080p BluRay x264 DTS-HD MA 5.1.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Movie.Name.2024.1080p.mkv",
+   "remove_tmdb_id_token": "Movie.Name.2024.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Movie (2024) [1080p].mkv",
+   "remove_tmdb_id_token": "Movie (2024) [1080p].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Movie.Name.1999.mkv",
+   "remove_tmdb_id_token": "Movie.Name.1999.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Movie.Name.1888.mkv",
+   "remove_tmdb_id_token": "Movie.Name.1888.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Movie.Name.2100.mkv",
+   "remove_tmdb_id_token": "Movie.Name.2100.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The.Matrix.1999.1080p.mkv",
+   "remove_tmdb_id_token": "The.Matrix.1999.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The Matrix.mkv",
+   "remove_tmdb_id_token": "The Matrix.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "THE MATRIX.mkv",
+   "remove_tmdb_id_token": "THE MATRIX.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "the matrix.mkv",
+   "remove_tmdb_id_token": "the matrix.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Matrix [1999].mkv",
+   "remove_tmdb_id_token": "Matrix [1999].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "A.Space.Odyssey.1968.mkv",
+   "remove_tmdb_id_token": "A.Space.Odyssey.1968.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Sirius.2013.1080p.mkv",
+   "remove_tmdb_id_token": "Sirius.2013.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Up.2009.1080p.mkv",
+   "remove_tmdb_id_token": "Up.2009.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "It.2017.1080p.mkv",
+   "remove_tmdb_id_token": "It.2017.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Her.2013.1080p.mkv",
+   "remove_tmdb_id_token": "Her.2013.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Us.2019.1080p.mkv",
+   "remove_tmdb_id_token": "Us.2019.1080p.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP-123.mp4",
+   "remove_tmdb_id_token": "ABP-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP-123-C.mp4",
+   "remove_tmdb_id_token": "ABP-123-C.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP-123_1080p.mp4",
+   "remove_tmdb_id_token": "ABP-123_1080p.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "abp-123.mp4",
+   "remove_tmdb_id_token": "abp-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP123.mp4",
+   "remove_tmdb_id_token": "ABP123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP123C.mp4",
+   "remove_tmdb_id_token": "ABP123C.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "SSIS-001.mp4",
+   "remove_tmdb_id_token": "SSIS-001.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "SSIS001.mp4",
+   "remove_tmdb_id_token": "SSIS001.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "IPX-999-C.mp4",
+   "remove_tmdb_id_token": "IPX-999-C.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "MIDE-123.mp4",
+   "remove_tmdb_id_token": "MIDE-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "STARS-234.mp4",
+   "remove_tmdb_id_token": "STARS-234.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "FSDSS-456.mp4",
+   "remove_tmdb_id_token": "FSDSS-456.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "JUFE-789.mp4",
+   "remove_tmdb_id_token": "JUFE-789.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "VEC-001.mp4",
+   "remove_tmdb_id_token": "VEC-001.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "CAWD-123.mp4",
+   "remove_tmdb_id_token": "CAWD-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "HMN-456.mp4",
+   "remove_tmdb_id_token": "HMN-456.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "DASD-789.mp4",
+   "remove_tmdb_id_token": "DASD-789.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ADN-123.mp4",
+   "remove_tmdb_id_token": "ADN-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ATID-456.mp4",
+   "remove_tmdb_id_token": "ATID-456.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "JUQ-789.mp4",
+   "remove_tmdb_id_token": "JUQ-789.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "MIDV-123.mp4",
+   "remove_tmdb_id_token": "MIDV-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "PRED-456.mp4",
+   "remove_tmdb_id_token": "PRED-456.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "START-789.mp4",
+   "remove_tmdb_id_token": "START-789.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "SUKE-123.mp4",
+   "remove_tmdb_id_token": "SUKE-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "T28-456.mp4",
+   "remove_tmdb_id_token": "T28-456.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "FC2-PPV-1234567.mp4",
+   "remove_tmdb_id_token": "FC2-PPV-1234567.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "1pondo_123456.mp4",
+   "remove_tmdb_id_token": "1pondo_123456.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "heydouga-1234.mp4",
+   "remove_tmdb_id_token": "heydouga-1234.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Hello_pack_123.mp4",
+   "remove_tmdb_id_token": "Hello_pack_123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "S2M-001.mp4",
+   "remove_tmdb_id_token": "S2M-001.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "S2M001.mp4",
+   "remove_tmdb_id_token": "S2M001.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "xxx-av-12345.mp4",
+   "remove_tmdb_id_token": "xxx-av-12345.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[ThZu.Cc]ABP-123.mp4",
+   "remove_tmdb_id_token": "ABP-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "hhd800.com@ABP-123.mp4",
+   "remove_tmdb_id_token": "hhd800.com@ABP-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP-123@hhd800.com.mp4",
+   "remove_tmdb_id_token": "ABP-123@hhd800.com.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP-123 中文字幕.mp4",
+   "remove_tmdb_id_token": "ABP-123 中文字幕.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP-123-C_中文字幕.mp4",
+   "remove_tmdb_id_token": "ABP-123-C_中文字幕.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "SSIS-001-UC.mp4",
+   "remove_tmdb_id_token": "SSIS-001-UC.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABCD-123456.mp4",
+   "remove_tmdb_id_token": "ABCD-123456.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "AB-123 4K.mp4",
+   "remove_tmdb_id_token": "AB-123 4K.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "MIRD-123-4K.mp4",
+   "remove_tmdb_id_token": "MIRD-123-4K.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "SNIS-123 [1080p].mp4",
+   "remove_tmdb_id_token": "SNIS-123 [1080p].mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "JUL-123-C.mp4",
+   "remove_tmdb_id_token": "JUL-123-C.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "PRED-456 中文字幕.mp4",
+   "remove_tmdb_id_token": "PRED-456 中文字幕.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "STARS-234-C.mp4",
+   "remove_tmdb_id_token": "STARS-234-C.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "SSIS-123.mp4",
+   "remove_tmdb_id_token": "SSIS-123.mp4",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-CN.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-CN.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-TW.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].zh-TW.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHS.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHS.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHT.ass",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].CHT.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].en.srt",
+   "remove_tmdb_id_token": "Senpai wa Otokonoko [12][Ma10p_1080p][x265_flac].en.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.zh-Hans.ass",
+   "remove_tmdb_id_token": "Show.S01E01.zh-Hans.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.zh-Hant.ass",
+   "remove_tmdb_id_token": "Show.S01E01.zh-Hant.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.chs&cht.ass",
+   "remove_tmdb_id_token": "Show.S01E01.chs&cht.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.zh.ass",
+   "remove_tmdb_id_token": "Show.S01E01.zh.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.sc.ass",
+   "remove_tmdb_id_token": "Show.S01E01.sc.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.tc.ass",
+   "remove_tmdb_id_token": "Show.S01E01.tc.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.hans.ass",
+   "remove_tmdb_id_token": "Show.S01E01.hans.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.hant.ass",
+   "remove_tmdb_id_token": "Show.S01E01.hant.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.eng.srt",
+   "remove_tmdb_id_token": "Show.S01E01.eng.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.jp.srt",
+   "remove_tmdb_id_token": "Show.S01E01.jp.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.jpn.srt",
+   "remove_tmdb_id_token": "Show.S01E01.jpn.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01E01.cht.zh-cn.ass",
+   "remove_tmdb_id_token": "Show.S01E01.cht.zh-cn.ass",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.chs.srt",
+   "remove_tmdb_id_token": "Show.chs.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.zh-cn.srt",
+   "remove_tmdb_id_token": "Show.zh-cn.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.English.srt",
+   "remove_tmdb_id_token": "Show.English.srt",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show",
+   "remove_tmdb_id_token": "Show",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.S01",
+   "remove_tmdb_id_token": "Show.S01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show S01",
+   "remove_tmdb_id_token": "Show S01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "S01",
+   "remove_tmdb_id_token": "S01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "S1",
+   "remove_tmdb_id_token": "S1",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "S02",
+   "remove_tmdb_id_token": "S02",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Season 3",
+   "remove_tmdb_id_token": "Season 3",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Season 03",
+   "remove_tmdb_id_token": "Season 03",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "第4季",
+   "remove_tmdb_id_token": "第4季",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "第 4 期",
+   "remove_tmdb_id_token": "第 4 期",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Specials",
+   "remove_tmdb_id_token": "Specials",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Special",
+   "remove_tmdb_id_token": "Special",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "SPs",
+   "remove_tmdb_id_token": "SPs",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Cour 2",
+   "remove_tmdb_id_token": "Cour 2",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Cour2",
+   "remove_tmdb_id_token": "Cour2",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show (2019)",
+   "remove_tmdb_id_token": "Show (2019",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show (2019) [1080p]",
+   "remove_tmdb_id_token": "Show (2019) [1080p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[VCB-Studio] Show [Ma10p_1080p]",
+   "remove_tmdb_id_token": "Show [Ma10p_1080p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "葬送的芙莉莲",
+   "remove_tmdb_id_token": "葬送的芙莉莲",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "孤独摇滚",
+   "remove_tmdb_id_token": "孤独摇滚",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "我推的孩子",
+   "remove_tmdb_id_token": "我推的孩子",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "葬送的芙莉莲 Season 1",
+   "remove_tmdb_id_token": "葬送的芙莉莲 Season 1",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "THE IDOLM@STER",
+   "remove_tmdb_id_token": "THE IDOLM@STER",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "K-ON!",
+   "remove_tmdb_id_token": "K-ON!",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Fate/stay night",
+   "remove_tmdb_id_token": "Fate/stay night",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Re:Zero kara Hajimeru Isekai Seikatsu",
+   "remove_tmdb_id_token": "Re:Zero kara Hajimeru Isekai Seikatsu",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "86 -Eighty Six-",
+   "remove_tmdb_id_token": "86 -Eighty Six",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "5-toubun no Hanayome",
+   "remove_tmdb_id_token": "5-toubun no Hanayome",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "STEINS;GATE",
+   "remove_tmdb_id_token": "STEINS;GATE",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ef - a tale of memories",
+   "remove_tmdb_id_token": "ef - a tale of memories",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The Matrix",
+   "remove_tmdb_id_token": "The Matrix",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The Matrix (1999)",
+   "remove_tmdb_id_token": "The Matrix (1999",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Inception",
+   "remove_tmdb_id_token": "Inception",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Inception 2010",
+   "remove_tmdb_id_token": "Inception 2010",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Spider-Man Homecoming",
+   "remove_tmdb_id_token": "Spider-Man Homecoming",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Spider Man - Homecoming",
+   "remove_tmdb_id_token": "Spider Man - Homecoming",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Attack on Titan The Final Season",
+   "remove_tmdb_id_token": "Attack on Titan The Final Season",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Attack on Titan Season 3",
+   "remove_tmdb_id_token": "Attack on Titan Season 3",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Shingeki no Kyojin",
+   "remove_tmdb_id_token": "Shingeki no Kyojin",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Shingeki no Kyojin Season 3",
+   "remove_tmdb_id_token": "Shingeki no Kyojin Season 3",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "One Piece",
+   "remove_tmdb_id_token": "One Piece",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "One Piece 1000",
+   "remove_tmdb_id_token": "One Piece 1000",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "JoJo Stone Ocean",
+   "remove_tmdb_id_token": "JoJo Stone Ocean",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Jo",
+   "remove_tmdb_id_token": "Jo",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Your Name.",
+   "remove_tmdb_id_token": "Your Name.",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "你的名字。",
+   "remove_tmdb_id_token": "你的名字。",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "千与千寻",
+   "remove_tmdb_id_token": "千与千寻",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The Lord of the Rings The Fellowship",
+   "remove_tmdb_id_token": "The Lord of the Rings The Fellowship",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "The Lord of the Rings The Two Towers",
+   "remove_tmdb_id_token": "The Lord of the Rings The Two Towers",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": " ",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "   ",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "\t",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": ".",
+   "remove_tmdb_id_token": ".",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "..",
+   "remove_tmdb_id_token": "..",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "a",
+   "remove_tmdb_id_token": "a",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "A",
+   "remove_tmdb_id_token": "A",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "AB-1",
+   "remove_tmdb_id_token": "AB-1",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "AB-12",
+   "remove_tmdb_id_token": "AB-12",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABCDEF-123456",
+   "remove_tmdb_id_token": "ABCDEF-123456",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "1",
+   "remove_tmdb_id_token": "1",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "01",
+   "remove_tmdb_id_token": "01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "001",
+   "remove_tmdb_id_token": "001",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "0",
+   "remove_tmdb_id_token": "0",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "9999",
+   "remove_tmdb_id_token": "9999",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "1000",
+   "remove_tmdb_id_token": "1000",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "10000",
+   "remove_tmdb_id_token": "10000",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "1080p",
+   "remove_tmdb_id_token": "1080p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "720p",
+   "remove_tmdb_id_token": "720p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "2160p",
+   "remove_tmdb_id_token": "2160p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "4k",
+   "remove_tmdb_id_token": "4k",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "8k",
+   "remove_tmdb_id_token": "8k",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "x264",
+   "remove_tmdb_id_token": "x264",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "x265",
+   "remove_tmdb_id_token": "x265",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "h264",
+   "remove_tmdb_id_token": "h264",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "h265",
+   "remove_tmdb_id_token": "h265",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "h.264",
+   "remove_tmdb_id_token": "h.264",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "h.265",
+   "remove_tmdb_id_token": "h.265",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "aac",
+   "remove_tmdb_id_token": "aac",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "flac",
+   "remove_tmdb_id_token": "flac",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "10bit",
+   "remove_tmdb_id_token": "10bit",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "8bit",
+   "remove_tmdb_id_token": "8bit",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "12bit",
+   "remove_tmdb_id_token": "12bit",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ma10p",
+   "remove_tmdb_id_token": "ma10p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "hi10p",
+   "remove_tmdb_id_token": "hi10p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP-123",
+   "remove_tmdb_id_token": "ABP-123",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ABP123",
+   "remove_tmdb_id_token": "ABP123",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "AB-123",
+   "remove_tmdb_id_token": "AB-123",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[1080p]",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[x265_flac]",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[01]",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[02]",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[01][02]",
+   "remove_tmdb_id_token": "02",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[01][1080p]",
+   "remove_tmdb_id_token": "1080p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[tmdb]",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "tmdb",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "tmdb=",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "tmdbm",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 123,
+   "extract_tmdb_ref": [
+    "123",
+    null
+   ],
+   "input": "tmdb 123",
+   "remove_tmdb_id_token": "",
+   "token": {
+    "confidence": "unknown",
+    "id": 123,
+    "media_type": null,
+    "raw": "tmdb 123",
+    "source_name": "tmdb 123"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 456,
+   "extract_tmdb_ref": [
+    "456",
+    "movie"
+   ],
+   "input": "tmdb:movie:456",
+   "remove_tmdb_id_token": "",
+   "token": {
+    "confidence": "explicit",
+    "id": 456,
+    "media_type": "movie",
+    "raw": "tmdb:movie:456",
+    "source_name": "tmdb:movie:456"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 789,
+   "extract_tmdb_ref": [
+    "789",
+    null
+   ],
+   "input": "[tmdbid=789]",
+   "remove_tmdb_id_token": "",
+   "token": {
+    "confidence": "unknown",
+    "id": 789,
+    "media_type": null,
+    "raw": "tmdbid=789",
+    "source_name": "[tmdbid=789]"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 789,
+   "extract_tmdb_ref": [
+    "789",
+    null
+   ],
+   "input": "[tmdb=789]",
+   "remove_tmdb_id_token": "",
+   "token": {
+    "confidence": "unknown",
+    "id": 789,
+    "media_type": null,
+    "raw": "tmdb=789",
+    "source_name": "[tmdb=789]"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": 123,
+   "extract_tmdb_ref": [
+    "123",
+    null
+   ],
+   "input": "[TMDB-123]",
+   "remove_tmdb_id_token": "",
+   "token": {
+    "confidence": "unknown",
+    "id": 123,
+    "media_type": null,
+    "raw": "TMDB-123",
+    "source_name": "[TMDB-123]"
+   }
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "tmdbtv",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "TMDB",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "TmdbId",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": "tt1234567",
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "tt1234567",
+   "remove_tmdb_id_token": "tt1234567",
+   "token": null
+  },
+  {
+   "extract_imdb_id": "tt12345678",
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "tt12345678",
+   "remove_tmdb_id_token": "tt12345678",
+   "token": null
+  },
+  {
+   "extract_imdb_id": "tt1234567",
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "imdbid-tt1234567",
+   "remove_tmdb_id_token": "imdbid-tt1234567",
+   "token": null
+  },
+  {
+   "extract_imdb_id": "tt1234567",
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[imdbid-tt1234567]",
+   "remove_tmdb_id_token": "",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "第1话",
+   "remove_tmdb_id_token": "第1话",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "第 12 集",
+   "remove_tmdb_id_token": "第 12 集",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "第12話",
+   "remove_tmdb_id_token": "第12話",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "＃01",
+   "remove_tmdb_id_token": "＃01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "#01",
+   "remove_tmdb_id_token": "#01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "#1",
+   "remove_tmdb_id_token": "#1",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "No.05",
+   "remove_tmdb_id_token": "No.05",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "no01",
+   "remove_tmdb_id_token": "no01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "OAD",
+   "remove_tmdb_id_token": "OAD",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "OVA",
+   "remove_tmdb_id_token": "OVA",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "NCOP",
+   "remove_tmdb_id_token": "NCOP",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "NCED",
+   "remove_tmdb_id_token": "NCED",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "menu",
+   "remove_tmdb_id_token": "menu",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "SP",
+   "remove_tmdb_id_token": "SP",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "sp",
+   "remove_tmdb_id_token": "sp",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "EX",
+   "remove_tmdb_id_token": "EX",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "extra",
+   "remove_tmdb_id_token": "extra",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "!@#$%^&*()",
+   "remove_tmdb_id_token": "!@#$%^&*",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show\\S01E01",
+   "remove_tmdb_id_token": "Show\\S01E01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Season 1/Show.S01E01",
+   "remove_tmdb_id_token": "Season 1/Show.S01E01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "show . S01 . E01",
+   "remove_tmdb_id_token": "show . S01 . E01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show S01 E01",
+   "remove_tmdb_id_token": "Show S01 E01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show S1E1",
+   "remove_tmdb_id_token": "Show S1E1",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show S001E0001",
+   "remove_tmdb_id_token": "Show S001E0001",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show 1x1",
+   "remove_tmdb_id_token": "Show 1x1",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show 1x05",
+   "remove_tmdb_id_token": "Show 1x05",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show 10x100",
+   "remove_tmdb_id_token": "Show 10x100",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show EP 1",
+   "remove_tmdb_id_token": "Show EP 1",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show EP1-2",
+   "remove_tmdb_id_token": "Show EP1-2",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show E1-2",
+   "remove_tmdb_id_token": "Show E1-2",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show E01E02",
+   "remove_tmdb_id_token": "Show E01E02",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show - 01",
+   "remove_tmdb_id_token": "Show - 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show - 01v2",
+   "remove_tmdb_id_token": "Show - 01v2",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show[01]",
+   "remove_tmdb_id_token": "Show[01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show【01】",
+   "remove_tmdb_id_token": "Show【01】",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show（01）",
+   "remove_tmdb_id_token": "Show（01）",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show〔01〕",
+   "remove_tmdb_id_token": "Show〔01〕",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show[01][Ma10p_1080p]",
+   "remove_tmdb_id_token": "Show[01][Ma10p_1080p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.2024.1080p",
+   "remove_tmdb_id_token": "Show.2024.1080p",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.1999",
+   "remove_tmdb_id_token": "Show.1999",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.1888",
+   "remove_tmdb_id_token": "Show.1888",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.2099",
+   "remove_tmdb_id_token": "Show.2099",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.2100",
+   "remove_tmdb_id_token": "Show.2100",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.[2024]",
+   "remove_tmdb_id_token": "Show.[2024",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[2024][1080p] Show",
+   "remove_tmdb_id_token": "1080p] Show",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show 1080p 10bit",
+   "remove_tmdb_id_token": "Show 1080p 10bit",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "０１",
+   "remove_tmdb_id_token": "０１",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Ｓｈｏｗ Ｓ０１Ｅ０１",
+   "remove_tmdb_id_token": "Ｓｈｏｗ Ｓ０１Ｅ０１",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "ＳＨＯＷ",
+   "remove_tmdb_id_token": "ＳＨＯＷ",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "＃０１",
+   "remove_tmdb_id_token": "＃０１",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show 🎬 Episode 01",
+   "remove_tmdb_id_token": "Show 🎬 Episode 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "🎬",
+   "remove_tmdb_id_token": "🎬",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show ​ Zero Width",
+   "remove_tmdb_id_token": "Show ​ Zero Width",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "שלום Show 01",
+   "remove_tmdb_id_token": "שלום Show 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Привет Show 01",
+   "remove_tmdb_id_token": "Привет Show 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "안녕하세요 Show 01",
+   "remove_tmdb_id_token": "안녕하세요 Show 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "नमस्ते Show 01",
+   "remove_tmdb_id_token": "नमस्ते Show 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Shoẃ Épisode 01",
+   "remove_tmdb_id_token": "Shoẃ Épisode 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show Café 01",
+   "remove_tmdb_id_token": "Show Café 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show Ñandú 01",
+   "remove_tmdb_id_token": "Show Ñandú 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show İstanbul 01",
+   "remove_tmdb_id_token": "Show İstanbul 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show Kelvin 01",
+   "remove_tmdb_id_token": "Show Kelvin 01",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.mkv",
+   "remove_tmdb_id_token": "Show AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ 01.mkv",
+   "remove_tmdb_id_token": "Show ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ 01.mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "[Group][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv",
+   "remove_tmdb_id_token": "Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag][Tag] Show [01].mkv",
+   "token": null
+  },
+  {
+   "extract_imdb_id": null,
+   "extract_tmdb_id": null,
+   "extract_tmdb_ref": null,
+   "input": "Show.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mkv",
+   "remove_tmdb_id_token": "Show.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mkv",
+   "token": null
+  }
+ ],
+ "schema": "mediatree.golden.naming/1"
+}

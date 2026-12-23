@@ -1,0 +1,537 @@
+{
+ "fixture_cases": [
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Anime/Movie [tmdbid=603]/Movie [tmdbid=603].mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Anime/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Anime/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT]/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Anime/[VCB-Studio] Sword Art Online [Ma10p_1080p]/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E01.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Anime/葬送的芙莉莲/Season 1/葬送的芙莉莲 S01E02.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Anime/葬送的芙莉莲/Specials/葬送的芙莉莲 SP01.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Anime/葬送的芙莉莲/sp/葬送的芙莉莲 NCED.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/.hidden/隐藏目录里的视频.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/__MACOSX/资源分支视频.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/单视频目录/单视频.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/同目录双集/迷你系列 01.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/同目录双集/迷你系列 02.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/损坏NFO/损坏NFO视频.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/跳过目录/父目录视频.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/跳过目录/.hidden/隐藏目录视频.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/跳过目录/__MACOSX/资源分支视频.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Edge Cases/跳过目录/正常子目录/正常子目录视频.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "JAV/ABP123/ABP123.mp4"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "JAV/SNIS-001/SNIS-001.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Long Names/Long.File.Name.0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.1080p.WEB-DL.x264-AAC.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Movies/2019/The.Matrix.1999.1080p.BluRay.x264/The.Matrix.1999.1080p.BluRay.x264.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Movies/2021/沙丘 Dune (2021)/沙丘 Dune (2021) - 2160p.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Movies/TV [tmdbid=tv:1399]/Game.of.Thrones.S01E01.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "sp/根本不应被扫描-01.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "sp/根本不应被扫描-02.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "中文目录/电视剧/第一季/中文剧名 第一集.mkv"
+  },
+  {
+   "collected_count": 0,
+   "track_count": 0,
+   "tracks": [],
+   "video": "中文目录/电视剧/第一季/中文剧名 第二集.mkv"
+  }
+ ],
+ "notes": {
+  "cache": "path-keyed, 5 second TTL, 256-entry cap (subtitles.py:63-65, 382-385) — synthetic cases use distinct paths",
+  "candidate_order": "sorted by (parent.name.lower(), name.lower()) (subtitles.py:455)",
+  "ordering": "output sorted by (-score, name.lower()); equal keys keep collection order because Python's sort is stable (subtitles.py:364)",
+  "rmvb_gap": "subtitles.VIDEO_EXTS contains .rmvb/.rm/.m2ts/.mts/.ogv but scanner.VIDEO_EXTS (title_match) does not, so those files are never scanned while still counting as 'a video in the folder' here",
+  "scan_dirs": "folder, then for base in (folder, folder.parent): each SUBTITLE_DIR_NAMES child, plus <that dir>/<folder.name> when it is a directory (subtitles.py:427-446). Deduplicated by (st_dev, st_ino) via _path_identity.",
+  "scoring": "subtitles.py:513-547 — 120 exact stem, 116 language-suffix-stripped stem, 100 normalised equal, 96 normalised strip-lang equal, 90 prefix+space, 80 prefix, 60+4*n token overlap, 88/72 same episode, else 0. Episode mismatch in either direction short-circuits to 0.",
+  "single_video_fallback": "when the folder holds <= 1 video, a sibling audio file pointing at no episode at all gets score 20 (subtitles.py:357-358)",
+  "source": "subtitles.py:339-386"
+ },
+ "schema": "mediatree.golden.scan/1",
+ "subtitle_dir_cases": [
+  {
+   "collected_paths": [
+    "Subs/track.mka"
+   ],
+   "created": [
+    "Subs/track.mka"
+   ],
+   "dir": "Subs_sibling",
+   "track_count": 0,
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "collected_paths": [
+    "Subs/track.mka"
+   ],
+   "created": [
+    "subs/track.mka"
+   ],
+   "dir": "subs_lower",
+   "track_count": 0,
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "collected_paths": [
+    "字幕/track.mka"
+   ],
+   "created": [
+    "字幕/track.mka"
+   ],
+   "dir": "Subtitles_cjk",
+   "track_count": 0,
+   "video": "Show.S01E01.mkv"
+  },
+  {
+   "collected_paths": [
+    "Subs/track.mka"
+   ],
+   "created": [
+    "Subs/track.mka"
+   ],
+   "dir": "Subs_in_parent",
+   "track_count": 0,
+   "video": "Season 1/Show.S01E01.mkv"
+  },
+  {
+   "collected_paths": [
+    "Subs/Season 1/track.mka"
+   ],
+   "created": [
+    "Subs/Season 1/track.mka"
+   ],
+   "dir": "Subs_nested_by_folder",
+   "track_count": 0,
+   "video": "Season 1/Show.S01E01.mkv"
+  }
+ ],
+ "synthetic_cases": [
+  {
+   "collected_count": 0,
+   "collected_paths": [],
+   "dir": "none",
+   "siblings": [],
+   "single_video_folder": true,
+   "track_count": 0,
+   "tracks": [],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 1,
+   "collected_paths": [
+    "movie.mka"
+   ],
+   "dir": "exact",
+   "siblings": [
+    "movie.mka"
+   ],
+   "single_video_folder": true,
+   "track_count": 1,
+   "tracks": [
+    {
+     "codec": "mka",
+     "format": "mka",
+     "is_external": true,
+     "language": "und",
+     "name": "movie.mka",
+     "source": "external",
+     "title": "movie"
+    }
+   ],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 3,
+   "collected_paths": [
+    "movie.aac",
+    "movie.flac",
+    "movie.mka"
+   ],
+   "dir": "exact_multi",
+   "siblings": [
+    "movie.aac",
+    "movie.flac",
+    "movie.mka"
+   ],
+   "single_video_folder": true,
+   "track_count": 3,
+   "tracks": [
+    {
+     "codec": "aac",
+     "format": "aac",
+     "is_external": true,
+     "language": "und",
+     "name": "movie.aac",
+     "source": "external",
+     "title": "movie"
+    },
+    {
+     "codec": "flac",
+     "format": "flac",
+     "is_external": true,
+     "language": "und",
+     "name": "movie.flac",
+     "source": "external",
+     "title": "movie"
+    },
+    {
+     "codec": "mka",
+     "format": "mka",
+     "is_external": true,
+     "language": "und",
+     "name": "movie.mka",
+     "source": "external",
+     "title": "movie"
+    }
+   ],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 2,
+   "collected_paths": [
+    "movie.chs.flac",
+    "movie.eng.mka"
+   ],
+   "dir": "lang_suffix",
+   "siblings": [
+    "movie.chs.flac",
+    "movie.eng.mka"
+   ],
+   "single_video_folder": true,
+   "track_count": 2,
+   "tracks": [
+    {
+     "codec": "flac",
+     "format": "flac",
+     "is_external": true,
+     "language": "zh-cn",
+     "name": "movie.chs.flac",
+     "source": "external",
+     "title": "movie.chs"
+    },
+    {
+     "codec": "mka",
+     "format": "mka",
+     "is_external": true,
+     "language": "eng",
+     "name": "movie.eng.mka",
+     "source": "external",
+     "title": "movie.eng"
+    }
+   ],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 1,
+   "collected_paths": [
+    "Show.S01E01.mka"
+   ],
+   "dir": "episode_match",
+   "siblings": [
+    "Show.S01E01.mka"
+   ],
+   "single_video_folder": true,
+   "track_count": 1,
+   "tracks": [
+    {
+     "codec": "mka",
+     "format": "mka",
+     "is_external": true,
+     "language": "und",
+     "name": "Show.S01E01.mka",
+     "source": "external",
+     "title": "Show.S01E01"
+    }
+   ],
+   "video": "Show.S01E01.mkv",
+   "video_episode_number": 1,
+   "video_series_key": "show"
+  },
+  {
+   "collected_count": 1,
+   "collected_paths": [
+    "Show.S01E02.mka"
+   ],
+   "dir": "episode_mismatch",
+   "siblings": [
+    "Show.S01E02.mka"
+   ],
+   "single_video_folder": true,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Show.S01E01.mkv",
+   "video_episode_number": 1,
+   "video_series_key": "show"
+  },
+  {
+   "collected_count": 1,
+   "collected_paths": [
+    "movie.02.mka"
+   ],
+   "dir": "no_episode_video",
+   "siblings": [
+    "movie.02.mka"
+   ],
+   "single_video_folder": true,
+   "track_count": 1,
+   "tracks": [
+    {
+     "codec": "mka",
+     "format": "mka",
+     "is_external": true,
+     "language": "und",
+     "name": "movie.02.mka",
+     "source": "external",
+     "title": "movie.02"
+    }
+   ],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 1,
+   "collected_paths": [
+    "other.mka"
+   ],
+   "dir": "single_video_any",
+   "siblings": [
+    "other.mka"
+   ],
+   "single_video_folder": true,
+   "track_count": 1,
+   "tracks": [
+    {
+     "codec": "mka",
+     "format": "mka",
+     "is_external": true,
+     "language": "und",
+     "name": "other.mka",
+     "source": "external",
+     "title": "other"
+    }
+   ],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 1,
+   "collected_paths": [
+    "other.mka"
+   ],
+   "dir": "double_video_any",
+   "siblings": [
+    "other.mka"
+   ],
+   "single_video_folder": false,
+   "track_count": 0,
+   "tracks": [],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 0,
+   "collected_paths": [],
+   "dir": "subs_dir",
+   "siblings": [],
+   "single_video_folder": true,
+   "track_count": 0,
+   "tracks": [],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 0,
+   "collected_paths": [],
+   "dir": "subs_dir_nested",
+   "siblings": [],
+   "single_video_folder": true,
+   "track_count": 0,
+   "tracks": [],
+   "video": "Season 1/Show.S01E01.mkv",
+   "video_episode_number": 1,
+   "video_series_key": "show"
+  },
+  {
+   "collected_count": 1,
+   "collected_paths": [
+    "movie.ac3"
+   ],
+   "dir": "video_ext_not_audio",
+   "siblings": [
+    "movie.ac3"
+   ],
+   "single_video_folder": true,
+   "track_count": 1,
+   "tracks": [
+    {
+     "codec": "ac3",
+     "format": "ac3",
+     "is_external": true,
+     "language": "und",
+     "name": "movie.ac3",
+     "source": "external",
+     "title": "movie"
+    }
+   ],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  },
+  {
+   "collected_count": 0,
+   "collected_paths": [],
+   "dir": "rmvb_not_video",
+   "siblings": [],
+   "single_video_folder": true,
+   "track_count": 0,
+   "tracks": [],
+   "video": "movie.mkv",
+   "video_episode_number": null,
+   "video_series_key": "movie"
+  }
+ ]
+}

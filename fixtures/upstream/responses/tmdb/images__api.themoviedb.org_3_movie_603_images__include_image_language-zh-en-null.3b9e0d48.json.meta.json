@@ -1,0 +1,35 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "images",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/movie/603/images",
+    "params": {
+      "include_image_language": "zh,en,null"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/movie/603/images?include_image_language=zh%2Cen%2Cnull",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:53Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"44f7a1d0e3567a4f03e05891963cb11668053ec0ce7641ff4b7037dba4c8c887\"",
+    "cache-control": "public, max-age=23388"
+  },
+  "body_file": "images__api.themoviedb.org_3_movie_603_images__include_image_language-zh-en-null.3b9e0d48.json",
+  "body_sha256": "44f7a1d0e3567a4f03e05891963cb11668053ec0ce7641ff4b7037dba4c8c887",
+  "body_size": 49860,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tmdb_images(movie)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

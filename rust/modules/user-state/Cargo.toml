@@ -1,0 +1,27 @@
+[package]
+name = "user-state"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Playback progress and recently watched"
+
+[[bin]]
+name = "mod-user-state"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+mt-store.workspace = true
+sdk.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+mt-auth.workspace = true
+sdk = { workspace = true, features = ["testkit"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

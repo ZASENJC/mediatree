@@ -1,0 +1,5 @@
+# 已经决定要修、还没修好的差异。格式同 expected.yaml，修好后从这里删掉。
+# 不登记的缺陷没有 DIFF，用 reason 写明是什么。
+responses:
+
+database:

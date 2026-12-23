@@ -1,0 +1,2023 @@
+{
+ "layer": "app.bangumi (raw API adapters)",
+ "scenarios": [
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "no type filter → ?responseGroup=large",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
+    }
+   ],
+   "result": [
+    {
+     "bgm_url": "http://bgm.tv/subject/25256",
+     "eps": 20,
+     "media_type": "1",
+     "original_title": "攻殻機動隊",
+     "overview": "时间是西元2029年。经历过大战又重建的日本，医学、生物科技已经进步到足以让所有人的大脑直连网路。身体器官皆有生化义肢可替换，并可生产大量机械生化人，人类与机械心灵最后的区别在于是否拥有「灵魂=ghost」。在全面被通讯网路覆盖下，被无可计数的资讯及情报充斥着的世界，已然迈入超高度情报化的时代，但国家、民族以及犯罪，仍然存在于这个社会当中，甚至随著科技演进，处在濒临失控的边缘。为了对抗这些型态不断复杂化的犯罪行为，全身义肢化、肉身只剩大脑的顶尖骇客战军人：草薙素子少校，与公安部部长荒卷大辅筹措设立了一支具备雄厚资源与尖端科技军武、用以打击政经电脑犯罪与恐怖攻击的精锐谍报部队，人们称之为「攻壳机动队」…… 西暦2029年。通信ネットワークに覆われ、膨大な情報が世界を駆け巡っている超高度情報化社会。しかし国家や民族、そして犯罪は依然として存在していた。より複雑化していく犯罪に対抗すべく結成された特殊部隊……公安9課に所属するその組織の名は、『攻殻機動隊』！1989年より「ヤングマガジン海賊版」に連載され、緻密な物語構成と卓越した画力、そして膨大な情報量で大ヒットとなった士郎正宗作品！！",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg",
+     "raw": {
+      "air_date": "1991-10-02",
+      "air_weekday": 3,
+      "collection": {
+       "collect": 278,
+       "doing": 85,
+       "dropped": 14,
+       "on_hold": 31,
+       "wish": 345
+      },
+      "eps": 20,
+      "eps_count": 20,
+      "id": 25256,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/bb/ad/25256_qiLcd.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/bb/ad/25256_qiLcd.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/bb/ad/25256_qiLcd.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/bb/ad/25256_qiLcd.jpg"
+      },
+      "name": "攻殻機動隊",
+      "name_cn": "攻壳机动队",
+      "rank": 1322,
+      "rating": {
+       "count": {
+        "1": 3,
+        "10": 26,
+        "2": 2,
+        "3": 1,
+        "4": 3,
+        "5": 9,
+        "6": 12,
+        "7": 37,
+        "8": 82,
+        "9": 41
+       },
+       "score": 7.8,
+       "total": 216
+      },
+      "summary": "　　时间是西元2029年。经历过大战又重建的日本，医学、生物科技已经进步到足以让所有人的大脑直连网路。身体器官皆有生化义肢可替换，并可生产大量机械生化人，人类与机械心灵最后的区别在于是否拥有「灵魂=ghost」。在全面被通讯网路覆盖下，被无可计数的资讯及情报充斥着的世界，已然迈入超高度情报化的时代，但国家、民族以及犯罪，仍然存在于这个社会当中，甚至随著科技演进，处在濒临失控的边缘。为了对抗这些型态不断复杂化的犯罪行为，全身义肢化、肉身只剩大脑的顶尖骇客战军人：草薙素子少校，与公安部部长荒卷大辅筹措设立了一支具备雄厚资源与尖端科技军武、用以打击政经电脑犯罪与恐怖攻击的精锐谍报部队，人们称之为「攻壳机动队」……\r\n\r\n　　西暦2029年。通信ネットワークに覆われ、膨大な情報が世界を駆け巡っている超高度情報化社会。しかし国家や民族、そして犯罪は依然として存在していた。より複雑化していく犯罪に対抗すべく結成された特殊部隊……公安9課に所属するその組織の名は、『攻殻機動隊』！1989年より「ヤングマガジン海賊版」に連載され、緻密な物語構成と卓越した画力、そして膨大な情報量で大ヒットとなった士郎正宗作品！！",
+      "type": 1,
+      "url": "http://bgm.tv/subject/25256",
+      "vols_count": 3
+     },
+     "release_date": "1991-10-02",
+     "score": 7.8,
+     "source": "bangumi",
+     "source_id": "25256",
+     "title": "攻壳机动队",
+     "type_label": "书籍",
+     "votes": 216
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/496276",
+     "eps": 10,
+     "media_type": "2",
+     "original_title": "攻殻機動隊 THE GHOST IN THE SHELL",
+     "overview": "公元2029年。企业网络覆盖全球，电子和光在世界各地传播，但信息化尚未让国家和民族消失的近未来日本。接受过全身义体化改造的生化人草薙素子，率领着一支包含队员巴特在内的精锐部队，她渴望建立一支专门用来预防犯罪的特种部队。因此，拥有类似构想的内务省官员荒卷大辅招聘了草薙素子和她的团队，成立俗称「攻壳机动队」的维安组织「公安九课」。后来，公安九课在调查一起牵涉国际阴谋的电脑犯罪案件时，发现了神秘黑客「傀儡师」的存在。草薙素子将面临什么样的命运？傀儡师真正的目的又是什么？新时代的赛博朋克动作剧正式揭幕！ [简介原文] 西暦2029年。企業のネットが星を被い、電子や光が駆け巡っても国家や民族が消えてなくなる程情報化されていない近未来の日本。全身義体のサイボーグ・草薙素子は、バトーをはじめとする精鋭部隊を指揮するなかで、犯罪を未然に防ぐことを目的とした特殊部隊の設立を望んでいた。同様の部隊設立を構想していた内務省の荒巻大輔は草薙たちをスカウト。草薙たちは攻性の組織となる公安９課、“攻殻機動隊”としての活動を始める。国家間の謀略が渦巻く電脳犯罪に対峙していくなか、ある事件の捜査線上に正体不明のハッカー“人形使い”の存在が浮かび上がる。草薙を待ち受ける運命とは――そして、人形使いの目的とは。新時代のサイバーパンクアクション、始動――!!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/7e/10/496276_Qeu06.jpg",
+     "raw": {
+      "air_date": "2026-07-07",
+      "air_weekday": 2,
+      "collection": {
+       "collect": 3460,
+       "doing": 3323,
+       "dropped": 264,
+       "on_hold": 354,
+       "wish": 2246
+      },
+      "eps": 10,
+      "eps_count": 10,
+      "id": 496276,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/7e/10/496276_Qeu06.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/7e/10/496276_Qeu06.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/7e/10/496276_Qeu06.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/7e/10/496276_Qeu06.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/7e/10/496276_Qeu06.jpg"
+      },
+      "name": "攻殻機動隊 THE GHOST IN THE SHELL",
+      "name_cn": "攻壳机动队 THE GHOST IN THE SHELL",
+      "rank": 2173,
+      "rating": {
+       "count": {
+        "1": 8,
+        "10": 43,
+        "2": 6,
+        "3": 3,
+        "4": 43,
+        "5": 97,
+        "6": 448,
+        "7": 1315,
+        "8": 786,
+        "9": 123
+       },
+       "score": 7.1,
+       "total": 2872
+      },
+      "summary": "公元2029年。企业网络覆盖全球，电子和光在世界各地传播，但信息化尚未让国家和民族消失的近未来日本。接受过全身义体化改造的生化人草薙素子，率领着一支包含队员巴特在内的精锐部队，她渴望建立一支专门用来预防犯罪的特种部队。因此，拥有类似构想的内务省官员荒卷大辅招聘了草薙素子和她的团队，成立俗称「攻壳机动队」的维安组织「公安九课」。后来，公安九课在调查一起牵涉国际阴谋的电脑犯罪案件时，发现了神秘黑客「傀儡师」的存在。草薙素子将面临什么样的命运？傀儡师真正的目的又是什么？新时代的赛博朋克动作剧正式揭幕！\r\n\r\n\r\n\r\n[简介原文]\r\n西暦2029年。企業のネットが星を被い、電子や光が駆け巡っても国家や民族が消えてなくなる程情報化されていない近未来の日本。全身義体のサイボーグ・草薙素子は、バトーをはじめとする精鋭部隊を指揮するなかで、犯罪を未然に防ぐことを目的とした特殊部隊の設立を望んでいた。同様の部隊設立を構想していた内務省の荒巻大輔は草薙たちをスカウト。草薙たちは攻性の組織となる公安９課、“攻殻機動隊”としての活動を始める。国家間の謀略が渦巻く電脳犯罪に対峙していくなか、ある事件の捜査線上に正体不明のハッカー“人形使い”の存在が浮かび上がる。草薙を待ち受ける運命とは――そして、人形使いの目的とは。新時代のサイバーパンクアクション、始動――!!",
+      "type": 2,
+      "url": "http://bgm.tv/subject/496276"
+     },
+     "release_date": "2026-07-07",
+     "score": 7.1,
+     "source": "bangumi",
+     "source_id": "496276",
+     "title": "攻壳机动队 THE GHOST IN THE SHELL",
+     "type_label": "动画",
+     "votes": 2872
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/80551",
+     "eps": null,
+     "media_type": "4",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX -狩人の領域-",
+     "overview": "在本作中玩家可以从4名角色中选择其一，驾驶蜘蛛版的大型步行装甲“攻壳车”投入战斗。与PSP的另外一款FPS《机密武装》相比，《攻壳机动队：S.A.C.》的剧情更加丰富，游戏过程中穿插了大量过场动画，并且在游戏中的各个阶段会出现各种特殊任务目标。在E3展上的试玩版中有两个关卡，其一是普通的作战关卡，另外一个是户外护卫任务。本作采用了最适合于PSP的FPS游戏操作方式，摇杆用来控制移动，目标瞄准采用智能辅助系统。战斗时除了可以选择人物外，还可以挑选武器，包括有远程武器、手枪、炸弹等，攻壳车也可以装备上5种武器或者工具。游戏种可以选择的武器有50多种。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/12/cc/80551_Sq509.jpg",
+     "raw": {
+      "air_date": "2005-09-15",
+      "air_weekday": 4,
+      "collection": {
+       "collect": 4,
+       "doing": 1,
+       "dropped": 1,
+       "on_hold": 2,
+       "wish": 5
+      },
+      "id": 80551,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/12/cc/80551_Sq509.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/12/cc/80551_Sq509.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/12/cc/80551_Sq509.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/12/cc/80551_Sq509.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/12/cc/80551_Sq509.jpg"
+      },
+      "name": "攻殻機動隊 STAND ALONE COMPLEX -狩人の領域-",
+      "name_cn": "攻壳机动队SAC 猎人的领域",
+      "rating": {
+       "count": {
+        "1": 0,
+        "10": 0,
+        "2": 0,
+        "3": 0,
+        "4": 3,
+        "5": 0,
+        "6": 1,
+        "7": 0,
+        "8": 0,
+        "9": 0
+       },
+       "score": 4.5,
+       "total": 4
+      },
+      "summary": "在本作中玩家可以从4名角色中选择其一，驾驶蜘蛛版的大型步行装甲“攻壳车”投入战斗。与PSP的另外一款FPS《机密武装》相比，《攻壳机动队：S.A.C.》的剧情更加丰富，游戏过程中穿插了大量过场动画，并且在游戏中的各个阶段会出现各种特殊任务目标。在E3展上的试玩版中有两个关卡，其一是普通的作战关卡，另外一个是户外护卫任务。本作采用了最适合于PSP的FPS游戏操作方式，摇杆用来控制移动，目标瞄准采用智能辅助系统。战斗时除了可以选择人物外，还可以挑选武器，包括有远程武器、手枪、炸弹等，攻壳车也可以装备上5种武器或者工具。游戏种可以选择的武器有50多种。 ",
+      "type": 4,
+      "url": "http://bgm.tv/subject/80551"
+     },
+     "release_date": "2005-09-15",
+     "score": 4.5,
+     "source": "bangumi",
+     "source_id": "80551",
+     "title": "攻壳机动队SAC 猎人的领域",
+     "type_label": "游戏",
+     "votes": 4
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/112770",
+     "eps": 1,
+     "media_type": "2",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "公元2029年3月，日本总理大臣暗杀事件出现。在闻所未闻的恐怖袭击中，草薙素子曾从属的“501机关”的上司库露兹也成为了被害者。——战后最凶恶的事件爆发，素子等人立刻开始搜査。 随着调查深入，素子开始追查犯人头目，为此，她召集曾合作过的能人异士。这些人大多从未有过团队合作的经验，因此最初并不顺利，但即使如此，大家也一点点揭示出事件的真相。 在大使馆中发生的人质事件、总理大臣暗杀事件的背后，他们发现了一种特殊的电脑病毒“fire starter”，随后大家发现，这件事与素子诞生的秘密有关…… 当理解恐怖事件的全貌之时，素子等“怪人集团”也陷入危机，渐渐走入绝境，此时素子向大家下令：“听从自己的GHOST”。 这便是后来以“STAND ALONE TEAM”闻名的“攻壳机动队”诞生的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/0a/4b/112770_2ITc3.jpg",
+     "raw": {
+      "air_date": "2015-06-20",
+      "air_weekday": 6,
+      "collection": {
+       "collect": 954,
+       "doing": 53,
+       "dropped": 26,
+       "on_hold": 51,
+       "wish": 558
+      },
+      "eps": 1,
+      "eps_count": 1,
+      "id": 112770,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/0a/4b/112770_2ITc3.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/0a/4b/112770_2ITc3.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/0a/4b/112770_2ITc3.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/0a/4b/112770_2ITc3.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/0a/4b/112770_2ITc3.jpg"
+      },
+      "name": "攻殻機動隊 新劇場版",
+      "name_cn": "攻壳机动队 新剧场版",
+      "rank": 3463,
+      "rating": {
+       "count": {
+        "1": 4,
+        "10": 16,
+        "2": 3,
+        "3": 5,
+        "4": 12,
+        "5": 35,
+        "6": 139,
+        "7": 240,
+        "8": 101,
+        "9": 19
+       },
+       "score": 6.8,
+       "total": 574
+      },
+      "summary": "　　公元2029年3月，日本总理大臣暗杀事件出现。在闻所未闻的恐怖袭击中，草薙素子曾从属的“501机关”的上司库露兹也成为了被害者。——战后最凶恶的事件爆发，素子等人立刻开始搜査。\r\n　　随着调查深入，素子开始追查犯人头目，为此，她召集曾合作过的能人异士。这些人大多从未有过团队合作的经验，因此最初并不顺利，但即使如此，大家也一点点揭示出事件的真相。\r\n　　在大使馆中发生的人质事件、总理大臣暗杀事件的背后，他们发现了一种特殊的电脑病毒“fire starter”，随后大家发现，这件事与素子诞生的秘密有关……\r\n　　当理解恐怖事件的全貌之时，素子等“怪人集团”也陷入危机，渐渐走入绝境，此时素子向大家下令：“听从自己的GHOST”。\r\n　　这便是后来以“STAND ALONE TEAM”闻名的“攻壳机动队”诞生的故事。",
+      "type": 2,
+      "url": "http://bgm.tv/subject/112770"
+     },
+     "release_date": "2015-06-20",
+     "score": 6.8,
+     "source": "bangumi",
+     "source_id": "112770",
+     "title": "攻壳机动队 新剧场版",
+     "type_label": "动画",
+     "votes": 574
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/25258",
+     "eps": null,
+     "media_type": "1",
+     "original_title": "攻殻機動隊〈2〉STAR SEED",
+     "overview": "低迷的经济、高科技的犯罪、充满暴力的人群，残酷的现实让人们的生活与不安紧紧地连在了一起，就连外太空的宇宙工场也不例外。真人尸体、机械躯体碎片四处横飞，工场内一片血腥。面对即将被大气层焚毁的危急时刻，孤立无援的攻壳机动队员们能否安全重返地球，还是个未知数……",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/bf/04/25258_4G04c.jpg",
+     "raw": {
+      "air_date": "1998-01-01",
+      "air_weekday": 4,
+      "collection": {
+       "collect": 11,
+       "doing": 1,
+       "dropped": 1,
+       "on_hold": 2,
+       "wish": 5
+      },
+      "id": 25258,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/bf/04/25258_4G04c.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/bf/04/25258_4G04c.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/bf/04/25258_4G04c.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/bf/04/25258_4G04c.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/bf/04/25258_4G04c.jpg"
+      },
+      "name": "攻殻機動隊〈2〉STAR SEED",
+      "name_cn": "攻壳机动队：宇宙生化人",
+      "rating": {
+       "count": {
+        "1": 0,
+        "10": 1,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 2,
+        "6": 3,
+        "7": 1,
+        "8": 1,
+        "9": 0
+       },
+       "score": 6.6,
+       "total": 8
+      },
+      "summary": "　　低迷的经济、高科技的犯罪、充满暴力的人群，残酷的现实让人们的生活与不安紧紧地连在了一起，就连外太空的宇宙工场也不例外。真人尸体、机械躯体碎片四处横飞，工场内一片血腥。面对即将被大气层焚毁的危急时刻，孤立无援的攻壳机动队员们能否安全重返地球，还是个未知数……",
+      "type": 1,
+      "url": "http://bgm.tv/subject/25258"
+     },
+     "release_date": "1998-01-01",
+     "score": 6.6,
+     "source": "bangumi",
+     "source_id": "25258",
+     "title": "攻壳机动队：宇宙生化人",
+     "type_label": "书籍",
+     "votes": 8
+    }
+   ],
+   "scenario": "bangumi.search.攻壳机动队",
+   "scraper_cache_rows": [
+    {
+     "data_bytes": 16561,
+     "data_sha256": "4e4e1fcf0b09872ec0bae3ef95c702d2979540ddefa6d04b3e8921aaedf6ef71",
+     "is_empty_payload": false,
+     "query": "bangumi_search:typeall:攻壳机动队",
+     "source": "bangumi"
+    }
+   ]
+  },
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "bangumi_type maps to the ?type= query key (bangumi.py:92-93)",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large&type=2"
+    }
+   ],
+   "result": [
+    {
+     "bgm_url": "http://bgm.tv/subject/496276",
+     "eps": 10,
+     "media_type": "2",
+     "original_title": "攻殻機動隊 THE GHOST IN THE SHELL",
+     "overview": "公元2029年。企业网络覆盖全球，电子和光在世界各地传播，但信息化尚未让国家和民族消失的近未来日本。接受过全身义体化改造的生化人草薙素子，率领着一支包含队员巴特在内的精锐部队，她渴望建立一支专门用来预防犯罪的特种部队。因此，拥有类似构想的内务省官员荒卷大辅招聘了草薙素子和她的团队，成立俗称「攻壳机动队」的维安组织「公安九课」。后来，公安九课在调查一起牵涉国际阴谋的电脑犯罪案件时，发现了神秘黑客「傀儡师」的存在。草薙素子将面临什么样的命运？傀儡师真正的目的又是什么？新时代的赛博朋克动作剧正式揭幕！ [简介原文] 西暦2029年。企業のネットが星を被い、電子や光が駆け巡っても国家や民族が消えてなくなる程情報化されていない近未来の日本。全身義体のサイボーグ・草薙素子は、バトーをはじめとする精鋭部隊を指揮するなかで、犯罪を未然に防ぐことを目的とした特殊部隊の設立を望んでいた。同様の部隊設立を構想していた内務省の荒巻大輔は草薙たちをスカウト。草薙たちは攻性の組織となる公安９課、“攻殻機動隊”としての活動を始める。国家間の謀略が渦巻く電脳犯罪に対峙していくなか、ある事件の捜査線上に正体不明のハッカー“人形使い”の存在が浮かび上がる。草薙を待ち受ける運命とは――そして、人形使いの目的とは。新時代のサイバーパンクアクション、始動――!!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/7e/10/496276_Qeu06.jpg",
+     "raw": {
+      "air_date": "2026-07-07",
+      "air_weekday": 2,
+      "collection": {
+       "collect": 3460,
+       "doing": 3323,
+       "dropped": 264,
+       "on_hold": 354,
+       "wish": 2246
+      },
+      "eps": 10,
+      "eps_count": 10,
+      "id": 496276,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/7e/10/496276_Qeu06.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/7e/10/496276_Qeu06.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/7e/10/496276_Qeu06.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/7e/10/496276_Qeu06.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/7e/10/496276_Qeu06.jpg"
+      },
+      "name": "攻殻機動隊 THE GHOST IN THE SHELL",
+      "name_cn": "攻壳机动队 THE GHOST IN THE SHELL",
+      "rank": 2173,
+      "rating": {
+       "count": {
+        "1": 8,
+        "10": 43,
+        "2": 6,
+        "3": 3,
+        "4": 43,
+        "5": 97,
+        "6": 448,
+        "7": 1315,
+        "8": 786,
+        "9": 123
+       },
+       "score": 7.1,
+       "total": 2872
+      },
+      "summary": "公元2029年。企业网络覆盖全球，电子和光在世界各地传播，但信息化尚未让国家和民族消失的近未来日本。接受过全身义体化改造的生化人草薙素子，率领着一支包含队员巴特在内的精锐部队，她渴望建立一支专门用来预防犯罪的特种部队。因此，拥有类似构想的内务省官员荒卷大辅招聘了草薙素子和她的团队，成立俗称「攻壳机动队」的维安组织「公安九课」。后来，公安九课在调查一起牵涉国际阴谋的电脑犯罪案件时，发现了神秘黑客「傀儡师」的存在。草薙素子将面临什么样的命运？傀儡师真正的目的又是什么？新时代的赛博朋克动作剧正式揭幕！\r\n\r\n\r\n\r\n[简介原文]\r\n西暦2029年。企業のネットが星を被い、電子や光が駆け巡っても国家や民族が消えてなくなる程情報化されていない近未来の日本。全身義体のサイボーグ・草薙素子は、バトーをはじめとする精鋭部隊を指揮するなかで、犯罪を未然に防ぐことを目的とした特殊部隊の設立を望んでいた。同様の部隊設立を構想していた内務省の荒巻大輔は草薙たちをスカウト。草薙たちは攻性の組織となる公安９課、“攻殻機動隊”としての活動を始める。国家間の謀略が渦巻く電脳犯罪に対峙していくなか、ある事件の捜査線上に正体不明のハッカー“人形使い”の存在が浮かび上がる。草薙を待ち受ける運命とは――そして、人形使いの目的とは。新時代のサイバーパンクアクション、始動――!!",
+      "type": 2,
+      "url": "http://bgm.tv/subject/496276"
+     },
+     "release_date": "2026-07-07",
+     "score": 7.1,
+     "source": "bangumi",
+     "source_id": "496276",
+     "title": "攻壳机动队 THE GHOST IN THE SHELL",
+     "type_label": "动画",
+     "votes": 2872
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/112770",
+     "eps": 1,
+     "media_type": "2",
+     "original_title": "攻殻機動隊 新劇場版",
+     "overview": "公元2029年3月，日本总理大臣暗杀事件出现。在闻所未闻的恐怖袭击中，草薙素子曾从属的“501机关”的上司库露兹也成为了被害者。——战后最凶恶的事件爆发，素子等人立刻开始搜査。 随着调查深入，素子开始追查犯人头目，为此，她召集曾合作过的能人异士。这些人大多从未有过团队合作的经验，因此最初并不顺利，但即使如此，大家也一点点揭示出事件的真相。 在大使馆中发生的人质事件、总理大臣暗杀事件的背后，他们发现了一种特殊的电脑病毒“fire starter”，随后大家发现，这件事与素子诞生的秘密有关…… 当理解恐怖事件的全貌之时，素子等“怪人集团”也陷入危机，渐渐走入绝境，此时素子向大家下令：“听从自己的GHOST”。 这便是后来以“STAND ALONE TEAM”闻名的“攻壳机动队”诞生的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/0a/4b/112770_2ITc3.jpg",
+     "raw": {
+      "air_date": "2015-06-20",
+      "air_weekday": 6,
+      "collection": {
+       "collect": 954,
+       "doing": 53,
+       "dropped": 26,
+       "on_hold": 51,
+       "wish": 558
+      },
+      "eps": 1,
+      "eps_count": 1,
+      "id": 112770,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/0a/4b/112770_2ITc3.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/0a/4b/112770_2ITc3.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/0a/4b/112770_2ITc3.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/0a/4b/112770_2ITc3.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/0a/4b/112770_2ITc3.jpg"
+      },
+      "name": "攻殻機動隊 新劇場版",
+      "name_cn": "攻壳机动队 新剧场版",
+      "rank": 3463,
+      "rating": {
+       "count": {
+        "1": 4,
+        "10": 16,
+        "2": 3,
+        "3": 5,
+        "4": 12,
+        "5": 35,
+        "6": 139,
+        "7": 240,
+        "8": 101,
+        "9": 19
+       },
+       "score": 6.8,
+       "total": 574
+      },
+      "summary": "　　公元2029年3月，日本总理大臣暗杀事件出现。在闻所未闻的恐怖袭击中，草薙素子曾从属的“501机关”的上司库露兹也成为了被害者。——战后最凶恶的事件爆发，素子等人立刻开始搜査。\r\n　　随着调查深入，素子开始追查犯人头目，为此，她召集曾合作过的能人异士。这些人大多从未有过团队合作的经验，因此最初并不顺利，但即使如此，大家也一点点揭示出事件的真相。\r\n　　在大使馆中发生的人质事件、总理大臣暗杀事件的背后，他们发现了一种特殊的电脑病毒“fire starter”，随后大家发现，这件事与素子诞生的秘密有关……\r\n　　当理解恐怖事件的全貌之时，素子等“怪人集团”也陷入危机，渐渐走入绝境，此时素子向大家下令：“听从自己的GHOST”。\r\n　　这便是后来以“STAND ALONE TEAM”闻名的“攻壳机动队”诞生的故事。",
+      "type": 2,
+      "url": "http://bgm.tv/subject/112770"
+     },
+     "release_date": "2015-06-20",
+     "score": 6.8,
+     "source": "bangumi",
+     "source_id": "112770",
+     "title": "攻壳机动队 新剧场版",
+     "type_label": "动画",
+     "votes": 574
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/125807",
+     "eps": 10,
+     "media_type": "2",
+     "original_title": "攻殻機動隊ARISE ALTERNATIVE ARCHITECTURE",
+     "overview": "ARISE 4部剧场版的再剪辑（调整顺序）+2集完全新作，追加的2集（#9、#10）是2015年上映的电影「攻壳机动队 新剧场版」的铺垫剧情。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/3a/d6/125807_G4nVU.jpg",
+     "raw": {
+      "air_date": "2015-04-05",
+      "air_weekday": 7,
+      "collection": {
+       "collect": 1251,
+       "doing": 158,
+       "dropped": 91,
+       "on_hold": 166,
+       "wish": 669
+      },
+      "eps": 10,
+      "eps_count": 10,
+      "id": 125807,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/3a/d6/125807_G4nVU.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/3a/d6/125807_G4nVU.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/3a/d6/125807_G4nVU.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/3a/d6/125807_G4nVU.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/3a/d6/125807_G4nVU.jpg"
+      },
+      "name": "攻殻機動隊ARISE ALTERNATIVE ARCHITECTURE",
+      "name_cn": "攻壳机动队ARISE ALTERNATIVE ARCHITECTURE",
+      "rank": 3908,
+      "rating": {
+       "count": {
+        "1": 2,
+        "10": 16,
+        "2": 0,
+        "3": 11,
+        "4": 22,
+        "5": 63,
+        "6": 215,
+        "7": 289,
+        "8": 143,
+        "9": 25
+       },
+       "score": 6.7,
+       "total": 786
+      },
+      "summary": "ARISE 4部剧场版的再剪辑（调整顺序）+2集完全新作，追加的2集（#9、#10）是2015年上映的电影「攻壳机动队 新剧场版」的铺垫剧情。",
+      "type": 2,
+      "url": "http://bgm.tv/subject/125807"
+     },
+     "release_date": "2015-04-05",
+     "score": 6.7,
+     "source": "bangumi",
+     "source_id": "125807",
+     "title": "攻壳机动队ARISE ALTERNATIVE ARCHITECTURE",
+     "type_label": "动画",
+     "votes": 786
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/162032",
+     "eps": 1,
+     "media_type": "2",
+     "original_title": "攻殻機動隊 新劇場版 VIRTUAL REALITY DIVER",
+     "overview": "『攻殻機動隊 新劇場版 Virtual Reality Diver』は、『攻殻機動隊 新劇場版』を題材としたVR映像作品で、360度立体映像として制作されており、Gear VRなどのVR端末を使用して視聴することで、作品世界へより没入することができます。本作は、スマートフォンアプリとして2016年夏以降に、Google PlayとAppStoreにて価格480円（予定）でリリース予定です。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/11/af/162032_3otfH.jpg",
+     "raw": {
+      "air_date": "2017-04-13",
+      "air_weekday": 4,
+      "collection": {
+       "collect": 221,
+       "doing": 23,
+       "dropped": 23,
+       "on_hold": 26,
+       "wish": 369
+      },
+      "eps": 1,
+      "eps_count": 1,
+      "id": 162032,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/11/af/162032_3otfH.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/11/af/162032_3otfH.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/11/af/162032_3otfH.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/11/af/162032_3otfH.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/11/af/162032_3otfH.jpg"
+      },
+      "name": "攻殻機動隊 新劇場版 VIRTUAL REALITY DIVER",
+      "name_cn": "攻壳机动队 新剧场版 VIRTUAL REALITY DIVER",
+      "rank": 3733,
+      "rating": {
+       "count": {
+        "1": 2,
+        "10": 2,
+        "2": 0,
+        "3": 1,
+        "4": 2,
+        "5": 6,
+        "6": 29,
+        "7": 35,
+        "8": 11,
+        "9": 5
+       },
+       "score": 6.6,
+       "total": 93
+      },
+      "summary": "『攻殻機動隊 新劇場版 Virtual Reality Diver』は、『攻殻機動隊 新劇場版』を題材としたVR映像作品で、360度立体映像として制作されており、Gear VRなどのVR端末を使用して視聴することで、作品世界へより没入することができます。本作は、スマートフォンアプリとして2016年夏以降に、Google PlayとAppStoreにて価格480円（予定）でリリース予定です。",
+      "type": 2,
+      "url": "http://bgm.tv/subject/162032"
+     },
+     "release_date": "2017-04-13",
+     "score": 6.6,
+     "source": "bangumi",
+     "source_id": "162032",
+     "title": "攻壳机动队 新剧场版 VIRTUAL REALITY DIVER",
+     "type_label": "动画",
+     "votes": 93
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/320",
+     "eps": 1,
+     "media_type": "2",
+     "original_title": "攻殻機動隊 STAND ALONE COMPLEX Solid State Society",
+     "overview": "时间为公历2034年，在2nd GIG“难民事件”的两年后。增员20人的新重组的公安九课又再临危受命，调查以梵文刺青为标志的恐怖分子的连续自杀事件以及机场人质劫持事件。从疑犯口中得知，潜藏于事件背后的幕后黑手，是一个被称为“傀儡回”的超高级黑客。 老将巴特在一次暗中调查时，与久违两年的少佐草薙素子不期而遇，然而重逢十分短暂，素子神秘的行动，以及那句“不要接近Solid State Society”的忠告，就连巴特也误认为素子就是“傀儡回”。 因两年前素子的失踪而被任命为队长的陀古萨，正在为神秘自杀事件困惑，另一边厢，又一件头痛的事件接踵而来——发现16名被绑架的失踪儿童，而且这些孩子们都被删去了关于父母的部份记忆，而追查其监护人，竟然都是孤独无依的鳏寡老人。 调查越深，事件越发不可思议，失踪小童的数字竟达两万多人，政府官员意欲雇凶自杀，如催眠师般的“傀儡回”无线入侵，陀古萨的宝贝女儿被盯上，甚至陀古萨的性命也差点不保……一个个谜团如沸水般不停冒泡，越演越烈，Solid State Society究竟指的是什么？在大家都茫无头绪之际，素子终于现身，她将为事态带来怎样的转机？",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/32/07/320_IyhUt.jpg",
+     "raw": {
+      "air_date": "2006-09-01",
+      "air_weekday": 5,
+      "collection": {
+       "collect": 6472,
+       "doing": 271,
+       "dropped": 59,
+       "on_hold": 206,
+       "wish": 2813
+      },
+      "eps": 1,
+      "eps_count": 1,
+      "id": 320,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/32/07/320_IyhUt.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/32/07/320_IyhUt.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/32/07/320_IyhUt.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/32/07/320_IyhUt.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/32/07/320_IyhUt.jpg"
+      },
+      "name": "攻殻機動隊 STAND ALONE COMPLEX Solid State Society",
+      "name_cn": "攻壳机动队 S.A.C. Solid State Society",
+      "rank": 77,
+      "rating": {
+       "count": {
+        "1": 11,
+        "10": 542,
+        "2": 4,
+        "3": 2,
+        "4": 8,
+        "5": 24,
+        "6": 91,
+        "7": 458,
+        "8": 1625,
+        "9": 1192
+       },
+       "score": 8.4,
+       "total": 3957
+      },
+      "summary": "　　时间为公历2034年，在2nd GIG“难民事件”的两年后。增员20人的新重组的公安九课又再临危受命，调查以梵文刺青为标志的恐怖分子的连续自杀事件以及机场人质劫持事件。从疑犯口中得知，潜藏于事件背后的幕后黑手，是一个被称为“傀儡回”的超高级黑客。 \r\n　　老将巴特在一次暗中调查时，与久违两年的少佐草薙素子不期而遇，然而重逢十分短暂，素子神秘的行动，以及那句“不要接近Solid State Society”的忠告，就连巴特也误认为素子就是“傀儡回”。 \r\n　　因两年前素子的失踪而被任命为队长的陀古萨，正在为神秘自杀事件困惑，另一边厢，又一件头痛的事件接踵而来——发现16名被绑架的失踪儿童，而且这些孩子们都被删去了关于父母的部份记忆，而追查其监护人，竟然都是孤独无依的鳏寡老人。 \r\n　　调查越深，事件越发不可思议，失踪小童的数字竟达两万多人，政府官员意欲雇凶自杀，如催眠师般的“傀儡回”无线入侵，陀古萨的宝贝女儿被盯上，甚至陀古萨的性命也差点不保……一个个谜团如沸水般不停冒泡，越演越烈，Solid State Society究竟指的是什么？在大家都茫无头绪之际，素子终于现身，她将为事态带来怎样的转机？",
+      "type": 2,
+      "url": "http://bgm.tv/subject/320"
+     },
+     "release_date": "2006-09-01",
+     "score": 8.4,
+     "source": "bangumi",
+     "source_id": "320",
+     "title": "攻壳机动队 S.A.C. Solid State Society",
+     "type_label": "动画",
+     "votes": 3957
+    }
+   ],
+   "scenario": "bangumi.search.攻壳机动队.type=2",
+   "scraper_cache_rows": [
+    {
+     "data_bytes": 15652,
+     "data_sha256": "3a1a540cc7f0ceae11881dcd95b2aaa823d0684b21e2425dc70e033d33b1e31e",
+     "is_empty_payload": false,
+     "query": "bangumi_search:type2:攻壳机动队",
+     "source": "bangumi"
+    }
+   ]
+  },
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "first hit is a type=4 game, not the anime",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
+    }
+   ],
+   "result": [
+    {
+     "bgm_url": "http://bgm.tv/subject/132471",
+     "eps": null,
+     "media_type": "4",
+     "original_title": "白はこの魔法使い",
+     "overview": "――扭曲的绝望的前方、出现在眼前的 是顶着奇异脑袋的魔法使。―― 两人平稳的生活 影子的话语 迷之男子 白箱之中，最后剩下的是……？ *探索型冒险小说类似的东西。 *少量的追逐，有时间限制。 *有少量的恐怖表现。 *以游戏性薄弱的故事为中心。 ――歪んだ絶望の先、目の前に現れたのは異形の頭の魔法使いでした。―― 穏やかなふたりの生 語りかける影 謎の男 白箱の中、最後に残るものは･･･？",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+     "raw": {
+      "air_date": "2015-02-28",
+      "air_weekday": 6,
+      "collection": {
+       "collect": 49,
+       "doing": 1,
+       "dropped": 5,
+       "on_hold": 4,
+       "wish": 27
+      },
+      "id": 132471,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/9d/97/132471_7ZfcM.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/9d/97/132471_7ZfcM.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/9d/97/132471_7ZfcM.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/9d/97/132471_7ZfcM.jpg"
+      },
+      "name": "白はこの魔法使い",
+      "name_cn": "白箱魔法使",
+      "rank": 2967,
+      "rating": {
+       "count": {
+        "1": 0,
+        "10": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 1,
+        "6": 6,
+        "7": 12,
+        "8": 10,
+        "9": 1
+       },
+       "score": 7.1,
+       "total": 30
+      },
+      "summary": "――扭曲的绝望的前方、出现在眼前的\r\n\r\n　　　　　　　　　　是顶着奇异脑袋的魔法使。――\r\n\r\n两人平稳的生活\r\n\r\n影子的话语\r\n\r\n迷之男子\r\n\r\n白箱之中，最后剩下的是……？\r\n\r\n\r\n\r\n*探索型冒险小说类似的东西。\r\n*少量的追逐，有时间限制。\r\n*有少量的恐怖表现。\r\n*以游戏性薄弱的故事为中心。\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n――歪んだ絶望の先、目の前に現れたのは異形の頭の魔法使いでした。――\r\n\r\n穏やかなふたりの生\r\n\r\n語りかける影\r\n\r\n謎の男\r\n\r\n白箱の中、最後に残るものは･･･？",
+      "type": 4,
+      "url": "http://bgm.tv/subject/132471"
+     },
+     "release_date": "2015-02-28",
+     "score": 7.1,
+     "source": "bangumi",
+     "source_id": "132471",
+     "title": "白箱魔法使",
+     "type_label": "游戏",
+     "votes": 30
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/110467",
+     "eps": 24,
+     "media_type": "2",
+     "original_title": "SHIROBAKO",
+     "overview": "本作的故事主要围绕追逐梦想的五名女生——宫森葵、安原绘麻、坂木静香、藤堂美沙、今井绿展开，是一部描写以白箱的完成为目标而奋斗的她们，每天遇到的麻烦以及策划工作时碰到的纠葛与挫折，还有制作组在制作作品时的团结和冲突的动画业界的日常的群像剧作品。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/73/26/110467_Fx9tT.jpg",
+     "raw": {
+      "air_date": "2014-10-09",
+      "air_weekday": 4,
+      "collection": {
+       "collect": 33246,
+       "doing": 3849,
+       "dropped": 443,
+       "on_hold": 2163,
+       "wish": 13516
+      },
+      "eps": 24,
+      "eps_count": 24,
+      "id": 110467,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/73/26/110467_Fx9tT.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/73/26/110467_Fx9tT.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/73/26/110467_Fx9tT.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/73/26/110467_Fx9tT.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/73/26/110467_Fx9tT.jpg"
+      },
+      "name": "SHIROBAKO",
+      "name_cn": "白箱",
+      "rank": 14,
+      "rating": {
+       "count": {
+        "1": 41,
+        "10": 5963,
+        "2": 18,
+        "3": 16,
+        "4": 35,
+        "5": 119,
+        "6": 411,
+        "7": 1679,
+        "8": 6329,
+        "9": 9009
+       },
+       "score": 8.7,
+       "total": 23620
+      },
+      "summary": "本作的故事主要围绕追逐梦想的五名女生——宫森葵、安原绘麻、坂木静香、藤堂美沙、今井绿展开，是一部描写以白箱的完成为目标而奋斗的她们，每天遇到的麻烦以及策划工作时碰到的纠葛与挫折，还有制作组在制作作品时的团结和冲突的动画业界的日常的群像剧作品。 ",
+      "type": 2,
+      "url": "http://bgm.tv/subject/110467"
+     },
+     "release_date": "2014-10-09",
+     "score": 8.7,
+     "source": "bangumi",
+     "source_id": "110467",
+     "title": "白箱",
+     "type_label": "动画",
+     "votes": 23620
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/300258",
+     "eps": null,
+     "media_type": "1",
+     "original_title": "SHIROBAKO",
+     "overview": "「アニメーション業界の今が、ここにある。」 2014年に放送され主人公・宮森あおいをはじめ5人の夢追う女の子を中心にアニメ業界のリアルを描いたことで話題をよんだTVアニメ「SHIROBAKO」。劇場版公開も控え注目度上昇の中、ありそうでなかったアニメ本編をなぞるファン待望のコミカライズが決定！ 少壮有為の作家、やとみ・藤田里奈が贈る原点回帰ストーリー、上映開始！",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/52/1c/300258_pGT3U.jpg",
+     "raw": {
+      "air_date": "2020-09-08",
+      "air_weekday": 2,
+      "collection": {
+       "collect": 8,
+       "doing": 2,
+       "on_hold": 3,
+       "wish": 23
+      },
+      "id": 300258,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/52/1c/300258_pGT3U.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/52/1c/300258_pGT3U.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/52/1c/300258_pGT3U.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/52/1c/300258_pGT3U.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/52/1c/300258_pGT3U.jpg"
+      },
+      "name": "SHIROBAKO",
+      "name_cn": "白箱",
+      "rating": {
+       "count": {
+        "1": 0,
+        "10": 2,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "6": 0,
+        "7": 0,
+        "8": 2,
+        "9": 0
+       },
+       "score": 9,
+       "total": 4
+      },
+      "summary": "「アニメーション業界の今が、ここにある。」\r\n\r\n2014年に放送され主人公・宮森あおいをはじめ5人の夢追う女の子を中心にアニメ業界のリアルを描いたことで話題をよんだTVアニメ「SHIROBAKO」。劇場版公開も控え注目度上昇の中、ありそうでなかったアニメ本編をなぞるファン待望のコミカライズが決定！\r\n少壮有為の作家、やとみ・藤田里奈が贈る原点回帰ストーリー、上映開始！",
+      "type": 1,
+      "url": "http://bgm.tv/subject/300258"
+     },
+     "release_date": "2020-09-08",
+     "score": 9,
+     "source": "bangumi",
+     "source_id": "300258",
+     "title": "白箱",
+     "type_label": "书籍",
+     "votes": 4
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/118880",
+     "eps": 13,
+     "media_type": "1",
+     "original_title": "SHIROBAKO ～上山高校アニメーション同好会～",
+     "overview": "TVA《白箱》衍生作品，讲述以安原絵麻为中心的高中部活——上山高中动画研究制作同好会的故事。",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/d9/ca/118880_CcpKI.jpg",
+     "raw": {
+      "air_date": "2015-01-24",
+      "air_weekday": 6,
+      "collection": {
+       "collect": 56,
+       "doing": 22,
+       "dropped": 1,
+       "on_hold": 7,
+       "wish": 51
+      },
+      "eps": 13,
+      "eps_count": 13,
+      "id": 118880,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/d9/ca/118880_CcpKI.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/d9/ca/118880_CcpKI.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/d9/ca/118880_CcpKI.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/d9/ca/118880_CcpKI.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/d9/ca/118880_CcpKI.jpg"
+      },
+      "name": "SHIROBAKO ～上山高校アニメーション同好会～",
+      "name_cn": "白箱 ～上山高校动画制作同好会～",
+      "rank": 3748,
+      "rating": {
+       "count": {
+        "1": 0,
+        "10": 2,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 3,
+        "6": 6,
+        "7": 15,
+        "8": 17,
+        "9": 2
+       },
+       "score": 7.3,
+       "total": 45
+      },
+      "summary": "　　TVA《白箱》衍生作品，讲述以安原絵麻为中心的高中部活——上山高中动画研究制作同好会的故事。",
+      "type": 1,
+      "url": "http://bgm.tv/subject/118880",
+      "vols_count": 2
+     },
+     "release_date": "2015-01-24",
+     "score": 7.3,
+     "source": "bangumi",
+     "source_id": "118880",
+     "title": "白箱 ～上山高校动画制作同好会～",
+     "type_label": "书籍",
+     "votes": 45
+    },
+    {
+     "bgm_url": "http://bgm.tv/subject/145571",
+     "eps": null,
+     "media_type": "1",
+     "original_title": "SHIROBAKO 設定資料集",
+     "overview": "「SHIROBAKO」のはじまりを一冊の本に詰め込みました! 現在も日々「白箱」目指して鋭意制作中のオリジナルTVアニメーション「SHIROBAKO」が出来るまでを、なんと約400ページにて制作します! 全ページフルカラー ☆キャラクター設定 ☆美術設定 ☆プロップ&メカ設定 ☆全話より抜粋(予定)の美術ボード&背景集 ☆豪華キャスト&スタッフインタビュー ☆全話スタッフクレジット etc あおい、絵麻、しずか、美沙、みどり、ムサニの面々たちメインキャラクターから、個性豊かなサブキャラクターまで「SHIROBAKO」のために描き起こされた設定を全て掲載。 各キャラの机上小物設定から武蔵野アニメーションの構造に至るまでまるわかりの一冊になっております! さらに、監督水島努氏、キャラクターデザイン・総作画監督関口可奈味氏はじめ、「SHIROBAKO」メインスタッフ約20名の方にインタビュー! 「SHIROBAKO」制作裏話をたくさん教えていただきます。 もちろん劇中劇「えくそだすっ!」「第三飛行少女隊」第19話でエンディングを飾った「アンデスチャッキー」のキャラクター設定・プロップ&メカ設定・美術設定・美術ボード&背景集も掲載します! 「SHIROBAKO」を隅々まで知りたい方にオススメの一冊です!",
+     "poster_url": "http://lain.bgm.tv/pic/cover/l/db/11/145571_RBthB.jpg",
+     "raw": {
+      "air_date": "2015-03-12",
+      "air_weekday": 4,
+      "collection": {
+       "collect": 39,
+       "doing": 4,
+       "dropped": 1,
+       "wish": 31
+      },
+      "id": 145571,
+      "images": {
+       "common": "http://lain.bgm.tv/pic/cover/c/db/11/145571_RBthB.jpg",
+       "grid": "http://lain.bgm.tv/pic/cover/g/db/11/145571_RBthB.jpg",
+       "large": "http://lain.bgm.tv/pic/cover/l/db/11/145571_RBthB.jpg",
+       "medium": "http://lain.bgm.tv/pic/cover/m/db/11/145571_RBthB.jpg",
+       "small": "http://lain.bgm.tv/pic/cover/s/db/11/145571_RBthB.jpg"
+      },
+      "name": "SHIROBAKO 設定資料集",
+      "name_cn": "白箱 设定资料集",
+      "rating": {
+       "count": {
+        "1": 0,
+        "10": 5,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "6": 1,
+        "7": 3,
+        "8": 4,
+        "9": 1
+       },
+       "score": 8.4,
+       "total": 14
+      },
+      "summary": "「SHIROBAKO」のはじまりを一冊の本に詰め込みました!\r\n現在も日々「白箱」目指して鋭意制作中のオリジナルTVアニメーション「SHIROBAKO」が出来るまでを、なんと約400ページにて制作します!\r\n\r\n全ページフルカラー\r\n☆キャラクター設定\r\n☆美術設定\r\n☆プロップ&メカ設定\r\n☆全話より抜粋(予定)の美術ボード&背景集\r\n☆豪華キャスト&スタッフインタビュー\r\n☆全話スタッフクレジット　　etc\r\nあおい、絵麻、しずか、美沙、みどり、ムサニの面々たちメインキャラクターから、個性豊かなサブキャラクターまで「SHIROBAKO」のために描き起こされた設定を全て掲載。\r\n各キャラの机上小物設定から武蔵野アニメーションの構造に至るまでまるわかりの一冊になっております!\r\nさらに、監督水島努氏、キャラクターデザイン・総作画監督関口可奈味氏はじめ、「SHIROBAKO」メインスタッフ約20名の方にインタビュー!\r\n「SHIROBAKO」制作裏話をたくさん教えていただきます。\r\n\r\nもちろん劇中劇「えくそだすっ!」「第三飛行少女隊」第19話でエンディングを飾った「アンデスチャッキー」のキャラクター設定・プロップ&メカ設定・美術設定・美術ボード&背景集も掲載します!\r\n\r\n「SHIROBAKO」を隅々まで知りたい方にオススメの一冊です!　",
+      "type": 1,
+      "url": "http://bgm.tv/subject/145571"
+     },
+     "release_date": "2015-03-12",
+     "score": 8.4,
+     "source": "bangumi",
+     "source_id": "145571",
+     "title": "白箱 设定资料集",
+     "type_label": "书籍",
+     "votes": 14
+    }
+   ],
+   "scenario": "bangumi.search.白箱",
+   "scraper_cache_rows": [
+    {
+     "data_bytes": 12066,
+     "data_sha256": "3b25973b1f6f54f233f1d4d484accbad8a151841cfa731b67c661aacec8c0c95",
+     "is_empty_payload": false,
+     "query": "bangumi_search:typeall:白箱",
+     "source": "bangumi"
+    }
+   ]
+  },
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "upstream returns an empty list; empty results are not cached",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/zzzz-no-such-anime-zzzz?responseGroup=large"
+    }
+   ],
+   "result": [],
+   "scenario": "bangumi.search.zzzz-no-such-anime-zzzz",
+   "scraper_cache_rows": []
+  },
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "Code Geass R2",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/v0/subjects/8"
+    }
+   ],
+   "result": {
+    "bgm_url": "https://bgm.tv/subject/8",
+    "cast": [],
+    "collection_total": 29959,
+    "crew": [
+     {
+      "department": "导演",
+      "job": "Director",
+      "name": "谷口悟朗",
+      "source": "bangumi"
+     },
+     {
+      "department": "动画制作",
+      "job": "Studio",
+      "name": "サンライズ",
+      "source": "bangumi"
+     }
+    ],
+    "eps": 25,
+    "genre": "叛逆的鲁鲁修, SUNRISE, 原创, TV, 反逆のルルーシュ, 还是死妹控, 妹控, 2008, codegeass, 谷口悟朗",
+    "media_type": "2",
+    "original_title": "コードギアス 反逆のルルーシュR2",
+    "overview": "“东京决战”一年后，布里塔尼亚少年鲁路修在11区（原日本国）过着平凡的学生生活。但是，鲁路修与弟弟罗洛的一次出行，遇到了黑色骑士团的余党。在与少女C.C再次结成契约之后，尘封的记忆摆在了鲁路修的面前。 身为帝国王子的鲁路修，为了建立人人平等的世界、让妹妹娜娜丽幸福的世界，而使用GEASS，令人绝对服从的力量，带领黑色骑士团向帝国宣战。带上假面化名ZERO的他，却在一年前的“东京决战”中被好友朱雀击败，被帝国皇帝抹去了记忆。 现在，恢复记忆的鲁路修不仅要面对帝国的强大军事力量，更要面对虚假的弟弟罗洛、失踪的妹妹娜娜丽、不知敌友的中华联盟、内部出现分歧的黑色骑士团。面对内忧外患，鲁路修走上了GEASS之力的诅咒——孤独的王之路。",
+    "platform": "TV",
+    "poster_url": "https://lain.bgm.tv/pic/cover/l/c9/f0/8_wK0z3.jpg",
+    "raw": {
+     "collection": {
+      "collect": 29959,
+      "doing": 519,
+      "dropped": 185,
+      "on_hold": 504,
+      "wish": 2435
+     },
+     "date": "2008-04-06",
+     "eps": 25,
+     "id": 8,
+     "images": {
+      "common": "https://lain.bgm.tv/r/400/pic/cover/l/c9/f0/8_wK0z3.jpg",
+      "grid": "https://lain.bgm.tv/r/100/pic/cover/l/c9/f0/8_wK0z3.jpg",
+      "large": "https://lain.bgm.tv/pic/cover/l/c9/f0/8_wK0z3.jpg",
+      "medium": "https://lain.bgm.tv/r/800/pic/cover/l/c9/f0/8_wK0z3.jpg",
+      "small": "https://lain.bgm.tv/r/200/pic/cover/l/c9/f0/8_wK0z3.jpg"
+     },
+     "infobox": [
+      {
+       "key": "中文名",
+       "value": "Code Geass 反叛的鲁路修R2"
+      },
+      {
+       "key": "别名",
+       "value": [
+        {
+         "v": "叛逆的鲁路修R2"
+        },
+        {
+         "v": "Code Geass: Hangyaku no Lelouch R2"
+        },
+        {
+         "v": "叛逆的勒鲁什R2"
+        },
+        {
+         "v": "叛逆的鲁鲁修R2"
+        },
+        {
+         "v": "コードギアス 反逆のルルーシュR2"
+        },
+        {
+         "v": "Code Geass: Lelouch of the Rebellion R2"
+        },
+        {
+         "v": "叛逆的勒路什R2"
+        }
+       ]
+      },
+      {
+       "key": "话数",
+       "value": "25"
+      },
+      {
+       "key": "放送开始",
+       "value": "2008年4月6日"
+      },
+      {
+       "key": "放送星期",
+       "value": "星期日"
+      },
+      {
+       "key": "官方网站",
+       "value": "http://www.geass.jp/r2/"
+      },
+      {
+       "key": "播放电视台",
+       "value": "每日放送"
+      },
+      {
+       "key": "播放结束",
+       "value": "2008年9月28日"
+      },
+      {
+       "key": "导演",
+       "value": "谷口悟朗"
+      },
+      {
+       "key": "音乐",
+       "value": "中川幸太郎、黒石ひとみ"
+      },
+      {
+       "key": "Copyright",
+       "value": "©SUNRISE／PROJECT GEASS"
+      },
+      {
+       "key": "原案",
+       "value": "故事原案：大河内一楼、谷口悟朗"
+      },
+      {
+       "key": "人物原案",
+       "value": "CLAMP"
+      },
+      {
+       "key": "人物设定",
+       "value": "木村貴宏"
+      },
+      {
+       "key": "系列构成",
+       "value": "大河内一楼"
+      },
+      {
+       "key": "副系列构成",
+       "value": "吉野弘幸"
+      },
+      {
+       "key": "副导演",
+       "value": "村田和也"
+      },
+      {
+       "key": "主动画师",
+       "value": "木村貴宏、千羽由利子、中田栄治、中谷誠一"
+      },
+      {
+       "key": "概念设计",
+       "value": "寺岡賢司"
+      },
+      {
+       "key": "机械设定",
+       "value": "寺岡賢司、沙倉拓実；Knightmare设计：安田朗、中田栄治、阿久津潤一"
+      },
+      {
+       "key": "设定协力",
+       "value": "林佳立"
+      },
+      {
+       "key": "美术监督",
+       "value": "菱沼由典"
+      },
+      {
+       "key": "美术设计",
+       "value": "菱沼由典、宮本崇"
+      },
+      {
+       "key": "美术板",
+       "value": "菱沼由典、大久保知江"
+      },
+      {
+       "key": "色彩设计",
+       "value": "岩沢れい子"
+      },
+      {
+       "key": "色彩设计助理",
+       "value": "熊谷妙子"
+      },
+      {
+       "key": "摄影监督",
+       "value": "大矢創太"
+      },
+      {
+       "key": "音响监督",
+       "value": "浦上靖夫、井澤基"
+      },
+      {
+       "key": "动画制作",
+       "value": "サンライズ"
+      },
+      {
+       "key": "製作",
+       "value": "毎日放送、サンライズ、コードギアス製作委員会（サンライズ、バンダイビジュアル、バンダイ、バンダイナムコエンターテインメン、博報堂DYメディアパートナーズ）"
+      },
+      {
+       "key": "企画",
+       "value": "竹田靑滋、内田健二、川城和実"
+      },
+      {
+       "key": "制片人",
+       "value": "諸冨洋史、河口佳高、峯岸卓生、湯川淳；15周年放送版制片人：前田俊博、谷口廣次朗"
+      },
+      {
+       "key": "副制片人",
+       "value": "里吉純、稲垣浩文、小森健一、佐藤弘幸"
+      },
+      {
+       "key": "助理制片人",
+       "value": "前田俊博"
+      },
+      {
+       "key": "宣传",
+       "value": "安藤ひと実、宮岡修武、加々本裕樹、田中紀明、山本義英、清水博之、中路亮輔、細川修、小岐須泰世、萬代知、伊藤将生"
+      },
+      {
+       "key": "制作管理",
+       "value": "制作デスク：富川清晴"
+      },
+      {
+       "key": "设定制作",
+       "value": "安川浩司、北條史也"
+      },
+      {
+       "key": "文艺制作",
+       "value": "下村敬治；文艺协力：清水恵"
+      },
+      {
+       "key": "制作进行",
+       "value": "岡本拓也、福岡大生、池本佑樹、泉英儀、岡田智敬、朝木幸彦、渡邉翔、宮西哲也、冨田篤、塩原正、四州太、高田麻有美、早野義人"
+      },
+      {
+       "key": "制作协力",
+       "value": "david production、スタジオガッツ；作画协力：GONZO"
+      },
+      {
+       "key": "CG 制作进行",
+       "value": "渋谷晃尚"
+      },
+      {
+       "key": "音响",
+       "value": "AUDIO PLANNING U"
+      },
+      {
+       "key": "音响制作担当",
+       "value": "担当デスク：浦上慶子"
+      },
+      {
+       "key": "录音",
+       "value": "内山敬章"
+      },
+      {
+       "key": "录音助理",
+       "value": "山本寿"
+      },
+      {
+       "key": "录音工作室",
+       "value": "APU MEGURO STUDIO[AUDIO PLANNING U]"
+      },
+      {
+       "key": "音乐制作人",
+       "value": "石川吉元、外村敬一、真野昇"
+      },
+      {
+       "key": "特效",
+       "value": "野村由美；2DCGエフェクトチーフ：古橋宏；2Dエフェクト：西貝夏木、高倉誠、清水満政、岡崎正春"
+      },
+      {
+       "key": "设定",
+       "value": "特殊设定：森田繁"
+      },
+      {
+       "key": "主题歌演出",
+       "value": "ORANGE RANGE[OP1&ED1]、FLOW[OP2]、ALI PROJECT[ED2] / 15周年再放送版：ロザリーナ[OP1]、FLOW×ORANGE RANGE[OP2]、山下優太郎[ED1]、BLUE ENCOUNT[ED2]"
+      },
+      {
+       "key": "主题歌作词",
+       "value": "ORANGE RANGE[OP1&ED1]、KOHSHI ASAKAWA[OP2]、宝野アリカ[ED2] / 15周年再放送版：ロザリーナ[OP1]、FLOW×ORANGE RANGE[OP2]、栗山夕璃[ED1]、田邊駿一[ED2]"
+      },
+      {
+       "key": "主题歌作曲",
+       "value": "ORANGE RANGE[OP1&ED1]、TAKESHI ASAKAWA[OP2]、片倉三起也[ED2] / 15周年再放送版：ロザリーナ、MICHVEL JVMES[OP1]、FLOW×ORANGE RANGE[OP2]、栗山夕璃[ED1]、田邊駿一[ED2]"
+      },
+      {
+       "key": "主题歌编曲",
+       "value": "ORANGE RANGE[OP1&ED1]、FLOW & lkoman[OP2]、片倉三起也[ED2] / 15周年再放送版：ロザリーナ、MICHVEL JVMES[OP1]、FLOW×ORANGE RANGE[OP2]、栗山夕璃[ED1]、BLUE ENCOUNT[ED2]"
+      },
+      {
+       "key": "OP・ED 分镜",
+       "value": "谷口悟朗[OP1&OP2]"
+      },
+      {
+       "key": "OP・ED 演出",
+       "value": "久城りおん[OP1]、大橋誉志光[OP2]"
+      }
+     ],
+     "locked": false,
+     "meta_tags": [
+      "机战",
+      "TV",
+      "日本",
+      "原创",
+      "战斗"
+     ],
+     "name": "コードギアス 反逆のルルーシュR2",
+     "name_cn": "Code Geass 反叛的鲁路修R2",
+     "nsfw": false,
+     "platform": "TV",
+     "rating": {
+      "count": {
+       "1": 56,
+       "10": 3129,
+       "2": 22,
+       "3": 47,
+       "4": 91,
+       "5": 215,
+       "6": 763,
+       "7": 2630,
+       "8": 6233,
+       "9": 5774
+      },
+      "rank": 84,
+      "score": 8.3,
+      "total": 18960
+     },
+     "series": false,
+     "summary": "　　“东京决战”一年后，布里塔尼亚少年鲁路修在11区（原日本国）过着平凡的学生生活。但是，鲁路修与弟弟罗洛的一次出行，遇到了黑色骑士团的余党。在与少女C.C再次结成契约之后，尘封的记忆摆在了鲁路修的面前。\r\n　　身为帝国王子的鲁路修，为了建立人人平等的世界、让妹妹娜娜丽幸福的世界，而使用GEASS，令人绝对服从的力量，带领黑色骑士团向帝国宣战。带上假面化名ZERO的他，却在一年前的“东京决战”中被好友朱雀击败，被帝国皇帝抹去了记忆。\r\n　　现在，恢复记忆的鲁路修不仅要面对帝国的强大军事力量，更要面对虚假的弟弟罗洛、失踪的妹妹娜娜丽、不知敌友的中华联盟、内部出现分歧的黑色骑士团。面对内忧外患，鲁路修走上了GEASS之力的诅咒——孤独的王之路。 ",
+     "tags": [
+      {
+       "count": 3090,
+       "name": "叛逆的鲁鲁修",
+       "total_count": 3151
+      },
+      {
+       "count": 2372,
+       "name": "SUNRISE",
+       "total_count": 93600
+      },
+      {
+       "count": 1646,
+       "name": "原创",
+       "total_count": 634710
+      },
+      {
+       "count": 1613,
+       "name": "TV",
+       "total_count": 1442319
+      },
+      {
+       "count": 1525,
+       "name": "反逆のルルーシュ",
+       "total_count": 1831
+      },
+      {
+       "count": 1121,
+       "name": "还是死妹控",
+       "total_count": 1131
+      },
+      {
+       "count": 1088,
+       "name": "妹控",
+       "total_count": 18698
+      },
+      {
+       "count": 1037,
+       "name": "2008",
+       "total_count": 36295
+      },
+      {
+       "count": 928,
+       "name": "codegeass",
+       "total_count": 2873
+      },
+      {
+       "count": 837,
+       "name": "谷口悟朗",
+       "total_count": 6177
+      },
+      {
+       "count": 818,
+       "name": "机战",
+       "total_count": 52089
+      },
+      {
+       "count": 713,
+       "name": "鲁路修",
+       "total_count": 802
+      },
+      {
+       "count": 615,
+       "name": "2008年4月",
+       "total_count": 4376
+      },
+      {
+       "count": 504,
+       "name": "战斗",
+       "total_count": 488355
+      },
+      {
+       "count": 486,
+       "name": "R2",
+       "total_count": 490
+      },
+      {
+       "count": 358,
+       "name": "大河内一楼",
+       "total_count": 17546
+      },
+      {
+       "count": 218,
+       "name": "萝卜",
+       "total_count": 53157
+      },
+      {
+       "count": 210,
+       "name": "科幻",
+       "total_count": 259862
+      },
+      {
+       "count": 205,
+       "name": "日本",
+       "total_count": 313040
+      },
+      {
+       "count": 157,
+       "name": "日升",
+       "total_count": 1005
+      },
+      {
+       "count": 122,
+       "name": "福山润",
+       "total_count": 15149
+      },
+      {
+       "count": 119,
+       "name": "鲁鲁修",
+       "total_count": 5522
+      },
+      {
+       "count": 118,
+       "name": "神作",
+       "total_count": 48334
+      },
+      {
+       "count": 117,
+       "name": "智斗",
+       "total_count": 23802
+      },
+      {
+       "count": 107,
+       "name": "战争",
+       "total_count": 22548
+      },
+      {
+       "count": 103,
+       "name": "狗得鸡鸭死",
+       "total_count": 103
+      },
+      {
+       "count": 87,
+       "name": "CLAMP",
+       "total_count": 18086
+      },
+      {
+       "count": 84,
+       "name": "露露胸",
+       "total_count": 87
+      },
+      {
+       "count": 70,
+       "name": "中二",
+       "total_count": 9292
+      },
+      {
+       "count": 68,
+       "name": "热血",
+       "total_count": 218324
+      }
+     ],
+     "total_episodes": 25,
+     "type": 2,
+     "volumes": 0
+    },
+    "release_date": "2008-04-06",
+    "score": 8.3,
+    "source": "bangumi",
+    "source_id": "8",
+    "title": "Code Geass 反叛的鲁路修R2",
+    "type_label": "动画",
+    "votes": 18960
+   },
+   "scenario": "bangumi.detail.8",
+   "scraper_cache_rows": [
+    {
+     "data_bytes": 10309,
+     "data_sha256": "8bcb4d42375808d10916ba049b5e85640163e395fd966f8d2e505b634af7ca31",
+     "is_empty_payload": false,
+     "query": "bangumi_detail:anime:8",
+     "source": "bangumi"
+    }
+   ]
+  },
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "攻壳机动队 1995",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/v0/subjects/253"
+    }
+   ],
+   "result": {
+    "bgm_url": "https://bgm.tv/subject/253",
+    "cast": [],
+    "collection_total": 27325,
+    "crew": [
+     {
+      "department": "导演",
+      "job": "Director",
+      "name": "渡辺信一郎",
+      "source": "bangumi"
+     },
+     {
+      "department": "原作",
+      "job": "Original Creator",
+      "name": "矢立肇",
+      "source": "bangumi"
+     },
+     {
+      "department": "脚本",
+      "job": "Writer",
+      "name": "信本敬子(1,3,6,12,13,15,22,25,26)、横手美智子(2,5,7,8,11,16,17,24)、山口亮太(3)、村井さだゆき(4,20,21)、佐藤大(9,14,23)、稲荷昭彦(10,18,19)、渡辺信一郎(17,21)",
+      "source": "bangumi"
+     },
+     {
+      "department": "动画制作",
+      "job": "Studio",
+      "name": "サンライズ",
+      "source": "bangumi"
+     }
+    ],
+    "eps": 31,
+    "genre": "渡边信一郎, 菅野洋子, 星际牛仔, 科幻, 经典, SUNRISE, 神作, 神配乐, TV, 1998",
+    "media_type": "2",
+    "original_title": "カウボーイビバップ",
+    "overview": "2021年，随着超光速航行技术的实现，人类得以在太阳系范围内方便的自由移动，但是由于设计上的失误，这种技术引发了月球的爆炸，无数的月球碎片被吸引向地球，造成了空前绝后的大灾难。存活下来的人类逃离地球，并开始在太阳系各地建立家园。由于这次灾难，国家、政府等权利机构都极为不稳定、治安问题也成为了一个难题。为了在人力资源不足的情况下抓捕罪犯，有些组织开始允许个人抓捕通缉的罪犯并换取奖金，“赏金猎人”这个职业也就由此诞生了。 史派克（Spike）和杰特（Jet）是驾驶飞船Bebop号在宇宙中以捉拿逃犯获取奖金为生的赏金猎人。两人在星际间的旅程中，结识了身负巨债、嗜财如命的美女菲（Faye）和电脑神童艾德（Ed），并收养了拥有高智商的数据狗爱因（Ein）。从此，四人一狗游荡在广阔之宇宙之中，在自己与他人的生活中经历著种种悲欢离合，也寻找著各自的过去。",
+    "platform": "TV",
+    "poster_url": "https://lain.bgm.tv/pic/cover/l/c2/4c/253_jJJj9.jpg",
+    "raw": {
+     "collection": {
+      "collect": 27325,
+      "doing": 4229,
+      "dropped": 369,
+      "on_hold": 1920,
+      "wish": 12278
+     },
+     "date": "1998-10-23",
+     "eps": 26,
+     "id": 253,
+     "images": {
+      "common": "https://lain.bgm.tv/r/400/pic/cover/l/c2/4c/253_jJJj9.jpg",
+      "grid": "https://lain.bgm.tv/r/100/pic/cover/l/c2/4c/253_jJJj9.jpg",
+      "large": "https://lain.bgm.tv/pic/cover/l/c2/4c/253_jJJj9.jpg",
+      "medium": "https://lain.bgm.tv/r/800/pic/cover/l/c2/4c/253_jJJj9.jpg",
+      "small": "https://lain.bgm.tv/r/200/pic/cover/l/c2/4c/253_jJJj9.jpg"
+     },
+     "infobox": [
+      {
+       "key": "中文名",
+       "value": "星际牛仔"
+      },
+      {
+       "key": "别名",
+       "value": [
+        {
+         "v": "Cowboy Bebop"
+        },
+        {
+         "v": "宇宙牛仔"
+        },
+        {
+         "v": "赏金猎人"
+        },
+        {
+         "v": "太空牛仔"
+        },
+        {
+         "v": "恶男杰特"
+        }
+       ]
+      },
+      {
+       "key": "话数",
+       "value": "26"
+      },
+      {
+       "key": "放送开始",
+       "value": "1998年10月23日"
+      },
+      {
+       "key": "放送星期",
+       "value": "星期五"
+      },
+      {
+       "key": "官方网站",
+       "value": [
+        {
+         "v": "http://www.cowboybebop.org/"
+        },
+        {
+         "v": "http://www.cowboy-bebop.net/index.html"
+        }
+       ]
+      },
+      {
+       "key": "播放电视台",
+       "value": "WOWOW、テレビ東京"
+      },
+      {
+       "key": "播放结束",
+       "value": "1999年4月23日"
+      },
+      {
+       "key": "导演",
+       "value": "渡辺信一郎"
+      },
+      {
+       "key": "音乐",
+       "value": "菅野よう子"
+      },
+      {
+       "key": "Copyright",
+       "value": "©️サンライズ"
+      },
+      {
+       "key": "企画",
+       "value": "サンライズ"
+      },
+      {
+       "key": "原作",
+       "value": "矢立肇"
+      },
+      {
+       "key": "系列构成",
+       "value": "信本敬子"
+      },
+      {
+       "key": "人物设定",
+       "value": "川元利浩"
+      },
+      {
+       "key": "机械设定",
+       "value": "山根公利"
+      },
+      {
+       "key": "设定",
+       "value": "セットデザイン：今掛勇、舞台設定協力：河森正治、佐藤大"
+      },
+      {
+       "key": "3DCG",
+       "value": "モニターCG：佐山善則"
+      },
+      {
+       "key": "标题设计",
+       "value": "主标题：マツモト･デザインセンター"
+      },
+      {
+       "key": "美术监督",
+       "value": "東潤一"
+      },
+      {
+       "key": "色彩设计",
+       "value": "中山しほ子"
+      },
+      {
+       "key": "摄影监督",
+       "value": "大神洋一"
+      },
+      {
+       "key": "剪辑",
+       "value": "鶴渕友彰 / ビデオ編集：キュー・テック、今塚誠、菅原慎一"
+      },
+      {
+       "key": "コンピュータ処理",
+       "value": "レアトリック、チャッピィ"
+      },
+      {
+       "key": "現像",
+       "value": "東京現像所"
+      },
+      {
+       "key": "音响监督",
+       "value": "小林克良"
+      },
+      {
+       "key": "音效",
+       "value": "倉橋静男（サウンドボックス）"
+      },
+      {
+       "key": "录音",
+       "value": "APUスタジオ[AUDIO PLANNING U] / 整音：田中章喜、内山敬章"
+      },
+      {
+       "key": "录音助理",
+       "value": "整音助手：田口信孝"
+      },
+      {
+       "key": "音响",
+       "value": "音響制作：AUDIO PLANNING U / 担当：飯草良花、小澤恵"
+      },
+      {
+       "key": "主题歌编曲",
+       "value": "菅野よう子"
+      },
+      {
+       "key": "主题歌作曲",
+       "value": "菅野よう子"
+      },
+      {
+       "key": "主题歌作词",
+       "value": "岩里祐穂、Tim Jensen"
+      },
+      {
+       "key": "主题歌演出",
+       "value": "シートベルツ（THE SEATBELTS）、山根麻以"
+      },
+      {
+       "key": "音乐制作人",
+       "value": "太田敏明"
+      },
+      {
+       "key": "音乐制作",
+       "value": "ビクターエンタテインメント"
+      },
+      {
+       "key": "宣传",
+       "value": "番宣：佐伯真美 (テレビ東京)（テレビ東京放送版でクレジット）"
+      },
+      {
+       "key": "連載",
+       "value": "｢ファンタジーDX｣ (角川書店)"
+      },
+      {
+       "key": "制片人",
+       "value": "南雅彦、池口和彦、担当：小林教子 (テレビ東京)（テレビ東京放送版でクレジット）、山崎立士（テレビ東京放送版でクレジット）"
+      },
+      {
+       "key": "助理制片人",
+       "value": "小池経利、梅澤勝路"
+      },
+      {
+       "key": "制作管理",
+       "value": "制作デスク：松村圭一"
+      },
+      {
+       "key": "设定制作",
+       "value": "鳥羽聡"
+      },
+      {
+       "key": "制作进行",
+       "value": "村田央（進行チーフ）"
+      },
+      {
+       "key": "制作进行协力",
+       "value": "制作助手：喜多幡咲子"
+      },
+      {
+       "key": "配給",
+       "value": "旭通信社（テレビ東京放送版でクレジット）"
+      },
+      {
+       "key": "製作",
+       "value": "サンライズ、バンダイビジュアル"
+      },
+      {
+       "key": "脚本",
+       "value": "信本敬子(1,3,6,12,13,15,22,25,26)、横手美智子(2,5,7,8,11,16,17,24)、山口亮太(3)、村井さだゆき(4,20,21)、佐藤大(9,14,23)、稲荷昭彦(10,18,19)、渡辺信一郎(17,21)"
+      },
+      {
+       "key": "分镜",
+       "value": "渡辺信一郎(1,2,5,9,17,25,26)、赤根和樹(3)、武井良幸(4,8,20,23)、岡村天斎(6,7,12,13,15,22,24)、山口祐司(10)、森邦宏(11)、都留稔幸(14)、山内重保(16)、佐藤順一(18)、飯田馬之介(19)、潮乱太[本郷みつる](21)"
+      },
+      {
+       "key": "OP・ED 演出",
+       "value": "渡辺信一郎(OP,ED)"
+      },
+      {
+       "key": "演出",
+       "value": "武井良幸(1,4,8,12,18,20,23,26)、佐藤育郎(2,6,9,13,16,21,25)、森邦宏(3,7,11,15,17,22)、渡邊哲哉(5)、山田弘和(10,14,19,24)"
+      },
+      {
+       "key": "总作画监督",
+       "value": "川元利浩(25)"
+      },
+      {
+       "key": "作画监督",
+       "value": "川元利浩(1,5,12,22,26,OP,ED)、竹内浩志(2,6,16,21,23)、本橋秀之(3,7)、しんぼたくろう(4,8,11,14,17)、小森高博(9,13,20,25)、逢坂浩司(10,15,19)、中田栄治(17)、菅野宏紀(18,24)、後藤雅巳(OP,ED)"
+      },
+      {
+       "key": "机械作画监督",
+       "value": "佐野浩敏(1)、後藤雅巳(3-26)"
+      },
+      {
+       "key": "构图",
+       "value": "入江泰浩"
+      },
+      {
+       "key": "原画",
+       "value": "逢坂浩司、中田栄治、後藤雅巳、小森高博、杉浦幸次、中村豊、伊藤嘉之、斎藤恒徳、鴨川浩、伊藤岳史、横山彰利、星和伸、大塚健、宮田忠明、吉田徹、川元利浩、菅野宏紀、橋本誠一、富岡隆司、井上英紀、岡真里子、津野田勝敏、入江泰浩、佐藤千春、高橋しんや、伊東伸高、高山朋浩、吉田大輔、オープニング原画：そえたかずひろ、小森高博、後藤雅巳、今掛勇、エンディング原画：逢坂浩司"
+      },
+      {
+       "key": "特效",
+       "value": "長谷川敏生"
+      },
+      {
+       "key": "动画制作",
+       "value": "サンライズ"
+      },
+      {
+       "key": "テレビ東京版",
+       "value": "1998年4月3日 - 1998年6月26日（全12话+总集篇）"
+      },
+      {
+       "key": "文艺制作",
+       "value": "鳥羽聡"
+      },
+      {
+       "key": "音乐监督",
+       "value": "佐々木史朗、井上裕香子"
+      },
+      {
+       "key": "脚本协力",
+       "value": "河森正治(18)、吉永亜矢(18)、山根公利(19)"
+      }
+     ],
+     "locked": false,
+     "meta_tags": [
+      "科幻",
+      "TV",
+      "日本",
+      "原创"
+     ],
+     "name": "カウボーイビバップ",
+     "name_cn": "星际牛仔",
+     "nsfw": false,
+     "platform": "TV",
+     "rating": {
+      "count": {
+       "1": 61,
+       "10": 8879,
+       "2": 13,
+       "3": 16,
+       "4": 30,
+       "5": 114,
+       "6": 310,
+       "7": 968,
+       "8": 2974,
+       "9": 6395
+      },
+      "rank": 4,
+      "score": 9.1,
+      "total": 19760
+     },
+     "series": false,
+     "summary": "       2021年，随着超光速航行技术的实现，人类得以在太阳系范围内方便的自由移动，但是由于设计上的失误，这种技术引发了月球的爆炸，无数的月球碎片被吸引向地球，造成了空前绝后的大灾难。存活下来的人类逃离地球，并开始在太阳系各地建立家园。由于这次灾难，国家、政府等权利机构都极为不稳定、治安问题也成为了一个难题。为了在人力资源不足的情况下抓捕罪犯，有些组织开始允许个人抓捕通缉的罪犯并换取奖金，“赏金猎人”这个职业也就由此诞生了。\r\n       史派克（Spike）和杰特（Jet）是驾驶飞船Bebop号在宇宙中以捉拿逃犯获取奖金为生的赏金猎人。两人在星际间的旅程中，结识了身负巨债、嗜财如命的美女菲（Faye）和电脑神童艾德（Ed），并收养了拥有高智商的数据狗爱因（Ein）。从此，四人一狗游荡在广阔之宇宙之中，在自己与他人的生活中经历著种种悲欢离合，也寻找著各自的过去。",
+     "tags": [
+      {
+       "count": 5751,
+       "name": "渡边信一郎",
+       "total_count": 20511
+      },
+      {
+       "count": 4545,
+       "name": "菅野洋子",
+       "total_count": 17718
+      },
+      {
+       "count": 4130,
+       "name": "星际牛仔",
+       "total_count": 5328
+      },
+      {
+       "count": 3859,
+       "name": "科幻",
+       "total_count": 259851
+      },
+      {
+       "count": 3334,
+       "name": "经典",
+       "total_count": 23286
+      },
+      {
+       "count": 2530,
+       "name": "SUNRISE",
+       "total_count": 93599
+      },
+      {
+       "count": 2431,
+       "name": "神作",
+       "total_count": 48334
+      },
+      {
+       "count": 2079,
+       "name": "神配乐",
+       "total_count": 6442
+      },
+      {
+       "count": 1946,
+       "name": "TV",
+       "total_count": 1442311
+      },
+      {
+       "count": 1732,
+       "name": "1998",
+       "total_count": 13450
+      },
+      {
+       "count": 1642,
+       "name": "原创",
+       "total_count": 634693
+      },
+      {
+       "count": 1130,
+       "name": "CowboyBebop",
+       "total_count": 1185
+      },
+      {
+       "count": 608,
+       "name": "林原惠",
+       "total_count": 2714
+      },
+      {
+       "count": 597,
+       "name": "cowboy",
+       "total_count": 807
+      },
+      {
+       "count": 332,
+       "name": "日本",
+       "total_count": 313035
+      },
+      {
+       "count": 234,
+       "name": "山寺宏一",
+       "total_count": 855
+      },
+      {
+       "count": 217,
+       "name": "公路片",
+       "total_count": 23039
+      },
+      {
+       "count": 145,
+       "name": "1998年10月",
+       "total_count": 255
+      },
+      {
+       "count": 117,
+       "name": "浪漫",
+       "total_count": 1463
+      },
+      {
+       "count": 85,
+       "name": "战斗",
+       "total_count": 488348
+      },
+      {
+       "count": 75,
+       "name": "渡辺信一郎",
+       "total_count": 2355
+      },
+      {
+       "count": 65,
+       "name": "BONES",
+       "total_count": 80907
+      },
+      {
+       "count": 55,
+       "name": "信本敬子",
+       "total_count": 345
+      },
+      {
+       "count": 49,
+       "name": "单元剧",
+       "total_count": 2163
+      },
+      {
+       "count": 48,
+       "name": "音乐",
+       "total_count": 105637
+      },
+      {
+       "count": 44,
+       "name": "1998年",
+       "total_count": 635
+      },
+      {
+       "count": 43,
+       "name": "菅野よう子",
+       "total_count": 1979
+      },
+      {
+       "count": 40,
+       "name": "公路",
+       "total_count": 1550
+      },
+      {
+       "count": 35,
+       "name": "川元利浩",
+       "total_count": 455
+      },
+      {
+       "count": 35,
+       "name": "90年代",
+       "total_count": 4094
+      }
+     ],
+     "total_episodes": 31,
+     "type": 2,
+     "volumes": 0
+    },
+    "release_date": "1998-10-23",
+    "score": 9.1,
+    "source": "bangumi",
+    "source_id": "253",
+    "title": "星际牛仔",
+    "type_label": "动画",
+    "votes": 19760
+   },
+   "scenario": "bangumi.detail.253",
+   "scraper_cache_rows": [
+    {
+     "data_bytes": 11429,
+     "data_sha256": "024a3c11a537981faba2d4288ae1f92925363fe05ebaed294cf58a9e5b1bcfdf",
+     "is_empty_payload": false,
+     "query": "bangumi_detail:anime:253",
+     "source": "bangumi"
+    }
+   ]
+  },
+  {
+   "hit_count": 1,
+   "miss_count": 0,
+   "note": "404 → HTTPStatusError branch logs and falls through to None; nothing is cached",
+   "request_count": 1,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 404,
+     "url": "https://api.bgm.tv/v0/subjects/999999999"
+    }
+   ],
+   "result": null,
+   "scenario": "bangumi.detail.999999999",
+   "scraper_cache_rows": []
+  }
+ ],
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "source": "bangumi"
+}

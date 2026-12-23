@@ -1,0 +1,153 @@
+{
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "golden": {
+    "combined_sha256": "ab79bed6443aab55921c6253ad865b556f956eea82a9e91149b6ae0013ecbc16",
+    "tables": {
+      "categories": {
+        "file": "categories.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "config": {
+        "file": "config.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "folder_special_settings": {
+        "file": "folder_special_settings.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "javdb_cache": {
+        "file": "javdb_cache.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "library_passwords": {
+        "file": "library_passwords.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "library_settings": {
+        "file": "library_settings.jsonl",
+        "rows": 1,
+        "sha256": "14523e4f3076b29aa119626cfead1fc107bf31f6beebbc616eff1c7b0540d6c8"
+      },
+      "movies": {
+        "file": "movies.jsonl",
+        "rows": 24,
+        "sha256": "caa13ac81946fca7c284948b46d87f13bac389f69122eb99de0ae91f9053795a"
+      },
+      "scraper_cache": {
+        "file": "scraper_cache.jsonl",
+        "rows": 4,
+        "sha256": "5fdedc2018675981a999ae71068169c62cc3aa87f70317d6c806691cc8ede789"
+      },
+      "scraper_plugins": {
+        "file": "scraper_plugins.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "tags": {
+        "file": "tags.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "user_data": {
+        "file": "user_data.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "ordering": "按 path / 自然键排序，UTF-8，每行一条 JSON（键名排序）",
+  "schema": "mediatree.golden.export/1",
+  "user-state": {
+    "combined_sha256": "6119a29fe73b04791fc981946d5b8ffa921059894fff9508580e5e6717133d92",
+    "tables": {
+      "categories": {
+        "file": "categories.jsonl",
+        "rows": 3,
+        "sha256": "9534606b23f8127321017655f72eab813a7ee1f204df1bba6d11aa0efc5ffe6f"
+      },
+      "config": {
+        "file": "config.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "folder_special_settings": {
+        "file": "folder_special_settings.jsonl",
+        "rows": 1,
+        "sha256": "21ba8cf51e85e77992aed0a5aefe6d94d0c6dcc32d84d57d7a3d8ad810f352ec"
+      },
+      "javdb_cache": {
+        "file": "javdb_cache.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "library_passwords": {
+        "file": "library_passwords.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "library_settings": {
+        "file": "library_settings.jsonl",
+        "rows": 1,
+        "sha256": "14523e4f3076b29aa119626cfead1fc107bf31f6beebbc616eff1c7b0540d6c8"
+      },
+      "movies": {
+        "file": "movies.jsonl",
+        "rows": 24,
+        "sha256": "caa13ac81946fca7c284948b46d87f13bac389f69122eb99de0ae91f9053795a"
+      },
+      "scraper_cache": {
+        "file": "scraper_cache.jsonl",
+        "rows": 4,
+        "sha256": "5fdedc2018675981a999ae71068169c62cc3aa87f70317d6c806691cc8ede789"
+      },
+      "scraper_plugins": {
+        "file": "scraper_plugins.jsonl",
+        "rows": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "tags": {
+        "file": "tags.jsonl",
+        "rows": 8,
+        "sha256": "1acfabef6da26d3d99d904907dc7a8227e2adde2c2ffdef467fb7d828abd2a85"
+      },
+      "user_data": {
+        "file": "user_data.jsonl",
+        "rows": 5,
+        "sha256": "6ff14db76b78e65ff54d34817c521f17edd1d5ee31cbac0e8ce213e19c665b22"
+      }
+    }
+  },
+  "wallclock_normalization": {
+    "categories": [
+      "created_at"
+    ],
+    "folder_special_settings": [
+      "updated_at"
+    ],
+    "javdb_cache": [
+      "fetched_at"
+    ],
+    "movies": [
+      "updated_at"
+    ],
+    "scraper_cache": [
+      "fetched_at"
+    ],
+    "scraper_plugins": [
+      "installed_at",
+      "updated_at"
+    ],
+    "tags": [
+      "created_at"
+    ],
+    "user_data": [
+      "updated_at",
+      "last_played_date"
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "detail",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/find/tt1219827",
+    "params": {
+      "external_source": "imdb_id",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/find/tt1219827?external_source=imdb_id&language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T12:28:13Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"21289556fa523780768530bc9ee17a6e2a94fa154d596af42f199481561d787e\"",
+    "cache-control": "public, max-age=24650"
+  },
+  "body_file": "detail__api.themoviedb.org_3_find_tt1219827__external_source-imdb_id_language-zh-CN.40a0cc24.json",
+  "body_sha256": "21289556fa523780768530bc9ee17a6e2a94fa154d596af42f199481561d787e",
+  "body_size": 1313,
+  "status_class": "real_response",
+  "note": "round3 跨源中转：auto 的 IMDB 入口 /find/tt1219827（取证自 movie 详情的 external_ids.imdb_id）",
+  "round": 3,
+  "for": "B3a/auto-imdb-entry",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "demo",
+  "kind": "native-module",
+  "version": "1.2.00",
+  "platform": ["linux-amd64", "linux-arm64"],
+  "entry": "bin/mod-demo",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["demo.read@1"],
+  "requires": [{ "cap": "config.read@1" }],
+  "routes": [
+    { "id": "demo.ping",   "method": "GET", "path": "/api/demo/ping",                "auth": "public", "timeout_ms": 0, "stream": false },
+    { "id": "demo.items",  "method": "GET", "path": "/api/demo/items",               "auth": "app",    "timeout_ms": 120000, "stream": false },
+    { "id": "demo.item",   "method": "GET", "path": "/api/demo/items/{item_id}",     "auth": "app",    "timeout_ms": 120000, "stream": false },
+    { "id": "demo.stream", "method": "GET", "path": "/api/demo/stream/{item_id}",    "auth": "media",  "timeout_ms": 0, "stream": true }
+  ],
+  "events": { "publish": [], "subscribe": ["config.changed"] },
+  "storage": { "read": {}, "commands": [] },
+  "permissions": { "fs": [], "net": [], "exec": [] },
+  "config_keys": ["demo_greeting"],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "requests", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

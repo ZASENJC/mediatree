@@ -1,0 +1,29 @@
+[package]
+name = "mt-net"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "MediaTree outbound HTTP: host allowlist, checked redirects, size and time limits, offline replay"
+
+[features]
+# Without this feature no code that can open a connection is compiled in.
+online = ["dep:reqwest", "dep:tracing", "tokio/net"]
+
+[dependencies]
+bytes.workspace = true
+reqwest = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing = { workspace = true, optional = true }
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

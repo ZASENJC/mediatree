@@ -1,0 +1,7 @@
+{
+  "enabled": 1,
+  "media_root": "/media/library",
+  "password_hash": null,
+  "scraper": "auto",
+  "tmdb_key": ""
+}

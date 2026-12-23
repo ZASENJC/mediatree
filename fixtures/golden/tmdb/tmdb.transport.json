@@ -1,0 +1,87 @@
+{
+ "append_to_response": {
+  "detail": "credits,external_ids,keywords,release_dates,content_ratings",
+  "episode": "credits",
+  "person": "external_ids"
+ },
+ "auth_headers": [
+  {
+   "has_auth": false,
+   "headers": {
+    "Accept": "application/json"
+   },
+   "tmdb_access_token_set": false,
+   "tmdb_api_key_set": false
+  },
+  {
+   "has_auth": true,
+   "headers": {
+    "Accept": "application/json",
+    "Authorization": "Bearer tok"
+   },
+   "tmdb_access_token_set": true,
+   "tmdb_api_key_set": false
+  },
+  {
+   "has_auth": true,
+   "headers": {
+    "Accept": "application/json"
+   },
+   "tmdb_access_token_set": false,
+   "tmdb_api_key_set": true
+  },
+  {
+   "has_auth": true,
+   "headers": {
+    "Accept": "application/json",
+    "Authorization": "Bearer tok"
+   },
+   "tmdb_access_token_set": true,
+   "tmdb_api_key_set": true
+  }
+ ],
+ "base_urls": {
+  "IMAGE_BASE": "https://image.tmdb.org/t/p",
+  "TMDB_BASE": "https://api.themoviedb.org/3"
+ },
+ "cache": {
+  "cache_keys": {
+   "collection": "tmdb_collection:v1:{source_id}",
+   "detail": "tmdb_id:v3:{media_type}:{source_id}",
+   "episode": "episode:{series_id}:{season_number}:{episode_number}",
+   "episode_images": "episode_images:{series_id}:{season_num}:{ep_num}",
+   "images": "images:v2:{media_type}:{tmdb_id}:{lang}",
+   "imdb": "tmdb_imdb:{imdb_id}",
+   "keywords": "keywords:{media_type}:{tmdb_id}",
+   "person": "person:{person_id}",
+   "person_credits": "person_credits:{person_id}",
+   "person_images": "person_images:{person_id}",
+   "release_dates": "release_dates:{tmdb_id}",
+   "reviews": "reviews:{media_type}:{tmdb_id}:{page}",
+   "search_collection": "tmdb_search:collection:{query}",
+   "search_movie": "tmdb_search:movie:{query}",
+   "search_multi": "tmdb_search:multi:{query}",
+   "search_tv": "tmdb_search:tv:{query}",
+   "season": "season:{series_id}:{season_number}",
+   "season_images": "season_images:{series_id}:{season_num}",
+   "videos": "videos:{media_type}:{tmdb_id}"
+  },
+  "empty_payload_policy": "set_scraper_cache deletes the row instead of storing {} / [] / None",
+  "source_key": "tmdb",
+  "ttl_hours": 168,
+  "ttl_is_internal_policy": true
+ },
+ "concurrency": {
+  "scraper_api_concurrency": 8,
+  "scraper_http_timeout": 10.0
+ },
+ "image_sizes": {
+  "backdrop": "w1280",
+  "cast_profile": "w185",
+  "person_credit_poster": "w300",
+  "poster": "w500",
+  "profile_or_season_poster_or_logo": "w500",
+  "still": "w300"
+ },
+ "schema": "mediatree.golden.tmdb/1"
+}

@@ -1,0 +1,62 @@
+[package]
+name = "plugin-bangumi"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.97"
+license = "MIT"
+publish = false
+description = "MediaTree Bangumi scraper plugin (mediatree:scraper@1, task card E8)"
+
+# Deliberately NOT a member of the `rust/` workspace.
+#
+# `rust/Cargo.toml` lists `plugins/bangumi` as a *planned* member, and its
+# ownership note says the card that creates the crate adds the entry. C1's
+# `cargo xtask check-owners` accepts a manifest that declares its own
+# `[workspace]` table as a separate workspace root (the same case A10's
+# contract-harness takes), so this crate builds and tests from its own directory
+# without touching `rust/Cargo.toml`, `rust/Cargo.lock`, or any other lane's
+# files. That is the E8 scope: only `rust/plugins/bangumi/**` plus the lane
+# status file may change.
+#
+# Why a separate workspace rather than a member: `rust/Cargo.toml` is C1's file
+# (06-collaboration.md red line 1 lists it as a shared file owned by C1), and E8
+# must not edit it. When C1/E6 wire the plugin into the workspace the card that
+# owns the boundary removes this `[workspace]` table and adds the `members` line.
+[workspace]
+
+[lib]
+# `cdylib` is the Wasm component artifact; `rlib` keeps the native unit and
+# integration tests able to `use plugin_bangumi::...`.
+crate-type = ["cdylib", "rlib"]
+
+# Nothing here touches the filesystem, the network, SQLite or process state: the
+# plugin's only I/O is the `host` interface it imports (ADR-008, red line 3/5).
+[dependencies]
+mt-naming = { path = "../../crates/mt-naming" }
+plugin-support = { path = "../support" }
+
+# The component bindings in `src/bindings.rs` only exist for this target.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = "0.41"
+
+[dev-dependencies]
+mt-net = { path = "../../crates/mt-net" }
+plugin-runner = { path = "../../services/plugin-runner" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+# sha256 of the raw payload and the recorded bodies, to compare against the golden
+# `_raw_sha256` and the tape's own `body_sha256`.
+sha2 = "0.10"
+tempfile = "3"
+# Reading the A7 tape and the B5 golden datasets. The plugin itself parses JSON with
+# its own reader (`src/json.rs`), which keeps key order and number shapes.
+serde_json = { version = "1", features = ["preserve_order"] }
+
+# `unsafe_code` is `deny`, not `forbid`, and it is declared in `src/lib.rs` rather
+# than here: `forbid` cannot be lifted for one item, and `src/bindings.rs` needs a
+# single narrow `#[allow(unsafe_code)]` for the `wit-bindgen` trampolines.
+
+[profile.dev]
+# The replay tests parse a few hundred KB of recorded JSON; unoptimized sha256 is
+# the slowest part of the suite and gains nothing from being debuggable.
+[profile.dev.package.sha2]
+opt-level = 2

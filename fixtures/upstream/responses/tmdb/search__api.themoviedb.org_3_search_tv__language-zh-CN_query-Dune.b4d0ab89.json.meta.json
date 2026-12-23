@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "search",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/search/tv",
+    "params": {
+      "query": "Dune",
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/search/tv?language=zh-CN&query=Dune",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-20T19:50:43Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "etag": "W/\"e9220414a55304b5bdf1a2d175b5f1dba402f6e430f9fa18356087db620223da\"",
+    "cache-control": "public, max-age=13526"
+  },
+  "body_file": "search__api.themoviedb.org_3_search_tv__language-zh-CN_query-Dune.b4d0ab89.json",
+  "body_sha256": "e9220414a55304b5bdf1a2d175b5f1dba402f6e430f9fa18356087db620223da",
+  "body_size": 9274,
+  "status_class": "real_response",
+  "note": "tmdb.search_tmdb(tv)",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

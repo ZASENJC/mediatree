@@ -1,0 +1,36 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "image_cdn",
+  "request": {
+    "method": "GET",
+    "url": "https://image.tmdb.org/t/p/w300/5LhAdNG7NGipDOv2dF9ZPMAe2qh.jpg",
+    "params": {},
+    "replay_key": "GET https://image.tmdb.org/t/p/w300/5LhAdNG7NGipDOv2dF9ZPMAe2qh.jpg",
+    "headers_redacted": {
+      "accept": "image/*"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:44:39Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "image/jpeg",
+  "response_headers": {
+    "content-type": "image/jpeg",
+    "content-length": "19130",
+    "cache-control": "public, max-age=31919000",
+    "last-modified": "Sat, 27 Sep 2025 02:18:36 GMT"
+  },
+  "body_file": "image_cdn__image.tmdb.org_t_p_w300_5LhAdNG7NGipDOv2dF9ZPMAe2qh.jpg.85aec5f6.bin",
+  "body_sha256": "f15717f4cb56ef78c7bc1ffbadbda06d1377cd874d024f1320ff0f7458db2b0d",
+  "body_size": 19130,
+  "status_class": "real_response",
+  "note": "image.tmdb.org w300 剧照（still_path=/5LhAdNG7NGipDOv2dF9ZPMAe2qh.jpg）",
+  "round": 2,
+  "for": "B4/episode-still",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}

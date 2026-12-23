@@ -1,0 +1,152 @@
+{
+ "layer": "app.scrapers.bangumi_scraper.full_scrape",
+ "scenarios": [
+  {
+   "hit_count": 2,
+   "legacy": {
+    "_exact_match": false,
+    "_raw_sha256": "8a2b8620a8507bf71fc3f4745d94f6586a26d0f59ca46f85d005ffefc74db0d0",
+    "_search_match_passed": true,
+    "actress": "",
+    "backdrop_url": "",
+    "bangumi_id": "25256",
+    "cast": [],
+    "content_rating": "",
+    "cover_remote": "https://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg",
+    "crew": [],
+    "duration": null,
+    "episode_still": "",
+    "episode_title": "",
+    "genre": "士郎正宗, 漫画, 科幻, 攻壳机动队, 1989, 硬科幻, 警匪, 講談社, 周刊YoungMagazine, 短篇",
+    "imdb_id": null,
+    "javdb_id": null,
+    "javdb_likes": 216,
+    "javdb_score": 7.8,
+    "javdb_thumbnails": "[\"https://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg\"]",
+    "javdb_url": "https://bgm.tv/subject/25256",
+    "keywords": "士郎正宗, 漫画, 科幻, 攻壳机动队, 1989, 硬科幻, 警匪, 講談社, 周刊YoungMagazine, 短篇",
+    "original_title": "攻殻機動隊",
+    "overview": "时间是西元2029年。经历过大战又重建的日本，医学、生物科技已经进步到足以让所有人的大脑直连网路。身体器官皆有生化义肢可替换，并可生产大量机械生化人，人类与机械心灵最后的区别在于是否拥有「灵魂=ghost」。在全面被通讯网路覆盖下，被无可计数的资讯及情报充斥着的世界，已然迈入超高度情报化的时代，但国家、民族以及犯罪，仍然存在于这个社会当中，甚至随著科技演进，处在濒临失控的边缘。为了对抗这些型态不断复杂化的犯罪行为，全身义肢化、肉身只剩大脑的顶尖骇客战军人：草薙素子少校，与公安部部长荒卷大辅筹措设立了一支具备雄厚资源与尖端科技军武、用以打击政经电脑犯罪与恐怖攻击的精锐谍报部队，人们称之为「攻壳机动队」…… 西暦2029年。通信ネットワークに覆われ、膨大な情報が世界を駆け巡っている超高度情報化社会。しかし国家や民族、そして犯罪は依然として存在していた。より複雑化していく犯罪に対抗すべく結成された特殊部隊……公安9課に所属するその組織の名は、『攻殻機動隊』！1989年より「ヤングマガジン海賊版」に連載され、緻密な物語構成と卓越した画力、そして膨大な情報量で大ヒットとなった士郎正宗作品！！",
+    "release_date": "1991-10-02",
+    "scraper_raw": "{\"source\": \"bangumi\", \"source_id\": \"25256\", \"media_type\": \"1\", \"type_label\": \"书籍\", \"title\": \"攻壳机动队\", \"original_title\": \"攻殻機動隊\", \"overview\": \"时间是西元2029年。经历过大战又重建的日本，医学、生物科技已经进步到足以让所有人的大脑直连网路。身体器官皆有生化义肢可替换，并可生产大量机械生化人，人类与机械心灵最后的区别在于是否拥有「灵魂=ghost」。在全面被通讯网路覆盖下，被无可计数的资讯及情报充斥着的世界，已然迈入超高度情报化的时代，但国家、民族以及犯罪，仍然存在于这个社会当中，甚至随著科技演进，处在濒临失控的边缘。为了对抗这些型态不断复杂化的犯罪行为，全身义肢化、肉身只剩大脑的顶尖骇客战军人：草薙素子少校，与公安部部长荒卷大辅筹措设立了一支具备雄厚资源与尖端科技军武、用以打击政经电脑犯罪与恐怖攻击的精锐谍报部队，人们称之为「攻壳机动队」…… 西暦2029年。通信ネットワークに覆われ、膨大な情報が世界を駆け巡っている超高度情報化社会。しかし国家や民族、そして犯罪は依然として存在していた。より複雑化していく犯罪に対抗すべく結成された特殊部隊……公安9課に所属するその組織の名は、『攻殻機動隊』！1989年より「ヤングマガジン海賊版」に連載され、緻密な物語構成と卓越した画力、そして膨大な情報量で大ヒットとなった士郎正宗作品！！\", \"poster_url\": \"https://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg\", \"release_date\": \"1991-10-02\", \"platform\": \"漫画\", \"eps\": 20, \"score\": 7.8, \"votes\": 216, \"genre\": \"士郎正宗, 漫画, 科幻, 攻壳机动队, 1989, 硬科幻, 警匪, 講談社, 周刊YoungMagazine, 短篇\", \"bgm_url\": \"https://bgm.tv/subject/25256\", \"collection_total\": 278, \"cast\": [], \"crew\": [], \"raw\": {\"date\": \"1991-10-02\", \"platform\": \"漫画\", \"images\": {\"small\": \"https://lain.bgm.tv/r/200/pic/cover/l/bb/ad/25256_qiLcd.jpg\", \"grid\": \"https://lain.bgm.tv/r/100/pic/cover/l/bb/ad/25256_qiLcd.jpg\", \"large\": \"https://lain.bgm.tv/pic/cover/l/bb/ad/25256_qiLcd.jpg\", \"medium\": \"https://lain.bgm.tv/r/800/pic/cover/l/bb/ad/25256_qiLcd.jpg\", \"common\": \"https://lain.bgm.tv/r/400/pic/cover/l/bb/ad/25256_qiLcd.jpg\"}, \"summary\": \"　　时间是西元2029年。经历过大战又重建的日本，医学、生物科技已经进步到足以让所有人的大脑直连网路。身体器官皆有生化义肢可替换，并可生产大量机械生化人，人类与机械心灵最后的区别在于是否拥有「灵魂=ghost」。在全面被通讯网路覆盖下，被无可计数的资讯及情报充斥着的世界，已然迈入超高度情报化的时代，但国家、民族以及犯罪，仍然存在于这个社会当中，甚至随著科技演进，处在濒临失控的边缘。为了对抗这些型态不断复杂化的犯罪行为，全身义肢化、肉身只剩大脑的顶尖骇客战军人：草薙素子少校，与公安部部长荒卷大辅筹措设立了一支具备雄厚资源与尖端科技军武、用以打击政经电脑犯罪与恐怖攻击的精锐谍报部队，人们称之为「攻壳机动队」……\\r\\n\\r\\n　　西暦2029年。通信ネットワークに覆われ、膨大な情報が世界を駆け巡っている超高度情報化社会。しかし国家や民族、そして犯罪は依然として存在していた。より複雑化していく犯罪に対抗すべく結成された特殊部隊……公安9課に所属するその組織の名は、『攻殻機動隊』！1989年より「ヤングマガジン海賊版」に連載され、緻密な物語構成と卓越した画力、そして膨大な情報量で大ヒットとなった士郎正宗作品！！\", \"name\": \"攻殻機動隊\", \"name_cn\": \"攻壳机动队\", \"tags\": [{\"name\": \"士郎正宗\", \"count\": 97, \"total_count\": 158}, {\"name\": \"漫画\", \"count\": 88, \"total_count\": 406776}, {\"name\": \"科幻\", \"count\": 69, \"total_count\": 19377}, {\"name\": \"攻壳机动队\", \"count\": 45, \"total_count\": 91}, {\"name\": \"1989\", \"count\": 28, \"total_count\": 262}, {\"name\": \"硬科幻\", \"count\": 27, \"total_count\": 863}, {\"name\": \"警匪\", \"count\": 15, \"total_count\": 27}, {\"name\": \"講談社\", \"count\": 12, \"total_count\": 7038}, {\"name\": \"周刊YoungMagazine\", \"count\": 12, \"total_count\": 62}, {\"name\": \"短篇\", \"count\": 8, \"total_count\": 15678}, {\"name\": \"已完结\", \"count\": 7, \"total_count\": 59947}, {\"name\": \"日本漫画\", \"count\": 6, \"total_count\": 7829}, {\"name\": \"漫画系列\", \"count\": 5, \"total_count\": 30061}, {\"name\": \"讲谈社\", \"count\": 4, \"total_count\": 3563}, {\"name\": \"赛博朋克\", \"count\": 3, \"total_count\": 272}, {\"name\": \"犯罪\", \"count\": 3, \"total_count\": 1747}, {\"name\": \"日本\", \"count\": 3, \"total_count\": 52125}, {\"name\": \"系列\", \"count\": 2, \"total_count\": 27011}, {\"name\": \"1989-1997\", \"count\": 2, \"total_count\": 2}, {\"name\": \"80年代\", \"count\": 1, \"total_count\": 108}, {\"name\": \"科幻漫画\", \"count\": 1, \"total_count\": 301}, {\"name\": \"Magazine\", \"count\": 1, \"total_count\": 22}, {\"name\": \"20世纪\", \"count\": 1, \"total_count\": 264}, {\"name\": \"猎奇\", \"count\": 1, \"total_count\": 7894}, {\"name\": \"周刊YOUNG\", \"count\": 1, \"total_count\": 92}, {\"name\": \"週刊ヤングマガジン\", \"count\": 1, \"total_count\": 307}, {\"name\": \"1989年\", \"count\": 1, \"total_count\": 24}, {\"name\": \"SF\", \"count\": 1, \"total_count\": 2448}, {\"name\": \"青年\", \"count\": 1, \"total_count\": 2671}, {\"name\": \"政治\", \"count\": 1, \"total_count\": 190}], \"infobox\": [{\"key\": \"中文名\", \"value\": \"攻壳机动队\"}, {\"key\": \"作者\", \"value\": \"士郎正宗\"}, {\"key\": \"出版社\", \"value\": \"講談社\"}, {\"key\": \"连载杂志\", \"value\": \"ヤングマガジン海賊版→週刊ヤングマガジン\"}, {\"key\": \"发售日\", \"value\": \"1991-10-02\"}, {\"key\": \"册数\", \"value\": \"3\"}, {\"key\": \"话数\", \"value\": \"20\"}, {\"key\": \"连载开始\", \"value\": \"1989-04-22\"}, {\"key\": \"版本:尖端版\", \"value\": [{\"k\": \"版本名\", \"v\": \"攻殼機動隊\"}, {\"k\": \"别名\", \"v\": \"攻壳机动队\"}, {\"k\": \"语言\", \"v\": \"繁体中文\"}, {\"k\": \"出版社\", \"v\": \"尖端出版\"}, {\"k\": \"发售日\", \"v\": \"1995-05-31\"}, {\"k\": \"册数\", \"v\": \"2卷既刊(原文第1卷拆分)\"}, {\"k\": \"译者\", \"v\": \"張偉任\"}]}, {\"key\": \"版本:脸谱版\", \"value\": [{\"k\": \"版本名\", \"v\": \"攻殼機動隊 Complete Box\"}, {\"k\": \"别名\", \"v\": \"攻壳机动队 Complete Box\"}, {\"k\": \"语言\", \"v\": \"繁体中文\"}, {\"k\": \"价格\", \"v\": \"NT$899\"}, {\"k\": \"书系\", \"v\": \"PaperFilm\"}, {\"k\": \"出版社\", \"v\": \"臉譜出版\"}, {\"k\": \"发售日\", \"v\": \"2017-03-30\"}, {\"k\": \"册数\", \"v\": \"3\"}, {\"k\": \"全套ISBN\", \"v\": \"9789862355770\"}, {\"k\": \"译者\", \"v\": \"謝仲其、謝仲庭\"}]}, {\"key\": \"版本:玉皇朝版\", \"value\": [{\"k\": \"版本名\", \"v\": \"攻殼機動隊\"}, {\"k\": \"别名\", \"v\": \"攻壳机动队\"}, {\"k\": \"语言\", \"v\": \"繁体中文\"}, {\"k\": \"出版社\", \"v\": \"玉皇朝\"}, {\"k\": \"发售日\", \"v\": \"2017-03-31\"}, {\"k\": \"册数\", \"v\": \"3\"}, {\"k\": \"译者\", \"v\": \"謝冀華\"}]}, {\"key\": \"版本:黑马版\", \"value\": [{\"k\": \"版本名\", \"v\": \"Ghost in the Shell\"}, {\"k\": \"出版社\", \"v\": \"Dark Horse Comics\"}, {\"k\": \"发售日\", \"v\": \"1995-12-01\"}, {\"k\": \"译者\", \"v\": \"Frederik L. Schodt、Toren Smith\"}, {\"k\": \"册数\", \"v\": \"3\"}, {\"k\": \"备注\", \"v\": \"黑马共发行27(8+8+11)期期刊\"}]}], \"rating\": {\"rank\": 1323, \"total\": 216, \"count\": {\"1\": 3, \"2\": 2, \"3\": 1, \"4\": 3, \"5\": 9, \"6\": 12, \"7\": 37, \"8\": 82, \"9\": 41, \"10\": 26}, \"score\": 7.8}, \"total_episodes\": 0, \"collection\": {\"on_hold\": 31, \"dropped\": 14, \"wish\": 345, \"collect\": 278, \"doing\": 85}, \"id\": 25256, \"eps\": 20, \"meta_tags\": [\"日本\", \"漫画\", \"原创\", \"已完结\", \"纸质书\"], \"volumes\": 3, \"series\": true, \"locked\": false, \"nsfw\": false, \"type\": 1}}",
+    "scraper_source": "bangumi",
+    "seasons": [],
+    "source": "bangumi",
+    "source_id": "25256",
+    "status": "",
+    "studios": "",
+    "tagline": "",
+    "title": "攻壳机动队",
+    "tmdb_id": null,
+    "tmdb_type": ""
+   },
+   "miss_count": 0,
+   "note": "within-source fallback chain",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/%E6%94%BB%E5%A3%B3%E6%9C%BA%E5%8A%A8%E9%98%9F?responseGroup=large"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/v0/subjects/25256"
+    }
+   ],
+   "result": null,
+   "returned_none": false,
+   "scenario": "bangumi.full_scrape.攻壳机动队"
+  },
+  {
+   "hit_count": 2,
+   "legacy": {
+    "_exact_match": false,
+    "_raw_sha256": "df71cc9792ef532b93c2e63f9998013478d4c92de9d6f0cf8ff3059f9ba783d5",
+    "_search_match_passed": true,
+    "actress": "",
+    "backdrop_url": "",
+    "bangumi_id": "132471",
+    "cast": [],
+    "content_rating": "",
+    "cover_remote": "https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg",
+    "crew": [],
+    "duration": null,
+    "episode_still": "",
+    "episode_title": "",
+    "genre": "解谜, 纯爱, 岚少实况, PC, RPGMaker, 感人, 实况, 治愈, 独立游戏, 恐怖",
+    "imdb_id": null,
+    "javdb_id": null,
+    "javdb_likes": 30,
+    "javdb_score": 7.1,
+    "javdb_thumbnails": "[\"https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg\"]",
+    "javdb_url": "https://bgm.tv/subject/132471",
+    "keywords": "解谜, 纯爱, 岚少实况, PC, RPGMaker, 感人, 实况, 治愈, 独立游戏, 恐怖",
+    "original_title": "白はこの魔法使い",
+    "overview": "――扭曲的绝望的前方、出现在眼前的 是顶着奇异脑袋的魔法使。―― 两人平稳的生活 影子的话语 迷之男子 白箱之中，最后剩下的是……？ *探索型冒险小说类似的东西。 *少量的追逐，有时间限制。 *有少量的恐怖表现。 *以游戏性薄弱的故事为中心。 ――歪んだ絶望の先、目の前に現れたのは異形の頭の魔法使いでした。―― 穏やかなふたりの生 語りかける影 謎の男 白箱の中、最後に残るものは･･･？",
+    "release_date": "2015-02-28",
+    "scraper_raw": "{\"source\": \"bangumi\", \"source_id\": \"132471\", \"media_type\": \"4\", \"type_label\": \"游戏\", \"title\": \"白箱魔法使\", \"original_title\": \"白はこの魔法使い\", \"overview\": \"――扭曲的绝望的前方、出现在眼前的 是顶着奇异脑袋的魔法使。―― 两人平稳的生活 影子的话语 迷之男子 白箱之中，最后剩下的是……？ *探索型冒险小说类似的东西。 *少量的追逐，有时间限制。 *有少量的恐怖表现。 *以游戏性薄弱的故事为中心。 ――歪んだ絶望の先、目の前に現れたのは異形の頭の魔法使いでした。―― 穏やかなふたりの生 語りかける影 謎の男 白箱の中、最後に残るものは･･･？\", \"poster_url\": \"https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg\", \"release_date\": \"2015-02-28\", \"platform\": \"游戏\", \"eps\": 0, \"score\": 7.1, \"votes\": 30, \"genre\": \"解谜, 纯爱, 岚少实况, PC, RPGMaker, 感人, 实况, 治愈, 独立游戏, 恐怖\", \"bgm_url\": \"https://bgm.tv/subject/132471\", \"collection_total\": 49, \"cast\": [], \"crew\": [], \"raw\": {\"date\": \"2015-02-28\", \"platform\": \"游戏\", \"images\": {\"small\": \"https://lain.bgm.tv/r/200/pic/cover/l/9d/97/132471_7ZfcM.jpg\", \"grid\": \"https://lain.bgm.tv/r/100/pic/cover/l/9d/97/132471_7ZfcM.jpg\", \"large\": \"https://lain.bgm.tv/pic/cover/l/9d/97/132471_7ZfcM.jpg\", \"medium\": \"https://lain.bgm.tv/r/800/pic/cover/l/9d/97/132471_7ZfcM.jpg\", \"common\": \"https://lain.bgm.tv/r/400/pic/cover/l/9d/97/132471_7ZfcM.jpg\"}, \"summary\": \"――扭曲的绝望的前方、出现在眼前的\\r\\n\\r\\n　　　　　　　　　　是顶着奇异脑袋的魔法使。――\\r\\n\\r\\n两人平稳的生活\\r\\n\\r\\n影子的话语\\r\\n\\r\\n迷之男子\\r\\n\\r\\n白箱之中，最后剩下的是……？\\r\\n\\r\\n\\r\\n\\r\\n*探索型冒险小说类似的东西。\\r\\n*少量的追逐，有时间限制。\\r\\n*有少量的恐怖表现。\\r\\n*以游戏性薄弱的故事为中心。\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n――歪んだ絶望の先、目の前に現れたのは異形の頭の魔法使いでした。――\\r\\n\\r\\n穏やかなふたりの生\\r\\n\\r\\n語りかける影\\r\\n\\r\\n謎の男\\r\\n\\r\\n白箱の中、最後に残るものは･･･？\", \"name\": \"白はこの魔法使い\", \"name_cn\": \"白箱魔法使\", \"tags\": [{\"name\": \"解谜\", \"count\": 9, \"total_count\": 23141}, {\"name\": \"纯爱\", \"count\": 8, \"total_count\": 30193}, {\"name\": \"岚少实况\", \"count\": 7, \"total_count\": 342}, {\"name\": \"PC\", \"count\": 7, \"total_count\": 304184}, {\"name\": \"RPGMaker\", \"count\": 5, \"total_count\": 6356}, {\"name\": \"感人\", \"count\": 5, \"total_count\": 274}, {\"name\": \"实况\", \"count\": 4, \"total_count\": 455}, {\"name\": \"治愈\", \"count\": 4, \"total_count\": 6535}, {\"name\": \"独立游戏\", \"count\": 4, \"total_count\": 28964}, {\"name\": \"恐怖\", \"count\": 2, \"total_count\": 10581}, {\"name\": \"RM\", \"count\": 2, \"total_count\": 995}, {\"name\": \"游戏\", \"count\": 2, \"total_count\": 140872}, {\"name\": \"2015\", \"count\": 2, \"total_count\": 7592}, {\"name\": \"岚少\", \"count\": 2, \"total_count\": 51}, {\"name\": \"实况通关\", \"count\": 1, \"total_count\": 150}, {\"name\": \"sinononn\", \"count\": 1, \"total_count\": 1}, {\"name\": \"DJ\", \"count\": 1, \"total_count\": 1640}, {\"name\": \"单机\", \"count\": 1, \"total_count\": 7075}, {\"name\": \"魔女\", \"count\": 1, \"total_count\": 382}, {\"name\": \"B站通关\", \"count\": 1, \"total_count\": 50}, {\"name\": \"童话\", \"count\": 1, \"total_count\": 780}, {\"name\": \"本命\", \"count\": 1, \"total_count\": 50}, {\"name\": \"GAME\", \"count\": 1, \"total_count\": 763}, {\"name\": \"视频通关\", \"count\": 1, \"total_count\": 2068}], \"infobox\": [{\"key\": \"中文名\", \"value\": \"白箱魔法使\"}, {\"key\": \"别名\", \"value\": [{\"v\": \"Wizard of White Box\"}]}, {\"key\": \"平台\", \"value\": [{\"v\": \"PC\"}]}, {\"key\": \"游戏类型\", \"value\": \"探索型アドベンチャーノベル\"}, {\"key\": \"游戏引擎\", \"value\": \"RPGツクールVX\"}, {\"key\": \"游玩人数\", \"value\": \"1\"}, {\"key\": \"发行日期\", \"value\": \"2015-02-28\"}, {\"key\": \"售价\", \"value\": \"無料\"}, {\"key\": \"开发\", \"value\": \"sinononn\"}, {\"key\": \"website\", \"value\": \"http://nanos.jp/sosakusinononn/page/11/\"}], \"rating\": {\"rank\": 2969, \"total\": 30, \"count\": {\"1\": 0, \"2\": 0, \"3\": 0, \"4\": 0, \"5\": 1, \"6\": 6, \"7\": 12, \"8\": 10, \"9\": 1, \"10\": 0}, \"score\": 7.1}, \"total_episodes\": 0, \"collection\": {\"on_hold\": 4, \"dropped\": 5, \"wish\": 27, \"collect\": 49, \"doing\": 1}, \"id\": 132471, \"eps\": 0, \"meta_tags\": [\"PC\", \"游戏\"], \"volumes\": 0, \"series\": false, \"locked\": false, \"nsfw\": false, \"type\": 4}}",
+    "scraper_source": "bangumi",
+    "seasons": [],
+    "source": "bangumi",
+    "source_id": "132471",
+    "status": "",
+    "studios": "",
+    "tagline": "",
+    "title": "白箱魔法使",
+    "tmdb_id": null,
+    "tmdb_type": ""
+   },
+   "miss_count": 0,
+   "note": "within-source fallback chain",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/%E7%99%BD%E7%AE%B1?responseGroup=large"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/v0/subjects/132471"
+    }
+   ],
+   "result": null,
+   "returned_none": false,
+   "scenario": "bangumi.full_scrape.白箱"
+  },
+  {
+   "hit_count": 2,
+   "legacy": null,
+   "miss_count": 0,
+   "note": "within-source fallback chain",
+   "request_count": 2,
+   "requests": [
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large"
+    },
+    {
+     "hit": true,
+     "method": "GET",
+     "status": 200,
+     "url": "https://api.bgm.tv/search/subject/zzzz%20no%20such%20anime%20zzzz?responseGroup=large&type=6"
+    }
+   ],
+   "result": null,
+   "returned_none": true,
+   "scenario": "bangumi.full_scrape.zzzz-no-such-anime-zzzz"
+  }
+ ],
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "scope_note": "cross-source fallback (bangumi → tmdb_tv_search → tmdb_movie_search) is scanner.build_fallback_chain (scanner.py:212-218) and belongs to B3a",
+ "source": "bangumi"
+}

@@ -1,0 +1,309 @@
+{
+ "gates": [
+  {
+   "condition": "library_settings.scraper == 'javdatabase' AND enabled != 0",
+   "function": "scanner.ensure_javdatabase_allowed (scanner.py:235-242)",
+   "matrix": [
+    {
+     "allowed": false,
+     "label": "no library_settings row"
+    },
+    {
+     "allowed": true,
+     "label": "scraper=javdatabase enabled=1"
+    },
+    {
+     "allowed": false,
+     "label": "scraper=javdatabase enabled=0"
+    },
+    {
+     "allowed": false,
+     "label": "scraper=auto enabled=1"
+    },
+    {
+     "allowed": false,
+     "label": "scraper=bangumi enabled=1"
+    },
+    {
+     "allowed": false,
+     "label": "scraper=javdatabase enabled=NULL"
+    },
+    {
+     "allowed": false,
+     "label": "media_root=''"
+    }
+   ],
+   "order": 1,
+   "where": "B3a (scanner) / library settings"
+  },
+  {
+   "condition": "the fallback chain for 'javdatabase' is exactly ['javdatabase']",
+   "function": "scanner.build_fallback_chain (scanner.py:198-221)",
+   "matrix": [
+    {
+     "chain": [],
+     "preferred": "none"
+    },
+    {
+     "chain": [
+      "javdatabase"
+     ],
+     "preferred": "javdatabase"
+    },
+    {
+     "chain": [
+      "auto"
+     ],
+     "preferred": "auto"
+    },
+    {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "preferred": "tmdb_movie"
+    },
+    {
+     "chain": [
+      "tmdb_tv"
+     ],
+     "preferred": "tmdb_tv"
+    },
+    {
+     "chain": [],
+     "preferred": "tmdb_collection"
+    },
+    {
+     "chain": [
+      "bangumi",
+      "tmdb_tv_search",
+      "tmdb_movie_search"
+     ],
+     "preferred": "bangumi"
+    },
+    {
+     "chain": [
+      "tmdb_movie"
+     ],
+     "preferred": "tmdb"
+    },
+    {
+     "chain": [
+      "auto"
+     ],
+     "preferred": "unknown_plugin"
+    }
+   ],
+   "note": "every other preference yields either its own source or the bangumi → tmdb_tv_search → tmdb_movie_search chain; 'javdatabase' is the only entry that never appends a fallback",
+   "order": 2,
+   "where": "B3a (scanner)"
+  },
+  {
+   "condition": "local_metadata.jav_code_explicit is not exactly False",
+   "function": "javdatabase_scraper._explicit_jav_code_flag (javdatabase_scraper.py:151-165)",
+   "matrix": [
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "movie=None",
+     "movie": null,
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "movie={}",
+     "movie": {},
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "local_metadata missing",
+     "movie": {
+      "path": "/x"
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "local_metadata=None",
+     "movie": {
+      "local_metadata": null
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "local_metadata=''",
+     "movie": {
+      "local_metadata": ""
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "local_metadata=123",
+     "movie": {
+      "local_metadata": 123
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "local_metadata='[]'",
+     "movie": {
+      "local_metadata": "[]"
+     },
+     "raised": "AttributeError: 'list' object has no attribute 'get'"
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "local_metadata='not-json'",
+     "movie": {
+      "local_metadata": "{oops"
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "local_metadata={}",
+     "movie": {
+      "local_metadata": {}
+     },
+     "raised": null
+    },
+    {
+     "flag": true,
+     "full_scrape_would_run": true,
+     "label": "jav_code_explicit=True",
+     "movie": {
+      "local_metadata": "{\"jav_code_explicit\": true}"
+     },
+     "raised": null
+    },
+    {
+     "flag": false,
+     "full_scrape_would_run": false,
+     "label": "jav_code_explicit=False",
+     "movie": {
+      "local_metadata": "{\"jav_code_explicit\": false}"
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "jav_code_explicit=1",
+     "movie": {
+      "local_metadata": "{\"jav_code_explicit\": 1}"
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "jav_code_explicit=0",
+     "movie": {
+      "local_metadata": "{\"jav_code_explicit\": 0}"
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "jav_code_explicit='true'",
+     "movie": {
+      "local_metadata": "{\"jav_code_explicit\": \"true\"}"
+     },
+     "raised": null
+    },
+    {
+     "flag": null,
+     "full_scrape_would_run": true,
+     "label": "jav_code_explicit=null",
+     "movie": {
+      "local_metadata": "{\"jav_code_explicit\": null}"
+     },
+     "raised": null
+    },
+    {
+     "flag": true,
+     "full_scrape_would_run": true,
+     "label": "dict local_metadata True",
+     "movie": {
+      "local_metadata": {
+       "jav_code_explicit": true
+      }
+     },
+     "raised": null
+    },
+    {
+     "flag": false,
+     "full_scrape_would_run": false,
+     "label": "dict local_metadata False",
+     "movie": {
+      "local_metadata": {
+       "jav_code_explicit": false
+      }
+     },
+     "raised": null
+    }
+   ],
+   "order": 3,
+   "where": "B5 (javdatabase_scraper.full_scrape)"
+  },
+  {
+   "condition": "media root is in javdatabase_roots → extract_jav_code() is used and jav_code_explicit is stamped into local_metadata",
+   "matrix": {
+    "gate_snippet": "use_javdatabase_policy = media_root in javdatabase_roots",
+    "note": "scan_media only extracts an explicit JAV code when the media root is in javdatabase_roots (scanner.py:97,113,118,148-149), and scrape_for_library passes {media_root} exactly when the library scraper is javdatabase (scanner.py:945)."
+   },
+   "order": 4,
+   "where": "B3a (scanner.scan_media)"
+  }
+ ],
+ "headline": "Javdatabase runs only when the library's scraper is exactly 'javdatabase' AND the library is enabled AND the movie carries an explicit local JAV code; it never runs for specials and never falls back to another source.",
+ "manual_entries": {
+  "POST /api/javdb/fetch": "main.py:814-819 — ensure_javdatabase_allowed → 400 with the literal detail 'Javdatabase is only available for libraries using the javdatabase scraper'; the hit/miss body is 200 either way",
+  "POST /api/rescrape-folder / -manual": "scanner.py:1217-1218 and 1577-1578 return {\"ok\": false, \"error\": <same text>} instead of raising",
+  "POST /api/search-scrape (scraper=javdatabase)": "scanner.search_for_scrape (scanner.py:1489-1493) raises ValueError with the same text; 'auto' skips javdatabase unless the library allows it (_AUTO_MANUAL_SEARCH_CHAIN, scanner.py:257-263)"
+ },
+ "schema": "mediatree.golden.bangumi_javdb/1",
+ "specials": {
+  "javdb.batch_fetch_metadata": {
+   "guard_snippet": "WHERE code=? AND COALESCE(content_role, 'main') != 'special'\"\"\",",
+   "has_content_role_guard": true
+  },
+  "net_effect": "Javdatabase never sees a special: scan never extracts a JAV code for special folders' files beyond the folder code path, scrape_for_library filters content_role!='special' out of its SELECT, and both the plugin-side write (batch_fetch_metadata) and the orchestrator-side write (_apply_scraped_data) carry the same guard.",
+  "scanner._apply_scraped_data": {
+   "guard_snippet": "AND COALESCE(content_role, 'main') != 'special'\"\"\",",
+   "has_content_role_guard": true
+  },
+  "scanner.scan_media.javdatabase_roots": {
+   "gate_snippet": "use_javdatabase_policy = media_root in javdatabase_roots",
+   "note": "scan_media only extracts an explicit JAV code when the media root is in javdatabase_roots (scanner.py:97,113,118,148-149), and scrape_for_library passes {media_root} exactly when the library scraper is javdatabase (scanner.py:945)."
+  },
+  "scanner.scrape_for_library.select": {
+   "guard_snippet": "FROM movies WHERE media_root=? AND COALESCE(content_role, 'main') != 'special'\"\"\",",
+   "has_content_role_guard": true
+  },
+  "special_role_comes_from": "scanner.py:136 sets content_role='special' for files under an `sp` segment (detect_special_parent_levels, services/folders.py:147-152)"
+ },
+ "title_match_pass_rule": {
+  "expression": "passed = sb == 'javdatabase' or data['_exact_match'] or data['_search_match_passed'] or title_matches(title, search_name, code) or title_matches(original_title, search_name, code)",
+  "javdatabase_effect": "short-circuits to True: Javdatabase results are never subjected to the title match gate, and are therefore never marked for pending_review (scanner.py:713-718 requires _exact_match and _search_match_passed to be falsy)",
+  "probe": {
+   "note": "both would be True anyway (the code token forces a match), so the short-circuit only matters when the local code is empty",
+   "title_matches('SSIS-001 - After Abstaining...', 'SSIS-001', 'SSIS-001')": true,
+   "title_matches('Some unrelated title', 'SSIS-001', 'SSIS-001')": false,
+   "title_matches('Some unrelated title', 'Some Folder', ''): ": false
+  },
+  "source": "scanner.py:664-670"
+ }
+}

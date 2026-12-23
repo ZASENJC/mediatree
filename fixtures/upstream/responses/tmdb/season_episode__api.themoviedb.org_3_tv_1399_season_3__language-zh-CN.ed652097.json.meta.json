@@ -1,0 +1,37 @@
+{
+  "schema": "mediatree.upstream.recording/1",
+  "source": "tmdb",
+  "capability": "season_episode",
+  "request": {
+    "method": "GET",
+    "url": "https://api.themoviedb.org/3/tv/1399/season/3",
+    "params": {
+      "language": "zh-CN"
+    },
+    "replay_key": "GET https://api.themoviedb.org/3/tv/1399/season/3?language=zh-CN",
+    "headers_redacted": {
+      "accept": "application/json"
+    }
+  },
+  "status": 200,
+  "recorded_at": "2026-10-21T11:42:40Z",
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "content_type": "application/json;charset=utf-8",
+  "response_headers": {
+    "content-type": "application/json;charset=utf-8",
+    "cache-control": "public, max-age=3978",
+    "etag": "W/\"76d176e9c56196aab713bf6cb3d8b12d331b98c8e0f2cb92856311c117cc0bc4\""
+  },
+  "body_file": "season_episode__api.themoviedb.org_3_tv_1399_season_3__language-zh-CN.ed652097.json",
+  "body_sha256": "76d176e9c56196aab713bf6cb3d8b12d331b98c8e0f2cb92856311c117cc0bc4",
+  "body_size": 85812,
+  "status_class": "real_response",
+  "note": "tmdb.fetch_tv_season(1399, 3)（季集合并的目标季）",
+  "round": 2,
+  "for": "B4/season-merge",
+  "redaction": {
+    "credential_fingerprint": "len=239 sha256:ba0ef8ae",
+    "authorization_header_stored": false,
+    "cookies_stored": false
+  }
+}
