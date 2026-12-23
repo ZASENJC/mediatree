@@ -468,7 +468,8 @@ async fn diff_111_a_library_that_never_comes_to_rest_is_not_scanned_all_the_time
     let before = rig.world.host().tasks().len();
     let uri = format!("/api/scan?wait=0&media_root={root}");
     module.get(&uri).await;
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    // The second scan follows at once, the third one after 5 seconds.
+    tokio::time::sleep(Duration::from_secs(4)).await;
     let scans = rig.world.host().tasks().len() - before;
     is_done.store(true, Ordering::Relaxed);
     assert!((1..=2).contains(&scans), "{scans}");
