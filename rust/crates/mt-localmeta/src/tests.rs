@@ -396,3 +396,24 @@ fn subtitles_match_videos_without_an_ordinary_name() {
         assert_eq!(score("Show.S01E06.zh"), 0, "{episode}");
     }
 }
+
+#[test]
+fn mounts_are_found_in_the_table_of_the_kernel() {
+    let table = "\
+22 1 0:20 / / rw,relatime - ext4 /dev/sda1 rw
+30 22 0:31 / /media rw shared:1 - ext4 /dev/sdb1 rw
+31 30 0:32 / /media/a\\040b\\134c rw master:2 - nfs nas:/x rw
+32 22 0:33 / /media2/disk rw - ext4 /dev/sdc1 rw
+33 30 0:34 / /media/anime/disk rw - tmpfs tmpfs rw
+";
+    let below = |real: &str, root: &str| fs::mounts_below(table, real, root);
+    let all = ["/media", "/media/a b\\c", "/media/anime/disk"];
+    assert_eq!(below("/media", "/media"), all);
+    // The library is reached through a link.
+    assert_eq!(below("/media/anime", "/links/tv/"), ["/links/tv/disk"]);
+    assert_eq!(below("/", "/").len(), 5);
+    assert_eq!(below("/other", "/other"), [""; 0]);
+    if cfg!(target_os = "linux") {
+        assert!(DiskFs.mounts("/").unwrap().contains(&"/".to_owned()));
+    }
+}

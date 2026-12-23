@@ -88,9 +88,9 @@ pub(crate) fn find_changes(
         .filter_map(|row| Some(content(&recorded.movies.get(&row.id)?.file)))
         .collect();
     let taken_over: HashSet<Content> = changed.iter().map(|(_, now)| *now).collect();
-    let shifted = changed.into_iter().filter(|(lost, now)| {
-        had.contains(now) || taken_over.contains(&content(&lost.file))
-    });
+    let shifted = changed
+        .into_iter()
+        .filter(|(lost, now)| had.contains(now) || taken_over.contains(&content(&lost.file)));
     lost.extend(shifted.map(|(lost, _)| lost));
 
     let lost = pool.same_files(lost, &mut found);
@@ -128,27 +128,41 @@ fn find_removed(
     removed: &[RemovedMovie],
 ) -> Vec<RestoredFile> {
     let mut found = Vec::new();
+    let mut lost = Vec::new();
+    let mut by_path: Vec<(usize, &str)> = Vec::new();
     // The latest removal comes first.
-    let mut paths = HashSet::new();
-    let removed: Vec<_> = removed
-        .iter()
-        .filter(|movie| paths.insert(&movie.path))
-        .collect();
-    let lost = removed.iter().enumerate().filter_map(|(index, movie)| {
-        Some(Lost {
-            index,
-            id: None,
-            path: &movie.path,
-            file: movie.file?,
-        })
-    });
-    let mut lost = pool.same_files(lost.collect(), &mut found);
-    let is_found: HashSet<usize> = found.iter().map(|(index, _)| *index).collect();
+    let (mut paths, mut files) = (HashSet::new(), HashSet::new());
     for (index, movie) in removed.iter().enumerate() {
-        let Some((path, _)) = pool.files.get_key_value(&movie.path) else {
-            continue;
-        };
-        if !is_found.contains(&index) && pool.is_open(path, None) {
+        let now = pool.files.get_key_value(&movie.path);
+        if let (Some((path, now)), Some(file)) = (now, &movie.file) {
+            // A row may have come back with an older database. Storaged keeps it when it has
+            // something of the user's.
+            if content(now) == content(file) {
+                if pool.claimed.insert(path) {
+                    found.push((index, path.as_str()));
+                }
+                continue;
+            }
+        }
+        if paths.insert(&movie.path) {
+            by_path.extend(now.map(|(path, _)| (index, path.as_str())));
+        }
+        if let Some(file) = movie
+            .file
+            .filter(|file| files.insert((&movie.path, content(file))))
+        {
+            lost.push(Lost {
+                index,
+                id: None,
+                path: &movie.path,
+                file,
+            });
+        }
+    }
+    let mut lost = pool.same_files(lost, &mut found);
+    for (index, path) in by_path {
+        let is_found = found.iter().any(|(found, _)| *found == index);
+        if !is_found && pool.is_open(path, None) {
             pool.claimed.insert(path);
             found.push((index, path));
             lost.retain(|lost| lost.index != index);

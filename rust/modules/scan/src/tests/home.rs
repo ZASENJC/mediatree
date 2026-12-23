@@ -2,10 +2,12 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use mt_localmeta::{DiskFs, Entry, MediaFs, Stat};
+use serde_json::Value;
 
 use super::run::{data_dir, library, Failed, Memory};
 use super::text;
@@ -62,7 +64,7 @@ impl Home {
     }
 
     /// Makes a folder look like a mount of the file system `id`; 0 stands for one that does
-    /// not say which it is.
+    /// not say which it is, and 1 is the one everything else is on.
     pub fn mount(&self, name: &str, id: u64) {
         let mut disks = self.disks.mounts.lock().unwrap();
         disks.insert(text(&self.media.join(name)).to_owned(), id);
@@ -73,10 +75,11 @@ impl Home {
         disks.remove(text(&self.media.join(name))).unwrap();
     }
 
-    /// Runs `change` the next time a scan reads a folder.
+    /// Runs `change` when the walk of the next scan reads a folder, which it has already
+    /// listed before.
     pub fn when_read(&self, name: &str, change: impl FnOnce() + Send + 'static) {
         let folder = text(&self.media.join(name)).to_owned();
-        *self.disks.change.lock().unwrap() = Some((folder, Box::new(change)));
+        *self.disks.change.lock().unwrap() = Some((folder, 1, Box::new(change)));
     }
 
     pub fn rows(&self) -> BTreeMap<String, i64> {
@@ -91,11 +94,48 @@ impl Home {
         self.store.moves.lock().unwrap().len()
     }
 
-    pub fn record(&self) -> PathBuf {
+    /// The record of the last scan and its backup.
+    pub fn records(&self) -> [PathBuf; 2] {
         let files = fs::read_dir(data_dir(&self.media).join("scan")).unwrap();
-        let files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
-        assert_eq!(files.len(), 1);
-        files[0].clone()
+        let mut files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
+        files.sort_by_key(|file| text(file).ends_with(".backup.json"));
+        files.try_into().unwrap()
+    }
+
+    /// Makes it look as if the missing files had been so for `days` more.
+    pub fn wait(&self, days: i64) {
+        let record = &self.records()[0];
+        let mut content: Value = serde_json::from_slice(&fs::read(record).unwrap()).unwrap();
+        let missing = content["snapshot"]["missing_since"].as_object_mut();
+        for since in missing.unwrap().values_mut() {
+            *since = (since.as_i64().unwrap() - days * 24 * 3600).into();
+        }
+        fs::write(record, content.to_string()).unwrap();
+    }
+
+    /// Stores user data for a movie.
+    pub fn watch(&self, name: &str) {
+        self.store.used.lock().unwrap().insert(self.rows()[name]);
+    }
+
+    /// Moves a file or folder out of the library.
+    pub fn park(&self, name: &str) {
+        let parked = self.media.with_file_name("parked").join(name);
+        fs::create_dir_all(parked.parent().unwrap()).unwrap();
+        fs::rename(self.media.join(name), parked).unwrap();
+    }
+
+    /// Puts it back, instead of what is there now.
+    pub fn unpark(&self, name: &str) {
+        let place = self.media.join(name);
+        let _ = fs::remove_dir_all(&place);
+        fs::create_dir_all(place.parent().unwrap()).unwrap();
+        fs::rename(self.media.with_file_name("parked").join(name), place).unwrap();
+    }
+
+    /// Has the system give no list of mounts, as outside of Linux.
+    pub fn hide_mounts(&self) {
+        self.disks.is_silent.store(true, Ordering::Relaxed);
     }
 }
 
@@ -106,7 +146,9 @@ type Change = Box<dyn FnOnce() + Send>;
 struct Disks {
     /// The file systems by mount point.
     mounts: Mutex<BTreeMap<String, u64>>,
-    change: Mutex<Option<(String, Change)>>,
+    is_silent: AtomicBool,
+    /// What to do when a folder is read, and how many reads to let pass before.
+    change: Mutex<Option<(String, usize, Change)>>,
 }
 
 impl Disks {
@@ -126,8 +168,12 @@ impl Disks {
 impl MediaFs for Disks {
     fn read_dir(&self, dir: &str) -> io::Result<Vec<Entry>> {
         let mut change = self.change.lock().unwrap();
-        if let Some((_, change)) = change.take_if(|(folder, _)| folder == dir) {
-            change();
+        if let Some((_, reads, _)) = change.as_mut().filter(|(folder, ..)| folder == dir) {
+            if *reads > 0 {
+                *reads -= 1;
+            } else if let Some((_, _, change)) = change.take() {
+                change();
+            }
         }
         DiskFs.read_dir(dir)
     }
@@ -151,5 +197,11 @@ impl MediaFs for Disks {
     fn file_system(&self, path: &str) -> Option<u64> {
         let mount = self.mount_of(path);
         mount.map_or(Some(1), |(_, id)| (id != 0).then_some(id))
+    }
+
+    fn mounts(&self, _: &str) -> Option<Vec<String>> {
+        let mounts = self.mounts.lock().unwrap();
+        let is_silent = self.is_silent.load(Ordering::Relaxed);
+        (!is_silent).then(|| mounts.keys().cloned().collect())
     }
 }

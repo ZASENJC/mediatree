@@ -2,11 +2,14 @@
 
 mod support;
 
+use std::collections::BTreeMap;
 use std::fs;
+use std::process::Command;
 use std::time::Duration;
 
 use sdk::testkit::{eventually, ModuleProcess};
-use sdk::TaskState;
+use sdk::{EventType, TaskState};
+use serde_json::json;
 use support::{Movie, Rig};
 
 /// The rows as they should be after `from` became `to`.
@@ -189,7 +192,7 @@ const EPISODES: usize = 2500;
 async fn renamed_show(rig: &Rig) -> (String, ModuleProcess, Vec<Movie>) {
     let root = rig.library("anime").await;
     for index in 0..EPISODES {
-        rig.write(&format!("anime/Old/{index:04}.mkv"), index);
+        rig.write(&format!("anime/Old/{index:04}.mkv"), index + 1);
     }
     let module = rig.spawn(1).await;
     rig.scan(&module, &root).await;
@@ -247,4 +250,175 @@ async fn diff_111_renames_outlive_a_storaged_restart() {
     assert_eq!(task.result["removed"], 0);
     assert_eq!(rig.movies(), expected);
     assert!(rig.column(WITH_OLD_DATA).is_empty());
+}
+
+async fn watch_all(rig: &Rig) {
+    for (index, movie) in rig.movies().iter().enumerate() {
+        rig.watch(movie, 100.0 + index as f64).await;
+    }
+}
+
+fn watched(rig: &Rig) -> usize {
+    let movies = rig.movies().into_iter();
+    movies.filter(|movie| movie.position.is_some()).count()
+}
+
+/// The ids and progress by the size of the file, which tells the episodes apart.
+fn by_size(rig: &Rig) -> BTreeMap<u64, (i64, Option<i64>)> {
+    let movies = rig.movies().into_iter();
+    movies
+        .map(|movie| {
+            (
+                fs::metadata(&movie.path).unwrap().len(),
+                (movie.id, movie.position),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_111_shifted_episodes_keep_their_own_progress() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    let name = |episode: usize| format!("anime/Show/S01E{episode:02}.mkv");
+    for episode in 1..=12 {
+        rig.write(&name(episode), episode);
+    }
+    let module = rig.spawn(1).await;
+    rig.scan(&module, &root).await;
+    watch_all(&rig).await;
+    let before = by_size(&rig);
+    let rename =
+        |from: &str, to: &str| fs::rename(rig.media.join(from), rig.media.join(to)).unwrap();
+    for episode in (1..=12).rev() {
+        rename(&name(episode), &name(episode + 1));
+    }
+    assert_eq!(rig.scan(&module, &root).await["removed"], 0);
+    assert_eq!(by_size(&rig), before);
+    // Then two of them are swapped.
+    rename(&name(5), "anime/Show/aside");
+    rename(&name(9), &name(5));
+    rename("anime/Show/aside", &name(9));
+    assert_eq!(rig.scan(&module, &root).await["removed"], 0);
+    assert_eq!(by_size(&rig), before);
+    let episodes = rig.column("SELECT CAST(episode_number AS TEXT) FROM movies ORDER BY path");
+    let expected: Vec<_> = (2..=13).map(|episode| episode.to_string()).collect();
+    assert_eq!(episodes, expected);
+}
+
+/// A copy and then a deletion, which is how files get to another disk. The watcher often asks
+/// for a scan in between.
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_111_a_move_between_disks_keeps_progress_with_a_scan_in_between() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for size in 1..=12 {
+        rig.write(&format!("anime/disk1/Show/{size:02}.mkv"), size);
+    }
+    for size in 101..=130 {
+        rig.write(&format!("anime/disk1/Other/{size}.mkv"), size);
+    }
+    let module = rig.spawn(1).await;
+    rig.scan(&module, &root).await;
+    watch_all(&rig).await;
+    let before = rig.movies();
+    let (from, to) = (
+        rig.media.join("anime/disk1/Show"),
+        rig.media.join("anime/disk2"),
+    );
+    fs::create_dir(&to).unwrap();
+    let copied = Command::new("cp").arg("-rp").args([&from, &to]).status();
+    assert!(copied.unwrap().success());
+    rig.scan(&module, &root).await;
+    assert_eq!(rig.movies().len(), 54);
+    fs::remove_dir_all(&from).unwrap();
+    assert_eq!(rig.scan(&module, &root).await["removed"], 0);
+    assert_eq!(
+        rig.movies(),
+        renamed(&before, "/disk1/Show/", "/disk2/Show/")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_111_a_library_without_a_scraper_keeps_manual_data_after_a_rename() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    let settings = json!({ "media_root": root, "scraper": "none", "enabled": 1 });
+    rig.command("catalog", "catalog.library_settings.save", settings)
+        .await;
+    rig.write("anime/Tset/01.mkv", 1);
+    let module = rig.spawn(1).await;
+    rig.scan(&module, &root).await;
+    let fields = json!({
+        "title": "手动填写的片名", "release_date": "2020-01-01", "actress": "手动填写的演员",
+    });
+    let edit = json!({ "movie_id": rig.movies()[0].id, "fields": fields });
+    rig.command("catalog", "catalog.movie.edit", edit).await;
+    fs::rename(rig.media.join("anime/Tset"), rig.media.join("anime/Test")).unwrap();
+    rig.scan(&module, &root).await;
+    let details = "SELECT concat_ws('|', title, release_date, actress, folder_levels) FROM movies";
+    let expected = "手动填写的片名|2020-01-01|手动填写的演员|Test";
+    assert_eq!(rig.column(details), [expected]);
+}
+
+/// Older versions may have stored the library with another spelling.
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_111_a_target_with_a_row_of_another_library_keeps_both_histories() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for size in 1..=5 {
+        rig.write(&format!("anime/Show/{size}.mkv"), size);
+    }
+    let module = rig.spawn(1).await;
+    rig.scan(&module, &root).await;
+    watch_all(&rig).await;
+    rig.edit(&format!(
+        "INSERT INTO movies (path, code, media_root) VALUES ('{root}/Show/9.mkv', '9', '{root}/')"
+    ));
+    let show = rig.media.join("anime/Show");
+    fs::rename(show.join("1.mkv"), show.join("9.mkv")).unwrap();
+    for _ in 0..3 {
+        let result = rig.scan(&module, &root).await;
+        assert_eq!(result["removed"], 0, "{result}");
+        assert_eq!(watched(&rig), 5);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_121_a_restored_backup_keeps_progress_of_files_renamed_or_deleted_since() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for size in 1..=12 {
+        rig.write(&format!("anime/Shwo/{size:02}.mkv"), size);
+    }
+    for size in 101..=130 {
+        rig.write(&format!("anime/Local/{size}.mkv"), size);
+    }
+    let module = rig.spawn(1).await;
+    rig.scan(&module, &root).await;
+    watch_all(&rig).await;
+    let before = rig.movies();
+    let backup = rig.world.dir().join("data/backups/before.db");
+    let snapshot = json!({ "dest": backup });
+    rig.command("backup", "admin.snapshot", snapshot).await;
+
+    let (local, parked) = (
+        rig.media.join("anime/Local/101.mkv"),
+        rig.world.dir().join("parked"),
+    );
+    fs::rename(rig.media.join("anime/Shwo"), rig.media.join("anime/Show")).unwrap();
+    fs::rename(&local, &parked).unwrap();
+    assert_eq!(rig.scan(&module, &root).await["removed"], 1);
+    fs::rename(&parked, &local).unwrap();
+
+    let restore = json!({ "src": backup });
+    rig.command("backup", "admin.restore", restore).await;
+    rig.world
+        .host()
+        .emit(EventType::DatabaseRestored, "", json!({}));
+    assert_eq!(rig.movies(), before);
+    for _ in 0..2 {
+        assert_eq!(rig.scan(&module, &root).await["removed"], 0);
+        assert_eq!(rig.movies(), renamed(&before, "/Shwo/", "/Show/"));
+    }
 }
