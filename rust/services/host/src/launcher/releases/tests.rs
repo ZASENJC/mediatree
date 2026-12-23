@@ -217,8 +217,10 @@ fn diff_127_an_unusable_current_version_gives_way_to_the_previous_one() {
     let current = installation.dir.path().join("releases/current");
     for name in ["", "../1.2.00", "1.4.00", "1.3.00"] {
         installation.point(CURRENT, name);
+        installation.point(PREVIOUS, "1.2.00");
         assert_eq!(installation.chosen(), "1.2.00", "{name}");
         assert_eq!(installation.releases.read(CURRENT), "1.2.00", "{name}");
+        assert_eq!(installation.releases.read(PREVIOUS), BASE, "{name}");
     }
     installation.point(PREVIOUS, "1.3.00");
     installation.point(CURRENT, "1.4.00");
@@ -246,6 +248,7 @@ fn diff_127_giving_up_does_not_depend_on_changing_the_pointer() {
             assert_eq!(dir.join(CURRENT).exists(), expected != "base", "{previous}");
             assert_eq!(left.chosen(), expected, "{previous}");
             left.point(CURRENT, "1.3.00");
+            left.point(PREVIOUS, previous);
             assert_eq!(left.chosen(), expected, "{previous}, {recorded}");
         }
     }
@@ -259,6 +262,8 @@ fn a_version_that_fails_gives_way_to_the_previous_one_and_then_to_the_image() {
         .give_up("1.3.00", "gateway 反复启动失败");
     assert_eq!(installation.chosen(), "1.2.00");
     assert_eq!(installation.releases.read(CURRENT), "1.2.00");
+    // The user can still go back to the image.
+    assert_eq!(installation.releases.read(PREVIOUS), BASE);
     installation.releases.give_up("1.2.00", "又失败了");
     assert_eq!(installation.chosen(), "base");
     // What is shown to the user is the version they asked for.
@@ -315,6 +320,30 @@ fn attempts_are_counted_across_restarts_until_the_version_works() {
     assert_eq!(installation.chosen(), "1.2.00");
     let other = installation.releases.progress("1.3.00");
     assert_eq!(other, Progress::Attempts(0));
+}
+
+#[test]
+fn a_start_that_ended_with_the_machine_does_not_count() {
+    let mut installation = Installation::with("1.1.01", &["1.2.00"], "1.2.00", "");
+    let releases = &mut installation.releases;
+    let progress = |releases: &Releases| releases.progress("1.2.00");
+    releases.record("1.2.00", Progress::Attempts(1));
+    for boot in ["a", "b", "c", "d"] {
+        releases.boot = boot.to_string();
+        assert_eq!(progress(releases), Progress::Attempts(1));
+        releases.begin("1.2.00", 2);
+        releases.touch();
+        // Killed with its container, for all that is known.
+        assert_eq!(progress(releases), Progress::Attempts(2));
+    }
+    // It ended by itself, and the machine stopped later.
+    releases.record("1.2.00", Progress::Attempts(2));
+    releases.boot = "e".to_string();
+    assert_eq!(progress(releases), Progress::Attempts(2));
+    // A system without boot IDs.
+    releases.boot = String::new();
+    releases.begin("1.2.00", 3);
+    assert_eq!(progress(releases), Progress::Attempts(3));
 }
 
 /// Without the directory nothing can be written, like on a full disk.

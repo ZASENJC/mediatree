@@ -11,9 +11,9 @@ use crate::events::EventLog;
 use crate::http::AppState;
 use crate::identity::RootKey;
 use crate::launcher::Places;
-use crate::logs::LogFile;
+use crate::logs::{note, LogFile, LogLevel};
 use crate::plugins::Plugins;
-use crate::runtime_db::{RuntimeDb, ADMIN_CONFIGURED};
+use crate::runtime_db::{RuntimeDb, ADMIN_CONFIGURED, DAMAGED_DB_FILE, RUNTIME_DB_FILE};
 use crate::supervisor::{HostPaths, Supervisor};
 use crate::tasks::Tasks;
 use crate::version::{CurrentSource, VersionState};
@@ -188,8 +188,16 @@ pub fn bootstrap(config: &BootstrapConfig) -> Result<Bootstrapped, StartupError>
     let config_file = ConfigFile::load_with(config.config_path(), config.environment.clone())?;
     let log =
         LogFile::open(&config.data_dir).map_err(|error| StartupError::Log(error.to_string()))?;
-    let runtime = RuntimeDb::open(&config.data_dir)
+    let log = Arc::new(std::sync::Mutex::new(log));
+    let (runtime, damage) = RuntimeDb::open_or_replace(&config.data_dir)
         .map_err(|error| StartupError::RuntimeDb(error.to_string()))?;
+    if let Some(damage) = damage {
+        let text = format!(
+            "{RUNTIME_DB_FILE} 已损坏（{damage}），改名为 {DAMAGED_DB_FILE} 并重新建立。\
+             影片库不受影响；模块和刮削插件的开关恢复默认，任务记录已清空。"
+        );
+        note(&log, LogLevel::Error, &text);
+    }
     let had_admin = had_admin(config, &config_file, &runtime)?;
     let root = RootKey::generate().map_err(StartupError::RootKey)?;
 
@@ -227,7 +235,7 @@ pub fn bootstrap(config: &BootstrapConfig) -> Result<Bootstrapped, StartupError>
     Ok(Bootstrapped {
         state,
         supervisor,
-        log: Arc::new(std::sync::Mutex::new(log)),
+        log,
     })
 }
 
@@ -243,7 +251,9 @@ fn had_admin(
     if runtime.fact(ADMIN_CONFIGURED).map_err(failed)?.is_some() {
         return Ok(true);
     }
-    if AuthState::of(config_file, true) != AuthState::Lost {
+    // The damaged database may have been the one that knew.
+    let damaged = config.data_dir.join(DAMAGED_DB_FILE).exists();
+    if damaged || AuthState::of(config_file, true) != AuthState::Lost {
         runtime.set_fact(ADMIN_CONFIGURED, "1").map_err(failed)?;
         return Ok(true);
     }
@@ -358,5 +368,39 @@ mod tests {
             AuthState::of(&file, started.state.had_admin),
             AuthState::Lost
         );
+    }
+    /// The library does not depend on `runtime.db`, but first-run setup must stay closed.
+    #[test]
+    fn a_damaged_runtime_db_is_replaced_and_keeps_setup_closed() {
+        type Damage = fn(&mut Vec<u8>);
+        let damages: [(&str, Damage); 3] = [
+            ("no database", |file| file.fill(0)),
+            ("cut off", |file| file.truncate(file.len() / 2)),
+            ("a lost page", |file| file[4096..8192].fill(0)),
+        ];
+        for (name, damage) in damages {
+            let dir = TempDir::new().expect("tempdir");
+            let config = config(&dir);
+            let file = |name: &str| config.data_dir.join(name);
+            drop(bootstrap(&config).expect("fresh install starts"));
+            drop(bootstrap(&config).expect("starts again"));
+            assert!(!file(DAMAGED_DB_FILE).exists());
+
+            let mut bytes = std::fs::read(file(RUNTIME_DB_FILE)).expect("read");
+            damage(&mut bytes);
+            std::fs::write(file(RUNTIME_DB_FILE), &bytes).expect("write");
+            let started = bootstrap(&config).unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert!(started.state.had_admin, "{name}");
+            assert_eq!(std::fs::read(file(DAMAGED_DB_FILE)).expect("kept"), bytes);
+            let log = std::fs::read_to_string(file("logs/mediatree.log")).expect("log");
+            assert!(log.contains("runtime.db 已损坏"), "{name}: {log}");
+            drop(started);
+
+            // The power fails before the new database is written.
+            std::fs::remove_file(file(RUNTIME_DB_FILE)).expect("remove");
+            assert!(bootstrap(&config).expect("starts").state.had_admin);
+            std::fs::remove_file(file(DAMAGED_DB_FILE)).expect("remove");
+            assert!(bootstrap(&config).expect("starts").state.had_admin);
+        }
     }
 }
