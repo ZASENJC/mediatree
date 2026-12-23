@@ -1994,6 +1994,76 @@ diff_rules:
     verify: "metadata 具名测试，用真实扫描的数据。"
     reason: "修好 NFO 后，原规则会让这类影片跳过联网刮削。"
 
+  - id: R-131
+    diff: DIFF-131
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: global}
+    compare:
+      mode: conditional
+      when: {left_status: 500, request: invalid-input}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "编号超界按不存在或空列表处理；其余为 400、404 或 422，附中文说明，不写库"}}
+      else: {mode: identical}
+    verify: "具名测试；tools/parity。"
+    reason: "旧版没有处理这些输入，直接报 500。"
+
+  - id: R-132
+    diff: DIFF-132
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [catalog.movie_edit]}
+    compare:
+      mode: conditional
+      when: {numeric_field: not-a-number}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "400，中文说明是哪一项，不写库"}}
+      else: {mode: identical}
+    verify: "catalog 具名测试。"
+    reason: "旧版存进去以后打不开这部影片。"
+
+  - id: R-133
+    diff: DIFF-133
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: global}
+    compare:
+      mode: conditional
+      when: {request: [empty-id-in-path, wrong-method-external-play, two-invalid-ids, invalid-config-body]}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "405、307 或 422；detail 可以是一句中文"}}
+      else: {mode: identical}
+    verify: "tools/parity。"
+    reason: "路由由网关匹配，正常使用碰不到。"
+
+  - id: R-134
+    diff: DIFF-134
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: db, tables: [movies], columns: [cover_local]}
+    compare:
+      mode: conditional
+      when: {folder_images: only-other-names}
+      then: {mode: right-authoritative, require: {result: "没有别的封面时才使用这些图片"}}
+      else: {mode: identical}
+    verify: "scan 与 storaged 具名测试。"
+    reason: "某一集的剧照会盖掉来源封面。"
+
+  - id: R-135
+    diff: DIFF-135
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {new_version: fails-to-start}
+      then: {mode: right-authoritative, require: {result: "退回上一个能用的版本，更新页写明原因"}}
+      else: {mode: identical}
+    verify: "updater 的 rehearsal 与 host 具名测试。"
+    reason: "旧版会让容器一直重启。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
