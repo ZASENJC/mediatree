@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { callApi, findMovie, type MovieRow } from './helpers'
+import { callApi, findMovie, keepUnwatched, type MovieRow } from './helpers'
 
 /** 停在同一个页面、只换网址参数的跳转：内容必须换成新的。 */
 
@@ -7,12 +7,12 @@ interface Seen { id: number; position: number }
 
 /** 记下每次保存的进度属于哪一部；`hold` 里的影片不给视频，它名下就不该有进度。 */
 async function watchProgress(page: Page, hold: Set<number>) {
+  await keepUnwatched(page)
   const seen: Seen[] = []
   await page.route('**/api/progress/*', async route => {
     const request = route.request()
     if (request.method() !== 'POST') return route.continue().catch(() => {})
     seen.push({ id: Number(new URL(request.url()).pathname.split('/').pop()), position: request.postDataJSON().position })
-    // 不写进后端：看完的影片在旧后端上改不回未看，会影响后面的用例。
     await route.fulfill({ json: { ok: true, played: false, progress_percent: 0 } }).catch(() => {})
   })
   await page.route('**/api/stream/*', route => (

@@ -41,11 +41,11 @@ export async function supports(page: Page, path: string): Promise<boolean> {
 
 /** 样本视频只有 2 秒，路过播放页就会看完，旧后端上又改不回未看。只是路过的用例不把进度写进后端。 */
 export async function keepUnwatched(page: Page) {
-  await page.route('**/api/progress/*', route => (
-    route.request().method() === 'POST'
-      ? route.fulfill({ json: { ok: true, played: false, progress_percent: 0 } })
-      : route.continue()
-  ))
+  await page.route(/\/api\/(progress\/\d+|movies\/\d+\/tags)$/, route => {
+    const request = route.request()
+    const watching = request.method() === 'POST' && (request.url().includes('/progress/') || request.postDataJSON().tag === 'watched')
+    return watching ? route.fulfill({ json: { ok: true, played: false, progress_percent: 0 } }) : route.continue()
+  })
 }
 
 export async function openSettings(page: Page, tab?: string) {
