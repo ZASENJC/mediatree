@@ -473,7 +473,10 @@ impl Tasks {
                 let mut next = task.clone();
                 next.state = TaskState::Interrupted;
                 if let Err(error) = self.commit(entry, next, true) {
-                    crate::logs::say(&format!("host: 无法把任务标记为中断：{error:?}"));
+                    crate::logs::say(
+                        crate::logs::LogLevel::Error,
+                        &format!("无法把任务标记为中断：{error:?}"),
+                    );
                 }
             }
         }

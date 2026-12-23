@@ -13,7 +13,7 @@ use tokio::process::{Child, Command};
 use tokio::time::Instant;
 
 use crate::children;
-use crate::logs::say;
+use crate::logs::{say, LogLevel};
 use crate::signals::Stopping;
 use releases::{Choice, Progress, Releases, ATTEMPTS};
 
@@ -63,7 +63,7 @@ enum Ending {
 pub async fn run(places: Places) -> Result<u8, String> {
     let mut stopping = Stopping::new()?;
     children::adopt_orphans();
-    tokio::spawn(children::tend(|text| say(&format!("host: {text}"))));
+    tokio::spawn(children::tend(|text| say(LogLevel::Warning, text)));
     let mut releases = Releases::new(&places.data_dir, &places.base_dir);
     let mut last_reason = String::new();
     let mut pause = PAUSE;
@@ -90,7 +90,7 @@ pub async fn run(places: Places) -> Result<u8, String> {
                 pause = PAUSE;
             }
             Ending::Failed { reason, status } => {
-                say(&format!("host: {reason}"));
+                say(LogLevel::Error, &reason);
                 if let Some((package, earlier)) = still_on_trial {
                     releases.record(package, Progress::Attempts(earlier + 1));
                 }
@@ -128,7 +128,10 @@ fn begin_trial<'a>(releases: &mut Releases, choice: &'a Choice) -> Option<(&'a s
 }
 
 fn give_up(releases: &mut Releases, package: &str, reason: &str) {
-    say(&format!("host: 版本 {package} 不能用，退回上一个版本"));
+    say(
+        LogLevel::Error,
+        &format!("版本 {package} 不能用，退回上一个版本"),
+    );
     releases.give_up(package, reason);
 }
 
@@ -146,7 +149,10 @@ async fn attend(
     } else {
         "base"
     };
-    say(&format!("host: 启动 {source}：{}", choice.dir.display()));
+    say(
+        LogLevel::Info,
+        &format!("启动 {source}：{}", choice.dir.display()),
+    );
     let mut command = std::process::Command::new(&program);
     command
         .arg(SUPERVISE)

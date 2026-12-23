@@ -137,7 +137,7 @@ host 启动每个进程时设置如下环境变量：
 | 端点 | 语义 |
 |---|---|
 | `GET /internal/health` | 存活检查：进程能响应就返回 200 |
-| `GET /internal/ready` | 就绪检查：数据库已打开、必需依赖已解析、启动时的自检通过后返回 200 |
+| `GET /internal/ready` | 就绪检查：数据库已打开、必需依赖已解析、启动时的自检通过后返回 200。`storaged` 在库损坏时也返回 200，并带 `"damaged": true`，此时只接受 `admin.restore` |
 | `POST /internal/drain` | 进入排空状态：不再接受新任务，返回 `{"inflight": n, "tasks": [...]}`；之后可以反复调用来查询进度 |
 | `GET /internal/state` | 返回需要交接给新代次的状态摘要（检查点 id 等） |
 | `GET /internal/metrics` | 计数与耗时统计（Prometheus 文本格式） |
@@ -163,6 +163,7 @@ host 启动每个进程时设置如下环境变量：
 - `metadata.apply_scraped` 和 `metadata.apply_movie` 可带 `javdb_cache {code, data}`，与影片行同一事务写入，供详情页补齐字段。
 - 新媒体根用 `scan.register_libraries` 登记。
 - `lease_held`、`maintenance_in_progress`、`busy` 可以重试；恢复成功后，旧租约和影片 ID 全部作废。
+- `database_damaged`（500）：库已损坏，只有 `admin.restore` 可用。`disk_full`（507）：磁盘满，没有改动；来自 `admin.restore` 时 `message` 是可以直接给用户看的中文。
 
 | 命令 | 所有者 | Python 来源 | 租约 |
 |---|---|---|---|
