@@ -98,8 +98,10 @@ jobs:
       - name: Let tests mount disks of their own
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo test --locked --workspace --no-fail-fast
-      - run: cargo test --locked -p mt-net -p plugin-runner --features mt-net/online,plugin-runner/online
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked -p mt-net -p plugin-runner --features mt-net/online,plugin-runner/online
       - name: Real programs end to end
+        if: ${{ !cancelled() }}
         run: |
           cargo build --locked --workspace --exclude xtask --bins
           cargo test --locked -p host --test end_to_end -- --ignored --skip a_released_application
@@ -107,6 +109,7 @@ jobs:
           cargo test --locked -p updater --test rehearsal -- --ignored
           cargo test --locked -p updater --lib real -- --ignored --test-threads 1
       - name: Disks that go away and come back
+        if: ${{ !cancelled() }}
         run: modules/scan/tests/real_mounts.sh
 
   rust-image:

@@ -206,14 +206,17 @@ async fn a_program_that_appears_later_is_started_by_a_retry() {
     let program = dir.path().join("program");
     let mut module = spec("catalog", &[], &[]);
     module.program = program.clone();
-    host.supervisor.declare(module.with_args(["300"])).await;
+    host.supervisor
+        .declare(module.with_args(["-c", SLEEP]))
+        .await;
     let error = host.supervisor.start("catalog").await.expect_err("missing");
     assert!(
         error.to_string().starts_with("catalog 无法启动："),
         "{error}"
     );
     assert_eq!(host.state("catalog").await, Crashloop);
-    std::os::unix::fs::symlink("/bin/sleep", &program).expect("link");
+    // `sleep` may be one program for many commands, which goes by the name it is started with.
+    std::os::unix::fs::symlink("/bin/sh", &program).expect("link");
     host.reaches("catalog", Starting).await;
     host.supervisor.shutdown().await;
 }
