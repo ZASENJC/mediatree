@@ -7,7 +7,7 @@ use sdk::{InternalClient, Module, ModuleManifest, ModuleRoutes, Platform, Routes
 use serde_json::json;
 use tokio::sync::Mutex;
 
-use crate::docker::Docker;
+use crate::docker::{Docker, Outcome};
 use crate::handlers;
 use crate::packages::Packages;
 use crate::remote::Remote;
@@ -18,6 +18,8 @@ const RESTART_ATTEMPTS: u32 = 5;
 /// 助手容器换完容器的时间上限。换成功时本进程早已结束。
 const REPLACED_WITHIN: Duration = Duration::from_secs(10 * 60);
 const DONE: &str = "更新已完成。";
+const WATCHING: &str =
+    "新版本已经启动，正在确认网页和各个模块都正常，可能要几分钟。如果有问题，会自动换回旧版本。";
 
 /// 模块之外的东西，测试时换成替身。
 #[derive(Debug, Clone)]
@@ -170,10 +172,18 @@ impl Updater {
     }
 
     /// 核对上一个进程没做完的更新。
-    fn settle(&self) {
+    fn settle(self: &Arc<Self>) {
         let Some(status) = self.board.read() else {
             return;
         };
+        let by_image = status.update_type == DOCKER_IMAGE;
+        // 换回来之前，新容器可能已经报告过成功。
+        if let Some(Outcome::RolledBack(reason)) = Outcome::read(&self.packages().updates) {
+            if by_image {
+                self.report_old_container(&status, &reason);
+            }
+            return Outcome::forget(&self.packages().updates);
+        }
         let running = self.installed().runtime;
         let taken_back = self
             .packages()
@@ -193,6 +203,8 @@ impl Updater {
         }
         match status.status.as_str() {
             "restarting" => self.confirm(&status),
+            // 应用包更新的“校验中”是下载之后的一步，这里是新容器在等助手容器确认。
+            "verifying" if by_image => self.confirm(&status),
             "downloading" | "verifying" | "installing" => {
                 self.packages().discard_staging();
                 self.finish(
@@ -207,7 +219,7 @@ impl Updater {
     }
 
     /// 重启后先确认运行的确实是目标版本，再报告成功并清理旧包。
-    fn confirm(&self, status: &Status) {
+    fn confirm(self: &Arc<Self>, status: &Status) {
         let installed = self.installed();
         let by_image = status.update_type == DOCKER_IMAGE;
         let (running, replaced) = if by_image {
@@ -222,18 +234,46 @@ impl Updater {
                 target = status.version,
                 "the update did not take effect"
             );
-            let message = if by_image {
-                format!("完整镜像更新未生效，服务仍运行 {running}。容器已回滚到旧版本，详情见 data/updates/docker-update.log。")
-            } else {
-                format!("没有切换到 {0}，重启后运行的是 {running}。可以重新安装 {0}；如果还是这样，请使用完整镜像更新。", status.version)
-            };
+            if by_image {
+                return self.report_old_container(status, "");
+            }
+            let message = format!("没有切换到 {0}，重启后运行的是 {running}。可以重新安装 {0}；如果还是这样，请使用完整镜像更新。", status.version);
             return self.finish(status, "error", &status.version, &message);
+        }
+        if by_image && Outcome::read(&self.packages().updates) == Some(Outcome::Watching) {
+            return self.await_helper(status, running);
         }
         self.finish(status, "success", running, DONE);
         if status.update_type == APP_PACKAGE {
             let removed = self.packages().clean(&installed.runtime);
             tracing::info!(?removed, "cleaned old app packages");
         }
+    }
+
+    fn report_old_container(&self, status: &Status, reason: &str) {
+        let installed = self.installed();
+        let reason = match reason {
+            "" => String::new(),
+            reason => format!("原因：{}。", reason.trim_end_matches('。')),
+        };
+        let message = format!("完整镜像更新未生效，服务仍运行 {}。容器已回滚到旧版本，{reason}详情见 data/updates/docker-update.log。", installed.effective());
+        self.finish(status, "error", &status.version, &message);
+    }
+
+    /// 助手容器确认新容器可用之前，不报告成功，也不开始别的更新。
+    fn await_helper(self: &Arc<Self>, status: &Status, running: &str) {
+        self.finish(status, "verifying", running, WATCHING);
+        let turn = Arc::clone(&self.busy).try_lock_owned();
+        let (module, status, running) = (Arc::clone(self), status.clone(), running.to_owned());
+        tokio::spawn(async move {
+            let _turn = turn;
+            let updates = &module.packages().updates;
+            let outcome = Outcome::wait(updates, module.environment.pause).await;
+            // 换回旧容器时本进程马上会被停止，由旧容器报告。
+            if outcome == Outcome::Done {
+                module.finish(&status, "success", &running, DONE);
+            }
+        });
     }
 
     fn finish(&self, before: &Status, status: &str, version: &str, message: &str) {

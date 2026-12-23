@@ -1,7 +1,7 @@
 //! The running host: start order, background loops and shutdown.
 
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ use crate::application::Application;
 use crate::bootstrap::{bootstrap, BootstrapConfig, Bootstrapped};
 use crate::capabilities::Registry;
 use crate::children;
-use crate::http::{lock, router, AppState};
+use crate::http::{lock, ready, router, AppState};
 use crate::launcher::releases::{Progress, Releases};
 use crate::logs::{local_zone, note, LogFile, LogLevel};
 use crate::modules::admit;
@@ -76,7 +76,9 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
 
     let listener = listen(&supervisor.paths().host_socket)?;
     let (close, closed) = oneshot::channel::<()>();
-    let app = router(Arc::clone(&host.state));
+    let plan = Plan::new(&config, &host);
+    let parts = plan.parts.clone();
+    let app = router(Arc::clone(&host.state)).merge(ready(supervisor.clone(), parts.clone()));
     let mut server = tokio::spawn(async move {
         axum::serve(listener, app)
             .with_graceful_shutdown(async { drop(closed.await) })
@@ -90,8 +92,6 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
         note(&log, LogLevel::Warning, text)
     }));
     background.spawn(prune_events(Arc::clone(&host.state)));
-    let plan = Plan::new(&config, &host);
-    let parts = plan.parts.clone();
     let new = new_package(&config);
     background.spawn(start(host.clone(), plan, config.listen));
 
@@ -119,13 +119,7 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
 }
 
 fn socket_directory(config: &BootstrapConfig) -> Result<RunDir, String> {
-    // A container always has the last one, even with a read-only file system.
-    let shared = [
-        std::env::temp_dir(),
-        PathBuf::from("/tmp"),
-        PathBuf::from("/dev/shm"),
-    ];
-    run_dir::prepare(config.run_root.as_deref(), &shared)
+    run_dir::prepare(config.run_root.as_deref(), &run_dir::shared())
 }
 
 /// The package that runs, if it has not worked before.

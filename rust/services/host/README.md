@@ -7,6 +7,7 @@
 | `mt-host` | 常驻启动层（容器的 PID 1）：选版本、启动它、失败时退回 |
 | `mt-host supervise` | 所选版本的监管进程，由启动层启动 |
 | `mt-host reset-admin [用户名]` | 重设管理员账号；密码从标准输入读，不进参数列表 |
+| `mt-host ready [忽略的模块…]` | 自带的模块是否都就绪；镜像更新靠它决定要不要换回旧容器，退出码见 `src/ready.rs` |
 
 ## 启动层（`src/launcher`、`src/trial.rs`）
 
