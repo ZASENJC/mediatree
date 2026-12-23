@@ -269,7 +269,8 @@ fn a_version_that_hangs_is_left() {
 #[ignore = "needs the programs of the other packages"]
 fn a_version_that_crashes_before_it_is_confirmed_is_left() {
     let real = runs("mt-host");
-    let crashes = real.replacen("exec ", "exec /usr/bin/timeout -s KILL 15 ", 1);
+    let killer = "(sleep 15; kill -KILL $$) >/dev/null 2>&1 &\nexec ";
+    let crashes = real.replacen("exec ", killer, 1);
     let (home, library) = updated(release(NEW).with(script("bin/mt-host", &crashes)));
     home.update(NEW);
     until(SOON, "the update is being confirmed", || {

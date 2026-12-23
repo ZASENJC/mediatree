@@ -70,7 +70,7 @@ The backend was rewritten from Python to Rust. The database schema and configura
 - Uploaded Python scraper plugins stop working and must be rewritten in the new format. Libraries that used one switch to the default source, Settings says so, and existing details stay. Built-in sources are not affected
 - The first metadata run after upgrading completes movies that used to be skipped. In a large library this takes a while; the task center shows its progress and can cancel it
 - The first scan after upgrading records file identities. Renames and moves are recognized from the second scan on
-- Memory use is higher: about 180 MB, up from about 65 MB. Check that small devices have room
+- Memory use is higher: about 150-180 MB when idle, and about 280 MB with 10,000 movies (about 85 MB before), up to about 400 MB after many scans. Check that small devices have room
 
 ### Known limits
 

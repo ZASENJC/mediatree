@@ -145,6 +145,7 @@ def soak(image, media, cpus, seconds):
     with tempfile.TemporaryDirectory(prefix="mediatree-perf-") as data:
         server = Server(image, media, data, cpus)
         try:
+            server.token = server.json("POST", "/api/auth/setup", image_test.ACCOUNT)["token"]
             until("every service", server.is_serving)
             library = {"media_root": "/media/library", "alias": "library", "enabled": True, "scraper": "none"}
             server.json("POST", "/api/setup/save", {"libraries": [library]})
