@@ -1339,7 +1339,7 @@ diff_rules:
         mode: right-authoritative
         left_status_ignored: true
         require: {status: 400, body_has: [detail], files_written: 0}
-        limits: {expanded_bytes_max: "2 GiB 或当前库大小的 10 倍（取较宽松者）", members_max: 100000}
+        limits: {expanded_bytes_max: "2 GiB、当前库大小的 10 倍、备份文件大小的 10 倍中最大的，且不超过磁盘余量", members_max: "100000 与备份文件每 1 KiB 一个中较大的"}
       else: {mode: identical}
       unchanged_cases:
         - when: {request: {archive: symlink-or-hardlink-or-device-member}}
@@ -1889,6 +1889,51 @@ diff_rules:
       else: {mode: identical}
     verify: "updater 与前端的具名测试。"
     reason: "Python 查询失败时返回空的版本列表，页面显示已是最新版本。"
+
+  - id: R-124
+    diff: DIFF-124
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-gateway], surface: connection-limits}
+    compare:
+      mode: conditional
+      when: {client_stalls: true}
+      then: {mode: right-authoritative, require: {result: "超时返回 408 或断开；播放、事件流和空闲长连接不受影响"}}
+      else: {mode: identical}
+    verify: "网关具名测试。"
+    reason: "Python 没有限制，半开的连接能占满服务器。"
+
+  - id: R-125
+    diff: DIFF-125
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [updater], surface: image-update-script}
+    compare:
+      mode: conditional
+      when: {image_update_fails: true}
+      then: {mode: right-authoritative, require: {result: "旧镜像重新启动，状态说明原因"}}
+      else: {mode: identical}
+    verify: "updater 具名测试，用 dash 真实执行脚本。"
+    reason: "Python 在 Compose 更新失败后停在新镜像。"
+
+  - id: R-126
+    diff: DIFF-126
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.perform, backup.restore, backup.restore_upload]}
+    compare:
+      mode: conditional
+      when: {request: {invalid_version_or_concurrent_update_or_empty_archive: true}}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {status: [400, 409], body_has: [detail]}
+      else: {mode: identical}
+    verify: "updater 与 backup 的具名测试。"
+    reason: "Python 对无效版本号返回 500，允许同时更新，对没有可恢复内容的归档返回 200。"
 
   - id: R-095
     diff: DIFF-095

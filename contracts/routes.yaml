@@ -1638,7 +1638,7 @@ routes:
     responses:
       200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully'}"
       400: "{detail: 'Backup file path required' | 'Invalid backup file type: <suffix>' | 'Backup file not found' | 'Backup file path is outside data directory' | 'Invalid backup archive path' | 'Unsupported backup member type' | 'Invalid backup file'}"
-    diffs: [DIFF-007, DIFF-066, DIFF-092]
+    diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
     notes: No frontend caller (Settings restores via the upload route). Restore must pause writers and clear -wal/-shm (DIFF-007).
   - id: backup.restore_upload
     method: POST
@@ -1657,7 +1657,7 @@ routes:
     responses:
       200: "{ok: true, message: 'Backup restored successfully'}"
       400: "{detail: 'No file uploaded' | 'Invalid file type, expected .db or .tar.gz'}"
-    diffs: [DIFF-007, DIFF-066, DIFF-092]
+    diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
     notes: "Called by a direct fetch() in Settings.tsx:1015 (no endpoints.ts method, hence empty frontend_callers). Same DIFF-007 requirements."
   - id: playback.stream
     method: GET
@@ -2304,7 +2304,7 @@ routes:
       body: none
       body_fields: []
     responses:
-      200: "{current_version, current_source, base_version, effective_version, overlay_active, overlay_is_outdated, status_note, has_update, dockerhub_latest, latest_sync_warning, versions: [VersionEntry]}"
+      200: "{current_version, current_source, base_version, effective_version, overlay_active, overlay_is_outdated, status_note, has_update, dockerhub_latest, latest_sync_warning, versions: [VersionEntry], error?: str}"
     diffs: [DIFF-123]
     notes: Outbound GitHub/DockerHub calls; a gateway timeout of 120s is the floor for slow networks.
   - id: updater.perform
@@ -2325,7 +2325,7 @@ routes:
       200: "{ok: true, message: '已安装应用包 <ver>，服务正在重启...', version, update_type: 'app-package'}"
       400: "{detail: 'version required'}"
       500: "{detail: <error from perform_update>}"
-    diffs: [DIFF-053]
+    diffs: [DIFF-053, DIFF-126]
     notes: "mode in {auto, app-package, docker-image}; unsupported mode comes back as ok=false from perform_update, which the route turns into 500. Timeout 0: the download can take minutes."
   - id: updater.status
     method: GET
