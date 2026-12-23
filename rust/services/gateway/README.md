@@ -14,7 +14,7 @@
 ## 与 host 的关系（CCR-009）
 
 - 长轮询 `/internal/routes`；host 不在时保留最后一张表，每 500 ms 重试。
-- 订阅 `config.changed`，每次都重新读取 `/internal/config`。换了凭据，旧会话、媒体令牌和下载令牌立即失效。
+- 订阅 `config.changed`，每次都重新读取 `/internal/config`。换了凭据，旧会话、媒体令牌和下载令牌立即失效，用旧会话打开的 `/api/events` 随即结束；账号丢失时也一样。正在播放的视频和进行中的下载不中断，下一次请求才需要新的凭据。
 - 第一次得到账号状态之前，页面能打开，API 返回 `503 module=host`。
 - `/internal/health` 与 `/internal/ready` 只在自己的 Unix socket 上，并校验令牌。拿到账号状态和路由表后才算就绪。
 
