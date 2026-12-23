@@ -73,6 +73,13 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
     })
   }, [nativeApp])
 
+  // 另一个标签页登录后，这里也跟着进去。
+  useEffect(() => {
+    const onStorage = () => { if (getToken()) enterApp() }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (waitSeconds > 0) return

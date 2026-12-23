@@ -5,6 +5,7 @@ import { LoadFailure } from '../../components/LoadFailure'
 import { api, getActiveLibrary, type MediaRoot } from '../../sdk/api'
 import { isAbortError, isUnsupported } from '../../sdk/api/errors'
 import { platformApi, type HealthItem, type LibraryHealth } from '../../sdk/api/platform'
+import { isLibraryOpen } from '../../sdk/libraryLocks'
 import { formatBytes } from '../../sdk/time'
 
 type Category = keyof LibraryHealth['counts']
@@ -121,13 +122,6 @@ function CategoryContent({ report, category }: { report: LibraryHealth; category
   )
 }
 
-/** 在这里输过密码的媒体库；点开影片再返回时不用重输。 */
-const unlocked = new Set<string>()
-
-/** 顶栏正在用的媒体库，切换过去时已经验证过。 */
-const isOpen = (library: MediaRoot) =>
-  !library.locked || library.path === getActiveLibrary() || unlocked.has(library.path)
-
 const Note = ({ children }: { children: ReactNode }) => (
   <div className="glass-panel px-6 py-16 text-center text-sm text-gray-400">{children}</div>
 )
@@ -140,7 +134,7 @@ export default function LibraryHealthPage() {
   const [attempt, setAttempt] = useState(0)
   const [, setUnlockCount] = useState(0)
   const requested = libraries?.find(library => library.path === params.get('media_root'))
-  const opened = libraries?.filter(isOpen) ?? []
+  const opened = libraries?.filter(isLibraryOpen) ?? []
   const current = opened.find(library => library === requested)
     ?? opened.find(library => library.path === getActiveLibrary())
     ?? opened[0]
@@ -174,18 +168,13 @@ export default function LibraryHealthPage() {
   // 没选过分类时，先看第一个有问题的。
   const active = selected ?? CATEGORIES.find(item => report && report.counts[item.id] > 0) ?? CATEGORIES[0]
 
-  const onUnlocked = (path: string) => {
-    unlocked.add(path)
-    setUnlockCount(count => count + 1)
-  }
-
   return (
     <div className="home-aligned-page space-y-5">
-      {requested && !isOpen(requested) && (
+      {requested && !isLibraryOpen(requested) && (
         <LibraryPasswordModal
           key={requested.path}
           target={requested}
-          onOk={onUnlocked}
+          onOk={() => setUnlockCount(count => count + 1)}
           onCancel={() => change({})}
         />
       )}

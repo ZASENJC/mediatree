@@ -1,6 +1,5 @@
 import { request } from './client'
 
-
 const post = (body?: unknown) => ({
   method: 'POST',
   ...(body === undefined

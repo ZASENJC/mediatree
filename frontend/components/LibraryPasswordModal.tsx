@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { api, type MediaRoot } from '../sdk/api'
 import { errorText } from '../sdk/api/errors'
+import { unlockLibrary } from '../sdk/libraryLocks'
 
 /** 打开上锁的媒体库之前先验证密码。 */
 export function LibraryPasswordModal({ target, onOk, onCancel }: {
@@ -21,6 +22,7 @@ export function LibraryPasswordModal({ target, onOk, onCancel }: {
     try {
       const res = await api.verifyLibrary(target.path, pwd)
       if (res.ok) {
+        unlockLibrary(target.path)
         onOk(target.path)
       } else {
         setError('密码错误')

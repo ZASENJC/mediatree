@@ -6,6 +6,7 @@ import Lightbox from './Lightbox'
 import { useTheater } from '../../shell/theater'
 import { specialMovieTitle } from '../../sdk/movieTitle'
 import { ApiError, errorText } from '../../sdk/api/errors'
+import { LibraryGate } from '../../components/LibraryGate'
 import { LoadFailure } from '../../components/LoadFailure'
 import { showToast } from '../../shell/toast'
 import { isEpisode, ROOT_FOLDER } from '../../sdk/folders'
@@ -284,6 +285,7 @@ export default function Detail() {
   ].filter(Boolean) as { label: string; value: string; tone?: string }[]
 
   return (
+    <LibraryGate mediaRoot={movie.media_root || ''} onCancel={() => navigate('/', { replace: true })}>
     <div className={theaterMode ? 'flex-1 flex flex-col min-h-0' : 'detail-page'}>
       {!theaterMode && (
         <div className="detail-player-toolbar">
@@ -658,6 +660,7 @@ export default function Detail() {
         </div>
       )}
     </div>
+    </LibraryGate>
   )
 }
 

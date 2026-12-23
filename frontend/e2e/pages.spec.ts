@@ -118,9 +118,9 @@ test('首页改了文件夹，进去就是新内容；在详情页收藏后回�
   await openFolder()
   await episodes.first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: '编辑信息' }).click()
-  await page.locator('.glass-modal input').first().fill('第一集（改）')
+  await page.locator('.glass-modal input').first().fill('葬送的芙莉莲 第一集（改）')
   await page.locator('.glass-modal').getByRole('button', { name: '保存' }).click()
-  await expect(page.locator('.folder-episode-grid')).toContainText('第一集（改）')
+  await expect(page.locator('.folder-episode-grid')).toContainText('葬送的芙莉莲 第一集（改）')
 })
 
 test('不存在的影片显示未找到', async ({ page }) => {
