@@ -7,10 +7,10 @@ use std::fs;
 use std::process::Command;
 use std::time::Duration;
 
-use sdk::testkit::{eventually, ModuleProcess};
+use sdk::testkit::ModuleProcess;
 use sdk::{EventType, TaskState};
 use serde_json::json;
-use support::{Movie, Rig};
+use support::{eventually, Movie, Rig};
 
 /// The rows as they should be after `from` became `to`.
 fn renamed(movies: &[Movie], from: &str, to: &str) -> Vec<Movie> {
