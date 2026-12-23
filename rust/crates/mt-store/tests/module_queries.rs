@@ -42,10 +42,15 @@ INSERT INTO scraper_plugins (name, version, label, entrypoint, class_name, insta
 "#;
 
 fn with_store(check: impl FnOnce(&Connection)) {
+    with_changed_store("", check);
+}
+
+fn with_changed_store(change: &str, check: impl FnOnce(&Connection)) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("browser.db");
     let (conn, _) = mt_store::open_and_migrate(&path).unwrap();
     conn.execute_batch(SEED).unwrap();
+    conn.execute_batch(change).unwrap();
     drop(conn);
     let grant = ReadGrant::all_tables([
         "movies",
@@ -117,6 +122,19 @@ fn an_untitled_episode_knows_the_season_of_its_folder() {
         assert_eq!(rows[0].id(), Some(2));
         assert_eq!(rows[0].integer("folder_season"), Some(1));
     });
+    for (change, expected) in [
+        // It may be a placeholder.
+        ("episode_title='第 1 集'", 1),
+        ("episode_title='启程'", 0),
+        ("folder_levels=NULL", 0),
+        ("folder_levels=''", 0),
+        ("folder_levels='.'", 0),
+    ] {
+        with_changed_store(&format!("UPDATE movies SET {change} WHERE id=2"), |conn| {
+            let rows = untitled_episodes(conn, 30).unwrap();
+            assert_eq!(rows.len(), expected, "{change}");
+        });
+    }
 }
 
 #[test]
