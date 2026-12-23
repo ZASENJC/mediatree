@@ -33,9 +33,21 @@ function publish(next: TaskSnapshot) {
 /** ULID 按时间有序，新任务在前。 */
 const byNewest = (a: Task, b: Task) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
 
+const updatedAt = (task: Task) => new Date(task.updated_at ?? 0).getTime()
+
+/** 事件、列表和操作的响应不一定按顺序到，留下较新的那份；已结束的任务不会再变回进行中。 */
+function newer(task: Task): Task {
+  const known = snapshot.tasks.find(item => item.id === task.id)
+  if (!known) return task
+  const stale = isActiveTask(task) === isActiveTask(known)
+    ? updatedAt(task) < updatedAt(known)
+    : isActiveTask(task)
+  return stale ? known : task
+}
+
 export function upsertTask(task: Task) {
   const rest = snapshot.tasks.filter(item => item.id !== task.id)
-  publish({ supported: true, tasks: [task, ...rest].sort(byNewest).slice(0, MAX_TASKS) })
+  publish({ supported: true, tasks: [newer(task), ...rest].sort(byNewest).slice(0, MAX_TASKS) })
   // 刚开始的任务要马上改用较密的轮询，不等空闲时排的那一次。
   schedule()
 }
@@ -68,7 +80,7 @@ export async function refreshTasks(): Promise<void> {
   try {
     const tasks = await platformApi.tasks(MAX_TASKS)
     if (users === 0) return
-    publish({ supported: true, tasks: [...tasks].sort(byNewest) })
+    publish({ supported: true, tasks: tasks.map(newer).sort(byNewest) })
     listenLive()
   } catch (error) {
     if (isUnsupported(error)) publish({ supported: false, tasks: [] })
