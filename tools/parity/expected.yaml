@@ -1,5 +1,6 @@
-# 回放 fixtures/http-corpus 时允许出现的差异，由 judge.py 使用。
+# 允许出现的差异，由 judge.py 使用。
 # 每条对应 docs/rust-refactor/09-diff-registry.md 里一个已批准的 DIFF；新版的回答写死，变了就要重看。
+# 以 `re:` 开头的是正则。
 responses:
   - diff: DIFF-001
     cases: [playback.stream.range-out-of-bounds]
@@ -97,7 +98,6 @@ responses:
     cases: [updater.check.normal, updater.check.registry-sync]
     fields: {$.error: GitHub 没有正常回答}
 
-# since 是第一个出现这处差异的写请求；row 是影片路径的结尾。
   - diff: DIFF-090
     cases: [scan.status.empty.normal]
     fields:
@@ -116,7 +116,148 @@ responses:
   - diff: DIFF-129
     cases: [metadata.search_scrape.unknown-scraper]
     fields: {"$.results[14].score": 7.0, "$.results[17].score": 8.0}
+  # 以下是 cases.yaml 里的请求和逐条路由生成的请求。
+  - diff: DIFF-001
+    cases: [range.last-byte]
+    status: [500, 206]
+    body: <binary 1 bytes sha256=7da59d0dfbe21f43e842e8afb43e12a6445bbac07c2fc26984c71d0de3f99c9c>
+    headers: {<<: *media, content-range: bytes 16123-16123/16124}
+  - diff: DIFF-001
+    cases: [range.end-too-large]
+    status: [206, 206]
+    body: <binary 16114 bytes sha256=2d0212722f912bcfb5aea695a1f17ee0716331287c0fe4a76103b15880e0194f>
+    headers: {content-range: bytes 10-16123/16124}
+  - diff: DIFF-001
+    cases: [range.suffix-too-large]
+    status: [500, 206]
+    body: &whole-file <binary 16124 bytes sha256=ed2cce1d80beae2a4f37ce33f7f14ab6a06a1f15cd8b07c0ef7285ebd75a7e9a>
+    headers: {<<: *media, content-range: bytes 0-16123/16124}
+  - diff: DIFF-001
+    cases: [range.suffix-zero]
+    status: [500, 416]
+    body: &empty <binary 0 bytes sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855>
+    headers: {content-range: bytes */16124}
+  - diff: DIFF-001
+    cases: [range.several, range.no-numbers, range.garbage, range.other-unit]
+    status: [500, 200]
+    body: *whole-file
+    headers: {accept-ranges: bytes, access-control-allow-origin: "*"}
+  - diff: DIFF-104
+    cases: [range.spaces]
+    status: [206, 200]
+    body: *whole-file
+    headers: {content-range: <absent>, access-control-allow-headers: <absent>, access-control-expose-headers: <absent>}
+  - diff: DIFF-001
+    cases: [range.zero-byte-file-range]
+    headers: {content-range: bytes */0}
+  - diff: DIFF-104
+    cases: [range.media-file-bad]
+    body: *empty
+  - diff: DIFF-097
+    cases: [range.head-stream]
+    status: [405, 200]
+    body: *empty
+    headers: {accept-ranges: bytes, access-control-allow-origin: "*"}
+  - diff: DIFF-097
+    cases: [list.head]
+    status: [405, 200]
+    body: ""
+  - diff: DIFF-046
+    cases: [subtitle.big5]
+    body: "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\n繁體中文字幕測試\n\n2\n00:00:02.000 --> 00:00:03.000\n第二行對白\n"
+  - diff: DIFF-046
+    cases: [subtitle.sjis]
+    body: "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\nこんにちは、世界\n\n2\n00:00:02.000 --> 00:00:03.000\n二行目\n"
+  - diff: DIFF-046
+    cases: [subtitle.latin1]
+    status: [404, 200]
+    body: "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\nÇa été déjà vu\n\n2\n00:00:02.000 --> 00:00:03.000\nSeñor\n"
+    headers: {access-control-allow-origin: "*"}
+  - diff: DIFF-046
+    cases: [subtitle.broken]
+    status: [404, 200]
+    body: 're:WEBVTT\n\n.*garbage'
+    headers: {access-control-allow-origin: "*"}
+  - diff: DIFF-046
+    cases: [subtitle.ass-gbk, subtitle.content-ass-gbk]
+    status: [404, 200]
+    body: 're:\[Script Info\]\nTitle: 测试\n(.|\n)*,简体中文\n'
+    headers: {access-control-allow-origin: "*"}
+  - diff: DIFF-106
+    cases: [name.folders]
+    fields: {"$.tree[3].display_title": 花, "$.tree[10].display_title": 字幕}
+  - diff: DIFF-095
+    cases: [list.search-pinyin]
+    fields: {$.movies: 1, $.total: 1}
+  - diff: DIFF-118
+    cases: [list.thumbnail-negative]
+    status: [200, 404]
+    body: {detail: Not Found}
+  - diff: DIFF-118
+    cases: [write.cover-not-image]
+    status: [500, 400]
+    body: {detail: 不支持这种图片格式：The image format could not be determined}
+  - diff: DIFF-091
+    cases: [last.cover-unsafe-url]
+    status: [200, 400]
+    body: {detail: 图片地址不可用：主机 `127.0.0.1` 不在允许访问的名单内}
+  - diff: DIFF-101  # 目录名 `%` 在旧版里匹配到了别的目录
+    cases: [write.delete-folder-percent]
+    fields: {$.deleted: 0}
+  - diff: DIFF-013
+    cases: [gzip.movies, gzip.page]
+    headers: {content-encoding: gzip, vary: <any>}
+  - diff: DIFF-097
+    cases: [gzip.head]
+    status: [405, 200]
+    body: ""
+    headers: {content-encoding: gzip, vary: <any>}
+  - diff: DIFF-099
+    cases: [page.asset]
+    headers: {cache-control: "public, max-age=31536000, immutable"}
+  - diff: DIFF-090
+    cases: [scan.tricky-again, first.scan-unregistered]
+    fields: &accepted
+      $.all_codes_count: 0
+      $.total: 0
+      "$.roots[0].runs": 0
+      "$.roots[0].total": 0
+      "$.roots[0].task_id": <any>
+  - diff: DIFF-090
+    cases: [scan.root-with-slash]
+    fields:
+      $.all_codes_count: 0
+      $.total: 0
+      "$.roots[0].queued": "re:true|false"
+      "$.roots[0].runs": "re:0.*|<absent>"
+      "$.roots[0].total": "re:0.*|<absent>"
+      "$.roots[0].removed": <absent>
+      "$.roots[0].cleanup_skipped": <absent>
+      "$.roots[0].task_id": <any>
+  - diff: DIFF-002
+    cases: [backup.unknown-type]
+    status: [200, 200]
+    body: "re:<binary .*>"
+    headers: {accept-ranges: <absent>}
+  - diff: DIFF-007
+    cases: [backup.not-gzip]
+    status: [500, 400]
+    body: &bad-backup {detail: 备份文件已损坏或不是 MediaTree 的备份，原数据未改动}
+  - diff: DIFF-126
+    cases: [backup.nothing-inside]
+    status: [200, 400]
+    body: *bad-backup
+  - diff: DIFF-051
+    cases: [last.category-empty-name]
+    status: [200, 400]
+    body: {detail: name required}
+  - diff: DIFF-051
+    cases: ['re:(id-(zero|negative|space|huge)|body-duplicate)\.catalog\.categories\.update',
+            body-duplicate.catalog.categories.create]
+    status: [500, 400]
+    body: {detail: name required}
 
+# since 是第一个出现这处差异的写请求；row 是影片路径的结尾。
 database:
   - diff: DIFF-049
     since: artwork.movie_cover.json-branch
@@ -187,11 +328,42 @@ database:
   - {diff: DIFF-129, table: javdb_cache, row: SSIS-001, kind: missing-row}
   - {diff: DIFF-129, table: sqlite_sequence, row: javdb_cache, kind: missing-row}
 
+  # 以下是 cases.yaml 里的请求。
+  - {diff: DIFF-047, since: first.setup-save, table: movies, row: /隐藏目录里的视频.mkv, kind: missing-row}
+  - {diff: DIFF-047, since: first.setup-save, table: movies, row: /资源分支视频.mkv, kind: missing-row}
+  - {diff: DIFF-047, since: first.setup-save, table: movies, columns: [id]}
+  - {diff: DIFF-047, since: first.setup-save, table: sqlite_sequence, row: movies, columns: [seq]}
+  - <<: *episode-names
+    since: first.setup-save
+    columns: &episode-fields [code, clean_title, display_title, title, episode_number, local_metadata,
+                              tmdb_episode, tmdb_season, tmdb_type]
+  - <<: *episode-names
+    since: first.setup-save
+    row: "/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv"
+    columns: *episode-fields
+  - {diff: DIFF-031, since: first.setup-save, table: movies, row: "[x265_flac].mkv", columns: [code]}
+  - {diff: DIFF-031, since: first.setup-save, table: movies, row: .1080p.BluRay.x264.mkv, columns: [code]}
+  - {diff: DIFF-031, since: first.setup-save, table: movies, row: .1080p.WEB-DL.x264-AAC.mkv, columns: [code]}
+  - diff: DIFF-045
+    since: first.setup-save
+    table: movies
+    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
+    columns: [title, duration, release_date, local_metadata]
+  - diff: DIFF-101
+    since: write.delete-folder-percent
+    table: movies
+    row: /反斜杠\x.mkv
+    kind: extra-row
+  - {diff: DIFF-101, since: backup.outside, table: movies, row: /反斜杠\x.mkv, columns: [id]}
+  - {diff: DIFF-091, since: last.cover-unsafe-url, table: movies, row: /SNIS-001.mkv, columns: [cover_local, cover_remote]}
+  - {diff: DIFF-051, since: last.category-empty-name, table: categories, kind: missing-row}
+  - {diff: DIFF-051, since: last.category-empty-name, table: sqlite_sequence, row: categories, columns: [seq]}
+
 # 与实现无关、每次运行都不同的内容。
 environment:
   - reason: 日志内容两边本来就不同
-    cases: [scan.log.zero-lines]
-    fields: {$.lines: <any>}
+    cases: [scan.log.zero-lines, scan.log-negative, 're:query-lines=.*\.scan\.log']
+    fields: {$.lines: <any>, "$.lines[*]": <any>, $.total: <any>}
   - reason: 文件名里的时间差一秒
     cases: [backup.create.core.normal]
     headers: {content-disposition: 're:attachment; filename="mediatree_backup_\d{8}_\d{6}\.db"'}

@@ -72,11 +72,16 @@ def judge(report: dict, expected: dict[str, list[dict]]) -> Verdict:
             continue
         entries = [entry for entry in expected["environment"] + expected["responses"]
                    if names(entry["cases"], case["case_id"])]
+        unexplained = []
         for difference in case["differences"]:
             match = next((entry for entry in entries if explains(entry, case, difference)), None)
-            record(verdict, used, match,
-                   f"[{case['seq']}] {case['case_id']} {difference['path']}："
-                   f"{short(difference['left'])} → {short(difference['right'])}")
+            if match is None:
+                unexplained.append(f"{difference['path'].removeprefix('response.')}："
+                                   f"{short(difference['left'])} → {short(difference['right'])}")
+            else:
+                record(verdict, used, match)
+        if unexplained:
+            verdict.unexplained.append(f"[{case['seq']}] {case['case_id']} {len(unexplained)} 处，例如 {unexplained[0]}")
     judge_database(report["database"]["differences"], expected["database"], verdict, used)
     seen = {case["case_id"] for case in report["entries"]}
     for entry in expected["responses"] + expected["database"]:
@@ -102,18 +107,15 @@ def judge_database(differences: list[dict], expected: list[dict], verdict: Verdi
             unexplained.setdefault(group, []).append(
                 f"[{key}] 自 {label}：{short(difference['left'])} → {short(difference['right'])}")
         else:
-            record(verdict, used, match, "")
+            record(verdict, used, match)
     for (table, column, kind), lines in unexplained.items():
         verdict.unexplained.append(f"数据库 {table}.{column} {kind} {len(lines)} 处，例如 {lines[0]}")
 
 
-def record(verdict: Verdict, used: set[int], match: dict | None, line: str) -> None:
-    if match is None:
-        verdict.unexplained.append(line)
-    else:
-        used.add(id(match))
-        counts = verdict.pending if match.get("pending") else verdict.explained
-        counts[match.get("diff") or match["reason"]] += 1
+def record(verdict: Verdict, used: set[int], match: dict) -> None:
+    used.add(id(match))
+    counts = verdict.pending if match.get("pending") else verdict.explained
+    counts[match.get("diff") or match["reason"]] += 1
 
 
 def explains(entry: dict, case: dict, difference: dict) -> bool:

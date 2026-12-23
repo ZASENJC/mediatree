@@ -34,6 +34,8 @@ first_run:
   - {id: first.libraries-done, do: GET /api/library-settings}
   - {id: first.passwords-done, do: GET /api/library-passwords}
   - {id: first.verify, do: POST /api/library-verify, json: {media_root: <media>, password: 库密码}}
+  - {id: first.scan-everything, do: GET /api/scan}
+  - {id: first.scan-status-done, do: GET /api/scan/status}
 
 extra:
   # Range
@@ -156,6 +158,15 @@ extra:
   - {id: list.head, do: HEAD /api/movies}
   - {id: list.thumbnail, do: "GET /api/thumbnail/<id:SNIS-001.mkv>/0"}
   - {id: list.thumbnail-negative, do: "GET /api/thumbnail/<id:SNIS-001.mkv>/-1"}
+  # 压缩
+  - {id: gzip.movies, do: GET /api/movies, query: {limit: "20"}, headers: {Accept-Encoding: "gzip, deflate, br"}}
+  - {id: gzip.refused, do: GET /api/movies, query: {limit: "20"}, headers: {Accept-Encoding: "gzip;q=0, identity"}}
+  - {id: gzip.short, do: GET /api/health, headers: {Accept-Encoding: gzip}}
+  - {id: gzip.head, do: HEAD /api/movies, headers: {Accept-Encoding: gzip}}
+  - {id: gzip.subtitle, do: "GET /api/subtitle/<id:utf8-srt.mkv>/1000", headers: {Accept-Encoding: gzip}}
+  - {id: gzip.media-range, do: GET /api/media/media/JAV/SNIS-001/poster.jpg, headers: {Accept-Encoding: gzip, Range: bytes=0-9}}
+  - {id: gzip.error, do: GET /api/detail/999999, headers: {Accept-Encoding: gzip}}
+  - {id: gzip.page, do: GET /, auth: none, headers: {Accept-Encoding: gzip}}
   - {id: page.root, do: GET /, auth: none}
   - {id: page.deep-link, do: GET /detail/1, auth: none}
   - {id: page.asset, do: GET /assets/app.js, auth: none}
@@ -171,7 +182,6 @@ extra:
   - {id: write.progress-zero-duration, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 120, duration: 0}}
   - {id: write.progress-59, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 59.9, duration: 8000}}
   - {id: write.progress-61, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 61, duration: 8000}}
-  - {id: write.progress-as-text, do: "POST /api/progress/<id:SNIS-001.mkv>", raw: '{"position": 70}', content_type: text/plain}
   - {id: write.recent, do: GET /api/recent-watched}
   - {id: write.tag-twice-1, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 重复}}
   - {id: write.tag-twice-2, do: "POST /api/movies/<id:SNIS-001.mkv>/tags", json: {tag: 重复}}
@@ -179,7 +189,6 @@ extra:
   - {id: write.tag-unknown-movie, do: POST /api/movies/999999/tags, json: {tag: x}}
   - {id: write.category-duplicate, do: POST /api/categories, json: {name: 全部动画, movie_ids: [1, 1, 999999]}}
   - {id: write.category-text-ids, do: POST /api/categories, json: {name: 文字编号, movie_ids: ["1", "x"]}}
-  - {id: write.category-empty-name, do: POST /api/categories, json: {name: "", movie_ids: []}}
   - {id: write.category-list, do: GET /api/categories}
   - {id: write.movie-null, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {title: null}}
   - {id: write.movie-unknown-field, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {path: /etc/passwd}}
@@ -199,12 +208,10 @@ extra:
   - {id: write.password-clear, do: POST /api/library-passwords, json: {media_root: <tricky>, password: ""}}
   - {id: write.password-clear-verify, do: POST /api/library-verify, json: {media_root: <tricky>, password: anything}}
   - {id: write.cover-not-image, do: "POST /api/movies/<id:SNIS-001.mkv>/cover", file: corpus-upload.txt}
-  - {id: write.cover-unsafe-url, do: "POST /api/folder/cover", json: {folder: JAV/SNIS-001, media_root: <media>, url: "http://127.0.0.1/x.jpg"}}
   - {id: write.delete-folder-percent, do: POST /api/folder/delete, json: {folder: "%", media_root: <tricky>}}
   - {id: write.delete-folder-none, do: POST /api/folder/delete, json: {folder: 没有这个目录, media_root: <tricky>}}
   - {id: write.delete-movie-twice-1, do: "DELETE /api/movies/<id:what?.mkv>"}
   - {id: write.delete-movie-twice-2, do: "DELETE /api/movies/<id:what?.mkv>"}
-  # 扫描全部媒体库
   - {id: scan.tricky-again, do: GET /api/scan, query: {media_root: <tricky>}}
   - {id: scan.root-with-slash, do: GET /api/scan, query: {media_root: <tricky>/}}
   - {id: scan.log-negative, do: GET /api/scan/log, query: {lines: "-5"}}
@@ -217,8 +224,12 @@ extra:
   - {id: backup.nothing-inside, do: POST /api/restore/upload, file: nothing.tar.gz}
   - {id: backup.after-failed-restore, do: GET /api/categories}
 
-# 放在最后：旧版存下错误的时长之后，所有影片列表都打不开。
+# 放在最后：这些请求之后两边的数据就不同了，会影响后面的请求。
 last:
+  - {id: last.cover-unsafe-url, do: "POST /api/folder/cover", json: {folder: JAV/SNIS-001, media_root: <media>, url: "http://127.0.0.1/x.jpg"}}
+  - {id: last.cover-shown, do: "GET /api/cover/<id:SNIS-001.mkv>"}
   - {id: last.movie-bad-duration, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {duration: abc}}
   - {id: last.movies, do: GET /api/movies, query: {limit: "3"}}
   - {id: last.detail, do: "GET /api/detail/<id:SNIS-001.mkv>"}
+  - {id: last.progress-as-text, do: "POST /api/progress/<id:SNIS-001.mkv>", raw: '{"position": 70}', content_type: text/plain}
+  - {id: last.category-empty-name, do: POST /api/categories, json: {name: "", movie_ids: []}}
