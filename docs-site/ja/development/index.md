@@ -1,43 +1,76 @@
 # 開発ガイド
 
-## プロジェクト構成
+新しい情報サイトに対応させるなら[スクレイパープラグイン開発ガイド](/development/scraper-plugin-guide)、見た目を変えるなら[テーマ開発ガイド](/development/theme-development)を見てください（どちらも中国語）。MediaTree 本体の変更は必要ありません。
+
+本体を変更するときは、このページから始めます。必要な環境、すべての検査コマンド、コミットの決まりは、リポジトリの [CONTRIBUTING.md](https://github.com/ZASENJC/mediatree/blob/main/CONTRIBUTING.md) が正式です。
+
+## プロジェクトの構成
 
 ```text
 mediatree/
-├── backend/               # Python 3.12 + FastAPI
-│   ├── app/
-│   │   ├── main.py        # FastAPI app and route handlers
-│   │   ├── scanner.py     # scanning and scraping engine
-│   │   ├── database.py    # SQLite CRUD
-│   │   ├── config.py      # pydantic-settings + JSON persistence
-│   │   ├── stream.py      # video stream, Range, transcoding
-│   │   ├── subtitles.py   # subtitle detection and conversion
-│   │   └── scrapers/      # scraper plugin system
-│   └── tests/
-├── frontend/              # React 18 + TypeScript + Vite
-├── docs-site/             # VitePress documentation site
-└── Dockerfile
+├── rust/
+│   ├── services/     # 起動と監視、ゲートウェイ、データベースの書き込み、プラグインの実行
+│   ├── modules/      # 機能ごとのモジュール: スキャン、情報取得、再生、字幕、バックアップ、更新など
+│   ├── crates/       # 共通ライブラリ
+│   └── plugins/      # 組み込みプラグイン、インターフェース定義、サンプル
+├── frontend/         # React 18 + TypeScript + Vite
+├── contracts/        # API の定義
+├── docs/             # リポジトリ内の文書
+└── docs-site/        # このサイト
 ```
 
-## ローカル開発
+バックエンドは複数のプロセスで、1 つのコンテナの中で動きます。コードを変える前に[アーキテクチャ](https://github.com/ZASENJC/mediatree/blob/main/docs/ARCHITECTURE.md)を読んでください。各モジュールのフォルダにも README があります。
 
-本番環境ではバックエンドがビルド済みフロントエンドを配信します。開発時は通常 2 つのプロセスを起動します。
+## 手元で動かす
+
+バックエンドをビルドして起動します。
 
 ```bash
-# Backend
-cd backend
-pip install -r requirements.txt -c constraints.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 80
+docker build -f Dockerfile.rust -t mediatree:local .
+docker run --rm --name mediatree-dev -p 80:80 \
+  -v "$PWD/data:/app/data" \
+  -v /path/to/your/media:/media/movies:ro \
+  mediatree:local
+```
 
-# Frontend
+次にフロントエンドを起動します。コードを変えるとページが自動で更新されます。
+
+```bash
 cd frontend
-npm install
+npm ci --legacy-peer-deps
 npm run dev
 ```
 
-The Vite dev server proxies `/api/*` to `localhost:80`.
+`http://localhost:5173` を開きます。`/api` は `localhost:80` に転送されます。
 
-## ドキュメントサイト開発
+## 検査
+
+```bash
+# バックエンド
+cd rust
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --no-fail-fast
+cargo xtask check-all
+```
+
+```bash
+# フロントエンド
+cd frontend
+npm run typecheck && npm test && npm run theme:test && npm run build
+```
+
+組み込みプラグインのテストは別に実行します。コマンドは `CONTRIBUTING.md` にあります。
+
+## API を追加する
+
+1. `contracts/routes-native.yaml` に、パス、担当モジュール、ログインが必要かどうかを登録します。
+2. `rust/modules/<モジュール>/` に実装し、テストを追加します。
+3. `frontend/sdk/api/` に呼び出しを追加します。
+
+モジュールはデータベースを読むことしかできません。書き込みは `storaged` へのコマンドで行います。ログインの確認はゲートウェイがまとめて行うので、モジュールでは不要です。
+
+## このサイトを変更する
 
 ```bash
 cd docs-site
@@ -45,34 +78,4 @@ npm ci
 npm run dev
 ```
 
-ビルド:
-
-```bash
-cd docs-site
-npm run build
-```
-
-ドキュメントサイトは GitHub Pages の `/mediatree/` にデプロイされます。ドキュメントのデプロイ workflow は、アプリパッケージのリリース公開とは分離してください。
-
-## テストとビルド
-
-```bash
-cd backend && PYTHONPATH=. python3.11 -m unittest discover -s tests -p 'test_*.py'
-python3.11 -m compileall -q backend/app
-cd frontend && npm run build
-```
-
-macOS ではローカルの `python3` が古いバージョンを指す場合があります。Python 3.11 以上を優先してください。本番イメージは Python 3.12 を使います。
-
-## API を追加する
-
-1. `backend/app/main.py` に route を追加します。
-2. 永続化が必要な場合は `backend/app/database.py` に CRUD を追加します。
-3. `frontend/src/api.ts` に型付きフロントエンドクライアントメソッドを追加します。
-4. ページまたはコンポーネントから利用し、テストを追加します。
-
-## スクレイパーを追加する
-
-ユーザーがインストールできるスクレイパーは、`plugin.json` と `BaseScraper` を継承する Python entry class を含む `.zip` plugin package として作成します。package structure、manifest fields、install/enable flow、test checklist は中国語版の [Scraper Plugin Guide](/development/scraper-plugin-guide) にまとめています。
-
-built-in scrapers を保守する場合は、`backend/app/builtin_plugins/scrapers/<name>/plugin.json` と `plugin.py` で manifest-driven registry に接続します。共有する core logic は引き続き `backend/app/scrapers/` に置けます。
+コミットの前に `npm run build` でリンクを確認します。中国語が正式な版です。変更したら英語と日本語も合わせてください。

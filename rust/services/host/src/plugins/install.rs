@@ -6,6 +6,8 @@ use std::time::Duration;
 use mt_fs::Contained;
 use mt_proc::{ProcError, Spec};
 
+use crate::application::subdirectories;
+
 use super::{
     document, program, Choice, Document, PluginError, PluginStatus, Plugins, REPLACED, STAGING,
 };
@@ -52,16 +54,23 @@ impl Plugins {
         self.try_out(staged, &wasm).await.map_err(invalid)?;
 
         let mut choices = self.choices.lock().await;
-        let versions = self.installed.join(name);
-        put_in_place(staged, &versions, &version)
-            .map_err(|error| PluginError::Failed(format!("无法安装插件 {name}：{error}")))?;
-        self.end(name).await;
         let choice = Choice {
             enabled: false,
-            version: Some(version),
+            version: Some(version.clone()),
         };
-        choices.insert(name.to_string(), choice);
-        self.remember(&choices)?;
+        // Before the files change, so that an interruption cannot leave the new one running.
+        let earlier = choices.insert(name.to_string(), choice);
+        let installed = self.remember(&choices).and_then(|()| {
+            put_in_place(staged, &self.installed.join(name), &version)
+                .map_err(|error| PluginError::Failed(format!("无法安装插件 {name}：{error}")))
+        });
+        if let Err(error) = installed {
+            choices.remove(name);
+            choices.extend(earlier.map(|earlier| (name.to_string(), earlier)));
+            let _ = self.remember(&choices);
+            return Err(error);
+        }
+        self.end(name).await;
         Ok(self.describe(&self.package(name)?, &choices).await)
     }
 
@@ -95,9 +104,23 @@ impl Plugins {
         }
     }
 
-    /// Removes what an interrupted upload or installation left behind.
-    pub(super) fn clear_staging(&self) {
+    /// Tidies up after an interrupted upload or installation. A version that was being
+    /// replaced comes back if the new one had not taken its place yet.
+    pub(super) fn recover(&self) {
         let _ = std::fs::remove_dir_all(self.installed.join(STAGING));
+        for name in subdirectories(&self.installed) {
+            let versions = self.installed.join(&name);
+            let replaced = versions.join(REPLACED);
+            let Ok(Document { version, .. }) = document(&name, &replaced) else {
+                continue;
+            };
+            let target = versions.join(&version);
+            if is_file_name(&version) && !target.exists() {
+                let _ = std::fs::rename(&replaced, &target);
+            } else {
+                let _ = std::fs::remove_dir_all(&replaced);
+            }
+        }
     }
 }
 
@@ -134,4 +157,29 @@ fn is_file_name(name: &str) -> bool {
         && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b'+'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_earlier_version_comes_back_when_it_cannot_be_replaced() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let versions = dir.path().join("demo");
+        std::fs::create_dir_all(versions.join("1.0.0")).expect("mkdir");
+        std::fs::write(versions.join("1.0.0/plugin.json"), "old").expect("write");
+        let read = || std::fs::read_to_string(versions.join("1.0.0/plugin.json")).expect("read");
+
+        let staged = dir.path().join("staged");
+        put_in_place(&staged, &versions, "1.0.0").expect_err("nothing to move");
+        assert_eq!(read(), "old");
+        assert!(!versions.join(REPLACED).exists());
+
+        std::fs::create_dir(&staged).expect("mkdir");
+        std::fs::write(staged.join("plugin.json"), "new").expect("write");
+        put_in_place(&staged, &versions, "1.0.0").expect("replaced");
+        assert_eq!(read(), "new");
+        assert!(!versions.join(REPLACED).exists());
+    }
 }

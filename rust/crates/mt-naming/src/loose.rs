@@ -29,6 +29,11 @@ fn is_release_year(word: &str) -> bool {
     word.len() == 4 && parse_int(word).is_some_and(|year| (1888..=2030).contains(&year))
 }
 
+/// Whether the names in a library may hold release codes.
+pub(crate) fn uses_codes(scraper: &str) -> bool {
+    !TITLE_SCRAPERS.contains(&scraper)
+}
+
 fn source_id(name: &str) -> Option<String> {
     extract_imdb_id(name).or_else(|| extract_tmdb_token(name, "").map(|token| token.id.to_string()))
 }
@@ -47,8 +52,11 @@ struct Film {
 impl Film {
     fn of(file: &str, scraper: &str) -> Self {
         let stem = path_stem(file);
-        let has_codes = !TITLE_SCRAPERS.contains(&scraper);
-        let code = || has_codes.then(|| extract_jav_code(stem)).flatten();
+        let code = || {
+            uses_codes(scraper)
+                .then(|| extract_jav_code(stem))
+                .flatten()
+        };
         let named = title_and_year(stem);
         let title = named.map_or(stem, |(title, _)| title);
         Self {

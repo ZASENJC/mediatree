@@ -79,6 +79,50 @@ async fn a_download_killed_halfway_is_visibly_broken_and_cleaned_up() {
     assert_eq!(rig.movies(), 24);
 }
 
+/// 下载读的是正在使用的封面，恢复把它们换掉之后，数据库和封面就不是一套了。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_breaks_off_a_full_download() {
+    let rig = Rig::new().await;
+    let process = spawn(&rig, 1).await;
+    fs::create_dir(rig.data.join("covers")).unwrap();
+    for name in ["1.jpg", "2.jpg"] {
+        fs::write(rig.data.join("covers").join(name), noise(8 << 20)).unwrap();
+    }
+    let client = process.client().clone();
+    let client = client.with_timeout(Duration::from_secs(60));
+    let rest = async |mut body: Body| {
+        let mut whole = true;
+        while let Some(frame) = body.frame().await {
+            whole = frame.is_ok();
+        }
+        whole
+    };
+    let began = async || {
+        let mut body = client.send(full_backup()).await.unwrap().into_body();
+        assert!(body.frame().await.unwrap().is_ok());
+        Body::new(body)
+    };
+    let restore = async |content: &[u8]| {
+        let (mut parts, body) = upload("a.tar.gz", content).into_parts();
+        parts.headers.insert("x-mt-auth", "app".parse().unwrap());
+        let answer = client.send(Request::from_parts(parts, body)).await;
+        answer.unwrap().status().as_u16()
+    };
+    let archive = support::archive(&[support::file("covers/2.jpg", "restored")]);
+
+    let body = began().await;
+    assert_eq!(restore(&archive).await, 200);
+    assert!(!rest(body).await, "a mixed archive must not look complete");
+    // 没有动过文件的恢复不影响下载，之后开始的下载也不受影响。
+    let body = began().await;
+    assert_eq!(restore(b"not a backup").await, 400);
+    assert!(rest(body).await);
+    eventually("nothing is left", || {
+        staging(&rig).is_empty() && fs::read_dir(rig.backups()).unwrap().count() == 0
+    })
+    .await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_full_backup_does_not_grow_with_the_library() {
     let rig = Rig::new().await;
@@ -311,7 +355,9 @@ async fn disk_full_before_backup() {
                 .with_tick(Duration::from_millis(20))
         })
         .await;
-    assert_eq!(download(&app, "/api/backup").await.status, 200);
+    let old = rig.backups().join("mediatree_auto_20200101_000000.db");
+    let content = download(&app, "/api/backup").await.body;
+    fs::write(&old, content).unwrap();
     let saved = app.post("/api/backup/schedule", json!({ "keep": 1 })).await;
     assert_eq!(saved.status, 200);
     let filler = fill(&rig.data);
@@ -343,9 +389,7 @@ async fn disk_full_before_backup() {
     assert!(schedule["last_error"].as_str().unwrap().contains("磁盘"));
     // 打开备份时 SQLite 要建临时文件。
     fs::remove_file(second).unwrap();
-    let backups = app.get("/api/backups").await.json();
-    let name = backups["backups"][0]["name"].as_str().unwrap();
-    assert_eq!(count(&rig.backups().join(name), "movies"), 24);
+    assert_eq!(count(&old, "movies"), 24);
 }
 
 #[test]
@@ -390,8 +434,9 @@ async fn disk_full_during_restore() {
             assert_eq!((cover.as_str(), categories), ("saved", 0));
             break;
         }
-        assert_eq!(reply.status, 500, "{}", reply.text());
-        assert!(detail(&reply).contains("原数据未改动"));
+        assert_eq!(reply.status, 507, "{}", reply.text());
+        // 替身只转发错误码，说明是它自己的一句；这里看的是说明原样返回。
+        assert_eq!(detail(&reply), "preset by the test");
         assert_eq!((cover.as_str(), categories), ("current", 1), "{free}");
         refused += 1;
     }

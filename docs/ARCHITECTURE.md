@@ -70,7 +70,7 @@ flowchart TB
 
 | 单元 | 状态 | 还差什么 |
 |---|---|---|
-| `services/host` | 可用，启动层评审中 | 回滚到镜像版本（DIFF-127） |
+| `services/host` | 可用，启动层评审中 | — |
 | `services/gateway` | 可用，已评审 | — |
 | `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | — |
 | `services/plugin-runner` | 可用，已评审 | — |
@@ -80,21 +80,21 @@ flowchart TB
 
 | 单元 | 路由数 | Python 来源 | 状态 |
 |---|---:|---|---|
-| `modules/catalog` | 30 | `database.py` | 完成 |
+| `modules/catalog` | 31 | `database.py` | 完成 |
 | `modules/user-state` | 3 | `database.py` | 完成 |
-| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；误删防护 DIFF-110、111、121 的扫描部分进行中 |
+| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；改名与移动的配对按复验结果修改中 |
 | `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 完成 |
-| `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 刮削、手动匹配、插件安装和新集补资料完成；平铺影片逐个刮削 DIFF-122 进行中 |
+| `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 刮削、手动匹配、插件安装和新集补资料完成；有 NFO 和海报的影片联网补全 DIFF-130 进行中 |
 | `modules/artwork` | 9 | `covers.py` | 完成 |
 | `modules/media-probe` | 1 | `stream.py` | 完成 |
 | `modules/playback` | 3 | `stream.py`、`routers/media.py` | 完成 |
 | `modules/subtitles` | 11 | `subtitles.py` | 完成 |
-| `modules/backup` | 3 | `routers/backup.py` | 完成，评审中 |
-| `modules/updater` | 5 | `updater.py` | 完成，评审与真实更新演练中 |
+| `modules/backup` | 9 | `routers/backup.py` | 完成，评审中 |
+| `modules/updater` | 5 | `updater.py` | 完成，真实更新演练通过；评审中 |
 | `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 完成 |
 | `plugins/{bangumi,tmdb,javdatabase}` | — | `bangumi.py`、`tmdb.py`、`javdb.py` | 完成；共用代码在 `plugins/support` |
 
-`catalog` 与 `subtitles` 的路由数含新增接口。
+`catalog`、`subtitles` 与 `backup` 的路由数含新增接口。
 
 ### 前端
 
@@ -124,6 +124,6 @@ flowchart TB
 | 消费者 | 位置 | 与重构的关系 |
 |---|---|---|
 | Docker 部署 | 本仓库 | 切换目标 |
-| Android | 本仓库 `frontend/`（Capacitor 壳） | F8 验收新旧两种服务端 |
+| Android 客户端 | 独立仓库 `ZASENJC/mediatree-app`（Kotlin） | 不用改。它用到的 24 种请求在新旧两版上状态、字段类型一致（2026-12-23）；本仓库的 Capacitor 配置没有提交 Android 工程 |
 | 外部播放器 | — | 保留 Basic 认证（OPEN-5） |
-| Windows 桌面版 | 分支 `codex/win`，未合并 | **未纳入重构计划。** 它把 Python 后端打包进安装包；Rust 版依赖 Unix 套接字与进程组，不能直接替换。处理建议见[路线图](ROADMAP.md) |
+| Windows 桌面版 | 分支 `codex/win`，未合并 | 改为只连接远程服务器的客户端（ADR-020 R-6），进行中 |

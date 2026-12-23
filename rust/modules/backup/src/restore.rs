@@ -10,8 +10,9 @@ use axum::response::Response;
 use sdk::web::{self, blocking, Failure, JsonObject};
 use serde_json::json;
 
+use crate::admin::Restored;
 use crate::refusal::Refusal;
-use crate::Backup;
+use crate::{space, Backup};
 
 /// 要恢复的文件，已确认在数据目录里。
 #[derive(Debug)]
@@ -32,20 +33,33 @@ pub async fn from_path(
         Source::Database(_) => "Database restored successfully",
         Source::Archive(_) => "Full backup restored successfully",
     };
-    let orphans = module.restore(source, None).await?;
-    Ok(succeeded(message, orphans))
+    let restored = module.restore(source, None).await?;
+    Ok(succeeded(message, restored).await)
 }
 
-/// 恢复成功的响应。`orphan_count` 缺失表示没有统计；不为零时 `notice` 是给用户的说明。
-pub fn succeeded(message: &str, orphans: Option<u64>) -> Response {
+/// 恢复成功的响应。`orphan_count` 缺失表示没有统计；有 `notice` 时要给用户看。
+pub async fn succeeded(message: &str, restored: Restored) -> Response {
     let mut body = json!({ "ok": true, "message": message });
-    if let Some(orphans) = orphans {
+    let mut notices = Vec::new();
+    if let Some(folder) = restored.damaged_path {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        let name = name.into_owned();
+        let size = space::megabytes(blocking(move || space::used(&folder)).await);
+        notices.push(format!(
+            "原来的数据库已损坏，原文件留在数据目录的 {name} 文件夹里，占用 {size}。\
+             它不会自动清理，确认恢复后的内容没有问题后，可以手动删除"
+        ));
+    }
+    if let Some(orphans) = restored.orphan_count {
         body["orphan_count"] = json!(orphans);
         if orphans > 0 {
-            body["notice"] = json!(format!(
+            notices.push(format!(
                 "备份里有 {orphans} 条标签、观看记录或收藏找不到对应的影片，已原样保留，不影响使用"
             ));
         }
+    }
+    if !notices.is_empty() {
+        body["notice"] = json!(notices.join("。"));
     }
     web::json(&body)
 }

@@ -14,7 +14,7 @@ use super::beside;
 use super::restore::Step;
 use crate::{Service, ServiceConfig, Writer};
 
-const STEPS: [Step; 5] = [
+pub(super) const STEPS: [Step; 5] = [
     Step::Verified,
     Step::Saved,
     Step::Copying,
@@ -22,15 +22,15 @@ const STEPS: [Step; 5] = [
     Step::Committed,
 ];
 
-struct Library {
-    dir: TempDir,
-    service: Service,
+pub(super) struct Library {
+    pub dir: TempDir,
+    pub service: Service,
 }
 
 impl Library {
     /// A library whose last progress is only in the write-ahead log, an older
     /// `.pre-restore`, and a candidate large enough to be copied in several steps.
-    fn new() -> Self {
+    pub fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let candidate = Writer::open(dir.path().join("new.db"), dir.path()).unwrap();
         fill(&candidate, "new");
@@ -50,7 +50,7 @@ impl Library {
     }
 }
 
-fn open(dir: &Path) -> Result<Service, StoragedError> {
+pub(super) fn open(dir: &Path) -> Result<Service, StoragedError> {
     let writer = Writer::open(dir.join("browser.db"), dir)?;
     Service::new(writer, ServiceConfig::default())
 }
@@ -66,12 +66,12 @@ fn fill(writer: &Writer, name: &str) {
     execute(writer, &sql).unwrap();
 }
 
-fn execute(writer: &Writer, sql: &str) -> Result<(), StoragedError> {
+pub(super) fn execute(writer: &Writer, sql: &str) -> Result<(), StoragedError> {
     writer.inspect(|conn| conn.execute_batch(sql).map_err(StoragedError::sqlite))
 }
 
 /// Which library a file holds. Panics unless it holds one of them completely.
-fn holds(path: &Path) -> String {
+pub(super) fn holds(path: &Path) -> String {
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     let text = |sql: &str| {
         conn.query_row(sql, [], |row| row.get::<_, String>(0))
@@ -88,25 +88,25 @@ fn holds(path: &Path) -> String {
     title
 }
 
-fn request(keep_backup: bool) -> RestoreRequest {
+pub(super) fn request(keep_backup: bool) -> RestoreRequest {
     RestoreRequest {
         src: "new.db".to_owned(),
         keep_backup,
     }
 }
 
-fn stop() -> StoragedError {
+pub(super) fn stop() -> StoragedError {
     StoragedError::new(ErrorCode::Io, "stopped by the test")
 }
 
-fn copy_files(from: &Path, to: &Path) {
+pub(super) fn copy_files(from: &Path, to: &Path) {
     for entry in fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();
         fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
     }
 }
 
-fn no_leftovers(dir: &Path) {
+pub(super) fn no_leftovers(dir: &Path) {
     for entry in fs::read_dir(dir).unwrap() {
         let name = entry.unwrap().file_name().into_string().unwrap();
         assert!(!name.contains(".restore-"), "{name} was left behind");
@@ -253,6 +253,27 @@ fn no_write_is_confirmed_while_a_restore_runs() {
     save().unwrap();
 }
 
+/// Later writes would be lost: the next start puts the old library back.
+#[test]
+fn a_panic_halfway_closes_the_writer() {
+    let library = Library::new();
+    let panics = |step| {
+        assert_ne!(step, Step::Replaced, "raised by the test");
+        Ok(())
+    };
+    let restore = || {
+        library
+            .service
+            .restore_step_by_step(&request(true), &panics)
+    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(restore)).unwrap_err();
+    assert!(library.service.writer().needs_restart());
+    let Library { dir, service } = library;
+    drop(service);
+    let _service = open(dir.path()).unwrap();
+    assert_eq!(holds(&dir.path().join("browser.db")), "old");
+}
+
 /// If even the old library cannot be put back, nothing may write until the next start
 /// has done it.
 #[test]
@@ -273,7 +294,7 @@ fn a_failed_undo_closes_the_writer_until_the_next_start() {
         .restore_step_by_step(&request(true), &damage)
         .unwrap_err();
     assert_eq!(error.code, ErrorCode::Io);
-    assert!(!library.service.writer().is_open());
+    assert!(library.service.writer().needs_restart());
     let write = execute(library.service.writer(), "UPDATE movies SET code='lost'");
     assert_eq!(write.unwrap_err().code, ErrorCode::MaintenanceInProgress);
 

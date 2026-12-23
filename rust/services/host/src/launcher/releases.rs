@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
-use crate::logs::say;
+use crate::logs::{say, LogLevel};
 use crate::version::weight;
 
 const CURRENT: &str = "current";
@@ -15,9 +15,14 @@ const PREVIOUS: &str = "previous";
 /// user, and deletes the file when the user chooses a version.
 const FAILED: &str = "failed";
 /// `<version> <attempts>` while a version has yet to prove itself, then `<version> ok`.
-/// Deleted by the updater together with [`FAILED`].
+/// While an attempt is under way, the machine's boot ID follows. Deleted by the updater
+/// together with [`FAILED`].
 const STARTING: &str = "starting";
 const WORKS: &str = "ok";
+/// How the updater names the application of the image in [`PREVIOUS`].
+const BASE: &str = "__base__";
+/// Changes whenever the machine starts, but not with the container.
+const BOOT_ID: &str = "/proc/sys/kernel/random/boot_id";
 /// A version that has not worked after this many starts is given up.
 pub(crate) const ATTEMPTS: u32 = 3;
 
@@ -50,6 +55,8 @@ pub(crate) enum Progress {
 pub(crate) struct Releases {
     dir: PathBuf,
     base: PathBuf,
+    /// Empty where the system has none.
+    boot: String,
     /// What the disk refused to record, so that a full one cannot cause endless attempts.
     unrecorded: Option<(String, Progress)>,
     unrecorded_failures: Vec<String>,
@@ -60,6 +67,7 @@ impl Releases {
         Self {
             dir: data_dir.join("releases"),
             base: base.to_path_buf(),
+            boot: first_line(Path::new(BOOT_ID)),
             unrecorded: None,
             unrecorded_failures: Vec::new(),
         }
@@ -88,8 +96,10 @@ impl Releases {
             if !base_version.is_empty() && weight(&base_version) > weight(&version) {
                 return base;
             }
-            if pointer == PREVIOUS {
-                self.write(CURRENT, &name);
+            let is_current = pointer == CURRENT || self.write(CURRENT, &name);
+            // After falling back to it, what is left to go back to is the image.
+            if is_current && self.read(PREVIOUS) == name {
+                self.write(PREVIOUS, BASE);
             }
             return Choice {
                 dir,
@@ -123,9 +133,15 @@ impl Releases {
 
     pub(crate) fn progress(&self, package: &str) -> Progress {
         let record = std::fs::read_to_string(self.dir.join(STARTING)).unwrap_or_default();
-        let recorded = match record.trim().split_once(' ') {
-            Some((name, WORKS)) if name == package => return Progress::Works,
-            Some((name, attempts)) if name == package => attempts.parse().unwrap_or_default(),
+        let record: Vec<&str> = record.split_whitespace().collect();
+        let recorded: u32 = match record[..] {
+            [name, WORKS] if name == package => return Progress::Works,
+            [name, attempts] if name == package => attempts.parse().unwrap_or_default(),
+            [name, attempts, boot] if name == package => {
+                let attempts: u32 = attempts.parse().unwrap_or_default();
+                // The version did not end by itself: the machine stopped under it.
+                attempts.saturating_sub(u32::from(boot != self.boot))
+            }
             _ => 0,
         };
         match &self.unrecorded {
@@ -134,12 +150,28 @@ impl Releases {
         }
     }
 
+    /// Counts a start that is about to happen. Its end is to be [recorded](Self::record).
+    pub(crate) fn begin(&mut self, package: &str, attempt: u32) {
+        let text = format!("{attempt} {}", self.boot);
+        self.write_progress(package, Progress::Attempts(attempt), &text);
+    }
+
     /// Whether it could be written down. It counts for this process either way.
     pub(crate) fn record(&mut self, package: &str, progress: Progress) -> bool {
         let text = match progress {
             Progress::Attempts(attempts) => attempts.to_string(),
             Progress::Works => WORKS.to_string(),
         };
+        self.write_progress(package, progress, &text)
+    }
+
+    /// Changes nothing but the time of the record, see [`Self::last_sign`].
+    pub(crate) fn touch(&self) {
+        let record = std::fs::read_to_string(self.dir.join(STARTING)).unwrap_or_default();
+        self.write(STARTING, record.trim());
+    }
+
+    fn write_progress(&mut self, package: &str, progress: Progress, text: &str) -> bool {
         let written = self.write(STARTING, &format!("{package} {text}"));
         self.unrecorded = (!written).then(|| (package.to_string(), progress));
         written
@@ -172,7 +204,10 @@ impl Releases {
             self.write(CURRENT, &previous);
         } else if let Err(error) = std::fs::remove_file(self.dir.join(CURRENT)) {
             if error.kind() != std::io::ErrorKind::NotFound {
-                say(&format!("host: 无法删除 releases/{CURRENT}：{error}"));
+                say(
+                    LogLevel::Error,
+                    &format!("无法删除 releases/{CURRENT}：{error}"),
+                );
             }
         }
     }
@@ -197,7 +232,10 @@ impl Releases {
                 mt_fs::write_atomic(&file, text.as_bytes()).map_err(|error| error.to_string())
             });
         if let Err(error) = &written {
-            say(&format!("host: 无法写入 releases/{name}：{error}"));
+            say(
+                LogLevel::Error,
+                &format!("无法写入 releases/{name}：{error}"),
+            );
         }
         written.is_ok()
     }

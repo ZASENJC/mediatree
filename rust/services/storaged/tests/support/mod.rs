@@ -3,10 +3,12 @@
 
 #![allow(dead_code)]
 
+pub mod process;
 pub mod removed;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use rusqlite::types::ValueRef;
 use rusqlite::Connection;
@@ -56,10 +58,19 @@ impl Drop for Scratch {
     }
 }
 
-/// A service on an empty database in `scratch`.
+/// A service on the database in `scratch`, which is created if needed.
 pub fn service(scratch: &Scratch) -> Service {
-    let writer = Writer::open(scratch.join("browser.db"), scratch.path()).expect("writer");
-    Service::new(writer, ServiceConfig::default()).expect("service")
+    let open = || Writer::open(scratch.join("browser.db"), scratch.path());
+    let started = Instant::now();
+    let mut writer = open();
+    // A process that another test is starting has a copy of every open lock until its `exec`.
+    while matches!(&writer, Err(error) if error.code == ErrorCode::Busy)
+        && started.elapsed() < Duration::from_secs(10)
+    {
+        std::thread::sleep(Duration::from_millis(5));
+        writer = open();
+    }
+    Service::new(writer.expect("writer"), ServiceConfig::default()).expect("service")
 }
 
 /// Runs a command without a lease.

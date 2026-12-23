@@ -809,8 +809,11 @@ fn classify(response: crate::http::Response) -> Observed {
 /// the data directory (`backups/mediatree_backup_<ts>.db`), and the corpus feeds
 /// one of those back into `/api/restore/upload`. It does not touch `browser.db`
 /// though, so the snapshot after it is redundant but harmless.
+///
+/// Requests of the class `rejected` are all refused. There are hundreds of them, and the
+/// next snapshot shows it if one was not.
 fn is_state_changing(case: &crate::corpus::Case) -> bool {
-    !matches!(case.request.method.as_str(), "GET" | "HEAD")
+    case.class != "rejected" && !matches!(case.request.method.as_str(), "GET" | "HEAD")
 }
 
 fn describe_status(status: Option<u16>) -> String {

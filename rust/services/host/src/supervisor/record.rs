@@ -88,7 +88,10 @@ impl Recorder {
             })
             .and_then(|()| runtime.record_generation_started(spec.id(), generation, state));
         if let Err(error) = stored {
-            say(&format!("host: 无法登记模块 {}：{error}", spec.id()));
+            say(
+                LogLevel::Error,
+                &format!("无法登记模块 {}：{error}", spec.id()),
+            );
         }
     }
 
@@ -131,7 +134,10 @@ impl Recorder {
         }
         if let Some(events) = &self.events {
             if let Err(error) = events.record_transition(change) {
-                say(&format!("host: 无法记录模块 {module} 的状态：{error}"));
+                say(
+                    LogLevel::Error,
+                    &format!("无法记录模块 {module} 的状态：{error}"),
+                );
             }
         }
         let (level, reason) = match &change.error {
@@ -152,19 +158,34 @@ impl Recorder {
         self.remembered().remove(module)
     }
 
+    pub(super) fn switched_off(&self) -> Vec<String> {
+        let remembered = self.remembered().into_iter();
+        let by_operator = remembered.filter(|(_, off)| *off == Off::Operator);
+        by_operator.map(|(module, _)| module).collect()
+    }
+
+    pub(super) fn forget_failures(&self) {
+        let mut remembered = self.remembered();
+        remembered.retain(|_, off| *off == Off::Operator);
+        self.remember(&remembered);
+    }
+
     pub(super) fn set_off(&self, module: &str, off: Option<Off>) {
         let mut remembered = self.remembered();
         let before = match off {
             Some(off) => remembered.insert(module.to_string(), off.clone()) == Some(off),
             None => remembered.remove(module).is_none(),
         };
-        if before {
-            return;
+        if !before {
+            self.remember(&remembered);
         }
+    }
+
+    fn remember(&self, off: &BTreeMap<String, Off>) {
         if let Some(runtime) = self.runtime() {
-            let text = serde_json::to_string(&remembered).unwrap_or_default();
+            let text = serde_json::to_string(off).unwrap_or_default();
             if let Err(error) = lock(runtime).set_fact(REMEMBERED, &text) {
-                say(&format!("host: 无法记住模块 {module} 的开关：{error}"));
+                say(LogLevel::Error, &format!("无法记住停用了哪些模块：{error}"));
             }
         }
     }

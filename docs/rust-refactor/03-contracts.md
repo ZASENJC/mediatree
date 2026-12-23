@@ -137,17 +137,13 @@ host 启动每个进程时设置如下环境变量：
 | 端点 | 语义 |
 |---|---|
 | `GET /internal/health` | 存活检查：进程能响应就返回 200 |
-| `GET /internal/ready` | 就绪检查：数据库已打开、必需依赖已解析、启动时的自检通过后返回 200 |
+| `GET /internal/ready` | 就绪检查：数据库已打开、必需依赖已解析、启动时的自检通过后返回 200。`storaged` 在库损坏时也返回 200，并带 `"damaged": true`，此时只接受 `admin.restore` |
 | `POST /internal/drain` | 进入排空状态：不再接受新任务，返回 `{"inflight": n, "tasks": [...]}`；之后可以反复调用来查询进度 |
 | `GET /internal/state` | 返回需要交接给新代次的状态摘要（检查点 id 等） |
 | `GET /internal/metrics` | 计数与耗时统计（Prometheus 文本格式） |
 
 ### 3.4 模块 → host（host 提供的内部 API）
-`/internal/capabilities/resolve`、`/internal/config`（读取并订阅配置）、`/internal/tasks*`、`/internal/events/publish`、`/internal/events/subscribe`（长连接，NDJSON 流）、`/internal/log`（可选）。调用时都要带 `X-MT-Internal-Token`。
-
-`GET /internal/config` 约定增加顶层可选布尔字段 `first_setup_pending`。host 负责确认本实例有未消费的可信首装记录。字段缺失或状态无法确认时，网关不得据此开放建号。首次建号成功还需 host 条件写入凭据并消费资格。实现归属和跨重启验收见 [CCR-006](ccr/CCR-006-first-setup-authority.md)。
-
-旧版环境预配管理员的迁移另用 `POST /internal/auth/verify-legacy-env`。它只向可信本实例网关返回当前候选凭据的核验结果与成功时的认证修订；普通内部调用者和公共路由无权使用。来源与撤销规则、混用旧版 host 时的恢复行为见 [CCR-008](ccr/CCR-008-legacy-env-admin-migration.md)。
+以 [CCR-009](ccr/CCR-009-platform-internal-api.md) 为准：身份与令牌、路由发布、账号判定（`auth_state`）与配置写入、任务、事件、能力解析。模块不自己拼这些请求，一律用 `sdk::Platform`（写法见 `rust/crates/sdk/README.md`）。
 
 ## 4. 存储契约（storaged 命令）
 
@@ -167,6 +163,7 @@ host 启动每个进程时设置如下环境变量：
 - `metadata.apply_scraped` 和 `metadata.apply_movie` 可带 `javdb_cache {code, data}`，与影片行同一事务写入，供详情页补齐字段。
 - 新媒体根用 `scan.register_libraries` 登记。
 - `lease_held`、`maintenance_in_progress`、`busy` 可以重试；恢复成功后，旧租约和影片 ID 全部作废。
+- `database_damaged`（500）：库已损坏，只有 `admin.restore` 可用。`disk_full`（507）：磁盘满，没有改动；来自 `admin.restore` 时 `message` 是可以直接给用户看的中文。
 
 | 命令 | 所有者 | Python 来源 | 租约 |
 |---|---|---|---|
@@ -235,6 +232,11 @@ host 启动每个进程时设置如下环境变量：
 | `GET /api/tasks`、`GET /api/tasks/{id}`、`POST /api/tasks/{id}/cancel` | app | 任务查询与取消 |
 | `GET /api/events` | app | NDJSON 流（`fetch` + `ReadableStream`，支持带 Authorization 头）。只推送面向 UI 的事件（任务进度、模块状态、更新进度） |
 | `POST /api/download-token` | app | 请求体 `{"method": "GET", "path": "/api/backup?backup_type=full"}`，返回 `{"token", "expires_at"}`。token 格式为 `download:expiry:nonce:sha256(method+path)[:16]:sig`，有效期 60 秒，只能使用一次；携带方式为 `?dl=<token>`（DIFF-003） |
+| `GET /api/backup/schedule`、`POST /api/backup/schedule` | app | 自动备份的间隔、保留份数和上次结果 |
+| `GET /api/backups`、`POST /api/backups` | app | 列出服务器上保存的备份；立即备份一份，返回任务 |
+| `DELETE /api/backups/{name}`、`POST /api/backups/{name}/restore` | app | 删除一份备份；用它恢复 |
+| `GET /api/library/health` | app | 重复影片、疑似缺集、未刮削、缺封面、待确认；`summary=1` 只返回计数 |
+| `GET /api/loose-movies` | app | 直接放在媒体库根目录的影片，参数与响应同 `/api/movies`（DIFF-122） |
 | `GET /modules/manifest.json` | public | 前端功能包清单，不缓存 |
 | `GET /modules/<id>/<version>-<hash>/*` | public | 功能包静态文件，`Cache-Control: public, max-age=31536000, immutable`；Android 跨源访问时返回 CORS 头 |
 

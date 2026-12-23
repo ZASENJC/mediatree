@@ -3,6 +3,7 @@
 //! It describes the running installation and is never replaced by a restore. The host
 //! writes nothing to `browser.db`.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use contracts::events::EventEnvelope;
@@ -19,6 +20,10 @@ pub use swaps::{BadVersion, SwapOutcome, SwapRecord};
 
 /// The database file name inside the data directory.
 pub const RUNTIME_DB_FILE: &str = "runtime.db";
+
+/// What a damaged database is renamed to, for whoever wants to look at it. Its being there
+/// also proves that this installation has been in use.
+pub const DAMAGED_DB_FILE: &str = "runtime.db.damaged";
 
 /// Set once an administrator has existed; keeps first-run setup closed afterwards.
 pub const ADMIN_CONFIGURED: &str = "admin_configured";
@@ -115,6 +120,8 @@ CREATE TABLE IF NOT EXISTS bad_versions (
 pub enum RuntimeDbError {
     /// SQLite rejected a statement or could not open the file.
     Sqlite(rusqlite::Error),
+    /// The file is not a database, or its structure is broken.
+    Damaged(String),
     /// An event's `data` could not be serialised, so it could not be stored.
     EventPayload(String),
     /// A filesystem step failed (creating the data directory).
@@ -134,6 +141,7 @@ impl std::fmt::Display for RuntimeDbError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RuntimeDbError::Sqlite(error) => write!(formatter, "runtime.db: {error}"),
+            RuntimeDbError::Damaged(detail) => write!(formatter, "runtime.db: {detail}"),
             RuntimeDbError::EventPayload(detail) => {
                 write!(formatter, "runtime.db: event payload: {detail}")
             }
@@ -143,6 +151,45 @@ impl std::fmt::Display for RuntimeDbError {
 }
 
 impl std::error::Error for RuntimeDbError {}
+
+impl RuntimeDbError {
+    fn is_damage(&self) -> bool {
+        use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
+        match self {
+            RuntimeDbError::Damaged(_) => true,
+            RuntimeDbError::Sqlite(error) => {
+                matches!(
+                    error.sqlite_error_code(),
+                    Some(DatabaseCorrupt | NotADatabase)
+                )
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Renames the database with its log. The log goes first: beside a new database, it would
+/// be taken for that one's.
+fn set_aside(data_dir: &Path) -> Result<(), RuntimeDbError> {
+    for part in ["-shm", "-wal", ""] {
+        let from = data_dir.join(format!("{RUNTIME_DB_FILE}{part}"));
+        let to = data_dir.join(format!("{DAMAGED_DB_FILE}{part}"));
+        let moved = match std::fs::rename(&from, &to) {
+            // One from an earlier time does not belong to this database.
+            Err(error) if error.kind() == ErrorKind::NotFound => std::fs::remove_file(&to),
+            moved => moved,
+        };
+        match moved {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                return Err(RuntimeDbError::Io {
+                    detail: format!("cannot rename {}: {error}", from.display()),
+                })
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
 
 /// One row of `modules`: what `/api/modules` reports from disk, minus live probes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -209,6 +256,37 @@ pub struct RuntimeDb {
 }
 
 impl RuntimeDb {
+    /// Opens the database, after replacing one that is damaged by an empty one. It holds
+    /// nothing the library depends on. Returns also what was wrong with it.
+    ///
+    /// # Errors
+    ///
+    /// As [`RuntimeDb::open`], for anything but damage.
+    pub fn open_or_replace(
+        data_dir: impl AsRef<Path>,
+    ) -> Result<(Self, Option<String>), RuntimeDbError> {
+        let data_dir = data_dir.as_ref();
+        match Self::open(data_dir).and_then(Self::checked) {
+            Err(error) if error.is_damage() => {
+                set_aside(data_dir)?;
+                Ok((Self::open(data_dir)?, Some(error.to_string())))
+            }
+            opened => Ok((opened?, None)),
+        }
+    }
+
+    /// Reads every page, because opening does not notice a damaged one.
+    fn checked(self) -> Result<Self, RuntimeDbError> {
+        let found: String = self
+            .conn
+            .query_row("PRAGMA quick_check(1)", [], |row| row.get(0))?;
+        if found == "ok" {
+            Ok(self)
+        } else {
+            Err(RuntimeDbError::Damaged(found))
+        }
+    }
+
     /// Opens (creating if needed) `<data_dir>/runtime.db` and applies the schema.
     ///
     /// # Errors

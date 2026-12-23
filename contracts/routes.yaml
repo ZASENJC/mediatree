@@ -523,7 +523,7 @@ routes:
       body_fields: [javdb_base_url, tmdb_access_token, scrape_concurrency_per_library, scrape_global_concurrency, scraper_api_concurrency, scraper_http_timeout, update_check_enabled, update_check_interval_hours]
     responses:
       200: "{ok: true}"
-    diffs: [DIFF-006]
+    diffs: [DIFF-006, DIFF-131, DIFF-133]
     notes: "Values containing '***' are ignored so a masked read-back cannot overwrite the token. Rust writes config.json atomically (DIFF-006)."
   - id: user_state.recent_watched
     method: GET
@@ -897,7 +897,7 @@ routes:
       body: multipart
       body_fields: [data, file]
     responses:
-      200: multipart upload -> "{ok: true, cover_local: str}"; URL source -> "{ok: true, cover_local: str|null, cover_remote: str}"
+      200: 'multipart upload -> "{ok: true, cover_local: str}"; URL source -> "{ok: true, cover_local: str|null, cover_remote: str}"'
       400: "{detail: 'No cover source provided'}"
       404: "{detail: 'Not Found'}"
     diffs: [DIFF-049, DIFF-080, DIFF-081]
@@ -920,7 +920,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'No fields to update'}"
-    diffs: []
+    diffs: [DIFF-132]
     notes: Only the five whitelisted columns are writable.
   - id: catalog.media_roots
     method: GET
@@ -1021,7 +1021,7 @@ routes:
       body: none
       body_fields: []
     responses:
-      200: JavdbResult on a hit; "{error: 'Not found'}" when the code is unknown (both are 200)
+      200: 'JavdbResult on a hit; "{error: ''Not found''}" when the code is unknown (both are 200)'
       400: "{detail: 'Javdatabase is only available for libraries using the javdatabase scraper'}"
     diffs: [DIFF-129]
     notes: "No frontend caller: kept for scripts. media_root is canonicalized through _require_enabled_media_root."
@@ -1117,7 +1117,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'Bad Request'}"
-    diffs: []
+    diffs: [DIFF-131]
     notes: Empty tag raises 400 without a detail string.
   - id: catalog.movie_tags.remove
     method: DELETE
@@ -1255,7 +1255,7 @@ routes:
       200: FileResponse (mimetype by extension)
       401: "{detail: 'Library password required' | 'Unauthorized'}"
       404: "{detail: 'Not Found'}"
-    diffs: [DIFF-004, DIFF-011]
+    diffs: [DIFF-004, DIFF-011, DIFF-131]
     notes: "axum catch-all: FastAPI's {file_path:path} also matches an empty tail, axum's {*file_path} needs one segment, so the handler must return 404 for the empty case. Response is FileResponse, which does honour Range through Starlette (verified locally: bytes=2-5 -> 206, bytes=-4 -> 206 suffix, bytes=999- -> 416) though /api/stream is the path the player actually uses. No endpoints.ts method: Home.tsx builds /api/media/<path> inline and wraps it in resolveMediaUrl, so the media token arrives as ?token=. Library-password branch is unreachable dead code because _require_media_access already passed, i.e. _has_media_access(request) is true (F-09 / DIFF-011)."
   - id: metadata.folder_backdrops
     method: GET
@@ -1553,7 +1553,7 @@ routes:
       200: "{token: str, ok: true}"
       409: "{detail: 'Authentication is already initialized'}"
       400: "{detail: 'username required' | 'password must be at least 8 characters'}"
-    diffs: [DIFF-006]
+    diffs: [DIFF-006, DIFF-131]
     notes: Must stay closed when config.json is unreadable (DIFF-006).
   - id: gateway.auth_status
     method: GET
@@ -2120,7 +2120,7 @@ routes:
       200: "audio/x-mpegurl with Content-Disposition attachment; filename=mediatree-<id>.m3u"
       404: "{detail: 'Not Found'}"
       401: "{detail: 'Unauthorized'}"
-    diffs: [DIFF-004]
+    diffs: [DIFF-004, DIFF-133]
     notes: "axum cannot express a literal suffix on a parameter segment ('/api/external-play/{movie_id}.m3u' panics with 'Only one parameter is allowed per path segment'), so the route takes {filename} and the handler parses '<id>.m3u'. Python answers 422 for a non-integer id; the Rust handler must reproduce 422 rather than 404. Rewrites a 0.0.0.0/[::] host to 127.0.0.1 when building absolute URLs."
   - id: subtitles.fonts.list
     method: GET
@@ -2158,7 +2158,7 @@ routes:
       200: "font headers only; Cache-Control: public, max-age=86400"
       404: "{detail: 'Not Found'}"
     diffs: []
-    notes: "HEAD half of api_default_subtitle_font (line 202). Same handler as the GET entry. frontend_callers is empty on purpose (A2, ADR-013): api.defaultSubtitleFontUrl only builds a URL string and the browser issues a GET, so nothing in the frontend ever sends a HEAD request. The route still exists because HEAD is legitimate from caches and external clients.
+    notes: "HEAD half of api_default_subtitle_font (line 202). Same handler as the GET entry. frontend_callers is empty on purpose (A2, ADR-013): api.defaultSubtitleFontUrl only builds a URL string and the browser issues a GET, so nothing in the frontend ever sends a HEAD request. The route still exists because HEAD is legitimate from caches and external clients."
   - id: subtitles.fonts.default.get
     method: GET
     path: /api/subtitle-fonts/default

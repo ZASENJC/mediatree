@@ -8,7 +8,7 @@ use mt_naming::{
     infer_season_number,
 };
 use mt_store::pyjson::{py_json_dumps, Value};
-use mt_store::queries::metadata::{episode_files, folders_below, stored_movie, EpisodeFile};
+use mt_store::queries::metadata::{episode_files, folders_below, stored_movie, FolderReach};
 use mt_store::queries::QueryError;
 use mt_store::{ReadOnlyStore, Row};
 use sdk::web::Failure;
@@ -23,6 +23,9 @@ use crate::plugin::{Context, PluginError};
 use crate::resolve::parent_of;
 
 const PARALLEL_EPISODES: usize = 4;
+
+/// 影片 ID 和它的集号。
+pub type Numbered = (i64, i64);
 
 /// 某个剧集的某一季。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +75,7 @@ impl Metadata {
         &self,
         source: Source<'_>,
         season: Season,
-        files: &[EpisodeFile],
+        files: &[Numbered],
         credits: bool,
     ) -> Result<Option<Vec<EpisodeEntry>>, PluginError> {
         let listed = self.episode_list(source, season).await?;
@@ -88,7 +91,7 @@ impl Metadata {
         &self,
         source: Source<'_>,
         merge: Merge,
-        files: &[EpisodeFile],
+        files: &[Numbered],
     ) -> Result<Vec<EpisodeEntry>, PluginError> {
         let Merge { season, offset } = merge;
         let listed = self.episode_list(source, season).await?;
@@ -104,15 +107,12 @@ impl Metadata {
         source: Source<'_>,
         folder: &str,
         season: Season,
-        files: &[EpisodeFile],
+        files: &[Numbered],
     ) -> Result<Vec<EpisodeEntry>, Failure> {
-        let failed = |error: PluginError| {
-            Failure::text(400, format!("没有取到分集资料，保留了原来的内容：{error}"))
-        };
         if let Some(matched) = self
             .match_season(source, season, files, true)
             .await
-            .map_err(failed)?
+            .map_err(no_episodes)?
         {
             return Ok(matched);
         }
@@ -120,21 +120,25 @@ impl Metadata {
             Some(merge) => self
                 .match_merged(source, merge, files)
                 .await
-                .map_err(failed),
+                .map_err(no_episodes),
             None => Ok(Vec::new()),
         }
     }
 
-    /// 目录里的视频。读不到时按没有处理，不影响影片本身的资料。
-    pub async fn files(&self, library: &str, folder: &str) -> Vec<EpisodeFile> {
+    /// 目录里认得出集号的视频。读不到时按没有处理，不影响影片本身的资料。
+    pub async fn files(&self, library: &str, folder: &str) -> Vec<Numbered> {
         let (library, name) = (library.to_owned(), folder.to_owned());
-        let read = self
-            .database
-            .read(move |store| episode_files(store.connection(), &library, &name));
-        read.await.unwrap_or_else(|error| {
+        let read = self.database.read(move |store| {
+            episode_files(store.connection(), &library, &name, FolderReach::Subtree)
+        });
+        let files = read.await.unwrap_or_else(|error| {
             tracing::warn!(folder, %error, "cannot list the episodes of a folder");
             Vec::new()
-        })
+        });
+        let files = files.into_iter();
+        files
+            .filter_map(|file| Some((file.id, episode_number(&file.path)?)))
+            .collect()
     }
 
     /// 按前面各季已匹配到的位置，推算这一季并在哪里。前面的季要先写进数据库。
@@ -193,18 +197,15 @@ impl Metadata {
         season: Season,
         offset: i64,
         listed: &[Value],
-        files: &[EpisodeFile],
+        files: &[Numbered],
         credits: bool,
     ) -> Vec<EpisodeEntry> {
         let mut matched = Vec::new();
-        for file in files {
-            let Some(number) = episode_number(&file.path) else {
-                continue;
-            };
+        for (movie_id, number) in files {
             let number = number + offset;
             let is_it = |episode: &&Value| matches!(member(episode, "episode_number"), Some(Value::Int(n)) if *n == number);
             if let Some(episode) = listed.iter().find(is_it) {
-                let entry = self.episode_entry(source, season, file.id, number, episode, credits);
+                let entry = self.episode_entry(source, season, *movie_id, number, episode, credits);
                 matched.push(entry.boxed());
             }
         }
@@ -290,7 +291,7 @@ fn last_episode(
 ) -> Result<Option<(i64, i64)>, QueryError> {
     let connection = store.connection();
     let mut last: Option<(i64, i64)> = None;
-    for file in episode_files(connection, library, folder)? {
+    for file in episode_files(connection, library, folder, FolderReach::Subtree)? {
         let Some(row) = stored_movie(connection, file.id)? else {
             continue;
         };
@@ -310,7 +311,7 @@ fn last_episode(
 /// 前面各季依次是 `(TMDB 季号, 最大集号)`，返回接在哪一季的第几集之后。
 ///
 /// 每一季的长度取最大集号而不是文件数，缺集和重复的版本才不会让集号错位（DIFF-107）。
-fn merge_after(before: &[(i64, i64)]) -> Option<(i64, i64)> {
+pub fn merge_after(before: &[(i64, i64)]) -> Option<(i64, i64)> {
     let (&(target, first), rest) = before.split_first()?;
     let offset = rest.iter().fold(first, |offset, &(season, last)| {
         if season == target {
@@ -323,15 +324,15 @@ fn merge_after(before: &[(i64, i64)]) -> Option<(i64, i64)> {
     (offset > 0).then_some((target, offset))
 }
 
-/// 影片行对应的分集文件。
+/// 用户点的操作取不到分集资料。
+pub fn no_episodes(error: PluginError) -> Failure {
+    Failure::text(400, format!("没有取到分集资料，保留了原来的内容：{error}"))
+}
+
+/// 影片行和文件名里的集号。
 #[must_use]
-pub fn episode_file(row: &Row) -> EpisodeFile {
-    let text = |name: &str| row.text(name).map(str::to_owned);
-    EpisodeFile {
-        id: row.id().unwrap_or_default(),
-        path: text("path").unwrap_or_default(),
-        code: text("code"),
-    }
+pub fn numbered(row: &Row) -> Option<Numbered> {
+    Some((row.id()?, episode_number(row.text("path")?)?))
 }
 
 /// 文件名里的集号。

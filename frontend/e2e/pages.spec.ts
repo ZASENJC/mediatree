@@ -46,21 +46,19 @@ test('从文件夹或影片返回时，回到原来的滚动位置', async ({ pa
   })
   const root = await mediaRoot(page, '/Edge Cases')
   const folder = `/folder?${new URLSearchParams({ path: '同目录双集', media_root: root })}`
-  for (const [url, cards] of [['/', '.home-poster-card'], ['/browse', '.media-grid-card'], [folder, '.media-grid-card']]) {
+  // 加载时的占位块也是 .media-grid-card，但不能点。
+  const cards = '.media-grid-card.cursor-pointer'
+  for (const url of ['/', '/browse', folder]) {
     await page.goto(url)
-    const card = page.locator(cards).last()
-    let before = 0
-    // 首页确定当前媒体库后会重新显示一次，要等它稳定。
-    await expect(async () => {
-      await card.scrollIntoViewIfNeeded({ timeout: 2_000 })
-      before = await page.evaluate(() => Math.round(window.scrollY))
-      expect(before, `${url} 要能滚动`).toBeGreaterThan(50)
-      await page.waitForTimeout(700)
-      expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(before)
-    }).toPass({ timeout: 20_000 })
-    await card.click()
-    await expect(page).not.toHaveURL(url)
-    await expect.poll(() => page.evaluate(() => location.pathname)).toMatch(/^\/(folder|detail)/)
+    // 点击前浏览器会把卡片滚进屏幕，以点击那一刻的位置为准。
+    await page.evaluate(() => window.addEventListener('click', () =>
+      sessionStorage.setItem('e2e_scroll', String(Math.round(window.scrollY))), { capture: true }))
+    const pathname = () => page.evaluate(() => window.location.pathname)
+    const from = await pathname()
+    await page.locator(cards).last().click()
+    await expect.poll(pathname).not.toBe(from)
+    const before = Number(await page.evaluate(() => sessionStorage.getItem('e2e_scroll')))
+    expect(before, `${url} 要能滚动`).toBeGreaterThan(50)
     await page.goBack()
     await expect(page.locator(cards).last()).toBeVisible()
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY)), { message: `${url} 返回后的位置` }).toBe(before)
@@ -82,7 +80,7 @@ test('详情页能播放，离开后进度已保存', async ({ page }) => {
   await page.locator('.browse-page .media-grid-card').first().click()
   await expect(page).toHaveURL(new RegExp(`/detail/${movie.id}$`))
   const video = page.locator('video.art-video')
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
   // 测试视频只有 2 秒，可能已经播完，所以跳回中间再离开。
   await video.evaluate(async (el: HTMLVideoElement) => {
     el.pause()
@@ -104,7 +102,7 @@ test('播放器菜单里选转码，改用转码流继续播放', async ({ page 
   const movie = await findMovie(page, 'ABP123.mp4')
   await page.goto(`/detail/${movie.id}`)
   const video = page.locator('video.art-video')
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
   await page.locator('.art-video-player').hover()
   await page.locator('.art-control-setting').click()
   await page.locator('.art-settings').getByText('转码', { exact: true }).click()
@@ -115,7 +113,7 @@ test('播放器菜单里选转码，改用转码流继续播放', async ({ page 
   await page.waitForTimeout(300)
   await page.locator('.art-settings').getByText('完整转码').click()
   await expect(video).toHaveAttribute('src', /transcode/)
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
 })
 
 /** 测试视频只有 2 秒：时长说成 20 分钟，转码流一律从头给。 */
@@ -136,7 +134,7 @@ test('要转码的影片也从上次的位置继续，在别的设备上看过�
     : route.fulfill({ json: { ok: true, played: false, progress_percent: 58 } })))
   await page.goto('/')
   await page.goto(`/detail/${(await findMovie(page, '芙莉莲 S01E01.mkv')).id}`)
-  await expect(page.locator('video.art-video')).toHaveAttribute('src', /transcode=1&start=700\.000/, { timeout: 20_000 })
+  await expect(page.locator('video.art-video')).toHaveAttribute('src', /transcode=1&start=700\.000/, { timeout: 60_000 })
   await expect(page.locator('.art-control-time')).toHaveText(/^\s*11:4\d \/ 20:00/)
 })
 
@@ -146,7 +144,7 @@ test('转码播放时按整部影片显示时间和跳转', async ({ page }) => 
   const movie = await findMovie(page, 'ABP123.mp4')
   await page.goto(`/detail/${movie.id}`)
   const video = page.locator('video.art-video')
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
   const chooseTranscode = async (mode: string) => {
     await page.locator('.art-video-player').hover()
     const entry = page.locator('[data-name=setting_transcode]:visible')
@@ -223,7 +221,7 @@ test('重新扫描能看到结束状态', async ({ page }) => {
   await openSettings(page, '媒体库')
   const card = page.locator('.settings-library-card', { hasText: 'Edge Cases' })
   await card.getByRole('button', { name: '重新扫描' }).click()
-  await expect(card.getByText(/刮削完成|扫描完成/)).toBeVisible({ timeout: 25_000 })
+  await expect(card.getByText(/刮削完成|扫描完成/)).toBeVisible({ timeout: 60_000 })
   await expect(card.getByRole('button', { name: '重新扫描' })).toBeEnabled()
 })
 

@@ -12,6 +12,7 @@ use crate::*;
 
 mod diffs;
 mod loose;
+mod series;
 
 const APPROVED: &str = include_str!("tests/approved.txt");
 
@@ -628,31 +629,17 @@ fn media_types() {
     seen.finish();
 }
 
+/// Local metadata no longer stops scraping (DIFF-130), so its two predicates are gone.
 #[test]
 fn scraping_predicates() {
     let file = golden("title_match.predicates.json");
     let mut seen = Mismatches::default();
     for row in rows(&file, "results") {
         let movie = &row["movie"];
-        let metadata = metadata_text(movie);
-        let cover = movie["cover_local"].as_str();
-        let meaningful = metadata
-            .as_deref()
-            .is_some_and(has_meaningful_local_metadata);
-        seen.check(
-            "meaningful",
-            movie,
-            Some(meaningful),
-            row["_meaningful_local_metadata"].as_bool(),
-        );
-        // Python only tested the cover's length; the file must exist now.
-        let local = has_local_data(metadata.as_deref(), cover, |cover| cover.len() < 80);
-        seen.check("local", movie, Some(local), row["has_local_data"].as_bool());
-        assert!(!has_local_data(metadata.as_deref(), cover, |_| false));
         let bangumi = movie["bangumi_id"].as_i64().map(|id| id.to_string());
         let columns = ScrapedColumns {
             title: movie["title"].as_str(),
-            cover_local: cover,
+            cover_local: movie["cover_local"].as_str(),
             cover_remote: movie["cover_remote"].as_str(),
             tmdb_id: movie["tmdb_id"].as_i64(),
             source_id: movie["source_id"].as_str(),

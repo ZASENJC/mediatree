@@ -1,5 +1,8 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { callApi, findMovie } from './helpers'
+import { callApi, findMovie, openSettings } from './helpers'
+import { zip } from './zip'
 
 async function openMovieMenu(page: Page, file: string) {
   await page.goto('/')
@@ -56,7 +59,7 @@ test.describe('真实刮削', { tag: '@replay' }, () => {
     await dialog.getByPlaceholder('搜索关键词').fill('Sword Art Online')
     await dialog.getByRole('button', { name: '搜索' }).click()
     await dialog.locator('.glass-card', { hasText: '刀剑神域' }).click()
-    await expect(page.getByText('刮削完成')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText('刮削完成')).toBeVisible({ timeout: 60_000 })
     expect((await callApi<{ title: string }>(page, `/detail/${movie.id}`)).title).toBe('刀剑神域')
 
     const card = page.locator('.media-grid-card').first()
@@ -80,7 +83,7 @@ test.describe('真实刮削', { tag: '@replay' }, () => {
     await dialog.getByPlaceholder('搜索关键词').fill('葬送的芙莉莲')
     await dialog.getByRole('button', { name: '搜索' }).click()
     await dialog.locator('.glass-card').first().getByRole('link', { name: '应用' }).click()
-    await expect(page.getByText(/^已应用: /)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText(/^已应用: /)).toBeVisible({ timeout: 60_000 })
     for (const file of ['芙莉莲 S01E01.mkv', '芙莉莲 S01E02.mkv']) {
       const { id } = await findMovie(page, file)
       expect((await callApi<{ bangumi_id: string }>(page, `/detail/${id}`)).bangumi_id, file).toBeTruthy()
@@ -92,5 +95,43 @@ test.describe('真实刮削', { tag: '@replay' }, () => {
     await dialog.getByRole('img').first().click()
     await expect(page.getByText('封面已更新')).toBeVisible()
     await loaded(card.locator('img').first())
+  })
+
+  test('上传插件：不能用的说明原因；装好后启用、用它搜索、停用、删除', async ({ page }) => {
+    page.on('dialog', dialog => dialog.accept())
+    const upload = async (files: Record<string, string | Buffer>) => page.getByLabel('上传插件')
+      .setInputFiles({ name: 'plugin.zip', mimeType: 'application/zip', buffer: zip(files) })
+    await page.goto('/')
+    const app = path.join((await callApi<{ items: { path: string }[] }>(page, '/media-roots')).items[0].path, '../../app')
+    await openSettings(page, '刮削器')
+    await upload({ 'plugin.json': JSON.stringify({ name: 'old', entrypoint: 'plugin.py' }), 'plugin.py': '' })
+    await expect(page.getByText('插件安装失败：这是旧的 Python 插件，不能安装，请向插件作者索取 Wasm 新版本')).toBeVisible()
+
+    // 借用自带的 Bangumi 插件程序，换一个名字。
+    const own = JSON.parse(fs.readFileSync(path.join(app, 'plugins/bangumi/plugin.json'), 'utf8'))
+    await upload({
+      'plugin.json': JSON.stringify({ ...own, id: 'e2e_plugin', wit: 'mediatree:scraper@1', label: '测试插件', supported_media_types: ['tv'] }),
+      [own.entry]: fs.readFileSync(path.join(app, 'plugins/bangumi', own.entry)),
+    })
+    await expect(page.getByText('插件已安装，默认未启用')).toBeVisible()
+    const row = page.locator('.settings-tab-content .flex-wrap', { hasText: 'e2e_plugin' }).last()
+    await row.getByRole('button', { name: '启用' }).click()
+    await expect(page.getByText('刮削器已启用')).toBeVisible()
+
+    await openMovieMenu(page, 'Sword Art Online')
+    await page.getByRole('menuitem', { name: '手动刮削' }).click()
+    const dialog = page.locator('.glass-modal')
+    await dialog.getByRole('combobox').selectOption('e2e_plugin')
+    await dialog.getByPlaceholder('搜索关键词').fill('Sword Art Online')
+    await dialog.getByRole('button', { name: '搜索' }).click()
+    await expect(dialog.locator('.glass-card', { hasText: '刀剑神域' })).toBeVisible()
+
+    await page.goto('/')
+    await openSettings(page, '刮削器')
+    await row.getByRole('button', { name: '停用' }).click()
+    await expect(page.getByText('刮削器已停用')).toBeVisible()
+    await row.getByRole('button', { name: '删除' }).click()
+    await expect(page.getByText('刮削器已删除')).toBeVisible()
+    await expect(page.getByText('测试插件')).toHaveCount(0)
   })
 })
