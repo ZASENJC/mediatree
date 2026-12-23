@@ -5,6 +5,7 @@ use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 
 use mt_fs::{ArchiveError, Limits, Root};
+use mt_store::removed::FOLDER;
 
 use crate::module::Paths;
 use crate::refusal::Refusal;
@@ -125,17 +126,20 @@ fn unpack(archive: &Path, target: &Path, paths: &Paths, limits: Limits) -> Resul
     Ok(())
 }
 
-/// 只留下备份会包含的三项。返回其中的数据库。
+/// 只留下备份会包含的内容。返回其中的数据库。
 fn inspect(contents: &Path) -> Result<Option<PathBuf>, Refusal> {
     let database = contents.join("browser.db");
     let database = database.is_file().then_some(database);
     if let Some(database) = &database {
         check(database)?;
     }
-    let mut useful = database.is_some();
+    let has_database = database.is_some();
+    let mut useful = has_database;
     for entry in fs::read_dir(contents).into_iter().flatten().flatten() {
         let (name, path) = (entry.file_name(), entry.path());
-        if path.is_dir() && artwork::DIRECTORIES.iter().any(|known| name == *known) {
+        // 清理存档要与数据库配套，不能单独换。
+        let known = artwork::DIRECTORIES.iter().any(|known| name == *known);
+        if path.is_dir() && known && (has_database || name != FOLDER) {
             useful = true;
         } else if Some(&path) != database.as_ref() {
             let removed = if path.is_dir() {

@@ -26,7 +26,8 @@ pub const TASK: &str = "backup";
 const SCOPE: &str = "server";
 
 /// 随备份列表给界面显示。
-const NOTE: &str = "备份包含影片库、观看记录、收藏与标签，完整备份另含封面和剧照。\
+const NOTE: &str =
+    "备份包含影片库、观看记录、收藏与标签，完整备份另含封面、剧照和最近清理掉的影片记录。\
     备份不含设置（包括登录账号）和上传的字幕字体，换机器时请另行保存。";
 
 #[derive(Debug, Serialize)]
