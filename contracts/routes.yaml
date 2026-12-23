@@ -2325,7 +2325,7 @@ routes:
       200: "{ok: true, message: '已安装应用包 <ver>，服务正在重启...', version, update_type: 'app-package'}"
       400: "{detail: 'version required'}"
       500: "{detail: <error from perform_update>}"
-    diffs: [DIFF-053, DIFF-126]
+    diffs: [DIFF-053, DIFF-126, DIFF-142]
     notes: "mode in {auto, app-package, docker-image}; unsupported mode comes back as ok=false from perform_update, which the route turns into 500. Timeout 0: the download can take minutes."
   - id: updater.status
     method: GET
@@ -2362,7 +2362,7 @@ routes:
     responses:
       200: "{ok: true, message: '已回滚到 <ver>，服务正在重启...', version}"
       400: "{detail: '没有可回滚的上一版本。' | <error>}"
-    diffs: [DIFF-128]
+    diffs: [DIFF-128, DIFF-142]
     notes: Rolling back from an app-package to the image built-in version removes releases/current.
   - id: updater.changelog
     method: GET

@@ -2119,6 +2119,20 @@ diff_rules:
     verify: "backup 具名测试。"
     reason: "旧版从不清理下载过的核心备份。"
 
+  - id: R-142
+    diff: DIFF-142
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.perform, updater.rollback]}
+    compare:
+      mode: conditional
+      when: {target_version: older-than-image}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {status: 400, body_has: [detail]}}
+      else: {mode: identical}
+    verify: "updater 具名测试。"
+    reason: "旧版报告成功，重启后仍运行镜像里的版本。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
