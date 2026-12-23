@@ -24,6 +24,7 @@ pub mod paths;
 pub mod platform;
 pub mod proxy;
 pub mod routing;
+pub mod server;
 pub mod service;
 pub mod spa;
 pub mod static_files;

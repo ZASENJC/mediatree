@@ -60,6 +60,17 @@ async fn recorded_requests_get_the_same_answers() {
             continue;
         }
         assert_eq!(expected["status"], reply.status.as_u16(), "{name}");
+        // DIFF-123：断网时多出 `error`，其余逐字节相同。
+        if ["updater.check.normal", "updater.check.registry-sync"].contains(&name) {
+            let error = format!(",\"error\":{}}}", reply.json()["error"]);
+            let rest = reply.text().strip_suffix(&error).unwrap();
+            assert_eq!(
+                format!("{rest}}}"),
+                text(&expected["body"]["text"]),
+                "{name}"
+            );
+            continue;
+        }
         let (mut actual, mut body) = (
             reply.text().to_owned(),
             text(&expected["body"]["text"]).to_owned(),

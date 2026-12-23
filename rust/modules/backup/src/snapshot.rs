@@ -6,7 +6,8 @@ use jiff::ZonedDateTime;
 use sdk::web::blocking;
 
 use crate::refusal::Refusal;
-use crate::{space, Backup};
+use crate::staging::Staging;
+use crate::{removed, space, Backup};
 
 /// 未完成的快照。启动时删除，列表里不出现。
 pub const PARTIAL_PREFIX: &str = ".partial-";
@@ -74,6 +75,29 @@ impl Backup {
     /// 生成快照。
     pub(crate) async fn snapshot(&self) -> Result<Snapshot, Refusal> {
         let _turn = self.take_turn().await?;
+        self.take_snapshot().await
+    }
+
+    /// 数据库快照，以及与它配套的清理存档的副本。
+    ///
+    /// 存档在快照前后各复制一次：中间恢复的影片只在前一次里，中间清理的只在后一次里。
+    /// 两边都有的影片，恢复后由 storaged 去掉多余的。
+    pub(crate) async fn full_snapshot(&self) -> Result<(Snapshot, Staging), Refusal> {
+        let _turn = self.take_turn().await?;
+        let failed = |error| Refusal::io("备份", &error);
+        let data = self.paths.data.clone();
+        let copied = blocking(move || {
+            let copies = Staging::create(&data)?;
+            removed::copy(&data, &copies.contents()).map(|()| copies)
+        });
+        let copies = copied.await.map_err(failed)?;
+        let snapshot = self.take_snapshot().await?;
+        let data = self.paths.data.clone();
+        let completed = blocking(move || removed::copy(&data, &copies.contents()).map(|()| copies));
+        Ok((snapshot, completed.await.map_err(failed)?))
+    }
+
+    async fn take_snapshot(&self) -> Result<Snapshot, Refusal> {
         let paths = self.paths.clone();
         let path = blocking(move || {
             let backups = paths.backups();

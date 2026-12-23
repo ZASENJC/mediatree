@@ -933,6 +933,8 @@ dependencies = [
  "hmac",
  "http-body-util",
  "httpdate",
+ "hyper",
+ "hyper-util",
  "mt-auth",
  "rustix",
  "serde",

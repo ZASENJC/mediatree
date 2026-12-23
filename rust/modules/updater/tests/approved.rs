@@ -5,7 +5,7 @@ mod support;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use mt_net::NetError;
+use mt_net::{NetError, Proxy, Unanswered};
 use serde_json::json;
 use support::{answer, cases, detail, file, golden, listing, perform, text, Member, Package, Rig};
 use tar::EntryType;
@@ -64,6 +64,61 @@ async fn each_kind_of_failure_has_its_own_status() {
         (reply.status.as_u16(), detail(&reply).as_str()),
         (500, "应用包 sha256 校验失败。")
     );
+}
+
+// DIFF-123：连不上上游时说明原因，否则空的版本列表看起来像“已是最新版本”。
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unreachable_upstream_is_explained() {
+    let rig = Rig::new("1.0.00").await;
+    let app = rig.app().await;
+    let check = "/api/update/check?include_registry_sync=1";
+    let host = |why| NetError::Unanswered {
+        host: "api.github.com".to_owned(),
+        why,
+        proxy: Proxy::Used,
+    };
+    for (failure, message) in [
+        (Err(NetError::Timeout), "连接 GitHub 超时"),
+        (Err(host(Unanswered::Late)), "连接 GitHub 超时"),
+        (
+            Err(host(Unanswered::Unconnected)),
+            "连接不上 GitHub，请检查网络连接和代理设置",
+        ),
+        (
+            answer(403, "{}"),
+            "GitHub 返回 403，请求过于频繁，请稍后再试",
+        ),
+        (answer(500, "{}"), "GitHub 返回 500"),
+        (answer(200, "<html>"), "GitHub 没有正常回答"),
+        (Err(cut()), "GitHub 没有正常回答"),
+    ] {
+        rig.site.intercept(move |_| Some(failure.clone()));
+        let reply = app.get(check).await;
+        assert_eq!(reply.status, 200);
+        let body = reply.json();
+        assert_eq!(body["error"], message);
+        assert_eq!(body["versions"], json!([]));
+        assert_eq!(body["has_update"], false);
+    }
+
+    // 有版本列表，只有 DockerHub 连不上。
+    rig.site.publish(&Package::new("1.1.02"));
+    rig.site.intercept(|hop| {
+        let is_docker = hop.url.as_str().contains("docker");
+        is_docker.then(|| answer(429, "{}"))
+    });
+    let body = app.get(check).await.json();
+    assert_eq!(
+        body["error"],
+        "DockerHub 返回 429，请求过于频繁，请稍后再试"
+    );
+    assert_eq!(body["versions"][0]["version"], "1.1.02");
+    assert_eq!(body["dockerhub_latest"]["status"], "unknown");
+
+    // 没有失败，也没有问 DockerHub 时，不出现这个字段。
+    let body = app.get("/api/update/check").await.json();
+    assert_eq!(body["has_update"], true);
+    assert!(body.get("error").is_none(), "{body}");
 }
 
 fn link(name: &str, kind: EntryType, target: &str) -> Member {

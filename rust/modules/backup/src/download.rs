@@ -81,9 +81,9 @@ async fn full(module: &Backup) -> Result<Response, Failure> {
     // Python 读取封面目录时会顺手创建它，所以归档里总有 `covers/`。
     std::fs::create_dir_all(module.paths.data.join("covers"))
         .map_err(|error| Refusal::io("备份", &error))?;
-    let snapshot = module.snapshot().await?;
+    let (snapshot, removed) = module.full_snapshot().await?;
     let headers = full_headers(&snapshot::stamp());
-    let archive = archive::stream(snapshot, module.paths.data.clone());
+    let archive = archive::stream(snapshot, removed, module.paths.data.clone());
     Ok((headers, Body::from_stream(archive)).into_response())
 }
 

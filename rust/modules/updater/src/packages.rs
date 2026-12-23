@@ -13,6 +13,7 @@ use rustix::fs::{renameat_with, RenameFlags, CWD};
 use rustix::io::Errno;
 use serde_json::Value;
 
+use crate::releases::PLATFORM;
 use crate::version::{self, bare};
 
 /// 本程序的镜像提供的运行环境版本。
@@ -20,6 +21,9 @@ pub const BASE_API: u64 = 2;
 /// `previous` 指向镜像内置版本时的值。
 pub const BASE: &str = "__base__";
 const STAGING: &str = ".staging";
+/// host 写在 `releases/` 里的文件：启动失败而被退回的版本，以及正在尝试启动的版本。
+const FAILED: &str = "failed";
+const STARTING: &str = "starting";
 
 static NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^v?[0-9]+(?:\.[0-9]+){1,3}(?:[-_][A-Za-z0-9][A-Za-z0-9._-]*)?$")
@@ -104,6 +108,19 @@ impl Packages {
             .map_or_else(String::new, |version| bare(&version).to_owned())
     }
 
+    /// 启动失败、已被 host 自动退回的版本，没有时为空。
+    pub fn failed(&self) -> String {
+        self.pointer(FAILED)
+    }
+
+    /// 换版本之前清掉上一次的启动记录，让 host 重新计数。
+    fn forget_attempts(&self) -> io::Result<()> {
+        for name in [FAILED, STARTING] {
+            remove_file(&self.releases.join(name))?;
+        }
+        Ok(())
+    }
+
     /// 启用已经解包到暂存目录的版本。`runtime` 是正在运行的版本，`from_base` 表示它来自镜像。
     pub fn activate(&self, version: &str, runtime: &str, from_base: bool) -> io::Result<()> {
         let staging = self.staging(version);
@@ -117,6 +134,7 @@ impl Packages {
         } else if from_base && runtime != version {
             self.point("previous", BASE)?;
         }
+        self.forget_attempts()?;
         self.point("current", version)
     }
 
@@ -142,12 +160,11 @@ impl Packages {
         if !current.is_empty() {
             self.point("previous", &current)?;
         }
-        if target != BASE {
-            return self.point("current", target);
-        }
-        match fs::remove_file(self.releases.join("current")) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
+        self.forget_attempts()?;
+        if target == BASE {
+            remove_file(&self.releases.join("current"))
+        } else {
+            self.point("current", target)
         }
     }
 
@@ -197,6 +214,13 @@ impl Packages {
     }
 }
 
+fn remove_file(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
 fn entries(directory: &Path) -> Vec<(String, PathBuf)> {
     let entries = fs::read_dir(directory).into_iter().flatten().flatten();
     entries
@@ -217,6 +241,7 @@ pub fn is_usable(directory: &Path) -> bool {
     present("bin/mt-host")
         && present("frontend/dist/index.html")
         && present("VERSION")
+        && manifest["platform"] == PLATFORM
         && manifest["base_api"]
             .as_u64()
             .is_some_and(|it| it <= BASE_API)

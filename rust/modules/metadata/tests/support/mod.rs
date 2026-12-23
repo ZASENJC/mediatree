@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+mod installation;
 mod plugin_host;
 mod plugins;
 mod storaged;
@@ -22,6 +23,8 @@ use sdk::testkit::{TestApp, TestWorld};
 use sdk::{Task, TaskState};
 use serde_json::{json, Map, Value};
 
+#[allow(unused_imports)]
+pub use installation::{component, Installation, TOKEN};
 #[allow(unused_imports)]
 pub use plugin_host::PluginHost;
 #[allow(unused_imports)]
@@ -97,6 +100,14 @@ impl Seed {
         self.0.push(filled);
         self
     }
+
+    pub fn write(&self, database: &Path) {
+        let (connection, _) = mt_store::open_and_migrate(database).unwrap();
+        for sql in &self.0 {
+            let done = connection.execute(sql, []);
+            done.unwrap_or_else(|error| panic!("{sql}: {error}"));
+        }
+    }
 }
 
 fn literal(value: &Value) -> String {
@@ -130,14 +141,7 @@ impl Rig {
         if let Some(original) = copy_of {
             fs::copy(original, &database).unwrap();
         }
-        {
-            let (connection, _) = mt_store::open_and_migrate(&database).unwrap();
-            for sql in &seed.0 {
-                connection
-                    .execute(sql, [])
-                    .unwrap_or_else(|e| panic!("{sql}: {e}"));
-            }
-        }
+        seed.write(&database);
         let storaged = Storaged::start(world.dir(), &data);
         storaged.serve(world.storaged());
         let plugins = Plugins::new(world.dir());
@@ -172,8 +176,7 @@ impl Rig {
 
     /// 其他模块对数据库的修改。
     pub fn edit(&self, sql: &str) {
-        let (connection, _) = mt_store::open_and_migrate(&self.database).unwrap();
-        assert!(connection.execute(sql, []).unwrap() > 0, "{sql}");
+        edit(&self.database, sql);
     }
 
     /// 能下载任何图片的 artwork 替身。
@@ -217,23 +220,11 @@ impl Rig {
 
     /// 每部影片的全部列，按路径。
     pub fn movies(&self) -> Movies {
-        let rows = self.rows("movies");
-        rows.into_iter()
-            .map(|row| (row["path"].as_str().unwrap().to_owned(), row))
-            .collect()
+        movies(&self.database)
     }
 
     pub fn rows(&self, table: &str) -> Vec<Map<String, Value>> {
-        let grant = ReadGrant::all_tables([table]);
-        let store = mt_store::open_readonly(&self.database, grant).unwrap();
-        let sql = format!("SELECT * FROM {table}");
-        let mut statement = store.connection().prepare(&sql).unwrap();
-        let rows = statement.query_map([], Row::read_all).unwrap();
-        rows.map(|row| match sdk::web::to_json(&row.unwrap().to_value()) {
-            Value::Object(row) => row,
-            other => panic!("{other}"),
-        })
-        .collect::<Vec<_>>()
+        rows(&self.database, table)
     }
 
     /// 发布过的 `metadata.applied`。
@@ -244,6 +235,30 @@ impl Rig {
             .filter(|event| event.kind == EventType::MetadataApplied);
         applied.map(|event| Value::Object(event.data)).collect()
     }
+}
+
+pub fn edit(database: &Path, sql: &str) {
+    let (connection, _) = mt_store::open_and_migrate(database).unwrap();
+    assert!(connection.execute(sql, []).unwrap() > 0, "{sql}");
+}
+
+pub fn movies(database: &Path) -> Movies {
+    let rows = rows(database, "movies").into_iter();
+    rows.map(|row| (row["path"].as_str().unwrap().to_owned(), row))
+        .collect()
+}
+
+fn rows(database: &Path, table: &str) -> Vec<Map<String, Value>> {
+    let grant = ReadGrant::all_tables([table]);
+    let store = mt_store::open_readonly(database, grant).unwrap();
+    let sql = format!("SELECT * FROM {table}");
+    let mut statement = store.connection().prepare(&sql).unwrap();
+    let rows = statement.query_map([], Row::read_all).unwrap();
+    rows.map(|row| match sdk::web::to_json(&row.unwrap().to_value()) {
+        Value::Object(row) => row,
+        other => panic!("{other}"),
+    })
+    .collect()
 }
 
 /// 变化的列，与金标的 `movies_delta_by_path` 同样的形状。

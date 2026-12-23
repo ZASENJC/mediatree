@@ -83,7 +83,7 @@ async fn a_lease_is_renewed_while_the_work_runs_and_released_after() {
     let work = |lease: sdk::Lease| async move {
         tokio::time::sleep(Duration::from_millis(1500)).await;
         lease
-            .command("scan.cleanup_missing", json!({ "ids": [1] }))
+            .command("scan.remove_movies", json!({ "movies": [] }))
             .await
     };
     let result: Result<_, StorageError> = storage.with_lease(&library(), SECOND, work).await;
@@ -136,14 +136,14 @@ async fn writes_wait_out_a_restore() {
     let paused = refuse_first("maintenance_in_progress", 409);
     world
         .storaged()
-        .on("scan.cleanup_missing", move |_| paused(&calls));
+        .on("scan.remove_movies", move |_| paused(&calls));
     // 续租遇到排队已满，不等于租约丢失。
     let renewals = AtomicU32::new(0);
     let busy = refuse_first("busy", 503);
     world.storaged().on("lease.renew", move |_| busy(&renewals));
     let work = |lease: sdk::Lease| async move {
-        let args = json!({ "ids": [1] });
-        lease.command("scan.cleanup_missing", args).await?;
+        let args = json!({ "movies": [] });
+        lease.command("scan.remove_movies", args).await?;
         tokio::time::sleep(Duration::from_millis(200)).await;
         Ok::<_, StorageError>(())
     };

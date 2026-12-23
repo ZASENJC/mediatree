@@ -49,8 +49,7 @@ pub enum ProxyError {
     Unsupported(String),
     /// No response head before the absolute route deadline.
     HeaderTimeout,
-    /// The client went away while the request was being forwarded. Not a user-facing
-    /// error: the connection is already gone.
+    /// The client went away or stopped sending while the request was being forwarded.
     ClientGone,
     /// An injected header value or the request target needs escaping. Never produced
     /// by a valid configuration: a `\r` or `\n` in a header value is a
@@ -72,7 +71,7 @@ impl std::fmt::Display for ProxyError {
             }
             Self::Unsupported(detail) => write!(formatter, "unsupported response: {detail}"),
             Self::HeaderTimeout => write!(formatter, "the module did not send headers in time"),
-            Self::ClientGone => write!(formatter, "the client closed the connection"),
+            Self::ClientGone => write!(formatter, "the client did not finish the request"),
             Self::UnsafeHeaderValue(name) => {
                 write!(formatter, "refusing to send an unsafe value in {name}")
             }
@@ -241,13 +240,20 @@ async fn response_or_upload(
         tokio::pin!(response);
         tokio::select! { biased;
             result = &mut response => result?,
-            sent = &mut upload => { sent.map_err(ProxyError::Request)?; return Ok((response.await?,None)); }
+            sent = &mut upload => { sent.map_err(upload_failed)?; return Ok((response.await?,None)); }
         }
     };
     if head.status >= 300 || length == Some(0) {
         return Ok((head, None));
     }
     Ok((head, Some(upload)))
+}
+
+fn upload_failed(error: std::io::Error) -> ProxyError {
+    match error.kind() {
+        std::io::ErrorKind::ConnectionAborted => ProxyError::ClientGone,
+        _ => ProxyError::Request(error),
+    }
 }
 
 async fn read_head<R: AsyncRead + Unpin>(

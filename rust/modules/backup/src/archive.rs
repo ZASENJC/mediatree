@@ -1,4 +1,4 @@
-//! 完整备份：`browser.db`、`covers/`、`stills/`，结构与 Python 的归档相同。
+//! 完整备份：结构与 Python 的归档相同，只多出 `removed/`，Python 恢复时会忽略它。
 
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Write};
@@ -8,21 +8,29 @@ use bytes::Bytes;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use futures_util::Stream;
+use mt_store::removed::FOLDER;
 use tar::{Builder, EntryType, Header};
 use tokio::sync::mpsc;
 
 use crate::snapshot::Snapshot;
+use crate::staging::Staging;
 
 const CHUNK: usize = 64 * 1024;
 /// 排队等待发送的块数。客户端读得慢时打包会停下来等它。
 const QUEUE: usize = 4;
 
 /// 边打包边输出。打包失败时流以错误结束，客户端看到的是中断而不是残缺的归档。
-pub fn stream(snapshot: Snapshot, data: PathBuf) -> impl Stream<Item = io::Result<Bytes>> {
+///
+/// `removed` 里是清理存档的副本，发完即删。
+pub fn stream(
+    snapshot: Snapshot,
+    removed: Staging,
+    data: PathBuf,
+) -> impl Stream<Item = io::Result<Bytes>> {
     let (sender, receiver) = mpsc::channel(QUEUE);
     tokio::task::spawn_blocking(move || {
         let output = BufWriter::with_capacity(CHUNK, Chunks(sender.clone()));
-        if let Err(error) = write(output, snapshot.path(), &data) {
+        if let Err(error) = write(output, snapshot.path(), &data, &removed.contents()) {
             if error.kind() == io::ErrorKind::BrokenPipe {
                 tracing::info!("the client stopped downloading a full backup");
             } else {
@@ -51,11 +59,11 @@ impl Write for Chunks {
     }
 }
 
-fn write(output: impl Write, database: &Path, data: &Path) -> io::Result<()> {
+fn write(output: impl Write, database: &Path, data: &Path, removed: &Path) -> io::Result<()> {
     let mut archive = Builder::new(GzEncoder::new(output, Compression::default()));
     append_file(&mut archive, database, Path::new("browser.db"))?;
-    for name in ["covers", "stills"] {
-        let directory = data.join(name);
+    for (parent, name) in [(data, "covers"), (data, "stills"), (removed, FOLDER)] {
+        let directory = parent.join(name);
         if directory.is_dir() {
             append_directory(&mut archive, &directory, Path::new(name))?;
         }

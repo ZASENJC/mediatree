@@ -64,8 +64,13 @@ async fn while_connected<F: Future<Output = io::Result<()>>>(
     };
     tokio::select! { biased;
         result = work => result,
-        () = connection.closed() => Err(io::Error::new(io::ErrorKind::ConnectionAborted,"downstream connection closed")),
+        () = connection.closed() => Err(interrupted()),
     }
+}
+
+/// The client, not the module, ended the upload.
+fn interrupted() -> io::Error {
+    io::Error::new(io::ErrorKind::ConnectionAborted, "upload interrupted")
 }
 
 /// Once all upstream response bytes have been received, their downstream owner may
@@ -176,7 +181,7 @@ async fn write<W: AsyncWrite + Unpin>(
 ) -> io::Result<()> {
     while let Some(frame) = body.frame().await {
         tokio::task::consume_budget().await;
-        let frame = frame.map_err(|_| io::Error::other("upload interrupted"))?;
+        let frame = frame.map_err(|_| interrupted())?;
         let Ok(data) = frame.into_data() else {
             continue;
         };

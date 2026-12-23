@@ -360,7 +360,7 @@ async fn unusable_packages_are_refused_with_a_reason() {
     let text = text.as_bytes();
     let many: Vec<_> = (0..33).map(|index| format!("{index}")).collect();
     let many: Vec<_> = many.iter().map(|name| (name.as_str(), &b""[..])).collect();
-    let zeros = vec![0; 65 * 1024 * 1024];
+    let zeros = vec![0; 33 * 1024 * 1024];
     let mut large = good.clone();
     large.resize(16 * 1024 * 1024 + 1, 0);
     let mut huge = good.clone();
@@ -380,7 +380,7 @@ async fn unusable_packages_are_refused_with_a_reason() {
         ("a.zip", huge, 413, "插件包不能超过 16 MB"),
         (
             "a.zip",
-            zip(&[("big", &zeros)]),
+            zip(&[("a", &zeros), ("b", &zeros)]),
             413,
             "插件包解压后不能超过 64 MB",
         ),
@@ -535,6 +535,13 @@ async fn a_plugin_that_cannot_start_stays_disabled() {
     );
 
     host.refuse("enable", None);
+    host.report(Some(("crashloop", "进程退出：exit status: 1")));
+    let expected = json!({ "detail": "Plugin load failed: 进程退出：exit status: 1" });
+    assert_eq!(change(&app, "mysite", "enable").await, (400, expected));
+    assert_eq!(listed(&app, "mysite").await.unwrap()["enabled"], false);
+    assert_eq!(host.remembered("mysite"), Some(("1.0.0".to_owned(), false)));
+
+    host.report(None);
     let (status, answer) = change(&app, "mysite", "enable").await;
     assert_eq!((status, &answer["plugin"]["error"]), (200, &json!("")));
 

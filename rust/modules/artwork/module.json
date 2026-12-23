@@ -41,7 +41,8 @@
     "fs": [
       { "path": "$MEDIA_ROOT", "mode": "ro" },
       { "path": "$DATA_DIR/covers", "mode": "rw" },
-      { "path": "$DATA_DIR/stills", "mode": "rw" }
+      { "path": "$DATA_DIR/stills", "mode": "rw" },
+      { "path": "$DATA_DIR/removed", "mode": "ro" }
     ],
     "net": ["image.tmdb.org", "www.themoviedb.org", "javdatabase.com", "bgm.tv", "bangumi.tv"],
     "exec": ["ffmpeg"]

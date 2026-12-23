@@ -155,3 +155,12 @@ routes:
     stream: false
     body: none
     notes: "媒体库健康检查：重复影片、疑似缺集、未刮削、缺封面、待确认。summary=1 只返回计数"
+  - id: catalog.loose_movies
+    method: GET
+    path: /api/loose-movies
+    owner: catalog
+    auth: app
+    timeout_ms: 120000
+    stream: false
+    body: none
+    notes: "直接放在媒体库根目录的影片，参数与响应同 /api/movies（DIFF-122）"

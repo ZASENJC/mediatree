@@ -27,6 +27,8 @@ struct State {
     calls: Vec<String>,
     refusals: BTreeMap<String, (u16, &'static str, String)>,
     is_answer_lost: bool,
+    is_starting: bool,
+    report: Option<(&'static str, String)>,
 }
 
 impl PluginHost {
@@ -98,6 +100,12 @@ impl PluginHost {
         self.state(|state| state.is_answer_lost = lose);
     }
 
+    /// 之后各插件都处于这个状态，附带原因；`None` 恢复正常。
+    pub fn report(&self, report: Option<(&'static str, &str)>) {
+        let report = report.map(|(state, reason)| (state, reason.to_owned()));
+        self.state(|state| state.report = report);
+    }
+
     /// 收到的命令，例如 `enable mysite 1.0.0`。
     pub fn calls(&self) -> Vec<String> {
         self.state(|state| std::mem::take(&mut state.calls))
@@ -106,14 +114,21 @@ impl PluginHost {
     fn list(&self) -> Json<Value> {
         let mut plugins = self.state(|state| state.plugins.clone());
         plugins.retain(|name, _| self.directory.join(name).exists());
+        let (state, error) = self.state(|state| match &state.report {
+            Some((state, reason)) => (*state, Some(reason.clone())),
+            // 先启动，下一次查看时就绪。
+            None if std::mem::take(&mut state.is_starting) => ("starting", None),
+            None => ("ready", None),
+        });
         let plugins = plugins.into_iter().map(|(name, (version, enabled))| {
+            let state = enabled.then_some(state);
             json!({ "name": name, "module": format!("plugin-{name}"), "builtin": false,
                 "enabled": enabled, "version": version, "versions": [version],
-                "state": null, "error": null })
+                "state": state, "error": error })
         });
         let builtin = json!({ "name": "tmdb", "module": "plugin-tmdb", "builtin": true,
-            "enabled": true, "version": "0.0.0", "versions": ["0.0.0"], "state": "ready",
-            "error": null });
+            "enabled": true, "version": "0.0.0", "versions": ["0.0.0"], "state": state,
+            "error": error });
         let plugins: Vec<_> = plugins.chain([builtin]).collect();
         Json(json!({ "plugins": plugins }))
     }
@@ -148,6 +163,7 @@ impl PluginHost {
             }
             "enable" if home.join(version).join("plugin.json").is_file() => {
                 self.remember(name, version, true);
+                self.state(|state| state.is_starting = true);
             }
             "disable" if self.remembered(name).is_some() => {
                 let (version, _) = self.remembered(name).unwrap();
