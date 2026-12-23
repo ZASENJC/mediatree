@@ -195,6 +195,7 @@ async fn a_download_that_does_not_end_is_cut_off_in_time() {
     assert!(stopped.elapsed() > Duration::from_secs(4), "it had time");
 }
 
+/// DIFF-096
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn repeated_failed_logins_have_to_wait() {
     let stack = Stack::start("configured", &[]).await;
@@ -217,6 +218,7 @@ async fn repeated_failed_logins_have_to_wait() {
     assert_eq!(log.matches("TRUSTED_PROXIES=127.0.0.1").count(), 1, "{log}");
 }
 
+/// DIFF-096
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn failed_logins_never_affect_somebody_who_is_signed_in() {
     let stack = Stack::start("configured", &[]).await;
@@ -289,6 +291,26 @@ async fn logins_that_do_not_wait_for_the_answer_are_counted_too() {
     }
 }
 
+/// DIFF-096
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn logins_and_basic_credentials_share_one_count() {
+    let stack = Stack::start("configured", &[]).await;
+    for attempt in 0..3 {
+        let wrong = stack.login(&format!("wrong password {attempt}"), "").await;
+        assert_eq!(wrong.status, 401);
+    }
+    for attempt in 0..2 {
+        let wrong = basic_header("admin", &format!("wrong again {attempt}"));
+        assert_eq!(stack.get("/api/config", &wrong).await.status, 401);
+    }
+    assert_eq!(stack.login(PASSWORD, "").await.status, 429);
+    let right = basic_header("admin", PASSWORD);
+    let refused = stack.get("/api/config", &right).await;
+    assert_eq!(refused.status, 429);
+    assert_eq!(refused.header("retry-after"), Some("1"));
+}
+
+/// DIFF-096
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn setup_attempts_are_limited_too() {
     let stack = Stack::start("setup", &[]).await;

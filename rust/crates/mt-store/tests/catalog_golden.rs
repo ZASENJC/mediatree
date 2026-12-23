@@ -186,6 +186,7 @@ fn call(conn: &rusqlite::Connection, kind: &str, args: &Value) -> Value {
             // that omit the argument entirely.
             let query = MovieQuery {
                 folder: string_arg(args, "folder"),
+                loose_in: None,
                 tag: string_arg(args, "tag"),
                 code: string_arg(args, "code"),
                 actress: string_arg(args, "actress"),

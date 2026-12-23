@@ -104,7 +104,8 @@ E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e
 
 换成 Rust 后端时用 `serve-rust.sh`，`E2E_APP` 是 `scripts/build-rust-app.sh` 组装的目录（debug 构建用
 `xtask bundle` 组装也行）。页面取仓库当前的 `dist`，改了前端只需重新构建并重启，不用重新组装；
-刮削使用 `fixtures/upstream` 的录制，后端和浏览器都不访问外网。转码和字幕需要 `ffmpeg`、`ffprobe` 在 `PATH` 里。
+刮削使用 `fixtures/upstream` 的录制，更新使用 `e2e/releaseRecordings.mjs` 里虚构的发布，后端和浏览器都不访问外网。
+用例不要点“完整镜像更新”：开发机上有 Docker 时会真的执行。转码和字幕需要 `ffmpeg`、`ffprobe` 在 `PATH` 里。
 
 ```bash
 E2E_APP=/path/to/app sh e2e/serve-rust.sh &

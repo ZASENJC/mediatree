@@ -242,6 +242,24 @@ async fn oversized_archives_are_refused() {
     assert!(detail(&reply).contains("超过 3 个"));
     assert!(!rig.data.join("covers").exists());
     rig.assert_no_leftovers();
+
+    // 自己的备份再大也能恢复：图片几乎不能压缩，上限跟着文件大小走。
+    let mut seed = 1_u32;
+    let mut noise = || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 24) as u8
+    };
+    let picture: Vec<u8> = (0..allowed + 1).map(|_| noise()).collect();
+    let mut covers = vec![file("covers/large.jpg", picture)];
+    covers.extend((0..4).map(|index| file(&format!("covers/{index}"), "x")));
+    let reply = app.send(upload("backup.tar.gz", &archive(&covers))).await;
+    assert_eq!(reply.status, 200, "{}", detail(&reply));
+    assert_eq!(
+        fs::metadata(rig.data.join("covers/large.jpg"))
+            .unwrap()
+            .len(),
+        allowed + 1
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

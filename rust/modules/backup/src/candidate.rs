@@ -5,6 +5,7 @@ use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 
 use mt_fs::{ArchiveError, Limits, Root};
+use mt_store::removed::FOLDER;
 
 use crate::module::Paths;
 use crate::refusal::Refusal;
@@ -76,12 +77,18 @@ pub fn roll_back(staging: Staging, added: &[PathBuf], paths: &Paths) {
 fn unpack(archive: &Path, target: &Path, paths: &Paths, limits: Limits) -> Result<(), Refusal> {
     let failed = |error| Refusal::io("恢复", &error);
     fs::create_dir_all(target).map_err(failed)?;
-    let total = limits.max_total_bytes.max(paths.database_bytes() * 10);
+    let size = fs::metadata(archive).map_err(failed)?.len();
+    // 封面很多的备份会超过固定的上限。图片几乎不能再压缩，所以放宽到与文件大小成比例。
+    let total = limits
+        .max_total_bytes
+        .max(paths.database_bytes().max(size).saturating_mul(10));
     let budget = space::budget(target).map_err(failed)?;
     let limits = Limits {
         max_total_bytes: total.min(budget),
         max_member_bytes: total.min(budget),
-        ..limits
+        max_members: limits
+            .max_members
+            .max(usize::try_from(size / 1024).unwrap_or(usize::MAX)),
     };
     let root = Root::new(target).map_err(|_| Refusal::new(500, "恢复失败，请查看日志"))?;
     let report = mt_fs::extract_file(archive, &root, limits).map_err(|error| {
@@ -125,17 +132,20 @@ fn unpack(archive: &Path, target: &Path, paths: &Paths, limits: Limits) -> Resul
     Ok(())
 }
 
-/// 只留下备份会包含的三项。返回其中的数据库。
+/// 只留下备份会包含的内容。返回其中的数据库。
 fn inspect(contents: &Path) -> Result<Option<PathBuf>, Refusal> {
     let database = contents.join("browser.db");
     let database = database.is_file().then_some(database);
     if let Some(database) = &database {
         check(database)?;
     }
-    let mut useful = database.is_some();
+    let has_database = database.is_some();
+    let mut useful = has_database;
     for entry in fs::read_dir(contents).into_iter().flatten().flatten() {
         let (name, path) = (entry.file_name(), entry.path());
-        if path.is_dir() && artwork::DIRECTORIES.iter().any(|known| name == *known) {
+        // 清理存档要与数据库配套，不能单独换。
+        let known = artwork::DIRECTORIES.iter().any(|known| name == *known);
+        if path.is_dir() && known && (has_database || name != FOLDER) {
             useful = true;
         } else if Some(&path) != database.as_ref() {
             let removed = if path.is_dir() {

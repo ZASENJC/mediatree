@@ -1,23 +1,22 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
-import { api, Movie, type ManualScraperName, type ScrapeSearchResponse, type ScrapeSearchResult, type ScraperInfo } from '../../sdk/api'
-import { saveScrollPos } from '../../sdk/scroll'
-import { showToast } from '../../shell/toast'
-import { errorText } from '../../sdk/api/errors'
-import { finishTaskProgress, showTaskProgress, hideTaskProgress } from '../../shell/taskProgress'
-import { WatchedBadge } from '../../components/WatchedBadge'
-import ContextMenu, { ContextMenuItem } from '../../components/ContextMenu'
-import EditModal from '../../components/EditModal'
-import { clearCache } from '../../sdk/cache'
-import CoverPickerModal from '../../components/CoverPickerModal'
-import { ScrapeErrors } from '../../components/ScrapeErrors'
-import { specialMovieTitle } from '../../sdk/movieTitle'
-import { normalizeScraperOptions } from '../../sdk/scrapers'
+import { api, Movie, type ManualScraperName, type ScrapeSearchResponse, type ScrapeSearchResult, type ScraperInfo } from '../sdk/api'
+import { showToast } from '../shell/toast'
+import { errorText } from '../sdk/api/errors'
+import { finishTaskProgress, showTaskProgress, hideTaskProgress } from '../shell/taskProgress'
+import { WatchedBadge } from './WatchedBadge'
+import ContextMenu, { ContextMenuItem } from './ContextMenu'
+import EditModal from './EditModal'
+import { clearCache } from '../sdk/cache'
+import CoverPickerModal from './CoverPickerModal'
+import { ScrapeErrors } from './ScrapeErrors'
+import { specialMovieTitle } from '../sdk/movieTitle'
+import { normalizeScraperOptions } from '../sdk/scrapers'
 import { formatMovieCardEpisodePrefix, formatMovieCardEpisodeTitle, getMovieCardCover, resolveMovieCardImageSrc, type MovieCardCoverStrategy } from './movieCardCover'
 
 interface MovieCardProps {
   movie: Movie
+  onOpen: (movie: Movie) => void
   onUpdated?: () => void
   showBadges?: boolean
   hideTitle?: boolean
@@ -26,8 +25,7 @@ interface MovieCardProps {
   landscapeFallbackSrc?: string
 }
 
-export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = false, adaptiveCover = false, coverStrategy = 'auto', landscapeFallbackSrc }: MovieCardProps) {
-  const navigate = useNavigate()
+export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTitle = false, adaptiveCover = false, coverStrategy = 'auto', landscapeFallbackSrc }: MovieCardProps) {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   const [showEdit, setShowEdit] = useState(false)
   const [showManualSearch, setShowManualSearch] = useState(false)
@@ -66,11 +64,6 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       .catch(() => setScraperOptions(normalizeScraperOptions(undefined, false)))
   }, [])
   const [localWatched, setLocalWatched] = useState<boolean | null>(null)
-
-  const goDetail = () => {
-    saveScrollPos()
-    navigate(`/detail/${movie.id}`)
-  }
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -258,7 +251,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
   return (
     <>
       <div
-        onClick={goDetail}
+        onClick={() => onOpen(movie)}
         onContextMenu={handleContextMenu}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}

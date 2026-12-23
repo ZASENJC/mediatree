@@ -16,7 +16,7 @@ use crate::candidate::{prepare, roll_back, Prepared};
 use crate::refusal::Refusal;
 use crate::restore::Source;
 use crate::staging::{Journal, Staging, Stamp};
-use crate::{admin, Backup};
+use crate::{admin, removed, Backup};
 
 pub const PATIENCE: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(200);
@@ -127,10 +127,14 @@ impl Backup {
 
     /// 数据库已经换好：记下来，然后通知其他模块。
     async fn complete(self: &Arc<Self>, mut staging: Staging) {
+        let data = self.paths.data.clone();
         let staging = blocking(move || {
             // 写不进去也没关系，原来的日志同样能认出已经换成功。
             if let Err(error) = staging.write(&Journal::Restored) {
                 tracing::warn!(%error, "cannot record that a restore is complete");
+            }
+            if let Err(error) = removed::keep_replaced(&staging, &data) {
+                tracing::warn!(%error, "cannot keep the replaced records of removed movies");
             }
             staging
         })

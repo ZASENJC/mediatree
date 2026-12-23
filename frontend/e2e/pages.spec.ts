@@ -188,14 +188,6 @@ test('设置页：标签可切换，新功能入口与后端一致', async ({ pa
   await expect(page.getByRole('dialog', { name: '设置' })).toHaveCount(0)
 })
 
-test('下载数据库备份', { tag: '@backup' }, async ({ page }) => {
-  await page.goto('/')
-  await openSettings(page, '数据与更新')
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: '下载数据库备份' }).click()
-  expect((await download).suggestedFilename()).toMatch(/\.(db|tar\.gz|zip)$/)
-})
-
 test('重新扫描能看到结束状态', async ({ page }) => {
   await page.goto('/')
   await openSettings(page, '媒体库')

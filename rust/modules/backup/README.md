@@ -5,26 +5,32 @@
 
 ## 备份
 
-- 归档只有 `browser.db`、`covers/`、`stills/`，与 Python 相同（DIFF-002），两个版本可以互相恢复。
+- 归档里是 `browser.db`、`covers/`、`stills/`，与 Python 相同（DIFF-002），两个版本可以互相恢复。
   设置（含登录账号）和上传的字体不在里面，`GET /api/backups` 的 `note` 向用户说明这一点。
+- 完整备份另带 `removed/`，即扫描清理掉的影片的存档（DIFF-121），Python 恢复时会忽略它。
+  在数据库快照前后各复制一次：中间恢复的影片只在前一次里，中间清理的只在后一次里，少复制哪次都会丢。
 - `browser.db` 一律来自快照，不直接复制正式库和它的 `-wal`。
 - 自动备份的设置和上次结果存在 `data/backups/schedule.json`，文件名以 `mediatree_auto_` 开头。
   超出份数时只删这个前缀的文件。先写 `.partial-*`，校验后再改名。
 
 ## 恢复
 
-数据库和封面要么一起换成功，要么一起还原：
+数据库、封面和清理存档要么一起换成功，要么一起还原：
 
 1. 上传、解包到 `data/.restore/<随机名>/`，检查上限、路径和文件头。这时没有动过任何数据。
 2. 写日志 `journal.json`：换库前 `browser.db.pre-restore` 的修改时间与大小，以及这次会新增的封面。
-3. 换下的封面移到 `replaced/`，新封面移到原位，落盘。
+3. 换下的文件移到 `replaced/`，新文件移到原位，落盘。封面只换同名的；`removed/` 整个换掉，
+   因为旧存档里的影片在恢复后的库里可能还在。
 4. 调用 `admin.restore`。**storaged 把旧库改名为 `browser.db.pre-restore` 就是提交点。**
-5. 成功：日志改成 `restored`，发布 `database.restored`，确认收到后删除目录。失败：还原封面，删除目录。
+5. 成功：日志改成 `restored`，换下的存档移到 `removed.pre-restore/`（只留最近一份），发布
+   `database.restored`，确认收到后删除目录。失败：还原换下的文件，删除目录。
+
+备份里没有 `removed/`、或只恢复 `.db` 时，现有的存档不动：恢复核心备份不能顺带失去它，重复的条目由 storaged 去掉。
 
 | 中断的位置 | 怎样恢复 |
 |---|---|
 | 第 1 步 | 目录里没有日志，下次启动直接删除 |
-| 第 2–4 步 | 等 `browser.db.restore-candidate` 和 `-undo` 消失（storaged 已了结），再看 `.pre-restore` 变了没有：变了按成功处理，没变就还原封面 |
+| 第 2–4 步 | 等 `browser.db.restore-candidate` 和 `-undo` 消失（storaged 已了结），再看 `.pre-restore` 变了没有：变了按成功处理，没变就还原换下的文件 |
 | 第 5 步 | 日志还在，下次启动重新发布事件；重复发布无害 |
 
 等待期间其他备份和恢复最多等 30 秒，然后返回 503。界面在第 3、4 步之间会短暂看到新封面配旧数据库。

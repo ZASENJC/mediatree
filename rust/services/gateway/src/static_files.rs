@@ -251,6 +251,7 @@ mod tests {
         }
     }
 
+    /// DIFF-099: what carries a content hash in its name is kept, everything else is not.
     #[test]
     fn a_file_is_served_with_its_type_and_cache_lifetime() {
         let dist = Dist::new(

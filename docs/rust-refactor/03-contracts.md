@@ -171,7 +171,8 @@ host 启动每个进程时设置如下环境变量：
 | 命令 | 所有者 | Python 来源 | 租约 |
 |---|---|---|---|
 | `scan.upsert_movies {items[]}` | scan | `database.upsert_movie`（含特殊集规范化与 COALESCE 语义） | 是 |
-| `scan.cleanup_missing {media_root, ids[], guard_report}` | scan | `cleanup_deleted_files` 最后的删除步骤；storaged 记录 `guard_report` 作为审计 | 是 |
+| `scan.remove_movies {media_root, movies[{id, path, file?}], guard_report}` | scan | `cleanup_deleted_files` 最后的删除步骤；先把记录存档到 `$DATA_DIR/removed/`，存不进去就不删（DIFF-121）；storaged 记录 `guard_report` 作为审计 |
+| `scan.restore_movies {media_root, movies[{entry, path, forget_scraped}]}` | scan | 文件回来时从存档恢复原记录和用户数据（DIFF-121） |
 | `metadata.apply_scraped {folder_levels, media_root, fields, replace}` | metadata | `_apply_scraped_data` 中的 UPDATE 部分（**不包含**封面下载） | 是 |
 | `metadata.match_episodes {media_root, folder_levels, episodes[]}` | metadata | `tmdb.match_episodes_in_folder` 中的写入部分 | 是 |
 | `metadata.mark_pending_review {folder_levels, media_root, review_json}` | metadata | `scanner.py:719-735` | 是 |
