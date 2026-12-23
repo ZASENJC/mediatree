@@ -63,6 +63,13 @@ export interface MediaRoot {
   scraper?: string
 }
 
+/** 系统自带的字体名以 `system/` 开头。 */
+export interface SubtitleFont {
+  name: string
+  size: number
+  family: string
+}
+
 export interface SubtitleTrack {
   index: number
   stream_index: number

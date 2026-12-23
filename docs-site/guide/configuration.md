@@ -111,7 +111,7 @@ docker logs mediatree 2>&1 | grep TRUSTED_PROXIES
 
 自动备份包含影片资料、观看记录、收藏和标签，不包含封面。要连封面一起备份，点“下载完整备份 (含封面图)”。
 
-所有备份都不包含设置和你放进去的字体。换机器时，请另外保存 `data/config.json` 和 `data/fonts/`。`config.json` 里有 TMDB 令牌和密码校验信息，不要发给别人。
+所有备份都不包含设置和你上传的字体。换机器时，请另外保存 `data/config.json` 和 `data/fonts/`。`config.json` 里有 TMDB 令牌和密码校验信息，不要发给别人。
 
 ::: tip 数据目录所在的硬盘坏了，里面的备份也会一起丢
 重要的备份请下载一份，存到别的地方。

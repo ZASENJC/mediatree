@@ -133,7 +133,7 @@ export function createFeatureContext(options: CreateFeatureContextOptions): Feat
     session,
     apiBase,
     post: (url, body, requestOptions) =>
-      api.post(url, body, { cache: false, signal: requestOptions?.signal }),
+      api.post(url, body, { cache: false, keepCache: true, signal: requestOptions?.signal }),
     onDispose: fn => lifetime.onDispose(fn),
   })
 

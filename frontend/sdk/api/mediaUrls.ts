@@ -54,7 +54,7 @@ export async function ensureMediaToken(force = false): Promise<string> {
     if (cached) return cached
   }
   if (mediaTokenPromise) return mediaTokenPromise
-  mediaTokenPromise = request<{ token: string; expires_at: number }>('/media-token', { method: 'POST' })
+  mediaTokenPromise = request<{ token: string; expires_at: number }>('/media-token', { method: 'POST', keepCache: true })
     .then(data => {
       storeMediaToken(data.token, data.expires_at)
       return data.token

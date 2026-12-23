@@ -11,6 +11,7 @@ import { TaskList } from '../../components/TaskList'
 import { AccountPanel } from './AccountPanel'
 import { AutoBackupPanel } from './AutoBackupPanel'
 import { BackupPanel } from './BackupPanel'
+import { FontsPanel } from './FontsPanel'
 import { ServicesPanel } from './ServicesPanel'
 import { btnDark, btnPrimary, cardClass, inputClass, labelClass, messageClass, OptionRow, sectionTitle, Switch } from './settingsUi'
 import { ThemePanel } from './ThemePanel'
@@ -362,6 +363,8 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
 
         <ThemePanel />
       </div>
+
+      <FontsPanel />
     </div>
   )
 

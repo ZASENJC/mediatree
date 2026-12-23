@@ -68,11 +68,11 @@ export function createHomeApi(ctx: FeatureContext) {
 
   return {
     // ─── reads ───────────────────────────────────────────────────────────────
-    folders: (signal?: AbortSignal) => {
+    folders: (signal?: AbortSignal, cache = true) => {
       const lib = withLibrary(ctx)
       return get<{ tree: FolderNode[] }>(
         `/folders${lib ? `?media_root=${encodeURIComponent(lib)}` : ''}`,
-        signal ? { signal } : undefined,
+        { signal, cache },
       )
     },
 
@@ -125,15 +125,12 @@ export function createHomeApi(ctx: FeatureContext) {
     setFolderWatched: (folder: string, mediaRoot: string, watched: boolean) =>
       post<{ ok: boolean }>('/folder/watched', { folder, media_root: mediaRoot, watched }),
 
-    setFolderSpecials: async (folder: string, mediaRoot: string | undefined, showSpecials: boolean) => {
-      const result = await post<FolderSpecialsResponse>('/folder/specials', {
+    setFolderSpecials: (folder: string, mediaRoot: string | undefined, showSpecials: boolean) =>
+      post<FolderSpecialsResponse>('/folder/specials', {
         folder,
         media_root: mediaRoot || withLibrary(ctx),
         show_specials: showSpecials,
-      })
-      ctx.api.clear()
-      return result
-    },
+      }),
 
     rescrapeFolder: (folder: string, mediaRoot: string) =>
       post<{ ok: boolean; rescraped: number; total: number }>('/rescrape-folder', {
@@ -149,11 +146,11 @@ export function createHomeApi(ctx: FeatureContext) {
           scraper: scraper || 'tmdb_movie',
           media_root: mediaRoot || withLibrary(ctx),
         },
-        signal ? { signal } : undefined,
+        { signal, keepCache: true },
       ),
 
     fetchSearchBackdrops: (results: unknown[]) =>
-      post<{ backdrops: SearchBackdrop[] }>('/search-backdrops', { results }),
+      post<{ backdrops: SearchBackdrop[] }>('/search-backdrops', { results }, { keepCache: true }),
 
     applyFolderScrape: (
       folder: string,
@@ -187,9 +184,6 @@ export function createHomeApi(ctx: FeatureContext) {
     continueCoverUrl: (id: number) => ctx.media.resolve(`/api/continue-cover/${id}`),
     episodeStillUrl: (id: number) => ctx.media.resolve(`/api/episode-still/${id}`),
     mediaUrl: (path: string) => ctx.media.resolve(path),
-
-    /** `clearCache()` in the old code: the page's own reads must not serve stale data. */
-    clearCache: () => ctx.api.clear(),
   }
 }
 

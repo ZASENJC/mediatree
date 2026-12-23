@@ -114,7 +114,7 @@ export const platformApi = {
     request<{ ok: boolean }>(`/modules/${encodeURIComponent(id)}/${action}`, post()),
 
   downloadToken: (path: string) =>
-    request<{ token: string; expires_at: number }>('/download-token', { ...post({ method: 'GET', path }), ...probe }),
+    request<{ token: string; expires_at: number }>('/download-token', { ...post({ method: 'GET', path }), ...probe, keepCache: true }),
 
   backupSchedule: () => request<BackupSchedule>('/backup/schedule', probe),
 

@@ -65,6 +65,53 @@ test('从文件夹或影片返回时，回到原来的滚动位置', async ({ pa
   }
 })
 
+test('首页改了文件夹，进去就是新内容；在详情页收藏后回来再进也是', async ({ page }) => {
+  await page.goto('/')
+  const card = page.locator('.home-poster-card', { hasText: '葬送的芙莉莲' })
+  const episodes = page.locator('.folder-episode-grid .media-grid-card.cursor-pointer')
+  const watched = episodes.getByTitle('已看', { exact: true })
+  const openFolder = async () => {
+    await card.locator('.home-poster-cover').click({ position: { x: 20, y: 60 } })
+    await expect(episodes).not.toHaveCount(0)
+  }
+  // 先进一次，让文件夹页记住旧内容。
+  await openFolder()
+  const count = await episodes.count()
+  await expect(watched).toHaveCount(0)
+  await page.goBack()
+
+  await card.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+  await page.locator('.glass-modal input').first().fill('葬送的芙莉莲（改）')
+  await page.locator('.glass-modal').getByRole('button', { name: '保存' }).click()
+  await expect(card).toContainText('葬送的芙莉莲（改）')
+  await card.hover()
+  await card.getByRole('button', { name: '标记已看' }).click()
+  await expect(card.getByRole('button', { name: '取消已看' })).toBeVisible()
+  await openFolder()
+  await expect(page.locator('main')).toContainText('葬送的芙莉莲（改）')
+  await expect(watched).toHaveCount(count)
+
+  const favorite = (name: string) => page.getByRole('button', { name, exact: true })
+  await episodes.first().click()
+  await favorite('收藏').click()
+  await expect(favorite('已收藏')).toBeVisible()
+  await page.goBack()
+  await episodes.first().click()
+  await expect(favorite('已收藏')).toBeVisible()
+  await favorite('已收藏').click()
+  await expect(favorite('收藏')).toBeVisible()
+
+  // 反过来：在文件夹页取消已看，回到首页也跟着变。
+  await page.goBack()
+  await episodes.first().hover()
+  await episodes.first().getByRole('button', { name: '取消已看' }).click()
+  await expect(watched).toHaveCount(count - 1)
+  await page.goBack()
+  await expect(card.getByRole('button', { name: '标记已看' })).toBeAttached()
+  await expect(card.getByTitle('未观看 1 集')).toBeVisible()
+})
+
 test('不存在的影片显示未找到', async ({ page }) => {
   await page.goto('/detail/99999999')
   await expect(page.getByText('影片未找到')).toBeVisible()
