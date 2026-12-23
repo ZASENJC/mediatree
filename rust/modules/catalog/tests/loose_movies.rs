@@ -54,6 +54,21 @@ async fn diff_122_movies_in_the_root_are_listed_per_library() {
     assert_eq!(listed(&app, "").await, (vec![4, 2, 3, 1], 4));
 }
 
+// DIFF-122：不指定库时与目录树一样，不列已经不在的库。
+#[tokio::test]
+async fn diff_122_libraries_that_are_gone_are_not_listed() {
+    let media = tempfile::tempdir().unwrap();
+    let root = media.path().canonicalize().unwrap();
+    std::fs::create_dir(root.join("a")).unwrap();
+    let world = world(&golden_db(), &root).await;
+    let (conn, _) = mt_store::open_and_migrate(&world.dir().join("browser.db")).unwrap();
+    let rows = LOOSE.replace("'/", &format!("'{}/", root.display()));
+    conn.execute_batch(&format!("DELETE FROM movies; {rows}"))
+        .unwrap();
+    let app = mount(&world).await;
+    assert_eq!(listed(&app, "").await, (vec![2, 3, 1], 3));
+}
+
 // DIFF-122
 #[tokio::test]
 async fn diff_122_a_root_without_movies_or_with_specials_only_is_empty() {
