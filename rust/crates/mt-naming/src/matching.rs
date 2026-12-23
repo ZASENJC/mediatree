@@ -53,6 +53,13 @@ pub fn candidate_title_matches(
         .any(|title| title_matches(title, folder_name, code) || title_matches(title, query, code))
 }
 
+/// Whether `title` is all that `name` says, in one of its languages: `沙丘 Dune`.
+#[must_use]
+pub fn is_exact_title(title: &str, name: &str) -> bool {
+    let (title, name) = (clean_folder_name(title), clean_folder_name(name));
+    !title.is_empty() && [extract_cjk(&name), extract_alpha(&name), name].contains(&title)
+}
+
 fn overlaps(a: &str, b: &str, min_chars: usize) -> bool {
     a.chars().count() >= min_chars
         && b.chars().count() >= min_chars

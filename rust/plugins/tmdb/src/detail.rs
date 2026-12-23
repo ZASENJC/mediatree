@@ -34,28 +34,42 @@ impl Kind {
 }
 
 /// 失败时返回已得到的结果，不写缓存；空结果写入缓存等于删除该行。
-pub fn search<H: Host>(api: &mut Api<'_, H>, kind: Kind, query: &str) -> Vec<Json> {
+/// 给出 `year` 时只要那一年的，另存一份缓存。
+pub fn search<H: Host>(
+    api: &mut Api<'_, H>,
+    kind: Kind,
+    query: &str,
+    year: Option<i64>,
+) -> Vec<Json> {
     let query = query.trim();
     if !api.has_auth() || query.is_empty() {
         return Vec::new();
     }
-    let key = format!("tmdb_search:{}:{query}", kind.as_str());
+    let mut key = format!("tmdb_search:{}:{query}", kind.as_str());
+    let year = year.map(|year| year.to_string());
+    let mut params = vec![("query", query), ("language", LANGUAGE)];
+    if let Some(year) = &year {
+        key.push_str(&format!(":year={year}"));
+        params.push(match kind {
+            Kind::Tv => ("first_air_date_year", year),
+            // 任何一个国家在这一年上映都算。
+            _ => ("year", year),
+        });
+    }
     if let Some(Json::Array(rows)) = api.cached(&key) {
         return rows;
     }
     let path = format!("/search/{}", kind.as_str());
     let mut rows = Vec::new();
-    let outcome = api
-        .get(&path, &[("query", query), ("language", LANGUAGE)])
-        .and_then(|data| {
-            for item in objects(&data, "results")?.iter().take(SEARCH_CAP) {
-                rows.push(match kind {
-                    Kind::Collection => collection_row(item, query),
-                    _ => search_row(item, kind, query)?,
-                });
-            }
-            Ok::<(), Failure>(())
-        });
+    let outcome = api.get(&path, &params).and_then(|data| {
+        for item in objects(&data, "results")?.iter().take(SEARCH_CAP) {
+            rows.push(match kind {
+                Kind::Collection => collection_row(item, query),
+                _ => search_row(item, kind, query)?,
+            });
+        }
+        Ok::<(), Failure>(())
+    });
     if let Err(failure) = outcome {
         api.fail(&path, failure);
         return rows;
