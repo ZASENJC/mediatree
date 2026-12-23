@@ -13,8 +13,8 @@ mod related;
 mod tests;
 
 pub use artwork::{
-    find_local_episode_still, find_nfo_file, find_own_cover, find_video_nfo, COVER_NAMES,
-    EPISODE_IMAGE_MARKERS, IMAGE_EXTS, NFO_NAMES,
+    find_local_episode_still, find_nfo_file, find_video_nfo, COVER_NAMES, EPISODE_IMAGE_MARKERS,
+    IMAGE_EXTS, NFO_NAMES,
 };
 pub use audio::{
     count_videos, find_external_audio_tracks, search_dirs, AudioTrack, FolderAudio,

@@ -204,6 +204,13 @@ async fn diff_134_a_scraped_cover_only_gives_way_to_a_cover() {
         "after the update",
     );
 
+    library.scrape(false).await;
+    library
+        .rig
+        .touch("Films/Show/Season 1/Show S01E01-thumb.jpg");
+    library.scan().await;
+    library.check(&scraped, "with a picture named after an episode");
+
     library.rig.touch("Films/Show/poster.jpg");
     library.rig.touch("Films/A (2001)/A (2001).jpg");
     library.scan().await;

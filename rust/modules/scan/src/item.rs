@@ -4,8 +4,8 @@ use std::ops::ControlFlow;
 
 use jiff::tz::TimeZone;
 use mt_localmeta::{
-    build_local_metadata, find_local_episode_still, find_own_cover, join, AudioTrack, CoverFinder,
-    Covers, DirCache, EntryKind, FolderAudio, Listing, LocalMetadata, Nfo,
+    build_local_metadata, find_local_episode_still, join, AudioTrack, CoverFinder, Covers,
+    DirCache, EntryKind, FolderAudio, Listing, LocalMetadata, Nfo,
 };
 use mt_naming::py::path_stem;
 use mt_naming::{
@@ -65,14 +65,12 @@ impl Folder<'_> {
         for video in videos {
             let path = join(self.path, video);
             let info = parse_anime_filename(video);
+            let is_episode = !info.episode_label.is_empty();
             let covers = if is_loose {
                 shared.code = self.code_in([path_stem(video)]);
-                Covers {
-                    named: find_own_cover(dirs, &path),
-                    other: None,
-                }
+                Covers::own(dirs, &path, is_episode)
             } else {
-                covers.find(dirs, &path, self.root, !info.episode_label.is_empty())
+                covers.find(dirs, &path, self.root, is_episode)
             };
             let still = find_local_episode_still(dirs, &path);
             let mut item = self.item(&shared, video, path, info);
