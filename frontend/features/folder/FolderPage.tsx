@@ -4,9 +4,9 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { api, Movie, FolderNode, resolveApiUrl } from '../../sdk/api'
 import { getExcluded } from '../../sdk/store'
 import { getCached, setCache } from '../../sdk/cache'
+import { hasDifferentMovies, ROOT_FOLDER, ROOT_FOLDER_TITLE } from '../../sdk/folders'
 import { restoreScrollPos, saveScrollPos } from '../../sdk/scroll'
 import { MovieCard } from '../../components/MovieCard'
-import { hasDifferentMovies } from './differentMovies'
 import SortDropdown from '../../components/SortDropdown'
 import { showToast } from '../../shell/toast'
 import FolderTitle, { type FolderLogo } from './folderTitle'
@@ -57,6 +57,7 @@ export default function FolderPage() {
   const specialsSelected = searchParams.get('specials') === '1'
   const sort = (searchParams.get('sort') || 'created_desc') as SortMode
   const folderLabel = (() => {
+    if (folderPath === ROOT_FOLDER) return ROOT_FOLDER_TITLE
     try { return decodeURIComponent(folderPath).split('/').pop() || folderPath }
     catch { return folderPath }
   })()
@@ -274,7 +275,7 @@ export default function FolderPage() {
     return tabs
   }, [allMovies, folderPath])
 
-  const isCollection = useMemo(() => hasDifferentMovies(allMovies), [allMovies])
+  const isCollection = useMemo(() => folderPath === ROOT_FOLDER || hasDifferentMovies(allMovies), [allMovies, folderPath])
   const showTitle = isCollection ? folderLabel : folderDisplayTitle || (
     (() => {
       const allEpisodes = allMovies.length > 0 && allMovies.every(m => m.tmdb_type === 'tv' && m.tmdb_episode != null)

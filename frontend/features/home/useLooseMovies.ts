@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isUnsupported } from '../../sdk/api/errors'
 import type { Movie } from '../../sdk/api/types'
+import { ROOT_FOLDER } from '../../sdk/folders'
 import type { HomeApi } from './homeApi'
 import { isAbortError, type HomeRuntime, type HomeSort } from './runtime'
 
@@ -16,6 +17,8 @@ export interface LooseMovies {
   hasMore: boolean
   loading: boolean
   error: unknown
+  /** Python 后端没有这个接口，影片只能从“.”文件夹进去。 */
+  unsupported: boolean
   showMore: () => void
   reload: () => void
   /** 离开首页前调用，回来时能滚动到原来的位置。 */
@@ -28,10 +31,15 @@ export function useLooseMovies(runtime: HomeRuntime, api: HomeApi, sort: HomeSor
   const [shown, setShown] = useState(() => Math.min(Number(runtime.ctx.storage.session.get(SHOWN_KEY)) || BATCH, MAX_RESTORED))
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
+  const [unsupported, setUnsupported] = useState(false)
   const shownRef = useRef(shown)
   shownRef.current = shown
 
   const fetchPage = useCallback((offset: number, limit: number) => {
+    if (runtime.excluded().has(ROOT_FOLDER)) {
+      setLoading(false)
+      return Promise.resolve()
+    }
     setLoading(true)
     return runtime
       .track('loose-movies', signal =>
@@ -48,6 +56,7 @@ export function useLooseMovies(runtime: HomeRuntime, api: HomeApi, sort: HomeSor
       })
       .catch(failure => {
         if (isAbortError(failure) || runtime.disposed) return
+        setUnsupported(isUnsupported(failure))
         setError(isUnsupported(failure) ? null : failure)
         setLoading(false)
       })
@@ -81,6 +90,7 @@ export function useLooseMovies(runtime: HomeRuntime, api: HomeApi, sort: HomeSor
     hasMore: page.total > shown,
     loading,
     error,
+    unsupported,
     showMore,
     reload,
     rememberShown: () => runtime.ctx.storage.session.set(SHOWN_KEY, String(shown)),

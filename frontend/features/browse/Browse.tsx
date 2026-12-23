@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { FeatureContext, MountProps } from '../../sdk/context/types'
 import type { FolderNode, Movie } from '../../sdk/api/types'
+import { hasRootFolder, replaceRootFolder, ROOT_FOLDER } from '../../sdk/folders'
 import { WatchedBadge } from '../../components/WatchedBadge'
 import SortDropdown from '../../components/SortDropdown'
 import { BROWSE_SORT_OPTIONS } from '../../sdk/sortOptions'
@@ -110,7 +111,12 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
   useEffect(() => {
     runtime.api
       .folders()
-      .then(data => setFolders(data.tree))
+      .then(async ({ tree }) => {
+        // 以前取消勾选过的要留着，否则没有地方再勾回来。
+        const keep = hasRootFolder(tree)
+          && (runtime.excluded().has(ROOT_FOLDER) || !await runtime.api.listsLooseMovies())
+        setFolders(replaceRootFolder(tree, keep))
+      })
       .catch(() => {})
   }, [runtime])
 
