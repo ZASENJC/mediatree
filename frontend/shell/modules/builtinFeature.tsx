@@ -141,38 +141,25 @@ export function createBuiltinModule(
   let lastProps: Record<string, unknown> = {}
 
   /**
-   * The history this feature root renders against: the shell's history with the
-   * location masked to the feature's own route. Navigation still goes through the
-   * real history (so the shell reacts), but `useLocation()` inside the page sees its
-   * own route, which is the view it had before the shell split it into its own root.
-   *
-   * Cached per pathname: `HistoryRouter` re-subscribes whenever the `history` prop
-   * changes identity, so a fresh object per render would tear down and re-add the
-   * listener on every keystroke.
+   * The shell's history with the location replaced by the feature's own route, as the
+   * shell passed it in the props. Navigation still goes through the real history.
+   * One object per mount: `HistoryRouter` only reads `location` once, later changes
+   * reach it through `refresh()`.
    */
-  let maskedHistory: ShellHistory | null = null
-  let maskedPathname: string | null = null
-  const featureHistory = (props: Record<string, unknown>): ShellHistory => {
-    const base = (props.router as ShellHistory) ?? options.history
-    const params = (props.params as Record<string, string>) ?? {}
-    const pattern = spec.pattern ?? spec.routes[0] ?? '/'
-    const pathname = concretePath(pattern, params)
-    if (!maskedHistory || maskedPathname !== pathname) {
-      maskedHistory = createMaskedHistory(base, () => ({ pathname, search: base.location.search }))
-      maskedPathname = pathname
-    }
-    return maskedHistory
-  }
+  let history: ReturnType<typeof createMaskedHistory> | null = null
+  const place = () => ({
+    pathname: concretePath(spec.pattern ?? spec.routes[0] ?? '/', (lastProps.params as Record<string, string>) ?? {}),
+    search: (lastProps.search as string) ?? '',
+  })
 
-  const render = (props: Record<string, unknown>) => {
-    if (!root || !store) return
-    lastProps = props
+  const render = () => {
+    if (!root || !store || !history) return
     root.render(
       createElement(FeatureRoot, {
         spec,
         store,
-        history: featureHistory(props),
-        onReset: options.onReset ?? (() => render(lastProps)),
+        history,
+        onReset: options.onReset ?? render,
       }),
     )
   }
@@ -183,13 +170,18 @@ export function createBuiltinModule(
     sdk: '1',
     routes: spec.routes,
     mount(el, _ctx, props) {
-      store = createPropsStore((props ?? {}) as Record<string, unknown>)
+      lastProps = (props ?? {}) as Record<string, unknown>
+      store = createPropsStore(lastProps)
+      history = createMaskedHistory((lastProps.router as ShellHistory) ?? options.history, place)
       root = createRoot(el)
-      render((props ?? {}) as Record<string, unknown>)
+      render()
     },
     update(props) {
-      if (store) store.set((props ?? {}) as Record<string, unknown>)
-      else lastProps = (props ?? {}) as Record<string, unknown>
+      const before = place()
+      lastProps = (props ?? {}) as Record<string, unknown>
+      store?.set(lastProps)
+      const after = place()
+      if (after.pathname !== before.pathname || after.search !== before.search) history?.refresh()
     },
     /**
      * Built-in pages keep their state in React state and in the shell's stores
@@ -203,6 +195,7 @@ export function createBuiltinModule(
       const current = root
       root = null
       store = null
+      history = null
       if (current) current.unmount()
     },
   }
