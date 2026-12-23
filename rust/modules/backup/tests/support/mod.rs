@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::os::unix::net::UnixStream;
@@ -105,6 +106,58 @@ impl Rig {
                 &json!({ "name": name }),
             )
             .unwrap();
+    }
+
+    /// 像扫描那样清理一部文件已不存在的影片，返回它的媒体库和路径。
+    pub fn clean_up(&self, id: i64) -> (String, String) {
+        let grant = mt_store::ReadGrant::all_tables(["movies"]);
+        let store = mt_store::open_readonly(&self.database(), grant).unwrap();
+        let sql = "SELECT media_root, path FROM movies WHERE id = ?1";
+        let row = store
+            .connection()
+            .query_row(sql, [id], |row| Ok((row.get(0)?, row.get(1)?)));
+        let (root, path): (String, String) = row.unwrap();
+        let args = json!({
+            "media_root": root, "movies": [{ "id": id, "path": path }], "guard_report": {},
+        });
+        let done = self.storaged.leased(&root, "scan.remove_movies", args);
+        assert_eq!(done, json!({ "removed": 1 }));
+        (root, path)
+    }
+
+    /// 文件回来后像扫描那样恢复它的记录，返回恢复了几部。
+    pub fn bring_back(&self, root: &str, path: &str) -> usize {
+        let saved = mt_store::removed::list(&self.data, root);
+        let saved = saved.iter().filter(|movie| movie.path == path);
+        let movies: Vec<_> = saved
+            .map(|movie| json!({ "entry": movie.entry, "path": path, "forget_scraped": false }))
+            .collect();
+        let args = json!({ "media_root": root, "movies": movies });
+        let done = self.storaged.leased(root, "scan.restore_movies", args);
+        done["restored"].as_array().unwrap().len()
+    }
+
+    /// `removed/` 或 `removed.pre-restore/` 里的文件与内容。
+    pub fn removed(&self, folder: &str) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::new();
+        for library in fs::read_dir(self.data.join(folder)).into_iter().flatten() {
+            for file in fs::read_dir(library.unwrap().path()).unwrap() {
+                let file = file.unwrap();
+                let name = file.file_name().into_string().unwrap();
+                found.insert(name, fs::read_to_string(file.path()).unwrap());
+            }
+        }
+        found
+    }
+
+    /// 放一份清理存档，里面是一部数据库里没有的影片。
+    pub fn save_removed(&self, name: &str, id: i64) {
+        let folder = mt_store::removed::library_folder("/gone");
+        let movie = json!({ "id": id, "path": format!("/gone/{id}.mkv"), "media_root": "/gone" });
+        let content = mt_store::removed::sealed(&json!({ "movie": movie }).to_string());
+        let file = self.data.join(folder).join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, content).unwrap();
     }
 
     /// 暂存区与快照都没有残留。
@@ -262,11 +315,24 @@ impl Storaged {
 
     /// 以 `module` 的身份执行一条命令。失败时返回状态码与响应体。
     pub fn command(&self, module: &str, name: &str, args: &Value) -> Result<Value, (u16, Value)> {
+        self.send(module, name, &json!({ "args": args }))
+    }
+
+    /// 以扫描模块的身份占住媒体库，执行一条需要租约的命令。
+    pub fn leased(&self, root: &str, name: &str, args: Value) -> Value {
+        let scope = format!("library:{root}");
+        let lease = json!({ "scope": scope, "ttl_ms": 60_000 });
+        let granted = self.command("scan", "lease.acquire", &lease).unwrap();
+        let body = json!({ "scope": scope, "fence": granted["fence"], "args": args });
+        self.send("scan", name, &body).unwrap()
+    }
+
+    fn send(&self, module: &str, name: &str, body: &Value) -> Result<Value, (u16, Value)> {
         let identity = format!("{module}@1");
         let mut mac = Hmac::<Sha256>::new_from_slice(&ROOT_KEY).unwrap();
         mac.update(identity.as_bytes());
         let token = hex(&mac.finalize().into_bytes());
-        let body = json!({ "args": args }).to_string();
+        let body = body.to_string();
         let mut socket = UnixStream::connect(self.socket()).map_err(|_| (503, Value::Null))?;
         let request = format!(
             "POST /cmd/{name} HTTP/1.1\r\nHost: storaged\r\nConnection: close\r\n\

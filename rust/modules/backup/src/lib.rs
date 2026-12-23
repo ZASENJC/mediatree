@@ -10,6 +10,7 @@ mod download;
 mod files;
 mod module;
 mod refusal;
+mod removed;
 mod restore;
 mod schedule;
 mod snapshot;

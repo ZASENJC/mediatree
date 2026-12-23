@@ -49,8 +49,7 @@ pub enum ProxyError {
     Unsupported(String),
     /// No response head before the absolute route deadline.
     HeaderTimeout,
-    /// The client went away while the request was being forwarded. Not a user-facing
-    /// error: the connection is already gone.
+    /// The client went away or stopped sending while the request was being forwarded.
     ClientGone,
     /// An injected header value or the request target needs escaping. Never produced
     /// by a valid configuration: a `\r` or `\n` in a header value is a
@@ -72,7 +71,7 @@ impl std::fmt::Display for ProxyError {
             }
             Self::Unsupported(detail) => write!(formatter, "unsupported response: {detail}"),
             Self::HeaderTimeout => write!(formatter, "the module did not send headers in time"),
-            Self::ClientGone => write!(formatter, "the client closed the connection"),
+            Self::ClientGone => write!(formatter, "the client did not finish the request"),
             Self::UnsafeHeaderValue(name) => {
                 write!(formatter, "refusing to send an unsafe value in {name}")
             }
@@ -241,13 +240,20 @@ async fn response_or_upload(
         tokio::pin!(response);
         tokio::select! { biased;
             result = &mut response => result?,
-            sent = &mut upload => { sent.map_err(ProxyError::Request)?; return Ok((response.await?,None)); }
+            sent = &mut upload => { sent.map_err(upload_failed)?; return Ok((response.await?,None)); }
         }
     };
     if head.status >= 300 || length == Some(0) {
         return Ok((head, None));
     }
     Ok((head, Some(upload)))
+}
+
+fn upload_failed(error: std::io::Error) -> ProxyError {
+    match error.kind() {
+        std::io::ErrorKind::ConnectionAborted => ProxyError::ClientGone,
+        _ => ProxyError::Request(error),
+    }
 }
 
 async fn read_head<R: AsyncRead + Unpin>(
@@ -419,6 +425,7 @@ fn is_safe_target(target: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use futures_util::StreamExt;
     use std::io;
 
     #[tokio::test]
@@ -439,6 +446,86 @@ mod tests {
             target: target.to_string(),
             headers: vec![("X-MT-Auth".to_string(), "app".to_string())],
         }
+    }
+
+    /// What the module still reads after its answer was noticed: `None` while its input is
+    /// open. `late` bytes are sent before the answer, by an upload that has not seen its end.
+    async fn input_after_answer(length: u64, late: &'static [u8]) -> Option<usize> {
+        use tokio::io::AsyncReadExt;
+        let (gateway, mut module) = UnixStream::pair().unwrap();
+        let (read, write) = gateway.into_split();
+        let first = futures_util::stream::iter((!late.is_empty()).then_some(late));
+        let body = first
+            .map(Ok::<_, io::Error>)
+            .chain(futures_util::stream::pending());
+        let mut upload = upload::send(write, Body::from_stream(body), Some(length), None);
+        let mut input = [0; 8];
+        if !late.is_empty() {
+            assert!(futures_util::FutureExt::now_or_never(&mut upload).is_none());
+            assert_eq!(module.read(&mut input).await.unwrap(), late.len());
+        }
+        let answer = b"HTTP/1.1 409 X\r\ncontent-length: 4\r\n\r\n";
+        module.write_all(answer).await.unwrap();
+        // Until the runtime has noticed the answer, reading it would still wait.
+        read.readable().await.unwrap();
+        let mut reader = BufReader::new(read);
+        let answer = response_or_upload(&mut reader, upload, Some(length)).await;
+        assert!(answer.unwrap().1.is_none());
+        let read = tokio::time::timeout(Duration::from_millis(50), module.read(&mut input)).await;
+        module.write_all(b"done").await.unwrap();
+        let mut rest = [0; 4];
+        reader.read_exact(&mut rest).await.unwrap();
+        assert_eq!(&rest, b"done");
+        read.ok().map(Result::unwrap)
+    }
+
+    #[tokio::test]
+    async fn only_an_unfinished_upload_ends_the_modules_input() {
+        assert_eq!(input_after_answer(0, b"").await, None);
+        assert_eq!(input_after_answer(5, b"hello").await, None);
+        assert_eq!(input_after_answer(9, b"hello").await, Some(0));
+    }
+
+    /// The same order of events with hyper on the other side, as in every module.
+    #[tokio::test]
+    async fn an_immediate_answer_from_a_real_server_arrives_completely() {
+        const PIECES: u64 = 20;
+        let socket = std::env::temp_dir().join(format!("mt-answer-{}", std::process::id()));
+        let _ = std::fs::remove_file(&socket);
+        let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+        let slowly = || {
+            Body::from_stream(futures_util::stream::unfold(0, |sent| async move {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                (sent < PIECES).then(|| (Ok::<_, io::Error>(vec![7; 1000]), sent + 1))
+            }))
+        };
+        let refuse = move || async move { (axum::http::StatusCode::PAYLOAD_TOO_LARGE, slowly()) };
+        let routes = axum::routing::get(move || async move { slowly() }).post(refuse);
+        let app = axum::Router::new().route("/", routes);
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+
+        for (method, length, status) in [("GET", 0, 200), ("POST", 1 << 20, 413)] {
+            let stream = UnixStream::connect(&socket).await.unwrap();
+            let (read, mut write) = stream.into_split();
+            let head =
+                format!("{method} / HTTP/1.1\r\nhost: x\r\ncontent-length: {length}\r\n\r\n");
+            write.write_all(head.as_bytes()).await.unwrap();
+            read.readable().await.unwrap();
+            let mut reader = BufReader::new(read);
+            let body = Body::from(vec![0; length]);
+            let length = Some(length as u64);
+            let upload = upload::send(write, body, length, None);
+            let answer = response_or_upload(&mut reader, upload, length).await;
+            let (head, upload) = answer.unwrap();
+            assert_eq!(head.status, status);
+            let decoder = Decoder::new(reader, Framing::ChunkSize);
+            let body = BodyStream::start(decoder, upload, None).into_body();
+            let body = axum::body::to_bytes(body, usize::MAX).await;
+            let body = body.unwrap_or_else(|error| panic!("{status} was cut off: {error}"));
+            assert_eq!(body.len() as u64, PIECES * 1000);
+        }
+        server.abort();
+        let _ = std::fs::remove_file(&socket);
     }
 
     #[test]

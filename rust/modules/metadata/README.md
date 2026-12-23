@@ -33,8 +33,24 @@
 - 单片重刮精确匹配后移出待确认队列（DIFF-078）；按编号匹配和目录操作不动队列，与 Python 相同。
 - 照抄给其他子目录的列见 `manual_folder.rs` 的 `shared`，没有照抄的列保留原值（DIFF-075）。
 
+## 插件管理的约束
+
+- 数据库记着用户的选择，host 负责运行上传的插件。启动时和恢复备份后，让 host 与数据库一致。
+- 上传的包解到 `$DATA_DIR/plugins/.staging/`，查过清单再交给 host 试运行和换入。数据库没写成时撤下刚装的版本。
+- 新装和更新后的插件都是停用的，内容变了要用户自己再启用（DIFF-120）。
+- 旧的 Python 插件（入口是 `.py`）总是显示为停用并说明原因。`$DATA_DIR/scraper_plugins/` 里的原文件不动
+  （DIFF-014）。
+- 内置刮削器停用后只是不再被选用，进程照常运行，因为 TMDB 的只读接口还要用它。它的清单与 Python 逐字相同，
+  换回 Python 版时不用改写数据库。
+- 停用插件不改媒体库的设置，刮削时改用默认来源，再启用就恢复。
+- host 不答复时安装直接失败，不跳过试运行。它可能已经装好了，所以也要撤下来。
+- host 启动插件进程后就答复，这时组件还在编译。启用要等到插件就绪；刮削遇到正在启动的插件也等它（最多 60 秒），
+  不能当成来源出错，否则应用重启后第一次刮削会用错来源。
+
 ## 测试数据
 
+- `tests/installation.rs` 启动真实的 host、storaged、gateway 和插件进程，自己编译需要的程序，要有
+  `wasm32-wasip2` 目标。其余测试用替身。
 - `tests/fixtures/season_merge.json`：并季的期望值，由同目录的 `season_merge.py` 运行 Python 后端生成。
 - `tests/fixtures/plugin_answers.jsonl`：真实插件对 `fixtures/upstream` 的应答。缺少应答时，设
   `MT_RECORD_PLUGINS=<目录>` 再跑测试会补录，目录里要有 `bin/plugin-runner`、

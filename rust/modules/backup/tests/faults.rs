@@ -16,7 +16,7 @@ use http_body_util::BodyExt as _;
 use sdk::testkit::{eventually, ModuleProcess, TestWorld};
 use sdk::TaskState;
 use serde_json::json;
-use support::{count, detail, download, sha256, upload, Rig};
+use support::{count, detail, download, golden, sha256, upload, Rig};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_mod-backup");
 
@@ -112,7 +112,11 @@ async fn a_full_backup_does_not_grow_with_the_library() {
     }
     assert!(received > size);
     let grown = (kilobytes("VmHWM:") - before) * 1024;
-    // 金标 `memory.json`：Python 是数据量的 3.4–3.9 倍。
+    // Python 要用掉数据量的好几倍。
+    let recorded = golden("memory.json");
+    let band = recorded["delta_over_data_band"].as_str().unwrap();
+    let (python, _) = band.split_once('-').unwrap();
+    assert!(python.parse::<f64>().unwrap() > 3.0);
     assert!(grown < size / 5, "{} KiB more memory", grown / 1024);
 }
 

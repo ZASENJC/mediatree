@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 use crate::fields::Scraped;
 use crate::gate::{bounded, Gate};
+use crate::plugin_host::PluginHost;
 use crate::scrapers::{COLLECTION, JAVDATABASE};
 
 /// 比插件自己的上限（120 秒）长，正常情况下由插件先报超时。
@@ -20,6 +21,9 @@ const TIMEOUT: Duration = Duration::from_secs(130);
 const MAX_ANSWER_BYTES: usize = 16 * 1024 * 1024;
 /// 暂时性失败之后各等多久再试。手动操作也走这里，加起来要远小于网关的 120 秒。
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(4)];
+/// 插件启动时要编译组件，应用刚启动时尤其慢。最多等它这么久。
+const START_LIMIT: Duration = Duration::from_secs(60);
+const START_POLL: Duration = Duration::from_millis(500);
 /// 等了这么久才失败的，多半是连不上，再试也只是再等一遍。
 const SLOW_FAILURE: Duration = Duration::from_secs(10);
 /// 插件的说明最多给用户看这么多字。
@@ -31,6 +35,7 @@ pub const TMDB: &str = "tmdb";
 pub struct Plugins {
     platform: Platform,
     capabilities: Capabilities,
+    host: PluginHost,
     gates: Mutex<BTreeMap<String, Arc<Gate>>>,
 }
 
@@ -72,8 +77,11 @@ pub enum Reason {
 
 impl Reason {
     fn is_temporary(self) -> bool {
-        use Reason::{Draining, Exhausted, RateLimited, Upstream};
-        matches!(self, Draining | RateLimited | Upstream | Exhausted)
+        use Reason::{Draining, Exhausted, RateLimited, Unavailable, Upstream};
+        matches!(
+            self,
+            Unavailable | Draining | RateLimited | Upstream | Exhausted
+        )
     }
 
     /// 来源的网站连不上。连接被丢弃时，插件会先用完自己的时间限额。
@@ -102,8 +110,8 @@ pub fn display_name(plugin: &str) -> &str {
     }
 }
 
-/// 插件的说明清理成一行纯文本。改变文字方向的字符也去掉，它们能让界面显示出别的意思。
-fn plain_text(message: &str) -> String {
+/// 不可信的文字清理成一行，最多 `limit` 个字。改变文字方向的字符也去掉，它们能让界面显示出别的意思。
+pub fn plain_text(message: &str, limit: usize) -> String {
     let visible = message.chars().map(|c| match c {
         '\u{200b}'..='\u{200f}'
         | '\u{2028}'..='\u{202e}'
@@ -114,7 +122,7 @@ fn plain_text(message: &str) -> String {
     });
     let visible: String = visible.collect();
     let line = visible.split_whitespace().collect::<Vec<_>>().join(" ");
-    match line.char_indices().nth(MAX_MESSAGE_CHARS) {
+    match line.char_indices().nth(limit) {
         Some((end, _)) => format!("{}…", &line[..end]),
         None => line,
     }
@@ -184,6 +192,7 @@ impl Plugins {
         Self {
             platform: platform.clone(),
             capabilities: platform.capabilities().clone().with_timeout(TIMEOUT),
+            host: PluginHost::new(platform),
             gates: Mutex::default(),
         }
     }
@@ -267,11 +276,17 @@ impl Plugins {
             Arc::clone(gates.entry(plugin.to_owned()).or_default())
         };
         let _permit = gate.enter(limit).await;
+        let started = Instant::now();
         let mut delays = RETRY_DELAYS.into_iter();
         let (reason, mut detail) = loop {
             let asked = Instant::now();
             match self.exchange(plugin, &call).await {
                 Ok(value) => return Ok(value),
+                Err((Reason::Unavailable, _))
+                    if started.elapsed() < START_LIMIT && self.host.is_starting(plugin).await =>
+                {
+                    tokio::time::sleep(START_POLL).await;
+                }
                 Err((reason, detail)) => {
                     let again = reason.is_temporary() && asked.elapsed() < SLOW_FAILURE;
                     match delays.next().filter(|_| again) {
@@ -299,7 +314,7 @@ impl Plugins {
         Err(PluginError {
             plugin: plugin.to_owned(),
             reason,
-            message: plain_text(&detail),
+            message: plain_text(&detail, MAX_MESSAGE_CHARS),
         })
     }
 

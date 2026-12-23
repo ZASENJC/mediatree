@@ -1,14 +1,18 @@
-//! 恢复时换入封面，以及换库失败后的还原。同名的覆盖，其余保留。
+//! 恢复时换入封面和清理存档，以及换库失败后的还原。封面同名的覆盖，其余保留；存档整个换掉。
 
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use mt_store::removed::FOLDER as REMOVED;
+
+use crate::removed;
 use crate::staging::Staging;
 
-pub const DIRECTORIES: [&str; 2] = ["covers", "stills"];
+/// 归档里除数据库以外的内容。
+pub const DIRECTORIES: [&str; 3] = ["covers", "stills", REMOVED];
 
-/// 解包出的封面中原来没有的那些，路径相对数据目录。
+/// 解包出的文件中原来没有的那些，路径相对数据目录。
 pub fn added(staging: &Staging, data: &Path) -> io::Result<Vec<PathBuf>> {
     let mut added = Vec::new();
     for file in files(&staging.contents())? {
@@ -27,20 +31,30 @@ pub fn added(staging: &Staging, data: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(added)
 }
 
-/// 换下的封面移进暂存区，解包出的移到原位。
+/// 换下的文件移进暂存区，解包出的移到原位。
 pub fn apply(staging: &Staging, data: &Path) -> io::Result<()> {
-    for file in files(&staging.contents())? {
-        let target = data.join(&file);
-        match move_file(&target, &staging.replaced().join(&file)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
+    let set_aside = |file: &Path| {
+        let moved = move_file(&data.join(file), &staging.replaced().join(file));
+        match moved {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
         }
-        move_file(&staging.contents().join(&file), &target)?;
+    };
+    if staging.contents().join(REMOVED).is_dir() {
+        for file in removed::files(data)? {
+            set_aside(&file)?;
+        }
+    }
+    for file in files(&staging.contents())? {
+        set_aside(&file)?;
+        move_file(&staging.contents().join(&file), &data.join(&file))?;
     }
     sync_filesystem(data)
 }
 
 /// 撤销 [`apply`]，不论它做到了哪一步。中断后可以重新执行。
+///
+/// 这期间 storaged 新写的存档不在任何一边的清单里，会留在原处。
 pub fn undo(staging: &Staging, added: &[PathBuf], data: &Path) -> io::Result<()> {
     for file in added {
         // 还在暂存区里的没有换入过。
@@ -56,7 +70,7 @@ pub fn undo(staging: &Staging, added: &[PathBuf], data: &Path) -> io::Result<()>
     sync_filesystem(data)
 }
 
-/// `root` 里两个封面目录下的文件，路径相对 `root`。
+/// `root` 里 [`DIRECTORIES`] 下的文件，路径相对 `root`。
 fn files(root: &Path) -> io::Result<Vec<PathBuf>> {
     fn walk(root: &Path, directory: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
         let entries = match fs::read_dir(root.join(directory)) {
@@ -105,7 +119,7 @@ fn remove_file(path: &Path) -> io::Result<()> {
     }
 }
 
-/// 换库之前封面必须已经落盘，否则断电后可能只剩新数据库。
+/// 换库之前这些文件必须已经落盘，否则断电后可能只剩新数据库。
 fn sync_filesystem(data: &Path) -> io::Result<()> {
     for directory in DIRECTORIES {
         match File::open(data.join(directory)) {

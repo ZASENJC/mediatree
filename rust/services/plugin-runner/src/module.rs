@@ -10,14 +10,45 @@ use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::Json;
-use plugin_runner::{one_line, wire, Manifest, PluginRunner, RunnerConfig, Source, SystemClock};
+use clap::Parser;
+use plugin_runner::{one_line, refuse, wire, Installed, PluginRunner};
 use sdk::middleware::module_unavailable;
 use sdk::{ConfigSnapshot, ModuleHandle, ModuleManifest, ModuleRoutes, Platform, Routes};
 use serde_json::Value;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
+#[derive(Debug, Parser)]
+#[command(name = "mt-plugin-runner", version, about)]
+struct Args {
+    /// Only try whether the plugin in `--manifest` can be loaded, as if a user uploaded it
+    #[arg(long, requires = "manifest")]
+    self_check: bool,
+    /// The plugin's `plugin.json`
+    #[arg(long, value_name = "FILE", requires = "self_check")]
+    manifest: Option<PathBuf>,
+    /// The compiled component, instead of the manifest's `entry`
+    #[arg(long, value_name = "FILE", requires = "self_check")]
+    wasm: Option<PathBuf>,
+}
+
 fn main() -> ExitCode {
+    if let Args {
+        self_check: true,
+        manifest: Some(manifest),
+        wasm,
+    } = Args::parse()
+    {
+        let plugin = Installed {
+            manifest,
+            wasm,
+            ..Installed::default()
+        };
+        return match tokio::runtime::Runtime::new() {
+            Ok(runtime) => runtime.block_on(plugin.check()),
+            Err(error) => refuse(&format!("无法启动异步运行时：{error}")),
+        };
+    }
     sdk::run_module(|platform| async move { Module::load(&platform).await })
 }
 
@@ -92,22 +123,12 @@ async fn load_plugin(platform: &Platform) -> Result<PluginRunner, Error> {
             .join(id.as_deref().unwrap_or("bangumi"))
             .join("plugin.json"),
     };
-    let component = std::env::var_os("MT_PLUGIN_WASM").map(PathBuf::from);
-    let (mut manifest, wasm) = Manifest::open(&path, component.as_deref())?;
-    if let Some(id) = id {
-        manifest.set_id(id)?;
-    }
-    let source = match std::env::var("MT_PLUGIN_ORIGIN").as_deref() {
-        Ok("builtin") => Source::Builtin,
-        _ => Source::ThirdParty,
-    };
-    let config = RunnerConfig {
-        manifest,
-        wasm,
-        source,
+    let plugin = Installed {
+        manifest: path,
+        wasm: std::env::var_os("MT_PLUGIN_WASM").map(PathBuf::from),
+        id,
+        builtin: std::env::var("MT_PLUGIN_ORIGIN").as_deref() == Ok("builtin"),
         cache_dir: data.map(|data| data.join("plugins").join("cache")),
-        transport: mt_net::transport_from_env()?,
-        clock: Arc::new(SystemClock),
     };
-    Ok(PluginRunner::load(config).await?)
+    Ok(plugin.load().await?)
 }

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod artwork;
+mod builtin;
 mod episodes;
 mod fields;
 mod fill;
@@ -12,7 +13,10 @@ mod manual;
 mod manual_folder;
 mod module;
 mod outage;
+mod package;
 mod plugin;
+mod plugin_host;
+mod plugins_admin;
 mod resolve;
 mod scrapers;
 mod search;

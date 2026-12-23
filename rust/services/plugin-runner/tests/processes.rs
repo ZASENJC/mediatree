@@ -112,17 +112,45 @@ fn a_manifest_cannot_forge_a_second_error() {
         serde_json::json!({ "id": id, "entry": "x" }).to_string(),
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_plugin-runner"))
+    for program in [RUNNER, env!("CARGO_BIN_EXE_plugin-runner")] {
+        let (accepted, _, said) = self_check(program, &["--manifest", path(&manifest)]);
+        assert!(!accepted);
+        assert_eq!(
+            said,
+            "plugin-runner: 插件 id `x\\nplugin-runner: forged` 无效\n"
+        );
+    }
+}
+
+fn path(path: &Path) -> &str {
+    path.to_str().unwrap()
+}
+
+/// Whether `program` accepts the plugin, and its output. It has no environment to rely on.
+fn self_check(program: &str, arguments: &[&str]) -> (bool, String, String) {
+    let output = Command::new(program)
+        .env_clear()
         .arg("--self-check")
-        .arg("--manifest")
-        .arg(manifest)
+        .args(arguments)
         .output()
         .unwrap();
-    let said = String::from_utf8(output.stderr).unwrap();
-    assert_eq!(
-        said,
-        "plugin-runner: 插件 id `x\\nplugin-runner: forged` 无效\n"
-    );
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    let accepted = output.status.success();
+    (accepted, text(output.stdout), text(output.stderr))
+}
+
+#[test]
+fn the_supervised_program_checks_a_plugin_without_serving_it() {
+    let (manifest, component) = support::hello();
+    let arguments = ["--manifest", path(&manifest), "--wasm", path(&component)];
+    let (accepted, description, _) = self_check(RUNNER, &arguments);
+    assert!(accepted);
+    let description: Value = serde_json::from_str(&description).unwrap();
+    assert_eq!(description["builtin"], false);
+
+    let nowhere = ["--manifest", path(&manifest), "--wasm", "/nonexistent"];
+    let (accepted, _, said) = self_check(RUNNER, &nowhere);
+    assert!(!accepted && said.starts_with("plugin-runner: "), "{said}");
 }
 
 /// Starts the command line with `arguments` in the time zone `tz` and sends `requests`.

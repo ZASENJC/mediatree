@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::releases::{Tier, VersionEntry};
-use crate::remote::Remote;
+use crate::remote::{explain, Remote};
 use crate::version::{bare, Weight};
 
 const TAG_API: &str = "https://hub.docker.com/v2/repositories/zasenjc/mediatree/tags/latest";
@@ -38,7 +38,8 @@ pub struct Baseline {
     pub digest: Option<String>,
 }
 
-pub async fn fetch(remote: &Remote) -> Baseline {
+/// 没有问到版本时，第二项是给用户看的原因。
+pub async fn fetch(remote: &Remote) -> (Baseline, Option<String>) {
     let mut found = Baseline {
         version: String::new(),
         display_version: "latest".to_owned(),
@@ -49,17 +50,22 @@ pub async fn fetch(remote: &Remote) -> Baseline {
         reason: String::new(),
         digest: None,
     };
+    let mut failure = None;
     match remote.json(TAG_API, &[]).await {
         Ok(tag) => {
             found.published_at = text(&tag, "last_updated");
             found.digest = Some(text(&tag, "digest"));
         }
-        Err(error) => found.reason = format!("DockerHub latest 元数据读取失败: {error}"),
+        Err(error) => {
+            found.reason = format!("DockerHub latest 元数据读取失败: {error}");
+            failure = Some(explain("DockerHub", &error));
+        }
     }
     match image_version(remote).await {
         Ok(version) if !version.is_empty() => {
             found.version = version;
             found.status = "ok".to_owned();
+            failure = None;
         }
         Ok(_) if found.reason.is_empty() => {
             found.reason = "DockerHub latest 镜像未提供版本基线 label。".to_owned();
@@ -68,9 +74,10 @@ pub async fn fetch(remote: &Remote) -> Baseline {
         Err(error) => {
             found.reason = format!("DockerHub latest 基线读取失败: {error}");
             tracing::warn!(reason = found.reason, "cannot read the published image");
+            failure = Some(explain("DockerHub", &error));
         }
     }
-    found
+    (found, failure)
 }
 
 fn text(value: &Value, key: &str) -> String {

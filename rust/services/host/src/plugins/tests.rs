@@ -59,9 +59,10 @@ impl Fixture {
 
     /// Lets every trial start run `script`, which finds the program's arguments in `$@`.
     fn checker(&self, script: &str) {
-        let checker = self.dir.path().join("app/bin/plugin-runner");
-        std::fs::write(&checker, format!("#!/bin/sh\n{script}\n")).expect("write");
-        std::fs::set_permissions(&checker, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let runner = self.dir.path().join("app/bin/mt-plugin-runner");
+        let script = format!("[ \"$1\" = --self-check ] || exec sleep 300\n{script}");
+        std::fs::write(&runner, format!("#!/bin/sh\n{script}\n")).expect("write");
+        std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).expect("chmod");
     }
 
     fn staged(&self, dir: &str) -> PathBuf {
@@ -172,7 +173,10 @@ async fn unusable_plugins_are_refused_with_a_reason() {
 async fn an_upload_is_tried_out_before_it_is_installed() {
     let fixture = Fixture::new();
     let seen = fixture.dir.path().join("seen");
-    fixture.checker(&format!("env > {0}; echo \"$@\" >> {0}", seen.display()));
+    fixture.checker(&format!(
+        "(env; echo \"$@\"; ulimit -d) > {}",
+        seen.display()
+    ));
     fixture.installed("extra", "1.0.0");
     let plugins = fixture.plugins();
     plugins.enable("extra", None).await.expect("enable");
@@ -188,6 +192,7 @@ async fn an_upload_is_tried_out_before_it_is_installed() {
     let seen = std::fs::read_to_string(seen).expect("seen");
     assert!(seen.contains("--self-check --manifest "), "{seen}");
     assert!(seen.contains("MT_NET_OFFLINE=1"), "{seen}");
+    assert!(seen.ends_with("\n1048576\n"), "the limit in KiB: {seen}");
     assert!(!seen.contains("HOME="), "the host's environment: {seen}");
 
     // The same version once more replaces the files.
@@ -209,12 +214,13 @@ async fn a_refused_upload_leaves_the_installation_as_it_was() {
     assert!(!fixture.staged("before-the-start").exists());
 
     fixture.upload("u", "extra");
-    let refused = plugins.install("extra", "u").await.expect_err("no checker");
-    assert!(refused.text().contains("缺少检查插件的程序"), "{refused:?}");
+    std::fs::remove_file(fixture.dir.path().join("app/bin/mt-plugin-runner")).expect("remove");
+    let refused = plugins.install("extra", "u").await.expect_err("no runner");
+    assert!(refused.text().contains("缺少运行插件的程序"), "{refused:?}");
 
+    fixture.checker("echo \"plugin-runner: $5：组件与接口不符（load）\" >&2; exit 1");
     plugins.enable("extra", None).await.expect("enable");
     let running = fixture.supervisor.process_pid("plugin-extra").await;
-    fixture.checker("echo \"plugin-runner: $5：组件与接口不符（load）\" >&2; exit 1");
     fixture.upload("u", "extra");
     let refused = plugins.install("extra", "u").await.expect_err("failed");
     let expected = "插件 extra 无效：plugin.wasm：组件与接口不符（load）";

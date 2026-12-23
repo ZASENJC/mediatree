@@ -248,12 +248,16 @@ fn packages(dir: &Path) -> Packages {
     packages
 }
 
+fn manifest() -> String {
+    json!({ "base_api": 2, "platform": PLATFORM }).to_string()
+}
+
 fn install(directory: &Path, version: &str) -> PathBuf {
     for (name, content) in [
         ("bin/mt-host", ""),
         ("frontend/dist/index.html", ""),
         ("VERSION", version),
-        ("manifest.json", r#"{"base_api":2}"#),
+        ("manifest.json", &manifest()),
     ] {
         let file = directory.join(name);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -272,12 +276,48 @@ fn release_directories_and_pointers_match() {
     }
     let dir = tempfile::tempdir().unwrap();
     let packages = packages(dir.path());
-    assert_eq!(packages.pointer("current"), "");
-    packages.point("current", " 1.1.02 ").unwrap();
     let file = packages.releases.join("current");
-    assert_eq!(fs::read_to_string(&file).unwrap(), "1.1.02\n");
-    fs::write(&file, "  1.0.09  \n\n").unwrap();
-    assert_eq!(packages.pointer("current"), "1.0.09");
+    for case in list(&recorded["pointers"]) {
+        let _ = fs::remove_file(&file);
+        if let Some(value) = case["value"].as_str() {
+            packages.point("current", value).unwrap();
+            assert_eq!(fs::read_to_string(&file).unwrap(), text(&case["text"]));
+        } else if let Some(raw) = case["raw"].as_str() {
+            fs::write(&file, raw).unwrap();
+        } else if case["case"] == "read_empty_pointer" {
+            fs::write(&file, "").unwrap();
+        }
+        assert_eq!(
+            packages.pointer("current"),
+            text(&case["read_back"]),
+            "{case}"
+        );
+    }
+}
+
+/// 应用包的内容换了（05 §7）：`app/main.py` 的位置现在是 `bin/mt-host`。
+#[test]
+fn incomplete_packages_are_recognised_like_python() {
+    let recorded = golden("app_package.fs_flow.json");
+    for case in list(&recorded["is_valid_app_dir"]) {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["bin", "frontend/dist"] {
+            fs::create_dir_all(dir.path().join(name)).unwrap();
+        }
+        for name in strings(&case["files"]) {
+            fs::write(
+                dir.path().join(name.replace("app/main.py", "bin/mt-host")),
+                "",
+            )
+            .unwrap();
+        }
+        fs::write(dir.path().join("manifest.json"), manifest()).unwrap();
+        assert_eq!(
+            crate::packages::is_usable(dir.path()),
+            case["valid"],
+            "{case}"
+        );
+    }
 }
 
 /// 旧的 Python 应用包和要求更新环境的应用包都不能启动。
@@ -287,7 +327,13 @@ fn only_packages_this_image_can_start_are_usable() {
     let package = install(&dir.path().join("1.0.0"), "1.0.0");
     let usable = || crate::packages::is_usable(&package);
     assert!(usable());
-    for manifest in [r#"{"base_api":3}"#, "{}", "damaged"] {
+    for manifest in [
+        &manifest().replace('2', "3"),
+        r#"{"base_api":2}"#,
+        r#"{"base_api":2,"platform":"plan9-mips"}"#,
+        "{}",
+        "damaged",
+    ] {
         fs::write(package.join("manifest.json"), manifest).unwrap();
         assert!(!usable(), "{manifest}");
     }

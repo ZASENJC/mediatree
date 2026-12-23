@@ -84,6 +84,15 @@ impl Plugins {
         generations.insert(name.to_owned(), last);
     }
 
+    /// 停掉插件 `name`，之后可以再提供。
+    pub fn withdraw(&self, host: &FakeHost, name: &str) {
+        host.withdraw(&format!("scraper.{name}@1"));
+        if let Some(generation) = self.generations.lock().unwrap().remove(name) {
+            let file = format!("scraper-{generation}.cap.sock");
+            fs::remove_file(self.directory.join(file)).unwrap();
+        }
+    }
+
     /// 某个插件收到的某种调用。
     pub fn calls_of(&self, plugin: &str, op: &str) -> Vec<Value> {
         let calls = self.calls().into_iter();

@@ -1,7 +1,9 @@
 //! Answers a client can tell apart: methods, trailing slashes, bodies, headers.
 mod support;
 
+use axum::body::Body;
 use axum::http::StatusCode;
+use futures_util::{StreamExt, TryStreamExt};
 use serde_json::{json, Value};
 use support::{basic_header, Harness, HarnessConfig, Reply};
 
@@ -198,4 +200,34 @@ async fn download_links_are_refused_for_other_routes_and_limited_in_number() {
     let (status, body) = issue("/api/backup").await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(body["code"], "too_many_downloads");
+}
+
+/// The gateway limits the time for its own small bodies. An upload to a module ends with an
+/// error once the client has stopped sending.
+#[tokio::test]
+async fn a_request_body_that_never_ends_is_a_timeout_not_a_broken_module() {
+    let config = HarnessConfig::configured().with_module("catalog", Reply::json("{}"));
+    let harness = Harness::start(config).await;
+    let post = |path: &str| {
+        axum::http::Request::post(path)
+            .header("authorization", admin())
+            .header("content-type", "application/json")
+            .header("content-length", "9")
+    };
+    let first = || futures_util::stream::iter([Ok("{"), Err(std::io::ErrorKind::TimedOut)]);
+    let upload = Body::from_stream(first().map_err(std::io::Error::from));
+    let upload = harness.send(post("/api/folder/delete").body(upload).unwrap());
+    let upload = support::collect(upload.await).await;
+
+    tokio::time::pause();
+    let endless = first().take(1).map_err(std::io::Error::from);
+    let endless = Body::from_stream(endless.chain(futures_util::stream::pending()));
+    let login = harness.send(post("/api/auth/login").body(endless).unwrap());
+    let login = support::collect(login.await).await;
+    for (status, _, body) in [upload, login] {
+        assert_eq!(status, StatusCode::REQUEST_TIMEOUT);
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        let detail = "没有收到完整的请求内容，请检查网络后重试。";
+        assert_eq!(body, json!({ "detail": detail }));
+    }
 }

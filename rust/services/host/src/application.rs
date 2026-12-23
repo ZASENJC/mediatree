@@ -83,16 +83,10 @@ impl Application {
         Ok(ModuleSpec::new(manifest, program, Policy::CoreService))
     }
 
-    /// The program that hosts one scraper plugin.
+    /// The program that hosts one scraper plugin, and tries out uploaded ones.
     #[must_use]
     pub fn plugin_runner(&self) -> PathBuf {
         self.root.join("bin/mt-plugin-runner")
-    }
-
-    /// The program that tries out an uploaded plugin.
-    #[must_use]
-    pub fn plugin_checker(&self) -> PathBuf {
-        self.root.join("bin/plugin-runner")
     }
 
     /// The scraper plugins shipped with the application.
@@ -264,6 +258,24 @@ pub(crate) mod tests {
         let listen = ("MT_LISTEN".to_string(), "0.0.0.0:27580".to_string());
         assert!(gateway.env.contains(&listen));
         assert!(gateway.manifest.may_read_config("auth_password_hash"));
+    }
+
+    #[test]
+    fn everything_the_host_starts_is_packaged() {
+        let packaging = include_str!("../../../xtask/src/pack.rs");
+        let list = packaging.split_once("CORE_BINARIES: [").expect("list").1;
+        let list = list.split_once(';').expect("end").1;
+        let list = list.split_once(';').expect("end").0;
+        let entry = |manifest| ModuleManifest::from_json(manifest).expect("manifest").entry;
+        let runner = Application::new("").plugin_runner();
+        let runner = runner.to_string_lossy();
+        for program in [&*entry(STORAGED), &*entry(GATEWAY), &*runner, "bin/mt-host"] {
+            let name = program.strip_prefix("bin/").expect("in bin/");
+            assert!(
+                list.contains(&format!("\"{name}\"")),
+                "{name} not in {list}"
+            );
+        }
     }
 
     #[test]
