@@ -88,7 +88,8 @@ describe('playback progress outbox', () => {
     replies.POST = { status: 200, body: { ok: true } }
     replies.GET = 'offline'
     const stop = startProgressOutbox()
-    await vi.waitFor(() => expect(calls.filter(call => call.method === 'GET')).toHaveLength(1))
+    // 读取断网时自己会再试一次，两次都失败才轮到“恢复联网”这个信号。
+    await vi.waitFor(() => expect(calls.filter(call => call.method === 'GET')).toHaveLength(2), 5000)
     replies.GET = { status: 200, body: { position: 0, played: false, progress_percent: 0 } }
     await new Promise(resolve => setTimeout(resolve, 0))
     window.dispatchEvent(new Event('online'))

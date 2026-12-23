@@ -2,6 +2,7 @@ import { cacheGeneration, clearCache } from '../cache'
 import { ScopedApiCache } from './apiCache'
 import { buildCacheKey } from './cacheKey'
 import { apiErrorFrom } from '../api/errors'
+import { fetchRead } from '../fetchRead'
 import { tokenFingerprint } from './sha256'
 import type { ApiClient, ApiRequestOptions, ApiScope, SessionService } from './types'
 
@@ -186,13 +187,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     const { signal, cleanup } = combineSignals([options.signal, requestOptions.signal])
     try {
-      const res = await fetchImpl(`${options.apiBase()}${url}`, {
-        method,
-        headers,
-        body,
-        signal,
-        cache: 'no-store',
-      })
+      const send = () => fetchImpl(`${options.apiBase()}${url}`, { method, headers, body, signal, cache: 'no-store' })
+      const res = await (method === 'GET' ? fetchRead(send) : send())
       if (res.status === 401 && !requestOptions.skipAuth) options.onUnauthorized?.(token)
       return res
     } finally {

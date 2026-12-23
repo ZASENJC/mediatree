@@ -44,6 +44,7 @@ export function EpisodeMenu({
               return (
                 <button
                   key={episode.id}
+                  aria-current={active || undefined}
                   onClick={() => {
                     onClose()
                     if (!active) onSelect?.(episode)

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createShellHistory, createMaskedHistory, parseHref } from '../../shell/modules/history'
 import { createShellNavigationAdapter, readThemeTokens, createShellUiService } from '../../shell/modules/shellContext'
 import { ManifestManager, BUILTIN_MODE_MESSAGE, REMOTE_MODE_MESSAGE } from '../../shell/modules/manifestState'
+import { createShell } from '../../shell/modules/shell'
 import { SHELL_VERSION, SHELL_CONTRACT_VERSION } from '../../shell/modules/shellInfo'
 import { createFetchDouble, createTestKey, keyringOf, signedManifest } from './helpers'
 
@@ -302,6 +303,13 @@ describe('manifest manager — the state the settings panel reads', () => {
     await manager.refresh()
 
     expect(seen).toEqual(['https://a.local/modules/manifest.json', 'https://b.local/modules/manifest.json'])
+  })
+
+  it('没有可信的公钥时不请求清单', async () => {
+    const fetchDouble = createFetchDouble({ body: '{}', status: 404 })
+    const status = await createShell({ fetchImpl: fetchDouble }).refreshManifest()
+    expect(status.mode).toBe('builtin')
+    expect(fetchDouble.urls()).toEqual([])
   })
 
   it('does not notify onRemote for a rejected manifest', async () => {

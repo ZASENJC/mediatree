@@ -74,6 +74,14 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
     runtime.publishSnapshotInputs({ sort, searchQuery: codeQuery, folder, page })
   }, [runtime, sort, codeQuery, folder, page])
 
+  // 页面开着时网址里的筛选变了，例如从某位演员的影片点回“浏览”。
+  useEffect(() => {
+    setFolder(initFolder)
+    setActress(initActress)
+    setStaff(initStaff)
+    setCodeQuery(initCode)
+  }, [initFolder, initActress, initStaff, initCode])
+
   // Restored snapshots: open on the page the previous version was showing.
   useEffect(() => {
     const restored = runtime.restored

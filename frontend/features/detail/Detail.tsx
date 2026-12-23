@@ -114,6 +114,7 @@ export default function Detail() {
     setReviews([])
     setShowAllReviews(false)
     setTrailerKey(null)
+    setLightboxIdx(-1)
     api.detail(Number(id)).then((data) => {
       if (cancelled) return
       setMovie(data)
@@ -325,7 +326,7 @@ export default function Detail() {
                 <p className="mt-2 break-words text-sm text-gray-400">{movie.original_title}</p>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-400">
-                <span className="glass-chip font-mono text-gray-200">{movie.code}</span>
+                <span className="glass-chip block max-w-full truncate font-mono text-gray-200" title={movie.code}>{movie.code}</span>
                 {coreMeta.map(item => (
                   <span key={item.label} className="glass-chip">
                     <span className="mr-1 text-gray-500">{item.label}</span>
