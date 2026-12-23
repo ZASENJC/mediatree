@@ -15,8 +15,8 @@
 
 - 长轮询 `/internal/routes`；host 不在时保留最后一张表，每 500 ms 重试。
 - 订阅 `config.changed`，每次都重新读取 `/internal/config`。换了凭据，旧会话、媒体令牌和下载令牌立即失效，用旧会话打开的 `/api/events` 随即结束；账号丢失时也一样。正在播放的视频和进行中的下载不中断，下一次请求才需要新的凭据。
-- 第一次得到账号状态之前，页面能打开，API 返回 `503 module=host`。
-- `/internal/health` 与 `/internal/ready` 只在自己的 Unix socket 上，并校验令牌。拿到账号状态和路由表后才算就绪。
+- 拿到第一份账号状态和路由表之后才开放端口，所以第一个请求就能得到正确答复；端口冲突在启动时立即报错。host 10 秒内没有答复时照常开放并记一条警告，此时页面能打开，API 返回 `503 module=host`。
+- `/internal/health` 与 `/internal/ready` 只在自己的 Unix socket 上，并校验令牌。端口开放后才算就绪。host 会重启 `module.json` 中 `ready_timeout_ms`（20 秒）内没有就绪的网关，这个值必须比上面的 10 秒长。
 
 ## 登录限速
 

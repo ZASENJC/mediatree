@@ -268,7 +268,9 @@ pub struct Gateway {
     index_html: Option<String>,
     pub(crate) host: Option<HostClient>,
     stopping: watch::Sender<bool>,
-    account_changed: watch::Sender<()>,
+    /// The account state or the routes changed.
+    updated: watch::Sender<()>,
+    open: AtomicBool,
     /// Configuration fixed at startup.
     pub config: GatewayConfig,
 }
@@ -313,7 +315,8 @@ impl Gateway {
             files,
             host: HostClient::new(&config),
             stopping: watch::Sender::new(false),
-            account_changed: watch::Sender::new(()),
+            updated: watch::Sender::new(()),
+            open: AtomicBool::new(false),
             config,
         };
         gateway.publish(RoutingTable::empty());
@@ -324,6 +327,7 @@ impl Gateway {
     pub fn set_routes(&self, table: RoutingTable) {
         self.publish(table);
         self.routes_known.store(true, Ordering::Release);
+        self.updated.send_replace(());
     }
 
     /// The host is not hot-swapped, so its endpoint is fixed for the gateway's lifetime.
@@ -364,7 +368,7 @@ impl Gateway {
 
     pub(crate) fn put_in_force(&self, auth: Arc<AuthSnapshot>) {
         self.auth.store(auth);
-        self.account_changed.send_replace(());
+        self.updated.send_replace(());
     }
 
     /// Resolves once sessions of `auth` are no longer accepted.
@@ -372,7 +376,7 @@ impl Gateway {
         &self,
         auth: Arc<AuthSnapshot>,
     ) -> impl std::future::Future<Output = ()> + Send + 'static {
-        let mut changed = self.account_changed.subscribe();
+        let mut changed = self.updated.subscribe();
         let current = Arc::clone(&self.auth);
         async move { while current.load().same_account(&auth) && changed.changed().await.is_ok() {} }
     }
@@ -397,8 +401,25 @@ impl Gateway {
 
     /// Has the host reported both the account state and the modules?
     #[must_use]
-    pub fn ready(&self) -> bool {
+    pub fn informed(&self) -> bool {
         self.auth().phase != AuthPhase::Unknown && self.routes_known.load(Ordering::Acquire)
+    }
+
+    /// Resolves once [`Gateway::informed`] is true.
+    pub async fn wait_for_host(&self) {
+        let mut updated = self.updated.subscribe();
+        while !self.informed() && updated.changed().await.is_ok() {}
+    }
+
+    /// Does the gateway take requests? This is what it tells the host.
+    #[must_use]
+    pub fn ready(&self) -> bool {
+        self.open.load(Ordering::Acquire)
+    }
+
+    /// The public port is open.
+    pub fn set_ready(&self) {
+        self.open.store(true, Ordering::Release);
     }
 
     /// End the streams that would otherwise never finish.
@@ -445,11 +466,11 @@ mod tests {
     #[test]
     fn a_gateway_is_ready_once_it_knows_the_account_and_the_modules() {
         let gateway = Gateway::starting(GatewayConfig::api_only("/tmp/mt-gateway-test", "token"));
-        assert!(!gateway.ready());
+        assert!(!gateway.informed());
         gateway.set_routes(RoutingTable::empty());
-        assert!(!gateway.ready());
+        assert!(!gateway.informed());
         gateway.set_auth(&AuthConfig::uninitialized());
-        assert!(gateway.ready());
+        assert!(gateway.informed());
     }
 
     #[test]

@@ -227,7 +227,7 @@ async fn download_links_are_refused_for_other_routes_and_limited_in_number() {
     assert_eq!(body["code"], "too_many_downloads");
 }
 
-/// The gateway limits the time for its own small bodies. An upload to a module ends with an
+/// DIFF-124: the gateway limits the time for its own small bodies. An upload to a module ends with an
 /// error once the client has stopped sending.
 #[tokio::test]
 async fn a_request_body_that_never_ends_is_a_timeout_not_a_broken_module() {

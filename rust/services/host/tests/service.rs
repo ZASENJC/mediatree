@@ -49,9 +49,9 @@ fn script(path: &Path, commands: &str) {
 fn program(path: &Path) {
     let stand_in = std::env::current_exe().expect("exe");
     let commands = format!(
-        "echo \"$MT_MODULE_ID $$\" >> \"$MT_DATA_DIR/started\"\n\
-         env > \"$MT_DATA_DIR/env.$MT_MODULE_ID\"\n\
+        "env > \"$MT_DATA_DIR/env.$MT_MODULE_ID\"\n\
          (sleep 0.1 & echo $! >> \"$MT_DATA_DIR/orphans\")\n\
+         echo \"$MT_MODULE_ID $$\" >> \"$MT_DATA_DIR/started\"\n\
          exec '{}' --exact {STAND_IN}\n",
         stand_in.display()
     );
@@ -225,13 +225,14 @@ fn the_host_runs_an_application_from_start_to_stop() {
         let started = host.started();
         (started.len() >= 5).then_some(started)
     });
-    // Modules need the writer and the public server needs the modules; plugins start
-    // alongside, in no particular order.
+    // Modules need the writer and the public server needs the modules. What does not need
+    // each other starts at the same time.
     let ids: Vec<&str> = started.iter().map(|(id, _)| id.as_str()).collect();
     let mut modules = ids.clone();
     modules.retain(|id| *id != "plugin-demo");
+    modules[1..3].sort_unstable();
     assert_eq!(modules, ["storaged", "catalog", "updater", "gateway"]);
-    assert!(ids[1..].contains(&"plugin-demo"), "{ids:?}");
+    assert_eq!(ids[0], "storaged");
 
     let environment = |id: &str| {
         std::fs::read_to_string(host.data.join(format!("env.{id}"))).expect("environment")

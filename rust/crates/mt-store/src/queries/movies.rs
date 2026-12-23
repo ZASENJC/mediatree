@@ -18,7 +18,7 @@ use crate::queries::{
 use crate::row::{Column, Row};
 use crate::sql::{
     below, decode_json_list, duration_seconds_for_progress, episode_label, escape_like,
-    python_round_to_i64, IN_FOLDER, MAIN_CONTENT_WHERE, MOVIE_RESPONSE_COLUMNS,
+    python_round_to_i64, IN_FOLDER, IN_LIBRARY_ROOT, MAIN_CONTENT_WHERE, MOVIE_RESPONSE_COLUMNS,
 };
 
 /// The 35 columns of [`MOVIE_RESPONSE_COLUMNS`], in `SELECT` order.
@@ -201,7 +201,7 @@ fn build_where(conn: &Connection, query: &MovieQuery) -> Result<(String, Vec<Par
         params.extend(below(&query.folder).map(Param::text));
     }
     if let Some(libraries) = &query.loose_in {
-        where_sql.push_str(" AND COALESCE(folder_levels, '') = ''");
+        where_sql.push_str(&format!(" AND {IN_LIBRARY_ROOT}"));
         if !libraries.is_empty() {
             where_sql.push_str(&format!(
                 " AND media_root IN ({})",

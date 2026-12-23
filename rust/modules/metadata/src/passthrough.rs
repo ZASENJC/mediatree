@@ -17,14 +17,15 @@ type Module = State<Arc<Metadata>>;
 type Answer = Result<Response, Failure>;
 
 impl Metadata {
-    fn check_token(&self) -> Result<(), Failure> {
+    pub(crate) fn has_token(&self) -> bool {
         let config = self.platform.config().snapshot();
         let is_set = |key: &str| config.string(key).is_some_and(|token| !token.is_empty());
-        if is_set("tmdb_access_token") || is_set("tmdb_api_key") {
-            Ok(())
-        } else {
-            Err(Failure::text(503, "TMDB not configured"))
-        }
+        is_set("tmdb_access_token") || is_set("tmdb_api_key")
+    }
+
+    fn check_token(&self) -> Result<(), Failure> {
+        let refused = || Failure::text(503, "TMDB not configured");
+        self.has_token().then_some(()).ok_or_else(refused)
     }
 
     /// 出错的原因已经记进日志，这里只当作没有。

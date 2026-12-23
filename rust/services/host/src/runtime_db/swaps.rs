@@ -5,9 +5,6 @@ use rusqlite::{params, OptionalExtension};
 use super::{generation_param, RuntimeDb, RuntimeDbError};
 
 /// How a hot-swap attempt ended, as `hot_swaps.outcome` spells it.
-///
-/// `04 §2` gives three refusals and one success, and the difference between them is what
-/// an operator has to act on, so each gets its own spelling rather than a boolean.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwapOutcome {
     /// All eight steps completed: the new generation serves and the old one drained.
@@ -17,7 +14,7 @@ pub enum SwapOutcome {
     /// Step 3 or 4 failed; the new process was ended and the route table never moved.
     LaunchFailed,
     /// Step 5 completed but the new generation crashed inside the 60 s window, so the
-    /// previous one was put back (`04 §2` row 3).
+    /// previous one was put back.
     RolledBack,
 }
 
@@ -59,7 +56,7 @@ pub struct SwapRecord {
     pub to_generation: u64,
     /// The package's `version` (ADR-009: the app-package version).
     pub version: String,
-    /// The staging directory's hash (`02 §5`'s `<sha>`).
+    /// The staging directory's hash.
     pub package_sha256: String,
     /// How it ended.
     pub outcome: SwapOutcome,
@@ -69,7 +66,7 @@ pub struct SwapRecord {
     pub created_at: String,
 }
 
-/// One `bad_versions` row: a version `04 §2` row 3 says not to try again.
+/// One `bad_versions` row: a version not to try again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BadVersion {
     /// Module id.
@@ -85,9 +82,7 @@ pub struct BadVersion {
 impl RuntimeDb {
     /// Appends one activation attempt.
     ///
-    /// Every attempt is recorded, including the refusals: `04 §2` requires the update
-    /// status to show *why* a package was refused, and the row is what survives the
-    /// restart that a user's next attempt will involve.
+    /// Refusals too: the user is told why, also after a restart.
     ///
     /// # Errors
     ///
@@ -178,10 +173,7 @@ impl RuntimeDb {
             .find(|record| record.module == module))
     }
 
-    /// Marks `(module, version)` as bad (`04 §2` row 3: "把新版本标记为"坏版本"，之后不再
-    /// 自动尝试").
-    ///
-    /// Idempotent: a second mark keeps the first reason, because the first crash is the
+    /// Marks a version as not to be tried again. A second mark keeps the first reason, because the first crash is the
     /// informative one.
     ///
     /// # Errors

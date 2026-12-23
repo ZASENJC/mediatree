@@ -1935,6 +1935,20 @@ diff_rules:
     verify: "updater 与 backup 的具名测试。"
     reason: "Python 对无效版本号返回 500，允许同时更新，对没有可恢复内容的归档返回 200。"
 
+  - id: R-127
+    diff: DIFF-127
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-host], surface: release-selection}
+    compare:
+      mode: conditional
+      when: {current_pointer: absent, previous_pointer: usable}
+      then: {mode: right-authoritative, require: {result: "运行镜像版本"}}
+      else: {mode: identical}
+    verify: "host 具名测试；更新器的真实更新演练。"
+    reason: "Python 回滚到镜像版本后，入口脚本又选中刚离开的应用包。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved

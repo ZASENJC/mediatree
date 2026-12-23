@@ -235,7 +235,9 @@ export function createHomeRuntime(
       saveScrollPosition(ctx)
     },
     restoreScroll() {
-      restoreScrollPosition(ctx, frames)
+      const y = restored?.scrollY ?? 0
+      if (y > 0) frames.request(() => window.scrollTo(0, y))
+      else restoreScrollPosition(ctx, frames, restored?.scrollKey || undefined)
     },
     get disposed() {
       return disposed
@@ -248,18 +250,6 @@ export function createHomeRuntime(
       motion.dispose()
       frames.dispose()
     },
-  }
-
-  // A restored snapshot puts the scroll position back through a frame owned by
-  // this mount: disposing before the frame runs cancels it, so a failed swap
-  // cannot scroll a page that no longer exists.
-  if (restored) {
-    const y = restored.scrollY
-    if (y > 0 && typeof window !== 'undefined') {
-      frames.request(() => window.scrollTo(0, y))
-    } else if (restored.scrollKey) {
-      restoreScrollPosition(ctx, frames, restored.scrollKey)
-    }
   }
 
   return runtime

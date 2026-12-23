@@ -18,6 +18,7 @@ mod passthrough;
 mod plugin;
 mod plugin_host;
 mod plugins_admin;
+mod recheck;
 mod resolve;
 mod scrapers;
 mod search;

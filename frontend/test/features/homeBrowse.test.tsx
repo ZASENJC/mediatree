@@ -202,6 +202,7 @@ async function mountThroughRuntime(options: {
   fetchImpl?: ReturnType<typeof createFetch>
   props?: { params: Record<string, string>; search: string }
   snapshot?: unknown
+  excluded?: string[]
 }): Promise<Mounted> {
   const fetchImpl = options.fetchImpl ?? createFetch()
   const session = createMutableSession({
@@ -212,6 +213,7 @@ async function mountThroughRuntime(options: {
   const local = createMemoryStorage()
   const sessionStore = createMemoryStorage()
   ;(options as unknown as { local?: unknown }).local = local
+  if (options.excluded) local.setItem('mediatree_excluded', JSON.stringify(options.excluded))
 
   const element = document.createElement('div')
   document.body.appendChild(element)
@@ -443,14 +445,23 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
 
   describe('DIFF-122 直接放在媒体库根目录的影片', () => {
     const loose = (id: number) => ({ id, path: `/media/${id}.mkv`, code: `片${id}`, title: `片${id}`, media_root: '/media', folder_levels: '' })
-    const mountHome = (looseMovies: (url: string) => Response, folders: unknown[] = []) => {
+    const mountHome = (looseMovies: (url: string) => Response, folders: unknown[] = [], excluded?: string[]) => {
       vi.stubGlobal('fetch', async () => jsonResponse({ items: [] }))
       const fetchImpl = createFetch(url => {
         if (url.includes('/loose-movies')) return Promise.resolve(looseMovies(url))
         return url.includes('/folders') ? Promise.resolve(jsonResponse({ tree: folders })) : null
       })
-      return mountThroughRuntime({ featureId: 'home', module: createHomeFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl, props: { params: {}, search: '?sort=name' } })
+      return mountThroughRuntime({ featureId: 'home', module: createHomeFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl, excluded, props: { params: {}, search: '?sort=name' } })
         .then(handle => ({ ...handle, requests: () => fetchImpl.calls.map(call => call.url).filter(url => url.includes('/loose-movies')) }))
+    }
+    const browseTree = async (looseMovies: () => Response, excluded?: string[]) => {
+      const tree = [{ name: '.', path: '.', movie_count: 2 }, { name: '甲', path: '甲', movie_count: 1 }]
+      const fetchImpl = createFetch(url => {
+        if (url.includes('/loose-movies')) return Promise.resolve(looseMovies())
+        return url.includes('/folders') ? Promise.resolve(jsonResponse({ tree })) : null
+      })
+      const browse = await mountThroughRuntime({ featureId: 'browse', module: createBrowseFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl, excluded })
+      return [...browse.element.querySelectorAll('input[type=checkbox] + span')].map(name => name.textContent)
     }
     const titles = (element: HTMLElement) => [...element.querySelectorAll('[aria-label="未归入文件夹的影片"] img')].map(image => image.getAttribute('alt'))
 
@@ -496,8 +507,43 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
       expect(home.element.querySelector('h2')?.textContent).not.toBe('未归入文件夹的影片')
     })
 
+    const rootFolder = { name: '.', path: '.', media_root: '/media', is_leaf: true, movie_count: 2, display_title: '沙丘' }
+    const notFound = () => new Response('{"detail":"Not Found"}', { status: 404, headers: { 'Content-Type': 'application/json' } })
+
+    it('能单独列出时不再显示名叫“.”的文件夹', async () => {
+      const home = await mountHome(() => jsonResponse({ movies: [loose(1)], total: 1 }), [rootFolder])
+      expect(home.element.querySelectorAll('.home-poster-card')).toHaveLength(0)
+      expect(titles(home.element)).toEqual(['片1'])
+    })
+
+    it('后端没有这个接口时保留这个文件夹，换成看得懂的名字，不能按同一部作品操作', async () => {
+      const home = await mountHome(notFound, [rootFolder])
+      const card = home.element.querySelector('.home-poster-card')!
+      expect(card.textContent).toContain('未归入文件夹的影片')
+      expect(card.textContent).not.toContain('沙丘')
+      await act(async () => { card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+      await nextFrame()
+      expect(home.element.querySelector('[role=menu]')).toBeNull()
+
+      const navigate = vi.spyOn(home.context, 'navigate')
+      await act(async () => { card.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      expect(navigate).toHaveBeenCalledWith('/folder?path=.&media_root=%2Fmedia')
+    })
+
+    it('浏览页的目录树同样去掉或改名', async () => {
+      expect(await browseTree(() => jsonResponse({ movies: [], total: 2 }))).toEqual(['甲'])
+      expect(await browseTree(notFound)).toEqual(['未归入文件夹的影片', '甲'])
+    })
+
+    it('以前在浏览页取消勾选过的，首页照旧不显示，浏览页里还能勾回来', async () => {
+      const answer = () => jsonResponse({ movies: [loose(1)], total: 1 })
+      const home = await mountHome(answer, [rootFolder], ['.'])
+      expect(home.element.textContent).toContain('未找到媒体文件')
+      expect(await browseTree(answer, ['.'])).toEqual(['未归入文件夹的影片', '甲'])
+    })
+
     it('后端没有这个接口时照旧显示空媒体库，不提示错误', async () => {
-      const home = await mountHome(() => new Response('{"detail":"Not Found"}', { status: 404, headers: { 'Content-Type': 'application/json' } }))
+      const home = await mountHome(notFound)
       expect(home.element.textContent).toContain('未找到媒体文件')
       expect(home.element.querySelector('[role=alert]')).toBeNull()
     })

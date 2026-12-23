@@ -543,7 +543,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
             )}
             {plugins.map(plugin => (
               <div key={plugin.name} className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/[0.06] p-3 backdrop-blur-xl">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <p className="truncate text-sm font-medium text-white">{plugin.label || plugin.name}</p>
                   <p className="mt-0.5 text-xs text-gray-500">
                     {plugin.name} · v{plugin.version} · {plugin.supported_media_types.join(', ') || '通用'}

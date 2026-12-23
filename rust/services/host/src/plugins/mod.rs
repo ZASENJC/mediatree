@@ -279,7 +279,7 @@ impl Plugins {
         let module = spec.id().to_string();
         {
             let mut registry = lock(&self.registry);
-            if registry.registration(&module).is_none() {
+            if !registry.is_registered(&module) {
                 registry
                     .register_manifest(&spec.manifest)
                     .map_err(|error| PluginError::Invalid(error.to_string()))?;
@@ -499,7 +499,9 @@ fn runner_manifest(
         "permissions": { "fs": [], "net": [], "exec": [] },
         "config_keys": config_keys, "state_version": 1,
         "resources": { "rss_soft_mb": 256 },
-        "health": { "ready_timeout_ms": 30000 },
+        // The plugin is compiled when it starts, which takes a slow machine a while. One that
+        // cannot start exits at once.
+        "health": { "ready_timeout_ms": 120000 },
         "drain": { "mode": "requests", "timeout_ms": 30000 },
         "hot_swap": "restart-only", "files": [],
     });
