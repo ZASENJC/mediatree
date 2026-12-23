@@ -12,6 +12,14 @@ export CARGO_TARGET_DIR=…                      # 可选
 加 `--no-build` 沿用上次的构建。`corpus.py --only recorded|first_run|extra` 只跑一组；
 `--self` 让 Python 和自己比较，用来确认差异不是对比方法造成的。
 
+Python 版只用到 `backend/` 这一个目录。仓库里没有它时，用 `MT_PARITY_PYTHON` 指定一份源码：
+
+```bash
+git worktree add ../mediatree-python dca8b02  # 1.1.02，对比用的冻结版本
+pip install -r ../mediatree-python/backend/requirements.txt -c ../mediatree-python/backend/constraints.txt
+export MT_PARITY_PYTHON=../mediatree-python
+```
+
 | 文件 | 作用 |
 |---|---|
 | `corpus.py` | 三组请求：录制的 `fixtures/http-corpus`、全新安装、补充的边界情况。由 `rust/tools/contract-harness` 比较 |
