@@ -46,7 +46,9 @@ test('从文件夹或影片返回时，回到原来的滚动位置', async ({ pa
   })
   const root = await mediaRoot(page, '/Edge Cases')
   const folder = `/folder?${new URLSearchParams({ path: '同目录双集', media_root: root })}`
-  for (const [url, cards] of [['/', '.home-poster-card'], ['/browse', '.media-grid-card'], [folder, '.media-grid-card']]) {
+  // 加载时的占位块也是 .media-grid-card，但不能点。
+  const cards = '.media-grid-card.cursor-pointer'
+  for (const url of ['/', '/browse', folder]) {
     await page.goto(url)
     // 点击前浏览器会把卡片滚进屏幕，以点击那一刻的位置为准。
     await page.evaluate(() => window.addEventListener('click', () =>

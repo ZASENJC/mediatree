@@ -15,6 +15,7 @@ use serde_json::Value;
 use crate::artwork::publish_applied;
 use crate::episodes::Season;
 use crate::library::internal;
+use crate::missing::Missing;
 use crate::module::Metadata;
 use crate::resolve::parent_of;
 use crate::targets::{Kind, Target};
@@ -42,6 +43,7 @@ pub struct Checkpoint {
     pub waiting: BTreeSet<String>,
     /// 因为出错没有写的目录。它后面的季算不准偏移，也留给下一次。
     pub broken: BTreeSet<String>,
+    pub missing: Missing,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

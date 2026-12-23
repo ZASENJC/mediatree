@@ -35,7 +35,6 @@ pub(super) fn swap(
     database: &mut Database,
     reached: Reached<'_>,
 ) -> Result<PathBuf> {
-    enter_wal_mode(&files.candidate)?;
     // Closing a file drops this process's locks on it, so SQLite has to let go first.
     release(std::mem::replace(database, Database::Closed));
     let outcome = save(files)
@@ -59,13 +58,6 @@ pub(super) fn swap(
             Err(error)
         }
     }
-}
-
-/// The new file has to be in the journal mode in which others have the old one open.
-fn enter_wal_mode(candidate: &Path) -> Result<()> {
-    let conn = Connection::open(candidate).map_err(sqlite_error)?;
-    mt_store::configure_connection(&conn).map_err(sqlite_error)?;
-    conn.close().map_err(|(_, error)| sqlite_error(error))
 }
 
 /// Closes the connection without the usual clean-up, which would change the damaged files.

@@ -178,7 +178,7 @@ impl Metadata {
         scrapers: &Scrapers,
         settings: &Library,
     ) -> Result<Found, Failure> {
-        if subject.search_name.is_empty() {
+        if subject.is_unnamed() {
             return Err(refused(NO_TITLE));
         }
         if settings.scraper == NONE {
