@@ -200,6 +200,7 @@ class Requests:
         corpus.mkdir()
         shutil.copytree(assets, corpus / "assets")
         (corpus / "assets/fake.tar.gz").write_bytes(b"not gzip")
+        shutil.copy(REPO / "rust/modules/subtitles/tests/fixtures/chinese.ttf", corpus / "assets/中文 字体.ttf")
         with tarfile.open(corpus / "assets/nothing.tar.gz", "w:gz") as archive:
             archive.add(corpus / "assets/corpus-upload.txt", "readme.txt")
         lines = "".join(json.dumps(case, ensure_ascii=False) + "\n" for case in self.cases)

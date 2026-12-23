@@ -210,7 +210,7 @@ class Side:
         if self.name == "python":
             return True
         # 没有账号时问不到 /api/modules，所以看 host 的日志。插件编译 Wasm 最慢。
-        states = dict(re.findall(r"^host: (\S+)@\d+：\S+ → (\w+)", self.log.read_text(), re.M))
+        states = dict(re.findall(r" host: (\S+)@\d+：\S+ → (\w+)", self.log.read_text()))
         return "plugin-tmdb" in states and set(states.values()) == {"ready"}
 
     def call(self, method: str, path: str, body=None, *, auth: tuple[str, str] | None = None,

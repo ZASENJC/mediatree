@@ -5,19 +5,27 @@
 
 ```bash
 export CARGO_TARGET_DIR=…                      # 可选
-<装好后端依赖的 python> tools/parity/corpus.py --report out/parity
+<装好后端依赖的 python> tools/parity/corpus.py --report out/parity     # 逐接口对比，约 15 分钟
+<装好后端依赖的 python> tools/parity/roundtrip.py --report out/roundtrip # 新旧两版轮流使用同一份数据
 ```
+
+加 `--no-build` 沿用上次的构建。`corpus.py --only recorded|first_run|extra` 只跑一组；
+`--self` 让 Python 和自己比较，用来确认差异不是对比方法造成的。
 
 | 文件 | 作用 |
 |---|---|
-| `corpus.py` | 回放 `fixtures/http-corpus`（250 条），由 `rust/tools/contract-harness` 比较 |
+| `corpus.py` | 三组请求：录制的 `fixtures/http-corpus`、全新安装、补充的边界情况。由 `rust/tools/contract-harness` 比较 |
+| `cases.yaml` | 手写的补充请求：Range、令牌过期、字幕编码、特殊字符文件名、错误参数、备份恢复 |
+| `supplement.py` | 把 `cases.yaml` 变成语料，再按 `contracts/routes.yaml` 给每条路由生成不登录、错误方法、非法编号和非法正文的请求 |
+| `roundtrip.py` | 旧→新→旧、新→旧→新，核对进度、收藏、标签、分类、密码、改名、封面和备份 |
 | `expected.yaml` | 允许出现的差异：哪个请求、哪些字段、新版必须怎样回答、对应哪个已批准的 DIFF |
 | `judge.py` | 按上面的清单判定。没写到的差异、写了却没出现的差异，都算不通过 |
 | `pending.yaml` | 已经决定要修、还没修好的差异。单独列出，仍算不通过 |
 | `world.py` | 构建、准备数据、启动和停止两边 |
 | `upstream.py` | 给录制里没有的搜索补上固定回答，让整库刮削能跑完 |
 
-报告目录里有 `verdict.txt`（结论）、`report.html`（逐条明细）和两边的日志。
+每组的报告目录里有 `verdict.txt`（结论）、`report.html`（逐条明细）和两边的日志。
+`judge.py <报告目录>` 可以在改过清单后重新判定，不用重跑。
 
 ## 以哪份清单为准
 
