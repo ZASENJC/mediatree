@@ -1,5 +1,6 @@
 //! 插件返回的 `apply-fields` 转成 storaged 认识的字段（Python 的键名）。
 
+use mt_store::pyjson::Value as PyValue;
 use serde_json::{json, Map, Value};
 use storage_api::args::JavdbCache;
 
@@ -15,6 +16,14 @@ const STAFF: [&str; 7] = [
     "profile_path",
     "source",
 ];
+
+/// 插件返回的原始数据里的一个键。
+pub fn member<'a>(value: &'a PyValue, key: &str) -> Option<&'a PyValue> {
+    match value {
+        PyValue::Object(pairs) => pairs.iter().find(|(name, _)| name == key).map(|(_, v)| v),
+        _ => None,
+    }
+}
 
 /// 一份刮削结果，一定有标题。
 #[derive(Debug, Clone, PartialEq)]

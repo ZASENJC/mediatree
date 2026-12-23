@@ -17,7 +17,7 @@ use serde_json::json;
 use storage_api::args::{EpisodeCore, EpisodeCredits, EpisodeEntry, EpisodeWrite};
 
 use crate::artwork::fetch_still;
-use crate::fields::Scraped;
+use crate::fields::{member, Scraped};
 use crate::module::Metadata;
 use crate::plugin::{Context, PluginError};
 use crate::resolve::parent_of;
@@ -340,13 +340,6 @@ pub fn episode_number(path: &str) -> Option<i64> {
     extract_episode_number(stem)
         .or_else(|| extract_episode_number_loose(stem))
         .map(i64::from)
-}
-
-fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
-    match value {
-        Value::Object(pairs) => pairs.iter().find(|(name, _)| name == key).map(|(_, v)| v),
-        _ => None,
-    }
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
