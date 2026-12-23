@@ -2105,6 +2105,34 @@ diff_rules:
     verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
     reason: "旧版先停旧容器再新建。"
 
+  - id: R-139
+    diff: DIFF-139
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {name_has_year: true, same_title_results: many}
+      then: {mode: right-authoritative, require: {result: "优先选年份相同的，都不符时按原规则"}}
+      else: {mode: identical}
+    verify: "插件与 metadata 具名测试。"
+    reason: "旧版搜索时不看年份。"
+
+  - id: R-140
+    diff: DIFF-140
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {image_host: declared-by-enabled-plugin}
+      then: {mode: right-authoritative, require: {result: "可以下载；停用或删除后立即收回"}}
+      else: {mode: identical}
+    verify: "host、mt-net 与 artwork 具名测试。"
+    reason: "旧版只认内置来源的网站。"
+
   - id: R-141
     diff: DIFF-141
     registry_status: approved
