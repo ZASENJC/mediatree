@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use mt_store::queries::QueryError;
-use mt_store::readonly::{open_readonly, OpenError, ReadGrant, ReadOnlyStore};
+use mt_store::readonly::{is_damaged, open_readonly, OpenError, ReadGrant, ReadOnlyStore};
 use tokio::sync::Semaphore;
 
 use crate::context::ModuleContext;
@@ -38,6 +38,18 @@ pub enum DatabaseError {
     Open(OpenError),
     /// 查询出错，或读取了清单没有授权的列。
     Query(QueryError),
+}
+
+impl DatabaseError {
+    /// 数据库文件已损坏，只有恢复备份才能解决。
+    #[must_use]
+    pub fn is_damaged(&self) -> bool {
+        match self {
+            DatabaseError::Open(OpenError::Sqlite(error))
+            | DatabaseError::Query(QueryError::Sqlite(error)) => is_damaged(error),
+            _ => false,
+        }
+    }
 }
 
 impl std::fmt::Display for DatabaseError {

@@ -12,7 +12,6 @@ mod query;
 mod representation;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -26,11 +25,12 @@ use serde_json::{json, Value};
 use crate::allowlist::{self, Verdict};
 use crate::auth::{self, DOWNLOAD_TOKEN_PARAM, MEDIA_TOKEN_HEADER, MEDIA_TOKEN_PARAM};
 use crate::client::{is_private, Client};
+use crate::damage::Database;
 use crate::download;
 use crate::gateway::{AuthPhase, AuthSnapshot, Gateway};
 use crate::routing::{self, Lookup};
 use crate::static_files::{self, Mount};
-use crate::{compression, cors, headers, local, paths, proxy, spa, timeouts};
+use crate::{compression, cors, local, paths, spa};
 use query::{binding_target, query_param};
 
 /// The state every request shares.
@@ -180,36 +180,23 @@ async fn answer(
     }
 }
 
-/// `/api/health`: is the database served, can the data directory be written, and has the host
+/// `/api/health`: does the database work, can the data directory be written, and has the host
 /// ever reported the account state? It may go away later: what it said stays in force.
 async fn health(gateway: &Gateway) -> Response {
     let data_dir = gateway.config.data_dir.clone();
     let probe = tokio::task::spawn_blocking(move || local::probe_data_dir(&data_dir));
+    let database = gateway.database().await;
     let checks = local::HealthChecks {
-        database: storage_ready(gateway).await,
+        database: database == Database::Works,
         data_dir_writable: probe.await.unwrap_or(false),
     };
     if gateway.auth().phase == AuthPhase::Unknown {
         return checks.not_ready();
     }
+    if database == Database::Damaged {
+        return checks.damaged();
+    }
     checks.response()
-}
-
-async fn storage_ready(gateway: &Gateway) -> bool {
-    let Some(socket) = &gateway.config.storaged_socket else {
-        return false;
-    };
-    let mut headers = headers::identity(&gateway.config.process, &gateway.config.internal_token);
-    headers.push(("connection".to_owned(), "close".to_owned()));
-    let request = proxy::UpstreamRequest {
-        method: "GET".to_owned(),
-        target: "/internal/ready".to_owned(),
-        headers,
-    };
-    let limit = Some(Duration::from_millis(timeouts::LOCAL_MS));
-    proxy::forward(socket, &request, Body::empty(), limit)
-        .await
-        .is_ok_and(|(head, _)| head.status == 200)
 }
 
 /// `POST /api/download-token` with `{"method": "GET", "path": "/api/backup?…"}`. The query

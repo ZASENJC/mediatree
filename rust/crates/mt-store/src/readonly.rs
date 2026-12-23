@@ -164,6 +164,16 @@ impl ReadGrant {
     }
 }
 
+/// Whether SQLite says that the file itself is damaged, so that trying again cannot help.
+#[must_use]
+pub fn is_damaged(error: &rusqlite::Error) -> bool {
+    use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
+    matches!(
+        error.sqlite_error_code(),
+        Some(DatabaseCorrupt | NotADatabase)
+    )
+}
+
 /// Why a statement was rejected by the authorizer.
 ///
 /// Kept so the error message can name the table and column instead of surfacing

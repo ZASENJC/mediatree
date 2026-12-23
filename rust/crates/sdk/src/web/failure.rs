@@ -1,7 +1,8 @@
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use contracts::error::{messages, ErrorEnvelope, ValidationError};
+use contracts::error::{messages, ErrorEnvelope, ValidationError, DATABASE_DAMAGED_HEADER};
 use serde_json::json;
+use storage_api::ErrorCode;
 
 use super::json::{json_string, JSON_CONTENT_TYPE};
 use crate::client::ClientError;
@@ -14,6 +15,8 @@ use crate::platform::{CapabilityError, DatabaseError, StorageError};
 pub enum Failure {
     /// 500 `{"detail": "Internal Server Error"}`，原因只进日志。
     Internal,
+    /// 与 [`Failure::Internal`] 相同，另外告诉网关原因是数据库已损坏，由它给用户说明。
+    DatabaseDamaged,
     /// 503，依赖的服务、模块或插件不可用。
     Unavailable(Box<ErrorEnvelope>),
     /// `{"detail": "<文字>"}`，对应 Python 的 `HTTPException`。
@@ -110,7 +113,7 @@ impl Failure {
     #[must_use]
     pub fn status(&self) -> StatusCode {
         match self {
-            Failure::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            Failure::Internal | Failure::DatabaseDamaged => StatusCode::INTERNAL_SERVER_ERROR,
             Failure::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Failure::Text { status, .. } => *status,
             Failure::Validation(_) | Failure::InvalidJson { .. } => {
@@ -123,7 +126,9 @@ impl Failure {
     #[must_use]
     pub fn body(&self) -> String {
         match self {
-            Failure::Internal => json_string(&ErrorEnvelope::internal_server_error()),
+            Failure::Internal | Failure::DatabaseDamaged => {
+                json_string(&ErrorEnvelope::internal_server_error())
+            }
             Failure::Unavailable(envelope) => json_string(envelope),
             Failure::Text { detail, .. } => json_string(&ErrorEnvelope::text(detail.as_str())),
             Failure::Validation(errors) => json_string(&json!({ "detail": errors })),
@@ -141,7 +146,14 @@ impl Failure {
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         let headers = [(header::CONTENT_TYPE, JSON_CONTENT_TYPE)];
-        (self.status(), headers, self.body()).into_response()
+        let mut response = (self.status(), headers, self.body()).into_response();
+        if self == Failure::DatabaseDamaged {
+            let marked = HeaderValue::from_static("1");
+            response
+                .headers_mut()
+                .insert(DATABASE_DAMAGED_HEADER, marked);
+        }
+        response
     }
 }
 
@@ -151,6 +163,9 @@ impl From<StorageError> for Failure {
         match error {
             StorageError::Rejected { .. } if !paused => {
                 tracing::error!(%error, "storaged rejected a write");
+                if error.code() == ErrorCode::DatabaseDamaged.as_str() {
+                    return Failure::DatabaseDamaged;
+                }
                 Failure::Internal
             }
             StorageError::LeaseBusy { .. } => {
@@ -167,6 +182,9 @@ impl From<StorageError> for Failure {
 impl From<DatabaseError> for Failure {
     fn from(error: DatabaseError) -> Self {
         tracing::error!(%error, "a database read failed");
+        if error.is_damaged() {
+            return Failure::DatabaseDamaged;
+        }
         Failure::Internal
     }
 }
@@ -246,6 +264,34 @@ mod tests {
     fn internal_carries_no_diagnostic() {
         let text = Failure::internal().body();
         assert_eq!(text, "{\"detail\":\"Internal Server Error\"}");
+    }
+
+    #[tokio::test]
+    async fn only_a_damaged_database_is_reported_to_the_gateway() {
+        let world = crate::testkit::TestWorld::new("scan").await;
+        let marked = |failure: Failure| {
+            assert_eq!(failure.body(), r#"{"detail":"Internal Server Error"}"#);
+            let response = failure.into_response();
+            assert_eq!(response.status(), 500);
+            response.headers().contains_key(DATABASE_DAMAGED_HEADER)
+        };
+        let platform = world.platform();
+        for (code, expected) in [("database_damaged", true), ("sqlite", false)] {
+            let command = "scan.register_libraries";
+            world.storaged().reject(command, 500, code);
+            let answer = platform.storage().command(command, json!({})).await;
+            assert_eq!(marked(answer.unwrap_err().into()), expected, "{code}");
+        }
+
+        for (content, expected) in [(vec![0xa5; 8192], true), (Vec::new(), false)] {
+            use mt_store::{queries::misc::has_any_library_setting, readonly};
+            let path = world.dir().join("browser.db");
+            std::fs::write(&path, content).unwrap();
+            let grant = readonly::ReadGrant::new([("library_settings", ["id".to_owned()])]);
+            let store = readonly::open_readonly(&path, grant).unwrap();
+            let error = has_any_library_setting(store.connection()).unwrap_err();
+            assert_eq!(marked(DatabaseError::Query(error).into()), expected);
+        }
     }
 
     #[test]
