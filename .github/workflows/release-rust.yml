@@ -3,20 +3,19 @@ name: Release (Rust)
 # Publishes the version in VERSION as a GitHub Release with one update package per
 # platform. The checks of ci.yml must have passed for the same commit. Docker images are
 # pushed from a maintainer's machine with scripts/push-docker-release.sh.
+#
+# Every installation offers whatever is listed under Releases, prereleases included, and
+# that covers the Python version too. Test builds are only published as the Docker tag
+# rust-beta.
 on:
   workflow_dispatch:
-    inputs:
-      prerelease:
-        description: "Mark as a prerelease, which the updater does not offer"
-        type: boolean
-        default: true
 
 permissions:
   contents: write
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' || inputs.prerelease
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -59,8 +58,6 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           gh release create "$VERSION" "$RUNNER_TEMP"/release/* \
-            --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            $([ "$PRERELEASE" = true ] && echo --prerelease || echo --latest)
+            --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest
