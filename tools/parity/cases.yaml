@@ -172,6 +172,12 @@ extra:
   - {id: page.asset-missing, do: GET /assets/none.js, auth: none}
   - {id: page.font, do: GET /fonts/fallback.woff2, auth: none}
   - {id: page.logo, do: GET /site-logo.png, auth: none}
+  # 正文的写法
+  - {id: json.bom, do: POST /api/library-verify, raw: "\uFEFF{\"media_root\": \"/x\", \"password\": \"y\"}"}
+  - {id: json.charset, do: POST /api/library-verify, raw: '{"media_root": "/x", "password": "y"}', content_type: application/json; charset=utf-8}
+  - {id: json.suffix, do: POST /api/library-verify, raw: '{"media_root": "/x", "password": "y"}', content_type: application/vnd.x+json}
+  - {id: json.no-type, do: POST /api/library-verify, raw: '{"media_root": "/x", "password": "y"}', content_type: ""}
+  - {id: json.form, do: POST /api/library-verify, raw: media_root=/x&password=y, content_type: application/x-www-form-urlencoded}
   # 写入的边界
   - {id: write.progress-negative, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: -5, duration: 100}}
   - {id: write.progress-past-end, do: "POST /api/progress/<id:SNIS-001.mkv>", json: {position: 500, duration: 100}}
@@ -215,6 +221,7 @@ extra:
   - {id: write.delete-movie-twice-1, do: "DELETE /api/movies/<id:what?.mkv>"}
   - {id: write.delete-movie-twice-2, do: "DELETE /api/movies/<id:what?.mkv>"}
   - {id: scan.tricky-again, do: GET /api/scan, query: {media_root: <tricky>}}
+  - {id: scan.no-wait, do: GET /api/scan, query: {media_root: <tricky>, wait: "0"}}
   - {id: scan.root-with-slash, do: GET /api/scan, query: {media_root: <tricky>/}}
   - {id: scan.log-negative, do: GET /api/scan/log, query: {lines: "-5"}}
   # 备份与恢复

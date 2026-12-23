@@ -240,7 +240,7 @@ responses:
     cases: [page.asset]
     headers: {cache-control: "public, max-age=31536000, immutable"}
   - diff: DIFF-090
-    cases: [scan.tricky-again, first.scan-unregistered, last.chosen-scan]
+    cases: [scan.tricky-again, scan.no-wait, first.scan-unregistered, last.chosen-scan]
     fields: &accepted
       $.all_codes_count: 0
       $.total: 0
@@ -349,9 +349,33 @@ responses:
     status: [422, 422]
     body: *not-json
   - diff: DIFF-133
-    cases: ['re:body-(array|null|string|text)\.host\.config\.save']
+    cases: ['re:body-(array|null|string)\.host\.config\.save']
     status: [422, 422]
     body: {code: invalid_body, detail: 请求体必须是 JSON 对象}
+  - diff: DIFF-133
+    cases: [body-text.host.config.save]
+    status: [422, 422]
+    body: {code: invalid_body, detail: 请求的 Content-Type 必须是 application/json}
+  - diff: DIFF-133
+    cases: [json.bom]
+    status: [200, 422]
+    body: 're:\{"detail":\[\{.*"type":"json_invalid"\}\]\}'
+  - diff: DIFF-131
+    cases: [write.tag-unknown-movie]
+    status: [500, 404]
+    body: {detail: Movie not found}
+  - diff: DIFF-131
+    cases: [write.config-bad-number]
+    status: [500, 400]
+    body: {code: bad_request, detail: 字段 scraper_http_timeout 不是有效数字}
+  - diff: DIFF-132
+    cases: [last.movie-bad-duration]
+    status: [200, 400]
+    body: {detail: 时长必须是数字，修改没有保存}
+  - diff: DIFF-132  # 旧版读不了自己存下的时长
+    cases: [last.detail]
+    status: [500, 200]
+    body: 're:\{"actress".*'
   - diff: DIFF-133
     cases: ['re:id-empty\.(metadata\.(movie_rescrape|movie_manual_scrape|alternative_covers)|artwork\.movie_cover|catalog\.movie_tags\.add)',
             wrong-method.playback.external_playlist]
@@ -439,6 +463,13 @@ database:
     table: movies
     row: /The.Matrix.1999.1080p.BluRay.x264.mkv
     columns: [title, duration, local_metadata]
+  - diff: DIFF-139  # 旧版配成了《沙丘行星》
+    since: catalog.setup_save.normal
+    table: movies
+    row: "/沙丘 Dune (2021) - 2160p.mkv"
+    columns: [title, original_title, overview, release_date, duration, cover_local, cover_remote, fanart_local,
+              javdb_score, javdb_likes, javdb_thumbnails, tmdb_id, source_id, scraper_raw, cast, crew, genre,
+              studios, tagline, content_rating]
   - diff: DIFF-130  # 本地海报优先
     since: catalog.setup_save.normal
     table: movies
@@ -472,7 +503,8 @@ database:
 
   # 以下是 cases.yaml 里的请求。
   - {diff: DIFF-049, since: last.chosen-url, table: movies, row: "/分号;逗号,.mkv", columns: [cover_local, cover_remote]}
-  - {diff: DIFF-049, since: last.chosen-url, table: movies, row: "/分号;逗号,.mkv", kind: timestamp, columns: [updated_at]}
+  - {diff: DIFF-049, table: movies, row: "/分号;逗号,.mkv", kind: timestamp, columns: [updated_at]}
+  - {diff: DIFF-132, since: last.movie-bad-duration, table: movies, row: /SNIS-001.mkv, columns: [duration]}
   - {diff: DIFF-047, since: first.setup-save, table: movies, row: /隐藏目录里的视频.mkv, kind: missing-row}
   - {diff: DIFF-047, since: first.setup-save, table: movies, row: /资源分支视频.mkv, kind: missing-row}
   - {diff: DIFF-047, since: first.setup-save, table: movies, columns: [id]}

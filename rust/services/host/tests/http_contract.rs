@@ -170,6 +170,16 @@ async fn api_config_post_names_a_bad_number() {
     );
 }
 
+/// DIFF-133: Python answers with FastAPI's list of errors.
+#[tokio::test]
+async fn api_config_post_explains_a_bad_body_in_one_sentence() {
+    let harness = Harness::new().await;
+    let body = Some(serde_json::json!(["x"]));
+    let (status, body) = harness.public(POST, "/api/config", Some("app"), body).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["detail"], "请求体必须是 JSON 对象");
+}
+
 /// DIFF-006: a corrupt `config.json` refuses to start the host.
 ///
 /// The refusal happens at the config service, which is the first thing the host

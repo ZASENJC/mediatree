@@ -1,33 +1,8 @@
 # 已经决定要修、还没修好的差异。格式同 expected.yaml，修好后从这里删掉。
 # 不登记的缺陷没有 DIFF，用 reason 写明是什么。
 responses:
-  - reason: 分类里的影片编号是文字时，按分类筛选没有生效
-    cases: [write.category-text-ids-shown]
-    headers: {content-length: <absent>}
-    fields: {$.movies: 50, $.total: 51}
-  - reason: JSON 接口不检查 Content-Type
-    cases: ['re:body-text\..*']
-    status: [422, 422]
-    body: {detail: [{input: [], loc: [body], msg: Input should be a valid dictionary, type: dict_type}]}
-  - reason: JSON 接口不检查 Content-Type
-    cases: [last.progress-as-text]
-    status: [422, 200]
-    fields: {"$.detail": <absent>, "$.duration": <any>, "$.ok": true, "$.played": false, "$.position": 70.0, "$.progress_percent": 0}
-  - diff: DIFF-131  # 应返回 404
-    cases: [write.tag-unknown-movie]
-    body: {detail: Internal Server Error}
-  - diff: DIFF-131  # 应返回 400
-    cases: [write.config-bad-number]
-    body: {code: internal, detail: 字段 scraper_http_timeout 不是有效数字}
-  - diff: DIFF-132  # 应拒绝写入，这样旧版也不会报错
-    cases: [last.detail]
-    status: [500, 200]
-    body: 're:\{"actress".*'
   - reason: 刮削来源为 none 的媒体库扫描后应是 disabled
     cases: [first.scan-status-done]
     fields: {"$.roots[*].status": done}
 
 database:
-  - {reason: JSON 接口不检查 Content-Type, since: last.progress-as-text, table: user_data, columns: [playback_position_ticks]}
-  - {reason: JSON 接口不检查 Content-Type, since: last.progress-as-text, table: user_data, kind: timestamp,
-     columns: [last_played_date, updated_at]}
