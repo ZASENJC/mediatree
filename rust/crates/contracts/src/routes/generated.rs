@@ -2045,7 +2045,7 @@ pub const ROUTES: &[Route] = &[
         }],
         body_fields: &[],
         frontend_callers: &["checkForUpdates"],
-        diffs: &["DIFF-123"],
+        diffs: &["DIFF-123", "DIFF-142"],
     },
     Route {
         id: "updater.perform",
@@ -2077,7 +2077,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["updateStatus"],
-        diffs: &["DIFF-057", "DIFF-128"],
+        diffs: &["DIFF-057", "DIFF-128", "DIFF-142"],
     },
     Route {
         id: "updater.rollback",
