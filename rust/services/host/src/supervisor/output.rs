@@ -7,12 +7,9 @@ use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::net::unix::pipe;
 
-use crate::logs::{write_child, ChildStream, LogFile, LogLevel};
+use crate::logs::{write_child, ChildStream, LogFile, LogLevel, MAX_MESSAGE};
 
 pub(super) type SharedLog = Option<Arc<Mutex<LogFile>>>;
-
-/// Longer lines are cut here, so that a child cannot make the host collect them.
-const MAX_LINE: usize = 16 * 1024;
 
 /// Reads `pipe` until it closes, whatever happens to the log: a full pipe would block the
 /// child.
@@ -34,6 +31,7 @@ pub(super) fn forward(
     Ok(())
 }
 
+/// Longer lines are cut, so that a child cannot make the host collect them.
 async fn lines(pipe: impl AsyncRead + Unpin, mut found: impl FnMut(&str)) {
     let mut reader = BufReader::new(pipe);
     let mut line = Vec::new();
@@ -44,7 +42,7 @@ async fn lines(pipe: impl AsyncRead + Unpin, mut found: impl FnMut(&str)) {
         };
         let end = chunk.iter().position(|byte| *byte == b'\n');
         let part = &chunk[..end.unwrap_or(chunk.len())];
-        let room = MAX_LINE - line.len();
+        let room = MAX_MESSAGE - line.len();
         line.extend_from_slice(&part[..part.len().min(room)]);
         let used = part.len() + usize::from(end.is_some());
         reader.consume(used);
@@ -96,13 +94,13 @@ mod tests {
 
     #[tokio::test]
     async fn long_and_unfinished_lines_are_bounded_and_kept() {
-        let long = "x".repeat(MAX_LINE * 3);
+        let long = "x".repeat(MAX_MESSAGE * 3);
         let input = format!("one\n{long}\r\n\ntwo");
         let mut found = Vec::new();
         lines(input.as_bytes(), |line| found.push(line.to_string())).await;
         assert_eq!(found.len(), 4);
         assert_eq!((found[0].as_str(), found[3].as_str()), ("one", "two"));
-        assert_eq!(found[1].len(), MAX_LINE);
+        assert_eq!(found[1].len(), MAX_MESSAGE);
     }
 
     #[test]
