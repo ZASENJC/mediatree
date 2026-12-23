@@ -51,11 +51,12 @@ run 的选项：
   --report <目录>           报告输出目录（默认 out/contract-harness/）
   --baseline-commit <sha>   写进报告的基线 commit
   --verbose                 逐条打印差异
+  --same-program            两侧都是 Python 版，用来检查工具自身
 
 bootstrap 的选项：
   --data-dir <目录>         要生成的数据目录（会被清空）
   --golden-db <文件>        金标库（默认 fixtures/db/user-state.db）
-  --repo-root <目录>        仓库根（默认自动推断）
+  --repo-root <目录>        含 fixtures/ 的目录（默认是仓库根）
 
 selftest 的选项：与 run 相同，另外还有
   --expect <数量>           至少应检测出的注入用例数（默认 5）
@@ -111,7 +112,10 @@ impl Args {
                 None => {
                     // A flag (no value) is one this parser knows about; everything
                     // else takes the next argument as its value.
-                    if matches!(name.as_str(), "verbose" | "quiet" | "database" | "baseline") {
+                    if matches!(
+                        name.as_str(),
+                        "verbose" | "quiet" | "database" | "baseline" | "same-program"
+                    ) {
                         flags.push(name);
                     } else {
                         let value = raw
@@ -184,6 +188,7 @@ fn command_run(raw: &[String]) -> i32 {
         "report",
         "baseline-commit",
         "verbose",
+        "same-program",
     ]) {
         eprintln!("{error}");
         return 2;
@@ -252,6 +257,7 @@ fn build_options(args: &Args, root: &std::path::Path) -> Result<run::RunOptions,
         right_data_dir,
         baseline_commit,
         verbose: args.has("verbose"),
+        same_program: args.has("same-program"),
         notes: Vec::new(),
         after_replay: None,
         after_seq: None,
@@ -306,11 +312,8 @@ fn command_bootstrap(raw: &[String]) -> i32 {
         eprintln!("{error}");
         return 2;
     }
-    let Ok(root) = repo_root().ok_or(()).or_else(|_| {
-        args.get("repo-root")
-            .map(PathBuf::from)
-            .ok_or_else(|| eprintln!("无法推断仓库根目录"))
-    }) else {
+    let Some(root) = args.get("repo-root").map(PathBuf::from).or_else(repo_root) else {
+        eprintln!("无法推断仓库根目录");
         return 2;
     };
     let data_dir = match args.get("data-dir") {
@@ -392,6 +395,7 @@ fn command_selftest(raw: &[String]) -> i32 {
         "report",
         "baseline-commit",
         "verbose",
+        "same-program",
         "only",
         "database",
         "baseline",

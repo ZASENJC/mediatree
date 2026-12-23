@@ -2158,18 +2158,20 @@ db_export:
       primary_key: [media_root, folder_levels]
       timestamps: [updated_at]
     - table: scraper_cache
-      align: [id]
+      align: [source, query]
       primary_key: [id]
+      ignored_columns: [id]
       timestamps: [fetched_at]
-      note: "uniqueness 是 (source, query)；按 08 的要求用主键，行号来自同一份副本因此一致"
+      note: "并发刮削时行号的先后每次不同，所以按唯一键 (source, query) 对齐"
     - table: scraper_plugins
       align: [name]
       primary_key: [name]
       timestamps: [installed_at, updated_at]
       note: "installed_path 含安装目录与版本号，若 Rust 安装路径不同则属于未登记差异（必须失败）"
     - table: javdb_cache
-      align: [id]
+      align: [code]
       primary_key: [id]
+      ignored_columns: [id]
       timestamps: [fetched_at]
       json_text_columns: [data]
     - table: sqlite_sequence
