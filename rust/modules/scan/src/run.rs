@@ -334,7 +334,7 @@ fn send_batches(
         match fs.stat(&item.path) {
             Ok(stat) => {
                 let file = fingerprint(&stat);
-                if known.is_for_next_scan(fs, &item.path, &file) {
+                if known.is_for_next_scan(fs, &item.path, &file, stat.links > 1) {
                     walked.has_renamed_files = true;
                     return ControlFlow::Continue(());
                 }

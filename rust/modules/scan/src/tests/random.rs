@@ -27,11 +27,11 @@ const EPISODES: Names = [
 /// The length of a file, which is different for each content, and its inode.
 type Instance = (u64, u64);
 
-struct Random(u64);
+pub(super) struct Random(pub u64);
 
 impl Random {
     /// xorshift64*
-    fn below(&mut self, limit: usize) -> usize {
+    pub fn below(&mut self, limit: usize) -> usize {
         self.0 ^= self.0 >> 12;
         self.0 ^= self.0 << 25;
         self.0 ^= self.0 >> 27;

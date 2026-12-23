@@ -9,12 +9,12 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use mt_localmeta::{join, Listing, MediaFs};
+use mt_localmeta::{join, split_path, Listing, MediaFs};
 use storage_api::args::Fingerprint;
 
 use crate::cleanup::probe_media_root;
 use crate::offline::is_not_found;
-use crate::pairing::{instance, Files};
+use crate::pairing::{content, instance, Files};
 use crate::record::fingerprint;
 use crate::walk::{subfolders, walk_folders, Folders};
 
@@ -37,8 +37,9 @@ pub(crate) struct Videos {
     pub unsettled: HashSet<String>,
 }
 
-/// Lists the videos below `root`. Folders that change meanwhile are read again.
-pub(crate) fn list_videos(fs: &dyn MediaFs, root: &str) -> Videos {
+/// Lists the videos below `root`. Folders that change meanwhile are read again. `expected` has
+/// the files that were there when the last scan ended.
+pub(crate) fn list_videos(fs: &dyn MediaFs, root: &str, expected: &Files) -> Videos {
     if probe_media_root(fs, root).is_some() {
         return Videos::default();
     }
@@ -57,7 +58,7 @@ pub(crate) fn list_videos(fs: &dyn MediaFs, root: &str) -> Videos {
         let before = look.forget(&doubtful);
         look.read(root);
         // Most often it was a cover, or videos that are being downloaded.
-        if look.has_only_gained(&before) {
+        if look.has_only_gained(&before) && !look.is_in_between(expected) {
             return look.finish(HashSet::new());
         }
     }
@@ -130,8 +131,7 @@ impl Look<'_> {
         let mut seen: HashMap<_, &str> = HashMap::new();
         for (path, folder) in &self.folders {
             let mut videos = folder.videos.values();
-            let has_changed = folder.is_fresh || modified(self.fs, path) != folder.modified;
-            if has_changed || videos.any(Option::is_none) {
+            if self.has_changed(path, folder) || videos.any(Option::is_none) {
                 doubtful.insert(path.clone());
             }
             for video in folder
@@ -147,6 +147,43 @@ impl Look<'_> {
             }
         }
         doubtful
+    }
+
+    /// Whether a folder may have changed since it was read.
+    fn has_changed(&self, path: &str, folder: &Folder) -> bool {
+        folder.is_fresh || modified(self.fs, path) != folder.modified
+    }
+
+    /// Whether files may just be getting other names: in a folder that still changes, one is
+    /// there twice, or one that was there is nowhere now. Two looks may both have met that.
+    fn is_in_between(&self, expected: &Files) -> bool {
+        let folders = self.folders.iter();
+        let changing: HashSet<&str> = folders
+            .filter(|(path, folder)| self.has_changed(path, folder))
+            .map(|(path, _)| path.as_str())
+            .collect();
+        if changing.is_empty() {
+            return false;
+        }
+        let is_changing = |path: &str| changing.contains(split_path(path).0);
+        let videos = self.folders.values().flat_map(|folder| &folder.videos);
+        let videos = videos.filter_map(|(path, video)| Some((path.as_str(), video.as_ref()?)));
+        let videos: HashMap<_, _> = videos.collect();
+        let mut seen = HashMap::new();
+        let is_twice = videos.iter().any(|(path, video)| {
+            let other = seen.insert(instance(&video.file), *path);
+            !video.has_links && other.is_some_and(|other| is_changing(path) || is_changing(other))
+        });
+        let there: HashSet<_> = videos.values().map(|video| content(&video.file)).collect();
+        let known: HashSet<_> = expected.values().map(instance).collect();
+        let is_nowhere = |(path, file): (&String, &Fingerprint)| {
+            let mut folders = path.rmatch_indices('/').map(|(end, _)| &path[..end]);
+            let now = videos.get(path.as_str());
+            now.is_none_or(|now| known.contains(&instance(&now.file)))
+                && !there.contains(&content(file))
+                && folders.any(|folder| changing.contains(folder))
+        };
+        is_twice || expected.iter().any(is_nowhere)
     }
 
     fn forget(&mut self, folders: &HashSet<String>) -> Vec<(String, Folder)> {

@@ -138,8 +138,8 @@ impl Home {
         *self.disks.change.lock().unwrap() = Some((folder, 1, Box::new(change)));
     }
 
-    /// Runs `change` whenever a scan looks at the file, until it returns `false`. The first
-    /// time is before the folders are walked.
+    /// Runs `change` whenever a scan looks at the file, or at a folder and what is in it, until
+    /// it returns `false`. The first time is before the folders are walked.
     pub fn when_looked_at(&self, name: &str, change: impl FnMut() -> bool + Send + 'static) {
         let file = self.folder(name);
         *self.disks.look.lock().unwrap() = Some((file, Box::new(change)));
@@ -305,7 +305,8 @@ impl MediaFs for Disks {
 
     fn stat(&self, path: &str) -> io::Result<Stat> {
         let mut look = self.look.lock().unwrap();
-        if let Some((_, change)) = look.as_mut().filter(|(file, _)| file == path) {
+        let is_there = |at: &str| Path::new(path).starts_with(at);
+        if let Some((_, change)) = look.as_mut().filter(|(at, _)| is_there(at)) {
             if !change() {
                 *look = None;
             }

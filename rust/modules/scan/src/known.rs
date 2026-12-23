@@ -74,7 +74,13 @@ impl Known {
         let record = Record::new(data_dir, &library.media_root);
         let loaded = record.load();
         let root = normalize(&library.media_root);
-        let Videos { files, unsettled } = list_videos(fs, &root);
+        let recorded = &loaded.snapshot;
+        let expected = stored.rows.iter().filter_map(|row| {
+            let was_there = !recorded.missing_since.contains_key(&row.path);
+            let seen = recorded.seen(row.id, &row.path).filter(|_| was_there)?;
+            Some((row.path.clone(), seen.file))
+        });
+        let Videos { files, unsettled } = list_videos(fs, &root, &expected.collect());
         let rows = stored.rows.iter();
         let mut known = Self {
             volumes: Volumes::of(fs, &root, files.keys()),
@@ -234,6 +240,7 @@ impl Known {
         fs: &dyn MediaFs,
         path: &str,
         file: &Fingerprint,
+        has_links: bool,
     ) -> bool {
         if self.files.contains_key(path) {
             return false;
@@ -250,7 +257,10 @@ impl Known {
         };
         let mut removed = self.removed.iter();
         self.lost.contains(&content(file))
-            || known.into_iter().any(|(path, _)| has_left(path))
+            || known.into_iter().any(|(path, known)| {
+                // The same file cannot have both names. It must not be recorded for two rows.
+                !has_links && known.inode == file.inode || has_left(path)
+            })
             || removed.any(|movie| movie.path == path || movie.file.as_ref().is_some_and(is_same))
     }
 
