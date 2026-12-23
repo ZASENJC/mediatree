@@ -39,6 +39,7 @@ import CoverPickerModal from '../../components/CoverPickerModal'
 import HomeContextMenu, { type HomeContextMenuItem } from './HomeContextMenu'
 import HomeEditModal, { type HomeEditFields } from './HomeEditModal'
 import { replaceRootFolder, ROOT_FOLDER } from '../../sdk/folders'
+import { useRestoreScroll } from '../../sdk/scroll'
 import { LooseMoviesSection, NoFolders } from './LooseMoviesSection'
 import { useCachedCovers } from './useCachedCovers'
 import { useLooseMovies } from './useLooseMovies'
@@ -374,10 +375,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
     loadRecent()
   }, [load, loadRecent])
 
-  useEffect(() => {
-    // `restoreScrollPos()` in the old page; the frame belongs to the package now.
-    runtime.restoreScroll()
-  }, [runtime])
+  useRestoreScroll(!libraryLoading && !recentLoading && !loose.loading, runtime.restoreScroll)
 
   useLayoutEffect(() => {
     if (!initialHomeReturnTransition) return

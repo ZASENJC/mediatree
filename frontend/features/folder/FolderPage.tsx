@@ -5,7 +5,7 @@ import { api, Movie, FolderNode, resolveApiUrl } from '../../sdk/api'
 import { getExcluded } from '../../sdk/store'
 import { getCached, setCache } from '../../sdk/cache'
 import { hasDifferentMovies, ROOT_FOLDER, ROOT_FOLDER_TITLE } from '../../sdk/folders'
-import { restoreScrollPos, saveScrollPos } from '../../sdk/scroll'
+import { saveScrollPos, useRestoreScroll } from '../../sdk/scroll'
 import { MovieCard } from '../../components/MovieCard'
 import SortDropdown from '../../components/SortDropdown'
 import { showToast } from '../../shell/toast'
@@ -62,7 +62,6 @@ export default function FolderPage() {
     catch { return folderPath }
   })()
 
-  const [movies, setMovies] = useState<Movie[]>([])
   const [allMovies, setAllMovies] = useState<Movie[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<unknown>(null)
@@ -216,7 +215,7 @@ export default function FolderPage() {
   const episodeFallbackBackdrop = resolveApiUrl(backdrops[0]?.url || folderBackdrop)
   const exitBackdrop = resolveApiUrl(prevIdxRef.current >= 0 && backdrops.length > prevIdxRef.current ? backdrops[prevIdxRef.current]?.url : '')
 
-  useEffect(() => {
+  const movies = useMemo(() => {
     const ex = getExcluded()
     let filtered = allMovies
     if (ex.size > 0) {
@@ -231,10 +230,10 @@ export default function FolderPage() {
         return levels === seasonFilter || levels.startsWith(seasonFilter + '/')
       })
     }
-    setMovies(filtered)
+    return filtered
   }, [allMovies, seasonFilter])
 
-  useEffect(() => { restoreScrollPos() }, [])
+  useRestoreScroll(!loading)
   useLayoutEffect(() => {
     if (!initialFolderTransition) return
     if (loading || folderEntryStartedRef.current) return

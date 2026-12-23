@@ -32,9 +32,12 @@ export function LooseMoviesSection({ loose, heading, hideTitle, onOpen }: {
   return (
     <section className="home-section" aria-label={ROOT_FOLDER_TITLE}>
       {heading && (
-        <div className="home-section-header">
-          <h2 className="home-section-title">{ROOT_FOLDER_TITLE}</h2>
-        </div>
+        <>
+          <div className="home-section-separator" aria-hidden="true" />
+          <div className="home-section-header">
+            <h2 className="home-section-title">{ROOT_FOLDER_TITLE}</h2>
+          </div>
+        </>
       )}
       <div className="home-poster-grid media-grid" data-media-grid-motion="feature">
         {movies.map(movie => (

@@ -72,11 +72,8 @@ export function useLooseMovies(runtime: HomeRuntime, api: HomeApi, sort: HomeSor
     const returning = isFirstSort.current && shownRef.current > BATCH
     if (!isFirstSort.current) setShown(BATCH)
     isFirstSort.current = false
-    void fetchPage(0, returning ? shownRef.current : BATCH).then(() => {
-      // 页面要等这一批渲染出来才够长。
-      if (returning && !runtime.disposed) runtime.restoreScroll()
-    })
-  }, [runtime, fetchPage])
+    void fetchPage(0, returning ? shownRef.current : BATCH)
+  }, [fetchPage])
 
   const showMore = () => {
     if (loading) return

@@ -2742,6 +2742,15 @@ textarea {
   transform: none;
 }
 
+.home-page .home-poster-grid > .media-grid-card:not(.home-poster-card) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
 @media (max-width: 380px) {
   .media-grid {
     --mt-media-grid-min: 8.75rem;
@@ -2783,10 +2792,6 @@ textarea {
 /* 几部不同电影的文件夹：竖版海报，手机上三列 */
 .folder-poster-grid {
   --mt-folder-episode-card-width: clamp(6rem, calc((100% - var(--mt-media-grid-column-gap, var(--mt-media-grid-gap)) * 2) / 3), 11rem);
-}
-
-.folder-poster-grid > .media-grid-card {
-  contain-intrinsic-size: var(--mt-folder-episode-card-width) calc(var(--mt-folder-episode-card-width) * 1.5);
 }
 
 /* ── Theater Mode (影院模式) ── */

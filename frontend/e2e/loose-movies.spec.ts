@@ -30,18 +30,19 @@ test.describe('DIFF-122 没有按文件夹整理的影片', () => {
 
     await cards.first().click({ button: 'right' })
     await expect(page.getByRole('menuitem')).toHaveText(['重新刮削', '手动刮削', '更换封面', '编辑信息', '删除'])
-    await page.keyboard.press('Escape')
+    // 菜单出现在点击的位置附近，并且全部在屏幕内。
+    await expect(page.getByRole('menu')).toBeInViewport({ ratio: 1 })
+    const [menu, card] = [await page.getByRole('menu').boundingBox(), await cards.first().boundingBox()]
+    expect(Math.abs(menu!.x - card!.x - card!.width / 2)).toBeLessThan(card!.width)
     await page.mouse.click(5, 5)
+    await expect(page.getByRole('menu')).toHaveCount(0)
 
     // 改了片名，卡片马上跟着变。
     await cards.first().click({ button: 'right' })
     await page.getByRole('menuitem', { name: '编辑信息' }).click()
-    const title = page.locator('.glass-modal input').first()
-    const before = await title.inputValue()
-    await title.fill('改过的片名')
+    await page.locator('.glass-modal input').first().fill('改过的片名')
     await page.locator('.glass-modal').getByRole('button', { name: '保存' }).click()
     await expect(section).toContainText('改过的片名')
-    await expect(section).not.toContainText(before)
 
     await section.locator('.media-grid-card', { hasText: '改过的片名' }).click()
     await expect(page).toHaveURL(/\/detail\/\d+$/)

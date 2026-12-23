@@ -25,6 +25,7 @@ import type { FolderNode, Movie } from '../../sdk/api/types'
 import { hasRootFolder, replaceRootFolder, ROOT_FOLDER } from '../../sdk/folders'
 import { WatchedBadge } from '../../components/WatchedBadge'
 import SortDropdown from '../../components/SortDropdown'
+import { useRestoreScroll } from '../../sdk/scroll'
 import { BROWSE_SORT_OPTIONS } from '../../sdk/sortOptions'
 import { LoadFailure } from '../../components/LoadFailure'
 import { isAbortError } from '../../sdk/api/errors'
@@ -54,7 +55,6 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<unknown>(null)
   const [attempt, setAttempt] = useState(0)
-  const scrollRestoredRef = useRef(false)
   const [page, setPage] = useState(0)
   const [folder, setFolder] = useState(initFolder)
   const [actress, setActress] = useState(initActress)
@@ -153,12 +153,7 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
       })
   }, [runtime, folder, actress, staff, page, sort, codeQuery, initMediaRoot, attempt])
 
-  // 列表出来后页面才有高度，这时恢复离开前的滚动位置。
-  useEffect(() => {
-    if (loading || scrollRestoredRef.current) return
-    scrollRestoredRef.current = true
-    if (!runtime.restored) runtime.restoreScroll()
-  }, [runtime, loading])
+  useRestoreScroll(!loading, runtime.restoreScroll)
 
   const toggleExclude = useCallback(
     (path: string) => {
