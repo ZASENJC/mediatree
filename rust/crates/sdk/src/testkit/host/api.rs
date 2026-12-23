@@ -97,7 +97,7 @@ async fn config(State(shared): Host) -> Json<Value> {
         "version": state.revision,
         "config": state.config,
         "revision": state.revision,
-        "auth_state": { "configured": true },
+        "auth_state": "configured",
     }))
 }
 

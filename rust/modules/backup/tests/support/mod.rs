@@ -35,6 +35,19 @@ pub fn golden(name: &str) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
 
+/// 金标数据库的一处损坏。
+#[derive(Debug, Clone, Copy)]
+pub enum Damage {
+    /// 索引里错一个字符，看上去一切正常。
+    Index,
+    /// 影片表少了一页，SQLite 仍能打开。
+    Movies,
+    /// 表的清单，SQLite 打不开。
+    Schema,
+    /// 文件头。
+    Header,
+}
+
 /// 数据目录里是金标数据库，`admin.*` 由真实的 storaged 执行。
 pub struct Rig {
     pub world: TestWorld,
@@ -95,6 +108,36 @@ impl Rig {
     /// 正式库的影片数。
     pub fn movies(&self) -> u64 {
         count(&self.database(), "movies")
+    }
+
+    /// 换成同一个库的损坏版本，返回它的内容。storaged 在这期间重启。
+    pub fn damage(&self, damage: Damage) -> Vec<u8> {
+        const PAGE: usize = 4096;
+        self.storaged.kill();
+        let mut content = fs::read(repository().join("fixtures/db/golden.db")).unwrap();
+        match damage {
+            Damage::Index => content[5 * PAGE - 60] ^= 1,
+            Damage::Movies => content[37 * PAGE..38 * PAGE].fill(0),
+            Damage::Schema => content[21 * PAGE..22 * PAGE].fill(0),
+            Damage::Header => content[..PAGE].fill(0),
+        }
+        for suffix in ["-wal", "-shm"] {
+            let _ = fs::remove_file(self.data.join(format!("browser.db{suffix}")));
+        }
+        fs::write(self.database(), &content).unwrap();
+        self.storaged.restart();
+        content
+    }
+
+    /// 恢复损坏的库时留底的文件夹，旧的在前。
+    pub fn damaged_copies(&self) -> Vec<PathBuf> {
+        let entries = fs::read_dir(&self.data).unwrap();
+        let mut found: Vec<_> = entries
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.to_string_lossy().contains(".damaged-"))
+            .collect();
+        found.sort();
+        found
     }
 
     /// 写一条数据，它会留在 `-wal` 里。

@@ -30,6 +30,15 @@ pub fn ensure(directory: &Path, needed: u64, action: &str) -> Result<(), Refusal
     ))
 }
 
+/// `directory` 里各文件的总大小，不含子目录。
+pub fn used(directory: &Path) -> u64 {
+    let files = std::fs::read_dir(directory).into_iter().flatten().flatten();
+    files
+        .filter_map(|file| file.metadata().ok())
+        .map(|metadata| metadata.len())
+        .sum()
+}
+
 pub fn megabytes(bytes: u64) -> String {
     format!("{} MB", bytes.div_ceil(1024 * 1024))
 }

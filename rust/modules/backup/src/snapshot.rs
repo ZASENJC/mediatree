@@ -3,20 +3,21 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use jiff::ZonedDateTime;
+use rustix::io::Errno;
 use sdk::web::blocking;
 
+use crate::archive::Contents;
 use crate::refusal::Refusal;
 use crate::staging::Staging;
 use crate::{removed, space, Backup};
 
-/// 未完成的快照。启动时删除，列表里不出现。
+/// 没做完的备份和正在下载的核心备份。启动时删除，列表里不出现。
 pub const PARTIAL_PREFIX: &str = ".partial-";
 
 /// 数据库的一致快照。丢弃时删除，除非先 [`Snapshot::publish`]。
 #[derive(Debug)]
 pub struct Snapshot {
     path: tempfile::TempPath,
-    pub healthy: bool,
 }
 
 impl Snapshot {
@@ -38,7 +39,7 @@ impl Snapshot {
             let target = directory.join(format!("{stem}_{stamp}{suffix}.db"));
             match source.persist_noclobber(&target) {
                 Ok(()) => {
-                    File::open(&directory)?.sync_all()?;
+                    sync_directory(&directory)?;
                     return Ok(target);
                 }
                 Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
@@ -48,6 +49,14 @@ impl Snapshot {
             }
         }
         unreachable!("every name is taken")
+    }
+}
+
+/// 部分网络盘不能同步目录，那里只能等服务器自己写回。
+fn sync_directory(directory: &Path) -> io::Result<()> {
+    match rustix::fs::fsync(File::open(directory)?) {
+        Err(Errno::INVAL | Errno::NOTSUP | Errno::NOSYS) => Ok(()),
+        synced => Ok(synced?),
     }
 }
 
@@ -82,7 +91,7 @@ impl Backup {
     ///
     /// 存档在快照前后各复制一次：中间恢复的影片只在前一次里，中间清理的只在后一次里。
     /// 两边都有的影片，恢复后由 storaged 去掉多余的。
-    pub(crate) async fn full_snapshot(&self) -> Result<(Snapshot, Staging), Refusal> {
+    pub(crate) async fn full_snapshot(&self) -> Result<Contents, Refusal> {
         let _turn = self.take_turn().await?;
         let failed = |error| Refusal::io("备份", &error);
         let data = self.paths.data.clone();
@@ -94,7 +103,12 @@ impl Backup {
         let snapshot = self.take_snapshot().await?;
         let data = self.paths.data.clone();
         let completed = blocking(move || removed::copy(&data, &copies.contents()).map(|()| copies));
-        Ok((snapshot, completed.await.map_err(failed)?))
+        Ok(Contents {
+            snapshot,
+            removed: completed.await.map_err(failed)?,
+            data: self.paths.data.clone(),
+            unchanged: self.swaps.watch(),
+        })
     }
 
     async fn take_snapshot(&self) -> Result<Snapshot, Refusal> {
@@ -122,11 +136,23 @@ impl Backup {
             path
         })
         .await;
-        let report = report?;
-        let healthy = report.integrity_check == "ok";
-        if !healthy {
-            tracing::error!("the snapshot did not pass its integrity check");
-        }
-        Ok(Snapshot { path, healthy })
+        report.map(|_| Snapshot { path })
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_disk_that_cannot_sync_directories_is_accepted() {
+        // `/proc` 和部分 SMB 共享一样，对目录 `fsync` 返回 `EINVAL`。
+        let unsupported = File::open("/proc").unwrap().sync_all().unwrap_err();
+        assert_eq!(
+            unsupported.raw_os_error(),
+            Some(Errno::INVAL.raw_os_error())
+        );
+        sync_directory(Path::new("/proc")).unwrap();
+        assert!(sync_directory(Path::new("/missing")).is_err());
     }
 }

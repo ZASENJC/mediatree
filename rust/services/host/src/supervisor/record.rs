@@ -88,7 +88,10 @@ impl Recorder {
             })
             .and_then(|()| runtime.record_generation_started(spec.id(), generation, state));
         if let Err(error) = stored {
-            say(&format!("host: 无法登记模块 {}：{error}", spec.id()));
+            say(
+                LogLevel::Error,
+                &format!("无法登记模块 {}：{error}", spec.id()),
+            );
         }
     }
 
@@ -131,7 +134,10 @@ impl Recorder {
         }
         if let Some(events) = &self.events {
             if let Err(error) = events.record_transition(change) {
-                say(&format!("host: 无法记录模块 {module} 的状态：{error}"));
+                say(
+                    LogLevel::Error,
+                    &format!("无法记录模块 {module} 的状态：{error}"),
+                );
             }
         }
         let (level, reason) = match &change.error {
@@ -179,7 +185,7 @@ impl Recorder {
         if let Some(runtime) = self.runtime() {
             let text = serde_json::to_string(off).unwrap_or_default();
             if let Err(error) = lock(runtime).set_fact(REMEMBERED, &text) {
-                say(&format!("host: 无法记住停用了哪些模块：{error}"));
+                say(LogLevel::Error, &format!("无法记住停用了哪些模块：{error}"));
             }
         }
     }

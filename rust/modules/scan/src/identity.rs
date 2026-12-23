@@ -68,4 +68,16 @@ impl Identity {
             imdb: names.iter().find_map(|name| extract_imdb_id(name)),
         }
     }
+
+    /// Whether both are episodes, and not the same one.
+    pub(crate) fn is_other_episode(&self, other: &Self) -> bool {
+        let episode = |identity: &Self| match identity {
+            Self::Extra => None,
+            Self::Main {
+                season_and_episode, ..
+            } => season_and_episode.clone(),
+        };
+        let (own, other) = (episode(self), episode(other));
+        own.is_some() && other.is_some() && own != other
+    }
 }

@@ -9,8 +9,9 @@ use std::time::{Duration, SystemTime};
 use mt_localmeta::{DiskFs, Entry, MediaFs, Stat};
 use serde_json::Value;
 
-use super::run::{data_dir, library, Failed, Memory};
+use super::run::{data_dir, library, Failed, Memory, Movie};
 use super::text;
+use crate::known::now;
 use crate::run::{scan_library, ScanSummary};
 
 /// A library on the disk, with its rows in memory.
@@ -18,6 +19,8 @@ pub(super) struct Home {
     pub store: Memory,
     pub media: PathBuf,
     disks: Arc<Disks>,
+    /// What the clock says instead of the time, in seconds since 1970.
+    pub clock: Mutex<Option<i64>>,
     _temporary: tempfile::TempDir,
 }
 
@@ -29,6 +32,7 @@ impl Home {
             store: Memory::default(),
             media: temporary.path().join("media"),
             disks: Arc::default(),
+            clock: Mutex::default(),
             _temporary: temporary,
         };
         for (index, name) in names.iter().enumerate() {
@@ -47,6 +51,17 @@ impl Home {
         file.set_modified(modified).unwrap();
     }
 
+    /// Writes a file that is large enough to be recognised as a copy. It takes no space, and
+    /// `number` makes it one of its own.
+    pub fn write_large(&self, name: &str, number: u64) {
+        self.write(name, 0, 0);
+        let file = File::options().write(true).open(self.media.join(name));
+        let file = file.unwrap();
+        let modified = file.metadata().unwrap().modified().unwrap();
+        file.set_len((2 << 20) + number).unwrap();
+        file.set_modified(modified).unwrap();
+    }
+
     pub fn rename(&self, from: &str, to: &str) {
         let to = self.media.join(to);
         fs::create_dir_all(to.parent().unwrap()).unwrap();
@@ -60,7 +75,8 @@ impl Home {
     pub async fn try_scan(&self) -> Result<ScanSummary, Failed> {
         let fs = Arc::clone(&self.disks);
         let (library, data_dir) = (library(&self.media), data_dir(&self.media));
-        scan_library(&self.store, fs, library, data_dir).await
+        let now = self.clock.lock().unwrap().unwrap_or_else(now);
+        scan_library(&self.store, fs, library, data_dir, now).await
     }
 
     /// The media folder itself has no name.
@@ -121,6 +137,11 @@ impl Home {
         *self.disks.change.lock().unwrap() = Some((folder, 1, Box::new(change)));
     }
 
+    /// Leaves out what [`Home::when_read`] had in mind, if it has not happened yet.
+    pub fn change_nothing(&self) {
+        *self.disks.change.lock().unwrap() = None;
+    }
+
     pub fn rows(&self) -> BTreeMap<String, i64> {
         let rows = self.store.rows.lock().unwrap();
         let media = format!("{}/", text(&self.media));
@@ -152,9 +173,22 @@ impl Home {
         fs::write(record, content.to_string()).unwrap();
     }
 
-    /// Stores user data for a movie.
+    /// Stores progress for a movie, which is its id.
     pub fn watch(&self, name: &str) {
-        self.store.used.lock().unwrap().insert(self.rows()[name]);
+        let id = self.rows()[name];
+        self.edit(name, |movie| movie.progress = Some(id as u64));
+    }
+
+    pub fn edit(&self, name: &str, edit: impl FnOnce(&mut Movie)) {
+        let mut movies = self.store.movies.lock().unwrap();
+        edit(movies.entry(self.rows()[name]).or_default());
+    }
+
+    pub fn movie(&self, name: &str) -> Movie {
+        let movies = self.store.movies.lock().unwrap();
+        let id = self.rows().get(name).copied();
+        id.and_then(|id| movies.get(&id).cloned())
+            .unwrap_or_default()
     }
 
     /// Moves a file or folder out of the library.

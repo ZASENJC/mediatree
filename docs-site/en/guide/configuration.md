@@ -33,12 +33,13 @@ Change these in `docker-compose.yml`:
 | Data folder | The left side of `./data:/app/data` under `volumes` |
 | Port | The left side of `27580:80` under `ports` |
 
-Set the user in `.env`:
+Set the user and the time zone in `.env`:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PUID` | `1000` | User to run as. Find yours with `id -u`. |
 | `PGID` | `1000` | Group to run as. Find yours with `id -g`. |
+| `TZ` | UTC | Time zone, for example `Europe/London`. Used for log times and the time folders were added. Set it once: changing it later leaves old and new records a few hours apart. |
 
 `MEDIA_ROOT`, `DATA_DIR` and `PORT` are locations inside the container: `/media`, `/app/data` and `80`. You do not need them when you mount folders and ports as shown above.
 

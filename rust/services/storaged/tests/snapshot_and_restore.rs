@@ -167,6 +167,76 @@ fn a_damaged_copy_never_replaces_a_backup() {
     assert!(files(&scratch.join("backups")) == before);
 }
 
+/// The Python version restores a backup, or a renamed `.pre-restore`, while it still has a
+/// connection. It then asks for WAL, which works only when the file is in that mode already.
+#[test]
+fn copies_are_single_files_in_wal_mode() {
+    let (scratch, service) = seeded("header");
+    let backup = json!({ "dest": "backups/one.db" });
+    run(&service, "admin.snapshot", backup);
+    let names = files(&scratch.join("backups")).len();
+    assert_eq!(names, 1);
+    run(
+        &service,
+        "admin.restore",
+        json!({ "src": "backups/one.db" }),
+    );
+    for name in ["backups/one.db", "browser.db.pre-restore"] {
+        let path = scratch.join(name);
+        assert_eq!(fs::read(&path).unwrap()[18..20], [2, 2], "{name}");
+        for suffix in ["-wal", "-shm", "-journal"] {
+            assert!(!scratch.join(&format!("{name}{suffix}")).exists(), "{name}");
+        }
+        let kept = Connection::open(&path).unwrap();
+        kept.busy_timeout(std::time::Duration::ZERO).unwrap();
+        let other = Connection::open(&path).unwrap();
+        assert_eq!(
+            query(&other, "SELECT title FROM movies").unwrap(),
+            [json!(["live"])]
+        );
+        let mode = query(&kept, "PRAGMA journal_mode=WAL").unwrap();
+        assert_eq!(mode, [json!(["wal"])], "{name}");
+    }
+}
+
+/// Backups of either journal mode, from a place where nothing can be written.
+#[test]
+fn a_read_only_backup_in_any_journal_mode_is_restored() {
+    use std::os::unix::fs::PermissionsExt;
+    // Characters with a meaning in SQLite's file names.
+    let (scratch, service) = seeded("100%25 #1?a=b");
+    let mount = scratch.join("只读 #2?");
+    let allow = |path: &Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for (mode, header) in [("DELETE", 1), ("WAL", 2)] {
+        let file = mount.join("new.db");
+        let sql = format!("UPDATE movies SET title='{mode}'");
+        fs::create_dir(&mount).unwrap();
+        candidate(&scratch, MOVIE);
+        in_file(&scratch.join("new.db"), &sql);
+        in_file(
+            &scratch.join("new.db"),
+            &format!("PRAGMA journal_mode={mode}"),
+        );
+        fs::rename(scratch.join("new.db"), &file).unwrap();
+        let before = fs::read(&file).unwrap();
+        assert_eq!(before[18..20], [header, header]);
+        allow(&file, 0o444);
+        allow(&mount, 0o555);
+
+        run(&service, "admin.restore", json!({ "src": file }));
+        assert_eq!(
+            rows(&service, "SELECT title FROM movies"),
+            [json!([mode])],
+            "{mode}"
+        );
+        allow(&mount, 0o755);
+        assert!(files(&mount) == [(file, before)], "{mode}");
+        fs::remove_dir_all(&mount).unwrap();
+    }
+}
+
 /// D11: only `<data_dir>/backups` may be written.
 #[test]
 fn a_snapshot_cannot_leave_the_backups_directory() {

@@ -9,8 +9,10 @@ mod restore;
 mod restore_tests;
 mod snapshot;
 
+use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::ErrorKind;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use rusqlite::backup::{Backup, StepResult};
@@ -53,17 +55,47 @@ fn open_read_only(path: &Path) -> Result<Connection, StoragedError> {
     .map_err(sqlite_error)
 }
 
-/// Leaves everything in the main file, so that it can be moved on its own.
+/// Opens a copy that [`seal`] has finished. In WAL mode SQLite would put a `-shm` beside it,
+/// leave that behind, and fail where it cannot; for an immutable file it does not try.
+fn open_image(path: &Path) -> Result<Connection, StoragedError> {
+    let path = std::path::absolute(path).map_err(io_error)?;
+    let mut uri = b"file://".to_vec();
+    for &byte in path.as_os_str().as_bytes() {
+        match byte {
+            b'%' | b'?' | b'#' => uri.extend(format!("%{byte:02X}").bytes()),
+            _ => uri.push(byte),
+        }
+    }
+    uri.extend(b"?immutable=1");
+    Connection::open_with_flags(
+        OsStr::from_bytes(&uri),
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX
+            | OpenFlags::SQLITE_OPEN_URI,
+    )
+    .map_err(sqlite_error)
+}
+
+/// Leaves everything in the main file, so that it can be moved on its own. It stays in WAL
+/// mode like the live database: the Python version puts a backup in place and then asks for
+/// WAL, and from any other mode that fails while another connection is open.
 fn seal(conn: Connection) -> Result<(), StoragedError> {
-    let mode: String = conn
-        .query_row("PRAGMA journal_mode=DELETE", [], |row| row.get(0))
+    // Without `main` it fails on the temporary database that an integrity check opens.
+    let is_busy = conn
+        .pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))
+        .and_then(|()| {
+            conn.query_row("PRAGMA main.wal_checkpoint(TRUNCATE)", [], |row| {
+                row.get::<_, bool>(0)
+            })
+        })
         .map_err(sqlite_error)?;
-    if mode != "delete" {
+    if is_busy {
         return Err(StoragedError::new(
-            ErrorCode::Sqlite,
-            format!("the copy stayed in {mode} mode"),
+            ErrorCode::Busy,
+            "another process has the copy open",
         ));
     }
+    // The last connection takes the empty log with it.
     conn.close().map_err(|(_, error)| sqlite_error(error))
 }
 
