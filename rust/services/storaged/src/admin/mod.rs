@@ -1,6 +1,9 @@
 //! `admin.snapshot` and `admin.restore`.
 
 mod candidate;
+mod damaged;
+#[cfg(test)]
+mod damaged_tests;
 mod restore;
 #[cfg(test)]
 mod restore_tests;
@@ -77,7 +80,7 @@ fn integrity(conn: &Connection) -> Result<String, StoragedError> {
 }
 
 /// `browser.db` and `-wal` make `browser.db-wal`.
-fn beside(path: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn beside(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(suffix);
     PathBuf::from(name)
