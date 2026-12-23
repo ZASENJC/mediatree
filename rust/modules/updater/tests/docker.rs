@@ -476,6 +476,70 @@ async fn diff_138_a_helper_that_is_gone_is_not_waited_for() {
     .await;
 }
 
+/// DIFF-138：等待确认时断电，新版本又有模块坏了，不能说更新已完成。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_138_an_interrupted_update_that_does_not_work_says_how_to_go_back() {
+    let mut rig = Rig::new("1.2.00").await;
+    let program = rig.environment.locations.app.join("bin/mt-host");
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    let answers = |commands: &str| {
+        fs::write(&program, format!("#!/bin/sh\n{commands}\n")).unwrap();
+        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        fs::set_permissions(&program, mode).unwrap();
+    };
+    after_the_swap(&rig, "restarting", "watching\n");
+    let log = "如果更新中断后服务没有恢复，请在宿主机执行：\n旧的命令\nx\n\
+               如果更新中断后服务没有恢复，请在宿主机执行：\n换回的命令\nnew container created\n";
+    fs::write(rig.updates().join("docker-update.log"), log).unwrap();
+    // 先还在启动，然后坏了。
+    let seen = rig.updates().join("seen");
+    answers(&format!(
+        "[ -e {0} ] && {{ echo catalog; echo 'catalog 反复启动失败：a'; exit 4; }}; touch {0}; exit 3",
+        seen.display()
+    ));
+    let app = rig.app().await;
+    eventually("the verdict", || rig.status()["status"] == "error").await;
+    let message = "更新过程被打断，没能自动换回旧版本。新版本不正常：catalog 反复启动失败：a。要换回旧版本，请在宿主机执行：换回的命令";
+    assert_eq!(rig.status()["message"], message);
+    drop(app);
+
+    // 重启后仍然不正常。
+    let status = rig.app().await.get("/api/update/status").await.json();
+    assert_eq!(status["message"], message);
+
+    // 重启后好了。
+    answers("exit 0");
+    let app = rig.app().await;
+    eventually("the recovery", || rig.status()["status"] == "success").await;
+    drop(app);
+
+    // 用户照着命令换回了旧容器。
+    after_the_swap(&rig, "error", "stuck\n");
+    rig.environment.locations.base = rig.environment.data.join("older");
+    Package::new("1.1.01").unpack(&rig.environment.locations.base);
+    rig.environment.locations.app = rig.environment.locations.base.clone();
+    let status = rig.app().await.get("/api/update/status").await.json();
+    assert!(text(&status["message"]).contains("服务仍运行 1.1.01"));
+}
+
+/// 更新成功之后，用户又用旧镜像重建了容器。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_that_no_longer_runs_is_not_called_done() {
+    for (running, shown) in [
+        ("1.2.00", "success"),
+        ("1.1.01", "idle"),
+        ("1.3.00", "idle"),
+    ] {
+        let rig = Rig::new(running).await;
+        let done = json!({ "status": "success", "version": "1.2.00", "message": "更新已完成。",
+                           "update_type": "docker-image" });
+        fs::write(rig.updates().join("status.json"), done.to_string()).unwrap();
+        let status = rig.app().await.get("/api/update/status").await.json();
+        assert_eq!(status["status"], shown, "{running}");
+        assert_eq!(status["message"] == "", shown == "idle");
+    }
+}
+
 /// DIFF-125、DIFF-138：还要用户做的事说到下次启动为止，那时可能已经做完了。
 #[tokio::test(flavor = "multi_thread")]
 async fn diff_138_what_is_left_to_the_user_is_said_once() {
