@@ -459,20 +459,24 @@ fn nothing_outlives_a_supervisor_that_is_killed() {
 
 #[test]
 fn a_version_that_lacks_a_module_is_undone_with_its_reason() {
-    is_undone("modules/updater/bin/mod-updater", None, "updater（");
+    is_undone(
+        "modules/updater/bin/mod-updater",
+        None,
+        "updater 无法启动：",
+    );
 }
 
 #[test]
 #[ignore = "takes more than half a minute"]
 fn a_version_whose_public_server_keeps_failing_is_undone_with_its_reason() {
-    is_undone("bin/mt-gateway", Some("exit 9\n"), "gateway（");
+    is_undone("bin/mt-gateway", Some("exit 9\n"), "gateway 反复启动失败：");
 }
 
 #[test]
 #[ignore = "takes more than half a minute"]
 fn a_version_with_a_module_that_keeps_failing_is_undone_with_its_reason() {
     let module = "modules/catalog/bin/mod-catalog";
-    is_undone(module, Some("exit 9\n"), "catalog（");
+    is_undone(module, Some("exit 9\n"), "catalog 反复启动失败：");
 }
 
 /// Installs a version in which `program` is missing, or runs `commands`. The version before
@@ -492,7 +496,7 @@ fn is_undone(program: &str, commands: Option<&str>, reason: &str) {
     let failed = wait("the failure", Duration::from_secs(60), || {
         Some(host.release("failed")).filter(|failed| !failed.is_empty())
     });
-    let expected = format!("1.3.00\n无法启动：{reason}");
+    let expected = format!("1.3.00\n{reason}");
     assert!(failed.starts_with(&expected), "{failed}");
     let before = host.started().len();
     wait("the version before", Duration::from_secs(30), || {

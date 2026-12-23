@@ -34,17 +34,22 @@ impl Parts {
     fn missing(&self, statuses: &[ModuleStatus], switched_off: &[String]) -> Vec<Missing> {
         let unusable = self.unusable.iter().map(|(id, reason)| Missing {
             id: id.clone(),
+            trouble: Trouble::Unusable,
             reason: reason.clone(),
-            hopeless: true,
         });
         let started = self.started.iter().filter_map(|id| {
             let status = statuses.iter().find(|status| status.id == *id);
             let state = status.map(|status| status.state);
             let error = status.and_then(|status| status.last_error.as_deref());
-            (state != Some(ModuleState::Ready)).then(|| Missing {
+            let trouble = match state {
+                Some(ModuleState::Ready) => return None,
+                Some(ModuleState::Disabled) => Trouble::Failing,
+                _ => Trouble::Waiting,
+            };
+            Some(Missing {
                 id: id.clone(),
-                reason: error.unwrap_or("没有就绪").to_string(),
-                hopeless: state == Some(ModuleState::Disabled),
+                trouble,
+                reason: error.unwrap_or("还在启动").to_string(),
             })
         });
         let missing = unusable.chain(started);
@@ -57,15 +62,28 @@ impl Parts {
 #[derive(Debug)]
 struct Missing {
     id: String,
+    trouble: Trouble,
     reason: String,
-    /// Whether waiting is of no use.
-    hopeless: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Trouble {
+    Unusable,
+    Failing,
+    /// Only this can still end well.
+    Waiting,
 }
 
 fn list(missing: &[Missing]) -> String {
-    let parts = missing.iter();
-    let parts = parts.map(|part| format!("{}（{}）", part.id, part.reason));
-    parts.collect::<Vec<_>>().join("、")
+    let describe = |part: &Missing| {
+        let trouble = match part.trouble {
+            Trouble::Unusable => "无法启动",
+            Trouble::Failing => "反复启动失败",
+            Trouble::Waiting => "没有就绪",
+        };
+        format!("{} {trouble}：{}", part.id, part.reason)
+    };
+    missing.iter().map(describe).collect::<Vec<_>>().join("；")
 }
 
 /// Watches a new version. Completes only if it turns out not to work, with the reason.
@@ -148,7 +166,9 @@ impl Trial {
             return Verdict::Busy;
         }
         for part in &mut missing {
-            part.hopeless |= self.keeps_failing(statuses, &part.id);
+            if self.keeps_failing(statuses, &part.id) {
+                part.trouble = Trouble::Failing;
+            }
         }
         if missing.is_empty() {
             let Some(since) = self.steady_since else {
@@ -165,7 +185,7 @@ impl Trial {
         self.steady_since = None;
         let timed_out = now >= self.deadline;
         if !timed_out {
-            missing.retain(|part| part.hopeless);
+            missing.retain(|part| part.trouble != Trouble::Waiting);
         }
         if missing.is_empty() {
             Verdict::Wait
@@ -176,7 +196,7 @@ impl Trial {
                 list(&missing)
             ))
         } else {
-            Verdict::Useless(format!("无法启动：{}", list(&missing)))
+            Verdict::Useless(list(&missing))
         }
     }
 
@@ -277,7 +297,7 @@ mod tests {
         let end = LIMIT.as_secs();
         let late = [Ready, Starting, Ready];
         assert_eq!(watched.states(late, end - 1), Verdict::Wait);
-        let reason = "5 分钟内没有全部启动成功：catalog（starting）".to_string();
+        let reason = "5 分钟内没有全部启动成功：catalog 没有就绪：starting".to_string();
         assert_eq!(watched.states(late, end), Verdict::Useless(reason));
 
         // Slow, but in time: its minute may go on beyond the end.
@@ -292,13 +312,13 @@ mod tests {
     fn there_is_no_waiting_for_what_cannot_start() {
         let mut watched = Watched::new();
         let given_up = [Ready, Disabled, Starting];
-        let reason = "无法启动：catalog（disabled）".to_string();
+        let reason = "catalog 反复启动失败：disabled".to_string();
         assert_eq!(watched.states(given_up, 40), Verdict::Useless(reason));
         watched.switched_off = vec!["catalog".to_string()];
         assert_eq!(watched.states([Ready, Disabled, Ready], 41), Verdict::Busy);
 
         watched.parts.unusable = vec![("scan".to_string(), "入口文件不存在".to_string())];
-        let reason = "无法启动：scan（入口文件不存在）".to_string();
+        let reason = "scan 无法启动：入口文件不存在".to_string();
         assert_eq!(watched.states([Ready; 3], 42), Verdict::Useless(reason));
         watched.switched_off.push("scan".to_string());
         assert_eq!(watched.states([Ready; 3], 43), Verdict::Busy);
@@ -312,7 +332,7 @@ mod tests {
             assert_eq!(watched.look(&statuses, generation), Verdict::Wait);
         }
         let statuses = [status("gateway", Crashloop, FAILURE_LIMIT as u64)];
-        let reason = "无法启动：gateway（crashloop）".to_string();
+        let reason = "gateway 反复启动失败：crashloop".to_string();
         assert_eq!(watched.look(&statuses, 20), Verdict::Useless(reason));
     }
 
