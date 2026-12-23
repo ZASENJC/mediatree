@@ -933,6 +933,8 @@ dependencies = [
  "hmac",
  "http-body-util",
  "httpdate",
+ "hyper",
+ "hyper-util",
  "mt-auth",
  "rustix",
  "serde",
@@ -1651,6 +1653,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "zip",
 ]
 
 [[package]]

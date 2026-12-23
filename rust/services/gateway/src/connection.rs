@@ -1,20 +1,23 @@
-//! Connection lifetime notifications for the gateway's TCP and Unix listeners.
+//! What the gateway knows about one client connection: whether it is still there, who is on
+//! the other end, and what it is being used for.
 
 use std::io::{self, ErrorKind, IoSlice};
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 
-use axum::extract::connect_info::Connected;
-use axum::serve::{IncomingStream, Listener};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::watch;
+use tokio::time::Instant;
 
 /// Shared by requests on one accepted connection via `ConnectInfo<ConnectionClosed>`.
 #[derive(Clone, Debug)]
 pub struct ConnectionClosed {
     closed: watch::Receiver<bool>,
     peer: Option<IpAddr>,
+    activity: Arc<Activity>,
 }
 
 impl ConnectionClosed {
@@ -28,30 +31,82 @@ impl ConnectionClosed {
     pub(crate) fn peer(&self) -> Option<IpAddr> {
         self.peer
     }
-}
 
-/// The part of a listener address that identifies the caller.
-pub trait PeerAddress {
-    /// The IP address, when the transport has one.
-    fn peer_ip(&self) -> Option<IpAddr>;
-}
+    /// Somebody who is signed in uses this connection: never close it to make room.
+    pub(crate) fn keep(&self) {
+        self.activity.signed_in.store(true, Ordering::Relaxed);
+    }
 
-impl PeerAddress for SocketAddr {
-    fn peer_ip(&self) -> Option<IpAddr> {
-        Some(self.ip())
+    /// A request has arrived.
+    pub(crate) fn begin(&self) -> Exchange {
+        self.activity.enter(Phase::Request);
+        Exchange(Arc::clone(&self.activity))
     }
 }
 
-impl PeerAddress for tokio::net::unix::SocketAddr {
-    fn peer_ip(&self) -> Option<IpAddr> {
-        None
+/// What a connection is being used for, in the order in which it can be spared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Phase {
+    /// The client has not finished a request head.
+    Head,
+    /// Kept open between two requests.
+    Idle,
+    /// A request is being read or answered.
+    Request,
+}
+
+#[derive(Debug)]
+pub(crate) struct Activity {
+    phase: Mutex<(Phase, Instant)>,
+    signed_in: AtomicBool,
+}
+
+impl Default for Activity {
+    fn default() -> Self {
+        Self {
+            phase: Mutex::new((Phase::Head, Instant::now())),
+            signed_in: AtomicBool::new(false),
+        }
+    }
+}
+
+impl Activity {
+    /// The phase and when it began.
+    pub(crate) fn now(&self) -> (Phase, Instant) {
+        *self.phase.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn enter(&self, phase: Phase) {
+        *self.phase.lock().unwrap_or_else(PoisonError::into_inner) = (phase, Instant::now());
+    }
+
+    /// `None` if the connection must stay, else its place in the order of closing.
+    pub(crate) fn spare(&self) -> Option<(Phase, Instant)> {
+        let now = self.now();
+        let needed = now.0 == Phase::Request && self.signed_in.load(Ordering::Relaxed);
+        (!needed).then_some(now)
+    }
+}
+
+/// One request and its answer. The connection is idle once every holder is gone.
+#[derive(Debug)]
+pub(crate) struct Exchange(Arc<Activity>);
+
+impl Drop for Exchange {
+    fn drop(&mut self) {
+        self.0.enter(Phase::Idle);
     }
 }
 
 #[cfg(test)]
 pub(crate) fn channel() -> (watch::Sender<bool>, ConnectionClosed) {
     let (sender, closed) = watch::channel(false);
-    (sender, ConnectionClosed { closed, peer: None })
+    let connection = ConnectionClosed {
+        closed,
+        peer: None,
+        activity: Arc::default(),
+    };
+    (sender, connection)
 }
 
 #[cfg(test)]
@@ -61,56 +116,34 @@ pub(crate) fn channel_from(peer: IpAddr) -> (watch::Sender<bool>, ConnectionClos
     (sender, connection)
 }
 
-/// Wraps each accepted socket and preserves the inner listener's addresses and retry policy.
-#[derive(Debug)]
-pub struct TrackedListener<L>(pub L);
-
-impl<L: Listener> Listener for TrackedListener<L> {
-    type Addr = L::Addr;
-    type Io = TrackedIo<L::Io>;
-
-    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
-        let (io, peer) = self.0.accept().await;
-        (TrackedIo::new(io), peer)
-    }
-
-    fn local_addr(&self) -> io::Result<Self::Addr> {
-        self.0.local_addr()
-    }
-}
-
-impl<L> Connected<IncomingStream<'_, TrackedListener<L>>> for ConnectionClosed
-where
-    L: Listener,
-    L::Addr: PeerAddress,
-{
-    fn connect_info(stream: IncomingStream<'_, TrackedListener<L>>) -> Self {
-        Self {
-            peer: stream.remote_addr().peer_ip(),
-            ..stream.io().connection_closed()
-        }
-    }
-}
-
 /// Passes socket IO through while publishing terminal transport errors to request handlers.
 #[derive(Debug)]
-pub struct TrackedIo<T> {
+pub(crate) struct TrackedIo<T> {
     inner: T,
     closed: watch::Sender<bool>,
+    peer: Option<IpAddr>,
+    activity: Arc<Activity>,
 }
 
 impl<T> TrackedIo<T> {
-    fn new(inner: T) -> Self {
+    pub(crate) fn new(inner: T, peer: Option<IpAddr>) -> Self {
         Self {
             inner,
             closed: watch::Sender::new(false),
+            peer,
+            activity: Arc::default(),
         }
     }
 
-    fn connection_closed(&self) -> ConnectionClosed {
+    pub(crate) fn activity(&self) -> &Arc<Activity> {
+        &self.activity
+    }
+
+    pub(crate) fn connection_closed(&self) -> ConnectionClosed {
         ConnectionClosed {
             closed: self.closed.subscribe(),
-            peer: None,
+            peer: self.peer,
+            activity: Arc::clone(&self.activity),
         }
     }
 
@@ -137,7 +170,11 @@ impl<T: AsyncRead + Unpin> AsyncRead for TrackedIo<T> {
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         // EOF ends the read half. The peer can still receive the response.
+        let before = buf.filled().len();
         let result = Pin::new(&mut self.inner).poll_read(cx, buf);
+        if buf.filled().len() > before && self.activity.now().0 == Phase::Idle {
+            self.activity.enter(Phase::Head);
+        }
         self.observe(result)
     }
 }
@@ -181,8 +218,6 @@ mod tests {
     use super::*;
     use futures_util::FutureExt;
     use std::future::Future;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
     use std::task::{Wake, Waker};
     use tokio::io::{duplex, AsyncReadExt, AsyncWriteExt};
 
@@ -198,7 +233,7 @@ mod tests {
     #[tokio::test]
     async fn io_drop_wakes_waiter_even_after_another_wait_is_cancelled() {
         let (stream, _peer) = duplex(1);
-        let io = TrackedIo::new(stream);
+        let io = TrackedIo::new(stream, None);
         let closed = io.connection_closed();
         assert!(closed.closed().now_or_never().is_none());
         let mut waiting = std::pin::pin!(closed.closed());
@@ -217,7 +252,7 @@ mod tests {
     #[tokio::test]
     async fn read_eof_still_allows_a_vectored_reply() {
         let (stream, mut peer) = duplex(3);
-        let mut io = TrackedIo::new(stream);
+        let mut io = TrackedIo::new(stream, None);
         let closed = io.connection_closed();
         peer.shutdown().await.unwrap();
         assert_eq!(io.read(&mut [0]).await.unwrap(), 0);
@@ -236,7 +271,7 @@ mod tests {
     #[tokio::test]
     async fn broken_write_signals_while_io_is_still_alive() {
         let (stream, peer) = duplex(1);
-        let mut io = TrackedIo::new(stream);
+        let mut io = TrackedIo::new(stream, None);
         let closed = io.connection_closed();
         drop(peer);
         assert!(closed.closed().now_or_never().is_none());

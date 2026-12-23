@@ -3,7 +3,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use axum::extract::State;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::response::Response;
 use contracts::events::{EventEnvelope, EventType, LibrarySettingsChangedData, ScanCompletedData};
 use mt_store::queries::QueryError;
@@ -19,16 +19,17 @@ use crate::gate::Gate;
 use crate::library::{Request, KIND};
 use crate::outage::PAUSE;
 use crate::plugin::Plugins;
+use crate::plugin_host::PluginHost;
 use crate::scrapers::{Library, Scrapers, NONE};
 use crate::write::library_scope;
-use crate::{manual, manual_folder, search};
+use crate::{manual, manual_folder, plugins_admin, search};
 
 /// 等进行中的刮削停下来的时间。
 const STOP_WAIT: Duration = Duration::from_secs(20);
 const CLEAR_WAIT: Duration = Duration::from_secs(60);
 
 /// 还没有实现的接口。
-const UNFINISHED: [&str; 17] = [
+const UNFINISHED: [&str; 11] = [
     "metadata.folder_backdrops",
     "metadata.tmdb_images",
     "metadata.tmdb_videos",
@@ -40,18 +41,15 @@ const UNFINISHED: [&str; 17] = [
     "metadata.release_dates",
     "metadata.season_images",
     "metadata.episode_images",
-    "metadata.scrapers",
-    "metadata.scraper_plugins.list",
-    "metadata.scraper_plugins.install",
-    "metadata.scraper_plugins.enable",
-    "metadata.scraper_plugins.disable",
-    "metadata.scraper_plugins.delete",
 ];
 
 pub struct Metadata {
     pub(crate) platform: Platform,
     pub(crate) database: Database,
     pub(crate) plugins: Plugins,
+    pub(crate) plugin_host: PluginHost,
+    /// 改动插件的操作一次只做一个。
+    pub(crate) plugin_changes: tokio::sync::Mutex<()>,
     /// 所有媒体库合计同时刮削的目录数。
     pub(crate) global: Gate,
     manifest: ModuleManifest,
@@ -75,6 +73,8 @@ impl Metadata {
         Ok(Self {
             database,
             plugins: Plugins::new(&platform),
+            plugin_host: PluginHost::new(&platform),
+            plugin_changes: tokio::sync::Mutex::default(),
             global: Gate::default(),
             manifest,
             queued: Mutex::default(),
@@ -95,7 +95,7 @@ impl Metadata {
         self.queued.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn builtin_enabled(&self) -> bool {
+    pub(crate) fn builtin_enabled(&self) -> bool {
         let config = self.platform.config().snapshot();
         config
             .boolean("enable_builtin_scraper_plugins")
@@ -165,6 +165,7 @@ impl Metadata {
             EventType::DatabaseRestored => {
                 self.restores.send_modify(|count| *count += 1);
                 self.queued().clear();
+                tokio::spawn(Arc::clone(&self).settle_plugins());
                 self.stop_scraping(None).await
             }
             _ => Ok(()),
@@ -248,7 +249,17 @@ impl Module for Metadata {
             .add("metadata.search_scrape", search::search_scrape)
             .add("metadata.search_backdrops", search::search_backdrops)
             .add("metadata.alternative_covers", search::alternative_covers)
-            .add("metadata.javdb_fetch", search::javdb_fetch);
+            .add("metadata.javdb_fetch", search::javdb_fetch)
+            .add("metadata.scrapers", plugins_admin::scrapers)
+            .add("metadata.scraper_plugins.list", plugins_admin::list)
+            .add_with(
+                "metadata.scraper_plugins.install",
+                plugins_admin::install,
+                |route| route.layer(DefaultBodyLimit::max(plugins_admin::MAX_UPLOAD)),
+            )
+            .add("metadata.scraper_plugins.enable", plugins_admin::enable)
+            .add("metadata.scraper_plugins.disable", plugins_admin::disable)
+            .add("metadata.scraper_plugins.delete", plugins_admin::delete);
         for id in UNFINISHED {
             routes = routes.add(id, unfinished);
         }
@@ -271,6 +282,7 @@ impl Module for Metadata {
                     }
                 }
             });
+        tokio::spawn(Arc::clone(&self).settle_plugins());
         // 放在同一条订阅里，才能按发生的先后处理。
         let types = [
             EventType::ScanCompleted,

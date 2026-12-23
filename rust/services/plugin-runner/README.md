@@ -2,8 +2,8 @@
 
 一个进程承载一个 `mediatree:scraper@1` Wasm 插件。
 
-- `mt-plugin-runner`：由 host 拉起，在 `MT_SOCKET` 上提供服务。
-- `plugin-runner`：在标准输入输出上一行一个 JSON，用于开发和回放；参数见 `--help`，`--self-check` 只检查插件能否加载。
+- `mt-plugin-runner`：由 host 拉起，在 `MT_SOCKET` 上提供服务。带 `--self-check --manifest <文件> --wasm <文件>` 时只试着加载插件（按用户上传对待，不读环境里的 `MT_*`），失败时在 stderr 写一行 `plugin-runner: <原因>` 并以非零状态退出；host 在安装前这样试运行。
+- `plugin-runner`：在标准输入输出上一行一个 JSON，用于开发和回放；参数见 `--help`。不随应用发布。
 
 出网只走 `mt-net`：默认构建只能回放 `MT_NET_REPLAY_DIR` 里的录制，发布构建加 `--features plugin-runner/online`。
 

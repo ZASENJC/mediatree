@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::os::unix::net::UnixStream;
@@ -18,6 +19,7 @@ const ROOT_KEY: [u8; 32] = [7; 32];
 pub struct Storaged {
     child: Mutex<Child>,
     socket: PathBuf,
+    refused: Mutex<BTreeSet<String>>,
 }
 
 impl Storaged {
@@ -38,6 +40,7 @@ impl Storaged {
         let storaged = Self {
             child: Mutex::new(child),
             socket,
+            refused: Mutex::default(),
         };
         let deadline = Instant::now() + Duration::from_secs(20);
         while UnixStream::connect(&storaged.socket).is_err() {
@@ -60,9 +63,22 @@ impl Storaged {
                 let storaged = Arc::clone(self);
                 fake.on(command.as_str(), move |args| {
                     // 替身在工作线程里调用，不能把它堵住。
+                    if storaged.refused.lock().unwrap().contains(command.as_str()) {
+                        return Err((500, "internal".to_owned()));
+                    }
                     tokio::task::block_in_place(|| storaged.run(command, args))
                 });
             }
+        }
+    }
+
+    /// 让 `command` 写不进去，或恢复正常。
+    pub fn refuse(&self, command: &str, refuse: bool) {
+        let mut refused = self.refused.lock().unwrap();
+        if refuse {
+            refused.insert(command.to_owned());
+        } else {
+            refused.remove(command);
         }
     }
 
