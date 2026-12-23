@@ -21,17 +21,17 @@ now() {
 
 ask() { timeout 20 docker exec "$name" "$@" 2>/dev/null; }
 
-# `/api/health` 的正文，后面接状态码。容器里设的代理不能用在本机地址上。
-health() {
+# 一个网址的正文，后面接状态码和类型。容器里设的代理不能用在本机地址上。
+fetch() {
   ask sh -c 'for address in ${MT_LISTEN:-} "127.0.0.1:${PORT:-80}"; do
-    curl -gs -m 5 --noproxy "*" -w "%{http_code}" "http://$address/api/health" && break
-  done'
+    curl -gs -m 5 --noproxy "*" -w "%{http_code} %{content_type}" "http://$address$1" && break
+  done' sh "$1"
 }
 
 # 正文里各项检查的结果，全部通过时没有内容。
 failed_checks() {
   case $1 in
-    *200) ;;
+    *'200 '*) ;;
     *) printf '%s\n' "$1" | sed -n 's/.*"checks":\({[^}]*}\).*/\1/p' ;;
   esac
 }
@@ -41,7 +41,7 @@ remember_problems() {
   broken=''
   modules=$(ask mt-host ready)
   case $? in 3 | 4) broken=$(printf '%s\n' "$modules" | sed -n 1p) ;; esac
-  checks=$(failed_checks "$(health)")
+  checks=$(failed_checks "$(fetch /api/health)")
   [ -z "$broken$checks" ] || echo "更新前就不正常的，不影响这次更新：$broken $checks"
 }
 
@@ -64,18 +64,24 @@ usable() {
       return 1
       ;;
   esac
-  page=$(health)
-  case $page in
-    *200) return 0 ;;
+  health=$(fetch /api/health)
+  why=''
+  case $health in
+    *'200 '*) ;;
     # 换回旧容器也修不好，而新版本会指引用户恢复备份。
-    *'"database_damaged"'*) return 0 ;;
-    '' | *000) why='网页打不开' ;;
+    *'"database_damaged"'*) ;;
+    '' | *'000 ') why='网页打不开' ;;
     *尚未就绪*) why='网页一直没有准备好' ;;
     *)
-      why="/api/health 报告不正常：$page"
-      [ -z "$checks" ] || [ "$(failed_checks "$page")" != "$checks" ] || return 0
+      [ -n "$checks" ] && [ "$(failed_checks "$health")" = "$checks" ] ||
+        why="/api/health 报告不正常：$health"
       ;;
   esac
+  [ -z "$why" ] || return 1
+  case $(fetch /) in
+    *'200 text/html'*) return 0 ;;
+  esac
+  why='首页打不开'
   return 1
 }
 

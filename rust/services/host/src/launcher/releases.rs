@@ -286,6 +286,16 @@ pub(crate) fn damaged_file(dir: &Path) -> Option<String> {
     damaged.map(|(name, _)| name.clone())
 }
 
+/// The files that the manifest of the application in `dir` names, but that are not there.
+pub(crate) fn absent_files(dir: &Path) -> Vec<String> {
+    let manifest = manifest(dir);
+    let files = manifest["files"].as_object().into_iter().flatten();
+    files
+        .filter(|(name, _)| !dir.join(name).is_file())
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
 fn sha256(file: &Path) -> std::io::Result<String> {
     let mut file = std::fs::File::open(file)?;
     let mut hash = Sha256::new();

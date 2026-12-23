@@ -216,6 +216,21 @@ impl Updater {
         }
     }
 
+    /// 更新中断后运行的仍是旧容器时，清理没有用上的新容器。
+    fn clean_up(self: &Arc<Self>) {
+        let status = self.board.read().unwrap_or_default();
+        let is_unfinished = status.update_type == DOCKER_IMAGE && status.status != "success";
+        // 已经占用时，本进程就在新容器里，正等着确认。
+        let turn = Arc::clone(&self.busy).try_lock_owned();
+        if let (true, Ok(turn)) = (is_unfinished, turn) {
+            let docker = self.docker.clone();
+            tokio::spawn(async move {
+                let _turn = turn;
+                docker.discard_leftover().await;
+            });
+        }
+    }
+
     /// host 退回的可能是刚装的版本，也可能是早就装好、文件后来坏了的版本。
     fn report_fallback(&self, status: &Status, failed: &str, reason: &str) {
         if status.status == "error" && status.version == failed {
@@ -384,5 +399,6 @@ impl Module for Updater {
 
     fn start(self: Arc<Self>) {
         self.settle();
+        self.clean_up();
     }
 }

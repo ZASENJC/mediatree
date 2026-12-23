@@ -61,6 +61,17 @@ async fn update(app: &TestApp<Updater>) -> Reply {
     app.post("/api/update/perform", body).await
 }
 
+/// 上次中断留下的容器删掉之前不接受新的更新，否则可能删掉刚建好的。
+async fn update_when_clean(app: &TestApp<Updater>) -> Reply {
+    loop {
+        let reply = update(app).await;
+        if reply.status != 409 {
+            return reply;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
 async fn prepared(container: impl FnOnce(&Rig) -> Value) -> (Rig, FakeDocker) {
     let mut rig = Rig::new("1.1.01").await;
     let inspected = container(&rig);
@@ -166,7 +177,8 @@ async fn a_container_that_does_not_stay_up_is_rolled_back() {
         ("state", "false 0", "新容器启动后自己退出了"),
         ("state", "true 2", "新容器反复重启"),
         ("start_exit", "1", "新容器启动不了"),
-        ("page", "000", "网页打不开"),
+        ("page", "000 ", "网页打不开"),
+        ("front", "404 text/plain", "首页打不开"),
     ] {
         let (rig, docker) = prepared(container).await;
         docker.set(fault, value);
@@ -205,8 +217,11 @@ async fn a_container_that_does_not_stay_up_is_rolled_back() {
 #[tokio::test(flavor = "multi_thread")]
 async fn diff_125_a_compose_project_gets_its_old_container_back() {
     for (page, last) in [
-        (r#"{"status":"ok"}200"#, "rm -f mediatree_mediatree_prev"),
-        ("000", "start mediatree"),
+        (
+            r#"{"status":"ok"}200 application/json"#,
+            "rm -f mediatree_mediatree_prev",
+        ),
+        ("000 ", "start mediatree"),
     ] {
         let (rig, docker) = prepared(managed_by_compose).await;
         docker.set("page", page);
@@ -386,7 +401,7 @@ async fn a_missing_docker_is_explained() {
     assert!(detail(&reply).contains("当前镜像未包含 Docker CLI"));
 
     fs::remove_file(&rig.environment.docker_socket).unwrap();
-    let reply = update(&rig.app().await).await;
+    let reply = update_when_clean(&rig.app().await).await;
     assert_eq!(reply.status, 500);
     assert!(detail(&reply).contains("当前容器未挂载 Docker socket"));
 }
@@ -538,6 +553,40 @@ async fn diff_127_an_image_that_was_not_replaced_is_a_failure() {
     }
 }
 
+/// DIFF-138：断电留下的新容器与旧容器标签相同，`docker compose up` 可能留下它而删掉旧容器。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_138_a_container_left_by_a_power_cut_is_removed() {
+    let labels = json!({
+        "com.docker.compose.project": "media", "com.docker.compose.service": "tree",
+        "version": "1.2.00",
+    });
+    let mut foreign = labels.clone();
+    foreign["com.docker.compose.project"] = json!("other");
+    for (before, state, labels, removed) in [
+        ("restarting", "created", &labels, true),
+        ("installing", "created", &labels, true),
+        ("error", "created", &labels, true),
+        ("success", "created", &labels, false),
+        ("restarting", "exited", &labels, false),
+        ("restarting", "created", &foreign, false),
+    ] {
+        let (rig, docker) = prepared(managed_by_compose).await;
+        let left = json!([{
+            "Name": "/mediatree_mediatree_next", "State": { "Status": state },
+            "Config": { "Labels": labels },
+        }]);
+        docker.set("next.json", &left.to_string());
+        let status =
+            json!({ "status": before, "version": "1.2.00", "update_type": "docker-image" });
+        fs::write(rig.updates().join("status.json"), status.to_string()).unwrap();
+        assert_eq!(update_when_clean(&rig.app().await).await.status, 200);
+        let calls = docker.calls();
+        let pulled = calls.iter().position(|call| call.starts_with("pull"));
+        let found = calls[..pulled.unwrap()].contains(&"rm mediatree_mediatree_next".to_owned());
+        assert_eq!(found, removed, "{before} {state} {labels}: {calls:#?}");
+    }
+}
+
 /// 拉取镜像时进程被杀，容器还没有动过，重启后可以重来。
 #[tokio::test(flavor = "multi_thread")]
 async fn an_update_interrupted_while_pulling_can_be_repeated() {
@@ -549,5 +598,5 @@ async fn an_update_interrupted_while_pulling_can_be_repeated() {
     let status = app.get("/api/update/status").await.json();
     assert_eq!(status["status"], "error");
     assert!(text(&status["message"]).contains("更新在完成前中断"));
-    assert_eq!(update(&app).await.status, 200);
+    assert_eq!(update_when_clean(&app).await.status, 200);
 }
