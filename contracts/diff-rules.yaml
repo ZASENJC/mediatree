@@ -1420,10 +1420,10 @@ diff_rules:
       when: {request: accepted-scan, response_contract: approved-E4-CCR}
       then:
         mode: right-authoritative
-        require: {status: 200, body: "严格按 E4 通过 CCR 补齐的成功响应比较，每个受理媒体库对应可查询的任务 id"}
+        require: {status: 200, body: "每个受理的媒体库多一个可查询的 task_id；在等待时间内扫描完的，其余字段与旧版相同"}
       else: {mode: identical}
-    verify: "E4：用受控扫描任务验证扫描尚未完成时已返回，按每库任务 id 查询 /api/tasks/{id} 和 /api/scan/status 直至完成；非法参数保持同步错误。CCR 定稿前不放行任意成功响应。"
-    reason: "ADR-017 允许受理后先返回；A10 现阶段对新增字段严格拒绝，E4 的响应 CCR 与时序测试就绪后再接入比较。回退 Python 后客户端仍可轮询 /api/scan/status。"
+    verify: "scan 具名测试；新旧版逐接口对比（tools/parity）。非法参数保持同步错误。"
+    reason: "ADR-017 允许受理后先返回。旧客户端读返回的数字，所以默认等文件扫描，最多 5 秒。回退 Python 后客户端仍可轮询 /api/scan/status。"
 
   - id: R-091
     diff: DIFF-091
@@ -2044,7 +2044,7 @@ diff_rules:
     compare:
       mode: conditional
       when: {folder_images: any}
-      then: {mode: right-authoritative, require: {result: "用户选的、约定名、来源、其他图片，依次优先"}}
+      then: {mode: right-authoritative, require: {result: "用户选的、约定名或与电影同名的、来源、其他图片，依次优先"}}
       else: {mode: identical}
     verify: "scan 与 storaged 具名测试。"
     reason: "旧版会盖掉用户上传的封面和来源封面。"
