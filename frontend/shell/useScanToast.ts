@@ -47,7 +47,7 @@ export function useScanToast(): ScanToastState {
     }
 
     const poll = async () => {
-      if (!document.hidden) {
+      if (!document.hidden && getToken()) {
         try {
           const data = await api.scanStatusAll()
           if (!stopped) apply(Object.values(data.roots || {}))

@@ -259,6 +259,43 @@ fn unusual_nfo_files() {
 }
 
 #[test]
+fn diff_122_a_film_among_others_only_has_the_covers_named_after_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = |name: &str| join(folder.path().to_str().unwrap(), name);
+    let others = [
+        "poster.jpg",
+        "cover.jpg",
+        "folder.jpg",
+        "Dune-poster.jpg",
+        "Dune (2021) 2.jpg",
+        "dune (2021).jpg",
+        "Dune (2021).nfo",
+    ];
+    for name in others {
+        write(folder.path(), name, b"");
+    }
+    let own = [
+        "Dune (2021)-poster.png",
+        "Dune (2021).poster.jpg",
+        "Dune (2021)-cover.webp",
+        "Dune (2021).jpg",
+        "Dune (2021).jpeg",
+        "Dune (2021)-thumb.jpg",
+        "Dune (2021)-fanart.jpg",
+        "Dune (2021).backdrop.jpg",
+    ];
+    for name in own {
+        write(folder.path(), name, b"");
+    }
+    let find = || find_own_cover(&mut DirCache::new(&DiskFs), &path("Dune (2021).mkv"));
+    for name in own {
+        assert_eq!(find(), Some(path(name)));
+        std::fs::remove_file(path(name)).unwrap();
+    }
+    assert_eq!(find(), None);
+}
+
+#[test]
 fn episode_stills() {
     let file = golden("scan/find_local_episode_still.json");
     let (disk, root) = (DiskFs, media());

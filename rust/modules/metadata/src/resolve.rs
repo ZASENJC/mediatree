@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use mt_localmeta::{split_path, DirCache, DiskFs};
 use mt_naming::py::{path_name, path_stem, strip};
 use mt_naming::{
-    clean_search_title, dir_videos, extract_imdb_id, first_tmdb_token, is_season_folder,
-    title_matches,
+    clean_search_title, dir_videos, extract_imdb_id, extract_jav_code, first_tmdb_token,
+    is_season_folder, parse_anime_filename, title_and_year, title_matches,
 };
 use mt_store::pyjson::{py_json_dumps, Value as PyValue};
 use mt_store::Row;
@@ -40,6 +40,34 @@ const MOVIE_COLUMNS: [&str; 19] = [
     "bangumi_id",
     "javdb_id",
 ];
+
+/// 影片行里说明它匹配到哪里的列。
+const MATCH_COLUMNS: [&str; 8] = [
+    "title",
+    "cover_remote",
+    "javdb_url",
+    "tmdb_id",
+    "tmdb_type",
+    "source_id",
+    "bangumi_id",
+    "javdb_id",
+];
+
+/// 凭什么认出一部影片。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Clues {
+    /// 目录名，加上影片行里的内容。
+    Folder,
+    /// 只凭自己的文件名，用于平铺存放的影片（DIFF-122）。扫描给它们填的番号是同目录里
+    /// 第一个，也不能用。
+    File {
+        has_codes: bool,
+        /// 已有的匹配是它自己的，不是以前按目录写的。
+        trusts_match: bool,
+    },
+    /// 直接放在媒体库根目录的一部剧，和它的集数。
+    Show { title: String, episodes: usize },
+}
 
 /// 要刮削的对象，以及认出它用的线索。
 #[derive(Debug, Clone)]
@@ -93,9 +121,89 @@ async fn movie_facts(row: &Row) -> Map<String, Value> {
     movie
 }
 
+impl Clues {
+    /// 影片的番号，没有时是片名。
+    #[must_use]
+    pub fn code(&self, row: &Row) -> String {
+        let path = row.text("path").unwrap_or("");
+        match self {
+            Self::Folder => row.text("code").unwrap_or("").to_owned(),
+            Self::File { has_codes, .. } => {
+                let code = has_codes.then(|| extract_jav_code(path_stem(path)));
+                let title = || parse_anime_filename(path_name(path)).clean_title;
+                code.flatten().unwrap_or_else(title)
+            }
+            Self::Show { title, .. } => title.clone(),
+        }
+    }
+
+    /// 交给插件的影片行。
+    async fn facts(&self, row: &Row) -> Map<String, Value> {
+        let (has_code, trusts_match, videos, has_episodes) = match self {
+            Self::Folder => return movie_facts(row).await,
+            Self::File {
+                has_codes,
+                trusts_match,
+            } => {
+                let stem = path_stem(row.text("path").unwrap_or(""));
+                let has_code = *has_codes && extract_jav_code(stem).is_some();
+                (has_code, *trusts_match, 1, false)
+            }
+            Self::Show { episodes, .. } => (false, true, *episodes, true),
+        };
+        let mut movie = movie_columns(row);
+        if !trusts_match {
+            for column in MATCH_COLUMNS {
+                movie.insert(column.to_owned(), Value::Null);
+            }
+        }
+        let local = row.text("local_metadata").unwrap_or("");
+        let mut local: Map<_, _> = serde_json::from_str(local).unwrap_or_default();
+        local.insert("jav_code_explicit".to_owned(), json!(has_code));
+        for (column, value) in [
+            ("local_metadata", json!(Value::Object(local).to_string())),
+            ("code", json!(self.code(row))),
+            ("directory_video_count", json!(videos)),
+            ("directory_has_episodes", json!(has_episodes)),
+        ] {
+            movie.insert(column.to_owned(), value);
+        }
+        movie
+    }
+}
+
 impl Subject {
-    /// 自动刮削和按 ID 重刮：线索全部来自影片行。
-    pub async fn of_movie(row: &Row) -> Self {
+    /// 自动刮削和重新刮削。
+    pub async fn new(row: &Row, clues: &Clues) -> Self {
+        let path = row.text("path").unwrap_or("");
+        let (stem, code) = (path_stem(path), clues.code(row));
+        let (search_name, names) = match clues {
+            Clues::Folder => return Self::of_folder(row).await,
+            Clues::File { .. } => {
+                let name = title_and_year(stem).map(|(title, year)| format!("{title} ({year})"));
+                let title = parse_anime_filename(path_name(path)).clean_title;
+                (
+                    name.unwrap_or_else(|| stem.to_owned()),
+                    vec![title, stem.to_owned()],
+                )
+            }
+            Clues::Show { title, .. } => {
+                // 文件名里还有集标题，只在写了来源 ID 时才有用。
+                let has_id = extract_imdb_id(stem).is_some() || first_tmdb_token(&[stem]).is_some();
+                let mut names = vec![title.clone()];
+                names.extend(has_id.then(|| stem.to_owned()));
+                (title.clone(), names)
+            }
+        };
+        Self {
+            search_name,
+            names: names.into_iter().chain([code.clone()]).collect(),
+            code,
+            movie: clues.facts(row).await,
+        }
+    }
+
+    async fn of_folder(row: &Row) -> Self {
         let text = |name: &str| row.text(name).unwrap_or("").to_owned();
         let folder = text("folder_levels");
         let search_name = search_name(&folder).to_owned();
@@ -119,13 +227,15 @@ impl Subject {
     }
 
     /// 用户自己输入了搜索词。
-    pub async fn searched(row: &Row, query: &str) -> Self {
-        let text = |name: &str| row.text(name).unwrap_or("").to_owned();
+    pub async fn searched(row: &Row, clues: &Clues, query: &str) -> Self {
+        let code = clues.code(row);
+        let movie = clues.facts(row).await;
+        let title = movie.get("title").and_then(Value::as_str).unwrap_or("");
         Self {
             search_name: query.to_owned(),
-            code: text("code"),
-            names: vec![query.to_owned(), text("title"), text("code")],
-            movie: movie_facts(row).await,
+            names: vec![query.to_owned(), title.to_owned(), code.clone()],
+            code,
+            movie,
         }
     }
 

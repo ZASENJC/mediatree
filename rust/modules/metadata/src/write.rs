@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use mt_store::queries::metadata::stored_movie;
 use mt_store::Row;
-use sdk::{DatabaseError, Lease, StorageError};
+use sdk::{DatabaseError, Lease, StorageClient, StorageError};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use storage_api::args::{
@@ -19,12 +19,17 @@ use crate::module::Metadata;
 /// 等扫描或其他写入让出媒体库的时间。
 const LEASE_WAIT: Duration = Duration::from_secs(60);
 
+/// 一个事务里最多写多少部影片。storaged 的请求有大小上限，长篇剧集一次写不下。
+const BATCH_ENTRIES: usize = 300;
+
 /// 写入一个目录及其子目录的内容，在一个事务里完成。
 #[derive(Debug, Clone, Default)]
 pub struct FolderWrite {
     pub folder: String,
     pub fields: Map<String, Value>,
-    /// 只写这几部影片，各有自己的内容。空的时候写整个目录。
+    /// 平铺存放的一部影片，`movies` 里只有它。
+    pub is_loose: bool,
+    /// 只写这几部影片，各有自己的内容。空的时候写整个目录和它的子目录。
     pub movies: BTreeMap<i64, Map<String, Value>>,
     pub replace: bool,
     /// 只写 `fields` 里有的列。
@@ -72,7 +77,7 @@ impl FolderWrite {
     fn entries(&self, lease: &Lease, library: &str) -> Result<Vec<BatchEntry>, StorageError> {
         if !self.movies.is_empty() {
             let movies = self.movies.iter();
-            let entries = movies.map(|(id, fields)| self.movie_entry(lease, library, *id, fields));
+            let entries = movies.map(|(id, fields)| self.movie_entry(library, *id, fields));
             return entries.collect();
         }
         let (media_root, folder_levels) = (library.to_owned(), self.folder.clone());
@@ -106,7 +111,6 @@ impl FolderWrite {
 
     fn movie_entry(
         &self,
-        lease: &Lease,
         library: &str,
         movie_id: i64,
         fields: &Map<String, Value>,
@@ -121,10 +125,12 @@ impl FolderWrite {
             fields: fields.clone(),
             replace: self.replace,
             episode: episode.map(|entry| entry.write.clone()),
-            review: None,
-            javdb_cache: None,
+            // 整个换掉时，以前留下的待确认内容也一并清掉。
+            review: (self.replace || self.review.is_some()).then(|| self.review.clone()),
+            javdb_cache: self.javdb_cache.clone(),
         };
-        lease.entry(CommandName::MetadataApplyMovie.as_str(), apply)
+        // 按影片 ID 写的命令不接受租约。
+        StorageClient::entry(CommandName::MetadataApplyMovie.as_str(), apply)
     }
 
     /// 写进去的影片各用哪张封面。空字符串表示不换。
@@ -205,7 +211,7 @@ impl Metadata {
         read.await
     }
 
-    /// 在一个事务里写完所有目录。有目录被拒绝时改为逐个写，不连累其他目录。
+    /// 一起写入所有目录。有目录被拒绝时改为逐个写，不连累其他目录。
     ///
     /// 写入后通知 artwork 下载封面。结果与 `writes` 一一对应。
     pub async fn write_folders(
@@ -254,13 +260,20 @@ async fn write_all(
     library: &str,
     writes: &[FolderWrite],
 ) -> Result<Vec<FolderResult>, StorageError> {
-    let mut entries = Vec::new();
+    let mut batch = Vec::new();
     let mut positions = Vec::with_capacity(writes.len());
+    let mut responses = Vec::new();
     for write in writes {
-        positions.push(entries.len());
-        entries.extend(write.entries(lease, library)?);
+        positions.push(responses.len() + batch.len());
+        for entry in write.entries(lease, library)? {
+            // 按影片写的互不相关，可以分成几个事务；按目录写的几条要在一起。
+            if batch.len() >= BATCH_ENTRIES && !write.movies.is_empty() {
+                responses.extend(lease.batch(std::mem::take(&mut batch)).await?);
+            }
+            batch.push(entry);
+        }
     }
-    let responses = lease.batch(entries).await?;
+    responses.extend(lease.batch(batch).await?);
     let applied = positions
         .into_iter()
         .map(|at| Ok(written(responses.get(at))));

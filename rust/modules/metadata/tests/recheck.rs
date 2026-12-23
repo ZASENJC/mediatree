@@ -253,9 +253,10 @@ async fn other_movies_are_not_asked_for() {
         .movie(ROOT, "要查的", "E01.mkv", &untitled(9));
     let rig = rig(seed, 3).await;
     let _app = start(&rig, NEVER).await;
-    eventually("the title", || !rig.applied().is_empty()).await;
-    assert_eq!(seasons(&rig), [(9, 1, true)]);
-    assert_eq!(rig.plugins.calls_of("tmdb", "detail").len(), 1);
+    eventually("both titles", || seasons(&rig).len() == 2).await;
+    // 8 直接放在媒体库根目录，是认得出集号的剧集（DIFF-122）。
+    assert_eq!(seasons(&rig), [(8, 1, true), (9, 1, true)]);
+    assert_eq!(rig.plugins.calls_of("tmdb", "detail").len(), 2);
 }
 
 // DIFF-119：没有令牌或者停用了 TMDB 时不请求；刚启动时也不请求。

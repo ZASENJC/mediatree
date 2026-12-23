@@ -348,6 +348,7 @@ fn film(title: &str, id: i64) -> Value {
 }
 
 // DIFF-114：同一部电影的另一个版本补上；同目录的其他电影不沿用，不请求，算作跳过。
+// 每个文件名都写了年份的目录见 `loose.rs`。
 #[tokio::test(flavor = "multi_thread")]
 async fn another_film_never_gets_the_match() {
     let new = |file: &str| {
@@ -362,25 +363,7 @@ async fn another_film_never_gets_the_match() {
             "Iron Man (2008) 2160p.mkv",
             true,
         ),
-        (
-            "Inception.2010.1080p.mkv",
-            "盗梦空间",
-            "盗梦空间.2010.2160p.mkv",
-            true,
-        ),
-        (
-            "Iron Man (2008).mkv",
-            "钢铁侠",
-            "Iron Man 2 (2010).mkv",
-            false,
-        ),
         ("Iron Man (2008).mkv", "钢铁侠", "Iron Man 2.mkv", false),
-        (
-            "The Lion King (1994).mkv",
-            "狮子王",
-            "The Lion King (2019).mkv",
-            false,
-        ),
         ("Toy Story.mkv", "玩具总动员", "Up.mkv", false),
     ];
     for (old, title, file, same) in cases {
@@ -417,19 +400,14 @@ async fn another_film_never_gets_the_match() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_version_finds_its_own_film() {
     let seed = library()
-        .movie(ROOT, "电影", "Alien (1979).mkv", &film("异形", 348))
-        .movie(ROOT, "电影", "Heat (1995).mkv", &film("盗火线", 949))
-        .movie(
-            ROOT,
-            "电影",
-            "Heat (1995) 4K.mkv",
-            &json!({ "title": "Heat" }),
-        );
+        .movie(ROOT, "电影", "Alien.mkv", &film("异形", 348))
+        .movie(ROOT, "电影", "Heat.mkv", &film("盗火线", 949))
+        .movie(ROOT, "电影", "Heat 4K.mkv", &json!({ "title": "Heat" }));
     let rig = rig(seed, 0).await;
     let before = rig.movies();
     let _app = rig.app().await;
     assert_eq!(requests(&rig, 2).await, [1, 0]);
-    let path = format!("{ROOT}/电影/Heat (1995) 4K.mkv");
+    let path = format!("{ROOT}/电影/Heat 4K.mkv");
     assert_eq!(changed(&before, &rig), [path.as_str()]);
     assert_eq!(rig.movies()[&path]["tmdb_id"], 949);
 }
@@ -443,7 +421,7 @@ async fn a_release_code_decides_for_javdatabase() {
         .library(ROOT, "javdatabase")
         .movie(ROOT, "合集", "ABC-001.mp4", &old)
         .movie(ROOT, "合集", "ABC-001 4K.mp4", &json!({}))
-        .movie(ROOT, "合集", "ABC-002.mp4", &json!({}));
+        .movie(ROOT, "合集", "没有番号.mp4", &json!({}));
     let rig = Rig::new(seed).await;
     rig.plugins.script(rig.world.host(), "javdatabase", |call| {
         assert_eq!(call["op"], "detail");

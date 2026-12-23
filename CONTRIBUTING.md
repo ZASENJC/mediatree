@@ -41,6 +41,23 @@ cargo deny check
 cargo xtask check-all
 ```
 
+下面这些测试启动真实的程序，默认不运行，先编译再跑。需要 PATH 里有 `ffmpeg`。
+
+```bash
+cd rust
+cargo build --locked --workspace --exclude xtask --bins
+cargo test --locked -p host --test end_to_end -- --ignored --skip a_released_application
+cargo test --locked -p scan --test installation -- --ignored
+cargo test --locked -p updater --test rehearsal -- --ignored   # 更新、失败退回、回滚与断电，约 7 分钟
+```
+
+改到 `Dockerfile.rust`、启动过程或模块接口时，再对着镜像完整走一遍：
+
+```bash
+docker build -f Dockerfile.rust -t mediatree:local .
+scripts/test-rust-image.py mediatree:local
+```
+
 主工作区的命令不覆盖下面这些独立 workspace，改到它们时单独跑。插件测试要用到
 `rustup target add wasm32-wasip2`；改 `plugins/support` 时三个插件都要跑。
 
@@ -49,11 +66,13 @@ cd rust/plugins/bangumi          && cargo test --locked   # plugins/{support,tmd
 cd rust/plugins/examples/hello-scraper && cargo build --locked --release --target wasm32-wasip2
 ```
 
+它们各有自己的 `Cargo.lock`。主工作区的依赖变了以后，用 `scripts/check-rust-locks.sh` 核对，加 `-w` 更新。
+
 ```bash
 # 前端
 cd frontend
 npm ci --legacy-peer-deps
-npm run typecheck && npm test && npm run theme:test && npm run build
+npm run typecheck && npm test && npm run theme:test && npm run test:scrapers && npm run build
 ```
 
 ```bash
@@ -63,7 +82,7 @@ pip install -r backend/requirements.txt -c backend/constraints.txt
 cd backend && PYTHONPATH=. python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-契约或差异规则有改动时，再跑 `tools/golden/validate_routes.py` 和 `tools/golden/validate_diff_rules.py`。
+契约或差异规则有改动时，再跑 `tools/golden/validate_routes.py`、`tools/golden/validate_diff_rules.py` 和 `tools/golden/check_diff_tests.py`。
 
 ## 提交
 

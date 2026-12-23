@@ -245,13 +245,16 @@ test('别处恢复了数据库：提示并重新取当前页的数据', async ({
   await expect(page.locator('.home-poster-card')).toHaveCount(0)
 })
 
-test('改密：限速时倒计时，成功后换用新会话', async ({ page }) => {
+test('改密：限速时倒计时，成功后换用新会话，期间别的请求被拒绝也不退出登录', async ({ page }) => {
   let limited = true
   let renewed: unknown = null
   await page.route('**/api/auth/change-password', route => limited
     ? json(route, { detail: '尝试次数过多，请在 2 秒后重试。' }, 429, { 'Retry-After': '2' })
     : json(route, { ok: true }))
   await page.route('**/api/auth/login', async route => {
+    await page.route('**/api/scan/status', other => json(other, { detail: 'Unauthorized' }, 401))
+    await page.waitForResponse(response => response.url().endsWith('/api/scan/status') && response.status() === 401)
+    await page.unroute('**/api/scan/status')
     renewed = route.request().postDataJSON()
     return json(route, { ok: true, token: await page.evaluate(() => localStorage.getItem('mediatree_token')) })
   })
@@ -269,6 +272,7 @@ test('改密：限速时倒计时，成功后换用新会话', async ({ page }) 
   await submit.click()
   await expect(page.getByText('密码已更新')).toBeVisible()
   expect(renewed).toEqual({ username: 'admin', password: 'new-password' })
+  await expect(page).not.toHaveURL(/login/)
 })
 
 test('接口说明了原因就显示原因，没说明时用固定文案', async ({ page }) => {
