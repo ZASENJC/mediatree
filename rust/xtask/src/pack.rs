@@ -19,6 +19,9 @@ const LEGAL_FILES: [&str; 2] = ["LICENSE", "THIRD_PARTY_NOTICES.md"];
 const COMPRESSED_TYPES: [&str; 6] = ["css", "js", "json", "mjs", "svg", "wasm"];
 const MIN_COMPRESSED_BYTES: usize = 1024;
 const BASE_API: u32 = 2;
+/// What the Windows desktop version up to 1.0.15 shows instead of offering an installer.
+const WINDOWS_REASON: &str = "从 1.2.00 起，服务器只在 Docker 里运行，这个自带服务器的 Windows 桌面版不再更新，可以继续使用。\
+    想用新版，请先用 Docker 安装 MediaTree 服务器，再用浏览器打开。";
 const PLATFORMS: [&str; 2] = ["linux-amd64", "linux-arm64"];
 
 type Result<T> = std::result::Result<T, String>;
@@ -208,6 +211,8 @@ pub fn release_manifest(
             "base_api": BASE_API,
             "requires_image_update": requires_image,
             "reason": reason,
+            "requires_windows_base_update": true,
+            "windows_reason": WINDOWS_REASON,
             "archive": first["archive"],
             "sha256": first["sha256"],
             "size": first["size"],
@@ -505,6 +510,7 @@ mod tests {
         let path = release_manifest(&dir.path().join("a"), "1.2.03", true, "原因").unwrap();
         let manifest = parse(&path).unwrap();
         assert_eq!(manifest["base_api"], 2);
+        assert_eq!(manifest["requires_windows_base_update"], true);
         assert_eq!(
             manifest["archives"]["linux-amd64"]["sha256"],
             hex(&Sha256::digest(&first))

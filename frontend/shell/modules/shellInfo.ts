@@ -8,7 +8,7 @@
  * equals the repository `VERSION` file, which makes the duplication enforceable
  * instead of a comment.
  */
-export const SHELL_VERSION = '1.1.03'
+export const SHELL_VERSION = '1.2.00'
 
 /** Contract version this shell's SDK implements (`SDK_CONTRACT_VERSION`). */
 export const SHELL_CONTRACT_VERSION = '1.0.0'

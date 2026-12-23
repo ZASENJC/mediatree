@@ -4,6 +4,10 @@
     "reason": "应用包级更新；不需要完整 Docker 镜像更新。"
   },
   "versions": {
+    "1.2.00": {
+      "requires_image_update": true,
+      "reason": "这个版本的服务器换了新的运行方式，不能在设置页里更新；请在宿主机执行 docker compose pull && docker compose up -d 更换 Docker 镜像。媒体库、观看记录、收藏和设置都会保留。"
+    },
     "1.1.03": {
       "requires_image_update": false,
       "reason": "应用包级更新；本版本修复磁盘掉线后扫描误删影片记录，不需要完整 Docker 镜像更新。"
