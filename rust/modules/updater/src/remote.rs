@@ -4,7 +4,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use mt_net::{Client, Hop, Hosts, NetError, Policy, Request, Response, SendFuture, Transport};
+use mt_net::{
+    Client, Hop, Hosts, NetError, Policy, Proxy, Request, Response, SendFuture, Transport,
+    Unanswered,
+};
 use serde_json::Value;
 use tokio::time::Instant;
 
@@ -63,6 +66,28 @@ impl Remote {
         let client = Client::new(Arc::new(transport), self.policy.clone());
         let deadline = Instant::now() + RANGE_DEADLINE;
         successful(client.fetch(request(url, &[]), deadline).await?)
+    }
+}
+
+/// 给用户看的失败原因，`source` 是来源的名字。不含地址、参数和凭据。
+pub fn explain(source: &str, error: &NetError) -> String {
+    let check = |proxy: &Proxy| match proxy {
+        Proxy::Used => "请检查网络连接和代理设置",
+        Proxy::Unset | Proxy::Skipped => "请检查网络连接",
+    };
+    match error {
+        NetError::Timeout
+        | NetError::Unanswered {
+            why: Unanswered::Late,
+            ..
+        } => format!("连接 {source} 超时"),
+        NetError::Unanswered { proxy, .. } => format!("连接不上 {source}，{}", check(proxy)),
+        NetError::Interrupted(_) => format!("与 {source} 的连接中断了"),
+        NetError::Status(status @ (403 | 429)) => {
+            format!("{source} 返回 {status}，请求过于频繁，请稍后再试")
+        }
+        NetError::Status(status) => format!("{source} 返回 {status}"),
+        _ => format!("{source} 没有正常回答"),
     }
 }
 
