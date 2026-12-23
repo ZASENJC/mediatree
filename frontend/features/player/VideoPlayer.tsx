@@ -27,6 +27,7 @@ import {
   sortSubtitleTracks,
   subtitleLanguagePriority,
   trackLabel,
+  trackTooltip,
 } from './subtitles'
 
 interface Props {
@@ -685,7 +686,7 @@ export default function VideoPlayer({
 
   const activateSubtitleTrack = useCallback(async (art: Artplayer, track: SubtitleTrack) => {
     const requestId = ++subtitleSwitchRequestRef.current
-    const label = trackLabel(track)
+    const label = trackTooltip(track)
     const url = absoluteApiUrl(track.url || api.subtitleUrl(movieId, track.index))
     const isCurrentRequest = () => (
       mountedRef.current
@@ -806,7 +807,7 @@ export default function VideoPlayer({
     if (art?.fullscreen || art?.fullscreenWeb) notice(message)
   }
 
-  /** 字幕没加载成：菜单改回画面上实际显示的那一条，返回它的名称。 */
+  /** 字幕没加载成：菜单改回画面上实际显示的那一条，返回它在菜单里的文字。 */
   function revertSubtitle(art: Artplayer, error: unknown) {
     console.error('VideoPlayer: subtitle activation failed', error)
     const shown = shownTrackRef.current
@@ -815,14 +816,14 @@ export default function VideoPlayer({
     setActiveTrack(shown)
     updateSetting(art, buildSubtitleSetting(tracksRef.current, shown))
     reportSubtitleFailure(errorText(error, '字幕加载失败，文件可能已被移动或无法转换'))
-    return track ? trackLabel(track) : '关闭'
+    return track ? trackTooltip(track) : '关闭'
   }
 
   const buildSubtitleSetting = useCallback((trackList: SubtitleTrack[], selectedIndex: number): Setting => {
     const textTracks = sortSubtitleTracks(trackList)
     const selectedTrack = textTracks.find(track => track.index === selectedIndex)
     const visible = subtitleVisibleRef.current
-    const tooltip = selectedTrack ? (visible ? trackLabel(selectedTrack) : '隐藏') : '关闭'
+    const tooltip = selectedTrack ? (visible ? trackTooltip(selectedTrack) : '隐藏') : '关闭'
 
     const innerMenu: Setting[] = [
       {
@@ -851,7 +852,7 @@ export default function VideoPlayer({
           }
           const menu = this.setting.find('setting_subtitle')
           const tooltipTrack = textTracks.find(track => track.index === activeTrackRef.current) || chooseDefaultTrack(textTracks)
-          if (menu) menu.tooltip = nextVisible ? (tooltipTrack ? trackLabel(tooltipTrack) : '开') : '关闭'
+          if (menu) menu.tooltip = nextVisible ? (tooltipTrack ? trackTooltip(tooltipTrack) : '开') : '关闭'
           return nextVisible
         },
       },

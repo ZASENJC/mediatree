@@ -174,6 +174,9 @@ export function getAssPlugin(art: Artplayer): AssPluginController | null {
   return plugin || null
 }
 
+/** 播放器把菜单右侧的文字当 HTML 插入，轨道名来自文件，要先转义。 */
+export const trackTooltip = (track: SubtitleTrack) => htmlLabel(trackLabel(track)).innerHTML
+
 export function htmlLabel(text: string) {
   const span = document.createElement('span')
   span.title = text
