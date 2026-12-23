@@ -161,8 +161,9 @@ async fn a_restart_that_does_not_happen_is_reported() {
     assert_eq!(status["version"], NEW);
 }
 
+/// DIFF-126：Python 会让两次更新同时写同一个目录。
 #[tokio::test(flavor = "multi_thread")]
-async fn only_one_update_runs_and_it_outlives_the_browser() {
+async fn diff_126_only_one_update_runs_and_it_outlives_the_browser() {
     let rig = upgrading(&Package::new(NEW)).await;
     let app = rig.app().await;
     let held = rig.site.downloads.write().await;
@@ -177,6 +178,7 @@ async fn only_one_update_runs_and_it_outlives_the_browser() {
         }
         let second = perform(&app, NEW).await;
         assert_eq!(second.status, 409);
+        assert!(!detail(&second).is_ascii(), "{}", detail(&second));
         let rollback = app.post("/api/update/rollback", json!({})).await;
         assert_eq!(rollback.status, 409);
         // 离开这里时请求被丢弃，等同于浏览器断开。

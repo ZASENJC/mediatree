@@ -216,9 +216,9 @@ async fn a_compose_project_is_updated_in_place() {
     assert_secret_is_hidden(&rig, &reply);
 }
 
-/// Python 在 Compose 方式下没有回滚：新镜像起不来，服务就停在那里。
+/// DIFF-125：Python 在 Compose 方式下没有回滚：新镜像起不来，服务就停在那里。
 #[tokio::test(flavor = "multi_thread")]
-async fn a_compose_project_returns_to_its_old_image() {
+async fn diff_125_a_compose_project_returns_to_its_old_image() {
     for (fault, value) in [
         ("compose_exit", "1"),
         ("running", "false"),
@@ -245,6 +245,21 @@ async fn a_compose_project_returns_to_its_old_image() {
             "{fault}: {calls:#?}"
         );
     }
+}
+
+/// DIFF-125：Python 等助手容器做完才回答，而助手容器会先停掉正在回答的容器。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_125_the_answer_does_not_wait_for_the_helper() {
+    let (rig, docker) = prepared(container).await;
+    let app = rig.app().await;
+    assert_eq!(update(&app).await.status, 200);
+    assert!(docker.calls().contains(&"helper".to_owned()));
+    // 助手容器还要观察新容器一段时间。
+    assert_eq!(docker.read("finished"), "");
+    eventually("the helper finishes", || {
+        !docker.read("finished").is_empty()
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

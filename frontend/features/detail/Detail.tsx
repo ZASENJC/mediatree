@@ -8,6 +8,7 @@ import { specialMovieTitle } from '../../sdk/movieTitle'
 import { ApiError, errorText } from '../../sdk/api/errors'
 import { LoadFailure } from '../../components/LoadFailure'
 import { showToast } from '../../shell/toast'
+import { isEpisode, ROOT_FOLDER } from '../../sdk/folders'
 
 type ThumbnailImage = { src: string; fallback?: string; alt: string }
 
@@ -125,7 +126,8 @@ export default function Detail() {
   }, [id, attempt])
 
   useEffect(() => {
-    if (!movie?.folder_levels) {
+    // 根目录里的电影互不相干，可能有几千部，不当作选集。
+    if (!movie?.folder_levels || (movie.folder_levels === ROOT_FOLDER && !isEpisode(movie))) {
       setEpisodes([])
       return
     }
@@ -223,6 +225,8 @@ export default function Detail() {
       </div>
     )
   }
+
+  const folderName = movie.folder_levels === ROOT_FOLDER ? '' : movie.folder_levels
 
   const isFavorited = movie.tags?.includes('favorite')
   const goStaff = (name: string, personId?: string) => {
@@ -449,7 +453,7 @@ export default function Detail() {
 
           {infoExpanded && (
             <div className="mt-4 space-y-4 border-t border-white/10 pt-4">
-              {(movie.episode_overview || movie.folder_levels) && (
+              {(movie.episode_overview || folderName) && (
                 <div className="rounded-2xl bg-white/[0.04] p-4">
                   {movie.episode_overview ? (
                     <div className="grid gap-4 lg:grid-cols-2">
@@ -458,14 +462,14 @@ export default function Detail() {
                         <p className="whitespace-pre-line text-sm leading-relaxed text-gray-300">{movie.episode_overview}</p>
                       </div>
                       <div className="space-y-3 text-sm lg:text-right">
-                        {movie.folder_levels && (
-                          <InfoLine label="目录" value={movie.folder_levels} />
+                        {folderName && (
+                          <InfoLine label="目录" value={folderName} />
                         )}
                       </div>
                     </div>
                   ) : (
-                    movie.folder_levels && (
-                      <InfoLine label="目录" value={movie.folder_levels} />
+                    folderName && (
+                      <InfoLine label="目录" value={folderName} />
                     )
                   )}
                 </div>

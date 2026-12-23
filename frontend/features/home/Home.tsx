@@ -38,6 +38,8 @@ import SortDropdown from '../../components/SortDropdown'
 import CoverPickerModal from '../../components/CoverPickerModal'
 import HomeContextMenu, { type HomeContextMenuItem } from './HomeContextMenu'
 import HomeEditModal, { type HomeEditFields } from './HomeEditModal'
+import { replaceRootFolder, ROOT_FOLDER } from '../../sdk/folders'
+import { useRestoreScroll } from '../../sdk/scroll'
 import { LooseMoviesSection, NoFolders } from './LooseMoviesSection'
 import { useCachedCovers } from './useCachedCovers'
 import { useLooseMovies } from './useLooseMovies'
@@ -228,9 +230,10 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
   const homeOpeningStartedRef = useRef(false)
   const routeSearch = mountProps.search || ''
 
-  const [tree, setTree] = useState<FolderNode[]>([])
-  useCachedCovers(runtime, tree, setTree)
+  const [allFolders, setTree] = useState<FolderNode[]>([])
+  useCachedCovers(runtime, allFolders, setTree)
   const loose = useLooseMovies(runtime, api, sort)
+  const tree = useMemo(() => replaceRootFolder(allFolders, loose.unsupported), [allFolders, loose.unsupported])
   const [libraryScrapers, setLibraryScrapers] = useState<Record<string, string>>({})
   const [scraperOptions, setScraperOptions] = useState<ScraperInfo[]>(
     normalizeScraperOptions(undefined, false),
@@ -372,10 +375,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
     loadRecent()
   }, [load, loadRecent])
 
-  useEffect(() => {
-    // `restoreScrollPos()` in the old page; the frame belongs to the package now.
-    runtime.restoreScroll()
-  }, [runtime])
+  useRestoreScroll(!libraryLoading && !recentLoading && !loose.loading, runtime.restoreScroll)
 
   useLayoutEffect(() => {
     if (!initialHomeReturnTransition) return
@@ -458,6 +458,8 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
 
   const handleFolderContextMenu = (e: React.MouseEvent, node: FolderNode) => {
     e.preventDefault()
+    // 里面是互不相干的影片，菜单里的操作会把它们当成同一部作品。
+    if (node.path === ROOT_FOLDER) return
     setActiveFolderPath(node.path)
     setActiveMediaRoot(node.media_root || '')
     setActiveFolderName(node.name)
