@@ -91,7 +91,7 @@ test.describe('更新', { tag: '@replay' }, () => {
   })
 
   // 接着上一条：离开镜像时要记住它。
-  test('DIFF-127 从镜像切换到应用包后，还能再换回镜像', { tag: '@image-return' }, async ({ page }) => {
+  test('DIFF-127 从镜像切换到应用包后，还能再换回镜像', async ({ page }) => {
     await page.goto('/')
     const { base_version: image } = await callApi<{ base_version: string }>(page, '/version')
     await openSettings(page, '数据与更新')
