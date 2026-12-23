@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { api, type MediaRoot } from '../sdk/api'
 import { errorText } from '../sdk/api/errors'
 import { unlockLibrary } from '../sdk/libraryLocks'
+import { ModalPanel } from './ModalPanel'
 
 /** 打开上锁的媒体库之前先验证密码。 */
 export function LibraryPasswordModal({ target, onOk, onCancel }: {
@@ -35,7 +36,7 @@ export function LibraryPasswordModal({ target, onOk, onCancel }: {
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl">
-      <div className="glass-modal w-full max-w-xs p-6">
+      <ModalPanel aria-label={`${target.label}：输入密码`} onClose={onCancel} className="glass-modal w-full max-w-xs p-6">
         <div className="mb-4 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-apple-yellow/10">
             <svg className="h-6 w-6 text-apple-yellow" fill="currentColor" viewBox="0 0 20 20">
@@ -51,7 +52,8 @@ export function LibraryPasswordModal({ target, onOk, onCancel }: {
             value={pwd}
             onChange={e => setPwd(e.target.value)}
             placeholder="输入密码"
-            autoFocus
+            aria-label="密码"
+            data-autofocus
             className="glass-input w-full px-3 py-2 text-sm"
           />
           {error && <p className="text-xs text-red-400">{error}</p>}
@@ -66,7 +68,7 @@ export function LibraryPasswordModal({ target, onOk, onCancel }: {
             取消
           </button>
         </form>
-      </div>
+      </ModalPanel>
     </div>,
     document.body,
   )

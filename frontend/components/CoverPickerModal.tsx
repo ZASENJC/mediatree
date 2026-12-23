@@ -1,3 +1,5 @@
+import { ModalPanel } from './ModalPanel'
+
 interface CoverItem {
   url: string
   source: string
@@ -30,7 +32,7 @@ export default function CoverPickerModal({
   onClose,
 }: CoverPickerModalProps) {
   return (
-    <div className="glass-modal max-h-[85vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-5">
+    <ModalPanel aria-label={title || '更换封面'} onClose={onClose} className="glass-modal max-h-[85vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-5">
       <h2 className="mb-1 text-lg font-bold text-white">{title || '更换封面'}</h2>
       <p className="mb-4 text-xs text-gray-500">
         {subtitle || (backdrops && backdrops.length > 0
@@ -105,6 +107,6 @@ export default function CoverPickerModal({
           取消
         </button>
       </div>
-    </div>
+    </ModalPanel>
   )
 }

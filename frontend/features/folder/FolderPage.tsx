@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef, useCallback, useLayoutEffect, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { ModalPanel } from '../../components/ModalPanel'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { api, Movie, FolderNode, resolveApiUrl } from '../../sdk/api'
 import { getExcluded } from '../../sdk/store'
@@ -390,10 +391,10 @@ export default function FolderPage() {
     <>
       {overviewModal && folderInfoMovie && createPortal(
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-2xl" onClick={() => setOverviewModal(false)}>
-          <div className="glass-modal mx-4 max-h-[80vh] max-w-2xl overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
+          <ModalPanel aria-label="影片信息" onClose={() => setOverviewModal(false)} className="glass-modal mx-4 max-h-[80vh] max-w-2xl overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-semibold text-white">影片信息</h3>
-              <button onClick={() => setOverviewModal(false)} className="rounded-full p-1 text-gray-400 transition hover:bg-white/10 hover:text-white">&times;</button>
+              <button aria-label="关闭" onClick={() => setOverviewModal(false)} className="rounded-full p-1 text-gray-400 transition hover:bg-white/10 hover:text-white">&times;</button>
             </div>
             <h4 className="text-lg font-bold text-white mb-3">{folderInfoMovie.title || showTitle}</h4>
             {(folderInfoMovie.release_date || folderInfoMovie.duration != null || folderInfoMovie.genre || folderInfoMovie.director) && (
@@ -411,7 +412,7 @@ export default function FolderPage() {
                 <p className="whitespace-pre-line text-sm leading-relaxed text-gray-300">{folderOverviewText}</p>
               </>
             )}
-          </div>
+          </ModalPanel>
         </div>,
         document.body,
       )}

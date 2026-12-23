@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { ModalPanel } from '../../components/ModalPanel'
 import { ScrapeErrors } from '../../components/ScrapeErrors'
 import type { ManualScraperName, ScrapeSearchResult, ScraperInfo } from '../../sdk/api/types'
 import { normalizeScraperOptions } from '../../sdk/scrapers'
@@ -76,7 +77,7 @@ function SearchBar({ scrape, options }: { scrape: FolderScrape; options: Scraper
           if (e.key === 'Enter') void scrape.search()
         }}
         placeholder="搜索关键词"
-        autoFocus
+        data-autofocus
         className="glass-input flex-1 px-3 py-2 text-sm"
       />
       <select
@@ -106,7 +107,7 @@ export function FolderScrapeModal({ scrape, folderName, scrapers, allowJavdataba
   const { results, errors } = scrape.found
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl">
-      <div className="glass-modal max-h-[85vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-5">
+      <ModalPanel aria-label={`手动刮削目录：${folderName}`} onClose={scrape.close} className="glass-modal max-h-[85vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-5">
         <h2 className="mb-1 text-lg font-bold text-white">手动刮削目录: {folderName}</h2>
         <p className="mb-4 text-xs text-gray-500">搜索关键词，选择结果应用到整个目录</p>
         <SearchBar scrape={scrape} options={normalizeScraperOptions(scrapers, allowJavdatabase)} />
@@ -126,7 +127,7 @@ export function FolderScrapeModal({ scrape, folderName, scrapers, allowJavdataba
             取消
           </button>
         </div>
-      </div>
+      </ModalPanel>
     </div>,
     document.body,
   )

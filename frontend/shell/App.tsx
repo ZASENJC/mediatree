@@ -39,6 +39,7 @@ import { isRestoringHere } from '../sdk/restore'
 import { LibraryGate } from '../components/LibraryGate'
 import { LibraryPasswordModal } from '../components/LibraryPasswordModal'
 import { LoadFailure } from '../components/LoadFailure'
+import { ModalPanel } from '../components/ModalPanel'
 import { DatabaseDamageBanner } from './DatabaseDamageBanner'
 import { TaskIndicator } from './TaskIndicator'
 import { useLibrarySearch } from './useLibrarySearch'
@@ -1082,7 +1083,7 @@ function LibraryModal({ libraries, activeLib, mustChoose, onSelect, onClose }: {
 }) {
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl">
-      <div className="glass-modal w-full max-w-sm p-6">
+      <ModalPanel aria-label="切换媒体库" onClose={mustChoose ? undefined : onClose} className="glass-modal w-full max-w-sm p-6">
         <h2 className="mb-1 text-lg font-bold">切换媒体库</h2>
         <p className="mb-4 text-xs text-gray-500">选择要浏览的媒体库</p>
         <div className="space-y-2">
@@ -1118,7 +1119,7 @@ function LibraryModal({ libraries, activeLib, mustChoose, onSelect, onClose }: {
         >
           {mustChoose ? '忘记密码？到设置里重设' : '取消'}
         </button>
-      </div>
+      </ModalPanel>
     </div>,
     document.body,
   )

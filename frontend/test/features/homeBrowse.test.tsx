@@ -526,7 +526,16 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
       expect(home.element.querySelector('[role=menu]')).toBeNull()
 
       const navigate = vi.spyOn(home.context, 'navigate')
-      await act(async () => { card.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      const link = card.querySelector('a')!
+      expect(link.getAttribute('href')).toBe('/folder?path=.&media_root=%2Fmedia')
+      const click = async (init: MouseEventInit) => {
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...init })
+        await act(async () => { link.dispatchEvent(event) })
+        return event
+      }
+      await click({ ctrlKey: true })
+      expect(navigate).not.toHaveBeenCalled()
+      expect((await click({})).defaultPrevented).toBe(true)
       expect(navigate).toHaveBeenCalledWith('/folder?path=.&media_root=%2Fmedia')
     })
 
