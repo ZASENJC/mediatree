@@ -435,7 +435,6 @@ database:
     columns: [cover_local]
   - {<<: *covers, since: catalog.setup_save.normal, row: /葬送的芙莉莲 S01E01.mkv}
   - {<<: *covers, since: catalog.setup_save.normal, row: /葬送的芙莉莲 S01E02.mkv}
-  - {<<: *covers, since: catalog.setup_save.normal, row: "/中文剧名 第一集.mkv"}
   - &complete-fields
     diff: DIFF-060
     since: metadata.movie_rescrape.normal

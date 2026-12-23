@@ -3,3 +3,9 @@
 responses:
 
 database:
+  # 刮削后写封面时，is_named_cover 还把“第一集”的同名图当成影片封面，下次扫描才改对。
+  - diff: DIFF-134
+    since: catalog.setup_save.normal
+    table: movies
+    row: "/中文剧名 第一集.mkv"
+    columns: [cover_local]
