@@ -5,8 +5,8 @@ use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{header, HeaderName, Method};
 use axum::response::{IntoResponse, Response};
-use futures_util::stream;
-use sdk::web::{blocking, Failure, Params};
+use futures_util::{stream, StreamExt as _};
+use sdk::web::{Failure, Params};
 use tokio_util::io::ReaderStream;
 
 use crate::refusal::Refusal;
@@ -62,28 +62,31 @@ fn full_headers(stamp: &str) -> Headers {
     ]
 }
 
-/// 与 Python 相同，下载的同时在 `data/backups/` 留一份。
+/// 服务器上不留副本：传完或中断时，快照随响应体一起丢弃。
 async fn core(module: &Backup) -> Result<Response, Failure> {
     let failed = |error| Refusal::io("备份", &error);
     let snapshot = module.snapshot().await?;
-    let path = blocking(move || snapshot.publish(CORE, &snapshot::stamp()))
+    let file = tokio::fs::File::open(snapshot.path())
         .await
         .map_err(failed)?;
-    let file = tokio::fs::File::open(&path).await.map_err(failed)?;
     let length = file.metadata().await.map_err(failed)?.len();
-    let headers = core_headers(&path.file_name().unwrap_or_default().to_string_lossy());
+    let headers = core_headers(&format!("{CORE}_{}.db", snapshot::stamp()));
     let length = [(header::CONTENT_LENGTH, length.to_string())];
-    let body = Body::from_stream(ReaderStream::new(file));
-    Ok((headers, length, body).into_response())
+    let sending = (ReaderStream::new(file), snapshot);
+    let body = stream::unfold(sending, |(mut reader, snapshot)| async {
+        let chunk = reader.next().await?;
+        Some((chunk, (reader, snapshot)))
+    });
+    Ok((headers, length, Body::from_stream(body)).into_response())
 }
 
 async fn full(module: &Backup) -> Result<Response, Failure> {
     // Python 读取封面目录时会顺手创建它，所以归档里总有 `covers/`。
     std::fs::create_dir_all(module.paths.data.join("covers"))
         .map_err(|error| Refusal::io("备份", &error))?;
-    let (snapshot, removed) = module.full_snapshot().await?;
+    let contents = module.full_snapshot().await?;
     let headers = full_headers(&snapshot::stamp());
-    let archive = archive::stream(snapshot, removed, module.paths.data.clone());
+    let archive = archive::stream(contents);
     Ok((headers, Body::from_stream(archive)).into_response())
 }
 

@@ -297,10 +297,10 @@ const EVERY_SETTING: &str = "--hostname tree --domainname lan --restart on-failu
     --group-add 992 --user 1000:1000 --security-opt no-new-privileges:true --init \
     --log-driver local --log-opt max-size=10m --cgroupns host";
 
-/// DIFF-132：`docker run` 建的容器，每一项设置在更新后都还在，镜像自带的则换成新的。
+/// DIFF-137：`docker run` 建的容器，每一项设置在更新后都还在，镜像自带的则换成新的。
 #[test]
 #[ignore = "needs a real Docker daemon"]
-fn diff_132_a_real_container_keeps_every_setting() {
+fn diff_137_a_real_container_keeps_every_setting() {
     let lab = Lab::new();
     create("mt-replay", EVERY_SETTING);
     let second = "network connect --alias tree.internal --ip 172.31.251.20 --ip6 fd00:251::9 mt-replay-two mt-replay";
@@ -376,10 +376,10 @@ volumes:
   data: { name: mt-replay-data }
 "#;
 
-/// DIFF-131、DIFF-132：Compose 建的容器也一样，换上新版本和换回旧版本之后都不丢设置。
+/// DIFF-136、DIFF-137：Compose 建的容器也一样，换上新版本和换回旧版本之后都不丢设置。
 #[test]
 #[ignore = "needs a real Docker daemon"]
-fn diff_132_a_real_compose_project_keeps_every_setting() {
+fn diff_137_a_real_compose_project_keeps_every_setting() {
     let lab = Lab::new();
     let here = lab.directory.path().to_str().unwrap();
     let file = format!("{here}/compose.yaml");
@@ -412,10 +412,10 @@ fn without_mac(mut settings: Value) -> Value {
     settings
 }
 
-/// DIFF-132：本机没有显卡，只创建、不启动，比较建出来的设置。
+/// DIFF-137：本机没有显卡，只创建、不启动，比较建出来的设置。
 #[test]
 #[ignore = "needs a real Docker daemon"]
-fn diff_132_graphics_and_shared_namespaces_are_kept() {
+fn diff_137_graphics_and_shared_namespaces_are_kept() {
     let lab = Lab::new();
     for options in [
         "--gpus all --network host --pid host --ipc host --userns host",
@@ -447,10 +447,10 @@ fn diff_132_graphics_and_shared_namespaces_are_kept() {
     }
 }
 
-/// DIFF-132：拒绝更新时给出的命令真的可以照抄。
+/// DIFF-137：拒绝更新时给出的命令真的可以照抄。
 #[test]
 #[ignore = "needs a real Docker daemon"]
-fn diff_132_the_manual_command_works() {
+fn diff_137_the_manual_command_works() {
     let lab = Lab::new();
     create("mt-replay", "--network mt-replay-one -e AUTH_PASS=pa$word${x -p 127.0.0.1:27597:80 --storage-opt size=1G");
     docker(&[

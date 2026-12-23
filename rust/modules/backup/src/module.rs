@@ -7,6 +7,7 @@ use mt_fs::Limits;
 use sdk::{Module, ModuleManifest, ModuleRoutes, Platform, Routes};
 
 use crate::admin::Admin;
+use crate::archive::Swaps;
 use crate::schedule::{self, Schedule};
 use crate::staging::Staging;
 use crate::{download, files, restore, snapshot, swap, upload};
@@ -22,6 +23,7 @@ pub struct Backup {
     pub(crate) tick: Duration,
     pub(crate) patience: Duration,
     pub(crate) turn: Arc<tokio::sync::Mutex<()>>,
+    pub(crate) swaps: Swaps,
 }
 
 #[derive(Debug, Clone)]
@@ -73,6 +75,7 @@ impl Backup {
             tick: schedule::TICK,
             patience: swap::PATIENCE,
             turn: Arc::default(),
+            swaps: Swaps::default(),
         })
     }
 
