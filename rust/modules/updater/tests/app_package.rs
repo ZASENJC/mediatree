@@ -113,7 +113,7 @@ async fn programs_stay_executable() {
     assert_eq!(mode & 0o777, 0o755);
 }
 
-/// Python 的说明相同，状态码是 500。
+/// DIFF-126：Python 的说明相同，状态码是 500。
 #[tokio::test(flavor = "multi_thread")]
 async fn diff_126_an_invalid_version_is_a_bad_request() {
     let recorded = golden("app_package.fs_flow.json");

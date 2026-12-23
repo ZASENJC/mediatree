@@ -74,7 +74,7 @@ fn an_update_takes_effect_and_can_be_taken_back() {
     home.assert_docker_untouched();
 }
 
-/// 回到镜像后，页面显示镜像版本，并且能换回刚离开的应用包。
+/// DIFF-127：回到镜像后，页面显示镜像版本，并且能换回刚离开的应用包。
 #[test]
 #[ignore = "needs the programs of the other packages"]
 fn diff_127_a_rollback_to_the_image_works_and_can_be_undone() {

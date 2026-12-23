@@ -306,7 +306,7 @@ async fn an_archive_never_replaces_settings_or_accounts() {
     assert!(rig.data.join("covers/a.jpg").exists());
 }
 
-/// Python 什么也没有恢复，却回答成功。
+/// DIFF-126：Python 什么也没有恢复，却回答成功。
 #[tokio::test(flavor = "multi_thread")]
 async fn diff_126_an_archive_with_nothing_to_restore_is_refused() {
     let rig = Rig::new().await;
