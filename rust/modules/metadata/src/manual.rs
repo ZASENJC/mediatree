@@ -6,33 +6,55 @@ use std::sync::Arc;
 
 use axum::extract::{Path, State};
 use axum::response::Response;
-use mt_naming::py::path_name;
 use mt_store::pyjson::Value as PyValue;
 use mt_store::queries::metadata::stored_movie;
 use mt_store::Row;
 use sdk::web::{self, Failure, JsonObject};
 use serde_json::json;
-use storage_api::args::ApplyMovie;
+use storage_api::args::{ApplyMovie, EpisodeWrite};
 use storage_api::CommandName;
 
 use crate::artwork::publish_applied;
-use crate::episodes::{episode_file, season_of, Source};
+use crate::episodes::{no_episodes, numbered, season_of, Source};
 use crate::fields::Scraped;
+use crate::loose::{owns_match, Group};
 use crate::module::Metadata;
 use crate::plugin::Context;
-use crate::resolve::{Attempt, Found, Options, Subject};
+use crate::resolve::{Attempt, Clues, Found, Options, Subject};
 use crate::scrapers::{Library, Scrapers, COLLECTION, JAVDATABASE, NONE};
+use crate::targets::{folder_of, folder_targets, read_with_siblings, Kind, Target};
 use crate::write::is_refused;
 
 const ONLY_JAVDATABASE: &str =
     "Javdatabase is only available for libraries using the javdatabase scraper";
 
+const NO_TITLE: &str = "文件名里没有片名，无法自动刮削，请手动搜索匹配";
+
 /// 用户点选的影片。
 struct Selected {
     row: Row,
+    target: Target,
+    /// 平铺存放时，要和它一起看的影片。
+    siblings: Vec<Row>,
     library: String,
     scrapers: Scrapers,
     settings: Library,
+}
+
+impl Selected {
+    fn group(&self) -> Group<'_> {
+        Group {
+            target: &self.target,
+            rows: self.siblings.iter().collect(),
+            wanted: vec![&self.row],
+        }
+    }
+
+    fn clues(&self) -> Clues {
+        let has_codes = self.scrapers.uses_codes(&self.settings);
+        let trusts_match = owns_match(&self.row, &self.siblings, &self.settings.scraper);
+        self.group().clues(has_codes, trusts_match)
+    }
 }
 
 /// 用户在操作里看到的失败原因。
@@ -117,11 +139,18 @@ impl Metadata {
             let Some(row) = stored_movie(store.connection(), id)? else {
                 return Ok(None);
             };
-            let settings = scrapers.library(store, row.text("media_root").unwrap_or(""))?;
-            Ok(Some((row, settings)))
+            let library = row.text("media_root").unwrap_or("").to_owned();
+            let settings = scrapers.library(store, &library)?;
+            let targets = folder_targets(store, &library, folder_of(&row), &settings.scraper)?;
+            let target = targets.iter().find(|target| target.movies.contains(&id));
+            let siblings = match target.filter(|target| target.is_loose()) {
+                Some(target) => read_with_siblings(store, target, &targets)?,
+                None => Vec::new(),
+            };
+            Ok(Some((row, target.cloned(), siblings, settings)))
         });
         let (scrapers, found) = read.await?;
-        let Some((row, settings)) = found else {
+        let Some((row, target, siblings, settings)) = found else {
             return Err(refused("Movie not found"));
         };
         if row.text("content_role") == Some("special") {
@@ -133,22 +162,24 @@ impl Metadata {
         }
         Ok(Selected {
             row,
+            target: target.ok_or_else(|| refused("Movie not found"))?,
+            siblings,
             library,
             scrapers,
             settings,
         })
     }
 
-    /// 用媒体库自己的刮削器重新刮削 `row`。
+    /// 用媒体库自己的刮削器重新刮削。
     pub(crate) async fn rescrape(
         &self,
-        row: &Row,
+        subject: &Subject,
         library: &str,
         scrapers: &Scrapers,
         settings: &Library,
     ) -> Result<Found, Failure> {
-        if path_name(row.text("folder_levels").unwrap_or("")).is_empty() {
-            return Err(refused("No folder name"));
+        if subject.search_name.is_empty() {
+            return Err(refused(NO_TITLE));
         }
         if settings.scraper == NONE {
             return Err(refused("Scraper not configured for this library"));
@@ -160,8 +191,7 @@ impl Metadata {
             check_title: true,
             outages: None,
         };
-        let subject = Subject::of_movie(row).await;
-        let attempt = self.run_chain(scrapers, &chain, &subject, options).await;
+        let attempt = self.run_chain(scrapers, &chain, subject, options).await;
         let failures = match attempt.failures.as_slice() {
             [] => "no handlers tried".to_owned(),
             failures => failures.join("; "),
@@ -216,6 +246,31 @@ impl Metadata {
         }
     }
 
+    async fn episode_of(
+        &self,
+        selected: &Selected,
+        scraped: &Scraped,
+    ) -> Result<Option<EpisodeWrite>, Failure> {
+        let Selected { row, library, .. } = selected;
+        let source = Source {
+            library,
+            bypass_cache: true,
+        };
+        let matched = if let Kind::Show { .. } = selected.target.kind {
+            let matched = self.match_show(source, scraped, &selected.group()).await;
+            matched.map_err(no_episodes)?
+        } else {
+            let folder = row.text("folder_levels").unwrap_or("");
+            let season = season_of(scraped, folder, row.integer("tmdb_season"));
+            let Some(season) = season else {
+                return Ok(None);
+            };
+            let files: Vec<_> = numbered(row).into_iter().collect();
+            self.match_now(source, folder, season, &files).await?
+        };
+        Ok(matched.into_iter().next().map(|entry| entry.write))
+    }
+
     /// 写入点选的影片。`review` 是 `None` 时不动待确认状态。
     async fn apply_to_movie(
         &self,
@@ -223,26 +278,20 @@ impl Metadata {
         scraped: Scraped,
         review: Option<Option<String>>,
     ) -> Result<i64, Failure> {
+        let code = selected.clues().code(&selected.row);
         let Selected { row, library, .. } = selected;
         let movie_id = row.id().unwrap_or_default();
-        let folder = row.text("folder_levels").unwrap_or("");
-        let source = Source {
-            library,
-            bypass_cache: true,
-        };
-        let episode = match season_of(&scraped, folder, row.integer("tmdb_season")) {
-            Some(season) => {
-                let files = [episode_file(row)];
-                let matched = self.match_now(source, folder, season, &files).await?;
-                matched.into_iter().next().map(|entry| entry.write)
-            }
-            None => None,
+        // 平铺的电影片名里的数字不是集号，除非用户自己给它选了剧集。
+        let episode = if selected.target.kind == Kind::Film && review.is_some() {
+            None
+        } else {
+            self.episode_of(selected, &scraped).await?
         };
         let cover = scraped.text("cover_remote").to_owned();
         let args = ApplyMovie {
             movie_id,
             media_root: library.clone(),
-            javdb_cache: scraped.javdb_cache(row.text("code").unwrap_or("")),
+            javdb_cache: scraped.javdb_cache(&code),
             fields: scraped.fields,
             replace: true,
             episode,
@@ -265,12 +314,13 @@ impl Metadata {
     async fn rescrape_movie(&self, id: i64) -> Result<Response, Failure> {
         let selected = self.selected(id).await?;
         let Selected {
-            row,
             library,
             scrapers,
             settings,
+            ..
         } = &selected;
-        let found = self.rescrape(row, library, scrapers, settings).await?;
+        let subject = Subject::new(&selected.row, &selected.clues()).await;
+        let found = self.rescrape(&subject, library, scrapers, settings).await?;
         let title = found.scraped.title().to_owned();
         // 精确命中就不用再确认，以前留下的候选也一并清掉（DIFF-078）。
         let review = Some(found.review);
@@ -297,6 +347,7 @@ impl Metadata {
             library,
             scrapers,
             settings,
+            ..
         } = &selected;
         let scraper = scrapers.normalize(Some(&chosen));
         check_javdatabase(&scraper, settings)?;
@@ -308,7 +359,7 @@ impl Metadata {
             }
             _ => {
                 let chain = scrapers.manual_chain(Some(&chosen), settings);
-                let subject = Subject::searched(row, &query).await;
+                let subject = Subject::searched(row, &selected.clues(), &query).await;
                 let found = self
                     .search_with(scrapers, &chain, &subject, library)
                     .await?;
