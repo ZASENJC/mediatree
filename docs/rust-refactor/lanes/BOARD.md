@@ -17,7 +17,7 @@
 | storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成 |
 | gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 完成，已评审；含损坏库的提示和静态文件预先压缩 |
 | libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 完成 |
-| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并，含 DIFF-134；改名后记录跟错影片已修并复验；复验新发现的 3 条少见情况（P2）已修；P3 修改中 |
+| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并，含 DIFF-134；改名后记录跟错影片已修并复验；复验新发现的 3 条少见情况（P2）与 P3 已修，完成 |
 | plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 完成 |
 | play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | 完成 |
 | data | `modules/{backup,updater}` | E15、E16 | 已合并，评审问题已修并复验；复验新发现的 2 条 P2（内容不完整的镜像、更新刚开始时断电）与 P3 都已修，更新演练 16 项通过，完成 |
