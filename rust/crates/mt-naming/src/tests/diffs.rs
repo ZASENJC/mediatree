@@ -149,6 +149,8 @@ fn numeric_titles_match_and_can_be_searched() {
     }
     assert!(!title_matches("1917", "2001 (1968)", None));
     assert_eq!(build_search_queries(&["1917 (2019)"]), ["1917"]);
+    // The plugins put the cleaned title first.
+    assert_eq!(build_search_queries(&["1917", "1917.2019"]), ["1917"]);
     assert_eq!(build_search_queries(&["2019"]), [""; 0]);
     assert_eq!(
         build_search_queries(&["Blade Runner 2049 (2017)"])[0],
