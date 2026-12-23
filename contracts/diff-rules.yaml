@@ -2001,11 +2001,11 @@ diff_rules:
     scope: {kind: global}
     compare:
       mode: conditional
-      when: {left_status: 500, request: invalid-input}
+      when: {request: [invalid-input-python-500, nan-in-body]}
       then: {mode: right-authoritative, left_status_ignored: true, require: {result: "编号超界按不存在或空列表处理；其余为 400、404 或 422，附中文说明，不写库"}}
       else: {mode: identical}
     verify: "具名测试；tools/parity。"
-    reason: "旧版没有处理这些输入，直接报 500。"
+    reason: "旧版没有处理这些输入，多数直接报 500；含 NaN 的正文在登录、改密、重复建号和配置接口上当作普通请求处理。"
 
   - id: R-132
     diff: DIFF-132
