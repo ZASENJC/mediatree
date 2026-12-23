@@ -95,6 +95,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
         working-directory: .
       - run: rustup target add wasm32-wasip2
+      - name: Let tests mount disks of their own
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo test --locked --workspace --no-fail-fast
       - run: cargo test --locked -p mt-net -p plugin-runner --features mt-net/online,plugin-runner/online
       - name: Real programs end to end
@@ -105,9 +107,7 @@ jobs:
           cargo test --locked -p updater --test rehearsal -- --ignored
           cargo test --locked -p updater --lib real -- --ignored --test-threads 1
       - name: Disks that go away and come back
-        run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          modules/scan/tests/real_mounts.sh
+        run: modules/scan/tests/real_mounts.sh
 
   rust-image:
     strategy:
