@@ -36,6 +36,17 @@ export interface ScrapeSearchResult {
   scraper?: ManualScraperName
 }
 
+export interface ScrapeSourceError {
+  scraper: string
+  detail: string
+}
+
+export interface ScrapeSearchResponse {
+  results: ScrapeSearchResult[]
+  /** 只在有来源出错时出现，旧后端没有。 */
+  errors?: ScrapeSourceError[]
+}
+
 export interface LibrarySetting {
   media_root: string
   scraper: string
@@ -313,6 +324,8 @@ export interface UpdateCheckResult {
   dockerhub_latest?: DockerHubLatestBaseline | null
   latest_sync_warning?: LatestSyncWarning | null
   versions: VersionEntry[]
+  /** 读不到版本列表的原因，旧后端没有。 */
+  error?: string
 }
 
 export interface UpdateStatus {

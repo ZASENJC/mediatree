@@ -88,27 +88,44 @@
 | `logs/mediatree.log`（2 MB × 3 轮转） | Python | 不变（由 host 聚合写入） |
 | `backups/` | 核心备份文件 | 不变 |
 | `scraper_plugins/<name>/<ver>/` | Python 插件 | 保留，但不再加载；界面显示“需要迁移”（DIFF-014） |
-| `releases/{current,previous,<ver>/}` | 应用包 | 布局不变；Rust 应用包的目录结构见第 7 节 |
+| `releases/{current,previous,<ver>/}` | 应用包 | 布局不变；Rust 应用包的目录结构见第 7 节。新增 `failed`（启动失败的版本和原因）与 `starting`（正在试启动的版本），由 host 写 |
 | `updates/{status.json,docker-update.log,mediatree-app-*.tar.gz}` | 更新器 | 不变 |
+| `removed/` | — | **新增**：扫描移除的影片存档，保留 180 天，文件回来时恢复（DIFF-121）；完整备份包含它。恢复完整备份时换下的一份留在 `removed.pre-restore/` |
 | `runtime.db` | — | **新增**：模块、代次、任务、事件、更新记录 |
 | `modules/<id>/<sha>/` | — | **新增**：热替换暂存区 |
 | `plugins/<name>/<ver>/plugin.wasm`、`plugins/cache/<name>.db` | — | **新增**：Wasm 插件及其缓存 |
 
 ## 7. 应用包与镜像
 
-**Rust 应用包的目录结构**（`mediatree-app-<ver>.tar.gz`）：
+程序是原生二进制，所以**每个架构一个应用包**：`mediatree-app-<ver>-linux-amd64.tar.gz`、`mediatree-app-<ver>-linux-arm64.tar.gz`。目录结构（镜像里的 `/opt/mediatree/base` 与它完全相同）：
 ```
 VERSION
-manifest.json          # base_api: 2、requires_image_update、按模块列出的 sha256、state_version、签名
-bin/mt-host  bin/mt-gateway  bin/mt-storaged  bin/plugin-runner
+manifest.json          # version、base_api: 2、platform、files（逐文件 sha256）
+bin/mt-host  bin/mt-gateway  bin/mt-storaged  bin/mt-plugin-runner
 modules/<id>/module.json  modules/<id>/bin/mod-<id>
-plugins/<name>/plugin.json  plugins/<name>/plugin.wasm
-frontend/dist/...      # 包括 dist/modules/ 下的功能包与 manifest.json
-keys/                  # 不放在应用包里；公钥只在镜像中提供
+plugins/<name>/plugin.json  plugins/<name>/plugin_<name>.wasm
+frontend/dist/...
 ```
+
+GitHub Release 附带的文件：
+
+| 文件 | 内容 |
+|---|---|
+| `mediatree-app-<ver>-<platform>.tar.gz` | 应用包 |
+| `mediatree-app-<ver>.manifest.json` | `version`、`base_api: 2`、`requires_image_update`、`reason`、`notes`、`archives.<platform>.{archive,sha256,size}`。顶层 `archive` / `sha256` / `size` 重复 amd64 一项：旧 Python 更新器读这些字段，看到 `base_api: 2` 后会提示做完整镜像更新 |
+| `mediatree-app-<ver>.manifest.json.sig` | `<密钥名> <base64>`，对清单文件原始字节的 ed25519 签名 |
+| `mediatree-app-<ver>.sha256` | 各应用包的 sha256 |
+
+更新器先核对签名，再按 `archives.<本机平台>.sha256` 核对下载内容。公钥只在镜像里提供（`/opt/mediatree/keys/<密钥名>.pub`，来自 `docker/keys/`）。镜像里没有公钥时跳过签名核对并记一条警告；有公钥时，缺签名或签名不符一律拒绝。
+
+构建入口：`Dockerfile.rust`（镜像）、`scripts/build-rust-package.sh`（应用包、清单、签名），两者都用 `cargo xtask bundle` 组装目录。
+
+切换前的测试镜像用 `CHANNEL=rust-beta scripts/push-docker-release.sh` 发布，只打 `rust-beta` 标签，不动 `latest` 和版本号标签，旧版用户不会自动升级到它。把 `latest` 换成 Rust 镜像属于正式切换，须由用户另行确认。
+
 - 应用包中**没有** `app/main.py`。旧 Python entrypoint 的 `valid_app_dir()` 会因此判定它无效（`docker/entrypoint.sh:19-22`），不会去启动它。
-- 新 entrypoint（由 `mt-host` 承担）的判定规则：目录中有 `bin/mt-host` 和 `VERSION`，且 `manifest.base_api` ≤ 镜像的 `BASE_API_VERSION`。遇到旧 Python 应用包（含 `app/main.py`）时视为无效，回退到镜像内置版本。版本比较沿用“镜像内置版本更高时优先使用镜像”的规则。
+- 新 entrypoint（由 `mt-host` 承担）的判定规则：目录中有 `bin/mt-host`、`VERSION` 和 `frontend/dist/index.html`，`manifest.platform` 与本机一致，且 `manifest.base_api` ≤ 镜像的 `BASE_API_VERSION`。遇到旧 Python 应用包（含 `app/main.py`）时视为无效，回退到镜像内置版本。版本比较沿用“镜像内置版本更高时优先使用镜像”的规则。
 - 镜像必须保持不变的约定：`/app/data` 数据卷、`PORT` 环境变量、uid/gid 1000、`HEALTHCHECK curl /api/health`、`MEDIA_ROOT` / `DATA_DIR` 环境变量、`INCLUDE_FULL_CJK_FONTS` / `INCLUDE_EMOJI_FONT` / `INCLUDE_DOCKER_CLI` 构建参数、`fonts-wqy-microhei`、`ffmpeg`。这样旧 Python 更新器回放容器配置时，能正确拉起 Rust 镜像。
+- `HEALTHCHECK` 固定访问 `127.0.0.1:$PORT`。改端口用 `PORT`；`MT_LISTEN` 只供测试和特殊部署使用，把它改成别的端口或非回环地址时要同时改健康检查。
 
 ## 8. 回退到 Python 镜像的保证
 

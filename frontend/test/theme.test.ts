@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { SRC } from './sourcePaths'
+import { SETTINGS_SOURCES, SRC } from './sourcePaths'
 import {
   applyTheme,
   BUILTIN_THEMES,
@@ -13,7 +13,7 @@ import {
   sanitizeCustomCss,
   type ThemePackage,
 } from '../sdk/theme'
-import { formatMovieCardEpisodePrefix, formatMovieCardEpisodeTitle, getMovieCardCover, resolveMovieCardImageSrc } from '../features/folder/movieCardCover'
+import { formatMovieCardEpisodePrefix, formatMovieCardEpisodeTitle, getMovieCardCover, resolveMovieCardImageSrc } from '../components/movieCardCover'
 import { calculateTheaterPlayerSize } from '../features/player/useAmbientColor'
 import '../features/folder/folderTitle.test'
 
@@ -67,6 +67,10 @@ function assertCssRuleColor(css: string, selector: string, tokenName: string) {
     declarationIndex !== -1 && declarationIndex < closingBraceIndex,
     `${selector} should set color: var(${tokenName})`
   )
+}
+
+function readSettingsSource() {
+  return SETTINGS_SOURCES.map(path => readFileSync(path, 'utf8')).join('\n')
 }
 
 function cssRuleBody(css: string, selector: string, occurrence = 0) {
@@ -489,7 +493,7 @@ test('topbar compact mode animates into two icon spheres', () => {
 })
 
 test('settings drawer aligns to the topbar and keeps selection weight only on active tabs', () => {
-  const settings = readFileSync(SRC.settings, 'utf8')
+  const settings = readSettingsSource()
   const css = readFileSync(SRC.indexCss, 'utf8')
 
   assert.match(settings, /const \[closing, setClosing\] = useState\(false\)/)
@@ -685,7 +689,7 @@ test('settings drawer preserves the background scroll position', () => {
 })
 
 test('settings data tab constrains width without horizontal scrolling', () => {
-  const settings = readFileSync(SRC.settings, 'utf8')
+  const settings = readSettingsSource()
   const css = readFileSync(SRC.indexCss, 'utf8')
 
   assert.match(settings, /className="settings-backup-actions"/)
@@ -780,7 +784,7 @@ test('settings data tab constrains width without horizontal scrolling', () => {
 })
 
 test('settings general tab uses compact theme cards and tidy library rows', () => {
-  const settings = readFileSync(SRC.settings, 'utf8')
+  const settings = readSettingsSource()
   const css = readFileSync(SRC.indexCss, 'utf8')
 
   assert.match(settings, /className="settings-theme-grid"/)
@@ -977,7 +981,7 @@ test('global layout fills available width responsively', () => {
 
 test('project footer shows GitHub open source attribution inside the settings drawer', () => {
   const app = readFileSync(SRC.app, 'utf8')
-  const settings = readFileSync(SRC.settings, 'utf8')
+  const settings = readSettingsSource()
   const css = readFileSync(SRC.indexCss, 'utf8')
   const footerRule = cssRuleBody(css, '.mt-project-footer {')
   const footerLinkRule = cssRuleBody(css, '.mt-project-footer-link {')
@@ -1058,7 +1062,7 @@ test('browse and favorites keep the aligned page heading pattern while settings 
   const browseSource = readFileSync(SRC.browse, 'utf8')
   const favoritesSource = readFileSync(SRC.favorites, 'utf8')
   const appSource = readFileSync(SRC.app, 'utf8')
-  const settingsSource = readFileSync(SRC.settings, 'utf8')
+  const settingsSource = readSettingsSource()
   const alignedPage = cssRuleBody(css, '.home-aligned-page {')
   const browseHeader = cssRuleBody(css, '.browse-library-header {')
 
@@ -1399,7 +1403,7 @@ test('continue watching cards use episode stills or cached movie snapshots', () 
   const progressTrack = cssRuleBody(css, '.home-continue-progress-track {')
   const heading = cssRuleBody(css, '.home-section-title {')
 
-  assert.doesNotMatch(homeSource, /import \{ getMovieCardCover \} from '\.\.\/\.\.\/components\/movieCardCover'/)
+  assert.doesNotMatch(homeSource, /import \{[^}]*\bgetMovieCardCover\b[^}]*\} from/)
   assert.match(homeSource, /function getHomeContinueCoverKind\(movie: Movie\): 'episode-still' \| 'continue-snapshot'/)
   assert.match(homeSource, /const isEpisode = movie\.tmdb_type === 'tv' \|\| movie\.tmdb_episode != null \|\| movie\.episode_number != null/)
   assert.match(homeSource, /if \(isEpisode\) return 'episode-still'/)
@@ -1426,7 +1430,7 @@ test('continue watching cards use episode stills or cached movie snapshots', () 
   assert.doesNotMatch(cardSource, /api\.continueCoverUrl\(movie\.id\)/)
   assert.doesNotMatch(cardSource, /CONTINUE_SNAPSHOT_RETRY_DELAYS_MS/)
   assert.doesNotMatch(cardSource, /setContinueSnapshotRetryIndex/)
-  assert.match(playerSource, /api\.saveProgress\(movieId, pos, total, true, captureContinueSnapshot\)/)
+  assert.match(playerSource, /void saveProgress\(movieId, pos, total, true, captureContinueSnapshot\)/)
   assert.match(detailSource, /captureContinueSnapshot=\{captureContinueSnapshot\}/)
   assert.doesNotMatch(playerSource, /api\.resetContinueCover\(movieId\)/)
 })
@@ -1623,7 +1627,7 @@ test('home page plays a top-to-bottom opening drop animation without fighting gr
 })
 
 test('settings theme copy is user-facing', () => {
-  const source = readFileSync(SRC.settings, 'utf8')
+  const source = readSettingsSource()
 
   assert.ok(source.includes('外观主题'))
   assert.ok(source.includes('导入主题文件即可更换整体外观'))
@@ -1632,7 +1636,7 @@ test('settings theme copy is user-facing', () => {
 })
 
 test('settings scraper tab manages built-in and uploaded scrapers in one plugin list', () => {
-  const source = readFileSync(SRC.settings, 'utf8')
+  const source = readSettingsSource()
 
   assert.doesNotMatch(source, /所有可用刮削器/)
   assert.doesNotMatch(source, /scrapers\.map\(\s*scraper\s*=>/)
@@ -1643,7 +1647,7 @@ test('settings scraper tab manages built-in and uploaded scrapers in one plugin 
 })
 
 test('setup wizard includes the TMDB token configuration guide link', () => {
-  const settings = readFileSync(SRC.settings, 'utf8')
+  const settings = readSettingsSource()
   const setup = readFileSync(SRC.setupWizard, 'utf8')
   const tmdbGuideHref = 'https://zasenjc.github.io/mediatree/guide/configuration#获取-tmdb-读取访问令牌'
 

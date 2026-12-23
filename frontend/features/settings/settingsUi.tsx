@@ -1,0 +1,61 @@
+import type { ReactNode } from 'react'
+
+export const cardClass = "settings-section"
+export const sectionTitle = "settings-section-title"
+export const labelClass = "mb-1.5 block text-xs font-medium text-gray-500"
+export const inputClass = "glass-input w-full px-3 py-1.5 text-xs"
+const btnClass = "inline-flex items-center justify-center rounded-full px-3 py-1.5 text-xs transition-all disabled:pointer-events-none disabled:opacity-50"
+export const btnPrimary = btnClass + " border border-apple-blue/40 bg-apple-blue/80 text-white shadow-glow hover:bg-apple-blue"
+export const btnDark = btnClass + " border border-white/10 bg-white/[0.08] text-gray-300 hover:bg-white/[0.14] hover:text-white"
+
+export const messageClass = (message: string) => (
+  "rounded-2xl p-3 text-xs " +
+  (message.includes('失败')
+    ? 'bg-red-500/10 text-red-300'
+    : 'bg-apple-mint/10 text-apple-mint')
+)
+
+export function ErrorNote({ children }: { children: ReactNode }) {
+  return <div className="rounded-2xl bg-red-500/10 p-3 text-xs text-red-300" role="alert">{children}</div>
+}
+
+export function Switch({ checked, label, disabled, onToggle }: {
+  checked: boolean
+  label: string
+  disabled?: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className={"relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none disabled:opacity-50 " + (checked ? 'bg-apple-blue' : 'bg-white/15')}
+    >
+      <span
+        className={"inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 " + (checked ? 'translate-x-6' : 'translate-x-1')}
+      />
+    </button>
+  )
+}
+
+export function OptionRow({ title, description, children }: {
+  title: string
+  description: string
+  children: ReactNode
+}) {
+  return (
+    <div className="settings-option-row">
+      <div className="settings-row-copy">
+        <p className="text-sm font-medium text-white">{title}</p>
+        <p className="mt-0.5 text-xs text-gray-500">{description}</p>
+      </div>
+      <div className="settings-option-control">
+        {children}
+      </div>
+    </div>
+  )
+}

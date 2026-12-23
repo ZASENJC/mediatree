@@ -152,7 +152,7 @@ fn the_headers_the_plugin_sends_are_recorded_constants() {
 fn the_dependency_list_has_no_storage_or_process_crates() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
     let text = std::fs::read_to_string(&path).expect("readable");
-    // Only the `[dependencies]`/`[dev-dependencies]` sections are inspected: the
+    // Only what ships is inspected, not `[dev-dependencies]`. Comments are skipped: the
     // manifest's comments explain *why* these crates are absent, and a comment that
     // names a forbidden crate is documentation, not a dependency.
     let dependency_lines: Vec<&str> = {
@@ -161,9 +161,7 @@ fn the_dependency_list_has_no_storage_or_process_crates() {
         for line in text.lines() {
             let trimmed = line.trim();
             if trimmed.starts_with('[') {
-                inside = trimmed.starts_with("[dependencies")
-                    || trimmed.starts_with("[dev-dependencies")
-                    || trimmed.starts_with("[target.");
+                inside = trimmed.starts_with("[dependencies") || trimmed.starts_with("[target.");
                 continue;
             }
             if inside && !trimmed.is_empty() && !trimmed.starts_with('#') {

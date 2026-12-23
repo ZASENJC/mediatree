@@ -14,21 +14,10 @@
 //!   host announces a change. [`ConfigWatcher::start`] is non-blocking: it reads
 //!   once, then spawns the subscription loop.
 //!
-//! # The response shape is not fixed by 03 §3.4
+//! # Response shapes
 //!
-//! The spec names the endpoint but not its body, so this crate accepts both shapes a
-//! host is likely to choose and documents the choice rather than inventing a
-//! contract:
-//!
-//! ```text
-//! {"config": {"key": ...}}          ← wrappers: what /internal/config returns today
-//! {"key": ...}                      ← a bare map: the same object without a wrapper
-//! ```
-//!
-//! Both decode into [`ConfigDocument`]; a host that later adds a version field (for
-//! example `{"version": 7, "config": {...}}`) keeps working, because unknown keys are
-//! ignored and `version` is optional. **C4 must align with this**; the two supported
-//! shapes are listed in `docs/rust-refactor/lanes/C/C3.md`.
+//! `{"version": 7, "config": {"key": …}}`, or the bare map. `version` is optional and
+//! unknown fields are ignored.
 //!
 //! # Subscription
 //!
@@ -46,7 +35,7 @@
 //!
 //! Only the keys its manifest grants (03 §2, `config_keys`). [`ConfigFilter`] is that
 //! rule; `*` grants everything except the sensitive keys
-//! (`tmdb_access_token`, `auth_*`), which must be listed explicitly. This mirrors
+//! ([`contracts::manifest::is_sensitive`]), which must be listed explicitly. This mirrors
 //! `ModuleManifest::may_read_config` and is applied **module-side as well** so a
 //! snapshot handed to [`crate::Module::on_config_changed`] cannot contain more than
 //! the manifest allows, even if the host is buggy or a test injects a full document.
@@ -55,14 +44,19 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
+use contracts::manifest::is_sensitive;
 use serde::{Deserialize, Serialize};
+use tokio::sync::watch;
 use tracing::{debug, info, warn};
 
 use crate::client::{ClientError, InternalClient};
 use crate::internal::ModuleProbe;
+use crate::platform::Host;
 
 /// The path of the config read endpoint (03 §3.4).
 pub const CONFIG_PATH: &str = "/internal/config";
+
+const TMDB_TOKEN_PATH: &str = "/internal/config/tmdb-token";
 
 /// The path of the event subscription endpoint (03 §3.4).
 pub const SUBSCRIBE_PATH: &str = "/internal/events/subscribe";
@@ -111,13 +105,30 @@ impl std::error::Error for ConfigError {}
 /// `version` is `None` when the host did not send one: 03 §3.4 does not require it,
 /// and a module must not invent a version number that would then differ from the
 /// host's.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigSnapshot {
     /// Host-assigned version, when present. `None` means "unstamped".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<u64>,
     /// The granted keys, in the document's own order (`preserve_order`).
     pub values: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Credentials are shown as `<redacted>`.
+impl std::fmt::Debug for ConfigSnapshot {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut values = self.values.clone();
+        for (key, value) in &mut values {
+            if is_sensitive(key) {
+                *value = "<redacted>".into();
+            }
+        }
+        formatter
+            .debug_struct("ConfigSnapshot")
+            .field("version", &self.version)
+            .field("values", &values)
+            .finish()
+    }
 }
 
 impl ConfigSnapshot {
@@ -302,50 +313,109 @@ impl ConfigFilter {
     }
 }
 
-/// Keys 03 §2 calls sensitive: never implied by a wildcard.
-#[must_use]
-pub fn is_sensitive(key: &str) -> bool {
-    key == "tmdb_access_token" || key.starts_with("auth_")
+/// 当前配置快照。克隆后共享，读取不阻塞更新。
+#[derive(Debug, Clone)]
+pub struct ConfigHandle {
+    current: Arc<watch::Sender<Option<Arc<ConfigSnapshot>>>>,
 }
 
-/// The handle a module keeps: the latest snapshot, updated by the watcher.
-///
-/// Cloning shares the snapshot (an `Arc<Mutex<…>>` **inside a struct**, not in a
-/// static: 06 red line 4 forbids process globals, not owned state). A handler reads
-/// the current snapshot without blocking the watcher, because the lock is held only
-/// for the swap.
-#[derive(Debug, Clone, Default)]
-pub struct ConfigHandle {
-    current: Arc<std::sync::Mutex<Arc<ConfigSnapshot>>>,
+impl Default for ConfigHandle {
+    fn default() -> Self {
+        Self {
+            current: Arc::new(watch::channel(None).0),
+        }
+    }
 }
 
 impl ConfigHandle {
     /// A handle holding `snapshot`.
     #[must_use]
     pub fn new(snapshot: ConfigSnapshot) -> Self {
-        Self {
-            current: Arc::new(std::sync::Mutex::new(Arc::new(snapshot))),
-        }
+        let handle = Self::default();
+        handle.replace(snapshot);
+        handle
     }
 
-    /// The current snapshot.
+    /// The current snapshot; empty until the first successful read.
     #[must_use]
     pub fn snapshot(&self) -> Arc<ConfigSnapshot> {
-        Arc::clone(
-            &self
-                .current
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()),
-        )
+        self.current.borrow().clone().unwrap_or_default()
     }
 
     /// Replaces the snapshot and returns the previous one.
     pub fn replace(&self, snapshot: ConfigSnapshot) -> Arc<ConfigSnapshot> {
-        let mut guard = self
-            .current
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        std::mem::replace(&mut *guard, Arc::new(snapshot))
+        self.current
+            .send_replace(Some(Arc::new(snapshot)))
+            .unwrap_or_default()
+    }
+
+    fn is_loaded(&self) -> bool {
+        self.current.borrow().is_some()
+    }
+
+    /// 等到第一次读到配置。
+    pub async fn loaded(&self) {
+        let mut current = self.current.subscribe();
+        // 发送端在 `self` 里，不会先消失。
+        let _ = current.wait_for(Option::is_some).await;
+    }
+}
+
+/// 模块看到的配置：清单 `config_keys` 授权范围内的快照，随 `config.changed` 更新。
+#[derive(Debug, Clone)]
+pub struct Config {
+    host: Host,
+    handle: ConfigHandle,
+}
+
+impl Config {
+    pub(crate) fn new(host: Host) -> Self {
+        Self {
+            host,
+            handle: ConfigHandle::default(),
+        }
+    }
+
+    /// 当前快照。一次请求内只取一次，避免前后不一致。
+    #[must_use]
+    pub fn snapshot(&self) -> Arc<ConfigSnapshot> {
+        self.handle.snapshot()
+    }
+
+    /// 快照的共享句柄。
+    #[must_use]
+    pub fn handle(&self) -> &ConfigHandle {
+        &self.handle
+    }
+
+    /// 写入 TMDB 读取令牌（只有 catalog 和 metadata 有权限），host 落盘后返回新的修订号。
+    pub async fn save_tmdb_token(&self, token: &str) -> Result<u64, ClientError> {
+        #[derive(Deserialize)]
+        struct Answer {
+            revision: u64,
+        }
+        let answer: Answer = self
+            .host
+            .client()?
+            .json(
+                axum::http::Method::POST,
+                TMDB_TOKEN_PATH,
+                Some(&serde_json::json!({ "tmdb_access_token": token })),
+            )
+            .await?;
+        Ok(answer.revision)
+    }
+
+    /// 读取一次并订阅变化。没有配置 host 时什么也不做，配置保持为空。
+    pub(crate) async fn watch(
+        &self,
+        filter: ConfigFilter,
+        probe: Arc<dyn ModuleProbe>,
+    ) -> Option<ConfigWatch> {
+        let client = self.host.client().ok()?.clone();
+        let mut watcher = ConfigWatcher::new(client, filter);
+        watcher.handle = self.handle.clone();
+        Some(watcher.start(probe).await)
     }
 }
 
@@ -395,6 +465,7 @@ pub struct ConfigWatcher {
     client: InternalClient,
     filter: ConfigFilter,
     initial: ConfigSnapshot,
+    handle: ConfigHandle,
 }
 
 impl ConfigWatcher {
@@ -405,6 +476,7 @@ impl ConfigWatcher {
             client,
             filter,
             initial: ConfigSnapshot::empty(),
+            handle: ConfigHandle::default(),
         }
     }
 
@@ -427,19 +499,12 @@ impl ConfigWatcher {
 
     /// Reads the config once and returns the filtered snapshot.
     ///
-    /// Uses `GET /internal/config`, the spelling 03 §3.4 implies (it is a read, and
-    /// the neighbouring internal reads in §3.3 are `GET`). A host that only accepts
-    /// `POST` must add `GET` — that is the C4 alignment point recorded in
-    /// `docs/rust-refactor/lanes/C/C3.md`.
-    ///
     /// # Errors
     ///
     /// [`ConfigError`] when the call fails or the body is not one of the two
     /// supported shapes.
     pub async fn read(&self) -> Result<ConfigSnapshot, ConfigError> {
-        let bytes = self.client.get_raw(CONFIG_PATH).await?;
-        let (version, values) = ConfigDocument::parse(&bytes)?.into_parts();
-        Ok(self.filter.apply(version, values))
+        read_config(&self.client, &self.filter).await
     }
 
     /// Reads once and spawns the `config.changed` subscription.
@@ -448,7 +513,8 @@ impl ConfigWatcher {
     /// subscription. The first read happens **before** the task is spawned, so a
     /// caller that awaits `start` can immediately use `handle.snapshot()`.
     pub async fn start(self, probe: Arc<dyn ModuleProbe>) -> ConfigWatch {
-        let snapshot = match self.read().await {
+        let handle = self.handle.clone();
+        match self.read().await {
             Ok(snapshot) => {
                 info!(
                     keys = snapshot.len(),
@@ -456,18 +522,19 @@ impl ConfigWatcher {
                     "read the host config"
                 );
                 probe.on_config_changed(&snapshot);
-                snapshot
+                handle.replace(snapshot);
             }
             Err(error) => {
                 warn!(
                     code = error.code(),
                     %error,
-                    "cannot read the host config at start-up; running on defaults and retrying"
+                    "cannot read the host config at start-up; retrying"
                 );
-                self.initial.clone()
+                if !self.initial.is_empty() {
+                    handle.replace(self.initial.clone());
+                }
             }
-        };
-        let handle = ConfigHandle::new(snapshot);
+        }
         let task_handle = handle.clone();
         let task = tokio::spawn(async move {
             run_subscription(self.client, self.filter, probe, task_handle).await;
@@ -485,6 +552,15 @@ impl ConfigError {
             ConfigError::Shape { .. } => "shape",
         }
     }
+}
+
+async fn read_config(
+    client: &InternalClient,
+    filter: &ConfigFilter,
+) -> Result<ConfigSnapshot, ConfigError> {
+    let bytes = client.get_raw(CONFIG_PATH).await?;
+    let (version, values) = ConfigDocument::parse(&bytes)?.into_parts();
+    Ok(filter.apply(version, values))
 }
 
 /// The subscription loop: dial, read NDJSON, re-read on each `config.changed`.
@@ -517,6 +593,12 @@ async fn subscribe_once(
 ) -> Result<(), ConfigError> {
     let path = format!("{SUBSCRIBE_PATH}?types={CONFIG_CHANGED}");
     let mut stream = client.stream(&path).await?;
+    // 断线期间的变化不会重放，所以连上之后先对一次。
+    let current = read_config(client, filter).await?;
+    if !handle.is_loaded() || *handle.snapshot() != current {
+        probe.on_config_changed(&current);
+        handle.replace(current);
+    }
     let mut lines = crate::client::LineReader::new();
     loop {
         match stream.next_chunk().await? {
@@ -570,9 +652,7 @@ async fn read_and_apply(
     filter: &ConfigFilter,
     probe: &Arc<dyn ModuleProbe>,
 ) -> Result<ConfigSnapshot, ConfigError> {
-    let bytes = client.get_raw(CONFIG_PATH).await?;
-    let (version, values) = ConfigDocument::parse(&bytes)?.into_parts();
-    let snapshot = filter.apply(version, values);
+    let snapshot = read_config(client, filter).await?;
     // Delivered before the snapshot swap so a handler that runs between the two
     // sees the module's own derived state already updated.
     probe.on_config_changed(&snapshot);
@@ -580,184 +660,4 @@ async fn read_and_apply(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn values(pairs: &[(&str, serde_json::Value)]) -> serde_json::Map<String, serde_json::Value> {
-        pairs
-            .iter()
-            .map(|(key, value)| ((*key).to_string(), value.clone()))
-            .collect()
-    }
-
-    #[test]
-    fn both_supported_document_shapes_decode() {
-        let wrapped = br#"{"version":3,"config":{"a":1,"b":"x"}}"#;
-        let (version, values) = ConfigDocument::parse(wrapped)
-            .expect("wrapped shape")
-            .into_parts();
-        assert_eq!(version, Some(3));
-        assert_eq!(values["a"], 1u64);
-        assert_eq!(values["b"], "x");
-
-        let bare = br#"{"a":1,"b":"x"}"#;
-        let (version, values) = ConfigDocument::parse(bare)
-            .expect("bare shape")
-            .into_parts();
-        assert_eq!(version, None);
-        assert_eq!(values["a"], 1u64);
-        assert_eq!(values.len(), 2);
-
-        // The wrapper takes precedence: a bare document whose only key is `config`
-        // and whose value is an object is read as the wrapper shape, which is why
-        // `Wrapped` is listed first in the enum.
-        let ambiguous = br#"{"config":{"nested":true}}"#;
-        let (_, values) = ConfigDocument::parse(ambiguous)
-            .expect("prefers the wrapper")
-            .into_parts();
-        assert_eq!(values["nested"], true);
-        assert!(values.get("config").is_none());
-
-        // A `config` key that is *not* an object falls through to the bare shape, so
-        // a module with a config key literally named `config` still works.
-        let bare_config_key = br#"{"config":"a string"}"#;
-        let (_, values) = ConfigDocument::parse(bare_config_key)
-            .expect("falls through to bare")
-            .into_parts();
-        assert_eq!(values["config"], "a string");
-    }
-
-    #[test]
-    fn a_non_object_body_is_a_shape_error() {
-        let error = ConfigDocument::parse(b"[1,2,3]").expect_err("arrays are not a config");
-        assert_eq!(error.code(), "shape");
-        assert!(error.to_string().contains("bare object"), "{error}");
-        assert!(ConfigDocument::parse(b"not json").is_err());
-    }
-
-    #[test]
-    fn the_filter_applies_the_manifest_grant() {
-        let wildcard = ConfigFilter::allow_all();
-        assert!(wildcard.permits("anything"));
-        assert!(wildcard.permits("scan_concurrency"));
-        // A wildcard never covers a sensitive key (03 §2).
-        assert!(!wildcard.permits("tmdb_access_token"));
-        assert!(!wildcard.permits("auth_user"));
-        assert!(!wildcard.permits("auth_secret"));
-        // ... until it is listed explicitly.
-        let explicit = ConfigFilter::allow(["auth_user"]);
-        assert!(explicit.permits("auth_user"));
-        assert!(!explicit.permits("auth_pass"));
-
-        let filter = ConfigFilter::from_manifest(&crate::demo::example_manifest());
-        assert!(filter.permits("demo_greeting"));
-        assert!(!filter.permits("scan_concurrency"));
-
-        assert!(!ConfigFilter::none().permits("demo_greeting"));
-    }
-
-    #[test]
-    fn apply_keeps_only_granted_keys_and_the_version() {
-        let filter = ConfigFilter::allow(["demo_greeting"]);
-        let snapshot = filter.apply(
-            Some(4),
-            values(&[
-                ("demo_greeting", serde_json::json!("hi")),
-                ("scan_concurrency", serde_json::json!(8)),
-            ]),
-        );
-        assert_eq!(snapshot.version, Some(4));
-        assert_eq!(snapshot.len(), 1);
-        assert_eq!(snapshot.string("demo_greeting"), Some("hi"));
-        assert_eq!(snapshot.get("scan_concurrency"), None);
-        assert_eq!(snapshot.keys(), vec!["demo_greeting"]);
-        assert!(!snapshot.is_empty());
-
-        // Typed accessors return `None` rather than coercing.
-        assert_eq!(snapshot.integer("demo_greeting"), None);
-        assert_eq!(snapshot.boolean("demo_greeting"), None);
-        assert!(ConfigSnapshot::empty().is_empty());
-    }
-
-    #[test]
-    fn sensitive_keys_are_the_ones_the_manifest_calls_sensitive() {
-        assert!(is_sensitive("tmdb_access_token"));
-        assert!(is_sensitive("auth_user"));
-        assert!(is_sensitive("auth_pass"));
-        assert!(!is_sensitive("scan_concurrency"));
-        assert!(!is_sensitive("auth"));
-        // The rule must agree with C2's `ConfigKey::is_sensitive`.
-        for key in [
-            "tmdb_access_token",
-            "auth_user",
-            "auth_secret",
-            "scan_concurrency",
-        ] {
-            assert_eq!(
-                is_sensitive(key),
-                contracts::manifest::ConfigKey::new(key).is_sensitive(),
-                "the SDK and the contract disagree about `{key}`"
-            );
-        }
-    }
-
-    #[test]
-    fn the_handle_shares_the_latest_snapshot() {
-        let handle = ConfigHandle::new(ConfigSnapshot::empty());
-        let observer = handle.clone();
-        assert!(observer.snapshot().is_empty());
-        let snapshot =
-            ConfigFilter::allow(["a"]).apply(None, values(&[("a", serde_json::json!(1))]));
-        let previous = handle.replace(snapshot);
-        assert!(previous.is_empty());
-        assert_eq!(observer.snapshot().integer("a"), Some(1));
-        // A second clone sees the same object, not a stale copy.
-        assert_eq!(handle.snapshot().integer("a"), Some(1));
-    }
-
-    #[test]
-    fn config_errors_carry_codes() {
-        let error = ConfigError::Client(ClientError::NoHostSocket);
-        assert_eq!(error.code(), "no_host_socket");
-        assert!(error.to_string().contains("MT_HOST_SOCKET"));
-        let error = ConfigError::Shape {
-            reason: "nope".to_string(),
-        };
-        assert_eq!(error.code(), "shape");
-        // `From<ClientError>` is what lets `?` work in the read path.
-        let converted: ConfigError = ClientError::Timeout {
-            path: "/internal/config".to_string(),
-        }
-        .into();
-        assert_eq!(converted.code(), "timeout");
-    }
-
-    #[test]
-    fn the_event_type_and_paths_match_the_contract() {
-        assert_eq!(CONFIG_CHANGED, "config.changed");
-        assert_eq!(CONFIG_PATH, "/internal/config");
-        assert_eq!(SUBSCRIBE_PATH, "/internal/events/subscribe");
-        assert_eq!(
-            CONFIG_CHANGED,
-            contracts::events::EventType::ConfigChanged.as_str(),
-            "the SDK and the event contract disagree about the type"
-        );
-    }
-
-    #[tokio::test]
-    async fn an_unset_timeout_leaves_the_client_default() {
-        let token = crate::token::InternalToken::parse(
-            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        )
-        .expect("valid");
-        let context =
-            crate::ModuleContext::new("demo", 1, token).with_host_socket("/tmp/host.sock");
-        let client = InternalClient::from_context(&context).expect("host socket");
-        let watcher = ConfigWatcher::new(client, ConfigFilter::none());
-        assert_eq!(watcher.filter(), &ConfigFilter::none());
-        assert!(
-            watcher.read().await.is_err(),
-            "there is no host at /tmp/host.sock"
-        );
-    }
-}
+mod tests;

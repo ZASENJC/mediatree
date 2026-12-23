@@ -6,6 +6,30 @@
 > 卡状态机：待开始 → 已派发 → 计划待批 → 实现中 → 待评审 → 修改中 → 评审通过 → 已合并 → 已清理（另有：阻塞）
 > “评审”一列：`通过（文件）` = 有 `<卡>.review.md` 且结论为通过；`未记录` = 卡级文件写“待评审”或没有评审结论文件；`门槛复跑` = 只有门槛报告里的总协调复跑，不等于独立评审。
 
+## 0. 当前批次（2026-12-22 起，以本节为准）
+
+用户批准 [路线图](../../ROADMAP.md)（ADR-020）后改为多车道并行，各车道一个工作树、一个分支 `rr/<车道>`，由总协调合并。下面 §2 是此前的派发记录，状态不再更新。
+
+| 车道 | 范围 | 承接的卡 | 状态 |
+|---|---|---|---|
+| host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 已合并，整机能启动；应用包选择、容器内重启与遗留子进程清理进行中 |
+| sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 完成 |
+| storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成；误删存档（DIFF-121）收尾中 |
+| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；登录限速和响应截断已修，连接超时与改密后断开进行中 |
+| libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 完成 |
+| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；DIFF-110、111、121 的扫描部分按复验结果修改中 |
+| plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 完成 |
+| play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | 完成 |
+| data | `modules/{backup,updater}` | E15、E16 | 已合并；误删存档进完整备份、更新退回提示进行中 |
+| metadata | `modules/metadata` | E10a–d | 刮削、手动操作与插件安装已合并；E10d、DIFF-119 进行中 |
+| artwork | `modules/artwork` | E11 | 完成 |
+| frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 已合并；用真实 Rust 后端联调中 |
+| 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像能构建；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |
+
+`rust/tools/demo-p1` 用的是旧接口，编译不过。host 车道把它的场景改到真实程序的测试后删除。
+
+DIFF-122（平铺存放的影片逐个刮削、根目录影片在首页可见）分三份：metadata 做刮削，storaged 车道做 `GET /api/loose-movies`，frontend 做首页显示。
+
 ## 1. 已合并（W0 / W1）
 
 “合并提交”依据 `rust-refactor` 上带卡号的提交信息（squash 合并，所以 `git branch --no-merged` 不能用来判断）。

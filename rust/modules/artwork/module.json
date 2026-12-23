@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "artwork",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-artwork",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["artwork.fetch@1", "artwork.serve@1"],
+  "requires": [
+    { "cap": "config.read@1" },
+    { "cap": "storage.write@1" },
+    { "cap": "events@1" }
+  ],
+  "routes": [
+    { "id": "artwork.folder_backdrop", "method": "POST", "path": "/api/folder/backdrop", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "artwork.folder_cover", "method": "POST", "path": "/api/folder/cover", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "artwork.movie_cover", "method": "POST", "path": "/api/movies/{movie_id}/cover", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "artwork.cover", "method": "GET", "path": "/api/cover/{movie_id}", "auth": "media", "timeout_ms": 120000, "stream": true },
+    { "id": "artwork.continue_cover", "method": "GET", "path": "/api/continue-cover/{movie_id}", "auth": "media", "timeout_ms": 120000, "stream": true },
+    { "id": "artwork.continue_cover_reset", "method": "POST", "path": "/api/continue-cover-reset/{movie_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "artwork.cached_cover", "method": "GET", "path": "/api/cached-cover/{cache_key}", "auth": "public", "timeout_ms": 120000, "stream": true },
+    { "id": "artwork.episode_still", "method": "GET", "path": "/api/episode-still/{movie_id}", "auth": "media", "timeout_ms": 120000, "stream": true },
+    { "id": "artwork.thumbnail", "method": "GET", "path": "/api/thumbnail/{movie_id}/{index}", "auth": "media", "timeout_ms": 120000, "stream": true }
+  ],
+  "events": {
+    "publish": [],
+    "subscribe": ["metadata.applied", "playback.progress_saved", "scan.completed", "database.restored"]
+  },
+  "storage": {
+    "read": {
+      "movies": ["*"],
+      "tags": ["*"],
+      "user_data": ["*"],
+      "javdb_cache": ["*"],
+      "library_settings": ["*"]
+    },
+    "commands": ["artwork.*"]
+  },
+  "permissions": {
+    "fs": [
+      { "path": "$MEDIA_ROOT", "mode": "ro" },
+      { "path": "$DATA_DIR/covers", "mode": "rw" },
+      { "path": "$DATA_DIR/stills", "mode": "rw" },
+      { "path": "$DATA_DIR/removed", "mode": "ro" }
+    ],
+    "net": ["image.tmdb.org", "www.themoviedb.org", "javdatabase.com", "bgm.tv", "bangumi.tv"],
+    "exec": ["ffmpeg"]
+  },
+  "config_keys": ["media_root"],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 512 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "requests", "timeout_ms": 30000 },
+  "hot_swap": "allowed",
+  "files": []
+}

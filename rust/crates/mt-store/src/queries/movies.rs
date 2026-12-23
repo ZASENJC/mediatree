@@ -17,8 +17,8 @@ use crate::queries::{
 };
 use crate::row::{Column, Row};
 use crate::sql::{
-    decode_json_list, duration_seconds_for_progress, episode_label, escape_like,
-    folder_descendant_like, python_round_to_i64, MAIN_CONTENT_WHERE, MOVIE_RESPONSE_COLUMNS,
+    below, decode_json_list, duration_seconds_for_progress, episode_label, escape_like,
+    python_round_to_i64, IN_FOLDER, MAIN_CONTENT_WHERE, MOVIE_RESPONSE_COLUMNS,
 };
 
 /// The 35 columns of [`MOVIE_RESPONSE_COLUMNS`], in `SELECT` order.
@@ -104,6 +104,9 @@ impl MoviePage {
 pub struct MovieQuery {
     /// `folder` — exact match **or** descendant prefix match.
     pub folder: String,
+    /// Only movies that lie directly in the root of one of these libraries, or of any
+    /// library when there are none (DIFF-122).
+    pub loose_in: Option<Vec<String>>,
     /// `tag` — a `tags.tag` value such as `"favorite"`.
     pub tag: String,
     /// `code` — `%LIKE%`.
@@ -132,6 +135,7 @@ impl Default for MovieQuery {
     fn default() -> Self {
         Self {
             folder: String::new(),
+            loose_in: None,
             tag: String::new(),
             code: String::new(),
             actress: String::new(),
@@ -192,9 +196,19 @@ fn build_where(conn: &Connection, query: &MovieQuery) -> Result<(String, Vec<Par
         params.push(Param::text(&query.tag));
     }
     if !query.folder.is_empty() {
-        where_sql.push_str(" AND (folder_levels = ? OR folder_levels LIKE ? ESCAPE '\\')");
+        where_sql.push_str(&format!(" AND {IN_FOLDER}"));
         params.push(Param::text(&query.folder));
-        params.push(Param::text(folder_descendant_like(&query.folder)));
+        params.extend(below(&query.folder).map(Param::text));
+    }
+    if let Some(libraries) = &query.loose_in {
+        where_sql.push_str(" AND COALESCE(folder_levels, '') = ''");
+        if !libraries.is_empty() {
+            where_sql.push_str(&format!(
+                " AND media_root IN ({})",
+                placeholders(libraries.len())
+            ));
+            params.extend(libraries.iter().map(Param::text));
+        }
     }
     if !query.code.is_empty() {
         where_sql.push_str(" AND code LIKE ? ESCAPE '\\'");
@@ -272,8 +286,10 @@ pub fn get_movies(conn: &Connection, query: &MovieQuery) -> Result<MoviePage, Qu
     let total: i64 = query_scalar(conn, &count_sql, &params)?;
 
     let order = order_by(&query.sort, &query.folder);
-    let sql =
-        format!("SELECT {MOVIE_RESPONSE_COLUMNS} FROM movies{where_sql} {order} LIMIT ? OFFSET ?");
+    // Files of one scan often share `created_at`; Python lists those in id order.
+    let sql = format!(
+        "SELECT {MOVIE_RESPONSE_COLUMNS} FROM movies{where_sql} {order}, id LIMIT ? OFFSET ?"
+    );
     let mut page_params = params;
     page_params.push(Param::Int(query.limit));
     page_params.push(Param::Int(query.offset));

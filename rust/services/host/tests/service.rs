@@ -1,0 +1,454 @@
+//! The real `mt-host` binary with stand-ins for the programs it starts.
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use host::hotswap::process::internal_call;
+use serde_json::json;
+
+const STAND_IN: &str = "stand_in_for_a_module";
+
+/// Not a test: the scripts written by [`program`] run this binary with only this case.
+#[tokio::test(flavor = "multi_thread")]
+async fn stand_in_for_a_module() {
+    use axum::routing::{get, post};
+    let Ok(socket) = std::env::var("MT_SOCKET") else {
+        return;
+    };
+    let id = std::env::var("MT_MODULE_ID").expect("id");
+    if matches!(&*id, "catalog" | "updater") {
+        // One program that ends when asked to and one that does not, run like `ffmpeg` is.
+        let data = std::env::var("MT_DATA_DIR").expect("data directory");
+        for commands in ["exec sleep 300", "trap '' TERM; sleep 300; sleep 300"] {
+            let record = format!("echo {id} $$ >> \"{data}/programs\"; {commands}");
+            let program = mt_proc::Spec::new("/bin/sh", ["-c", &record]).with_timeout(None);
+            tokio::spawn(async move { mt_proc::Pool::new(1).run(program).await });
+        }
+    }
+    let _ = std::fs::remove_file(&socket);
+    let listener = tokio::net::UnixListener::bind(&socket).expect("bind");
+    let app = axum::Router::new()
+        .route("/internal/ready", get(|| async { "ok" }))
+        .route("/cmd/admin.migrate", post(|| async { "{}" }));
+    axum::serve(listener, app).await.expect("serve");
+}
+
+fn write(path: &Path, content: &str) {
+    std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+    std::fs::write(path, content).expect("write");
+}
+
+fn script(path: &Path, commands: &str) {
+    write(path, &format!("#!/bin/sh\n{commands}"));
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+}
+
+/// A program that records its environment, leaves an orphan behind and then serves.
+fn program(path: &Path) {
+    let stand_in = std::env::current_exe().expect("exe");
+    let commands = format!(
+        "echo \"$MT_MODULE_ID $$\" >> \"$MT_DATA_DIR/started\"\n\
+         env > \"$MT_DATA_DIR/env.$MT_MODULE_ID\"\n\
+         (sleep 0.1 & echo $! >> \"$MT_DATA_DIR/orphans\")\n\
+         exec '{}' --exact {STAND_IN}\n",
+        stand_in.display()
+    );
+    script(path, &commands);
+}
+
+fn application(root: &Path, version: &str) {
+    write(&root.join("VERSION"), version);
+    write(&root.join("frontend/dist/index.html"), "");
+    let host = root.join("bin/mt-host");
+    std::fs::create_dir_all(host.parent().expect("parent")).expect("mkdir");
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_mt-host"), host).expect("link");
+    for name in ["mt-storaged", "mt-gateway", "mt-plugin-runner"] {
+        program(&root.join("bin").join(name));
+    }
+    for id in ["catalog", "updater"] {
+        let folder = root.join("modules").join(id);
+        program(&folder.join(format!("bin/mod-{id}")));
+        let modules = concat!(env!("CARGO_MANIFEST_DIR"), "/../../modules");
+        let manifest = Path::new(modules).join(id).join("module.json");
+        std::fs::copy(manifest, folder.join("module.json")).expect("manifest");
+    }
+    write(&root.join("modules/broken/module.json"), "{");
+    let plugin = json!({ "schema": 1, "id": "demo", "kind": "wasm-plugin",
+                         "version": "1.2.00", "entry": "plugin_demo.wasm" });
+    write(&root.join("plugins/demo/plugin.json"), &plugin.to_string());
+    write(&root.join("plugins/demo/plugin_demo.wasm"), "");
+}
+
+struct Host {
+    process: Child,
+    data: PathBuf,
+}
+
+impl Host {
+    fn start(dir: &Path) -> Self {
+        let data = dir.join("data");
+        std::fs::create_dir_all(&data).expect("mkdir");
+        let errors = std::fs::File::create(dir.join("stderr")).expect("stderr");
+        let process = Command::new(env!("CARGO_BIN_EXE_mt-host"))
+            .env("MEDIATREE_BASE_DIR", dir.join("app"))
+            .env("DATA_DIR", &data)
+            .env("MT_RUN_ROOT", dir.join("run"))
+            .env("MT_LISTEN", "127.0.0.1:39160")
+            .env("TMDB_ACCESS_TOKEN", "do-not-pass-on")
+            .stdin(Stdio::null())
+            .stderr(errors)
+            .spawn()
+            .expect("mt-host");
+        Self { process, data }
+    }
+
+    /// The modules started so far, in order, with their pids.
+    fn started(&self) -> Vec<(String, String)> {
+        let text = std::fs::read_to_string(self.data.join("started")).unwrap_or_default();
+        text.lines()
+            .filter_map(|line| line.split_once(' '))
+            .map(|(id, pid)| (id.to_string(), pid.to_string()))
+            .collect()
+    }
+
+    /// The pid of `id` once it has been started `times` times.
+    fn wait_for(&self, id: &str, times: usize) -> String {
+        wait(id, Duration::from_secs(20), || {
+            let mut started = self.started();
+            started.retain(|(started, _)| started == id);
+            started.get(times - 1).map(|(_, pid)| pid.clone())
+        })
+    }
+
+    /// What `id` was started with last.
+    fn environment(&self, id: &str, name: &str) -> String {
+        let file = self.data.join(format!("env.{id}"));
+        let all = std::fs::read_to_string(file).expect("environment");
+        let mut values = all.lines().filter_map(|line| line.split_once('='));
+        let found = values.find(|(key, _)| *key == name);
+        found
+            .map(|(_, value)| value.to_string())
+            .unwrap_or_default()
+    }
+
+    /// Asks for a restart in the name of `id`.
+    fn restart(&self, id: &str) -> u16 {
+        let name = format!("{id}@{}", self.environment(id, "MT_GEN"));
+        let socket = self.environment(id, "MT_HOST_SOCKET");
+        let token = self.environment(id, "MT_INTERNAL_TOKEN");
+        let asked = internal_call(
+            Path::new(&socket),
+            "POST",
+            "/internal/restart",
+            Some(&name),
+            &token,
+            Some(r#"{"reason":"update"}"#),
+            Duration::from_secs(5),
+        );
+        let runtime = tokio::runtime::Runtime::new().expect("runtime");
+        runtime.block_on(asked).expect("answer").status
+    }
+
+    fn releases(&self, name: &str) -> PathBuf {
+        self.data.join("releases").join(name)
+    }
+
+    fn release(&self, name: &str) -> String {
+        std::fs::read_to_string(self.releases(name)).unwrap_or_default()
+    }
+
+    /// Installs a version the way the updater does. Its `mt-host` runs `commands`, or is
+    /// the real one.
+    fn install(&self, version: &str, commands: Option<&str>) {
+        let dir = self.releases(version);
+        application(&dir, version);
+        let platform = match std::env::consts::ARCH {
+            "aarch64" => "linux-arm64",
+            _ => "linux-amd64",
+        };
+        let manifest = json!({ "base_api": 2, "platform": platform });
+        write(&dir.join("manifest.json"), &manifest.to_string());
+        if let Some(commands) = commands {
+            let program = dir.join("bin/mt-host");
+            std::fs::remove_file(&program).expect("remove");
+            script(&program, commands);
+        }
+        for record in ["starting", "failed"] {
+            let _ = std::fs::remove_file(self.releases(record));
+        }
+        write(&self.releases("previous"), &self.release("current"));
+        write(&self.releases("current"), version);
+    }
+
+    fn stop(&mut self) -> std::process::ExitStatus {
+        let sent = Command::new("kill")
+            .arg(self.process.id().to_string())
+            .status();
+        assert!(sent.expect("kill").success());
+        wait("the host to exit", Duration::from_secs(10), || {
+            self.process.try_wait().expect("wait")
+        })
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        // The supervisor notices, and ends what it started.
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}
+
+fn wait<T>(what: &str, limit: Duration, mut check: impl FnMut() -> Option<T>) -> T {
+    let deadline = Instant::now() + limit;
+    loop {
+        if let Some(value) = check() {
+            return value;
+        }
+        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn runs(pid: &str) -> bool {
+    Path::new("/proc").join(pid).exists()
+}
+
+#[test]
+fn the_host_runs_an_application_from_start_to_stop() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    let started = wait("every process", Duration::from_secs(20), || {
+        let started = host.started();
+        (started.len() >= 5).then_some(started)
+    });
+    // Modules need the writer and the public server needs the modules; plugins start
+    // alongside, in no particular order.
+    let ids: Vec<&str> = started.iter().map(|(id, _)| id.as_str()).collect();
+    let mut modules = ids.clone();
+    modules.retain(|id| *id != "plugin-demo");
+    assert_eq!(modules, ["storaged", "catalog", "updater", "gateway"]);
+    assert!(ids[1..].contains(&"plugin-demo"), "{ids:?}");
+
+    let environment = |id: &str| {
+        std::fs::read_to_string(host.data.join(format!("env.{id}"))).expect("environment")
+    };
+    for id in ids {
+        assert!(!environment(id).contains("do-not-pass-on"), "{id}");
+        assert_eq!(
+            environment(id).contains("MT_INTERNAL_ROOT="),
+            matches!(id, "storaged" | "gateway"),
+            "{id}"
+        );
+    }
+    let app = dir.path().join("app");
+    let gateway = environment("gateway");
+    assert!(gateway.contains("MT_LISTEN=127.0.0.1:39160\n"));
+    assert!(gateway.contains(&format!("MT_DIST_DIR={}/frontend/dist\n", app.display())));
+    let plugin = environment("plugin-demo");
+    let folder = app.join("plugins/demo");
+    assert!(plugin.contains(&format!(
+        "MT_PLUGIN_MANIFEST={}/plugin.json\n",
+        folder.display()
+    )));
+    assert!(plugin.contains("MT_PLUGIN_ORIGIN=builtin\n"));
+
+    let orphans = std::fs::read_to_string(host.data.join("orphans")).expect("orphans");
+    for orphan in orphans.lines() {
+        wait(
+            "the orphan to be collected",
+            Duration::from_secs(10),
+            || (!runs(orphan)).then_some(()),
+        );
+    }
+
+    assert!(host.stop().success());
+    for (id, pid) in started {
+        assert!(!runs(&pid), "{id} is still running");
+    }
+    let log = std::fs::read_to_string(host.data.join("logs/mediatree.log")).expect("log");
+    assert!(log.contains("模块 broken 不启动"), "{log}");
+}
+
+#[test]
+fn programs_of_a_module_do_not_outlive_it() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    let record = host.data.join("programs");
+    let programs = |of: &str| {
+        wait("the programs", Duration::from_secs(10), || {
+            let text = std::fs::read_to_string(&record).unwrap_or_default();
+            let found = text.lines().filter_map(|line| line.split_once(' '));
+            let found = found.filter(|(id, _)| *id == of);
+            let found: Vec<String> = found.map(|(_, pid)| pid.to_string()).collect();
+            (found.len() >= 2).then_some(found)
+        })
+    };
+    let (lost, kept) = (programs("catalog"), programs("updater"));
+    let pid = host.wait_for("catalog", 1);
+    let killed = Command::new("kill").args(["-9", &pid]).status();
+    assert!(killed.expect("kill").success());
+    for pid in &lost {
+        wait("an orphan to be ended", Duration::from_secs(8), || {
+            (!runs(pid)).then_some(())
+        });
+    }
+    // Neither the module started in its place nor anything of the others was touched.
+    let again = host.wait_for("catalog", 2);
+    std::thread::sleep(Duration::from_secs(4));
+    let untouched = kept.iter().chain([&again]);
+    for pid in untouched.chain(&programs("catalog")[2..]) {
+        assert!(runs(pid), "{pid} was ended");
+    }
+    let log = std::fs::read_to_string(host.data.join("logs/mediatree.log")).expect("log");
+    let reported = log.lines().filter(|line| line.contains("结束遗留的进程"));
+    let reported: Vec<&str> = reported.collect();
+    assert_eq!(reported.len(), 2, "{reported:?}");
+    assert!(!log.contains("sleep 300"));
+
+    assert!(host.stop().success());
+    for pid in kept.iter().chain(&programs("catalog")) {
+        assert!(!runs(pid), "{pid} is still running");
+    }
+}
+
+#[test]
+fn a_foreign_socket_directory_is_reported() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).expect("mkdir");
+    std::fs::create_dir_all(dir.path().join("run")).expect("mkdir");
+    std::os::unix::fs::symlink(elsewhere, dir.path().join("run/host")).expect("symlink");
+    let mut host = Host::start(dir.path());
+    let status = wait("the host to exit", Duration::from_secs(10), || {
+        host.process.try_wait().expect("wait")
+    });
+    assert_eq!(status.code(), Some(1));
+    let errors = std::fs::read_to_string(dir.path().join("stderr")).expect("stderr");
+    assert!(errors.contains("已存在，但它不是当前用户"), "{errors}");
+}
+
+#[test]
+fn an_update_takes_over_and_one_that_fails_is_undone() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    let first = host.wait_for("gateway", 1);
+    assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
+
+    host.install("1.3.00", None);
+    assert_eq!(host.restart("catalog"), 403);
+    assert_eq!(host.restart("updater"), 202);
+    let second = host.wait_for("gateway", 2);
+    assert!(!runs(&first));
+    let base = dir.path().join("app");
+    let package = host.releases("1.3.00");
+    for (name, value) in [
+        ("MEDIATREE_APP_DIR", package.to_str().expect("path")),
+        ("MEDIATREE_APP_SOURCE", "app-package"),
+        ("MEDIATREE_BASE_DIR", base.to_str().expect("path")),
+    ] {
+        assert_eq!(host.environment("updater", name), value, "{name}");
+    }
+    assert_eq!(host.release("starting"), "1.3.00 1\n");
+
+    // Its supervisor finds that it cannot work.
+    host.install("1.4.00", Some("exit 3\n"));
+    assert_eq!(host.restart("updater"), 202);
+    host.wait_for("gateway", 3);
+    assert!(!runs(&second));
+    let used = host.environment("updater", "MEDIATREE_APP_DIR");
+    assert_eq!(Path::new(&used), package);
+    assert_eq!(host.release("current"), "1.3.00\n");
+    let failed = host.release("failed");
+    assert_eq!(failed.lines().next(), Some("1.4.00"), "{failed}");
+
+    // Being stopped is not a failed attempt.
+    assert!(host.stop().success());
+    assert_eq!(host.release("starting"), "1.3.00 0\n");
+}
+
+#[test]
+fn a_version_that_keeps_crashing_gives_way_to_the_image() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    let crash = "echo x >> \"$DATA_DIR/attempts\"\nexit 7\n";
+    host.install("1.3.00", Some(crash));
+    assert_eq!(host.restart("updater"), 202);
+    host.wait_for("gateway", 2);
+    let attempts = std::fs::read_to_string(host.data.join("attempts")).expect("attempts");
+    assert_eq!(attempts.lines().count(), 3);
+    assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
+    let failed = host.release("failed");
+    assert!(
+        failed.starts_with("1.3.00\n") && failed.contains("状态码 7"),
+        "{failed}"
+    );
+    assert!(host.stop().success());
+}
+
+#[test]
+fn a_supervisor_that_does_not_react_is_ended_within_the_time_docker_allows() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    let deaf = "trap '' TERM\nsleep 60 &\necho \"deaf $!\" >> \"$DATA_DIR/started\"\nwait\n";
+    host.install("1.3.00", Some(deaf));
+    assert_eq!(host.restart("updater"), 202);
+    let child = host.wait_for("deaf", 1);
+    assert!(host.stop().success());
+    assert!(!runs(&child));
+}
+
+#[test]
+fn nothing_outlives_a_supervisor_that_is_killed() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    let own = host.process.id().to_string();
+    let supervisor = Command::new("pgrep").args(["-P", &own]).output();
+    let supervisor = String::from_utf8(supervisor.expect("pgrep").stdout).expect("pid");
+    let killed = Command::new("kill")
+        .args(["-9", supervisor.trim()])
+        .status();
+    assert!(killed.expect("kill").success());
+    let status = wait("the launcher to exit", Duration::from_secs(10), || {
+        host.process.try_wait().expect("wait")
+    });
+    assert_eq!(status.code(), Some(1));
+    for (id, pid) in host.started() {
+        assert!(!runs(&pid), "{id} is still running");
+    }
+}
+
+#[test]
+#[ignore = "takes more than half a minute"]
+fn a_version_whose_public_server_keeps_failing_is_undone_with_its_reason() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    host.install("1.3.00", None);
+    script(&host.releases("1.3.00/bin/mt-gateway"), "exit 9\n");
+    assert_eq!(host.restart("updater"), 202);
+    let failed = wait("the failure", Duration::from_secs(60), || {
+        Some(host.release("failed")).filter(|failed| !failed.is_empty())
+    });
+    assert!(
+        failed.starts_with("1.3.00\ngateway 反复启动失败"),
+        "{failed}"
+    );
+    host.wait_for("gateway", 2);
+    assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
+    assert!(host.stop().success());
+}

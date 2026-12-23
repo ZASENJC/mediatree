@@ -79,6 +79,10 @@ pub enum EventType {
     /// `/api/events`). Degradation banners and hot-swap progress.
     #[serde(rename = "module.state_changed")]
     ModuleStateChanged,
+    /// `database.restored` — backup → every module and the frontend. A backup replaced
+    /// the whole library: movie ids, leases and anything cached from the old one are void.
+    #[serde(rename = "database.restored")]
+    DatabaseRestored,
 }
 
 impl EventType {
@@ -98,6 +102,7 @@ impl EventType {
             EventType::ConfigChanged => "config.changed",
             EventType::PluginsChanged => "plugins.changed",
             EventType::ModuleStateChanged => "module.state_changed",
+            EventType::DatabaseRestored => "database.restored",
         }
     }
 
@@ -111,7 +116,7 @@ impl EventType {
     }
 
     /// Every registered type, in 02-architecture.md §3.2 table order.
-    pub const ALL: [EventType; 11] = [
+    pub const ALL: [EventType; 12] = [
         EventType::SystemStarted,
         EventType::LibraryRegistered,
         EventType::LibrarySettingsChanged,
@@ -123,6 +128,7 @@ impl EventType {
         EventType::ConfigChanged,
         EventType::PluginsChanged,
         EventType::ModuleStateChanged,
+        EventType::DatabaseRestored,
     ];
 
     /// The payload version this build publishes and understands.
@@ -140,7 +146,10 @@ impl EventType {
     /// stays inside the backend.
     #[must_use]
     pub fn is_ui_facing(self) -> bool {
-        matches!(self, EventType::ModuleStateChanged)
+        matches!(
+            self,
+            EventType::ModuleStateChanged | EventType::DatabaseRestored
+        )
     }
 
     /// The key prefix the event's `key` must use.
@@ -151,7 +160,9 @@ impl EventType {
     #[must_use]
     pub fn key_prefix(self) -> Option<&'static str> {
         match self {
-            EventType::SystemStarted | EventType::ConfigChanged => None,
+            EventType::SystemStarted | EventType::ConfigChanged | EventType::DatabaseRestored => {
+                None
+            }
             EventType::LibraryRegistered
             | EventType::LibrarySettingsChanged
             | EventType::SetupCompleted
@@ -471,6 +482,20 @@ pub struct LibrarySettingsChangedData {
     pub scraper: String,
 }
 
+/// The `data` payload for `metadata.applied`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MetadataAppliedData {
+    /// Library root.
+    pub media_root: String,
+    /// The movies this write actually changed; never empty.
+    pub movie_ids: Vec<i64>,
+    /// Poster address that was written; empty when there is no poster to download.
+    pub cover_remote: String,
+    /// Whether the same transaction cleared the movies' `cover_local`.
+    pub replace: bool,
+}
+
 /// The `data` payload for `playback.progress_saved`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -512,11 +537,12 @@ pub fn documented_payloads() -> BTreeMap<&'static str, &'static str> {
     map.insert("setup.completed", "");
     map.insert("fs.changed", "FsChangedData");
     map.insert("scan.completed", "ScanCompletedData");
-    map.insert("metadata.applied", "");
+    map.insert("metadata.applied", "MetadataAppliedData");
     map.insert("playback.progress_saved", "PlaybackProgressSavedData");
     map.insert("config.changed", "");
     map.insert("plugins.changed", "");
     map.insert("module.state_changed", "ModuleStateChangedData");
+    map.insert("database.restored", "");
     map
 }
 

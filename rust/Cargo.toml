@@ -83,9 +83,12 @@ arc-swap = "1"
 axum = "0.8"
 base64 = "0.22"
 bytes = "1"
+chardetng = "1"
 clap = { version = "4", features = ["derive"] }
 contracts = { version = "0.0.0", path = "crates/contracts" }
+encoding_rs = "0.8"
 flate2 = "1"
+futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
 hmac = "0.12"
@@ -93,7 +96,10 @@ http-body-util = "0.1"
 httpdate = "1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
-libc = "0.2"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "pnm", "tiff", "webp"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+jpeg-encoder = "0.7.1"
+md-5 = "0.10"
 mt-auth = { version = "0.0.0", path = "crates/mt-auth" }
 mt-localmeta = { version = "0.0.0", path = "crates/mt-localmeta" }
 mt-naming = { version = "0.0.0", path = "crates/mt-naming" }
@@ -102,9 +108,11 @@ mt-fs = { version = "0.0.0", path = "crates/mt-fs" }
 mt-ipc = { version = "0.0.0", path = "crates/mt-ipc" }
 mt-proc = { version = "0.0.0", path = "crates/mt-proc" }
 mt-store = { version = "0.0.0", path = "crates/mt-store" }
+pinyin = { version = "0.11", default-features = false, features = ["heteronym", "plain"] }
 regex = "1"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "charset", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["http2", "rustls-tls"] }
 ring = "0.17"
+roxmltree = "0.21"
 rusqlite = { version = "0.41.1", features = ["backup", "bundled", "hooks"] }
 rustix = { version = "1.1.6", features = ["process"] }
 sdk = { version = "0.0.0", path = "crates/sdk" }
@@ -117,14 +125,18 @@ subtle = "2"
 tar = "0.4"
 tempfile = "3"
 tokio = "1.54.1"
+tokio-util = "0.7"
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
 wasmtime = "50.0.5"
 wasmtime-wasi = "50.0.5"
+# Deflate goes through `flate2`, whose default backend is pure Rust.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.lints.rust]
-# mt-proc permits two documented process-group calls. Other libraries forbid unsafe at the crate root.
+# Crate roots forbid unsafe; this also covers tests and examples.
 unsafe_code = "deny"
 
 [profile.dev]

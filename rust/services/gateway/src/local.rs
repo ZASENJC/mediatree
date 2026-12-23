@@ -1,73 +1,35 @@
-//! The six routes the gateway answers itself, plus the health probe.
-//!
-//! 02-architecture.md section 2.1 assigns `mt-gateway` six route rows and ADR-007 says
-//! the gateway is otherwise a pure proxy:
-//!
-//! | route | auth | response |
-//! |---|---|---|
-//! | `GET /api/health` | public | `{"status": "ok", "checks": {"database": bool, "data_dir_writable": bool}}` |
-//! | `POST /api/auth/login` | public | `{"token": …, "ok": true}` / 409 / 401 |
-//! | `POST /api/auth/setup` | public | `{"token": …, "ok": true}` / 409 / 400 |
-//! | `GET /api/auth/status` | public | `{"need_auth": true, "auth_configured": bool}` |
-//! | `POST /api/media-token` | app | `{"token": …, "expires_at": int}` |
-//! | `POST /api/auth/change-password` | app | `{"ok": true}` |
-//!
-//! plus `POST /api/download-token` (DIFF-003, new in Rust).
-//!
-//! # Credential storage
-//!
-//! `store_auth_credentials` (`auth.py:31-35`) writes `config.json` and DIFF-006 requires
-//! that write be atomic and that a failed *read* refuse startup. Both belong to the host
-//! (C4 owns `config.json`), so this module does not touch the file: it returns a
-//! [`CredentialUpdate`] and the host persists it. That keeps red line 4 (no process
-//! globals) and DIFF-006's ownership intact, and it means a gateway test can exercise
-//! every auth route without a writable `data/` directory.
-//!
-//! # `/api/health` and the database
-//!
-//! Python's handler opens the database and writes a probe file
-//! (`main.py:141-146`), so "health check is read-only" was never true there. Red line 3
-//! forbids SQLite in this crate, so the database check becomes `GET /internal/ready` on
-//! the storage module: the same question ("is the database open and usable?") answered
-//! by the process that actually holds it. The `data_dir_writable` check stays local and
-//! stays a real probe, because a container with a read-only `data/` must report
-//! unhealthy rather than green (spec section 2.6).
+//! Answers the gateway writes itself. Texts that Python already had are kept verbatim.
+
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::Response;
 use serde_json::json;
 
-use crate::auth::{AuthState, CredentialCheck};
+use crate::auth::AuthState;
 
-/// A credential change the host must persist (DIFF-006: atomic write, and a read
-/// failure refuses startup - both host-side).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CredentialUpdate {
-    /// The new username.
-    pub user: String,
-    /// `pbkdf2:…`; `auth_pass` is cleared, exactly like `auth.py:32-34`.
-    pub password_hash: String,
-}
-
-/// Why a credential-bearing request was refused. Every variant is a frozen string from
-/// the spec; none may be translated (red line 9).
+/// Why a login, setup or password change was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuthFailure {
-    /// `409 {"detail": "Authentication is not initialized"}` - `/api/auth/login` before
-    /// setup.
+    /// Login before setup.
     NotInitialized,
-    /// `409 {"detail": "Authentication is already initialized"}` - `/api/auth/setup`
-    /// after setup.
+    /// Setup after setup.
     AlreadyInitialized,
-    /// `401 {"detail": "Invalid credentials"}` - a failed login or password change.
+    /// A failed login or password change.
     InvalidCredentials,
-    /// `400 {"detail": "username required"}` - from `valid_new_auth_credentials`.
+    /// Setup without a username.
     UsernameRequired,
-    /// `400 {"detail": "password must be at least 8 characters"}`.
+    /// Fewer than eight characters.
     PasswordTooShort,
-    /// `401 {"detail": "Unauthorized"}` - the ordinary middleware refusal.
+    /// No valid credential on a protected route.
     Unauthorized,
+    /// `config.json` could not be written.
+    NotSaved,
+    /// `config.json` could not be read.
+    ConfigUnreadable,
+    /// The instance had an administrator whose credentials are gone.
+    AdminLost,
 }
 
 impl AuthFailure {
@@ -78,10 +40,12 @@ impl AuthFailure {
             Self::NotInitialized | Self::AlreadyInitialized => StatusCode::CONFLICT,
             Self::InvalidCredentials | Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::UsernameRequired | Self::PasswordTooShort => StatusCode::BAD_REQUEST,
+            Self::NotSaved => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::ConfigUnreadable | Self::AdminLost => StatusCode::SERVICE_UNAVAILABLE,
         }
     }
 
-    /// The frozen `detail` string.
+    /// The `detail` text.
     #[must_use]
     pub fn detail(self) -> &'static str {
         match self {
@@ -91,21 +55,53 @@ impl AuthFailure {
             Self::UsernameRequired => "username required",
             Self::PasswordTooShort => "password must be at least 8 characters",
             Self::Unauthorized => "Unauthorized",
+            Self::NotSaved => {
+                "无法写入配置文件，账号未保存。请检查数据目录的权限和剩余空间。"
+            }
+            Self::ConfigUnreadable => {
+                "配置文件 config.json 无法读取，已锁定登录与初始化。请在服务器上从备份恢复该文件后重启。"
+            }
+            Self::AdminLost => {
+                "这个实例曾经有管理员，但账号信息已丢失，因此不允许重新建号。请从备份恢复数据目录中的 config.json 后重启，或在宿主机执行 docker exec <容器> mt-host reset-admin 重设管理员。"
+            }
         }
     }
 
-    /// The FastAPI-shaped envelope.
+    /// The JSON answer.
     #[must_use]
     pub fn response(self) -> Response {
-        json_response(self.status(), &json!({ "detail": self.detail() }))
+        let mut body = json!({ "detail": self.detail() });
+        if self == Self::AdminLost {
+            body["code"] = "admin_lost".into();
+        }
+        json_response(self.status(), &body)
     }
 }
 
-/// Build a JSON response with the exact header set Python produces.
+/// `429` for an address that failed too often.
+pub(crate) fn too_many_attempts(wait: Duration) -> Response {
+    let seconds = (wait.as_secs() + u64::from(wait.subsec_nanos() > 0)).max(1);
+    let detail = format!("登录失败次数过多，请在 {seconds} 秒后重试。");
+    let mut response = json_response(
+        StatusCode::TOO_MANY_REQUESTS,
+        &json!({ "detail": detail, "code": "too_many_attempts" }),
+    );
+    response
+        .headers_mut()
+        .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
+    response
+}
+
+/// A token nonce, or `None` when the system has no entropy and nothing may be signed.
+pub(crate) fn nonce() -> Option<String> {
+    mt_auth::token_nonce()
+        .inspect_err(|error| tracing::error!(%error, "no entropy; refusing to sign a token"))
+        .ok()
+}
+
+/// A JSON response with a length, like FastAPI's.
 #[must_use]
 pub fn json_response(status: StatusCode, value: &serde_json::Value) -> Response {
-    // `ensure_ascii=False`-equivalent: `serde_json::to_string` never escapes non-ASCII,
-    // so a Chinese `detail` is written as UTF-8 like FastAPI writes it.
     let body = value.to_string();
     let length = body.len();
     let mut response = Response::new(Body::from(body));
@@ -115,17 +111,11 @@ pub fn json_response(status: StatusCode, value: &serde_json::Value) -> Response 
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/json"),
     );
-    if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
-        headers.insert(header::CONTENT_LENGTH, value);
-    }
+    headers.insert(header::CONTENT_LENGTH, HeaderValue::from(length));
     response
 }
 
-/// `valid_new_auth_credentials` (`auth.py:38-43`).
-///
-/// The username is `strip()`ped by the caller and stored stripped; the password is not
-/// stripped and its length is counted in **characters**, not bytes - a 4-character CJK
-/// password is 4 characters (and 12 bytes), and Python's `len()` says 4.
+/// `valid_new_auth_credentials`. The length counts characters, like Python's `len()`.
 pub fn validate_new_credentials(username: &str, password: &str) -> Result<(), AuthFailure> {
     if username.trim().is_empty() {
         return Err(AuthFailure::UsernameRequired);
@@ -134,156 +124,6 @@ pub fn validate_new_credentials(username: &str, password: &str) -> Result<(), Au
         return Err(AuthFailure::PasswordTooShort);
     }
     Ok(())
-}
-
-/// What `/api/auth/login` answers.
-#[derive(Debug)]
-pub enum LoginOutcome {
-    /// `{"token": …, "ok": true}`.
-    Ok {
-        /// A 7-day session token.
-        token: String,
-    },
-    /// A 409 or 401 with the frozen detail.
-    Failed(AuthFailure),
-}
-
-/// The login branch of `routers/auth.py:18-26`.
-///
-/// Order matters: the `auth_configured` check comes **first**, so an uninitialised
-/// install answers 409 rather than 401. The transparent hash upgrade is returned rather
-/// than written, so the caller decides (see the module docs).
-#[must_use]
-pub fn login(
-    state: &AuthState,
-    username: &str,
-    password: &str,
-    now: i64,
-    nonce: &str,
-) -> (LoginOutcome, Option<CredentialUpdate>) {
-    if !state.configured() {
-        return (LoginOutcome::Failed(AuthFailure::NotInitialized), None);
-    }
-    match state.verify_credentials(username, password) {
-        CredentialCheck::Accepted { upgrade } => {
-            // `create_auth_session_token` (`security.py:85-88`) sets
-            // `expiry = int(time.time()) + AUTH_SESSION_TTL_SECONDS`; the signing function
-            // takes an absolute expiry, so the 7 days are added here.
-            let expiry = now + mt_auth::TokenKind::Session.ttl_seconds();
-            let Some(token) = state.sign_session(expiry, nonce) else {
-                // Unreachable: `configured` was checked above. Returning 401 rather than
-                // panicking keeps a request path panic-free.
-                return (LoginOutcome::Failed(AuthFailure::InvalidCredentials), None);
-            };
-            let update = upgrade.map(|password_hash| CredentialUpdate {
-                user: state.user.clone(),
-                password_hash,
-            });
-            (LoginOutcome::Ok { token }, update)
-        }
-        CredentialCheck::Rejected => (LoginOutcome::Failed(AuthFailure::InvalidCredentials), None),
-    }
-}
-
-/// What `/api/auth/setup` answers.
-#[derive(Debug)]
-pub enum SetupOutcome {
-    /// `{"token": …, "ok": true}`.
-    Ok {
-        /// A 7-day session token.
-        token: String,
-        /// The credentials to persist before answering.
-        update: CredentialUpdate,
-    },
-    /// A 409 or 400 with the frozen detail.
-    Failed(AuthFailure),
-}
-
-/// The setup branch of `routers/auth.py:29-39`.
-///
-/// `auth_configured` is checked **before** the new credentials are validated, so a
-/// second setup attempt is 409 rather than 400 - which is what stops an attacker from
-/// using `/api/auth/setup`'s error messages to probe the password policy on a configured
-/// server.
-#[must_use]
-pub fn setup(
-    state: &AuthState,
-    username: &str,
-    password: &str,
-    now: i64,
-    nonce: &str,
-) -> SetupOutcome {
-    if state.configured() {
-        return SetupOutcome::Failed(AuthFailure::AlreadyInitialized);
-    }
-    // `routers/auth.py:33` strips the username; the password is untouched.
-    let username = username.trim();
-    if let Err(failure) = validate_new_credentials(username, password) {
-        return SetupOutcome::Failed(failure);
-    }
-    let password_hash = mt_auth::hash_password(password);
-    // The setup response's token must be valid immediately, so it is signed with a
-    // state built from the *new* credentials. `configured` is true for it by
-    // construction (a non-empty username and a non-empty hash).
-    let just_configured = AuthState::new(username, password_hash.clone(), "", None);
-    let expiry = now + mt_auth::TokenKind::Session.ttl_seconds();
-    let Some(token) = just_configured.sign_session(expiry, nonce) else {
-        return SetupOutcome::Failed(AuthFailure::UsernameRequired);
-    };
-    SetupOutcome::Ok {
-        token,
-        update: CredentialUpdate {
-            user: username.to_string(),
-            password_hash,
-        },
-    }
-}
-
-/// What `/api/auth/change-password` answers (`main.py:407-423`).
-#[derive(Debug)]
-pub enum ChangeOutcome {
-    /// `{"ok": true}` and the credentials to persist.
-    Ok {
-        /// The new credentials.
-        update: CredentialUpdate,
-    },
-    /// A 401 or 400 with the frozen detail.
-    Failed(AuthFailure),
-}
-
-/// The password-change branch.
-///
-/// It requires **both** a valid session *and* the old password, in the request body -
-/// the comment in Python says "prevent token-only attacks", and that is exactly what it
-/// does: a stolen Bearer token cannot rotate the credentials to lock the owner out. The
-/// old credentials come from the body, not from the `Authorization` header.
-#[must_use]
-pub fn change_password(
-    state: &AuthState,
-    session_ok: bool,
-    old_username: &str,
-    old_password: &str,
-    new_username: &str,
-    new_password: &str,
-) -> ChangeOutcome {
-    if !session_ok
-        || !state
-            .verify_credentials(old_username, old_password)
-            .is_accepted()
-    {
-        return ChangeOutcome::Failed(AuthFailure::InvalidCredentials);
-    }
-    // Both fields are validated before anything is written.
-    let new_username = new_username.trim();
-    if let Err(failure) = validate_new_credentials(new_username, new_password) {
-        return ChangeOutcome::Failed(failure);
-    }
-    ChangeOutcome::Ok {
-        update: CredentialUpdate {
-            user: new_username.to_string(),
-            password_hash: mt_auth::hash_password(new_password),
-        },
-    }
 }
 
 /// The `checks` object of `/api/health`.
@@ -344,7 +184,7 @@ pub fn probe_data_dir(data_dir: &std::path::Path) -> bool {
     std::fs::remove_file(&probe).is_ok()
 }
 
-/// `/api/auth/status` (`routers/auth.py:42-44`).
+/// `/api/auth/status`.
 #[must_use]
 pub fn auth_status(state: &AuthState) -> Response {
     json_response(
@@ -356,294 +196,101 @@ pub fn auth_status(state: &AuthState) -> Response {
     )
 }
 
-/// `/api/media-token` (`routers/auth.py:47-53`).
-///
-/// The app-auth check is repeated here even though the middleware already ran it: the
-/// Python comment keeps it for the same reason, and a handler that can be called
-/// internally should not depend on where it was called from.
-#[must_use]
-pub fn media_token(state: &AuthState, app_ok: bool, now: i64, nonce: &str) -> Response {
-    if !app_ok {
-        return AuthFailure::Unauthorized.response();
+/// `/api/media-token`.
+pub(crate) fn media_token(state: &AuthState) -> Response {
+    let expires_at = mt_auth::now_unix() + mt_auth::TokenKind::Media.ttl_seconds();
+    match nonce().and_then(|nonce| state.sign_media(expires_at, &nonce)) {
+        Some(token) => json_response(
+            StatusCode::OK,
+            &json!({ "token": token, "expires_at": expires_at }),
+        ),
+        None => module_unavailable("gateway"),
     }
-    let expires_at = now + mt_auth::TokenKind::Media.ttl_seconds();
-    let Some(token) = state.sign_media(expires_at, nonce) else {
-        // DIFF-004: an unconfigured install cannot issue one, and `/api/media-token` is
-        // app-authenticated so `app_ok` is false in that state anyway.
-        return AuthFailure::Unauthorized.response();
-    };
-    json_response(
-        StatusCode::OK,
-        &json!({ "token": token, "expires_at": expires_at }),
-    )
 }
 
-/// `503 {"detail": "模块暂不可用", "code": "module_unavailable", "module": "<id>"}`
-/// (02-architecture.md section 4).
-///
-/// Built here rather than through `contracts::ErrorEnvelope` so the key order is fixed by
-/// the literal below: `detail`, `code`, `module`. `serde_json`'s `preserve_order` feature
-/// is enabled for this reason, and a harness that compares key order would otherwise see
-/// a diff on every 503.
+/// `408` for a client that stopped before the end of its request body.
+#[must_use]
+pub fn request_timeout() -> Response {
+    let body = json!({ "detail": "没有收到完整的请求内容，请检查网络后重试。" });
+    json_response(StatusCode::REQUEST_TIMEOUT, &body)
+}
+
+/// `503` for a module that takes no requests right now.
 #[must_use]
 pub fn module_unavailable(module: &str) -> Response {
-    let body = format!(
-        "{{\"detail\":\"{}\",\"code\":\"module_unavailable\",\"module\":{}}}",
-        contract_text::MODULE_UNAVAILABLE,
-        serde_json::Value::String(module.to_string())
-    );
-    let length = body.len();
-    let mut response = Response::new(Body::from(body));
-    *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
-    let headers = response.headers_mut();
-    headers.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
-    if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
-        headers.insert(header::CONTENT_LENGTH, value);
-    }
-    response
-}
-
-/// The frozen Chinese strings, re-exported from the contract crate so this crate does not
-/// keep a second copy (red line 9).
-mod contract_text {
-    pub use contracts::error::messages::MODULE_UNAVAILABLE;
+    json_response(
+        StatusCode::SERVICE_UNAVAILABLE,
+        &json!({
+            "detail": contracts::error::messages::MODULE_UNAVAILABLE,
+            "code": "module_unavailable",
+            "module": module,
+        }),
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mt_auth::hash_password;
-
-    const NOW: i64 = 1_704_067_200;
-    const NONCE: &str = "b8Nonce0-_abcdefghijklm";
-    const PASSWORD: &str = "B8MatrixPass1";
-
-    fn configured() -> AuthState {
-        AuthState::new("b8admin", hash_password(PASSWORD), "", None)
-    }
 
     #[test]
-    fn login_on_an_unconfigured_install_is_409_not_401() {
-        let state = AuthState::uninitialized(None);
-        let (outcome, update) = login(&state, "b8admin", PASSWORD, NOW, NONCE);
-        match outcome {
-            LoginOutcome::Failed(failure) => {
-                assert_eq!(failure, AuthFailure::NotInitialized);
-                assert_eq!(failure.status(), StatusCode::CONFLICT);
-                assert_eq!(failure.detail(), "Authentication is not initialized");
-            }
-            LoginOutcome::Ok { .. } => panic!("an unconfigured install must not log in"),
-        }
-        assert!(update.is_none());
-    }
-
-    #[test]
-    fn a_good_login_returns_a_seven_day_session_token() {
-        let state = configured();
-        let (outcome, update) = login(&state, "b8admin", PASSWORD, NOW, NONCE);
-        match outcome {
-            LoginOutcome::Ok { token } => {
-                assert!(state.verify_session(&token, NOW));
-                // 7 days = 604800 s; the token's expiry is `now + ttl`.
-                let expiry: i64 = token.split(':').nth(1).unwrap().parse().unwrap();
-                assert_eq!(expiry, NOW + 604_800);
-            }
-            LoginOutcome::Failed(failure) => panic!("expected success, got {failure:?}"),
-        }
-        assert!(update.is_none());
-    }
-
-    #[test]
-    fn a_bad_password_is_401_with_the_frozen_detail() {
-        let state = configured();
-        let (outcome, _) = login(&state, "b8admin", "B8MatrixPass9", NOW, NONCE);
-        match outcome {
-            LoginOutcome::Failed(failure) => {
-                assert_eq!(failure, AuthFailure::InvalidCredentials);
-                assert_eq!(failure.detail(), "Invalid credentials");
-            }
-            LoginOutcome::Ok { .. } => panic!("a wrong password must not log in"),
+    fn the_password_length_counts_characters_and_the_username_is_trimmed() {
+        for (username, password, expected) in [
+            ("   ", "longenough", Err(AuthFailure::UsernameRequired)),
+            ("admin", "short", Err(AuthFailure::PasswordTooShort)),
+            ("admin", "密码密码", Err(AuthFailure::PasswordTooShort)),
+            ("admin", "密码密码密码密码", Ok(())),
+            ("admin", "12345678", Ok(())),
+        ] {
+            assert_eq!(validate_new_credentials(username, password), expected);
         }
     }
 
     #[test]
-    fn a_legacy_sha256_hash_is_upgraded_by_the_answer() {
-        let legacy = mt_auth::legacy_sha256(PASSWORD);
-        let state = AuthState::new("b8admin", legacy, "", None);
-        let (outcome, update) = login(&state, "b8admin", PASSWORD, NOW, NONCE);
-        assert!(matches!(outcome, LoginOutcome::Ok { .. }));
-        let update = update.expect("the upgrade must be reported");
-        assert_eq!(update.user, "b8admin");
-        assert!(update.password_hash.starts_with("pbkdf2:"));
-    }
-
-    #[test]
-    fn setup_requires_a_stripped_username_and_eight_characters() {
-        let state = AuthState::uninitialized(None);
-        match setup(&state, "   ", "longenough", NOW, NONCE) {
-            SetupOutcome::Failed(failure) => {
-                assert_eq!(failure, AuthFailure::UsernameRequired);
-                assert_eq!(failure.detail(), "username required");
-            }
-            SetupOutcome::Ok { .. } => panic!("an empty username must be refused"),
+    fn the_health_body_has_the_python_key_order_and_status() {
+        for (database, data_dir_writable, status, text) in [
+            (true, true, 200, "ok"),
+            (true, false, 503, "error"),
+            (false, true, 503, "error"),
+        ] {
+            let checks = HealthChecks {
+                database,
+                data_dir_writable,
+            };
+            assert_eq!(checks.response().status(), status);
+            assert_eq!(
+                checks.body().to_string(),
+                format!(
+                    r#"{{"status":"{text}","checks":{{"database":{database},"data_dir_writable":{data_dir_writable}}}}}"#
+                )
+            );
         }
-        match setup(&state, "admin", "short", NOW, NONCE) {
-            SetupOutcome::Failed(failure) => {
-                assert_eq!(failure, AuthFailure::PasswordTooShort);
-                assert_eq!(failure.detail(), "password must be at least 8 characters");
-            }
-            SetupOutcome::Ok { .. } => panic!("a short password must be refused"),
-        }
-        // Exactly 8 characters is accepted...
-        assert!(matches!(
-            setup(&state, "admin", "12345678", NOW, NONCE),
-            SetupOutcome::Ok { .. }
-        ));
-        // ...and the length is counted in characters: four CJK characters are four.
-        assert!(matches!(
-            setup(&state, "admin", "密码密码", NOW, NONCE),
-            SetupOutcome::Failed(AuthFailure::PasswordTooShort)
-        ));
-        assert!(matches!(
-            setup(&state, "admin", "密码密码密码密码", NOW, NONCE),
-            SetupOutcome::Ok { .. }
-        ));
-    }
-
-    #[test]
-    fn setup_is_409_once_configured_and_strips_the_username() {
-        let state = configured();
-        match setup(&state, "attacker", "longenough", NOW, NONCE) {
-            SetupOutcome::Failed(failure) => {
-                assert_eq!(failure, AuthFailure::AlreadyInitialized);
-                assert_eq!(failure.detail(), "Authentication is already initialized");
-            }
-            SetupOutcome::Ok { .. } => panic!("a configured server must not be re-setup"),
-        }
-
-        let fresh = AuthState::uninitialized(None);
-        match setup(&fresh, "  admin  ", "longenough", NOW, NONCE) {
-            SetupOutcome::Ok { token, update } => {
-                assert_eq!(update.user, "admin", "the username is stored stripped");
-                // The token is valid against the *new* credentials.
-                let just_configured =
-                    AuthState::new(&update.user, update.password_hash.clone(), "", None);
-                assert!(just_configured.verify_session(&token, NOW));
-            }
-            SetupOutcome::Failed(failure) => panic!("expected success, got {failure:?}"),
-        }
-    }
-
-    #[test]
-    fn a_password_change_needs_both_the_session_and_the_old_password() {
-        let state = configured();
-        // Session only: refused.
-        assert!(matches!(
-            change_password(&state, true, "b8admin", "wrong", "b8admin", "newpassword"),
-            ChangeOutcome::Failed(AuthFailure::InvalidCredentials)
-        ));
-        // Old password only, no session: refused.
-        assert!(matches!(
-            change_password(&state, false, "b8admin", PASSWORD, "b8admin", "newpassword"),
-            ChangeOutcome::Failed(AuthFailure::InvalidCredentials)
-        ));
-        // Both: accepted.
-        assert!(matches!(
-            change_password(&state, true, "b8admin", PASSWORD, "b8admin", "newpassword"),
-            ChangeOutcome::Ok { .. }
-        ));
-        // And the new credentials are validated.
-        assert!(matches!(
-            change_password(&state, true, "b8admin", PASSWORD, "b8admin", "short"),
-            ChangeOutcome::Failed(AuthFailure::PasswordTooShort)
-        ));
-    }
-
-    #[test]
-    fn the_health_body_has_the_python_key_order() {
-        let body = HealthChecks {
-            database: true,
-            data_dir_writable: false,
-        }
-        .body()
-        .to_string();
-        assert_eq!(
-            body,
-            r#"{"status":"error","checks":{"database":true,"data_dir_writable":false}}"#
-        );
-    }
-
-    #[test]
-    fn health_is_200_when_both_checks_pass_and_503_otherwise() {
-        assert_eq!(
-            HealthChecks {
-                database: true,
-                data_dir_writable: true
-            }
-            .response()
-            .status(),
-            StatusCode::OK
-        );
-        assert_eq!(
-            HealthChecks {
-                database: true,
-                data_dir_writable: false
-            }
-            .response()
-            .status(),
-            StatusCode::SERVICE_UNAVAILABLE
-        );
     }
 
     #[test]
     fn the_data_dir_probe_really_writes() {
-        let dir =
-            std::env::temp_dir().join(format!("mt-gateway-health-{}-{}", std::process::id(), NOW));
+        let dir = std::env::temp_dir().join(format!("mt-gateway-health-{}", std::process::id()));
         assert!(probe_data_dir(&dir));
         assert!(!dir.join(".healthcheck").exists(), "the probe is removed");
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    #[test]
-    fn the_503_envelope_is_the_documented_one() {
+    #[tokio::test]
+    async fn the_503_envelope_keeps_its_key_order() {
         let response = module_unavailable("catalog");
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-        // Key order, verbatim.
-        let expected =
-            "{\"detail\":\"模块暂不可用\",\"code\":\"module_unavailable\",\"module\":\"catalog\"}";
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
         assert_eq!(
-            response
-                .headers()
-                .get(header::CONTENT_LENGTH)
-                .unwrap()
-                .to_str()
-                .unwrap(),
-            expected.len().to_string()
+            body,
+            r#"{"detail":"模块暂不可用","code":"module_unavailable","module":"catalog"}"#
         );
     }
 
     #[test]
-    fn media_tokens_expire_in_six_hours() {
-        let state = configured();
-        let response = media_token(&state, true, NOW, NONCE);
-        assert_eq!(response.status(), StatusCode::OK);
-        // The body is checked through the same helper the router uses.
-        let expires_at = NOW + 21_600;
-        let token = state.sign_media(expires_at, NONCE).unwrap();
-        assert!(state.verify_media(&token, NOW));
-        assert!(state.verify_media(&token, expires_at));
-        assert!(!state.verify_media(&token, expires_at + 1));
-    }
-
-    #[test]
-    fn media_token_requires_an_app_session() {
-        let state = configured();
-        assert_eq!(
-            media_token(&state, false, NOW, NONCE).status(),
-            StatusCode::UNAUTHORIZED
-        );
+    fn the_wait_is_rounded_up() {
+        let response = too_many_attempts(Duration::from_millis(1200));
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response.headers()[header::RETRY_AFTER], "2");
     }
 }

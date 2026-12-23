@@ -54,4 +54,6 @@ pub use ndjson::{NdjsonReader, NdjsonWriter};
 pub use server::{
     auth_error_response, read_request, write_response, Request, Response, Server, ServerConfig,
 };
+#[cfg(unix)]
+pub use socket::connect_async;
 pub use socket::{connect, Endpoint, IpcError, IpcStream};

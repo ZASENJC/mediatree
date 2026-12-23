@@ -198,6 +198,11 @@ export class FeatureRuntime {
     return this.mounted.has(featureId)
   }
 
+  /** 是否正挂在 `element` 上。同一功能换了挂载点后，旧挂载点不能再动它。 */
+  isMountedIn(featureId: string, element: HTMLElement): boolean {
+    return this.mounted.get(featureId)?.element === element
+  }
+
   mountedIds(): string[] {
     return [...this.mounted.keys()]
   }
@@ -258,6 +263,13 @@ export class FeatureRuntime {
    */
   unmount(featureId: string, options: { snapshot?: boolean } = {}): Promise<unknown> {
     return this.enqueue(featureId, () => this.unmountNow(featureId, options))
+  }
+
+  /** 挂载点消失时调用：只卸载仍挂在这个元素上的实例。 */
+  unmountFrom(featureId: string, element: HTMLElement): Promise<unknown> {
+    return this.enqueue(featureId, async () => {
+      if (this.isMountedIn(featureId, element)) await this.unmountNow(featureId)
+    })
   }
 
   private async unmountNow(featureId: string, options: { snapshot?: boolean } = {}): Promise<unknown> {

@@ -1,6 +1,9 @@
-import { clearCache, request } from './client'
+import { authHeaders, clearCache, request } from './client'
+import { downloadFile } from './download'
+import { apiErrorFrom } from './errors'
+import type { RestoreResult } from './platform'
 import { appendMediaToken, ensureMediaToken, resolveApiUrl, resolveMediaUrl } from './mediaUrls'
-import { clearActiveLibrary, getActiveLibrary, getApiBase, getToken, setToken } from './session'
+import { clearActiveLibrary, getActiveLibrary, getApiBase, setToken } from './session'
 import type {
   Category,
   Config,
@@ -11,7 +14,7 @@ import type {
   MediaRoot,
   Movie,
   ScrapeMediaType,
-  ScrapeSearchResult,
+  ScrapeSearchResponse,
   ScraperInfo,
   ScraperPlugin,
   SubtitleTrack,
@@ -25,6 +28,7 @@ export const api = {
 
   login: (username: string, password: string) =>
     request<{ token: string; ok: boolean }>('/auth/login', {
+      keepSession: true,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
@@ -32,6 +36,7 @@ export const api = {
 
   setupAuth: (username: string, password: string) =>
     request<{ token: string; ok: boolean }>('/auth/setup', {
+      keepSession: true,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
@@ -53,10 +58,10 @@ export const api = {
     return request<{ tree: FolderNode[] }>(url, undefined, cacheKey)
   },
 
-  search: (q: string, field?: string) => {
+  search: (q: string, field?: string, signal?: AbortSignal) => {
     const lib = getActiveLibrary()
     const url = `/search?q=${encodeURIComponent(q)}${field ? `&field=${encodeURIComponent(field)}` : ''}${lib ? `&media_root=${encodeURIComponent(lib)}` : ''}`
-    return request<{ movies: Movie[]; total: number }>(url)
+    return request<{ movies: Movie[]; total: number }>(url, { signal })
   },
 
   movies: (params?: {
@@ -272,25 +277,17 @@ export const api = {
   subtitleUrl: (movieId: number, trackIndex: number) => appendMediaToken(`${getApiBase()}/subtitle/${movieId}/${trackIndex}`),
 
   subtitleContent: async (movieId: number, trackIndex: number) => {
-    const headers: Record<string, string> = {}
-    const token = getToken()
-    if (token) headers['Authorization'] = `Bearer ${token}`
-    const res = await fetch(`${getApiBase()}/subtitle-content/${movieId}/${trackIndex}`, { headers })
-    if (!res.ok) throw new Error(await res.text())
+    const res = await fetch(`${getApiBase()}/subtitle-content/${movieId}/${trackIndex}`, { headers: authHeaders() })
+    if (!res.ok) throw await apiErrorFrom(res)
     return res.text()
   },
 
   subtitleFonts: () => request<{ fonts: { name: string; size: number; family: string }[] }>('/subtitle-fonts'),
 
-  uploadFont: async (file: File) => {
+  uploadFont: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
-    const headers: Record<string, string> = {}
-    const token = getToken()
-    if (token) headers['Authorization'] = `Bearer ${token}`
-    const res = await fetch(`${getApiBase()}/subtitle-fonts/upload`, { method: 'POST', headers, body: formData })
-    if (!res.ok) throw new Error(await res.text())
-    return res.json()
+    return request<{ ok: boolean }>('/subtitle-fonts/upload', { method: 'POST', body: formData })
   },
 
   deleteFont: (name: string) => request<{ ok: boolean }>(`/subtitle-fonts/${encodeURIComponent(name)}`, { method: 'DELETE' }),
@@ -298,8 +295,6 @@ export const api = {
   defaultSubtitleFontUrl: () => `${getApiBase()}/subtitle-fonts/default`,
 
   fontUrl: (name: string) => `${getApiBase()}/subtitle-fonts/${name.split('/').map(encodeURIComponent).join('/')}`,
-
-  cachedCoverUrl: (cacheKey: string) => `${getApiBase()}/cached-cover/${cacheKey}`,
 
   episodeStillUrl: (movieId: number) => appendMediaToken(`${getApiBase()}/episode-still/${movieId}`),
 
@@ -323,7 +318,13 @@ export const api = {
       body: JSON.stringify({ media_root: mediaRoot }),
     }),
 
-  backupUrl: (type: 'core' | 'full') => `${getApiBase()}/backup?backup_type=${type}`,
+  downloadBackup: (type: 'core' | 'full') => downloadFile(`/backup?backup_type=${type}`),
+
+  restoreBackupFile: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return request<RestoreResult>('/restore/upload', { method: 'POST', body: formData })
+  },
 
   getRecentWatched: (limit?: number, offset?: number) => {
     const qs = new URLSearchParams()
@@ -345,7 +346,7 @@ export const api = {
     }),
 
   searchScrape: (query: string, scraper?: string, mediaRoot?: string) =>
-    request<{ results: ScrapeSearchResult[] }>('/search-scrape', {
+    request<ScrapeSearchResponse>('/search-scrape', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, scraper: scraper || 'tmdb_movie', media_root: mediaRoot || getActiveLibrary() }),
@@ -420,12 +421,9 @@ export const api = {
     }
     const formData = new FormData()
     formData.append('file', urlOrFile)
-    const headers: Record<string, string> = {}
-    const token = getToken()
-    if (token) headers['Authorization'] = `Bearer ${token}`
-    return fetch(`${getApiBase()}/movies/${movieId}/cover`, { method: 'POST', headers, body: formData }).then(r => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      return r.json()
+    return request<{ ok: boolean; cover_local?: string; cover_remote?: string }>(`/movies/${movieId}/cover`, {
+      method: 'POST',
+      body: formData,
     })
   },
 
@@ -503,6 +501,8 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ old_username: oldUsername, old_password: oldPassword, new_username: newUsername, new_password: newPassword }),
+      // 401 表示旧密码不对，不是登录过期。
+      keepSession: true,
     }),
 
   resolveUrl: resolveApiUrl,

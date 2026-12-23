@@ -8,6 +8,31 @@ publish.workspace = true
 description = "Scraping orchestration, manual scrape, plugin management and TMDB pass-through"
 
 [dependencies]
+axum = { workspace = true, features = ["multipart"] }
+contracts.workspace = true
+futures-util = { workspace = true, features = ["std"] }
+mt-fs.workspace = true
+mt-localmeta.workspace = true
+mt-naming.workspace = true
+mt-store.workspace = true
+sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+storage-api.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+hmac.workspace = true
+sdk = { workspace = true, features = ["testkit"] }
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+zip.workspace = true
+
+[[bin]]
+name = "mod-metadata"
+path = "src/main.rs"
 
 [lints]
 workspace = true

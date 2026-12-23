@@ -12,7 +12,7 @@
 //! * `/api/subtitle-file/{id}/{i}/{name}` can serve `.vtt`, which is `text/vtt` - a
 //!   text type, but it is a byte stream on a `Range`-capable route.
 //!
-//! So the decision is made on **the route** (from `contracts::ROUTES`) plus the status
+//! So the decision is made on **the route** plus the status
 //! code, and the content type is only consulted to reject already-compressed bodies.
 //! That is why the gateway does not use `tower_http::CompressionLayer`: its predicate
 //! is content-type only, and getting the route-level exceptions right through its
@@ -30,8 +30,6 @@ pub(crate) use streaming::{stream_response, GzipFooter};
 
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
-use flate2::write::GzEncoder;
-use flate2::Compression;
 
 /// Responses smaller than this are not worth compressing: gzip adds ~20 bytes of
 /// framing, and the smallest JSON error in the contract (`{"detail":"Unauthorized"}`)
@@ -40,15 +38,16 @@ pub const MIN_COMPRESS_BYTES: usize = 256;
 
 /// Route prefixes that are always byte streams, whatever their `Content-Type` says
 /// (spec section 9).
-pub const NEVER_COMPRESS_PREFIXES: &[&str] = &[
-    "/api/stream/",
-    "/api/media/",
-    "/api/subtitle-file/",
-    "/api/backup",
-];
+pub const NEVER_COMPRESS_PREFIXES: &[&str] =
+    &["/api/stream/", "/api/media/", "/api/subtitle-file/"];
 
 /// Additional exact paths excluded for the same reason.
-pub const NEVER_COMPRESS_EXACT: &[&str] = &["/api/restore/upload", "/api/fonts"];
+pub const NEVER_COMPRESS_EXACT: &[&str] = &[
+    "/api/backup",
+    "/api/events",
+    "/api/restore/upload",
+    "/api/fonts",
+];
 
 /// Compression policy for one response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -319,39 +318,6 @@ fn is_compressed_type(content_type: &str) -> bool {
         || content_type.starts_with("application/x-tar")
 }
 
-/// gzip `body` and rewrite the response headers.
-///
-/// `Content-Length` is replaced with the compressed length rather than dropped: a
-/// known length lets the client show progress, and axum will use it for a
-/// non-chunked response. `Vary: Accept-Encoding` is added because the same URL now has
-/// two possible representations, and a shared cache that ignores `Vary` would hand a
-/// gzip body to a client that cannot read it.
-#[must_use]
-pub fn compress_response(response: Response, body: Vec<u8>) -> Response {
-    let compressed = gzip(&body);
-    let (mut parts, _) = response.into_parts();
-    set_gzip_headers(&mut parts.headers);
-    if let Ok(value) = HeaderValue::from_str(&compressed.len().to_string()) {
-        parts.headers.insert(header::CONTENT_LENGTH, value);
-    }
-    Response::from_parts(parts, axum::body::Body::from(compressed))
-}
-
-/// gzip bytes with a fixed, deterministic header (mtime 0).
-///
-/// The mtime field is zeroed so two identical bodies produce identical bytes: A6's
-/// corpus compares decompressed content (DIFF-013) and does not care, but a
-/// deterministic encoder makes a future byte-comparison test possible and costs
-/// nothing here.
-#[must_use]
-pub fn gzip(bytes: &[u8]) -> Vec<u8> {
-    use std::io::Write;
-    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-    // `write_all` on an in-memory encoder cannot fail; the `expect` documents that.
-    encoder.write_all(bytes).expect("in-memory gzip write");
-    encoder.finish().expect("in-memory gzip finish")
-}
-
 /// Negotiate gzip without losing other `Vary` fields. A streaming representation's
 /// final length is unknown until the gzip trailer is written.
 fn set_gzip_headers(headers: &mut HeaderMap) {
@@ -507,50 +473,5 @@ mod tests {
             ),
             Policy::PassThrough(Reason::TooSmall)
         );
-    }
-
-    #[test]
-    fn gzip_round_trips_and_is_deterministic() {
-        let body = b"{\"detail\":\"Unauthorized\"}".repeat(100);
-        let first = gzip(&body);
-        let second = gzip(&body);
-        assert_eq!(first, second, "the encoder must be deterministic");
-        assert!(first.len() < body.len(), "gzip should shrink repetition");
-
-        // And it decompresses back to the input.
-        use std::io::Read;
-        let mut decoder = flate2::read::GzDecoder::new(first.as_slice());
-        let mut restored = Vec::new();
-        decoder.read_to_end(&mut restored).unwrap();
-        assert_eq!(restored, body);
-    }
-
-    #[test]
-    fn compressing_rewrites_the_headers() {
-        let mut response = Response::new(axum::body::Body::empty());
-        response.headers_mut().insert(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("application/json"),
-        );
-        let body = b"{}".repeat(500);
-        let compressed = compress_response(response, body.clone());
-        assert_eq!(
-            compressed.headers().get(header::CONTENT_ENCODING).unwrap(),
-            "gzip"
-        );
-        assert_eq!(
-            compressed.headers().get(header::VARY).unwrap(),
-            "accept-encoding"
-        );
-        // The declared length is the compressed one, not the original.
-        let declared: usize = compressed
-            .headers()
-            .get(header::CONTENT_LENGTH)
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .parse()
-            .unwrap();
-        assert!(declared < body.len());
     }
 }

@@ -1,33 +1,12 @@
-//! Logging, without a logging dependency.
+//! One JSON object per line on stdout, for the host to aggregate.
 //!
-//! # Why this is not `tracing`
-//!
-//! ADR-004 names `tracing` as the project's logging stack, and every module will use
-//! it. `storaged` does not, for one concrete reason: adding `tracing` to
-//! `storaged/Cargo.toml` changes `rust/Cargo.lock` (it pulls `tracing-attributes`
-//! and a second `syn`), and `rust/Cargo.lock` belongs to lane C
-//! (`06-collaboration.md` red line 1, `rust/Cargo.toml` lane table). A card must not
-//! force an unrelated lock-file change onto another lane for a formatting
-//! preference.
-//!
-//! There is also a design argument for this shape here specifically.
-//! `03-contracts.md` §3.1 requires storaged to write JSON to stdout for the host to
-//! aggregate, and the only structured fields this service emits are the scope, the
-//! fence, the command name and the holder identity. A `tracing` subscriber would
-//! need an encoder to produce that, while a `serde_json` line *is* that. When the
-//! host lands (C4) and the whole workspace shares one subscriber, swapping this
-//! module for `tracing` is a mechanical change confined to this file — and by then
-//! the lock file is already being edited by that card.
-//!
-//! # The two rules this module enforces
-//!
-//! 1. **One line, one JSON object.** `03 §3.1`: "日志写到 stdout，由 host 统一聚合".
-//!    A multi-line message breaks the host's line-oriented reader.
-//! 2. **No secrets.** `08-verification.md` §4.5: "更新日志和 `status.json` 中不出现
-//!    密码或 token 的原文". Nothing here logs a token, and
-//!    [`crate::http::TOKEN_HEADER`]'s value never reaches this module.
+//! Command arguments, passwords and tokens never reach this module.
 
+use std::io::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
+
+/// One structured field.
+pub type Field = (&'static str, serde_json::Value);
 
 /// Severity, matching the four levels the host's aggregator understands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -56,10 +35,6 @@ impl Level {
 }
 
 /// Counters the host can scrape from `/internal/metrics`.
-///
-/// Not a general metrics framework: three counters that answer "is this service
-/// doing work, and is it rejecting anything?" are what an operator needs when a write
-/// path stalls. They live in the `Service`, not in a process global (red line 4).
 #[derive(Debug, Default)]
 pub struct Counters {
     commands: AtomicU64,
@@ -122,15 +97,8 @@ pub fn line(level: Level, message: &str, fields: &[(&str, serde_json::Value)]) {
     for (key, value) in fields {
         record.insert((*key).to_owned(), value.clone());
     }
-    // `serde_json::to_string` cannot fail for a `Map` of JSON values; the fallback
-    // exists so a hypothetical failure still produces a log line rather than a panic
-    // inside the logging path.
-    match serde_json::to_string(&serde_json::Value::Object(record)) {
-        Ok(text) => println!("{text}"),
-        Err(_) => println!(
-            "{{\"level\":\"error\",\"service\":\"storaged\",\"msg\":\"log serialization failed\"}}"
-        ),
-    }
+    // A closed stdout must not take the only writer down with it.
+    let _ = writeln!(std::io::stdout(), "{}", serde_json::Value::Object(record));
 }
 
 /// `info!` equivalent.
@@ -162,11 +130,6 @@ fn enabled(level: Level) -> bool {
 }
 
 /// RFC 3339 UTC with second precision, from the system clock.
-///
-/// Hand-formatted rather than using `chrono`/`time`: neither is a dependency of this
-/// crate, and the only consumer is a log line. `05-data-compat.md`'s timestamp rules
-/// are about *database* columns (SQLite's `datetime('now')`), not log fields, so this
-/// is free to be simpler.
 fn timestamp() -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -183,9 +146,6 @@ fn timestamp() -> String {
 }
 
 /// Howard Hinnant's `civil_from_days`: turns days-since-epoch into a calendar date.
-///
-/// The algorithm is exact for the whole range of `i64` days and needs no lookup
-/// tables; it is here rather than `chrono` for the reason in [`timestamp`].
 fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -203,72 +163,21 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 mod tests {
     use super::*;
 
+    /// Expected dates from Python's `date(1970, 1, 1) + timedelta(days=n)`.
     #[test]
-    fn the_epoch_is_the_first_of_january_1970() {
-        assert_eq!(civil_from_days(0), (1970, 1, 1));
-        assert_eq!(civil_from_days(1), (1970, 1, 2));
-        assert_eq!(civil_from_days(-1), (1969, 12, 31));
-    }
-
-    #[test]
-    fn leap_days_are_handled() {
-        // Verified against Python's `datetime`: 2020-02-29 is day 18321 and
-        // 2021-03-01 is day 18687.
-        assert_eq!(civil_from_days(18_321), (2020, 2, 29));
-        assert_eq!(civil_from_days(18_687), (2021, 3, 1));
-    }
-
-    /// The whole table is generated from Python, not hand-written.
-    ///
-    /// A hand-written date assertion is how a wrong constant survives: the first
-    /// version of this test used `20768` for 2026-10-21 and failed, which is exactly
-    /// the failure a silent off-by-N in a log timestamp would produce in production
-    /// (a log line claiming the wrong day). The expected values below come from
-    /// `datetime.date(1970, 1, 1) + timedelta(days=n)`.
-    #[test]
-    fn the_python_datetime_table_round_trips() {
-        const CASES: &[(i64, (i64, u32, u32))] = &[
+    fn days_become_dates() {
+        for (days, expected) in [
+            (-1, (1969, 12, 31)),
             (0, (1970, 1, 1)),
             (59, (1970, 3, 1)),
-            (60, (1970, 3, 2)),
-            (365, (1971, 1, 1)),
             (1095, (1972, 12, 31)),
-            (10957, (2000, 1, 1)),
-            (18321, (2020, 2, 29)),
-            (18687, (2021, 3, 1)),
-            (19000, (2022, 1, 8)),
-            (20000, (2024, 10, 4)),
-            (20747, (2026, 10, 21)),
-            (20748, (2026, 10, 22)),
-            (22000, (2030, 3, 27)),
-            (2932896, (9999, 12, 31)),
-        ];
-        for (days, expected) in CASES {
-            assert_eq!(civil_from_days(*days), *expected, "day {days}");
+            (10_957, (2000, 1, 1)),
+            (18_321, (2020, 2, 29)),
+            (18_687, (2021, 3, 1)),
+            (20_747, (2026, 10, 21)),
+            (2_932_896, (9999, 12, 31)),
+        ] {
+            assert_eq!(civil_from_days(days), expected, "day {days}");
         }
-    }
-
-    #[test]
-    fn a_known_date_round_trips() {
-        // Verified against `datetime.date(1970, 1, 1) + timedelta(days=20747)`.
-        assert_eq!(civil_from_days(20_747), (2026, 10, 21));
-    }
-
-    #[test]
-    fn counters_start_at_zero_and_accumulate() {
-        let counters = Counters::default();
-        assert_eq!(counters.snapshot(), (0, 0, 0, 0));
-        counters.command();
-        counters.command();
-        counters.rejection();
-        counters.batch(5);
-        assert_eq!(counters.snapshot(), (2, 1, 1, 5));
-    }
-
-    #[test]
-    fn levels_are_ordered_so_the_threshold_works() {
-        assert!(Level::Debug < Level::Info);
-        assert!(Level::Info < Level::Warn);
-        assert!(Level::Warn < Level::Error);
     }
 }

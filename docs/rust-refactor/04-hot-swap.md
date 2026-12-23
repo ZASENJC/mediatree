@@ -92,7 +92,7 @@ updater 拿到新版本应用包后，与当前已安装的版本做比较，自
 1. 应用壳启动，请求 `GET {serverUrl}/modules/manifest.json`，同时校验签名，以及 `shell_min` / `sdk` 是否兼容。
 2. 成功后，按清单中的 import map 和功能包入口地址加载（地址里带不可变的 hash）。
 3. 以下情况一律**回退到应用壳内置版本**：网络失败、签名错误、版本不兼容、服务器没有清单接口（Python 后端）。内置版本在 Web 构建中来自 `dist/modules/`，在 Android 中来自打包进 APK 的 `dist/modules/`。
-4. 回退时在 `/settings` 的模块面板中显示“正在使用内置版本”，不弹窗打扰用户。
+4. 回退时在 `/settings` 的模块面板中显示“正在使用内置版本”，不弹窗打扰用户。旧后端和窄屏不显示这个面板。
 
 ### 6.2 运行中替换
 - 应用壳订阅 `/api/events` 中的 `module.state_changed`，以及前端清单的变化（`manifest.version` 改变）。

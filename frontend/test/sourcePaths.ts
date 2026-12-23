@@ -22,11 +22,24 @@ export const SRC = {
   favorites: 'features/favorites/Favorites.tsx',
   folderPage: 'features/folder/FolderPage.tsx',
   folderTitle: 'features/folder/folderTitle.tsx',
-  movieCard: 'features/folder/MovieCard.tsx',
-  movieCardCover: 'features/folder/movieCardCover.ts',
+  movieCard: 'components/MovieCard.tsx',
+  movieCardCover: 'components/movieCardCover.ts',
   videoPlayer: 'features/player/VideoPlayer.tsx',
   detail: 'features/detail/Detail.tsx',
   setupWizard: 'features/setup/SetupWizard.tsx',
 } as const
+
+/** 设置页拆成多个文件，对它的文本断言针对整个功能目录，而不是某一个文件。 */
+export const SETTINGS_SOURCES = [
+  SRC.settings,
+  'features/settings/settingsUi.tsx',
+  'features/settings/ThemePanel.tsx',
+  'features/settings/AccountPanel.tsx',
+  'features/settings/BackupPanel.tsx',
+  'features/settings/AutoBackupPanel.tsx',
+  'features/settings/UpdatePanel.tsx',
+  'features/settings/ChangelogModal.tsx',
+  'features/settings/ServicesPanel.tsx',
+] as const
 
 export type SourcePathKey = keyof typeof SRC

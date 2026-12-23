@@ -29,6 +29,7 @@ import type {
   MediaRoot,
   Movie,
   ScrapeMediaType,
+  ScrapeSearchResponse,
   ScrapeSearchResult,
   ScraperInfo,
 } from '../../sdk/api/types'
@@ -110,6 +111,13 @@ export function createHomeApi(ctx: FeatureContext) {
         })}`,
       ),
 
+    /** 直接放在媒体库根目录的影片；Python 后端没有这个接口。 */
+    looseMovies: (params: { sort: string; limit: number; offset: number }, signal: AbortSignal) =>
+      get<{ movies: Movie[]; total: number }>(
+        `/loose-movies${query({ media_root: withLibrary(ctx), ...params })}`,
+        { signal },
+      ),
+
     getAlternativeCovers: (movieId: number) =>
       get<{ covers: AlternativeCover[] }>(`/movies/${movieId}/alternative-covers`),
 
@@ -134,7 +142,7 @@ export function createHomeApi(ctx: FeatureContext) {
       }),
 
     searchScrape: (searchQuery: string, scraper?: string, mediaRoot?: string, signal?: AbortSignal) =>
-      post<{ results: ScrapeSearchResult[] }>(
+      post<ScrapeSearchResponse>(
         '/search-scrape',
         {
           query: searchQuery,

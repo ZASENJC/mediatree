@@ -1,0 +1,398 @@
+//! Golden tests against `fixtures/golden/scan` over the fixture library.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::{json, Value};
+
+use crate::*;
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .canonicalize()
+        .unwrap()
+}
+
+fn golden(file: &str) -> Value {
+    let path = repo().join("fixtures/golden").join(file);
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn media() -> String {
+    repo().join("fixtures/media").to_str().unwrap().to_owned()
+}
+
+/// Golden paths are relative, with `.` for the media root.
+fn absolute(root: &str, relative: &Value) -> String {
+    match relative.as_str().unwrap() {
+        "." | "" => root.to_owned(),
+        path => join(root, path),
+    }
+}
+
+fn relative(root: &str, path: Option<String>) -> Value {
+    path.map_or(Value::Null, |path| {
+        path.strip_prefix(&format!("{root}/")).unwrap().into()
+    })
+}
+
+/// Git does not keep empty directories.
+fn exists(path: &str) -> bool {
+    Path::new(path).exists()
+}
+
+fn write(root: &Path, name: &str, content: &[u8]) {
+    let path = root.join(name);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, content).unwrap();
+}
+
+#[test]
+fn folder_names() {
+    for row in golden("scan/should_skip_dir.json")["results"]
+        .as_array()
+        .unwrap()
+    {
+        assert_eq!(
+            should_skip_dir(row["input"].as_str().unwrap()),
+            row["should_skip"],
+            "{row}"
+        );
+    }
+    let years = golden("scan/extract_year_from_name.json");
+    for key in ["results", "fixture_directories"] {
+        for row in years[key].as_array().unwrap() {
+            let year = extract_year_from_name(row["input"].as_str().unwrap());
+            assert_eq!(json!(year), row["year"], "{row}");
+        }
+    }
+    for row in golden("scan/detect_special_parent_levels.json")["results"]
+        .as_array()
+        .unwrap()
+    {
+        let levels = detect_special_parent_levels(row["input"].as_str().unwrap());
+        assert_eq!(json!(levels), row["result"], "{row}");
+    }
+}
+
+#[test]
+fn covers_and_nfo_files() {
+    let (disk, root) = (DiskFs, media());
+    let mut dirs = DirCache::new(&disk);
+    let file = golden("scan/cover_and_nfo_lookup.json");
+    let mut checked = 0;
+    for row in file["directories"].as_array().unwrap() {
+        let dir = absolute(&root, &row["dir"]);
+        let cover = relative(&root, find_cover(&mut dirs, &dir));
+        assert_eq!(cover, row["find_cover"], "{row}");
+        let nfo = relative(&root, find_nfo_file(&mut dirs, &dir, true));
+        assert_eq!(nfo, row["find_nfo_file"], "{row}");
+        checked += usize::from(exists(&dir));
+    }
+    assert!(checked >= 35);
+    for row in file["recursive_from_each_dir"].as_array().unwrap() {
+        let dir = absolute(&root, &row["dir"]);
+        if exists(&dir) {
+            let cover = relative(&root, find_cover_recursive(&mut dirs, &dir, &root));
+            assert_eq!(cover, row["find_cover_recursive"], "{row}");
+        }
+    }
+}
+
+// DIFF-094
+#[test]
+fn cover_choice_is_fixed() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().to_str().unwrap();
+    let mut left: Vec<_> = COVER_NAMES.iter().rev().copied().collect();
+    left.extend(["b.jpg", "a.jpg", "0.png"]);
+    for name in &left {
+        write(folder.path(), name, b"");
+    }
+    let mut chosen = Vec::new();
+    while !left.is_empty() {
+        let cover = find_cover(&mut DirCache::new(&DiskFs), path).unwrap();
+        let name = split_path(&cover).1.to_owned();
+        std::fs::remove_file(cover).unwrap();
+        left.retain(|other| *other != name);
+        chosen.push(name);
+    }
+    let expected: Vec<_> = COVER_NAMES
+        .into_iter()
+        .chain(["a.jpg", "b.jpg", "0.png"])
+        .collect();
+    assert_eq!(chosen, expected);
+    assert_eq!(find_cover(&mut DirCache::new(&DiskFs), path), None);
+}
+
+fn nfo_json(nfo: &Nfo) -> Value {
+    let mut fields = json!({
+        "nfo_type": nfo.nfo_type,
+        "title": nfo.title,
+        "original_title": nfo.original_title,
+        "plot": nfo.plot,
+        "year": nfo.year,
+        "premiered": nfo.premiered,
+        "rating": nfo.rating,
+        "runtime": nfo.runtime,
+        "genre": nfo.genre,
+        "actors": (!nfo.actors.is_empty()).then_some(&nfo.actors),
+        "director": nfo.director,
+        "studio": nfo.studio,
+    });
+    fields
+        .as_object_mut()
+        .unwrap()
+        .retain(|_, value| !value.is_null());
+    fields
+}
+
+#[test]
+fn nfo_files() {
+    let root = media();
+    for row in golden("scan/parse_nfo.json")["results"].as_array().unwrap() {
+        let nfo = parse_nfo(&DiskFs, &absolute(&root, &row["file"]));
+        let fields = nfo.as_ref().map_or_else(|| json!({}), nfo_json);
+        assert_eq!(fields, row["expected_after_diff_045"], "{row}");
+    }
+    let disk = DiskFs;
+    let mut dirs = DirCache::new(&disk);
+    for row in golden("scan/local_metadata.json")["results"]
+        .as_array()
+        .unwrap()
+    {
+        let folder = absolute(&root, &row["dir"]);
+        let name = row["folder_name"].as_str().unwrap();
+        let metadata = build_local_metadata(&mut dirs, &folder, name, true);
+        let mut fields = json!({});
+        if let Some(nfo) = &metadata.nfo {
+            fields["nfo"] = nfo_json(nfo);
+        }
+        if let Some(year) = metadata.detected_year {
+            fields["detected_year"] = year.into();
+        }
+        assert_eq!(fields, row["expected_after_diff_045"], "{row}");
+    }
+}
+
+// DIFF-093
+#[test]
+fn an_episode_nfo_does_not_describe_its_neighbours() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().to_str().unwrap();
+    write(folder.path(), "S01E01.nfo", b"");
+    let find = |lone_video| {
+        find_nfo_file(&mut DirCache::new(&DiskFs), path, lone_video)
+            .map(|nfo| split_path(&nfo).1.to_owned())
+    };
+    assert_eq!(find(true).as_deref(), Some("S01E01.nfo"));
+    assert_eq!(find(false), None);
+    write(folder.path(), "tvshow.nfo", b"");
+    assert_eq!(find(false).as_deref(), Some("tvshow.nfo"));
+}
+
+#[test]
+fn unusual_nfo_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let parse = |content: &[u8]| {
+        write(folder.path(), "movie.nfo", content);
+        parse_nfo(&DiskFs, folder.path().join("movie.nfo").to_str().unwrap())
+    };
+    let title = |content: &[u8]| parse(content).and_then(|nfo| nfo.title);
+
+    assert_eq!(
+        title(b"\xef\xbb\xbf<movie><title> A </title></movie>").as_deref(),
+        Some("A")
+    );
+    let utf16: Vec<u8> =
+        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-16\"?><movie><title>片</title></movie>"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+    assert_eq!(title(&utf16).as_deref(), Some("片"));
+    let gbk = b"<?xml version='1.0' encoding='GBK'?><movie><title>\xc6\xac</title></movie>";
+    assert_eq!(title(gbk).as_deref(), Some("片"));
+    let mixed = b"<movie><title>a<!-- c -->b<i>c</i>d</title><set><title>x</title></set></movie>";
+    assert_eq!(title(mixed).as_deref(), Some("ab"));
+
+    let odd = parse(b"<Movie><year>2o19</year><rating>nan</rating><runtime>136 min</runtime><premiered>soon</premiered><genre/></Movie>").unwrap();
+    assert_eq!(
+        odd,
+        Nfo {
+            nfo_type: "movie".into(),
+            ..Nfo::default()
+        }
+    );
+
+    assert_eq!(parse(b""), None);
+    assert_eq!(parse(b"<movie><title>\xff</title></movie>"), None);
+    assert_eq!(parse(b"<movie><title>A</title>"), None);
+    let entity = b"<!DOCTYPE m [<!ENTITY x SYSTEM \"file:///etc/hostname\">]><movie><title>&x;</title></movie>";
+    assert_eq!(parse(entity), None);
+    assert_eq!(parse(&vec![b' '; 5 << 20]), None);
+}
+
+#[test]
+fn episode_stills() {
+    let file = golden("scan/find_local_episode_still.json");
+    let (disk, root) = (DiskFs, media());
+    let mut dirs = DirCache::new(&disk);
+    for row in file["fixture_cases"].as_array().unwrap() {
+        let still = find_local_episode_still(&mut dirs, &absolute(&root, &row["video"]));
+        assert_eq!(relative(&root, still), row["result"], "{row}");
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().to_str().unwrap();
+    for row in file["synthetic_cases"].as_array().unwrap() {
+        let dir = row["dir"].as_str().unwrap();
+        std::fs::create_dir(temp.path().join(dir)).unwrap();
+        for name in row["created_files"].as_array().unwrap() {
+            write(temp.path(), &join(dir, name.as_str().unwrap()), b"");
+        }
+        let video = join(&join(root, dir), row["video"].as_str().unwrap());
+        let still = relative(root, find_local_episode_still(&mut dirs, &video));
+        // Python's pick among several extensions changed between restarts.
+        let expected = match dir {
+            "with_all_exts" => "with_all_exts/movie.jpg".into(),
+            "multi_ext_same_marker" => "multi_ext_same_marker/movie.still.jpg".into(),
+            _ => row["result"].clone(),
+        };
+        assert_eq!(still, expected, "{row}");
+    }
+}
+
+fn track_json(track: &AudioTrack) -> Value {
+    json!({
+        "codec": track.codec,
+        "format": track.codec,
+        "is_external": true,
+        "language": track.language,
+        "name": track.name,
+        "source": "external",
+        "title": track.title,
+    })
+}
+
+#[test]
+fn external_audio() {
+    let file = golden("scan/find_external_audio_tracks.json");
+    let (disk, root) = (DiskFs, media());
+    let mut dirs = DirCache::new(&disk);
+    for row in file["fixture_cases"].as_array().unwrap() {
+        let tracks = find_external_audio_tracks(&mut dirs, &absolute(&root, &row["video"]));
+        assert_eq!(tracks.len(), row["track_count"], "{row}");
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().to_str().unwrap();
+    for row in file["synthetic_cases"].as_array().unwrap() {
+        let dir = row["dir"].as_str().unwrap();
+        let mut files = vec![row["video"].as_str().unwrap()];
+        files.extend(
+            row["siblings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|name| name.as_str().unwrap()),
+        );
+        if row["single_video_folder"] == false {
+            files.push("another.mkv");
+        }
+        for name in files {
+            write(temp.path(), &join(dir, name), b"");
+        }
+        let video = join(&join(root, dir), row["video"].as_str().unwrap());
+        let tracks = find_external_audio_tracks(&mut dirs, &video);
+        let fields: Vec<_> = tracks.iter().map(track_json).collect();
+        assert_eq!(json!(fields), row["tracks"], "{row}");
+    }
+    for row in file["subtitle_dir_cases"].as_array().unwrap() {
+        let dir = row["dir"].as_str().unwrap();
+        let created = row["created"][0].as_str().unwrap();
+        write(temp.path(), &join(dir, created), b"");
+        let video = join(&join(root, dir), row["video"].as_str().unwrap());
+        write(temp.path(), &join(dir, row["video"].as_str().unwrap()), b"");
+        let (folder, name) = split_path(&video);
+        let audio = FolderAudio::collect(&mut dirs, folder);
+        // The golden run used a case-insensitive disk; here the real name is found.
+        assert_eq!(audio.paths(), [join(&join(root, dir), created)], "{row}");
+        assert_eq!(audio.tracks_for(name).len(), row["track_count"], "{row}");
+    }
+}
+
+#[test]
+fn hard_links_are_listed_once() {
+    let temp = tempfile::tempdir().unwrap();
+    write(temp.path(), "movie.mkv", b"");
+    write(temp.path(), "movie.mka", b"");
+    std::fs::create_dir(temp.path().join("Subs")).unwrap();
+    std::fs::hard_link(
+        temp.path().join("movie.mka"),
+        temp.path().join("Subs/movie.mka"),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink("missing", temp.path().join("movie.aac")).unwrap();
+    let video = join(temp.path().to_str().unwrap(), "movie.mkv");
+    let tracks = find_external_audio_tracks(&mut DirCache::new(&DiskFs), &video);
+    assert_eq!(tracks.len(), 1);
+}
+
+#[test]
+fn sidecar_scores_and_languages() {
+    let file = golden("playback_subtitles/external_matching.json");
+    let stem = |name: &str| mt_naming::py::path_stem(name).to_owned();
+    let mut scored = 0;
+    for row in file["fixtures"].as_array().unwrap() {
+        let video = RelatedName::new(row["video_stem"].as_str().unwrap());
+        assert_eq!(json!(video.episode()), row["video_episode"], "{row}");
+        // DIFF-116: ` - 01` is an episode and not part of the title.
+        let series = row["video_series_key"].as_str().unwrap();
+        let series = match series.strip_prefix("sousou no frieren ") {
+            Some("01" | "02") => "sousou no frieren",
+            _ => series,
+        };
+        assert_eq!(video.series, series, "{row}");
+        for candidate in row["scores"].as_array().unwrap() {
+            let related = RelatedName::new(&stem(candidate["candidate"].as_str().unwrap()));
+            assert_eq!(
+                match_score(&video, &related),
+                candidate["raw_score"],
+                "{candidate}"
+            );
+            scored += 1;
+        }
+        for track in row["matched"].as_array().unwrap() {
+            let name = track["name"].as_str().unwrap();
+            assert_eq!(guess_language(&stem(name)), track["language"], "{track}");
+        }
+    }
+    assert!(scored > 0);
+}
+
+#[test]
+fn diff_116_half_an_episode_gets_no_files_of_the_whole_one() {
+    let name = |name: &str| RelatedName::new(mt_naming::py::path_stem(name));
+    let whole = name("[G] Show - 12 [1080p].mkv");
+    let half = name("[G] Show - 12.5 [1080p].mkv");
+    let subtitles = [
+        name("[G] Show - 12.chs.ass"),
+        name("[G] Show - 12.5.chs.ass"),
+    ];
+    assert_eq!((whole.episode(), half.episode()), (Some(12), None));
+    assert!(match_score(&whole, &subtitles[0]) > 0 && match_score(&half, &subtitles[1]) > 0);
+    assert_eq!(match_score(&whole, &subtitles[1]), 0);
+    assert_eq!(match_score(&half, &subtitles[0]), 0);
+}
+
+// DIFF-038
+#[test]
+fn subtitles_match_videos_without_an_ordinary_name() {
+    for episode in ["S01E05", "EP05", "EP.05", "第5话"] {
+        let video = RelatedName::new(&format!("Show.{episode}"));
+        assert_eq!(video.episode(), Some(5), "{episode}");
+        let score = |stem: &str| match_score(&video, &RelatedName::new(stem));
+        assert_eq!(score(&format!("Show.{episode}")), 120, "{episode}");
+        assert_eq!(score(&format!("Show.{episode}.zh")), 116, "{episode}");
+        assert!(score(&format!("Show.{episode}.1080p.zh")) > 0, "{episode}");
+        assert_eq!(score("Show.S01E06.zh"), 0, "{episode}");
+    }
+}

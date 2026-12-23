@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
+import { LoadFailure } from '../../components/LoadFailure'
 import { api } from '../../sdk/api'
+import { errorText } from '../../sdk/api/errors'
 
 interface LibConfig {
   media_root: string
@@ -51,6 +53,8 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [loadError, setLoadError] = useState<unknown>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     api.setupStatus().then(d => {
@@ -63,9 +67,10 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
         bangumi_type: '2',
         password: '',
       })))
+      setLoadError(null)
       setLoaded(true)
-    }).catch(() => setLoaded(true))
-  }, [])
+    }).catch(setLoadError)
+  }, [attempt])
 
   const updateLib = (idx: number, patch: Partial<LibConfig>) => {
     setLibs(prev => prev.map((l, i) => i === idx ? { ...l, ...patch } : l))
@@ -83,10 +88,18 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
         password: l.password,
       })), tmdbAccessToken)
       onComplete()
-    } catch {
-      setError('保存失败')
+    } catch (err) {
+      setError(errorText(err, '保存失败'))
     }
     setSaving(false)
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-aurora px-4 py-10">
+        <LoadFailure error={loadError} title="读取媒体库列表失败" onRetry={() => setAttempt(value => value + 1)} />
+      </div>
+    )
   }
 
   if (!loaded) {

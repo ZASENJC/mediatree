@@ -1,0 +1,109 @@
+//! `data/updates/status.json`：更新进度，重启之后仍然能看到结果。
+
+use std::io;
+use std::path::PathBuf;
+use std::time::SystemTime;
+
+use mt_fs::Root;
+use serde::{Deserialize, Serialize};
+
+use crate::packages::Packages;
+
+pub const APP_PACKAGE: &str = "app-package";
+pub const DOCKER_IMAGE: &str = "docker-image";
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Status {
+    pub status: String,
+    pub version: String,
+    pub downloaded: u64,
+    pub total: u64,
+    pub message: String,
+    pub update_type: String,
+    pub logs: Vec<String>,
+    pub can_rollback: bool,
+    pub rollback_version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<u64>,
+}
+
+/// 一次状态变化。`logs` 为 `None` 时保留原来的日志。
+#[derive(Debug, Clone, Default)]
+pub struct Change<'a> {
+    pub status: &'a str,
+    pub version: &'a str,
+    pub progress: (u64, u64),
+    pub message: &'a str,
+    /// 空值表示不变。
+    pub update_type: &'a str,
+    pub logs: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Board {
+    pub packages: Packages,
+}
+
+impl Board {
+    fn file(&self) -> PathBuf {
+        self.packages.updates.join("status.json")
+    }
+
+    /// 没有记录或记录损坏时为 `None`。
+    pub fn read(&self) -> Option<Status> {
+        let mut status: Status = serde_json::from_slice(&std::fs::read(self.file()).ok()?).ok()?;
+        (status.can_rollback, status.rollback_version) = self.rollback();
+        Some(status)
+    }
+
+    fn rollback(&self) -> (bool, String) {
+        let target = self.packages.rollback_target();
+        (target.is_some(), self.packages.rollback_version())
+    }
+
+    /// 状态写不进去不影响更新本身，只记日志。
+    pub fn write(&self, change: Change<'_>) -> Status {
+        let existing = self.read().unwrap_or_default();
+        let (can_rollback, rollback_version) = self.rollback();
+        let update_type = if change.update_type.is_empty() {
+            existing.update_type
+        } else {
+            change.update_type.to_owned()
+        };
+        let status = Status {
+            status: change.status.to_owned(),
+            version: change.version.to_owned(),
+            downloaded: change.progress.0,
+            total: change.progress.1,
+            message: change.message.to_owned(),
+            update_type,
+            logs: match change.logs {
+                _ if change.status == "idle" => Vec::new(),
+                Some(logs) => logs,
+                None => existing.logs,
+            },
+            can_rollback,
+            rollback_version,
+            updated_at: SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_secs())
+                .ok(),
+        };
+        if let Err(error) = self.save(&status) {
+            tracing::warn!(%error, "cannot save the update status");
+        }
+        status
+    }
+
+    fn save(&self, status: &Status) -> io::Result<()> {
+        self.packages.prepare()?;
+        let root = Root::new(&self.packages.updates).map_err(io::Error::other)?;
+        let target = root
+            .resolve_for_create("status.json")
+            .map_err(io::Error::other)?;
+        mt_fs::write_atomic_with(&target, 0o644, |file| {
+            io::Write::write_all(file, &serde_json::to_vec(status)?)
+        })
+    }
+}

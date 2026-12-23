@@ -26,6 +26,19 @@ import './index.css'
 
 initializeTheme()
 
+// 服务器更新后，旧页面引用的分包已不存在：刷新一次拿到新版本。限制频率，避免一直刷新。
+const RELOADED_AT = 'mediatree:shell:chunk_reloaded_at'
+window.addEventListener('vite:preloadError', event => {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < 60_000) return
+    sessionStorage.setItem(RELOADED_AT, String(Date.now()))
+  } catch {
+    return
+  }
+  event.preventDefault()
+  window.location.reload()
+})
+
 const shell = createShell()
 
 // Not awaited on purpose (see 4). `refreshManifest` turns every failure into a

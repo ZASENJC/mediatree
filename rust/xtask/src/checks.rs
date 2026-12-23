@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use crate::routes::{self, RouteContract};
+use crate::routes::{self, DeclaredRow, RouteContract};
 use crate::support::{self, Finding, Package, Report, SourceFile, Workspace};
 
 /// Crate path prefixes, relative to `rust/`.
@@ -884,7 +884,25 @@ pub fn check_routes(root: &Path) -> Report {
         report.warn(finding);
     }
 
+    let native = match routes::load_native(&root.join("contracts/routes-native.yaml")) {
+        Ok(rows) => rows,
+        Err(findings) => {
+            report.extend(findings);
+            return report;
+        }
+    };
+    report.scanned += native.len();
     let by_owner = contract.by_owner();
+    let mut expected = ExpectedRoutes::new();
+    let frozen = contract.routes.iter().map(DeclaredRow::from);
+    for row in frozen.chain(native) {
+        let (method, path) = (row.method, row.path);
+        let duplicate = format!("duplicate route {method} {path}");
+        let rows = expected.entry(row.owner).or_default();
+        if rows.insert((method, path), row.fields).is_some() {
+            report.push(Finding::global(duplicate));
+        }
+    }
     let mut notes: Vec<String> = Vec::new();
     for (owner, routes) in &by_owner {
         notes.push(format!(
@@ -912,7 +930,7 @@ pub fn check_routes(root: &Path) -> Report {
     }
     for manifest in manifests {
         report.scanned += 1;
-        report.extend(check_one_manifest(&contract, &manifest, &by_owner));
+        report.extend(check_one_manifest(&manifest, &expected));
     }
     report
 }
@@ -933,17 +951,19 @@ fn module_manifests(root: &Path) -> Vec<PathBuf> {
     found
 }
 
-fn check_one_manifest(
-    contract: &RouteContract,
-    manifest: &Path,
-    by_owner: &BTreeMap<&str, Vec<&routes::Route>>,
-) -> Vec<Finding> {
+/// By owner, then by method and path: the other fields of the route.
+type ExpectedRoutes = BTreeMap<String, BTreeMap<(String, String), serde_json::Value>>;
+
+fn check_one_manifest(manifest: &Path, by_owner: &ExpectedRoutes) -> Vec<Finding> {
+    match support::read_text(manifest) {
+        Ok(text) => check_manifest_text(manifest, &text, by_owner),
+        Err(error) => vec![Finding::in_file(manifest, format!("cannot read: {error}"))],
+    }
+}
+
+fn check_manifest_text(manifest: &Path, text: &str, by_owner: &ExpectedRoutes) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let text = match support::read_text(manifest) {
-        Ok(text) => text,
-        Err(error) => return vec![Finding::in_file(manifest, format!("cannot read: {error}"))],
-    };
-    let document: serde_json::Value = match serde_json::from_str(&text) {
+    let document: serde_json::Value = match serde_json::from_str(text) {
         Ok(value) => value,
         Err(error) => return vec![Finding::in_file(manifest, format!("invalid JSON: {error}"))],
     };
@@ -973,7 +993,7 @@ fn check_one_manifest(
         )];
     }
 
-    let declared: BTreeSet<(String, String)> = document
+    let declared: BTreeMap<(String, String), &serde_json::Value> = document
         .get("routes")
         .and_then(|value| value.as_array())
         .into_iter()
@@ -981,16 +1001,11 @@ fn check_one_manifest(
         .filter_map(|route| {
             let method = route.get("method")?.as_str()?.to_string();
             let path = route.get("path")?.as_str()?.to_string();
-            Some((method, path))
+            Some(((method, path), route))
         })
         .collect();
 
-    let expected: BTreeSet<(String, String)> = by_owner
-        .get(module_id)
-        .into_iter()
-        .flatten()
-        .map(|route| (route.method.clone(), route.path.clone()))
-        .collect();
+    let expected = by_owner.get(module_id).cloned().unwrap_or_default();
 
     if expected.is_empty() {
         // CCR-005: a `core-service` may legitimately own no public routes
@@ -1016,16 +1031,16 @@ fn check_one_manifest(
         return findings;
     }
 
-    for (method, path) in &expected {
-        if !declared.contains(&(method.clone(), path.clone())) {
+    for (method, path) in expected.keys() {
+        if !declared.contains_key(&(method.clone(), path.clone())) {
             findings.push(Finding::in_file(
                 manifest,
                 format!("`{module_id}` is missing `{method} {path}` from its `routes` (host refuses to activate it)"),
             ));
         }
     }
-    for (method, path) in &declared {
-        if !expected.contains(&(method.clone(), path.clone())) {
+    for (key @ (method, path), route) in &declared {
+        let Some(wanted) = expected.get(key) else {
             findings.push(Finding::in_file(
                 manifest,
                 format!(
@@ -1033,38 +1048,21 @@ fn check_one_manifest(
                      A module may never add its own route (03-contracts.md section 1)."
                 ),
             ));
-        }
-    }
-
-    // `auth: public` may only appear on the frozen gateway allowlist (ADR-007).
-    let declared_auth: BTreeMap<(String, String), String> = document
-        .get("routes")
-        .and_then(|value| value.as_array())
-        .into_iter()
-        .flatten()
-        .filter_map(|route| {
-            let method = route.get("method")?.as_str()?.to_string();
-            let path = route.get("path")?.as_str()?.to_string();
-            let auth = route.get("auth")?.as_str()?.to_string();
-            Some(((method, path), auth))
-        })
-        .collect();
-    for route in by_owner.get(module_id).into_iter().flatten() {
-        let key = (route.method.clone(), route.path.clone());
-        if let Some(auth) = declared_auth.get(&key) {
-            if route.auth.as_str() != auth {
+            continue;
+        };
+        for (field, wanted) in wanted.as_object().into_iter().flatten() {
+            let given = route.get(field).unwrap_or(&serde_json::Value::Null);
+            if given != wanted {
                 findings.push(Finding::in_file(
                     manifest,
                     format!(
-                        "`{module_id}` declares `{}` as auth `{auth}`, but the contract says `{}`",
-                        route.signature(),
-                        route.auth.as_str()
+                        "`{module_id}` declares `{method} {path}` with {field} {given}, \
+                         but the contract says {wanted}"
                     ),
                 ));
             }
         }
     }
-    let _ = contract;
     findings
 }
 
@@ -1074,6 +1072,8 @@ fn check_one_manifest(
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn repo() -> PathBuf {
@@ -1104,6 +1104,33 @@ mod tests {
         SourceFile {
             path: repo().join(path),
             text: text.to_string(),
+        }
+    }
+
+    #[test]
+    fn a_manifest_must_repeat_every_field_of_its_routes() {
+        let key = ("GET".to_string(), "/api/stream/{id}".to_string());
+        let fields = json!({ "id": "a.stream", "auth": "media", "timeout_ms": 0, "stream": true });
+        let expected = BTreeMap::from([("a".to_string(), BTreeMap::from([(key, fields)]))]);
+        let check = |changed: Option<(&str, serde_json::Value)>| {
+            let mut route = json!({ "id": "a.stream", "method": "GET", "path": "/api/stream/{id}",
+                "auth": "media", "timeout_ms": 0, "stream": true });
+            if let Some((field, value)) = changed {
+                route[field] = value;
+            }
+            let text = json!({ "id": "a", "kind": "native-module", "routes": [route] });
+            check_manifest_text(Path::new("module.json"), &text.to_string(), &expected)
+        };
+        assert!(check(None).is_empty());
+        for (field, value) in [
+            ("id", json!("a.other")),
+            ("auth", json!("app")),
+            ("timeout_ms", json!(120_000)),
+            ("stream", json!(false)),
+        ] {
+            let findings = check(Some((field, value)));
+            assert_eq!(findings.len(), 1, "{field}: {findings:?}");
+            assert!(findings[0].message.contains(field), "{findings:?}");
         }
     }
 

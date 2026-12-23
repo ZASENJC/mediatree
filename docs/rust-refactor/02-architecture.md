@@ -115,6 +115,7 @@ mt-host（PID 1）：监管全部进程 · 能力注册 · 代次/热替换 · �
 | `config.changed` | host | 所有模块 | 刷新运行时配置 |
 | `plugins.changed` | metadata | metadata（其他代次） | 刷新刮削器注册表 |
 | `module.state_changed` | host | gateway、updater、前端（经 `/api/events`） | 降级提示、热替换进度 |
+| `database.restored` | backup | 所有业务模块、前端（经 `/api/events`） | 恢复备份后作废旧的影片 ID、租约和缓存，中断进行中的扫描与刮削 |
 
 事件处理器必须是**幂等**的，因为同一事件可能被投递多次。
 
@@ -151,7 +152,7 @@ mt-host（PID 1）：监管全部进程 · 能力注册 · 代次/热替换 · �
 | `data/runtime.db` | `mt-host` | host（模块通过 host API 访问） | 模块注册、代次、任务、检查点、事件及消费偏移、更新记录 |
 | `data/plugins/cache/<name>.db` | 对应的 `plugin-runner` | 同一个进程 | 刮削缓存（可以随时丢弃） |
 | `data/config.json` | `mt-host`（原子写入，DIFF-006） | host → 推送给各模块 | 与 Python 字段相同 |
-| `data/covers/`、`data/stills/` | artwork | artwork、backup | 缓存键与 Python 完全相同 |
+| `data/covers/`、`data/stills/` | artwork | artwork、backup；metadata 只读 `covers/`，判断封面是否还在（DIFF-042） | 缓存键与 Python 完全相同 |
 | `data/fonts/` | subtitles | subtitles | 上传的字体 |
 | `data/logs/mediatree.log` | host（聚合各进程 stdout/stderr） | scan（`/api/scan/log`） | 保留按大小轮转（2 MB × 3） |
 | `data/releases/`、`data/updates/` | updater | updater、entrypoint | 布局见 [05-data-compat.md](05-data-compat.md#6-data-目录布局) |

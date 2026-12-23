@@ -36,13 +36,21 @@
 //! that reads a column outside the module's manifest grant fails at `prepare`
 //! time. Tests may pass any connection, including an in-memory one.
 
+pub mod artwork;
 pub mod backdrops;
 pub mod detail;
+mod folder_titles;
+pub mod library;
+pub mod metadata;
 pub mod misc;
 pub mod movies;
+pub mod playback;
 pub mod recent;
 mod row_helpers;
+pub mod scan;
+pub mod subtitles;
 pub mod tree;
+pub mod watcher;
 
 use rusqlite::types::Value as SqlValue;
 use rusqlite::Connection;

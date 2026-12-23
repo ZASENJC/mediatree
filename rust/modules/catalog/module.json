@@ -9,7 +9,8 @@
   "provides": ["catalog.read@1", "catalog.write@1"],
   "requires": [
     { "cap": "config.read@1" },
-    { "cap": "storage.write@1" }
+    { "cap": "storage.write@1" },
+    { "cap": "events@1" }
   ],
   "routes": [
     { "id": "catalog.setup_status", "method": "GET", "path": "/api/setup/status", "auth": "app", "timeout_ms": 120000, "stream": false },
@@ -40,9 +41,11 @@
     { "id": "catalog.movie_delete", "method": "DELETE", "path": "/api/movies/{movie_id}", "auth": "app", "timeout_ms": 120000, "stream": false },
     { "id": "catalog.review_queue.list", "method": "GET", "path": "/api/review-queue", "auth": "app", "timeout_ms": 120000, "stream": false },
     { "id": "catalog.review_queue.approve", "method": "POST", "path": "/api/review-queue/{movie_id}/approve", "auth": "app", "timeout_ms": 120000, "stream": false },
-    { "id": "catalog.review_queue.clear", "method": "POST", "path": "/api/review-queue/clear", "auth": "app", "timeout_ms": 120000, "stream": false }
+    { "id": "catalog.review_queue.clear", "method": "POST", "path": "/api/review-queue/clear", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "catalog.library_health", "method": "GET", "path": "/api/library/health", "auth": "app", "timeout_ms": 30000, "stream": false },
+    { "id": "catalog.loose_movies", "method": "GET", "path": "/api/loose-movies", "auth": "app", "timeout_ms": 120000, "stream": false }
   ],
-  "events": { "publish": ["setup.completed", "library.settings_changed"], "subscribe": ["config.changed"] },
+  "events": { "publish": ["setup.completed", "library.settings_changed"], "subscribe": ["config.changed", "database.restored"] },
   "storage": {
     "read": {
       "movies": ["*"],
@@ -52,11 +55,12 @@
       "library_settings": ["*"],
       "library_passwords": ["*"],
       "folder_special_settings": ["*"],
+      "scraper_plugins": ["name", "builtin", "enabled", "deleted"],
       "javdb_cache": ["*"]
     },
     "commands": ["catalog.*", "lease.*"]
   },
-  "permissions": { "fs": [], "net": [], "exec": [] },
+  "permissions": { "fs": [{ "path": "$MEDIA_ROOT", "mode": "ro" }], "net": [], "exec": [] },
   "config_keys": ["media_root", "data_dir", "enable_builtin_scraper_plugins"],
   "state_version": 1,
   "resources": { "rss_soft_mb": 128 },

@@ -1,25 +1,7 @@
-//! `mt-gateway`: the frozen allowlist, four auth levels, `X-MT-*` injection, the UDS
-//! reverse proxy, SPA fallback, CORS, static files and `/modules/*` (task card C5).
+//! `mt-gateway`: the only process that is reachable from outside.
 //!
-//! # The shape of a request
-//!
-//! [`service::build_router`] short-circuits CORS preflight before auth. It dispatches all
-//! other requests once, evaluates the SPA fallback on the resulting status, then negotiates
-//! the representation of the final resource. The emitted HTML, regular responses and errors
-//! get their own representation metadata. Simple CORS applies to ordinary responses;
-//! rewritten SPA pages omit CORS headers as required by DIFF-069.
-//!
-//! Tests in `spa_cors.rs` and `final_representation.rs` cover these observable combinations.
-//!
-//! # What this crate does not do
-//!
-//! * No protocol conversion (ADR-007): the module receives the original method, target,
-//!   headers and body over a Unix socket.
-//! * No database (red line 3): `/api/health` reports the storage module's readiness,
-//!   read over `GET /internal/ready`.
-//! * Per-request I/O can finish either direction first. After response completion an
-//!   outstanding upload retains its body, UDS and original deadline; it is also cancelled
-//!   on disposal of the real client connection. No upstream socket is pooled across requests.
+//! It checks who is asking, serves the pages, answers the account routes itself and forwards
+//! everything else unchanged to the module that owns the route.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
@@ -29,24 +11,29 @@
 pub mod allowlist;
 pub mod auth;
 pub mod basic;
+pub mod client;
 pub mod compression;
 pub mod connection;
 pub mod cors;
+mod credentials;
 pub mod download;
 pub mod gateway;
 pub mod headers;
 pub mod local;
 pub mod paths;
+pub mod platform;
 pub mod proxy;
 pub mod routing;
+pub mod server;
 pub mod service;
 pub mod spa;
 pub mod static_files;
+pub mod throttle;
 pub mod timeouts;
 
 pub use allowlist::{classify, matching_predicate, Predicate, Verdict};
 pub use connection::ConnectionClosed;
-pub use gateway::{AuthConfig, Gateway, GatewayConfig};
+pub use gateway::{AuthConfig, AuthPhase, Gateway, GatewayConfig};
 pub use service::{build_router, GatewayState};
 
 /// The crate version, so a log line can name the gateway build.

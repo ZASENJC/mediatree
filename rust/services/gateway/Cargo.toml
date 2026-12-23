@@ -5,83 +5,38 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "MediaTree gateway: frozen allowlist, four auth levels, X-MT-* injection, UDS reverse proxy, SPA, CORS"
+description = "MediaTree gateway: the only public listener. Access control, reverse proxy, web pages"
 
-# C5 owns this crate (docs/rust-refactor/07-workstreams.md section 1).
-#
-# Dependency policy follows ADR-004: axum + tokio for HTTP, serde/serde_json for
-# JSON, tracing for logs. Three additions are explained where they appear:
-# `arc-swap` (04-hot-swap.md section 4 requires the route table be an immutable
-# snapshot swapped atomically), `flate2` (DIFF-013 gzip) and `sha2` (the
-# `sha256(method+path)[:16]` binding inside a download token, 03 section 7).
-#
-# Deliberately absent:
-#   * `hyper` as a direct dependency: the upstream client is hand-written over
-#     tokio's UDS so this card controls disconnect propagation and streaming
-#     instead of delegating them to a pooled connector. Hyper's HTTP/1 codec
-#     lives behind axum's `http1` feature for this `hyper` version.
-#   * `rusqlite`: red line 3. `/api/health` reads the storage module's readiness
-#     over `GET /internal/ready` instead of opening the database.
-#   * `tower-http`: its `CompressionLayer` decides by content type, whereas
-#     DIFF-013 needs the *route* to decide (a `206` and every byte-stream route
-#     stay uncompressed whatever their content type says). 60 lines of explicit
-#     policy are easier to verify against the spec than a layer's defaults.
 [dependencies]
 contracts.workspace = true
 mt-auth.workspace = true
-mt-fs.workspace = true
-mt-ipc.workspace = true
+arc-swap.workspace = true
 axum = { workspace = true, features = ["http1", "json", "tokio"] }
-# `Body`/`Bytes`/`BodyExt` are what makes the response a stream rather than a
-# buffer, and `futures_util::Stream` is how the hand-written body implements it.
 bytes.workspace = true
+flate2.workspace = true
 futures-util.workspace = true
+hmac.workspace = true
 http-body-util.workspace = true
 httpdate.workspace = true
-# `ServiceExt::oneshot` drives the router without binding a port, which is how the
-# B8 matrix replay stays fast. A normal dependency because the in-process CLI also
-# calls the router directly.
-tower.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+hyper = { workspace = true, features = ["server"] }
+hyper-util = { workspace = true, features = ["service"] }
+rustix = { workspace = true, features = ["fs", "process"] }
 serde.workspace = true
-# `preserve_order` is not cosmetic: 03-contracts.md section 1.2 makes key order
-# observable, and the 503 envelope must serialise as `detail, code, module` in
-# that order (02-architecture.md section 4).
+# `preserve_order`: the key order of JSON answers is part of the contract.
 serde_json.workspace = true
-tracing.workspace = true
-# 04-hot-swap.md section 4: the route table is an immutable snapshot replaced
-# atomically, so a request already forwarded keeps its snapshot.
-arc-swap.workspace = true
-# DIFF-013 (approved): gzip for JSON and text responses, byte streams excluded.
-flate2.workspace = true
-# `sha256(method+path)[:16]` binds a download token to one route (03 section 7).
 sha2.workspace = true
-# The download token's HMAC and its constant-time comparisons. `mt-auth` owns the
-# four-part families; the five-part download format is gateway-side (03 section 7)
-# because single-use bookkeeping is request state, not a token primitive.
-hmac.workspace = true
 subtle.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "signal", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["fmt", "json"] }
 
-# The shipped binary (task card C4b). A supervisor can only `exec` a file, and until
-# this target existed `mt-host` had nothing to start for the public HTTP edge
-# (`07-workstreams.md` §2 condition ①, `lanes/_gates/P1.md` §3 defect 2).
 [[bin]]
 name = "mt-gateway"
 path = "src/main.rs"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["full", "test-util"] }
-serde_json.workspace = true
-# The integration tests boot the real router and a real UDS module, so they need the same
-# stack the service uses; `http-body-util` is how a test collects a streamed body, and
-# `sha2` is how the byte-stream tests prove nothing was altered.
-axum = { workspace = true, features = ["http1", "json", "tokio"] }
-http-body-util.workspace = true
-sha2.workspace = true
-# The gzip round-trip in `tests/spa_cors.rs` decodes the response it asserted was gzipped.
-flate2.workspace = true
-mt-auth.workspace = true
-contracts.workspace = true
+tower.workspace = true
 
 [lints]
 workspace = true

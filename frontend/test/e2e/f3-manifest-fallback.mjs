@@ -326,7 +326,7 @@ try {
   // The settings panel copy (§6.1 step 4).
   await cdp.send('Page.navigate', { url: `${BASE}/` })
   await new Promise(resolve => setTimeout(resolve, 400))
-  await cdp.evaluate(`fetch('/__scenario?name=not-found').then(r => r.json())`)
+  await cdp.evaluate(`fetch('/__scenario?name=bad-signature').then(r => r.json())`)
   await cdp.send('Page.navigate', { url: `${BASE}/settings` })
   await new Promise(resolve => setTimeout(resolve, 2000))
   const panel = await cdp.evaluate(`(() => {

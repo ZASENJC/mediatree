@@ -60,21 +60,37 @@
 #![deny(missing_debug_implementations)]
 #![deny(rust_2018_idioms)]
 
+pub mod application;
 pub mod bootstrap;
 pub mod capabilities;
+mod children;
 pub mod config;
+pub mod events;
 pub mod hotswap;
 pub mod http;
+pub mod identity;
+pub mod ids;
+pub mod launcher;
 pub mod lifecycle;
 pub mod logs;
+pub mod migration;
 pub mod modules;
+pub mod plugins;
+#[cfg(target_os = "linux")]
+pub mod reset_admin;
+pub mod run_dir;
 pub mod runtime_db;
+pub mod service;
+mod signals;
 pub mod supervisor;
+pub mod tasks;
+mod trial;
 pub mod version;
 
 pub use capabilities::{Provider, Registration, Registry, Resolution};
 pub use config::{Config, ConfigError, ConfigFile, PatchError};
 pub use hotswap::{Engine, Outcome, Stage, TrustedKeys, Validated, ValidationFailure, CRASH_WATCH};
+pub use identity::RootKey;
 pub use lifecycle::{
     backoff_for, FailureWindow, ModuleState, Policy, ReadinessStreak, DEGRADED_AFTER_FAILURES,
     FAILURE_LIMIT, FAILURE_WINDOW,
@@ -83,30 +99,3 @@ pub use logs::{LogFile, MAX_BYTES};
 pub use runtime_db::{RuntimeDb, SwapOutcome};
 pub use supervisor::{Command, HostPaths, ModuleSpec, ModuleStatus, Recorder, Supervisor};
 pub use version::{CurrentSource, VersionState};
-
-/// The internal token's byte length (`03 §3.1`: 每次启动随机生成的 32 字节令牌).
-pub const INTERNAL_TOKEN_BYTES: usize = 32;
-
-/// Generates a fresh `MT_INTERNAL_TOKEN`: 32 random bytes as lower-case hex.
-///
-/// Reuses `mt-auth`'s re-exported `getrandom` (C7's hand-off note names this
-/// function as the intended source) rather than adding a second entropy crate.
-///
-/// # Errors
-///
-/// The OS CSPRNG failing, which on Linux means `/dev/urandom` is unavailable. A host
-/// that cannot generate a token must not start with a predictable one.
-pub fn generate_internal_token() -> Result<String, String> {
-    let mut bytes = [0u8; INTERNAL_TOKEN_BYTES];
-    mt_auth::getrandom::fill(&mut bytes).map_err(|error| {
-        format!(
-            "cannot read {} random bytes for MT_INTERNAL_TOKEN: {error}",
-            INTERNAL_TOKEN_BYTES
-        )
-    })?;
-    let mut text = String::with_capacity(INTERNAL_TOKEN_BYTES * 2);
-    for byte in bytes {
-        text.push_str(&format!("{byte:02x}"));
-    }
-    Ok(text)
-}

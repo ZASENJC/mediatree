@@ -2,7 +2,7 @@
 name = "plugin-bangumi"
 version = "0.0.0"
 edition = "2021"
-rust-version = "1.82"
+rust-version = "1.97"
 license = "MIT"
 publish = false
 description = "MediaTree Bangumi scraper plugin (mediatree:scraper@1, task card E8)"
@@ -32,30 +32,28 @@ crate-type = ["cdylib", "rlib"]
 # Nothing here touches the filesystem, the network, SQLite or process state: the
 # plugin's only I/O is the `host` interface it imports (ADR-008, red line 3/5).
 [dependencies]
-# ADR-004: `regex`, never `fancy-regex`. Used for the ported `title_match` patterns.
-regex = "1"
-# The component bindings live in `src/bindings.rs` behind `#[cfg(target_arch =
-# "wasm32")]`; see that file for why the generated `unsafe` plumbing is confined
-# there. On the host target this dependency is not compiled at all.
-#
-# `tests/wasm_component.rs` asserts the target-scoped dependency stays scoped.
+mt-naming = { path = "../../crates/mt-naming" }
+plugin-support = { path = "../support" }
+
+# The component bindings in `src/bindings.rs` only exist for this target.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
 wit-bindgen = "0.41"
 
 [dev-dependencies]
+mt-net = { path = "../../crates/mt-net" }
+plugin-runner = { path = "../../services/plugin-runner" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 # sha256 of the raw payload and the recorded bodies, to compare against the golden
 # `_raw_sha256` and the tape's own `body_sha256`.
 sha2 = "0.10"
-# Reading the A7 tape and the B5 golden datasets, and the `title_match` goldens in
-# `src/naming.rs`'s unit tests. Test-only on purpose: the plugin parses JSON with its
-# own reader (`src/json.rs`) because it must compile for `wasm32-wasip1`, where a
-# `preserve_order`-style feature flag cannot be a correctness input.
+tempfile = "3"
+# Reading the A7 tape and the B5 golden datasets. The plugin itself parses JSON with
+# its own reader (`src/json.rs`), which keeps key order and number shapes.
 serde_json = { version = "1", features = ["preserve_order"] }
 
 # `unsafe_code` is `deny`, not `forbid`, and it is declared in `src/lib.rs` rather
 # than here: `forbid` cannot be lifted for one item, and `src/bindings.rs` needs a
-# single narrow `#[allow(unsafe_code)]` for the `wit-bindgen` trampolines. The lint is
-# still on - every hand-written line is checked - and `tests/wasm_component.rs` asserts
-# that exactly one file carries the allowance.
+# single narrow `#[allow(unsafe_code)]` for the `wit-bindgen` trampolines.
 
 [profile.dev]
 # The replay tests parse a few hundred KB of recorded JSON; unoptimized sha256 is

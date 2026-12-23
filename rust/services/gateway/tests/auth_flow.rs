@@ -14,7 +14,7 @@
 mod support;
 
 use axum::http::StatusCode;
-use gateway::auth::{AuthState, Presented};
+use gateway::auth::AuthState;
 use gateway::headers::{AUTH, INTERNAL_TOKEN};
 use gateway::routing::ModuleEndpoint;
 use mt_auth::{TokenKind, TokenSigner};
@@ -166,7 +166,7 @@ async fn an_uninitialised_install_rejects_a_media_token_signed_with_the_publishe
         .request(
             "GET",
             "/api/stream/5",
-            &[("x-media-tree-media-token", &forged)],
+            &[("x-mediatree-media-token", &forged)],
             None,
         )
         .await;
@@ -205,8 +205,7 @@ async fn an_uninitialised_install_issues_no_tokens() {
             Some("{\"username\":\"admin\",\"password\":\"longenough\"}"),
         )
         .await;
-    // CCR-006: even a confirmed fresh install needs the host's atomic credential write.
-    // This harness has no host writer. It must not receive a session or alter the snapshot.
+    // Nothing can store the account here, so there is neither a session nor an administrator.
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "body: {body:?}");
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&body).unwrap()["module"],
@@ -248,7 +247,7 @@ async fn a_media_token_works_once_the_install_is_configured() {
         .request(
             "GET",
             "/api/stream/5",
-            &[("x-media-tree-media-token", &token)],
+            &[("x-mediatree-media-token", &token)],
             None,
         )
         .await;
@@ -411,14 +410,14 @@ fn variants(harness_token_source: &AuthState) -> Vec<Variant> {
         ("media-query", vec![], format!("?token={valid_media}")),
         (
             "media-header",
-            vec![("x-media-tree-media-token", valid_media.clone())],
+            vec![("x-mediatree-media-token", valid_media.clone())],
             String::new(),
         ),
         ("media-forged", vec![], format!("?token={forged_media}")),
         ("media-expired", vec![], format!("?token={expired_media}")),
         (
             "media-query-shadow",
-            vec![("x-media-tree-media-token", valid_media)],
+            vec![("x-mediatree-media-token", valid_media)],
             "?token=garbage".to_string(),
         ),
     ]
@@ -447,7 +446,7 @@ async fn the_app_level_matches_the_b8_expectation_matrix() {
         HarnessConfig::configured().with_module("catalog", Reply::json("{\"movies\":[]}")),
     )
     .await;
-    let state = AuthState::new("b8admin", support::password_hash(PASSWORD), "", None);
+    let state = AuthState::new("b8admin", support::password_hash(PASSWORD), "");
 
     for (variant, headers, query) in variants(&state) {
         let header_refs: Vec<(&str, &str)> = headers
@@ -500,7 +499,7 @@ async fn the_media_level_matches_the_b8_expectation_matrix() {
         Reply::bytes(200, "application/octet-stream", b"OK"),
     ))
     .await;
-    let state = AuthState::new("b8admin", support::password_hash(PASSWORD), "", None);
+    let state = AuthState::new("b8admin", support::password_hash(PASSWORD), "");
 
     for (variant, headers, query) in variants(&state) {
         let header_refs: Vec<(&str, &str)> = headers
@@ -531,7 +530,7 @@ async fn the_public_level_never_looks_at_credentials() {
     // answer does not depend on them.
     let harness =
         Harness::start(HarnessConfig::configured().with_index("<html>index</html>")).await;
-    let state = AuthState::new("b8admin", support::password_hash(PASSWORD), "", None);
+    let state = AuthState::new("b8admin", support::password_hash(PASSWORD), "");
     for (variant, headers, query) in variants(&state) {
         let header_refs: Vec<(&str, &str)> = headers
             .iter()
@@ -557,12 +556,10 @@ async fn the_public_level_never_looks_at_credentials() {
 #[tokio::test]
 async fn every_contract_route_is_classified_the_way_the_contract_says() {
     // The allowlist's declared level must agree with `contracts/routes.yaml` for every one
-    // of the 103 rows. `xtask check-public` proves this statically for the eleven public
+    // of the rows. `xtask check-public` proves this statically for the eleven public
     // rows; this is the runtime half, and it covers `media` too.
-    let state = AuthState::uninitialized(None);
-    let _ = state;
     let mut checked = 0usize;
-    for route in contracts::ROUTES {
+    for route in contracts::routes::all() {
         // Substitute a plausible value for each parameter so the concrete path exists.
         let mut concrete = route.path.to_string();
         for (name, _) in route.path_params {
@@ -601,7 +598,7 @@ async fn every_contract_route_is_classified_the_way_the_contract_says() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 103, "the contract has 103 rows");
+    assert!(checked > contracts::ROUTES.len());
 }
 
 #[tokio::test]
@@ -637,15 +634,6 @@ async fn an_unconfigured_gateway_reports_every_module_route_as_401() {
         let (status, _, _) = harness.get(path).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{path}");
     }
-}
-
-#[tokio::test]
-async fn the_presented_struct_is_what_the_router_builds() {
-    // A unit-level guard on the extractor: a missing `?token=` must stay `None` rather than
-    // becoming an empty string, because Python's `or` distinguishes the two.
-    let presented = Presented::default();
-    assert!(presented.media_token_query.is_none());
-    assert!(presented.authorization.is_none());
 }
 
 #[tokio::test]

@@ -1,45 +1,15 @@
 //! Download tokens (DIFF-003): `download:<expiry>:<nonce>:<binding>:<sig>`.
 //!
-//! Why this exists at all: the backup download in `Settings.tsx` is a plain
-//! `<a href>`, so the browser sends no `Authorization` header and
-//! `/api/backup` - which is app-authenticated - answers 401. The fix approved as
-//! DIFF-003 is a scoped, short-lived, single-use token in the URL:
-//!
-//! ```text
-//! POST /api/download-token   {"method": "GET", "path": "/api/backup?backup_type=full"}
-//!   -> 200 {"token": "download:1735689600:<nonce>:<16 hex>:<64 hex>",
-//!           "expires_at": 1735689600}
-//! GET /api/backup?backup_type=full&dl=download:...
-//!   -> the archive
-//! ```
-//!
-//! # The format, part by part
-//!
-//! | part | value | why |
-//! |---|---|---|
-//! | `kind` | `download` | never accepted where `media` or `auth` is required (`TokenKind`) |
-//! | `expiry` | `int(time.time()) + 60` | 03-contracts.md section 7: 60 seconds |
-//! | `nonce` | `token_urlsafe(18)` = 24 base64url chars | same generator as the other two families, and the reason a token is unique even for the same route |
-//! | `binding` | `sha256(method + path)[:16]`, lowercase hex | pins the token to **one** route: a backup link cannot be replayed against `/api/media/...` |
-//! | `sig` | `hex(hmac_sha256(secret, "download:<expiry>:<nonce>:<binding>"))` | same secret as the other families |
-//!
-//! Five fields, so it **cannot** go through `mt-auth`'s `verify` (which requires
-//! exactly four parts - spec section 13 calls this out explicitly). The signature
-//! covers the binding, which is what makes the binding unforgeable rather than
-//! merely present.
-//!
-//! # Why "method + path" and not the full URL
-//!
-//! `path` in the request body is the path **with** its query string, because that
-//! is what the client asks for (`/api/backup?backup_type=full`). The binding
-//! hashes exactly those bytes, and verification hashes the bytes the client
-//! actually sent. So `?backup_type=full&dl=…` and `?backup_type=core&dl=…` are
-//! different tokens: a token minted for a full backup cannot pull a core one,
-//! which matters because the two have different data exposure.
+//! A backup link is a plain `<a href>`, so it cannot carry an `Authorization` header. The
+//! token is bound to one method and one target including its query, lives 60 seconds and
+//! works once. `binding` is `sha256(method + target)[:16]`; the signature covers it.
 
-use hmac::{Hmac, Mac};
+use std::collections::HashMap;
+
+use hmac::Mac;
 use sha2::{Digest, Sha256};
-use subtle::ConstantTimeEq;
+
+use crate::auth::constant_time_eq;
 
 /// Lifetime of a download token (03-contracts.md section 7).
 pub const DOWNLOAD_TOKEN_TTL_SECONDS: i64 = 60;
@@ -96,8 +66,7 @@ impl DownloadSigner {
     /// 5. the binding matches the request's `(method, path)`;
     /// 6. the signature matches, compared as lowercase hex.
     ///
-    /// Single use is **not** checked here: that needs mutable state, which lives in
-    /// [`crate::auth::DownloadStore`].
+    /// Single use is **not** checked here, see [`DownloadStore`].
     #[must_use]
     pub fn verify(&self, token: &str, method: &str, path: &str, now: i64) -> Verification {
         if !self.configured {
@@ -137,8 +106,7 @@ impl DownloadSigner {
     }
 
     fn signature(&self, payload: &str) -> String {
-        let mut mac =
-            Hmac::<Sha256>::new_from_slice(&self.secret).expect("HMAC accepts any key length");
+        let mut mac = mt_auth::keyed_mac(&self.secret);
         mac.update(payload.as_bytes());
         mt_auth::bytes_to_hex(&mac.finalize().into_bytes())
     }
@@ -200,8 +168,37 @@ pub fn binding(method: &str, path: &str) -> String {
     mt_auth::bytes_to_hex(&digest)[..16].to_string()
 }
 
-fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    left.len() == right.len() && bool::from(left.ct_eq(right))
+/// Nonces of tokens that were issued and not used yet. Spending one removes it, so a token
+/// works at most once however many requests race for it.
+#[derive(Debug, Default)]
+pub struct DownloadStore {
+    unused: HashMap<String, i64>,
+}
+
+impl DownloadStore {
+    /// Most links that may be waiting at once.
+    pub const CAPACITY: usize = 256;
+
+    /// Remember a nonce. `false` when too many links are waiting; nothing is stored then.
+    #[must_use]
+    pub fn issue(&mut self, nonce: String, expires_at: i64, now: i64) -> bool {
+        self.unused.retain(|_, expires_at| *expires_at >= now);
+        if self.unused.len() >= Self::CAPACITY {
+            return false;
+        }
+        self.unused.insert(nonce, expires_at);
+        true
+    }
+
+    /// Spend a token that already passed [`DownloadSigner::verify`].
+    #[must_use]
+    pub fn redeem(&mut self, token: &str, now: i64) -> bool {
+        token
+            .split(':')
+            .nth(2)
+            .and_then(|nonce| self.unused.remove(nonce))
+            .is_some_and(|expires_at| expires_at >= now)
+    }
 }
 
 #[cfg(test)]
@@ -375,5 +372,22 @@ mod tests {
         let rendered = format!("{:?}", signer());
         assert!(!rendered.contains("b8hash"), "rendered: {rendered}");
         assert!(rendered.contains("redacted"));
+    }
+
+    #[test]
+    fn a_nonce_is_spent_once_and_the_store_is_bounded() {
+        let mut store = DownloadStore::default();
+        assert!(store.issue("n".into(), NOW + 60, NOW));
+        assert!(!store.redeem("download:1:other:b:s", NOW));
+        assert!(store.redeem("download:1:n:b:s", NOW));
+        assert!(!store.redeem("download:1:n:b:s", NOW));
+        for index in 0..DownloadStore::CAPACITY {
+            assert!(store.issue(index.to_string(), NOW + 60, NOW));
+        }
+        assert!(!store.issue("one too many".into(), NOW + 60, NOW));
+        assert!(!store.redeem("download:1:one too many:b:s", NOW));
+        // Expired links make room again.
+        assert!(store.issue("later".into(), NOW + 121, NOW + 61));
+        assert!(!store.redeem("download:1:0:b:s", NOW + 61));
     }
 }

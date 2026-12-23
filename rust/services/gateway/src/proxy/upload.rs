@@ -12,19 +12,41 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 pub(super) type Pending = BoxFuture<'static, io::Result<()>>;
 
+/// The request direction of a module connection.
+struct Input {
+    writer: Option<OwnedWriteHalf>,
+    /// The module has the whole request, whether or not the upload future saw its end.
+    complete: bool,
+}
+
+/// Shutting this direction down tells the module that the rest of an upload will not come.
+/// After a complete request that must not happen: a server takes an end of input during its
+/// response for a client that left, and cuts the response off.
+impl Drop for Input {
+    fn drop(&mut self) {
+        if let Some(writer) = self.writer.take().filter(|_| self.complete) {
+            writer.forget();
+        }
+    }
+}
+
 pub(super) fn send(
-    mut writer: OwnedWriteHalf,
+    writer: OwnedWriteHalf,
     body: Body,
     length: Option<u64>,
     connection: Option<ConnectionClosed>,
 ) -> Pending {
+    let mut input = Input {
+        writer: Some(writer),
+        complete: length == Some(0),
+    };
     Box::pin(async move {
-        let result = while_connected(write(&mut writer, body, length), connection).await;
-        // CL/the last chunk, not a socket FIN, ends a successful HTTP upload.
-        if result.is_ok() {
-            writer.forget();
-        }
-        match result {
+        let input = &mut input;
+        let Some(writer) = &mut input.writer else {
+            return Ok(());
+        };
+        let upload = write(writer, body, length, &mut input.complete);
+        match while_connected(upload, connection).await {
             Err(e) if peer_closed(&e) => Ok(()),
             other => other,
         }
@@ -42,8 +64,13 @@ async fn while_connected<F: Future<Output = io::Result<()>>>(
     };
     tokio::select! { biased;
         result = work => result,
-        () = connection.closed() => Err(io::Error::new(io::ErrorKind::ConnectionAborted,"downstream connection closed")),
+        () = connection.closed() => Err(interrupted()),
     }
+}
+
+/// The client, not the module, ended the upload.
+fn interrupted() -> io::Error {
+    io::Error::new(io::ErrorKind::ConnectionAborted, "upload interrupted")
 }
 
 /// Once all upstream response bytes have been received, their downstream owner may
@@ -150,10 +177,11 @@ async fn write<W: AsyncWrite + Unpin>(
     out: &mut W,
     mut body: Body,
     mut left: Option<u64>,
+    complete: &mut bool,
 ) -> io::Result<()> {
     while let Some(frame) = body.frame().await {
         tokio::task::consume_budget().await;
-        let frame = frame.map_err(|_| io::Error::other("upload interrupted"))?;
+        let frame = frame.map_err(|_| interrupted())?;
         let Ok(data) = frame.into_data() else {
             continue;
         };
@@ -165,6 +193,7 @@ async fn write<W: AsyncWrite + Unpin>(
                 io::Error::new(io::ErrorKind::InvalidData, "upload exceeds Content-Length")
             })?;
             out.write_all(&data).await?;
+            *complete = *remaining == 0;
         } else {
             out.write_all(format!("{:x}\r\n", data.len()).as_bytes())
                 .await?;
@@ -173,7 +202,10 @@ async fn write<W: AsyncWrite + Unpin>(
         }
     }
     match left {
-        None => out.write_all(b"0\r\n\r\n").await?,
+        None => {
+            out.write_all(b"0\r\n\r\n").await?;
+            *complete = true;
+        }
         Some(0) => (),
         Some(_) => {
             return Err(io::Error::new(
@@ -196,7 +228,9 @@ mod tests {
         let (mut small_writer, mut module) = tokio::io::duplex(1);
         let body = Body::from("abcd");
         let task = tokio::spawn(async move {
-            while_connected(write(&mut small_writer, body, Some(4)), Some(closed)).await
+            let mut complete = false;
+            let upload = write(&mut small_writer, body, Some(4), &mut complete);
+            while_connected(upload, Some(closed)).await
         });
         // The module has received one byte. At most one more fits; completion now
         // requires the consumer, so this confirms the outstanding write without load.

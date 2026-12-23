@@ -796,6 +796,7 @@ impl Engine {
             socket,
             &check.method,
             &check.path,
+            None,
             &self.internal_token,
             None,
             process::INTERNAL_CALL_TIMEOUT,

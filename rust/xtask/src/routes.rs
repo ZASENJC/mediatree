@@ -329,6 +329,80 @@ impl Route {
     }
 }
 
+/// A row of either route list: its owner, and what the owner's `module.json` must repeat.
+#[derive(Debug, Clone)]
+pub struct DeclaredRow {
+    pub owner: String,
+    pub method: String,
+    pub path: String,
+    /// `id`, `auth`, `timeout_ms` and `stream`, as JSON.
+    pub fields: serde_json::Value,
+}
+
+impl From<&Route> for DeclaredRow {
+    fn from(route: &Route) -> Self {
+        Self {
+            owner: route.owner.clone(),
+            method: route.method.clone(),
+            path: route.path.clone(),
+            fields: serde_json::json!({
+                "id": route.id,
+                "auth": route.auth.as_str(),
+                "timeout_ms": route.timeout_ms,
+                "stream": route.stream,
+            }),
+        }
+    }
+}
+
+/// Every row of `contracts/routes-native.yaml`; all of them are `auth: app`.
+pub fn load_native(path: &Path) -> Result<Vec<DeclaredRow>, Vec<Finding>> {
+    let text = support::read_text(path)
+        .map_err(|error| vec![Finding::in_file(path, format!("cannot read: {error}"))])?;
+    let document = yaml::parse_document(&text)
+        .map_err(|error| vec![Finding::in_file(path, format!("invalid YAML: {error}"))])?;
+    let mut findings = Vec::new();
+    let mut rows = Vec::new();
+    let routes = document
+        .value
+        .as_map()
+        .and_then(|map| map.get_seq("routes"));
+    for route in routes.unwrap_or_default() {
+        let Some(map) = route.as_map() else { continue };
+        let mut field = |key| required_str(map, key, &mut findings).unwrap_or_default();
+        let (id, auth) = (field("id"), field("auth"));
+        let (owner, method, path_text) = (field("owner"), field("method"), field("path"));
+        let mut wrong = |reason: &str| {
+            findings.push(Finding::in_file(path, format!("{path_text}: {reason}")));
+        };
+        if auth != "app" {
+            wrong("auth must be app");
+        }
+        if let Err(reason) = check_axum_path(&path_text) {
+            wrong(&reason);
+        }
+        let (Some(Value::Int(timeout_ms)), Some(Value::Bool(stream))) =
+            (map.get("timeout_ms"), map.get("stream"))
+        else {
+            wrong("timeout_ms must be an integer and stream a boolean");
+            continue;
+        };
+        rows.push(DeclaredRow {
+            owner,
+            method,
+            path: path_text,
+            fields: serde_json::json!({
+                "id": id, "auth": auth, "timeout_ms": timeout_ms, "stream": stream,
+            }),
+        });
+    }
+    if findings.is_empty() {
+        Ok(rows)
+    } else {
+        Err(findings)
+    }
+}
+
 fn route_from_value(value: &Value) -> Result<Route, Vec<Finding>> {
     let mut findings = Vec::new();
     let Some(map) = value.as_map() else {

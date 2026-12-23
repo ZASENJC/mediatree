@@ -53,6 +53,9 @@ pub const MAX_BYTES: u64 = 2 * 1024 * 1024;
 /// `RotatingFileHandler(backupCount=3)`.
 pub const BACKUP_COUNT: usize = 3;
 
+/// Longer messages are cut, in bytes.
+pub(crate) const MAX_MESSAGE: usize = 16 * 1024;
+
 /// The directory inside `data_dir` (`config.py:34`).
 pub const LOG_DIR: &str = "logs";
 
@@ -400,42 +403,75 @@ impl LogFile {
     }
 }
 
-/// A structured record the supervisor forwards from a child process.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChildLine {
-    /// Which process wrote it (`<module>@<gen>`).
-    pub source: String,
-    /// Whether it came from stdout or stderr. Python's own log lines all come from
-    /// the logger; a child's `stderr` is tagged so a panic is visible in the file.
-    pub stream: ChildStream,
-    /// The level the line carries, or `Info` when the child did not say.
-    pub level: LogLevel,
-    /// The text, without its trailing newline.
-    pub message: String,
+/// Writes a line to the container's log. A closed stderr must not stop the host.
+pub(crate) fn say(text: &str) {
+    use std::io::Write as _;
+    let _ = writeln!(std::io::stderr().lock(), "{text}");
+}
+
+/// Writes a message of the host itself, to the file and to the container's log.
+pub fn note(log: &std::sync::Mutex<LogFile>, level: LogLevel, message: &str) {
+    write_child(Some(log), "host", ChildStream::Stdout, level, message);
+}
+
+/// Writes a line of `source`, which is `<module>@<generation>` for a child.
+pub(crate) fn write_child(
+    log: Option<&std::sync::Mutex<LogFile>>,
+    source: &str,
+    stream: ChildStream,
+    level: LogLevel,
+    message: &str,
+) {
+    let message = &one_line(message);
+    say(&format!("{source}: {message}"));
+    let Some(log) = log else { return };
+    let now = crate::ids::now_ms();
+    let millis = u32::try_from(now.rem_euclid(1000)).unwrap_or_default();
+    let asctime = format_asctime(now.div_euclid(1000), millis);
+    let line = format_child_line(&asctime, source, stream, level, message);
+    let _ = crate::http::lock(log).write_line(&line);
+}
+
+/// Escapes what would end the line or steer a terminal, and cuts the result: a plugin
+/// chooses its messages, and must not be able to write a line in another's name.
+fn one_line(message: &str) -> String {
+    let steers =
+        |c: char| c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let mut line = String::with_capacity(message.len().min(MAX_MESSAGE));
+    for c in message.chars() {
+        if line.len() >= MAX_MESSAGE {
+            line.push('…');
+            break;
+        }
+        if steers(c) {
+            line.extend(c.escape_default());
+        } else {
+            line.push(c);
+        }
+    }
+    line
 }
 
 /// Which stream a child line arrived on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChildStream {
+pub(crate) enum ChildStream {
     /// stdout.
     Stdout,
     /// stderr.
     Stderr,
 }
 
-/// Renders a child's line in the aggregated format.
-///
-/// The logger name is the child's `<module>@<gen>` identity, so a reader can tell
-/// which generation produced a line — which is what makes a hot-swap log review
-/// ("did the new generation start cleanly?") possible at all.
-#[must_use]
-pub fn format_child_line(asctime: &str, line: &ChildLine) -> String {
-    // Python's `%(name)s` for a child would be its logger name; using the identity is
-    // strictly more informative and keeps the field width predictable.
-    let mut rendered = format_line(asctime, line.level, &line.source, &line.message);
-    if line.stream == ChildStream::Stderr && line.level < LogLevel::Error {
-        // A child wrote to stderr without saying it was an error. `logging` has no
-        // stream concept, so the marker is explicit rather than silently dropped.
+/// Renders a line of `source`. One on stderr that does not say it is an error is marked,
+/// so that a panic is easy to find.
+fn format_child_line(
+    asctime: &str,
+    source: &str,
+    stream: ChildStream,
+    level: LogLevel,
+    message: &str,
+) -> String {
+    let mut rendered = format_line(asctime, level, source, message);
+    if stream == ChildStream::Stderr && level < LogLevel::Error {
         rendered.push_str(" [stderr]");
     }
     rendered
@@ -445,6 +481,26 @@ pub fn format_child_line(asctime: &str, line: &ChildLine) -> String {
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn a_message_stays_on_one_line_of_bounded_length() {
+        let dir = TempDir::new().expect("tempdir");
+        let log = std::sync::Mutex::new(LogFile::open(dir.path()).expect("log"));
+        let write = |message: &str| {
+            let stream = ChildStream::Stdout;
+            write_child(Some(&log), "plugin-x@1", stream, LogLevel::Info, message);
+        };
+        write("ok\r\n2026-12-22 08:00:00,000 [ERROR] mediatree: 假的\u{1b}[2K\u{85}\u{2028}末尾");
+        write(&"\u{1}".repeat(MAX_MESSAGE));
+        let text = std::fs::read_to_string(crate::http::lock(&log).path()).expect("read");
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{text}");
+        let expected = "[INFO] plugin-x@1: ok\\r\\n2026-12-22 08:00:00,000 [ERROR] mediatree: \
+                        假的\\u{1b}[2K\\u{85}\\u{2028}末尾";
+        assert!(lines[0].ends_with(expected), "{}", lines[0]);
+        assert!(!text.contains('\u{1b}'));
+        assert!(lines[1].len() < MAX_MESSAGE + 100, "{}", lines[1].len());
+    }
 
     /// Python's `asctime` for known instants, including the millisecond field.
     #[test]
@@ -582,34 +638,14 @@ mod tests {
         assert!(text.contains(&huge));
     }
 
-    /// A child line names its source, and a stderr line that did not claim an error
-    /// is marked so a reader can find it.
     #[test]
     fn child_lines_carry_their_source_and_stream() {
-        let line = ChildLine {
-            source: "catalog@7".to_string(),
-            stream: ChildStream::Stdout,
-            level: LogLevel::Info,
-            message: "listening on /run/mediatree/catalog/7.sock".to_string(),
-        };
-        let rendered = format_child_line("2026-10-21 08:00:00,000", &line);
-        assert_eq!(
-            rendered,
-            "2026-10-21 08:00:00,000 [INFO] catalog@7: listening on /run/mediatree/catalog/7.sock"
-        );
-
-        let stderr = ChildLine {
-            stream: ChildStream::Stderr,
-            ..line.clone()
-        };
-        let rendered = format_child_line("t", &stderr);
-        assert!(rendered.ends_with(" [stderr]"), "{rendered}");
-
-        // An error on stderr is not double-marked.
-        let error = ChildLine {
-            level: LogLevel::Error,
-            ..stderr
-        };
-        assert!(!format_child_line("t", &error).ends_with("[stderr]"));
+        let line = |stream, level| format_child_line("t", "catalog@7", stream, level, "x");
+        let plain = line(ChildStream::Stdout, LogLevel::Info);
+        assert_eq!(plain, "t [INFO] catalog@7: x");
+        let marked = line(ChildStream::Stderr, LogLevel::Info);
+        assert_eq!(marked, "t [INFO] catalog@7: x [stderr]");
+        let error = line(ChildStream::Stderr, LogLevel::Error);
+        assert_eq!(error, "t [ERROR] catalog@7: x");
     }
 }

@@ -5,24 +5,17 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "MediaTree path safety: containment, symlink-escape rejection, atomic writes, safe archive extraction"
+description = "MediaTree path safety: containment by directory handle, atomic writes, safe archive extraction"
 
-# C7's shared library for 06-collaboration.md red line 5 ("涉及文件路径的操作必须通过
-# mt-fs"). Every filesystem operation a module needs goes through this crate, so the
-# containment rules live in exactly one place.
-#
-# `tar` is the archive reader the updater (DIFF-055) and backup restore (DIFF-066)
-# both need. It is a pure-Rust, std-only parser; the alternative (shelling out to
-# `tar`) would mean a subprocess and therefore an argv-injection surface.
 [dependencies]
-tar.workspace = true
-# `mediatree-app-<ver>.tar.gz` is gzip. `tar-rs` does not decode compression itself,
-# so the decoder is wired up here. `flate2` with the default (pure-Rust
-# `miniz_oxide`) backend keeps the musl image free of a C zlib dependency.
+# The default backend is pure Rust, which keeps the musl image free of a C zlib.
 flate2.workspace = true
+# `openat` and friends: `std` cannot open a file relative to a directory handle.
+rustix = { workspace = true, features = ["fs"] }
+tar.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
-# Sibling-directory temp roots and the DIFF-055 archive fixtures.
 tempfile.workspace = true
 
 [lints]

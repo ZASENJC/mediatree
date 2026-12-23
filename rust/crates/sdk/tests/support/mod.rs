@@ -7,6 +7,8 @@
 
 #![allow(dead_code)]
 
+pub mod demo;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -14,7 +16,7 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::Response;
-use sdk::demo::{example_manifest, DemoModule};
+pub use demo::{example_manifest, DemoModule};
 use sdk::{headers, ModuleContext, ModuleManifest, Sdk, ServeOptions};
 use tower::ServiceExt as _;
 
@@ -124,47 +126,28 @@ pub const INTERNAL_ENDPOINTS: &[(&str, &str)] = &[
     ("GET", "/internal/metrics"),
 ];
 
-/// A socket path inside a unique temporary directory.
-///
-/// `std::env::temp_dir` plus a counter avoids a `tempfile` dependency; the directory
-/// is removed by [`TempDir`] on drop. UDS paths are limited to ~104 bytes on macOS,
-/// so the name is kept short.
-pub struct TempDir {
-    path: PathBuf,
-}
+/// A private (0700) temporary directory, removed on drop.
+pub struct TempDir(tempfile::TempDir);
 
 impl TempDir {
-    /// Creates a unique directory under the system temp dir.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the directory cannot be created, which is an environment problem
-    /// the test cannot proceed past.
+    /// Creates the directory; `tag` appears in its name.
     pub fn new(tag: &str) -> Self {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("mt-sdk-{tag}-{}-{unique}", std::process::id()));
-        std::fs::create_dir_all(&path).expect("create the test directory");
-        Self { path }
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::Builder::new()
+            .prefix(&format!("mt-{tag}-"))
+            .permissions(std::fs::Permissions::from_mode(0o700))
+            .tempdir();
+        Self(dir.expect("create the test directory"))
     }
 
     /// A path inside the directory.
     pub fn join(&self, name: &str) -> PathBuf {
-        self.path.join(name)
+        self.path().join(name)
     }
 
     /// The directory itself.
     pub fn path(&self) -> &Path {
-        &self.path
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        // Best effort: a failed cleanup must not fail a passing test.
-        let _ = std::fs::remove_dir_all(&self.path);
+        self.0.path()
     }
 }
 

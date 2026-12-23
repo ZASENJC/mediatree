@@ -113,7 +113,7 @@ routes:
       200: "{total: int, roots: [ScanRootResult], all_codes_count: int}"
       400: "{detail: 'media_root disabled'}"
       404: "{detail: 'media_root not found'}"
-    diffs: []
+    diffs: [DIFF-090]
     notes: "Blocks until scan+scrape finishes (F-10); timeout 0 per 02-architecture.md section 7. Per-root result keys: media_root, queued, trigger, runs, total, removed, cleanup_skipped."
   - id: scan.status
     method: GET
@@ -238,7 +238,7 @@ routes:
       body_fields: []
     responses:
       200: "[{media_root, scraper, tmdb_key, password_hash, enabled}]"
-    diffs: [DIFF-064]
+    diffs: [DIFF-029, DIFF-064]
     notes: "Array at the top level, not an envelope."
   - id: catalog.library_settings.save
     method: POST
@@ -280,7 +280,7 @@ routes:
       body_fields: []
     responses:
       200: "{tree: [FolderNode]}"
-    diffs: [DIFF-021]
+    diffs: [DIFF-021, DIFF-023]
     notes: FolderNode includes random_cover chosen with random.choice (non-deterministic; DIFF-012 normalization).
   - id: catalog.search
     method: GET
@@ -323,7 +323,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: [DIFF-061]
+    diffs: [DIFF-023, DIFF-026, DIFF-029, DIFF-061]
     notes: "Empty q returns {movies: [], total: 0} without touching the DB. field='staff' searches actress/cast/crew."
   - id: catalog.movies
     method: GET
@@ -391,7 +391,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: [DIFF-061]
+    diffs: [DIFF-023, DIFF-024, DIFF-025, DIFF-029, DIFF-061]
     notes: "sort='random' maps to ORDER BY RANDOM() (database.py:336); compare as a set (DIFF-012)."
   - id: catalog.favorites
     method: GET
@@ -429,7 +429,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: [DIFF-061]
+    diffs: [DIFF-023, DIFF-024, DIFF-029, DIFF-061]
     notes: "Thin wrapper over get_movies(tag='favorite')."
   - id: catalog.detail
     method: GET
@@ -449,7 +449,7 @@ routes:
     responses:
       200: Movie
       404: "{detail: 'Movie not found'}"
-    diffs: [DIFF-061, DIFF-077]
+    diffs: [DIFF-018, DIFF-023, DIFF-027, DIFF-029, DIFF-060, DIFF-061, DIFF-077]
     notes: "Movie row as returned by get_movie_detail (SELECT *)."
   - id: user_state.progress.get
     method: GET
@@ -468,7 +468,7 @@ routes:
       body_fields: []
     responses:
       200: "{position: float, played: bool, progress_percent: float}"
-    diffs: []
+    diffs: [DIFF-018]
     notes: Specials always return zeros; played forces progress_percent=100.
   - id: user_state.progress.save
     method: POST
@@ -487,7 +487,7 @@ routes:
       body_fields: [position, duration, stopped, snapshot]
     responses:
       200: "{ok: true, played: bool, position: float, duration: float, progress_percent: float}; for content_role='special' the zeros-and-ignored variant {ok: true, ignored: true, played: false, position: 0, duration: float, progress_percent: 0} (database.py:1322-1338)"
-    diffs: [DIFF-052]
+    diffs: [DIFF-022, DIFF-052]
     notes: Watched threshold 0.9; continue-watching min 60s. snapshot=true schedules generate_continue_snapshot via BackgroundTasks (event playback.progress_saved in Rust).
   - id: host.config.get
     method: GET
@@ -556,7 +556,7 @@ routes:
       body_fields: []
     responses:
       200: "{movies: [Movie], total: int}"
-    diffs: []
+    diffs: [DIFF-023, DIFF-024, DIFF-028, DIFF-029]
     notes: Continue-watching window is 14 days (CONTINUE_WATCHING_MAX_AGE_DAYS).
   - id: gateway.change_password
     method: POST
@@ -655,7 +655,7 @@ routes:
     responses:
       200: "{results: [ScrapeSearchResult]}"
       400: "{detail: 'query required' | <ValueError text>}"
-    diffs: []
+    diffs: [DIFF-065]
     notes: "scraper defaults to 'tmdb_movie'; ValueError from search_for_scrape is mapped to 400."
   - id: metadata.rescrape_folder_manual
     method: POST
@@ -806,7 +806,7 @@ routes:
     responses:
       200: "{ok: true}"
       400: "{detail: 'folder required'}"
-    diffs: []
+    diffs: [DIFF-018]
     notes: "watched defaults to true and is stored as the 'watched' tag."
   - id: catalog.folder_specials.get
     method: GET
@@ -840,7 +840,7 @@ routes:
     responses:
       200: "{show_specials: bool, special_count: int, movies: [Movie]}"
       400: "{detail: 'folder required' | 'media_root required'}"
-    diffs: []
+    diffs: [DIFF-023, DIFF-029]
     notes: include_movies=1 returns the movie rows even when show_specials is off.
   - id: catalog.folder_specials.save
     method: POST
@@ -1137,7 +1137,7 @@ routes:
       body_fields: []
     responses:
       200: "{ok: true}"
-    diffs: []
+    diffs: [DIFF-018]
     notes: The frontend percent-encodes the tag; the path segment is single-segment in both stacks.
   - id: catalog.movie_delete
     method: DELETE
@@ -1600,7 +1600,7 @@ routes:
     timeout_ms: 0
     stream: true
     python_handler: "backend/app/routers/backup.py:18"
-    frontend_callers: [backupUrl]
+    frontend_callers: [downloadBackup]
     request:
       path: {}
       query:
@@ -1638,7 +1638,7 @@ routes:
     responses:
       200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully'}"
       400: "{detail: 'Backup file path required' | 'Invalid backup file type: <suffix>' | 'Backup file not found' | 'Backup file path is outside data directory' | 'Invalid backup archive path' | 'Unsupported backup member type' | 'Invalid backup file'}"
-    diffs: [DIFF-007, DIFF-066]
+    diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
     notes: No frontend caller (Settings restores via the upload route). Restore must pause writers and clear -wal/-shm (DIFF-007).
   - id: backup.restore_upload
     method: POST
@@ -1648,7 +1648,7 @@ routes:
     timeout_ms: 0
     stream: false
     python_handler: "backend/app/routers/backup.py:141"
-    frontend_callers: []
+    frontend_callers: [restoreBackupFile]
     request:
       path: {}
       query: {}
@@ -1657,7 +1657,7 @@ routes:
     responses:
       200: "{ok: true, message: 'Backup restored successfully'}"
       400: "{detail: 'No file uploaded' | 'Invalid file type, expected .db or .tar.gz'}"
-    diffs: [DIFF-007, DIFF-066]
+    diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
     notes: "Called by a direct fetch() in Settings.tsx:1015 (no endpoints.ts method, hence empty frontend_callers). Same DIFF-007 requirements."
   - id: playback.stream
     method: GET
@@ -1803,7 +1803,7 @@ routes:
     timeout_ms: 120000
     stream: true
     python_handler: "backend/app/routers/media.py:125"
-    frontend_callers: [cachedCoverUrl]
+    frontend_callers: []
     request:
       path:
         cache_key: str
@@ -2304,8 +2304,8 @@ routes:
       body: none
       body_fields: []
     responses:
-      200: "{current_version, current_source, base_version, effective_version, overlay_active, overlay_is_outdated, status_note, has_update, dockerhub_latest, latest_sync_warning, versions: [VersionEntry]}"
-    diffs: []
+      200: "{current_version, current_source, base_version, effective_version, overlay_active, overlay_is_outdated, status_note, has_update, dockerhub_latest, latest_sync_warning, versions: [VersionEntry], error?: str}"
+    diffs: [DIFF-123]
     notes: Outbound GitHub/DockerHub calls; a gateway timeout of 120s is the floor for slow networks.
   - id: updater.perform
     method: POST
@@ -2325,7 +2325,7 @@ routes:
       200: "{ok: true, message: '已安装应用包 <ver>，服务正在重启...', version, update_type: 'app-package'}"
       400: "{detail: 'version required'}"
       500: "{detail: <error from perform_update>}"
-    diffs: [DIFF-053]
+    diffs: [DIFF-053, DIFF-126]
     notes: "mode in {auto, app-package, docker-image}; unsupported mode comes back as ok=false from perform_update, which the route turns into 500. Timeout 0: the download can take minutes."
   - id: updater.status
     method: GET

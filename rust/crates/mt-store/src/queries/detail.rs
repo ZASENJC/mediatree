@@ -47,12 +47,10 @@ pub fn get_folder_specials(
         })?;
 
     let where_sql = "WHERE media_root=? AND COALESCE(content_role, 'main') = 'special' \
-         AND (special_parent_levels=? OR special_parent_levels LIKE ? ESCAPE '\\')";
-    let params = vec![
-        Param::text(media_root),
-        Param::text(folder_levels),
-        Param::text(crate::sql::folder_descendant_like(folder_levels)),
-    ];
+         AND (special_parent_levels=? \
+              OR (special_parent_levels>=? AND special_parent_levels<?))";
+    let [lower, upper] = crate::sql::below(folder_levels);
+    let params = [media_root, folder_levels, &lower, &upper].map(Param::text);
     let special_count: i64 = query_scalar(
         conn,
         &format!("SELECT COUNT(*) FROM movies {where_sql}"),
@@ -189,14 +187,20 @@ pub fn get_movie_detail(conn: &Connection, movie_id: i64) -> Result<Option<Row>,
         }
     }
 
-    // Step 7b: javdb_cache backfill.
+    // Step 7b.
+    fill_from_javdb_cache(conn, &mut movie)?;
+    Ok(Some(movie))
+}
+
+/// Completes a movie from the `javdb_cache` row of its code.
+pub(super) fn fill_from_javdb_cache(conn: &Connection, movie: &mut Row) -> Result<(), QueryError> {
     let code = movie.text("code").unwrap_or("").to_owned();
     if !code.is_empty() {
         if let Some(cached) = load_javdb_cache(conn, &code)? {
-            backfill_from_cache(&mut movie, &cached);
+            backfill_from_cache(movie, &cached);
         }
     }
-    Ok(Some(movie))
+    Ok(())
 }
 
 fn legacy_cast_list(raw: &str) -> Value {

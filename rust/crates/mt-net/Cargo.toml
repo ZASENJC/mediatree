@@ -5,30 +5,25 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "MediaTree outbound HTTP: host allowlist, manual redirects, response size cap, offline mode"
+description = "MediaTree outbound HTTP: host allowlist, checked redirects, size and time limits, offline replay"
 
-# C7's shared library for 06-collaboration.md red line 5 ("出网请求必须通过 mt-net")
-# and 06 red line 13 (`MT_NET_OFFLINE=1` must refuse every real connection).
-#
-# ADR-004 fixes the HTTP client: reqwest with rustls. The feature list below is the
-# minimum that supports HTTPS without pulling OpenSSL into the musl image
-# (`rust/deny.toml` bans it):
-#   rustls-tls          TLS that needs no system library
-#   http2               TMDB and Bangumi both speak HTTP/2
-#   charset             text/* decoding, for the scrapers' HTML
-#   blockding is NOT used: `blocking` spawns its own runtime, which would fight the
-#   service's tokio runtime. `reqwest::blocking` is enabled deliberately below
-#   because mt-net is called from blocking worker threads (mt-proc already runs
-#   ffmpeg synchronously there), and mixing a second runtime is worse than one
-#   extra thread per client.
+[features]
+# Without this feature no code that can open a connection is compiled in.
+online = ["dep:reqwest", "dep:tracing", "tokio/net"]
+
 [dependencies]
-reqwest = { workspace = true, features = ["http2"] }
+bytes.workspace = true
+reqwest = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing = { workspace = true, optional = true }
+url.workspace = true
 
 [dev-dependencies]
-# The offline acceptance test binds a real `TcpListener` on loopback and asserts it
-# receives zero connections, which is the only way to prove red line 13's promise
-# rather than restate it.
-serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "test-util"] }
 
 [lints]
 workspace = true

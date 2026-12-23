@@ -152,7 +152,7 @@ async fn never_returns_an_unacceptable_identity_even_below_the_threshold() {
 async fn preencoded_and_partial_responses_keep_their_bytes_when_acceptable() {
     for (coding, status) in [(Some("gzip"), 200), (None, 206)] {
         let wire = if coding.is_some() {
-            gateway::compression::gzip(SMALL)
+            support::gzip(SMALL)
         } else {
             SMALL.to_vec()
         };

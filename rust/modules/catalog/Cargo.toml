@@ -5,50 +5,26 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "MediaTree catalog module: all 29 rows of the catalog contract (E1a read + E1b write)"
+description = "媒体目录：浏览、搜索、编辑、库设置与健康检查"
 
-# Task cards E1a (read path) and E1b (write path); `docs/rust-refactor/07-workstreams.md` row E1.
-#
-# Dependencies follow 06-collaboration.md red line 2: an E-lane module may use
-# `contracts`, `sdk` and the shared `mt-*` libraries — path dependencies also carry
-# `version = "0.0.0"` so a publish check cannot silently resolve to crates.io.
-# There is no `rusqlite` here on purpose (red line 3): every read this module needs
-# already exists as a typed function in `mt-store`, every write goes through
-# `storage-api`'s command envelope to storaged, and `check-sql` scans `src/` for
-# statement text.
-[dependencies]
-contracts.workspace = true
-# E1b: the write path names the storaged envelope (`CmdRequest`, `Scope`, `Fence`)
-# instead of re-declaring it. `crates/storage-api` is on 06 red line 2's module
-# dependency allowlist for exactly this reason — a module may *call* storaged, it may
-# not touch SQLite.
-storage-api.workspace = true
-sdk.workspace = true
-mt-store.workspace = true
-mt-auth.workspace = true
-axum.workspace = true
-# `ValidationError.input` is a `serde_json::Value` (contracts, C2), so building a
-# 422 envelope needs this crate even though the *responses* are rendered through
-# `mt_store::pyjson` for byte parity with Python.
-serde_json.workspace = true
-tracing.workspace = true
-# The shipped binary (`src/main.rs`, task card C4b) needs a runtime to call
-# `Sdk::serve_uds`. `signal` is what `ModuleHandle::watch_os_signals` subscribes to;
-# without it a packaged catalog could only be stopped by `SIGKILL`, and `04 §1`'s
-# drain (`SIGTERM` → 2 s → `SIGKILL`) would lose its first half. It was a
-# dev-dependency before, so the feature set only grows by `signal`.
-tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "signal"] }
-
-[dev-dependencies]
-tower.workspace = true
-tempfile.workspace = true
-
-# The shipped binary (task card C4b). A module is started by `mt-host` through
-# `ModuleSpec::program`, which must be an executable: without this target the
-# supervisor could not start catalog at all (`lanes/_gates/P1.md` §3 defect 2).
 [[bin]]
 name = "mod-catalog"
 path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+mt-auth.workspace = true
+mt-fs.workspace = true
+mt-store.workspace = true
+pinyin.workspace = true
+sdk.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+sdk = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [lints]
 workspace = true

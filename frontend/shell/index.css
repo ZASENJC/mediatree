@@ -193,6 +193,13 @@
     }
   }
 
+  /* 手机上两个胶囊要并排放下，否则登出按钮会被挤出屏幕。 */
+  @media (max-width: 439.98px) {
+    .mt-topbar .topbar-shell {
+      padding-inline: 0.75rem;
+    }
+  }
+
   .mt-topbar .topbar-glass {
     inline-size: var(--mt-topbar-expanded-width, auto);
     min-inline-size: var(--mt-topbar-ball-size);
@@ -1096,6 +1103,20 @@ canvas[data-mediatree-subtitle="ass"] {
   fill: currentColor;
 }
 
+/* 竖屏手机放不下全部按钮，先保证设置和全屏点得到；横屏时都会显示。 */
+@media (max-width: 480px) {
+  .mediatree-artplayer .art-controls .art-control {
+    min-width: 32px;
+  }
+
+  .mediatree-artplayer .art-control-volume,
+  .mediatree-artplayer .art-control-theater,
+  .mediatree-artplayer .art-control-screenshot,
+  .mediatree-artplayer .art-control-pip {
+    display: none;
+  }
+}
+
 /* Volume slider: show on hover */
 .mediatree-artplayer .art-volume {
   display: flex;
@@ -1244,7 +1265,6 @@ canvas[data-mediatree-subtitle="ass"] {
 
 .player-episode-menu,
 .player-osd,
-.player-resume-prompt,
 .player-warning,
 .player-modal {
   border: 0;
@@ -1312,40 +1332,28 @@ canvas[data-mediatree-subtitle="ass"] {
 }
 
 .player-action-chip,
-.player-modal-secondary,
-.player-resume-dismiss {
+.player-modal-secondary {
   border: 1px solid var(--player-ui-border);
   background: var(--player-ui-surface);
   color: var(--player-ui-muted);
 }
 
 .player-action-chip:hover,
-.player-modal-secondary:hover,
-.player-resume-dismiss:hover {
+.player-modal-secondary:hover {
   background: var(--player-ui-surface-hover);
   color: var(--player-ui-text);
 }
 
 .player-action-chip-active,
-.player-modal-primary,
-.player-resume-action {
+.player-modal-primary {
   border: 1px solid var(--player-ui-border-strong);
   background: var(--player-ui-accent-fill);
   color: #fff;
   box-shadow: 0 16px 36px var(--player-ui-accent-soft);
 }
 
-.player-modal-primary:hover,
-.player-resume-action:hover {
+.player-modal-primary:hover {
   background: var(--player-ui-accent);
-}
-
-.player-resume-action {
-  border: 0;
-}
-
-.player-resume-dismiss {
-  border-width: 0 0 0 1px;
 }
 
 .player-transcode-chip {
@@ -2768,6 +2776,15 @@ textarea {
     --mt-folder-episode-two-column-width: calc((100% - var(--mt-media-grid-column-gap, var(--mt-media-grid-gap))) / 2);
     --mt-folder-episode-card-width: min(var(--mt-folder-episode-card-max), var(--mt-folder-episode-two-column-width));
   }
+}
+
+/* 几部不同电影的文件夹：竖版海报，手机上三列 */
+.folder-poster-grid {
+  --mt-folder-episode-card-width: clamp(6rem, calc((100% - var(--mt-media-grid-column-gap, var(--mt-media-grid-gap)) * 2) / 3), 11rem);
+}
+
+.folder-poster-grid > .media-grid-card {
+  contain-intrinsic-size: var(--mt-folder-episode-card-width) calc(var(--mt-folder-episode-card-width) * 1.5);
 }
 
 /* ── Theater Mode (影院模式) ── */

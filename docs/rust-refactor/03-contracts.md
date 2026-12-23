@@ -94,7 +94,7 @@
 | `permissions.fs` | 只用于审计。原生模块的文件访问由 `mt-fs` 限定根目录，并由评审检查；**原生模块不做操作系统级沙箱**（可信发布来源，签名校验） |
 | `permissions.net` | 出网主机白名单，由 `mt-net` 执行 |
 | `permissions.exec` | 允许执行的外部程序（`ffmpeg`、`ffprobe`、`docker`、`sh`），由 `mt-proc` 执行 |
-| `config_keys` | 可以读取的配置键；敏感键（`tmdb_access_token`、`auth_*`）必须显式列出 |
+| `config_keys` | 可以读取的配置键；敏感键（`tmdb_access_token`、`tmdb_api_key`、`auth_*`）必须显式列出 |
 | `state_version` | 模块持久状态（检查点、私有缓存）的格式版本。新旧代次的 `state_version` 不同时，不允许热替换，只能停服切换 |
 | `drain.mode` | `requests`：等待进行中的请求结束；`tasks`：在任务检查点交接（scan / metadata / backup / updater） |
 | `hot_swap` | `allowed` 或 `restart-only`（host、storaged 固定为 `restart-only`；backup 和 updater 在执行任务期间也视为 `restart-only`） |
@@ -160,12 +160,19 @@ host 启动每个进程时设置如下环境变量：
 - 所有带 `scope` 的命令都必须携带 `fence`。storaged 发现 fence 比当前值小就拒绝执行（`409 {"code": "stale_fence"}`）。这样旧代次或卡死的进程即使恢复过来，也写不进数据。
 - scan 和 metadata 在处理同一个媒体库时共用同一个 scope。一个媒体库同一时刻只有一个有效写者，这对应 Python 中的“每库扫描锁 + 刮削串行”。
 
-### 4.2 命令清单（v1 草案，D3 / E 车道细化，并逐条写明 Python 来源）
+### 4.2 命令清单
+
+参数和返回值以 `rust/crates/storage-api/src/args.rs` 为准，下表只说明归属和 Python 来源。
+
+- `metadata.apply_scraped` 和 `metadata.apply_movie` 可带 `javdb_cache {code, data}`，与影片行同一事务写入，供详情页补齐字段。
+- 新媒体根用 `scan.register_libraries` 登记。
+- `lease_held`、`maintenance_in_progress`、`busy` 可以重试；恢复成功后，旧租约和影片 ID 全部作废。
 
 | 命令 | 所有者 | Python 来源 | 租约 |
 |---|---|---|---|
 | `scan.upsert_movies {items[]}` | scan | `database.upsert_movie`（含特殊集规范化与 COALESCE 语义） | 是 |
-| `scan.cleanup_missing {media_root, ids[], guard_report}` | scan | `cleanup_deleted_files` 最后的删除步骤；storaged 记录 `guard_report` 作为审计 | 是 |
+| `scan.remove_movies {media_root, movies[{id, path, file?}], guard_report}` | scan | `cleanup_deleted_files` 最后的删除步骤；先把记录存档到 `$DATA_DIR/removed/`，存不进去就不删（DIFF-121）；storaged 记录 `guard_report` 作为审计 |
+| `scan.restore_movies {media_root, movies[{entry, path, forget_scraped}]}` | scan | 文件回来时从存档恢复原记录和用户数据（DIFF-121） |
 | `metadata.apply_scraped {folder_levels, media_root, fields, replace}` | metadata | `_apply_scraped_data` 中的 UPDATE 部分（**不包含**封面下载） | 是 |
 | `metadata.match_episodes {media_root, folder_levels, episodes[]}` | metadata | `tmdb.match_episodes_in_folder` 中的写入部分 | 是 |
 | `metadata.mark_pending_review {folder_levels, media_root, review_json}` | metadata | `scanner.py:719-735` | 是 |
@@ -217,6 +224,8 @@ host 启动每个进程时设置如下环境变量：
 - `/api/scan/status` 从 `kind in (scan, scrape)` 的任务中聚合出与 Python **完全相同**的字段（`status`、`done`、`total`、`success`、`failed`、`skipped`、`active_concurrency`、`trigger`、`per_library_concurrency`、`global_concurrency`、`media_root`），以及 `roots{}` 的结构。
 
 ## 7. 新增的对外管理接口
+
+机器可读清单在 `contracts/routes-native.yaml`，模块的 `module.json` 必须同时覆盖它和 `routes.yaml` 中属于自己的行（`xtask check-routes` 核对）。
 
 | 接口 | 鉴权 | 说明 |
 |---|---|---|

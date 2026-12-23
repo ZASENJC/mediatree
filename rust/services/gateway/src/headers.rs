@@ -1,39 +1,15 @@
-//! `X-MT-*` handling: strip everything the client sent, then inject the gateway's own.
+//! `X-MT-*` handling: drop everything the client sent, then add the gateway's own values.
 //!
-//! 03-contracts.md section 3.2 is the specification, and the ordering in its first
-//! sentence is the security property: "the gateway **first deletes** every `X-MT-*`
-//! header the client sent, **then** injects ...". Doing it the other way round -
-//! injecting first and appending the client's headers after - would let a client send
-//! `X-MT-Auth: app` and have a module read *two* values for the header, one of which is
-//! its own claim. Even appending-only is dangerous: a module that reads the first
-//! occurrence sees the client's value, one that reads the last sees the gateway's, and
-//! the two disagree about the auth level.
-//!
-//! So [`inject`] takes the client's header list and returns a new list with *no*
-//! `x-mt-` entry from the client and exactly one of each injected header. The function
-//! is total over header names: `X-MT-`, `x-mt-`, `X-mt-Foo` and `X-MT-Foo-Bar` are all
-//! internal, because a case-sensitive strip would leave `x-mt-auth` behind on a
-//! connection whose client used lowercase.
-//!
-//! # The five injected headers
-//!
-//! | header | value |
-//! |---|---|
-//! | `X-MT-Internal-Token` | `MT_INTERNAL_TOKEN`, 32 random bytes as hex |
-//! | `X-MT-Auth` | `public` / `app` / `media` / `download` - the decision this request got |
-//! | `X-MT-Request-Id` | a ULID, new for every request, and the same value in every log line |
-//! | `X-MT-Gen` | the target module's generation |
-//! | `X-Forwarded-Proto` / `-Host` / `-Port` / `-For` | the externally visible address |
-//!
-//! `X-Forwarded-*` are not `X-MT-*` but are injected for the same reason: a module must
-//! not believe a client-supplied `X-Forwarded-Host`, because `external-play` writes it
-//! into an `.m3u` (spec section 3.1) and would then hand out a URL pointing anywhere.
-//! So they are stripped too.
+//! The order matters: injecting next to a client's own `X-MT-Auth: app` would leave the
+//! module with two answers. `X-Forwarded-*` are treated the same way because modules build
+//! externally visible links from them.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// `X-MT-Internal-Token`.
 pub const INTERNAL_TOKEN: &str = "x-mt-internal-token";
+/// `X-MT-Module`, the caller as `P@g`.
+pub const MODULE: &str = "x-mt-module";
 /// `X-MT-Auth`.
 pub const AUTH: &str = "x-mt-auth";
 /// `X-MT-Request-Id`.
@@ -68,24 +44,36 @@ pub fn is_forwarded(name: &str) -> bool {
         || name.eq_ignore_ascii_case(FORWARDED_FOR)
 }
 
-/// Remove every header the gateway owns.
-///
-/// Both `X-MT-*` and `X-Forwarded-*` go: the second, because a module reads them to
-/// build externally visible URLs and a client-supplied value is an open redirect.
+/// Remove every header the gateway owns, and the credentials it has already checked: no
+/// module needs the administrator's password or session.
 #[must_use]
 pub fn strip<V: Clone>(headers: &[(String, V)]) -> Vec<(String, V)> {
     headers
         .iter()
-        .filter(|(name, _)| !is_internal(name) && !is_forwarded(name))
+        .filter(|(name, _)| {
+            !is_internal(name)
+                && !is_forwarded(name)
+                && !name.eq_ignore_ascii_case("authorization")
+                && !name.eq_ignore_ascii_case(crate::auth::MEDIA_TOKEN_HEADER)
+        })
         .cloned()
         .collect()
+}
+
+/// The headers that prove who is calling, for the host and storaged.
+#[must_use]
+pub fn identity(process: &str, token: &str) -> Vec<(String, String)> {
+    vec![
+        (MODULE.to_string(), process.to_string()),
+        (INTERNAL_TOKEN.to_string(), token.to_string()),
+    ]
 }
 
 /// Everything the gateway injects for one request.
 #[derive(Debug, Clone)]
 pub struct Injection<'a> {
-    /// `MT_INTERNAL_TOKEN`.
-    pub internal_token: &'a str,
+    /// The target's own token, or [`identity`] for a target that checks its caller.
+    pub credentials: Vec<(String, String)>,
     /// The auth level this request was granted.
     pub auth: &'a str,
     /// The ULID for this request.
@@ -97,11 +85,11 @@ pub struct Injection<'a> {
 }
 
 impl Injection<'_> {
-    /// The header list to append, in the documented order.
+    /// The header list to append.
     #[must_use]
     pub fn headers(&self) -> Vec<(String, String)> {
-        vec![
-            (INTERNAL_TOKEN.to_string(), self.internal_token.to_string()),
+        let mut headers = self.credentials.clone();
+        headers.extend([
             (AUTH.to_string(), self.auth.to_string()),
             (REQUEST_ID.to_string(), self.request_id.to_string()),
             (GENERATION.to_string(), self.generation.to_string()),
@@ -109,7 +97,8 @@ impl Injection<'_> {
             (FORWARDED_HOST.to_string(), self.forwarded.host.clone()),
             (FORWARDED_PORT.to_string(), self.forwarded.port.clone()),
             (FORWARDED_FOR.to_string(), self.forwarded.peer.clone()),
-        ]
+        ]);
+        headers
     }
 }
 
@@ -127,15 +116,7 @@ pub struct Forwarded {
 }
 
 impl Forwarded {
-    /// Derive from the client's `Host` header and the peer address.
-    ///
-    /// The gateway **does not** trust a client-supplied `X-Forwarded-*` (stripped
-    /// above) and does not look at `Forwarded:`. It has exactly two facts: the `Host`
-    /// the client asked for, and the TCP peer. Since a MediaTree gateway terminates
-    /// TLS itself when it terminates it at all, `proto` is `http` unless the process
-    /// was configured otherwise - the `--trust-proxy` flag is what a deployment behind
-    /// another reverse proxy needs, and it is opt-in because trusting those headers
-    /// from the internet is how host-header injection happens.
+    /// Split `Host` and combine it with what the gateway knows about the connection.
     #[must_use]
     pub fn derive(host_header: Option<&str>, peer: &str, scheme: &str, default_port: &str) -> Self {
         let host_header = host_header.unwrap_or("");
@@ -165,28 +146,6 @@ impl Forwarded {
             host,
             port,
             peer: peer.to_string(),
-        }
-    }
-
-    /// The base URL a module should write into an externally visible link.
-    ///
-    /// Reproduces the Python rewrite at `routers/subtitles.py:162`: when the host is
-    /// the wildcard bind address `0.0.0.0` / `::`, the link must say `127.0.0.1`,
-    /// because `http://0.0.0.0:80/...` is not connectable from a player.
-    #[must_use]
-    pub fn base_url(&self) -> String {
-        let host = match self.host.as_str() {
-            "0.0.0.0" | "::" | "[::]" => "127.0.0.1".to_string(),
-            other => other.to_string(),
-        };
-        let default_suffix = matches!(
-            (self.proto.as_str(), self.port.as_str()),
-            ("http", "80") | ("https", "443")
-        );
-        if default_suffix {
-            format!("{}://{host}", self.proto)
-        } else {
-            format!("{}://{host}:{}", self.proto, self.port)
         }
     }
 }
@@ -301,7 +260,10 @@ mod tests {
 
     fn injection() -> Injection<'static> {
         Injection {
-            internal_token: "0123456789abcdef0123456789abcdef",
+            credentials: vec![(
+                INTERNAL_TOKEN.to_string(),
+                "0123456789abcdef0123456789abcdef".to_string(),
+            )],
             auth: "app",
             request_id: "01JB0000000000000000000000",
             generation: 7,
@@ -325,6 +287,16 @@ mod tests {
             ("Accept", "application/json"),
         ]));
         assert_eq!(cleaned, pairs(&[("Accept", "application/json")]));
+    }
+
+    #[test]
+    fn checked_credentials_stay_in_the_gateway() {
+        let cleaned = strip(&pairs(&[
+            ("Authorization", "Basic x"),
+            ("X-MediaTree-Media-Token", "media:1:n:s"),
+            ("Range", "bytes=0-"),
+        ]));
+        assert_eq!(cleaned, pairs(&[("Range", "bytes=0-")]));
     }
 
     #[test]
@@ -446,27 +418,14 @@ mod tests {
         let plain = Forwarded::derive(Some("mediatree.lan:27580"), "192.0.2.9", "http", "80");
         assert_eq!(plain.host, "mediatree.lan");
         assert_eq!(plain.port, "27580");
-        assert_eq!(plain.base_url(), "http://mediatree.lan:27580");
 
         let default = Forwarded::derive(Some("mediatree.lan"), "192.0.2.9", "http", "80");
         assert_eq!(default.port, "80");
-        // A default port is not spelled out in the URL.
-        assert_eq!(default.base_url(), "http://mediatree.lan");
 
         // Bracketed IPv6 keeps its brackets.
         let v6 = Forwarded::derive(Some("[::1]:9000"), "::1", "http", "80");
         assert_eq!(v6.host, "[::1]");
         assert_eq!(v6.port, "9000");
-        assert_eq!(v6.base_url(), "http://[::1]:9000");
-    }
-
-    #[test]
-    fn the_wildcard_bind_address_becomes_loopback() {
-        // routers/subtitles.py:162: a player cannot connect to `0.0.0.0`.
-        let wildcard = Forwarded::derive(Some("0.0.0.0:27580"), "192.0.2.9", "http", "80");
-        assert_eq!(wildcard.base_url(), "http://127.0.0.1:27580");
-        let v6 = Forwarded::derive(Some("[::]:27580"), "::1", "http", "80");
-        assert_eq!(v6.base_url(), "http://127.0.0.1:27580");
     }
 
     #[test]

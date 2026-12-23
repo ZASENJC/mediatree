@@ -3,6 +3,10 @@
   "id": "hello",
   "kind": "wasm-plugin",
   "version": "0.0.0",
+  "label": "Hello",
+  "description": "示例插件，返回固定的资料",
+  "supported_media_types": ["movie", "tv"],
+  "wit": "mediatree:scraper@1",
   "entry": "hello_scraper.wasm",
   "permissions": {
     "net": ["127.0.0.1:8080", "api.example.test"]
