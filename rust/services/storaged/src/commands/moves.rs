@@ -9,7 +9,7 @@ use storage_api::{StoragedError, MAX_MOVES};
 
 use super::metadata::FORGET_SCRAPED;
 use super::scan::check_path;
-use super::user_state::has_user_data;
+use super::user_state::{exists, is_in_use};
 use super::{invalid, optional, run, Audit, Context, Outcome};
 
 /// `scan.move_movies`. Files may have swapped their names, so every row first gives up its
@@ -67,7 +67,7 @@ pub fn move_movies(
 
 struct Plan<'a> {
     moves: Vec<&'a MovieMove>,
-    /// Rows at a target that hold nothing of the user's.
+    /// Rows at a target, when only scans have written to them but not to the mover.
     replaced: Vec<i64>,
     /// Movers whose path another one takes.
     vacated: Vec<i64>,
@@ -119,7 +119,7 @@ fn plan<'a>(tx: &Transaction<'_>, args: &'a MoveMovies) -> Result<Plan<'a>, Stor
         }
         if library.as_deref() != Some(&args.media_root) {
             skip(id, "taken");
-        } else if has_user_data(tx, *occupant)? {
+        } else if !is_blank(tx, *occupant)? || is_blank(tx, id)? {
             skip(id, "in_use");
         } else {
             continue;
@@ -141,6 +141,31 @@ fn plan<'a>(tx: &Transaction<'_>, args: &'a MoveMovies) -> Result<Plan<'a>, Stor
     })
 }
 
+/// Whether a row has nothing but what a scan has written. Whatever else it has may be the
+/// user's, because edited and scraped values look the same.
+fn is_blank(tx: &Transaction<'_>, id: i64) -> Result<bool, StoragedError> {
+    let own = "original_title, overview, actress, genre, keywords, studios, tagline, status, \
+               content_rating, cover_remote, fanart_local, episode_overview";
+    let own = own.split(", ").map(|name| format!("{name}!=''"));
+    let own = own.collect::<Vec<_>>().join(" OR ");
+    let from_nfo = |column: &str, field: &str| {
+        format!(
+            "{column} IS NOT CASE WHEN json_valid(local_metadata) \
+             THEN json_extract(local_metadata, '$.nfo.{field}') END"
+        )
+    };
+    let edited = format!(
+        "SELECT EXISTS(SELECT 1 FROM movies WHERE id=? AND ({IS_SCRAPED} OR {own} \
+           OR (cover_local!='' AND instr(cover_local, '/')=0) \
+           OR (title!='' AND title IS NOT clean_title AND {}) \
+           OR (release_date!='' AND {}) OR (duration!=0 AND {})))",
+        from_nfo("title", "title"),
+        from_nfo("release_date", "premiered"),
+        from_nfo("duration", "runtime"),
+    );
+    Ok(!is_in_use(tx, id)? && !exists(tx, &edited, id)?)
+}
+
 /// Clears what no longer fits a row that now has the path `to`, and with `forget` also what
 /// was scraped for the old name. Returns how many rows were forgotten.
 pub(super) fn after_rename(
@@ -153,10 +178,10 @@ pub(super) fn after_rename(
     // A title from the old name or its NFO goes; the upsert that follows stores the new one.
     run(
         tx,
-        "UPDATE movies SET title=NULL WHERE path=? AND scraper_source IS NULL AND (title=clean_title \
-         OR title=CASE WHEN json_valid(local_metadata) \
+        "UPDATE movies SET title=NULL WHERE path=?1 AND (scraper_source IS NULL OR ?2) \
+         AND (title=clean_title OR title=CASE WHEN json_valid(local_metadata) \
            THEN json_extract(local_metadata, '$.nfo.title') END)",
-        [to],
+        rusqlite::params![to, forget],
     )?;
     forget_local_pictures(tx, from, to, library)?;
     if forget {
@@ -197,10 +222,18 @@ pub(super) const IS_SCRAPED: &str = "(tmdb_id IS NOT NULL OR COALESCE(scraper_so
 
 /// Removes what `metadata.clear_scraped` removes and what the scan read from the old name,
 /// but keeps pictures the user uploaded or picked from the library: those have no address.
-/// Whatever a movie without a source has was entered by the user.
+/// Whatever a movie without a source has was entered by the user, and so was a value that the
+/// source has not supplied.
 fn forget_scraped(tx: &Transaction<'_>, path: &str) -> Result<u64, StoragedError> {
+    let supplied = "SELECT value FROM json_each( \
+                    CASE WHEN json_valid(scraper_raw) THEN scraper_raw ELSE '[]' END)";
+    // Of two assignments to a column the last one counts.
+    let edited = ["title", "actress", "release_date", "duration"].map(|column| {
+        format!("{column}=CASE WHEN {column} IN ({supplied}) THEN NULL ELSE {column} END")
+    });
+    let edited = edited.join(", ");
     let scraped = format!(
-        "UPDATE movies SET {FORGET_SCRAPED}, \
+        "UPDATE movies SET {FORGET_SCRAPED}, {edited}, \
          cover_local=CASE WHEN COALESCE(cover_remote, '')='' THEN cover_local END, \
          cover_remote=NULL, \
          fanart_local=CASE WHEN instr(fanart_local, '://')=0 THEN fanart_local END \
