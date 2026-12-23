@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { callApi, chooseTranscode, findMovie, openSettings, PASSWORD, supports, USER, type MovieRow } from './helpers'
+import { callApi, chooseTranscode, findMovie, keepUnwatched, openSettings, PASSWORD, supports, USER, type MovieRow } from './helpers'
 
 test.describe('登录', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -28,6 +28,7 @@ test('首页显示媒体库里的文件夹，点开进入文件夹页', async ({
 })
 
 test('文件夹页可以排序，点影片进入详情，返回后还在原文件夹', async ({ page }) => {
+  await keepUnwatched(page)
   const root = await mediaRoot(page, '/Edge Cases')
   await page.goto(`/folder?${new URLSearchParams({ path: '同目录双集', media_root: root })}`)
   const cards = page.locator('.folder-episode-grid .media-grid-card')
@@ -39,6 +40,7 @@ test('文件夹页可以排序，点影片进入详情，返回后还在原文�
 })
 
 test('从文件夹或影片返回时，回到原来的滚动位置', async ({ page }) => {
+  await keepUnwatched(page)
   await page.setViewportSize({ width: 900, height: 420 })
   // 数据晚一点到，页面一开始不够高。
   await page.route(/\/api\/(folders|movies|loose-movies|folder-movies)\b/, async route => {
@@ -221,14 +223,18 @@ test('转码播放时按整部影片显示时间和跳转', async ({ page }) => 
 test('播放到结尾：记为看完，下次从头开始', async ({ page }) => {
   await page.goto('/')
   const movie = await findMovie(page, '单视频.mkv')
-  const progress = () => callApi<{ position: number; played: boolean }>(page, `/progress/${movie.id}`)
-  await callApi(page, `/progress/${movie.id}`, { method: 'POST', body: { position: 0, duration: 100 } })
-  expect((await progress()).played).toBe(false)
+  const state = async () => {
+    const { tags } = await callApi<{ tags: string[] }>(page, `/detail/${movie.id}`)
+    const { position } = await callApi<{ position: number }>(page, `/progress/${movie.id}`)
+    return { watched: tags.includes('watched'), position }
+  }
+  await callApi(page, `/progress/${movie.id}`, { method: 'POST', body: { position: 1, duration: 100 } })
+  expect(await state()).toEqual({ watched: false, position: 1 })
 
   await page.goto(`/detail/${movie.id}`)
   const video = page.locator('video.art-video')
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.ended), { timeout: 60_000 }).toBe(true)
-  await expect.poll(async () => (await progress()).played).toBe(true)
+  await expect.poll(state).toEqual({ watched: true, position: 0 })
   await page.goBack()
   // 视频只有 2 秒，所以记下开始播放那一刻的位置。
   await page.addInitScript(() => document.addEventListener('playing', event => {
@@ -353,6 +359,15 @@ test('重新扫描能看到结束状态', async ({ page }) => {
   await card.getByRole('button', { name: '重新扫描' }).click()
   await expect(card.getByText(/刮削完成|扫描完成/)).toBeVisible({ timeout: 60_000 })
   await expect(card.getByRole('button', { name: '重新扫描' })).toBeEnabled()
+
+  // 磁盘没挂载时保留了记录，要说明原因。
+  await page.route('**/api/scan?*', async route => {
+    const response = await route.fetch()
+    const media_root = new URL(route.request().url()).searchParams.get('media_root')
+    await route.fulfill({ response, json: { total: 0, roots: [{ media_root, cleanup_skipped: 'media root is missing (mount unavailable?)' }] } })
+  })
+  await card.getByRole('button', { name: '重新扫描' }).click()
+  await expect(card.getByText('找不到媒体库的文件夹，影片记录已保留。请检查磁盘是否已挂载，然后重新扫描。')).toBeVisible({ timeout: 60_000 })
 })
 
 test('切换主题立即生效，刷新后保留', async ({ page }) => {

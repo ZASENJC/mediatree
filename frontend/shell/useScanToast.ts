@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api, clearCache, getToken } from '../sdk/api'
+import { scanNotice } from '../sdk/scanNotice'
 
 const POLL_MS = 2500
 const DONE_VISIBLE_MS = 4500
+const NOTICE_VISIBLE_MS = 15_000
 const BUSY = new Set(['scanning', 'scanned', 'scraping'])
 
 export interface ScanToastState {
@@ -10,6 +12,7 @@ export interface ScanToastState {
   status: string
   done: number
   total: number
+  notice?: string
 }
 
 const HIDDEN: ScanToastState = { visible: false, status: '', done: 0, total: 0 }
@@ -23,12 +26,12 @@ export function useScanToast(): ScanToastState {
     let stopped = false
     let pollTimer = 0
     let hideTimer = 0
-    let hadActive = false
+    const scanned = new Set<string>()
 
-    const apply = (roots: Array<{ status: string; done: number; total: number }>) => {
-      const active = roots.filter(root => BUSY.has(root.status))
+    const apply = (roots: Awaited<ReturnType<typeof api.scanStatusAll>>['roots']) => {
+      const active = Object.values(roots).filter(root => BUSY.has(root.status))
       if (active.length > 0) {
-        hadActive = true
+        for (const [path, root] of Object.entries(roots)) if (BUSY.has(root.status)) scanned.add(path)
         window.clearTimeout(hideTimer)
         const sum = (key: 'done' | 'total') => active.reduce((value, root) => value + (root[key] || 0), 0)
         const scanning = active.some(root => root.status !== 'scraping')
@@ -38,11 +41,16 @@ export function useScanToast(): ScanToastState {
           done: sum('done'),
           total: sum('total'),
         })
-      } else if (hadActive) {
-        hadActive = false
+      } else if (scanned.size > 0) {
+        const notice = [...scanned]
+          .map(path => [path, scanNotice(roots[path]?.cleanup_skipped)])
+          .filter(([, text]) => text)
+          .map(([path, text]) => `${path.split('/').filter(Boolean).pop()}：${text}`)
+          .join('\n')
+        scanned.clear()
         clearCache()
-        setToast({ visible: true, status: '媒体库刮削完成', done: 1, total: 1 })
-        hideTimer = window.setTimeout(() => setToast(HIDDEN), DONE_VISIBLE_MS)
+        setToast({ visible: true, status: '媒体库刮削完成', done: 1, total: 1, notice })
+        hideTimer = window.setTimeout(() => setToast(HIDDEN), notice ? NOTICE_VISIBLE_MS : DONE_VISIBLE_MS)
       }
     }
 
@@ -50,7 +58,7 @@ export function useScanToast(): ScanToastState {
       if (!document.hidden && getToken()) {
         try {
           const data = await api.scanStatusAll()
-          if (!stopped) apply(Object.values(data.roots || {}))
+          if (!stopped) apply(data.roots || {})
         } catch {
           // 扫描服务暂时不可用时保持现状，下一轮再问。
         }

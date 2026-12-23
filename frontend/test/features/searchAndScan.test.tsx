@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLibraryScan } from '../../features/settings/useLibraryScan'
 import { api } from '../../sdk/api'
 import { ApiError } from '../../sdk/api/errors'
+import { useScanToast } from '../../shell/useScanToast'
 import { useLibrarySearch } from '../../shell/useLibrarySearch'
 
 let root: Root
@@ -63,7 +64,7 @@ describe('搜索', () => {
 
 describe('重新扫描', () => {
   const ROOT = '/media/Anime'
-  let roots: Record<string, { status: string; done: number; total: number }>
+  let roots: Record<string, { status: string; done: number; total: number; cleanup_skipped?: string | null }>
   beforeEach(() => {
     roots = { [ROOT]: { status: 'done', done: 9, total: 9 } }
     vi.spyOn(api, 'scanStatusAll').mockImplementation(async () => ({ roots }) as never)
@@ -104,5 +105,32 @@ describe('重新扫描', () => {
     const hook = await render(() => useLibraryScan())
     await act(async () => hook.value.start(ROOT))
     expect(hook.value.scans[ROOT]).toMatchObject({ phase: 'failed', message: '媒体库不存在' })
+  })
+
+  it('有影片的文件没找到时说明记录已保留：旧后端在扫描结果里给原因，新后端在状态里给', async () => {
+    const reason = '11 of 20 files disappeared at once (over 50%), which usually means a mount is partially unavailable'
+    const text = '20 部影片里有 11 部的文件这次没找到，影片记录已保留。请检查磁盘是否已挂载，然后重新扫描。'
+    const chinese = '“电影”是空的，3 部影片找不到文件，记录先保留。'
+    let answer = (_: unknown) => {}
+    vi.spyOn(api, 'scan').mockImplementation(() => new Promise(resolve => { answer = resolve }) as never)
+    localStorage.setItem('mediatree_token', 'x')
+    const hook = await render(() => ({ library: useLibraryScan(), toast: useScanToast() }))
+    const finish = async (status: object, result: object) => {
+      await act(async () => hook.value.library.start(ROOT))
+      expect(hook.value.library.scans[ROOT].notice).toBe('')
+      roots[ROOT] = { status: 'scraping', done: 1, total: 2 }
+      await advance(2600)
+      roots[ROOT] = { status: 'done', done: 2, total: 2, ...status }
+      await act(async () => answer({ total: 9, roots: [{ media_root: ROOT, ...result }] }))
+      await advance(2600)
+      expect(hook.value.library.scans[ROOT].phase).toBe('finished')
+      return [hook.value.library.scans[ROOT].notice, hook.value.toast.notice]
+    }
+    expect(await finish({}, { cleanup_skipped: reason })).toEqual([text, ''])
+    expect(await finish({ cleanup_skipped: chinese }, { cleanup_skipped: null })).toEqual([chinese, `Anime：${chinese}`])
+    expect(await finish({}, {})).toEqual(['', ''])
+    const missing = await finish({ cleanup_skipped: `media root is missing (mount unavailable?) ${chinese}` }, {})
+    expect(missing[0]).toBe(`找不到媒体库的文件夹，影片记录已保留。请检查磁盘是否已挂载，然后重新扫描。 ${chinese}`)
+    localStorage.clear()
   })
 })

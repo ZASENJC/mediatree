@@ -10,8 +10,10 @@ async function watchProgress(page: Page, hold: Set<number>) {
   const seen: Seen[] = []
   await page.route('**/api/progress/*', async route => {
     const request = route.request()
-    if (request.method() === 'POST') seen.push({ id: Number(new URL(request.url()).pathname.split('/').pop()), position: request.postDataJSON().position })
-    await route.continue().catch(() => {})
+    if (request.method() !== 'POST') return route.continue().catch(() => {})
+    seen.push({ id: Number(new URL(request.url()).pathname.split('/').pop()), position: request.postDataJSON().position })
+    // 不写进后端：看完的影片在旧后端上改不回未看，会影响后面的用例。
+    await route.fulfill({ json: { ok: true, played: false, progress_percent: 0 } }).catch(() => {})
   })
   await page.route('**/api/stream/*', route => (
     hold.has(Number(new URL(route.request().url()).pathname.split('/').pop())) ? route.abort() : route.continue()
@@ -90,8 +92,8 @@ test('播放页换到另一部：内容全部换掉，进度记在各自名下',
   await leave(first, second, async () => {
     await page.getByRole('button', { name: '展开搜索' }).click()
     await page.getByRole('textbox', { name: '搜索' }).fill('葬送的芙莉莲')
-    // 两集的片名和编号都一样，按封面地址认。
-    await page.getByRole('banner').locator(`div:has(> img[src*="/api/cover/${second.id}?"])`).click()
+    // 两集的片名和编号都一样，按地址认。
+    await page.getByRole('banner').locator(`a[href="/detail/${second.id}"]`).click()
   })
   await page.reload()
   await expectPlaying(page, second, 'S01E02', false)
