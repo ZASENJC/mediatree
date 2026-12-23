@@ -42,7 +42,7 @@ const showBanner = async (onRestore = vi.fn()) => {
 }
 const banner = () => element.querySelector('[role=alert]')
 
-describe('数据库损坏的提示', () => {
+describe('DIFF-145：数据库损坏的提示', () => {
   it('打开页面时已经损坏：显示提示，按钮去恢复，恢复后自己消失', async () => {
     const onRestore = await showBanner()
     expect(banner()?.textContent).toContain('数据库已损坏')
