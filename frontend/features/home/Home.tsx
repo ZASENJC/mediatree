@@ -36,7 +36,7 @@ import type { FolderNode, ManualScraperName, Movie, ScrapeSearchResponse, Scrape
 import { normalizeScraperOptions } from '../../sdk/scrapers'
 import SortDropdown from '../../components/SortDropdown'
 import CoverPickerModal from '../../components/CoverPickerModal'
-import HomeContextMenu, { type HomeContextMenuItem, type HomeContextMenuDeps } from './HomeContextMenu'
+import HomeContextMenu, { type HomeContextMenuItem } from './HomeContextMenu'
 import HomeEditModal, { type HomeEditFields } from './HomeEditModal'
 import { useCachedCovers } from './useCachedCovers'
 import { createHomeApi, type HomeApi } from './homeApi'
@@ -702,15 +702,6 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
     { label: '删除', danger: true, onClick: handleDeleteFolder },
   ]
 
-  const menuDeps: HomeContextMenuDeps = useMemo(
-    () => ({
-      addEventListener: (target, type, cb, options) =>
-        ctx.lifetime.addEventListener(target, type, cb, options),
-      requestFrame: cb => runtime.frames.request(cb),
-    }),
-    [ctx, runtime],
-  )
-
   const getCoverSrc = (node: FolderNode, version?: number): string | null => {
     const cover = node.random_cover || node.cover
     if (!cover) return null
@@ -897,7 +888,6 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
           y={folderMenu.y}
           items={folderMenuItems}
           onClose={() => setFolderMenu(null)}
-          deps={menuDeps}
         />
       )}
 

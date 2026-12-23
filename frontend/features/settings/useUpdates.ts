@@ -70,7 +70,10 @@ export function useUpdates() {
         api.updateStatus().catch(() => null),
       ])
       setResult(checked)
-      setMessage(checked.has_update ? `发现新版本 ${checked.versions[0]?.display_version || ''}` : '已是最新版本')
+      // 读不到版本列表时后端照样返回成功，只是列表为空，这时不能说已是最新。
+      setMessage(checked.has_update ? `发现新版本 ${checked.versions[0]?.display_version || ''}`
+        : checked.versions.length > 0 && !checked.error ? '已是最新版本'
+        : `检查更新失败：${checked.error || '没有读到版本列表，请检查服务器能否访问 GitHub'}`)
       if (status) setProgress(status)
     } catch (error) {
       setMessage(`检查更新失败：${errorText(error, '请稍后再试')}`)
