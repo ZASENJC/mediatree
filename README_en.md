@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.03-blue?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.00-blue?style=flat-square" alt="Version"></a>
   <a href="https://github.com/ZASENJC/mediatree/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License"></a>
   <img src="https://img.shields.io/badge/rust-stable-B7410E?style=flat-square&logo=rust" alt="Rust">
   <img src="https://img.shields.io/badge/react-18-61DAFB?style=flat-square&logo=react" alt="React">
@@ -24,7 +24,7 @@
 
 MediaTree is built for people who keep movies, TV shows, anime, and private niche libraries on their own disks. Point it at your folders, let it scan and enrich the files, then watch from the browser or stream to external players without running a heavy media stack.
 
-> **Still on the Python version?** Moving to the Rust version needs a new image. Your data and sign-ins are kept. Read the [upgrade steps](https://zasenjc.github.io/mediatree/en/guide/updates#from-the-python-version-to-the-rust-version) and make a backup first.
+> **On 1.1.03 or earlier?** Version 1.2.00 moves the backend from Python to Rust and needs a new image. Your data and sign-ins are kept. Read the [upgrade steps](https://zasenjc.github.io/mediatree/en/guide/updates#from-the-python-version-to-the-rust-version) and make a backup first.
 
 ## Why MediaTree
 
@@ -178,7 +178,7 @@ You need Rust stable, Node.js 22 or newer, and Docker:
 
 ```bash
 # Build the image
-docker build -f Dockerfile.rust -t mediatree:local .
+docker build -t mediatree:local .
 
 # Backend checks
 cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace

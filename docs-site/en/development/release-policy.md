@@ -7,7 +7,7 @@ This page is for maintainers. Users should read [Updates & Rollback](/en/guide/u
 | Kind | When |
 | --- | --- |
 | App package | Only programs, frontend or built-in plugins changed |
-| Full image | `Dockerfile.rust`, system components, ffmpeg, fonts, the user or the launcher changed, or replacing the package alone is not safe |
+| Full image | `Dockerfile`, system components, ffmpeg, fonts, the user or the launcher changed, or replacing the package alone is not safe |
 
 Both share one version number in the form `0.0.00`, without `v`, counted up in order.
 
@@ -45,7 +45,7 @@ The image only includes WenQuanYi Micro Hei and the Source Han Sans that comes w
 
 ## Release notes
 
-- The GitHub Release is for users: what changed and how to upgrade.
+- The GitHub Release is for users: what changed and how to upgrade. Its text comes from `.github/release-notes/<version>.md`, or from that version's section in `CHANGELOG_zh-CN.md` when there is no such file.
 - Implementation details, configuration changes and test notes go to `CHANGELOG.md` and `CHANGELOG_zh-CN.md`.
 
 ## Before a release

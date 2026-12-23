@@ -6,8 +6,8 @@
 
 | 分支 | 用途 |
 |---|---|
-| `main` | 生产版（Python 后端）。冻结期只接受安全与数据损坏修复 |
-| `rust-refactor` | Rust 重构的唯一集成分支，推送后由 CI 检查 |
+| `main` | 正式版，推送后由 CI 检查 |
+| `rust-refactor` | 合入 `main` 之前的集成分支，推送后由 CI 检查 |
 | `codex/rust-refactor-w2` | 2026-12-22 的历史快照，不再更新 |
 | `codex/win` | Windows 桌面版，独立开发，未合并 |
 
@@ -19,7 +19,7 @@
 |---|---|---|
 | Rust | stable（≥ 1.97） | 用 rustup 安装的 cargo，另需 `rustup target add wasm32-wasip2` |
 | cargo-deny | 最新 | `cargo install cargo-deny --locked` |
-| Python | 3.11 及以上 | 生产镜像用 3.12。Debian / Ubuntu 需要 `python3-venv` |
+| Python | 3.11 及以上 | 只用来跑 `tools/` 和 `scripts/` 里的脚本，不用装依赖 |
 | Node.js | ≥ 22 | 只在 `frontend/` 根目录安装依赖 |
 | ffmpeg / ffprobe | — | 运行后端和重新生成夹具时需要，跑现有单测不需要 |
 
@@ -51,10 +51,10 @@ cargo test --locked -p scan --test installation -- --ignored
 cargo test --locked -p updater --test rehearsal -- --ignored   # 更新、失败退回、回滚与断电，约 7 分钟
 ```
 
-改到 `Dockerfile.rust`、启动过程或模块接口时，再对着镜像完整走一遍：
+改到 `Dockerfile`、启动过程或模块接口时，再对着镜像完整走一遍：
 
 ```bash
-docker build -f Dockerfile.rust -t mediatree:local .
+docker build -t mediatree:local .
 scripts/test-rust-image.py mediatree:local   # 加 --python <旧版镜像> 时，再用同一个数据目录演练换过来和换回去
 ```
 
@@ -75,18 +75,28 @@ npm ci --legacy-peer-deps
 npm run typecheck && npm test && npm run theme:test && npm run test:scrapers && npm run build
 ```
 
+契约或差异规则有改动时，再跑 `tools/golden/validate_routes.py`、`tools/golden/validate_diff_rules.py` 和 `tools/golden/check_diff_tests.py`。
+
+`scripts/check-local.sh` 依次运行以上不需要 Docker 的主要检查。
+
+### 对照 Python 版
+
+仓库里没有 Python 版的源码了，它的最后一个版本是标签 `1.1.03`。重新生成金标（`tools/golden/`）、逐接口对比（`tools/parity/`）
+和备份互通测试要用到它，先取一份：
+
 ```bash
-# Python 后端
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r backend/requirements.txt -c backend/constraints.txt
-cd backend && PYTHONPATH=. python -m unittest discover -s tests -p 'test_*.py'
+git worktree add --detach ../mediatree-python 1.1.03   # 要逐字重现金标时改用 7975fff
+python3 -m venv .venv && . .venv/bin/activate          # Debian / Ubuntu 需要 python3-venv
+pip install -r ../mediatree-python/backend/requirements.txt -c ../mediatree-python/backend/constraints.txt
+export MT_PARITY_PYTHON=../mediatree-python            # 没有设置时，这些工具会报错并说明怎么取
+MT_PYTHON="$PWD/.venv/bin/python" cargo test --locked --manifest-path rust/Cargo.toml -p backup --test roundtrip
 ```
 
-契约或差异规则有改动时，再跑 `tools/golden/validate_routes.py`、`tools/golden/validate_diff_rules.py` 和 `tools/golden/check_diff_tests.py`。
+路由表、公开路由清单和差异登记的校验不需要它：Python 版的路由已经存在 `fixtures/golden/routes/`。
 
 ## 提交
 
 - 格式：`<type>(<范围>): <描述>`，重构任务卡的范围写 `车道/卡号`，如 `fix(C/FX-1b): …`。
 - 行为、架构或流程有变化时，在同一提交里更新对应文档。
 - 不提交 `docker-compose.yml`、`.env`、`data/` 和构建产物。
-- 参与 Rust 重构还须遵守[协作规则](docs/rust-refactor/06-collaboration.md)中的红线。
+- 代码边界见 [CLAUDE.md](CLAUDE.md) 的 Architecture 一节。

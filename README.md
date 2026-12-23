@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG_zh-CN.md"><img src="https://img.shields.io/badge/版本-1.1.03-blue?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG_zh-CN.md"><img src="https://img.shields.io/badge/版本-1.2.00-blue?style=flat-square" alt="Version"></a>
   <a href="https://github.com/ZASENJC/mediatree/blob/main/LICENSE"><img src="https://img.shields.io/badge/许可证-MIT-green?style=flat-square" alt="License"></a>
   <img src="https://img.shields.io/badge/rust-stable-B7410E?style=flat-square&logo=rust" alt="Rust">
   <img src="https://img.shields.io/badge/react-18-61DAFB?style=flat-square&logo=react" alt="React">
@@ -24,7 +24,7 @@
 
 MediaTree 面向把电影、电视剧、动漫和私人片库保存在自己硬盘上的用户。你只需要把媒体目录挂进去，它会扫描文件、补全海报和信息，并提供浏览器播放和外部播放器串流能力，不需要搭一套复杂的媒体服务器。
 
-> **正在使用 Python 版？** 升级到 Rust 版需要更换完整镜像，数据和登录状态都会保留。先看[升级步骤](https://zasenjc.github.io/mediatree/guide/updates#从-python-版升级到-rust-版)，备份后再升级。
+> **正在使用 1.1.03 或更早的版本？** 1.2.00 把后端从 Python 换成了 Rust，需要更换完整镜像，数据和登录状态都会保留。先看[升级步骤](https://zasenjc.github.io/mediatree/guide/updates#从-python-版升级到-rust-版)，备份后再升级。
 
 ## 为什么用 MediaTree
 
@@ -176,7 +176,7 @@ docker compose up -d
 
 ```bash
 # 构建镜像
-docker build -f Dockerfile.rust -t mediatree:local .
+docker build -t mediatree:local .
 
 # 后端检查
 cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace

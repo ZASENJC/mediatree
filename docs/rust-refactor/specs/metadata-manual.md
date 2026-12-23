@@ -193,7 +193,7 @@ LIMIT 1
 
 **图片落盘与接收条件。** `key=md5(url.encode('utf-8')).hexdigest()[:16]` 或 `md5(上传原字节).hexdigest()[:16]`，均为小写十六进制。multipart 的文件名仅作存在判断。上传由 Pillow 从临时文件识别原始内容，转 RGB 后按原尺寸保存 `covers_dir/<key>.jpg`，JPEG q=80，最后尝试删除临时文件。下述远程 8 MiB 限额只用于远程流，不由该上传分支检查。证据 `main.py:700-723`、`05-data-compat.md:39-49`。
 
-W1/W2 调用 `download_and_compress_cover`，若 `<key>.jpg` 已存在，直接返回路径。缓存缺失时，冻结接收策略如下。依据 [`config.py` 的域名与接收函数](../../../backend/app/config.py#L195) 和 [`covers.py` 的缓存与图片处理](../../../backend/app/covers.py#L84)。
+W1/W2 调用 `download_and_compress_cover`，若 `<key>.jpg` 已存在，直接返回路径。缓存缺失时，冻结接收策略如下。依据 [`config.py` 的域名与接收函数](https://github.com/ZASENJC/mediatree/blob/7975fff/backend/app/config.py#L195) 和 [`covers.py` 的缓存与图片处理](https://github.com/ZASENJC/mediatree/blob/7975fff/backend/app/covers.py#L84)。
 
 1. 允许的绝对 URL 使用 HTTP 或 HTTPS，主机等于 `image.tmdb.org`、`www.themoviedb.org`、`javdatabase.com`、`www.javdatabase.com`、`lain.bgm.tv`、`bangumi.tv`、`bgm.tv`、`img.bgm.tv` 之一，也接受以 `.` 加其中一个完整域名为后缀的子域。空输入拒绝。无 scheme 的非空输入可通过 `is_safe_image_url` 初筛，首次请求原样交给无 `base_url` 的客户端，无法解析为可请求地址时返回 None。证据 `config.py:195-238`。
 2. 关闭自动重定向，手动处理每个 3xx。必须有 `Location`，相对值按当前响应 URL 解析；每次跳转都重新校验目标。包含首请求最多请求五次。封面调用传入 30 秒超时。证据 `config.py:238-251,264-268`、`covers.py:84-93`。

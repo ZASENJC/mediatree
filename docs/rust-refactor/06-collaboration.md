@@ -93,6 +93,8 @@
 
 ## 7. Python 冻结规则
 
+> 1.2.00 移除了 Python 版，冻结期结束，以下只作记录。
+
 - 冻结范围：`backend/app/**`、`backend/tests/**`、`docker/entrypoint.sh`、`Dockerfile` 中与 Python 相关的部分。
 - 允许的修改：安全漏洞，或者数据损坏级别的问题；必须由用户或总协调批准。
 - 修改流程：在 `main` 上修复（遵循 `CLAUDE.md` 的发布规则）→ 在 [python-drift.md](python-drift.md) 登记（commit、影响范围、受影响的 spec 和金标）→ 对应的 B 车道重新生成 spec 和金标 → 受影响的 E 车道同步修改实现。

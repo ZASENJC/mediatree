@@ -26,7 +26,7 @@ The backend is several processes in one container. Read the [architecture map](h
 Build and start the backend:
 
 ```bash
-docker build -f Dockerfile.rust -t mediatree:local .
+docker build -t mediatree:local .
 docker run --rm --name mediatree-dev -p 80:80 \
   -v "$PWD/data:/app/data" \
   -v /path/to/your/media:/media/movies:ro \

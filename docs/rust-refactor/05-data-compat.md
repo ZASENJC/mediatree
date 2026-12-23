@@ -113,15 +113,15 @@ GitHub Release 附带的文件：
 | 文件 | 内容 |
 |---|---|
 | `mediatree-app-<ver>-<platform>.tar.gz` | 应用包 |
-| `mediatree-app-<ver>.manifest.json` | `version`、`base_api: 2`、`requires_image_update`、`reason`、`notes`、`archives.<platform>.{archive,sha256,size}`。顶层 `archive` / `sha256` / `size` 重复 amd64 一项：旧 Python 更新器读这些字段，看到 `base_api: 2` 后会提示做完整镜像更新 |
+| `mediatree-app-<ver>.manifest.json` | `version`、`base_api: 2`、`requires_image_update`、`reason`、`notes`、`archives.<platform>.{archive,sha256,size}`。顶层 `archive` / `sha256` / `size` 重复 amd64 一项：旧 Python 更新器读这些字段，看到 `base_api: 2` 后会提示做完整镜像更新。`requires_windows_base_update` 和 `windows_reason` 给旧的 Windows 桌面版看，它因此不会安装，并显示这里写的原因 |
 | `mediatree-app-<ver>.manifest.json.sig` | `<密钥名> <base64>`，对清单文件原始字节的 ed25519 签名 |
 | `mediatree-app-<ver>.sha256` | 各应用包的 sha256 |
 
 更新器先核对签名，再按 `archives.<本机平台>.sha256` 核对下载内容。公钥只在镜像里提供（`/opt/mediatree/keys/<密钥名>.pub`，来自 `docker/keys/`）。镜像里没有公钥时跳过签名核对并记一条警告；有公钥时，缺签名或签名不符一律拒绝。
 
-构建入口：`Dockerfile.rust`（镜像）、`scripts/build-rust-package.sh`（应用包、清单、签名），两者都用 `cargo xtask bundle` 组装目录。
+构建入口：`Dockerfile`（镜像）、`scripts/build-rust-package.sh`（应用包、清单、签名），两者都用 `cargo xtask bundle` 组装目录。
 
-切换前的测试镜像用 `CHANNEL=rust-beta scripts/push-docker-release.sh` 发布，只打 `rust-beta` 标签，不动 `latest` 和版本号标签，旧版用户不会自动升级到它。正式切换前不要在 GitHub Releases 发布 Rust 版，预发布也不行：现有更新器会把列表里的每个版本都提示给用户。把 `latest` 换成 Rust 镜像属于正式切换，须由用户另行确认。
+测试镜像用 `CHANNEL=rust-beta scripts/push-docker-release.sh` 发布，只打 `rust-beta` 标签，不动 `latest` 和版本号标签，用户不会自动升级到它。不要用 GitHub 的预发布代替：更新器会把列表里的每个版本都提示给用户。
 
 - 应用包中**没有** `app/main.py`。旧 Python entrypoint 的 `valid_app_dir()` 会因此判定它无效（`docker/entrypoint.sh:19-22`），不会去启动它。
 - 新 entrypoint（由 `mt-host` 承担）的判定规则：目录中有 `bin/mt-host`、`VERSION` 和 `frontend/dist/index.html`，`manifest.platform` 与本机一致，且 `manifest.base_api` ≤ 镜像的 `BASE_API_VERSION`。遇到旧 Python 应用包（含 `app/main.py`）时视为无效，回退到镜像内置版本。版本比较沿用“镜像内置版本更高时优先使用镜像”的规则。
@@ -132,7 +132,7 @@ GitHub Release 附带的文件：
 
 ## 8. 回退到 Python 镜像的保证
 
-切换后如果出现严重问题，用户可以把镜像回退到最后一个 Python 版本（例如 `zasenjc/mediatree:1.1.xx`）。以下几点保证回退后可以直接使用：
+切换后如果出现严重问题，用户可以把镜像回退到最后一个 Python 版本（`zasenjc/mediatree:1.1.03`）。以下几点保证回退后可以直接使用：
 
 1. `browser.db` 的表结构没有任何新增，Python 的 `init_schema` 可以照常运行；Rust 写入的 JSON TEXT 格式与 Python 一致。
 2. `config.json` 的字段集合不变。

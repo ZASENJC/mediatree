@@ -50,19 +50,19 @@ After you press the button, do not run `docker compose up` until the update page
 
 ## From the Python version to the Rust version
 
-The MediaTree backend moved from Python to Rust. If your settings have a **Service status** (服务状态) section, you already have the Rust version and can skip this part.
+The MediaTree backend moved from Python to Rust in 1.2.00. Versions up to 1.1.03 are the Python version. If your settings have a **Service status** (服务状态) section, you already have the Rust version and can skip this part.
 
 This step needs a new image. An app package cannot do it. Libraries, playback progress, continue watching, favorites, tags, categories, library passwords, the administrator account, sign-ins, settings and covers are all kept.
 
 ::: danger Do not upgrade with the full image update in the old version's settings
-The old version loses some container settings when it replaces the image. For containers made with `docker run`, the sign-in name and password become `***`. If your data is in a named volume, the library looks empty afterwards. Follow the steps below on the host instead.
+In 1.1.02 and earlier, this turns the sign-in name and password of containers made with `docker run` into `***`, and if your data is in a named volume, the library looks empty afterwards. 1.1.03 fixed both, but it still drops settings such as memory limits, and a password with `$` in a Compose setup may change. Follow the steps below on the host instead.
 
 If you already updated that way, create the container again with its original options. The data is still in the original folder or volume.
 :::
 
 Work in the folder with your `docker-compose.yml`:
 
-**1. Note down the current image.** Old versions have no separate tags, so this digest is the only way back:
+**1. Note down the current image.** Apart from 1.1.03, old versions have no separate tags, so this digest is the only way back to the version you had:
 
 ```bash
 docker image inspect --format '{{index .RepoDigests 0}}' \
@@ -109,6 +109,8 @@ In `docker-compose.yml`, set `image` to what you noted down before the upgrade:
 ```yaml
     image: zasenjc/mediatree@sha256:the-digest-you-noted
 ```
+
+If you did not note it down, use `zasenjc/mediatree:1.1.03`, the last Python version.
 
 Then run:
 

@@ -10,7 +10,7 @@
 | D 存储 | `rust/crates/{storage-api,mt-store}`、`rust/services/storaged` | 实现者 |
 | E 业务模块 | `rust/modules/<id>/`、`rust/plugins/<name>/`、`rust/services/plugin-runner`、`rust/crates/{mt-naming,mt-localmeta}` | 每个模块一名实现者 |
 | F 前端 | `frontend/**`（`frontend/sdk` 的类型定义归契约负责人） | 实现者 |
-| G 交付与切换 | `Dockerfile.rust`（切换时改名为 `Dockerfile`）、`docker/`、`scripts/`、`.github/workflows/`、根目录文档 | 实现者 + 总协调 |
+| G 交付与切换 | `Dockerfile`、`docker/`、`scripts/`、`.github/workflows/`、根目录文档 | 实现者 + 总协调 |
 
 ## 2. 波次总览
 

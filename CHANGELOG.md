@@ -6,9 +6,9 @@ All notable changes to MediaTree are documented here.
 
 ---
 
-## Unreleased: Rust version
+## 1.2.00 (2026-12-23)
 
-The backend is being rewritten from Python to Rust. It is still in integration testing and has not replaced the stable release. The database schema and configuration file are unchanged, so you can go back to the Python version with the same data.
+The backend was rewritten from Python to Rust. The database schema and configuration file are unchanged, so you can go back to 1.1.03 with the same data.
 
 ### Added
 
@@ -60,6 +60,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - Repeated wrong passwords require a wait before trying again
 - Changing the password signs out other devices immediately
 - Uploaded plugins run in isolation and can only reach the sites they declare
+- Update packages are signed. Packages with a missing or wrong signature are refused
 - Dangerous paths in update packages and backups are rejected
 
 ### Before you upgrade

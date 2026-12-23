@@ -7,7 +7,7 @@
 | 方式 | 什么时候用 |
 | --- | --- |
 | 应用包 | 只改了程序、前端或内置插件 |
-| 完整镜像 | 改了 `Dockerfile.rust`、系统组件、ffmpeg、字体、运行用户或启动层，或者其他只换应用包不安全的情况 |
+| 完整镜像 | 改了 `Dockerfile`、系统组件、ffmpeg、字体、运行用户或启动层，或者其他只换应用包不安全的情况 |
 
 两种方式共用一个版本号，格式是 `0.0.00`，不带 `v`，按顺序递增。
 
@@ -45,7 +45,7 @@ SIGNING_KEY=/path/to/key.pk8 scripts/build-rust-package.sh dist
 
 ## 发布说明
 
-- GitHub Release 写给用户看：有什么变化、怎么升级。
+- GitHub Release 写给用户看：有什么变化、怎么升级。内容取自 `.github/release-notes/<版本>.md`；没有这个文件时，用 `CHANGELOG_zh-CN.md` 里对应版本的一节。
 - 实现细节、配置变化和测试记录写进 `CHANGELOG.md` 与 `CHANGELOG_zh-CN.md`。
 
 ## 发布前检查
