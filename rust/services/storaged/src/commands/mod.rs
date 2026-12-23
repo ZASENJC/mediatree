@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod episodes;
 pub mod json;
 pub mod library;
+mod memberships;
 pub mod metadata;
 pub mod moves;
 pub mod plugins;

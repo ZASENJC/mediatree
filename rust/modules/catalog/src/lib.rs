@@ -70,6 +70,7 @@ impl Module for Catalog {
             .add("catalog.search", search::search)
             .add("catalog.movies", read::movies)
             .add("catalog.favorites", read::favorites)
+            .add("catalog.loose_movies", read::loose_movies)
             .add("catalog.detail", read::detail)
             .add("catalog.folder_specials.get", read::folder_specials)
             .add("catalog.media_roots", read::media_roots)

@@ -1,0 +1,287 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use mt_net::Transport;
+use sdk::{InternalClient, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
+use serde_json::json;
+use tokio::sync::Mutex;
+
+use crate::docker::Docker;
+use crate::handlers;
+use crate::packages::Packages;
+use crate::remote::Remote;
+use crate::status::{Board, Change, Status, APP_PACKAGE, DOCKER_IMAGE};
+use crate::version::{Installed, Locations, Weight};
+
+const RESTART_ATTEMPTS: u32 = 5;
+/// 助手容器换完容器的时间上限。换成功时本进程早已结束。
+const REPLACED_WITHIN: Duration = Duration::from_secs(10 * 60);
+const DONE: &str = "更新已完成。";
+
+/// 模块之外的东西，测试时换成替身。
+#[derive(Debug, Clone)]
+pub struct Environment {
+    pub data: PathBuf,
+    pub locations: Locations,
+    /// 发布签名的公钥目录。
+    pub keys: PathBuf,
+    pub transport: Arc<dyn Transport>,
+    pub docker: String,
+    pub docker_socket: PathBuf,
+    /// 接受重启请求的 host。
+    pub host: Option<InternalClient>,
+    /// 重试的基本间隔。
+    pub pause: Duration,
+    /// 重启前留给响应发回浏览器的时间。
+    pub before_restart: Duration,
+}
+
+impl Environment {
+    fn from_env(platform: &Platform) -> Result<Self, String> {
+        let directory = |name: &str| std::env::var_os(name).filter(|it| !it.is_empty());
+        let base = directory("MEDIATREE_BASE_DIR")
+            .map_or_else(|| PathBuf::from("/opt/mediatree/base"), PathBuf::from);
+        let context = platform.context();
+        Ok(Self {
+            data: context.data_dir.clone().ok_or("MT_DATA_DIR is not set")?,
+            keys: base.with_file_name("keys"),
+            locations: Locations {
+                app: directory("MEDIATREE_APP_DIR").map_or_else(|| base.clone(), PathBuf::from),
+                version_file: directory("MT_VERSION_FILE").map(PathBuf::from),
+                source: std::env::var("MEDIATREE_APP_SOURCE").ok(),
+                base,
+            },
+            transport: mt_net::transport_from_env().map_err(|error| error.to_string())?,
+            docker: "docker".to_owned(),
+            docker_socket: PathBuf::from("/var/run/docker.sock"),
+            host: InternalClient::from_context(context),
+            pause: Duration::from_secs(2),
+            before_restart: Duration::from_secs(1),
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct Updater {
+    manifest: ModuleManifest,
+    pub(crate) environment: Environment,
+    pub(crate) remote: Remote,
+    pub(crate) board: Board,
+    pub(crate) docker: Docker,
+    /// 更新与回滚同一时间只做一个。
+    pub(crate) busy: Arc<Mutex<()>>,
+}
+
+impl Updater {
+    pub fn from_env(platform: Platform) -> Result<Self, String> {
+        Self::new(Environment::from_env(&platform)?)
+    }
+
+    pub fn new(environment: Environment) -> Result<Self, String> {
+        let manifest = ModuleManifest::from_json(include_str!("../module.json"))
+            .map_err(|error| error.to_string())?;
+        let transport = Arc::clone(&environment.transport);
+        Ok(Self {
+            manifest,
+            remote: Remote::new(transport).map_err(|error| error.to_string())?,
+            board: Board {
+                packages: Packages::new(&environment.data, environment.locations.base.clone()),
+            },
+            docker: Docker {
+                program: environment.docker.clone(),
+                socket: environment.docker_socket.clone(),
+                processes: mt_proc::Pool::new(1),
+                data: environment.data.clone(),
+            },
+            busy: Arc::default(),
+            environment,
+        })
+    }
+
+    pub(crate) fn packages(&self) -> &Packages {
+        &self.board.packages
+    }
+
+    pub(crate) fn keys(&self) -> &Path {
+        &self.environment.keys
+    }
+
+    pub(crate) fn installed(&self) -> Installed {
+        self.environment
+            .locations
+            .installed(&self.packages().releases)
+    }
+
+    /// 先让响应发出去，再请 host 重启整个服务。
+    pub(crate) fn restart_soon(self: &Arc<Self>, version: &str, message: &str) {
+        self.board.write(Change {
+            status: "restarting",
+            version,
+            message,
+            update_type: APP_PACKAGE,
+            ..Change::default()
+        });
+        let (module, version) = (Arc::clone(self), version.to_owned());
+        tokio::spawn(async move {
+            tokio::time::sleep(module.environment.before_restart).await;
+            if module.request_restart().await {
+                return;
+            }
+            module.board.write(Change {
+                status: "error",
+                version: &version,
+                message: "新版本已经装好，但服务没能自动重启。请手动重启容器完成切换。",
+                update_type: APP_PACKAGE,
+                ..Change::default()
+            });
+        });
+    }
+
+    /// 过了时限本进程还在，说明容器没有换成。不处理的话界面会一直停在“正在重启”。
+    pub(crate) fn expect_replacement(self: &Arc<Self>) {
+        let module = Arc::clone(self);
+        tokio::spawn(async move {
+            let started = module.board.read();
+            tokio::time::sleep(REPLACED_WITHIN).await;
+            let unchanged = |status: &Status| Some(status) == started.as_ref();
+            if let Some(status) = module.board.read().filter(unchanged) {
+                module.finish(&status, "error", &status.version, "完整镜像更新没有完成，当前版本仍在运行。详情见 data/updates/docker-update.log。");
+            }
+        });
+    }
+
+    async fn request_restart(&self) -> bool {
+        let Some(host) = &self.environment.host else {
+            return false;
+        };
+        for attempt in 1..=RESTART_ATTEMPTS {
+            let body = json!({ "reason": "update" });
+            match host.post_json("/internal/restart", Some(body)).await {
+                Ok(_) => return true,
+                Err(error) => tracing::warn!(%error, attempt, "the host did not accept a restart"),
+            }
+            tokio::time::sleep(self.environment.pause * attempt).await;
+        }
+        false
+    }
+
+    /// 核对上一个进程没做完的更新。
+    fn settle(&self) {
+        let Some(status) = self.board.read() else {
+            return;
+        };
+        let (failed, running) = (self.packages().failed(), self.installed().runtime);
+        // 新版本可能先报告过成功，随后才被退回，所以不看原来的状态。
+        if !failed.is_empty() && failed == status.version && failed != running {
+            if status.status != "error" {
+                let message = format!("新版本 {failed} 启动失败，已自动退回 {running}。可以稍后重试，或等待下一个版本。");
+                self.finish(&status, "error", &failed, &message);
+            }
+            return;
+        }
+        match status.status.as_str() {
+            "restarting" => self.confirm(&status),
+            "downloading" | "verifying" | "installing" => {
+                self.packages().discard_staging();
+                self.finish(
+                    &status,
+                    "error",
+                    &status.version,
+                    "更新在完成前中断，当前版本未受影响，请重新更新。",
+                );
+            }
+            _ => {}
+        }
+    }
+
+    /// 重启后先确认运行的确实是目标版本，再报告成功并清理旧包。
+    fn confirm(&self, status: &Status) {
+        let installed = self.installed();
+        let by_image = status.update_type == DOCKER_IMAGE;
+        let running = if by_image {
+            installed.effective()
+        } else {
+            &installed.runtime
+        };
+        let (landed, target) = (Weight::of(running), Weight::of(&status.version));
+        let missed = !landed.is_unknown()
+            && if by_image {
+                landed < target
+            } else {
+                landed != target && !target.is_unknown()
+            };
+        if missed {
+            tracing::warn!(
+                running,
+                target = status.version,
+                "the update did not take effect"
+            );
+            let message = if by_image {
+                format!("完整镜像更新未生效，服务仍运行 {running}。容器已回滚到旧版本，详情见 data/updates/docker-update.log。")
+            } else {
+                format!("应用包 {} 已装好，但服务仍运行 {running}。请重启容器；如果重启后还是这样，请使用完整镜像更新。", status.version)
+            };
+            return self.finish(status, "error", &status.version, &message);
+        }
+        self.finish(status, "success", running, DONE);
+        if status.update_type == APP_PACKAGE {
+            let removed = self.packages().clean(&installed.runtime);
+            tracing::info!(?removed, "cleaned old app packages");
+        }
+    }
+
+    fn finish(&self, before: &Status, status: &str, version: &str, message: &str) {
+        self.board.write(Change {
+            status,
+            version,
+            message,
+            update_type: &before.update_type,
+            ..Change::default()
+        });
+    }
+
+    /// 当前状态。失败的版本后来已经装上时，改报成功。
+    pub(crate) fn status(&self) -> Status {
+        let Some(status) = self.board.read() else {
+            return self.board.write(Change {
+                status: "idle",
+                ..Change::default()
+            });
+        };
+        let installed = self.installed();
+        let current = installed.effective();
+        let caught_up = Weight::of(current) >= Weight::of(&status.version);
+        if status.status == "error" && !status.version.is_empty() && caught_up {
+            return self.board.write(Change {
+                status: "success",
+                version: current,
+                message: DONE,
+                update_type: &status.update_type,
+                logs: Some(Vec::new()),
+                ..Change::default()
+            });
+        }
+        status
+    }
+}
+
+impl Module for Updater {
+    fn manifest(&self) -> &ModuleManifest {
+        &self.manifest
+    }
+
+    fn routes(self: Arc<Self>) -> ModuleRoutes {
+        Routes::new(&self.manifest, Arc::clone(&self))
+            .add("updater.check", handlers::check)
+            .add("updater.perform", handlers::perform)
+            .add("updater.status", handlers::status)
+            .add("updater.rollback", handlers::rollback)
+            .add("updater.changelog", handlers::changelog)
+            .finish()
+    }
+
+    fn start(self: Arc<Self>) {
+        self.settle();
+    }
+}

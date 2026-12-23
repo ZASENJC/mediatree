@@ -1384,6 +1384,10 @@ dependencies = [
  "mt-localmeta",
  "mt-naming",
  "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "storage-api",
 ]
 
 [[package]]

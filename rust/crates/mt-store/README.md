@@ -7,6 +7,7 @@
 | `migrate.rs` | `backend/app/db/migrations.py` 的逐条移植，标记之间的 SQL 由 `tools/extract_sql_from_python.py` 生成 |
 | `readonly.rs` | `open_readonly(path, ReadGrant)`：只读连接加列级授权，越权读取在 `prepare` 时报错 |
 | `queries/` | 每个使用方一个文件；`QueryError` 是统一的错误 |
+| `removed.rs` | 清理掉的影片的存档（DIFF-121）：文件格式、`list`（扫描用）、`artwork_references`（清理图片用）。只读，写在 storaged |
 | `sql.rs` | 目录匹配、特殊集过滤等共用片段 |
 | `pyjson.rs`、`pyjson_parse.rs` | 与 CPython `json` 逐字节一致的读写 |
 | `schema.rs` | 与 Python 对照用的 schema 导出 |

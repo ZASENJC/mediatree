@@ -11,7 +11,7 @@ use metadata::Metadata;
 use sdk::testkit::eventually;
 use sdk::TaskState;
 use serde_json::{json, Value};
-use support::{fail, found, nothing, resolved, Rig, Seed};
+use support::{fail, found, nothing, resolved, PluginHost, Rig, Seed};
 
 const ROOT: &str = "/media/library";
 const APPLY: &str = "metadata.apply_scraped";
@@ -410,6 +410,28 @@ async fn a_missing_plugin_fails_the_task() {
     let task = rig.finished(1).await;
     assert_eq!(task.state, TaskState::Failed);
     assert_eq!(task.error, "TMDB 插件没有运行");
+}
+
+/// 应用刚启动时插件还在编译，要等它，不能当成来源出错改用别处的结果。
+#[tokio::test(flavor = "multi_thread")]
+async fn scraping_waits_for_plugins_that_are_still_starting() {
+    let rig = Rig::new(many(1)).await;
+    let states = PluginHost::start(&rig);
+    states.report(Some(("starting", "")));
+    let host = rig.world.host();
+    rig.plugins.withdraw(host, "tmdb");
+    let _app = rig.app().await;
+    rig.scanned(ROOT, "startup");
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    let found = json!({ "title": "剧", "tmdb-id": 7, "scraper-source": "tmdb" });
+    rig.plugins
+        .script(host, "tmdb", move |call| match call["op"].as_str() {
+            Some("resolve") => Some(resolved(found.clone(), true, false)),
+            _ => Some(nothing()),
+        });
+    let task = rig.finished(1).await;
+    assert_eq!(task.result["success"], 1, "{}", task.result);
+    assert!(rig.plugins.calls_of("bangumi", "resolve").is_empty());
 }
 
 /// 换代时旧插件回 503，稍后重试就能找到新的。
