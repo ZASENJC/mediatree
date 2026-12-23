@@ -96,7 +96,8 @@ fn notice_unknown_proxy(gateway: &Gateway, headers: &HeaderMap, client: &Client)
 
 async fn static_file(gateway: &Gateway, parts: Parts, path: String) -> Response {
     let files = gateway.files.clone();
-    let served = tokio::task::spawn_blocking(move || files.serve(&parts.method, &path)).await;
+    let gzip = compression::wants_gzip(&parts.headers);
+    let served = tokio::task::spawn_blocking(move || files.serve(&parts.method, &path, gzip)).await;
     served
         .ok()
         .flatten()

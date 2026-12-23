@@ -90,6 +90,7 @@ fn marked() -> Reply {
     reply
 }
 
+/// DIFF-145: storaged reports the damage.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_database_damaged_before_the_start_explains_every_failure_it_causes() {
     let stack = Stack::start(true).await;
@@ -127,6 +128,7 @@ async fn a_database_damaged_before_the_start_explains_every_failure_it_causes() 
     assert_eq!(cover.json()["code"], "module_unavailable");
 }
 
+/// DIFF-145: a module reports damage that storaged has not seen.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn damage_met_by_a_module_is_remembered_until_a_restore() {
     let stack = Stack::start(false).await;
@@ -302,6 +304,7 @@ fn damage(data: &Path) {
     }
 }
 
+/// DIFF-145 with the real programs, damaged before the start and while running.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs the programs of the other packages"]
 async fn an_installation_explains_the_damage_until_a_backup_is_restored() {

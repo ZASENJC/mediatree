@@ -14,6 +14,10 @@ use sha2::{Digest, Sha256};
 const CORE_BINARIES: [&str; 4] = ["mt-host", "mt-gateway", "mt-storaged", "mt-plugin-runner"];
 /// The project license and the notices that dependencies ask for.
 const LEGAL_FILES: [&str; 2] = ["LICENSE", "THIRD_PARTY_NOTICES.md"];
+/// Frontend files that get a compressed copy, which the gateway sends instead. It sends
+/// `index.html` from memory.
+const COMPRESSED_TYPES: [&str; 6] = ["css", "js", "json", "mjs", "svg", "wasm"];
+const MIN_COMPRESSED_BYTES: usize = 1024;
 const BASE_API: u32 = 2;
 const PLATFORMS: [&str; 2] = ["linux-amd64", "linux-arm64"];
 
@@ -72,10 +76,9 @@ pub fn bundle(root: &Path, input: &BundleInput) -> Result<String> {
         if file.extension().is_some_and(|ext| ext == "map") || is_dotfile(&file) {
             continue;
         }
-        copy(
-            &input.frontend.join(&file),
-            &out.join("frontend/dist").join(&file),
-        )?;
+        let target = out.join("frontend/dist").join(&file);
+        copy(&input.frontend.join(&file), &target)?;
+        compress_beside(&target)?;
     }
 
     let mut hashes = serde_json::Map::new();
@@ -110,6 +113,34 @@ fn bundle_module(source: &Path, input: &BundleInput, version: &str) -> Result<()
     write_json(&dir.join("module.json"), &manifest)
 }
 
+/// Writes `<file>.gz` next to a frontend file worth compressing. Same input, same bytes.
+fn compress_beside(file: &Path) -> Result<()> {
+    let extension = file.extension().and_then(|ext| ext.to_str());
+    if !extension.is_some_and(|ext| COMPRESSED_TYPES.contains(&ext)) {
+        return Ok(());
+    }
+    let data = fs::read(file).map_err(|e| io(file, &e))?;
+    if data.len() <= MIN_COMPRESSED_BYTES {
+        return Ok(());
+    }
+    let mut target = file.as_os_str().to_owned();
+    target.push(".gz");
+    let target = PathBuf::from(target);
+    let mut gz = gzip(Vec::new());
+    let packed = gz
+        .write_all(&data)
+        .and_then(|()| gz.finish())
+        .map_err(|e| io(&target, &e))?;
+    write(&target, &packed)
+}
+
+/// The strongest level, and no time in the header.
+fn gzip<W: Write>(to: W) -> flate2::write::GzEncoder<W> {
+    flate2::GzBuilder::new()
+        .mtime(0)
+        .write(to, flate2::Compression::best())
+}
+
 /// Writes `mediatree-app-<version>-<platform>.tar.gz`. Same input, same bytes.
 pub fn archive(dir: &Path, out_dir: &Path) -> Result<PathBuf> {
     let manifest = parse(&dir.join("manifest.json"))?;
@@ -118,10 +149,7 @@ pub fn archive(dir: &Path, out_dir: &Path) -> Result<PathBuf> {
     fs::create_dir_all(out_dir).map_err(|e| io(out_dir, &e))?;
     let path = out_dir.join(format!("mediatree-app-{version}-{platform}.tar.gz"));
     let file = fs::File::create(&path).map_err(|e| io(&path, &e))?;
-    let gz = flate2::GzBuilder::new()
-        .mtime(0)
-        .write(file, flate2::Compression::best());
-    let mut tar = tar::Builder::new(gz);
+    let mut tar = tar::Builder::new(gzip(file));
     for name in files_below(dir)? {
         let full = dir.join(&name);
         let data = fs::read(&full).map_err(|e| io(&full, &e))?;
@@ -426,6 +454,43 @@ mod tests {
             hex(&Sha256::digest(b"mod-scan"))
         );
         assert!(bundle(dir.path(), &input).is_err(), "never overwrites");
+    }
+
+    #[test]
+    fn large_frontend_text_gets_a_compressed_copy() {
+        use std::io::Read;
+        let dir = tempfile::tempdir().unwrap();
+        let mut input = fixture(dir.path());
+        let script: String = (0..500).map(|line| format!("call({line});\n")).collect();
+        for (name, data) in [
+            ("modules/home/1-a/index.js", script.as_str()),
+            ("assets/limit.css", &script[..1024]),
+            ("assets/over.css", &script[..1025]),
+            ("fonts/cjk.woff2", &script),
+            ("index.html", &script),
+        ] {
+            write(&input.frontend.join(name), data.as_bytes()).unwrap();
+        }
+        let mut copies = Vec::new();
+        for out in ["first", "second"] {
+            input.out = dir.path().join(out);
+            bundle(dir.path(), &input).unwrap();
+            let manifest = parse(&input.out.join("manifest.json")).unwrap();
+            let files = manifest["files"].as_object().unwrap();
+            let listed: Vec<&String> = files.keys().filter(|name| name.ends_with(".gz")).collect();
+            let script = "frontend/dist/modules/home/1-a/index.js.gz";
+            assert_eq!(listed, ["frontend/dist/assets/over.css.gz", script]);
+            let copy = fs::read(input.out.join(script)).unwrap();
+            assert_eq!(files[script], hex(&Sha256::digest(&copy)));
+            copies.push(copy);
+        }
+        assert_eq!(copies[0], copies[1]);
+        assert_eq!(copies[0][4..8], [0; 4], "no time");
+        let mut text = String::new();
+        flate2::read::GzDecoder::new(copies[0].as_slice())
+            .read_to_string(&mut text)
+            .unwrap();
+        assert_eq!(text, script);
     }
 
     #[test]

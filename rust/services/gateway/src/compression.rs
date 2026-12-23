@@ -95,6 +95,13 @@ pub fn accepts_gzip(headers: &HeaderMap) -> bool {
     Offers::from_headers(headers).offers_gzip()
 }
 
+/// Whether a copy that is already compressed may answer this request.
+pub(crate) fn wants_gzip(request: &HeaderMap) -> bool {
+    Offers::from_headers(request).prefers_gzip()
+        && !no_transform(request)
+        && !metadata::origin_condition(request)
+}
+
 /// Decide for one ordinary (non-duplex) response.
 #[must_use]
 pub fn policy(
