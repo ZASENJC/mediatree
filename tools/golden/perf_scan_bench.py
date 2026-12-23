@@ -202,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mode", choices=["scan", "during", "idle", "abba"], default="scan",
                    help="abba=同一进程内 A(空闲)→B(热扫描期)→A(空闲) 三段对比，"
                         "用来把'扫描'与'机器状态漂移/DVFS'分开")
-    p.add_argument("--backend-dir", default=str(pb.REPO_ROOT / "backend"))
+    p.add_argument("--backend-dir", default=str(pb.python_source.root() / "backend"))
     p.add_argument("--media-root", default="/tmp/a8-corpus/10k")
     p.add_argument("--root", default="/tmp/a8-corpus/10k/Library")
     p.add_argument("--python", default=sys.executable)

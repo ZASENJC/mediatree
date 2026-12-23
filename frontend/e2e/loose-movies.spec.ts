@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { callApi, findMovie, supports } from './helpers'
+import { callApi, findMovie } from './helpers'
 
 const LIBRARY = '/平铺电影'
 
@@ -17,11 +17,6 @@ test.describe('DIFF-122 没有按文件夹整理的影片', () => {
   test('根目录的影片在首页排在文件夹后面，可以打开，右键菜单和文件夹页一样', async ({ page }) => {
     await openLibrary(page)
     const section = page.getByRole('region', { name: '未归入文件夹的影片' })
-    if (!await supports(page, '/loose-movies')) {
-      await expect(page.getByRole('alert')).toHaveCount(0)
-      await expect(section).toHaveCount(0)
-      return
-    }
     const cards = section.locator('.media-grid-card')
     await expect(page.locator('.home-poster-card')).toHaveCount(1)
     await expect(cards).toHaveCount(2)

@@ -12,7 +12,7 @@ export CARGO_TARGET_DIR=…                      # 可选
 加 `--no-build` 沿用上次的构建，源码在那之后改过就报错（只运行 `cargo build` 不会更新 `parity-app`）。`corpus.py --only recorded|first_run|extra` 只跑一组；
 `--self` 让 Python 和自己比较，用来确认差异不是对比方法造成的。
 
-Python 版只用到 `backend/` 这一个目录。仓库里没有它时，用 `MT_PARITY_PYTHON` 指定一份源码：
+Python 版只用到 `backend/` 这一个目录，用 `MT_PARITY_PYTHON` 指定一份源码：
 
 ```bash
 git worktree add ../mediatree-python dca8b02  # 1.1.02，对比用的冻结版本

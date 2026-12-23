@@ -7,8 +7,8 @@
 //!
 //! What this module does *not* do: it does not re-run A1's Python-side checks
 //! (AST extraction, frontend caller inventory). Those stay in
-//! `tools/golden/validate_routes.py`, which owns them and needs the frozen Python
-//! tree. `check-routes` re-verifies the parts a Rust implementation is
+//! `tools/golden/validate_routes.py`, which compares with the recorded routes of the
+//! Python version. `check-routes` re-verifies the parts a Rust implementation is
 //! responsible for - structure, ownership, the per-owner route set declared by
 //! `module.json` manifests, and the ADR-013 counts - so a module cannot quietly
 //! add or reinterpret a route.

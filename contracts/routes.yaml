@@ -3,12 +3,11 @@
 # Source of truth for "which module owns which public path". 03-contracts.md section 1
 # defines the fields; 02-architecture.md section 2 defines the owner of every route.
 #
-# This file was built by reading the frozen Python sources at the baseline commit and
-# verified against tools/golden/extract_routes.py (AST extraction) by
-# tools/golden/validate_routes.py. Re-run both after any backend change:
+# This file was built by reading the Python sources at the baseline commit. After any change:
 #
-#   python3.11 tools/golden/extract_routes.py --strict --check contracts/routes.yaml
-#   python3.11 tools/golden/validate_routes.py
+#   python3 -I tools/golden/validate_routes.py                    # the Python version's routes, recorded
+#   python3 -I rust/crates/contracts/tools/generate_routes.py     # the Rust tables
+#   cargo xtask check-all                                         # the modules' manifests
 #
 # Conventions
 #   path          axum 0.8 syntax: {name} for one segment, {*name} for a catch-all.

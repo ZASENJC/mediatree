@@ -214,7 +214,10 @@ async def main():
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
-    sys.path.insert(0, str(HERE.parents[4] / "backend"))
+    sys.path.insert(0, str(HERE.parents[4] / "tools/golden"))
+    import python_source
+
+    sys.path.insert(0, str(python_source.root() / "backend"))
     with tempfile.TemporaryDirectory() as data:
         os.environ.update(DATA_DIR=data, TMDB_ACCESS_TOKEN="offline", TMDB_API_KEY="")
         asyncio.run(main())

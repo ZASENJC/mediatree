@@ -1,5 +1,5 @@
 #!/usr/bin/env python3.11
-"""Extract the migration SQL from the frozen Python source into Rust constants.
+"""Extract the migration SQL from the last Python version into Rust constants.
 
 `backend/app/db/migrations.py:init_schema()` must be ported statement by
 statement (D1). Hand-transcribing 36 ALTER statements plus a 155-line
@@ -8,7 +8,8 @@ source with `ast` (no imports, no execution of the backend) and emits the Rust
 constants that live between the generated markers in
 `rust/crates/mt-store/src/migrate.rs`.
 
-Usage (from the crate root, or anywhere with `--root`):
+Usage, with MT_PARITY_PYTHON or `--root` naming the source of the Python
+version (see tools/golden/python_source.py):
 
     python3.11 tools/extract_sql_from_python.py --check     # CI / pre-commit
     python3.11 tools/extract_sql_from_python.py --write     # regenerate
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import os
 import pathlib
 import sys
 
@@ -41,18 +43,10 @@ class ExtractionError(RuntimeError):
     pass
 
 
-def find_root(start: pathlib.Path) -> pathlib.Path:
-    """Walk upwards until the frozen Python source is found."""
-    for candidate in (start, *start.parents):
-        if (candidate / "backend" / "app" / "db" / "migrations.py").is_file():
-            return candidate
-    raise ExtractionError(f"cannot find backend/app/db/migrations.py above {start}")
-
-
 def read_source(root: pathlib.Path) -> pathlib.Path:
     path = root / "backend" / "app" / "db" / "migrations.py"
     if not path.is_file():
-        raise ExtractionError(f"cannot find frozen Python source: {path}")
+        raise ExtractionError(f"cannot find the Python source: {path}")
     return path
 
 
@@ -141,12 +135,10 @@ def render(payload: dict) -> str:
         lines.append(f"    {rust_string(statement)},")
     lines.append("];")
     lines.append("")
-    lines.append("/// `migrations.py:69-70` — the pair guarded by a single `try` block.")
+    lines.append("/// `migrations.py:69-70`, each statement on its own (DIFF-050).")
     lines.append("///")
-    lines.append("/// Python semantics (read them carefully, the port depends on it): when the")
-    lines.append("/// `ALTER` fails, the `UPDATE` backfill is **not** attempted, because both")
-    lines.append("/// statements share one `try`. A database that already has the column")
-    lines.append("/// therefore keeps its NULL `created_at` values forever.")
+    lines.append("/// Python runs the pair in one `try`, so a database that already has the column")
+    lines.append("/// never gets the backfill and keeps its NULL `created_at` values.")
     lines.append(f"pub const {TAGS_VAR}: &[&str] = &[")
     for statement in payload["tags"]:
         lines.append(f"    {rust_string(statement)},")
@@ -185,18 +177,17 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--root",
         type=pathlib.Path,
-        default=None,
-        help="repository root (default: nearest ancestor containing backend/app/db/migrations.py)",
+        default=os.environ.get("MT_PARITY_PYTHON"),
+        help="source of the Python version (default: $MT_PARITY_PYTHON)",
     )
     parser.add_argument("--write", action="store_true", help="rewrite src/migrate.rs")
     parser.add_argument("--check", action="store_true", help="fail when src/migrate.rs is stale")
     parser.add_argument("--print", dest="print_only", action="store_true", help="print the block")
     args = parser.parse_args(argv)
 
-    root: pathlib.Path = args.root if args.root is not None else find_root(
-        pathlib.Path(__file__).resolve().parent
-    )
-    root = root.resolve()
+    if args.root is None:
+        parser.error("set MT_PARITY_PYTHON or pass --root")
+    root: pathlib.Path = args.root.resolve()
     source = read_source(root)
     payload = extract(source)
     block = render(payload)
@@ -205,7 +196,7 @@ def main(argv: list[str]) -> int:
         sys.stdout.write(block)
         return 0
 
-    rust_path = root / "rust" / "crates" / "mt-store" / "src" / "migrate.rs"
+    rust_path = pathlib.Path(__file__).resolve().parents[1] / "src" / "migrate.rs"
     if args.write:
         updated = replace_generated(rust_path, block)
         rust_path.write_text(updated, encoding="utf-8")

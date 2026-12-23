@@ -16,7 +16,7 @@ and writes a deterministic JSON document per section plus ``MANIFEST.json``.
 Usage
 -----
     python3.11 rust/tools/fixture-gen/generate.py --out fixtures/media --restore-mtimes
-    PYTHONPATH=backend TZ=UTC MT_NET_OFFLINE=1 python3.11 -I \\
+    MT_PARITY_PYTHON=../mediatree-python TZ=UTC MT_NET_OFFLINE=1 python3.11 -I \\
         tools/golden/scan.py --out fixtures/golden/scan/
 
 Design rules (``docs/rust-refactor/08-verification.md`` §3):
@@ -57,8 +57,12 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "backend"
+PYTHON_SOURCE = python_source.root()
+BACKEND_DIR = PYTHON_SOURCE / "backend"
 MEDIA_DIR = REPO_ROOT / "fixtures" / "media"
 MANIFEST_PATH = MEDIA_DIR / "MANIFEST.json"
 FIXTURE_GEN = REPO_ROOT / "rust" / "tools" / "fixture-gen" / "generate.py"
@@ -2107,7 +2111,7 @@ async def _run(out_dir: Path) -> int:
         "offline": os.environ.get("MT_NET_OFFLINE"),
         "fixtures": fixture_state,
         "source_sha256": {
-            relative: _sha256_file(REPO_ROOT / relative) for relative in SOURCE_FILES
+            relative: _sha256_file(python_source.file(relative)) for relative in SOURCE_FILES
         },
         "dataset_count": len(datasets),
         "datasets": sorted(datasets),

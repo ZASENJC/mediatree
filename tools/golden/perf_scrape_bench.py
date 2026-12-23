@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
                             "SCRAPE_GLOBAL_CONCURRENCY": str(args.concurrency),
                             "SCRAPER_API_CONCURRENCY": str(args.concurrency),
                             "TMDB_ACCESS_TOKEN": "offline-replay-token"})
-        proc = pb.spawn_server(args.python, Path(pb.REPO_ROOT / "backend"), args.port, env,
+        proc = pb.spawn_server(args.python, pb.python_source.root() / "backend", args.port, env,
                                Path(args.log_dir) / f"scrape-{i:02d}.log", replay=True)
         if pb.wait_health(args.port, time.perf_counter() + 120) is None:
             pb.kill_server(proc)

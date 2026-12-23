@@ -31,6 +31,9 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools/golden"
 UPSTREAM = ROOT / "fixtures/upstream"
@@ -687,6 +690,7 @@ async def run_dataset(
 
 
 def input_hashes() -> dict[str, str]:
+    source = python_source.root()
     tape_file = UPSTREAM / "tape.jsonl"
     # Tape reads and validates every referenced body, not just the hits.
     paths = {UPSTREAM / json.loads(line)["body_path"] for line in tape_file.read_text().splitlines() if line.strip()}
@@ -695,8 +699,9 @@ def input_hashes() -> dict[str, str]:
         if name.startswith("app.") and getattr(module, "__file__", None):
             paths.add(Path(module.__file__).resolve())
     for name in ("plugin.json", "plugin.py"):
-        paths.update((ROOT / "backend/app/builtin_plugins/scrapers").glob(f"*/{name}"))
-    return {p.relative_to(ROOT).as_posix(): sha(p.read_bytes()) for p in sorted(paths)}
+        paths.update((source / "backend/app/builtin_plugins/scrapers").glob(f"*/{name}"))
+    relative = {p.relative_to(source if p.is_relative_to(source) else ROOT).as_posix(): p for p in paths}
+    return {name: sha(p.read_bytes()) for name, p in sorted(relative.items())}
 
 
 async def generate(temp: Path, setup: Json) -> tuple[Json, Json]:
@@ -766,8 +771,9 @@ def main() -> None:
     output = parser.parse_args().out.resolve()
     check(sys.version_info[:2] == (3, 11) and bool(sys.flags.isolated), "use python3.11 -I")
     check(os.environ.get("TZ") == "UTC" and os.environ.get("MT_NET_OFFLINE") == "1", COMMAND)
-    subprocess.run(["git", "-C", str(ROOT), "diff", "--quiet", BASELINE, "--", "backend/app"], check=True)
-    sys.path[:0] = [str(TOOLS), str(ROOT / "backend")]
+    source = python_source.root()
+    subprocess.run(["git", "-C", str(source), "diff", "--quiet", BASELINE, "--", "backend/app"], check=True)
+    sys.path[:0] = [str(source / "backend")]
     sys.addaudithook(offline_audit)
     logging.disable(logging.INFO)
     with tempfile.TemporaryDirectory(prefix="metadata-manual-") as tmp, chdir(tmp):

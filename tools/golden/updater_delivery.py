@@ -11,7 +11,7 @@ and writes one deterministic JSON document per section plus ``MANIFEST.json``.
 
 Usage
 -----
-    PYTHONPATH=backend TZ=UTC python3.11 -I tools/golden/updater_delivery.py \
+    MT_PARITY_PYTHON=../mediatree-python TZ=UTC python3.11 -I tools/golden/updater_delivery.py \
         --out fixtures/golden/updater_delivery/
 
 Why this card exists
@@ -57,8 +57,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 BASELINE_COMMIT = "7975fff6be395f3505728a189ac67b1c86ff1b74"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "backend"
+PYTHON_SOURCE = python_source.root()
+BACKEND_DIR = PYTHON_SOURCE / "backend"
 
 SCHEMA_VERSION = "mediatree.golden.updater_delivery/1"
 
@@ -1550,7 +1554,7 @@ TEST_MAPPING = {
 def _regression_test_ids() -> list[str]:
     import ast
 
-    source = (REPO_ROOT / "backend/tests/test_docker_update_safety.py").read_text(encoding="utf-8")
+    source = (PYTHON_SOURCE / "backend/tests/test_docker_update_safety.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     ids = []
     for node in tree.body:
@@ -1573,7 +1577,7 @@ def build_regression_mapping_section() -> dict:
     return {
         "schema": SCHEMA_VERSION,
         "source": "backend/tests/test_docker_update_safety.py",
-        "source_sha256": _sha256_file(REPO_ROOT / "backend/tests/test_docker_update_safety.py"),
+        "source_sha256": _sha256_file(PYTHON_SOURCE / "backend/tests/test_docker_update_safety.py"),
         "test_count": len(ids),
         "all_mapped": not unmapped and not stale,
         "mapping": [
@@ -1654,7 +1658,7 @@ def build_entrypoint_section() -> dict:
             "gt": (left_weight or 0) > (right_weight or 0),
         })
 
-    source = REPO_ROOT / ENTRYPOINT_SOURCE
+    source = PYTHON_SOURCE / ENTRYPOINT_SOURCE
     text = source.read_text(encoding="utf-8")
     return {
         "schema": SCHEMA_VERSION,
@@ -2178,7 +2182,7 @@ def main(argv=None) -> int:
     for file_name in sorted(sections):
         outputs[file_name] = _write_json(out_dir / file_name, sections[file_name])
 
-    source_hashes = {rel: _sha256_file(REPO_ROOT / rel) for rel in SOURCE_FILES}
+    source_hashes = {rel: _sha256_file(python_source.file(rel)) for rel in SOURCE_FILES}
 
     try:
         python_version = subprocess.run(

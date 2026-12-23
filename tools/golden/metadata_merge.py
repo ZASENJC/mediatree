@@ -691,7 +691,7 @@ def datasets() -> list[tuple[Callable[[Case], Awaitable[None]], list[Json]]]:
     ]
 
 
-async def generate(out: Path, work: Path) -> None:
+async def generate(out: Path, work: Path, source: Path) -> None:
     from upstream_replay import (
         Tape,
         guard_offline,
@@ -735,7 +735,7 @@ async def generate(out: Path, work: Path) -> None:
     ]
     modules = ["scanner", "tmdb", "database", "covers", "config", "title_match", "anime_naming", "main"]
     modules += ["scrapers/utils", "scrapers/base", "scrapers/tmdb_scraper"]
-    inputs.extend(ROOT / "backend/app" / f"{module}.py" for module in modules)
+    inputs.extend(source / "backend/app" / f"{module}.py" for module in modules)
     hits = set(tape.hits)
     for line in (UPSTREAM / "tape.jsonl").read_text().splitlines():
         row = json.loads(line)
@@ -746,7 +746,9 @@ async def generate(out: Path, work: Path) -> None:
         "command": COMMAND,
         "retained_datasets": ["scope.json@87872a2"],
         "schema_version": 1,
-        "inputs_sha256": {str(p.relative_to(ROOT)): sha(p.read_bytes()) for p in inputs},
+        "inputs_sha256": {
+            str(p.relative_to(source if p.is_relative_to(source) else ROOT)): sha(p.read_bytes()) for p in inputs
+        },
         "datasets_sha256": {name: sha(data) for name, data in outputs.items()},
         "replay_hits": len(tape.hits),
         "replay_misses": len(tape.misses),
@@ -774,20 +776,24 @@ def main() -> None:
     out = parser.parse_args().out.resolve()
     if os.environ.get("TZ") != "UTC" or os.environ.get("MT_NET_OFFLINE") != "1":
         parser.error("set TZ=UTC MT_NET_OFFLINE=1")
+    sys.path.insert(0, str(ROOT / "tools/golden"))
+    import python_source
+
+    source = python_source.root()
     subprocess.run(
-        ["git", "diff", "--exit-code", "--quiet", BASELINE, "--", "backend/app"], cwd=ROOT, check=True
+        ["git", "diff", "--exit-code", "--quiet", BASELINE, "--", "backend/app"], cwd=source, check=True
     )
     untracked = subprocess.check_output(
-        ["git", "ls-files", "--others", "--exclude-standard", "--", "backend/app"], cwd=ROOT
+        ["git", "ls-files", "--others", "--exclude-standard", "--", "backend/app"], cwd=source
     )
     if untracked:
         parser.error("untracked files under frozen backend/app")
     sys.dont_write_bytecode = True
-    sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "tools/golden")]
+    sys.path.insert(0, str(source / "backend"))
     logging.disable(logging.CRITICAL)
     with tempfile.TemporaryDirectory(prefix="metadata-merge-") as temp:
         os.environ.update(DATA_DIR=temp, TMDB_ACCESS_TOKEN="offline-fixture", TMDB_API_KEY="")
-        asyncio.run(generate(out, Path(temp)))
+        asyncio.run(generate(out, Path(temp), source))
 
 
 if __name__ == "__main__":

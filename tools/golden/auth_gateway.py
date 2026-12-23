@@ -37,7 +37,7 @@ transparent-upgrade trigger) and ``auth_gateway.passwords.json``.
 
 Usage
 -----
-    MT_NET_OFFLINE=1 TZ=UTC PYTHONPATH=backend python3.11 -I \
+    MT_NET_OFFLINE=1 TZ=UTC MT_PARITY_PYTHON=../mediatree-python python3.11 -I \
         tools/golden/auth_gateway.py --out fixtures/golden/auth_gateway/
 
 Design rules (``08-verification.md`` §3, ``06-collaboration.md`` red line 13):
@@ -81,8 +81,12 @@ import traceback
 from pathlib import Path
 
 BASELINE_COMMIT = "7975fff6be395f3505728a189ac67b1c86ff1b74"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "backend"
+PYTHON_SOURCE = python_source.root()
+BACKEND_DIR = PYTHON_SOURCE / "backend"
 TOOLS_DIR = REPO_ROOT / "tools" / "golden"
 GOLDEN_DIR = REPO_ROOT / "fixtures" / "golden" / "auth_gateway"
 GOLDEN_DB = REPO_ROOT / "fixtures" / "db" / "user-state.db"
@@ -1480,7 +1484,7 @@ def main(argv=None) -> int:
             "generated_by": "tools/golden/auth_gateway.py",
             "generator_sha256": sha256_file(Path(__file__)),
             "environment": env,
-            "source_sha256": {rel: sha256_file(REPO_ROOT / rel) for rel in SOURCE_FILES},
+            "source_sha256": {rel: sha256_file(python_source.file(rel)) for rel in SOURCE_FILES},
             "sections": manifest_sections,
             "counts": {
                 "public_predicates": len(PUBLIC_PREDICATES),

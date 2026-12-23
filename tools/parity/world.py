@@ -26,8 +26,11 @@ from pathlib import Path
 
 import upstream
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "golden"))
+import python_source  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[2]
-PYTHON = Path(os.environ.get("MT_PARITY_PYTHON", REPO))  # 里面有 backend/ 的源码目录
+PYTHON = python_source.root()  # MT_PARITY_PYTHON 指定的目录，里面有 backend/
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", REPO / "rust/target"))
 APP = TARGET / "parity-app"
 BUILT_FROM = TARGET / "parity-app.source"
@@ -161,6 +164,7 @@ class World:
             sys.executable, str(base / "tools/golden/http_corpus_server.py"), "--port", str(port),
             "--log-level", "error",  # 日志里要有未处理的异常
         ], {"PYTHONPATH": f"{base}/backend:{base}/tools/golden", "PYTHONUNBUFFERED": "1",
+            python_source.VARIABLE: str(base),
             **environment})
 
     def rust(self, data: Path, **environment: str) -> "Side":

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { callApi, chooseTranscode, findMovie, keepUnwatched, openSettings, PASSWORD, supports, USER, type MovieRow } from './helpers'
+import { callApi, chooseTranscode, findMovie, keepUnwatched, openSettings, PASSWORD, USER, type MovieRow } from './helpers'
 
 test.describe('登录', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -334,19 +334,16 @@ test('搜索能找到影片并跳转，慢的旧结果不会盖掉新结果', as
   await expect(page).toHaveURL(/\/detail\/\d+/)
 })
 
-test('设置页：标签可切换，新功能入口与后端一致', async ({ page }) => {
+test('设置页：标签可切换', async ({ page }) => {
   await page.goto('/')
-  const [hasTasks, hasModules, hasSchedule] = [
-    await supports(page, '/tasks'), await supports(page, '/modules'), await supports(page, '/backup/schedule'),
-  ]
   await openSettings(page, '媒体库')
   await expect(page.locator('.settings-library-card')).not.toHaveCount(0)
 
-  await expect(page.getByRole('tab', { name: '任务中心' })).toHaveCount(hasTasks ? 1 : 0)
-  await expect(page.getByRole('tab', { name: '服务状态' })).toHaveCount(hasModules ? 1 : 0)
+  await expect(page.getByRole('tab', { name: '任务中心' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: '服务状态' })).toBeVisible()
 
   await page.getByRole('tab', { name: '数据与更新' }).click()
-  await expect(page.getByRole('heading', { name: '自动备份' })).toHaveCount(hasSchedule ? 1 : 0)
+  await expect(page.getByRole('heading', { name: '自动备份' })).toBeVisible()
 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: '设置' })).toHaveCount(0)

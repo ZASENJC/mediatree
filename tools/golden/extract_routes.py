@@ -1,5 +1,5 @@
 #!/usr/bin/env python3.11
-"""Extract the HTTP route inventory from the frozen Python backend (task card A1).
+"""Extract the HTTP route inventory from the last Python version (task card A1).
 
 This script is the *machine* half of A1. It parses the FastAPI sources with
 ``ast`` (no imports, no network, no database, no side effects) and reports:
@@ -16,10 +16,15 @@ Hard requirement from the task card: the totals must be **101 handler functions 
 103 decorators**. ``--strict`` turns a mismatch into a non-zero exit, which is
 what the acceptance run uses.
 
+The result for 1.1.03 is recorded in ``fixtures/golden/routes/python_routes.json``, which
+is what ``validate_routes.py`` compares the contract with. This script itself needs the
+Python source, see ``python_source.py``.
+
 Usage::
 
     python3.11 tools/golden/extract_routes.py
     python3.11 tools/golden/extract_routes.py --strict
+    python3.11 tools/golden/extract_routes.py --record --strict
     python3.11 tools/golden/extract_routes.py --json out/routes.json --strict
     python3.11 tools/golden/extract_routes.py --check contracts/routes.yaml --strict
 
@@ -35,15 +40,16 @@ import ast
 import hashlib
 import json
 import sys
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import yaml_subset  # noqa: E402  (same directory)
+import python_source  # noqa: E402  (same directory)
+import yaml_subset  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "backend" / "app"
+RECORDING = REPO_ROOT / "fixtures" / "golden" / "routes" / "python_routes.json"
 DEFAULT_CONTRACT = REPO_ROOT / "contracts" / "routes.yaml"
 
 # Baseline commit recorded by ADR-011; the extraction is pinned to it.
@@ -98,13 +104,13 @@ class Route:
 
 
 def _iter_python_files() -> list[Path]:
-    files = [BACKEND_DIR / "main.py"]
-    files.extend(sorted((BACKEND_DIR / "routers").glob("*.py")))
+    app = python_source.root() / "backend" / "app"
+    files = [app / "main.py", *sorted((app / "routers").glob("*.py"))]
     return [path for path in files if path.is_file()]
 
 
 def _rel(path: Path) -> str:
-    return path.resolve().relative_to(REPO_ROOT).as_posix()
+    return path.resolve().relative_to(python_source.root()).as_posix()
 
 
 def _is_route_decorator(node: ast.AST) -> bool:
@@ -363,6 +369,12 @@ def extract() -> tuple[list[Route], dict]:
     return routes, stats
 
 
+def recorded() -> tuple[list[Route], dict]:
+    """What :func:`extract` returned for the last Python version."""
+    data = json.loads(RECORDING.read_text(encoding="utf-8"))
+    return [Route(**route) for route in data["routes"]], data["stats"]
+
+
 def _count_by(items: list[Route], key) -> dict[str, int]:
     result: dict[str, int] = {}
     for item in items:
@@ -492,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
                         help=f"fail unless the totals are {EXPECTED_HANDLERS} handlers / {EXPECTED_DECORATORS} decorators")
     parser.add_argument("--check", metavar="ROUTES_YAML", type=_repo_path, default=None,
                         help="compare against a routes.yaml contract")
+    parser.add_argument("--record", action="store_true", help=f"rewrite {RECORDING.relative_to(REPO_ROOT)}")
     parser.add_argument("--json", metavar="PATH", type=_repo_path, default=None,
                         help="write the full extraction as JSON")
     args = parser.parse_args(argv)
@@ -504,6 +517,11 @@ def main(argv: list[str] | None = None) -> int:
 
     print_summary(stats)
     status = 0
+
+    if args.record:
+        RECORDING.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"stats": stats, "routes": [asdict(route) for route in routes]}
+        RECORDING.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)

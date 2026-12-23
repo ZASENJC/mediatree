@@ -61,7 +61,6 @@ DEFAULT_RULES = REPO_ROOT / "contracts" / "diff-rules.yaml"
 DEFAULT_REGISTRY = REPO_ROOT / "docs" / "rust-refactor" / "09-diff-registry.md"
 DEFAULT_ROUTES = REPO_ROOT / "contracts" / "routes.yaml"
 GOLDEN_DB = REPO_ROOT / "fixtures" / "db" / "golden.db"
-MIGRATIONS_PY = REPO_ROOT / "backend" / "app" / "db" / "migrations.py"
 
 REQUIRED_SECTIONS = [
     "schema",
@@ -229,43 +228,26 @@ def parse_routes(path: Path) -> dict[str, dict]:
 
 
 def schema_tables() -> dict[str, list[str]]:
-    """Table -> columns, from the golden database, else from migrations.py.
+    """Table -> columns, from the golden database.
 
     Opened ``immutable=1`` on purpose: a plain ``mode=ro`` connection creates
     ``golden.db-shm`` / ``golden.db-wal`` next to the committed fixture, which
     dirties the worktree of every agent that runs the validator.
     """
-    if GOLDEN_DB.exists():
-        connection = sqlite3.connect(f"file:{GOLDEN_DB}?mode=ro&immutable=1", uri=True)
-        try:
-            names = [
-                row[0]
-                for row in connection.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-                )
-            ]
-            return {
-                name: [row[1] for row in connection.execute(f'PRAGMA table_info("{name}")')]
-                for name in names
-            }
-        finally:
-            connection.close()
-    # Fallback: read the CREATE TABLE statements out of the migration module.
-    text = MIGRATIONS_PY.read_text(encoding="utf-8")
-    tables: dict[str, list[str]] = {}
-    for match in re.finditer(r"CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\n\s*\)", text, re.S):
-        name = match.group(1)
-        body = match.group(2)
-        columns = []
-        for raw in body.split("\n"):
-            line = raw.strip().rstrip(",")
-            if not line or line.startswith(("FOREIGN KEY", "PRIMARY KEY", "UNIQUE", "CHECK")):
-                continue
-            column = line.split()[0].strip('"')
-            if column:
-                columns.append(column)
-        tables[name] = columns
-    return tables
+    connection = sqlite3.connect(f"file:{GOLDEN_DB}?mode=ro&immutable=1", uri=True)
+    try:
+        names = [
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+            )
+        ]
+        return {
+            name: [row[1] for row in connection.execute(f'PRAGMA table_info("{name}")')]
+            for name in names
+        }
+    finally:
+        connection.close()
 
 
 # --------------------------------------------------------------------------- #
@@ -1259,8 +1241,7 @@ def main(argv: list[str] | None = None) -> int:
     tables = schema_tables()
     report.note(f"registry: {registry_path.name} ({len(registry)} DIFFs)")
     report.note(f"routes: {routes_path.name} ({len(routes)} routes)")
-    report.note(f"schema: {'fixtures/db/golden.db' if GOLDEN_DB.exists() else str(MIGRATIONS_PY.name)} "
-                f"({len(tables)} tables)")
+    report.note(f"schema: fixtures/db/golden.db ({len(tables)} tables)")
 
     check_structure(document, report)
     check_registry_agreement(document, registry, report)

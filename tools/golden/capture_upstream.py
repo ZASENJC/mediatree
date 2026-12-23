@@ -883,7 +883,9 @@ def search_result_ids(out_dir: Path | None = None, *, scope: str = "selected") -
     try:
         import sys as _sys
 
-        backend = REPO_ROOT / "backend"
+        import python_source
+
+        backend = python_source.root() / "backend"
         if str(backend) not in _sys.path:
             _sys.path.insert(0, str(backend))
         from app.scrapers.base import ScrapeCandidate  # type: ignore

@@ -136,7 +136,7 @@ const chromeLauncher = require(%(cl)r);
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="A8 首屏 FCP/LCP + 主包 gzip")
-    p.add_argument("--backend-dir", default=str(REPO / "backend"))
+    p.add_argument("--backend-dir", default=str(pb.python_source.root() / "backend"))
     p.add_argument("--media-root", default="/tmp/a8-corpus/10k")
     p.add_argument("--root", default="/tmp/a8-corpus/10k/Library")
     p.add_argument("--python", default=sys.executable)

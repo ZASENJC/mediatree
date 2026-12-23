@@ -49,4 +49,4 @@
   写满磁盘用 `unshare` 挂一个小的 tmpfs，系统不允许用户命名空间时跳过。
 - `tests/damaged.rs` 用四种损坏的数据库走一遍每个接口。
 - `tests/approved.rs` 按编号测已批准的差异改后的行为。
-- `tests/roundtrip.rs` 需要装好后端依赖的 Python：`MT_PYTHON=<venv>/bin/python cargo test -p backup --test roundtrip`。
+- `tests/roundtrip.rs` 需要 Python 版源码和装好依赖的解释器：`MT_PARITY_PYTHON=<目录> MT_PYTHON=<venv>/bin/python cargo test -p backup --test roundtrip`。

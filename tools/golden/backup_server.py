@@ -17,7 +17,7 @@
 用法（由 `tools/golden/backup.py` 以子进程方式拉起）：
 
     MT_NET_OFFLINE=1 DATA_DIR=/tmp/b10/data MEDIA_ROOT=/tmp/b10/media \\
-        PYTHONPATH=backend:tools/golden python3.11 tools/golden/backup_server.py --port 28710
+        MT_PARITY_PYTHON=../mediatree-python python3.11 tools/golden/backup_server.py --port 28710
 """
 
 from __future__ import annotations
@@ -32,10 +32,12 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import python_source  # noqa: E402
 import upstream_replay  # noqa: E402
+
+sys.path.insert(0, str(python_source.root() / "backend"))
 
 _WRITER: dict = {"task": None, "ok": 0, "fail": 0, "last_error": "", "stop": False}
 # 用于验证"还有别的连接活着时，关池并不会 checkpoint WAL"

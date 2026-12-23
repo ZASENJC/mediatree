@@ -11,7 +11,7 @@ document per section plus a ``MANIFEST.json``.
 
 Usage
 -----
-    PYTHONPATH=backend TZ=UTC python3.11 -I tools/golden/naming.py \
+    MT_PARITY_PYTHON=../mediatree-python TZ=UTC python3.11 -I tools/golden/naming.py \
         --out fixtures/golden/naming/
 
 ``-I`` (isolated mode) implies ``-E -s`` and does **not** add the working
@@ -46,8 +46,12 @@ import tempfile
 from pathlib import Path
 
 BASELINE_COMMIT = "7975fff6be395f3505728a189ac67b1c86ff1b74"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "backend"
+PYTHON_SOURCE = python_source.root()
+BACKEND_DIR = PYTHON_SOURCE / "backend"
 
 SCHEMA_VERSION = "mediatree.golden.naming/1"
 
@@ -585,7 +589,7 @@ def main(argv=None) -> int:
 
     source_hashes = {}
     for rel_path in SOURCE_FILES:
-        path = REPO_ROOT / rel_path
+        path = python_source.file(rel_path)
         source_hashes[rel_path] = _sha256_file(path)
 
     try:

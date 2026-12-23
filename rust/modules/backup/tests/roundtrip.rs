@@ -1,6 +1,7 @@
 //! Python 版与 Rust 版的备份互相恢复，内容逐行相同。
 //!
-//! 需要装好 `backend/requirements.txt` 的解释器：`MT_PYTHON=<venv>/bin/python`，没有设置时跳过。
+//! 需要 `MT_PARITY_PYTHON`（Python 版源码，取法见 `CONTRIBUTING.md`）和装好它的依赖的解释器
+//! `MT_PYTHON=<venv>/bin/python`。没有设置 `MT_PYTHON` 时跳过。
 
 mod support;
 
@@ -17,12 +18,13 @@ fn python(data: &Path, arguments: &[&str]) -> Option<String> {
         eprintln!("skipped: MT_PYTHON is not set");
         return None;
     };
+    let source = std::env::var_os("MT_PARITY_PYTHON").expect("set MT_PARITY_PYTHON too");
     let output = Command::new(program)
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/roundtrip.py"))
         .args(arguments)
         .current_dir(data)
         .env_clear()
-        .env("PYTHONPATH", repository().join("backend"))
+        .env("PYTHONPATH", repository().join(source).join("backend"))
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .env("DATA_DIR", data)
         .env("DB_PATH", data.join("browser.db"))

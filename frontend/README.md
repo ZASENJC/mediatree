@@ -97,24 +97,19 @@ npm run android:build
 媒体用 `fixtures/media` 的副本。
 
 ```bash
-npm run build                                   # 后端启动时读取 dist/index.html，先构建
-E2E_PYTHON=/path/to/venv/bin/python sh e2e/serve-python.sh &   # 冻结的 Python 后端，127.0.0.1:39100
+npm run build
+E2E_APP=/path/to/app sh e2e/serve-rust.sh &     # 127.0.0.1:39100
 E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e
 ```
 
-换成 Rust 后端时用 `serve-rust.sh`，`E2E_APP` 是 `scripts/build-rust-app.sh` 组装的目录（debug 构建用
-`xtask bundle` 组装也行）。页面取仓库当前的 `dist`，改了前端只需重新构建并重启，不用重新组装；
-刮削使用 `fixtures/upstream` 的录制，更新使用 `e2e/releaseRecordings.mjs` 里虚构的发布，后端和浏览器都不访问外网。
+`E2E_APP` 是 `scripts/build-rust-app.sh` 组装的目录（debug 构建用 `xtask bundle` 组装也行）。页面取仓库当前的
+`dist`，改了前端只需重新构建并重启，不用重新组装；刮削使用 `fixtures/upstream` 的录制，更新使用
+`e2e/releaseRecordings.mjs` 里虚构的发布，后端和浏览器都不访问外网。
 用例不要点“完整镜像更新”：开发机上有 Docker 时会真的执行。转码和字幕需要 `ffmpeg`、`ffprobe` 在 `PATH` 里。
-
-```bash
-E2E_APP=/path/to/app sh e2e/serve-rust.sh &
-E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e
-```
 
 依赖某个模块的用例带标签（如 `@backup`）。模块还没合入时用 `npm run e2e -- --grep-invert @backup` 暂时排除，
 合入后照常全跑，不要写成 `test.skip`。
-`@replay` 的用例要回放录制的上游响应，只有 `serve-rust.sh` 支持，对着 Python 后端跑时排除它。
+`@replay` 的用例要回放录制的上游响应，只有 `serve-rust.sh` 支持，对着别的后端跑时排除它。
 
 `E2E_BASE_URL` 必须写明，没设就报错：本机可能同时有别人的测试后端，不能猜端口。
 `E2E_CHROMIUM` 可指定浏览器路径，默认 `/usr/bin/chromium`。

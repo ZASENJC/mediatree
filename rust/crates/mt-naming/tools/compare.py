@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Compare mt-naming with the frozen Python code on randomly mutated file names.
+"""Compare mt-naming with the Python version on randomly mutated file names.
 
     cargo build --release -p mt-naming --example probe
     python3 rust/crates/mt-naming/tools/compare.py [--count 20000] [--seed 1]
     python3 rust/crates/mt-naming/tools/compare.py --every-character
 
-Needs the backend requirements. Characters unknown to the running Python are left out:
+Needs MT_PARITY_PYTHON (see tools/golden/python_source.py) and its requirements. Characters unknown to the running Python are left out:
 the Rust tables may be newer. Counts the differences by DIFF number and exits 1 when Rust
 differs from Python with the approved changes of `approved.py` as well.
 """
@@ -26,7 +26,10 @@ import unicodedata
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPO / "backend"))
+sys.path.insert(0, str(REPO / "tools/golden"))
+import python_source  # noqa: E402
+
+sys.path.insert(0, str(python_source.root() / "backend"))
 
 from app import anime_naming as an  # noqa: E402
 from app import title_match as tm  # noqa: E402

@@ -132,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="MEDIA_ROOT（其一级子目录才是 media_root）")
     p.add_argument("--root", default="/tmp/a8-corpus/transcode/Library",
                    help="被扫描 / 取片子的 media_root")
-    p.add_argument("--backend-dir", default=str(pb.REPO_ROOT / "backend"))
+    p.add_argument("--backend-dir", default=str(pb.python_source.root() / "backend"))
     p.add_argument("--python", default=sys.executable)
     p.add_argument("--port", type=int, default=28400)
     p.add_argument("--user", default="a8perf")

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Start one side of a contract-harness comparison: the frozen Python backend,
+# Start one side of a contract-harness comparison: the last Python version
+# ($MT_PARITY_PYTHON, see tools/golden/python_source.py),
 # offline, on a given port, with its own data directory.
 #
 # 为什么需要这个脚本：语料是写请求有状态的（A6 README 第 1 节），所以两侧必须
@@ -10,7 +11,6 @@
 #   DATA_DIR=<本侧 data 目录>   MEDIA_ROOT=fixtures
 #   SCAN_ON_STARTUP=false       FILE_WATCHER_ENABLED=false
 #   MT_NET_OFFLINE=1（红线 13） TZ=UTC
-#   PYTHONPATH=backend:tools/golden
 #   清空 AUTH_* / MEDIATREE_*（否则凭据来自环境而不是 POST /api/auth/setup，
 #   语料里关于 409 / 401 的样本就会整体错位）
 #
@@ -62,7 +62,6 @@ env_args=(
   "FILE_WATCHER_ENABLED=false"
   "MT_NET_OFFLINE=1"
   "TZ=UTC"
-  "PYTHONPATH=$repo_root/backend:$repo_root/tools/golden"
   "PYTHONUNBUFFERED=1"
 )
 

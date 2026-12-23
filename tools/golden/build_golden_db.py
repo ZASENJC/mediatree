@@ -87,8 +87,11 @@ try:
 except AttributeError:  # pragma: no cover - Windows
     pass
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_BACKEND_DIR = _REPO_ROOT / "backend"
+_BACKEND_DIR = python_source.root() / "backend"
 _TOOLS_GOLDEN_DIR = _REPO_ROOT / "tools" / "golden"
 for _p in (str(_TOOLS_GOLDEN_DIR), str(_BACKEND_DIR)):
     if _p not in sys.path:

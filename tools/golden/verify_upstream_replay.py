@@ -12,7 +12,7 @@
 
 用法：
 
-    MT_NET_OFFLINE=1 PYTHONPATH=backend python3.11 tools/golden/verify_upstream_replay.py
+    MT_NET_OFFLINE=1 MT_PARITY_PYTHON=../mediatree-python python3.11 tools/golden/verify_upstream_replay.py
 """
 
 from __future__ import annotations
@@ -344,9 +344,11 @@ def part4_python_offline() -> None:
     """关键验收：冻结的 Python 在离线回放模式下真跑。"""
     section("4. 冻结 Python 在回放模式下真跑（MT_NET_OFFLINE=1）")
     sys.path.insert(0, str(REPO_ROOT / "tools" / "golden"))
-    sys.path.insert(0, str(REPO_ROOT / "backend"))
 
+    import python_source
     import upstream_replay
+
+    sys.path.insert(0, str(python_source.root() / "backend"))
 
     # 冻结的 Python 会写 data/ 与 logs，给个临时目录避免污染 worktree
     tmp = tempfile.mkdtemp(prefix="mt-a7-verify-")

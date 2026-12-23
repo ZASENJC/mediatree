@@ -36,6 +36,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GOLDEN_DB = REPO_ROOT / "fixtures" / "db" / "golden.db"
 USER = "admin"
@@ -100,7 +103,7 @@ class Server:
             "AUTH_PASS": PASS,
             "FILE_WATCHER_ENABLED": "0",
             "SCAN_ON_STARTUP": "0",
-            "PYTHONPATH": f"{REPO_ROOT / 'backend'}:{REPO_ROOT / 'tools' / 'golden'}",
+            "PYTHONPATH": f"{python_source.root() / 'backend'}:{REPO_ROOT / 'tools' / 'golden'}",
         })
         log = self.log_path.open("wb")
         self.proc = subprocess.Popen(

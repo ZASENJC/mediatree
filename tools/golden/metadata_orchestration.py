@@ -55,7 +55,7 @@ Design rules (``08-verification.md`` §3)
 Usage
 -----
     python3.11 rust/tools/fixture-gen/generate.py --out fixtures/media --restore-mtimes
-    PYTHONPATH=backend TZ=UTC MT_NET_OFFLINE=1 python3.11 -I \\
+    MT_PARITY_PYTHON=../mediatree-python TZ=UTC MT_NET_OFFLINE=1 python3.11 -I \\
         tools/golden/metadata_orchestration.py --out fixtures/golden/metadata_orchestration/
 """
 
@@ -71,8 +71,12 @@ import tempfile
 from pathlib import Path
 from typing import Any, Iterable
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "backend"
+PYTHON_SOURCE = python_source.root()
+BACKEND_DIR = PYTHON_SOURCE / "backend"
 GOLDEN_TOOLS = REPO_ROOT / "tools" / "golden"
 UPSTREAM_DIR = REPO_ROOT / "fixtures" / "upstream"
 MEDIA_DIR = REPO_ROOT / "fixtures" / "media"
@@ -1754,7 +1758,7 @@ async def _run(out_dir: Path) -> int:
             "media_mtime_restored": _restore_media_mtimes(),
         },
         "source_sha256": {
-            relative: _sha256_file(REPO_ROOT / relative) for relative in SOURCE_FILES
+            relative: _sha256_file(python_source.file(relative)) for relative in SOURCE_FILES
         },
         "dataset_count": len(datasets),
         "datasets": sorted(datasets),

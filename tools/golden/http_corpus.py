@@ -68,9 +68,12 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOLS_DIR = REPO_ROOT / "tools" / "golden"
-BACKEND_DIR = REPO_ROOT / "backend"
+BACKEND_DIR = python_source.root() / "backend"
 DEFAULT_CORPUS_DIR = REPO_ROOT / "fixtures" / "http-corpus"
 GOLDEN_DB = REPO_ROOT / "fixtures" / "db" / "user-state.db"
 ROUTES_YAML = REPO_ROOT / "contracts" / "routes.yaml"

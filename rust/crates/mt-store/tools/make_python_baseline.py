@@ -1,12 +1,12 @@
 #!/usr/bin/env python3.11
-"""Run the frozen Python `init_schema()` and dump the resulting schema.
+"""Run the Python version's `init_schema()` and dump the resulting schema.
 
 This is the Python half of the D1 acceptance. It imports the backend package
 read-only (no FastAPI app, no startup scan) and runs the exact `init_schema`
 coroutine against a fresh connection configured like `database.py:77-80`.
 
 Usage:
-    PYTHONPATH=backend DATA_DIR=/tmp/... \\
+    PYTHONPATH=$MT_PARITY_PYTHON/backend DATA_DIR=/tmp/... \\
         python3.11 make_python_baseline.py --db /tmp/py.db --source python-1.1.01
 """
 

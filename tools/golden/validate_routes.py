@@ -7,21 +7,27 @@ Checks, in order:
    03-contracts.md section 1, ids are unique, enums hold (``auth`` in
    public/app/media/download, ``owner`` in the 02-architecture.md module list,
    upper-case ``method``, real axum path syntax, ``timeout_ms`` >= 0 int,
-   ``stream`` bool, ``python_handler`` = existing ``file:line``), responses and
-   diffs are well formed.
-2. **Code agreement** - a one-to-one match between the 103 decorators the AST
-   extractor finds and the 103 contract entries, joined on ``python_handler``
-   (the decorator line), so a renamed path cannot silently pass.
+   ``stream`` bool, ``python_handler`` = ``file:line``), responses and diffs are
+   well formed.
+2. **Agreement with the Python version** - a one-to-one match between the 103
+   decorators recorded by ``extract_routes.py --record`` and the 103 contract
+   entries, joined on ``python_handler`` (the decorator line), so a renamed path
+   cannot silently pass. With ``MT_PARITY_PYTHON`` set, the recording is
+   compared with that source too.
 3. **Coverage** - 101 handler functions / 103 decorators, and the two GET+HEAD
    handlers appear twice with the same ``python_handler``.
 4. **Public allowlist** - the ``auth: public`` set equals what
-   ``backend/app/security.py::AuthMiddleware.dispatch`` lets through, evaluated
-   per method, in both directions.
+   ``backend/app/security.py::AuthMiddleware.dispatch`` let through, evaluated
+   per method, in both directions. Its rules and the media prefixes are recorded
+   in ``fixtures/golden/auth_gateway/auth_gateway.policy.json``.
 5. **Media prefixes** - every ``auth: media`` route starts with one of the 12
    ``MEDIA_ROUTE_PREFIXES`` entries and every entry is covered.
 6. **Ownership totals** - per-owner counts and the total must match the
    02-architecture.md section 2 table (authoritative owner answer), which is
    pinned below; a divergence is reported as a conflict, not silently accepted.
+
+The Rust side of the same contract is checked by ``cargo xtask check-routes`` and
+``check-public``.
 
 Exit code 0 only when every check passes. No third-party dependencies, so the
 script also runs under ``python3.11 -I``.
@@ -35,7 +41,8 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import ast
+import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -43,11 +50,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import extract_routes  # noqa: E402  (same directory)
+import python_source  # noqa: E402
 import yaml_subset  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT = REPO_ROOT / "contracts" / "routes.yaml"
-SECURITY_PY = REPO_ROOT / "backend" / "app" / "security.py"
+POLICY = REPO_ROOT / "fixtures" / "golden" / "auth_gateway" / "auth_gateway.policy.json"
 # F1 (npm workspaces) moved the API client out of src/: it now lives at
 # frontend/sdk/api/endpoints.ts. Resolve both locations so the validator keeps
 # working across the restructure instead of silently breaking on a path move.
@@ -107,6 +115,10 @@ def fail(message: str) -> None:
     problems.append(message)
 
 
+def _policy() -> dict:
+    return json.loads(POLICY.read_text(encoding="utf-8"))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--contract", type=Path, default=DEFAULT_CONTRACT)
@@ -131,7 +143,9 @@ def main(argv: list[str] | None = None) -> int:
 
     check_duplicate_keys(args.contract)
     check_structure(routes)
-    code_routes, stats = extract_routes.extract()
+    code_routes, stats = extract_routes.recorded()
+    if os.environ.get(python_source.VARIABLE) and extract_routes.extract() != (code_routes, stats):
+        fail(f"{extract_routes.RECORDING.relative_to(REPO_ROOT)} does not match the Python source")
     check_code_agreement(routes, code_routes)
     check_request_shapes(routes, code_routes)
     check_frontend_callers(routes)
@@ -139,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     check_coverage(routes, stats, code_routes)
     public = check_public_allowlist(routes)
     check_media_prefixes(routes)
-    check_owner_counts(routes)
+    check_owner_counts(routes, code_routes)
 
     print()
     print(f"routes in contract: {len(routes)}")
@@ -157,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {problem}")
         return 1
     print(
-        f"OK: routes.yaml matches the code ({len(code_routes)} decorators / "
+        f"OK: routes.yaml matches the Python version ({len(code_routes)} decorators / "
         f"{stats['handler_functions']} handlers), the public allowlist, the "
         f"{len(_media_prefixes())} media prefixes and the 02-architecture.md ownership table"
     )
@@ -275,16 +289,6 @@ def check_structure(routes: list[dict]) -> None:
         if not isinstance(handler, str) or not HANDLER_REF.match(handler):
             fail(f"{label}: python_handler must look like 'backend/app/main.py:124', got {handler!r}")
         else:
-            source, _, line = handler.rpartition(":")
-            source_path = REPO_ROOT / source
-            if not source_path.is_file():
-                fail(f"{label}: python_handler source does not exist: {source}")
-            elif not line.isdigit():
-                fail(f"{label}: python_handler line is not numeric: {handler}")
-            else:
-                total = len(source_path.read_text(encoding="utf-8").splitlines())
-                if not 1 <= int(line) <= total:
-                    fail(f"{label}: python_handler line {line} is outside {source} (1..{total})")
             if handler in seen_handlers and route.get("method") not in {"HEAD"}:
                 fail(
                     f"{label}: python_handler {handler} already used by {seen_handlers[handler]} "
@@ -586,40 +590,14 @@ def check_coverage(routes: list[dict], stats: dict, code_routes: list[extract_ro
 # --------------------------------------------------------------------------- #
 
 
-def _dispatch_source() -> str:
-    text = SECURITY_PY.read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ClassDef) and node.name == "AuthMiddleware":
-            for body in node.body:
-                if isinstance(body, ast.AsyncFunctionDef) and body.name == "dispatch":
-                    lines = text.splitlines()
-                    return "\n".join(lines[body.lineno - 1: body.end_lineno])
-    raise RuntimeError("AuthMiddleware.dispatch not found in security.py")
-
-
 def _python_public(method: str, path: str) -> bool:
-    """Re-implementation of AuthMiddleware.dispatch: does it pass the allowlist?"""
-    if path.startswith("/assets"):
-        return True
-    if path in {"/login-logo.png", "/site-logo.png"}:
-        return True
-    if path in {
-        "/api/auth/login",
-        "/api/auth/setup",
-        "/api/auth/status",
-        "/api/health",
-        "/api/version",
-    }:
-        return True
-    if path.startswith("/api/cached-cover/"):
-        return True
-    if path.startswith("/fonts/"):
-        return True
-    if method in {"GET", "HEAD"} and path == "/api/subtitle-fonts":
-        return True
-    if method in {"GET", "HEAD"} and path.startswith("/api/subtitle-fonts/"):
-        return True
+    """Did ``AuthMiddleware.dispatch`` let this request through without credentials?"""
+    for predicate in _policy()["public_allowlist"]["predicates"]:
+        if predicate["method_limited"] and method not in predicate["public_methods"]:
+            continue
+        for value in predicate.get("values") or [predicate["value"]]:
+            if path == value or (predicate["match"] == "prefix" and path.startswith(value)):
+                return True
     return False
 
 
@@ -661,12 +639,6 @@ def check_public_allowlist(routes: list[dict]) -> list[dict]:
     for extra in sorted(declared - expected):
         fail(f"routes.yaml marks {extra} public but the allowlist does not cover it")
 
-    dispatch = _dispatch_source()
-    for needle in ('"/api/auth/login"', '"/api/health"', '"/api/version"', '"/api/cached-cover/"',
-                   '"/api/subtitle-fonts"', '"/fonts/"', '"/assets"'):
-        if needle not in dispatch:
-            fail(f"security.py dispatch() no longer contains {needle}; re-verify the public paraphrase")
-
     notes.append(f"public: {', '.join(sorted(declared))}")
     return public_routes
 
@@ -705,14 +677,8 @@ def check_static_public_paths(document: dict) -> None:
 # --------------------------------------------------------------------------- #
 
 
-def _media_prefixes() -> tuple[str, ...]:
-    text = SECURITY_PY.read_text(encoding="utf-8")
-    for node in ast.parse(text).body:
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name) and target.id == "MEDIA_ROUTE_PREFIXES":
-                    return tuple(element.value for element in node.value.elts)
-    raise RuntimeError("MEDIA_ROUTE_PREFIXES not found in security.py")
+def _media_prefixes() -> list[str]:
+    return _policy()["media_route_prefixes"]["prefixes"]
 
 
 def check_media_prefixes(routes: list[dict]) -> None:
@@ -741,7 +707,7 @@ def check_media_prefixes(routes: list[dict]) -> None:
 # --------------------------------------------------------------------------- #
 
 
-def check_owner_counts(routes: list[dict]) -> None:
+def check_owner_counts(routes: list[dict], code_routes: list[extract_routes.Route]) -> None:
     counts: dict[str, int] = {}
     for route in routes:
         owner = str(route.get("owner"))
@@ -762,7 +728,7 @@ def check_owner_counts(routes: list[dict]) -> None:
 
     # 02-architecture.md counts *handler functions*, so collapse the GET+HEAD rows
     # back onto one handler before comparing with the 101 formula.
-    by_ref = {route.decorator_ref: route for route in extract_routes.extract()[0]}
+    by_ref = {route.decorator_ref: route for route in code_routes}
     handler_owner: dict[tuple[str, int], str] = {}
     for entry in routes:
         code = by_ref.get(str(entry.get("python_handler")))

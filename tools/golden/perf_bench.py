@@ -43,6 +43,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_COMMIT = "7975fff6be395f3505728a189ac67b1c86ff1b74"
 
@@ -531,7 +534,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     def common(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--backend-dir", default=str(REPO_ROOT / "backend"))
+        p.add_argument("--backend-dir", default=str(python_source.root() / "backend"))
         p.add_argument("--data-dir", default="/tmp/a8-data")
         p.add_argument("--media-root", default="/tmp/a8-corpus/10k")
         p.add_argument("--python", default=sys.executable)

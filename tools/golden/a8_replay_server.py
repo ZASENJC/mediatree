@@ -8,7 +8,7 @@
 
 用法（由 `perf_bench.spawn_server(replay=True)` 调用）：
 
-    PYTHONPATH=backend:tools/golden MT_NET_OFFLINE=1 \\
+    MT_PARITY_PYTHON=../mediatree-python MT_NET_OFFLINE=1 \\
         python3.11 tools/golden/a8_replay_server.py --port 28180
 
 注意：`guard_offline()` 会把 `socket.connect` 换成抛错，因此这个进程**只能**用回放表，
@@ -22,10 +22,12 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import python_source  # noqa: E402
 import upstream_replay  # noqa: E402
+
+sys.path.insert(0, str(python_source.root() / "backend"))
 
 
 def main(argv: list[str] | None = None) -> int:

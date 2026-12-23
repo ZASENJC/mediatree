@@ -29,6 +29,6 @@
 
 ## 测试数据
 
-`tests/fixtures/` 由 `tools/` 下的脚本从冻结的 Python 和 `fixtures/golden/` 生成，不要手改：
+`tests/fixtures/` 由 `tools/` 下的脚本从 Python 版源码（取法见 `CONTRIBUTING.md`）和 `fixtures/golden/` 生成，不要手改：
 `make_legacy_db.py`（历史版本库）、`make_python_baseline.py`（schema）、`build_golden_cases.py`（查询金标）、
 `make_pyjson_vectors.py`（JSON 向量）。

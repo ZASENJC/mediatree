@@ -15,7 +15,7 @@ deterministic JSON document per section plus a ``MANIFEST.json``.
 
 Usage
 -----
-    MT_NET_OFFLINE=1 PYTHONPATH=backend TZ=UTC python3.11 -I tools/golden/tmdb.py \
+    MT_NET_OFFLINE=1 MT_PARITY_PYTHON=../mediatree-python TZ=UTC python3.11 -I tools/golden/tmdb.py \
         --out fixtures/golden/tmdb/
 
 Design rules (see ``docs/rust-refactor/08-verification.md`` §3 and red line 13
@@ -62,8 +62,12 @@ import tempfile
 from pathlib import Path
 
 BASELINE_COMMIT = "7975fff6be395f3505728a189ac67b1c86ff1b74"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "backend"
+PYTHON_SOURCE = python_source.root()
+BACKEND_DIR = PYTHON_SOURCE / "backend"
 GOLDEN_DIR = REPO_ROOT / "fixtures" / "golden" / "tmdb"
 
 SCHEMA_VERSION = "mediatree.golden.tmdb/1"
@@ -1662,7 +1666,7 @@ def main(argv=None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     outputs, aggregate = _write_outputs(sections, out_dir)
 
-    source_hashes = {rel: _sha256_file(REPO_ROOT / rel) for rel in SOURCE_FILES}
+    source_hashes = {rel: _sha256_file(python_source.file(rel)) for rel in SOURCE_FILES}
     try:
         python_version = subprocess.run(
             [sys.executable, "--version"], capture_output=True, text=True, check=False

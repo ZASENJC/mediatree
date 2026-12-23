@@ -13,7 +13,7 @@ catalog_queries.db），再对它执行 database.py 中所有与 catalog / user-
   random 模块的确定性替身，把随机结果也钉死（见 _install_deterministic_random）。
 
 用法：
-    PYTHONPATH=backend TZ=UTC python3.11 -I tools/golden/catalog_queries.py \
+    MT_PARITY_PYTHON=../mediatree-python TZ=UTC python3.11 -I tools/golden/catalog_queries.py \
         --out fixtures/golden/catalog_queries/
 """
 
@@ -33,8 +33,11 @@ from pathlib import Path
 # `python3.11 -I` 会忽略 PYTHONPATH（等价于 -E），所以这里显式把冻结的
 # Python 后端加入 sys.path。除此之外仍保持隔离模式，避免本机 site-packages
 # 之外的路径污染导入结果。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import python_source  # noqa: E402
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-_BACKEND_DIR = _REPO_ROOT / "backend"
+_BACKEND_DIR = python_source.root() / "backend"
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 

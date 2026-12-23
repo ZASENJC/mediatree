@@ -1,0 +1,2030 @@
+{
+ "stats": {
+  "baseline_commit": "7975fff6be395f3505728a189ac67b1c86ff1b74",
+  "files": {
+   "backend/app/main.py": {
+    "decorators": 64,
+    "handlers": 64
+   },
+   "backend/app/routers/auth.py": {
+    "decorators": 4,
+    "handlers": 4
+   },
+   "backend/app/routers/backup.py": {
+    "decorators": 3,
+    "handlers": 3
+   },
+   "backend/app/routers/media.py": {
+    "decorators": 8,
+    "handlers": 8
+   },
+   "backend/app/routers/scrapers.py": {
+    "decorators": 6,
+    "handlers": 6
+   },
+   "backend/app/routers/subtitles.py": {
+    "decorators": 12,
+    "handlers": 10
+   },
+   "backend/app/routers/update.py": {
+    "decorators": 6,
+    "handlers": 6
+   }
+  },
+  "files_scanned": 8,
+  "handler_functions": 101,
+  "decorators": 103,
+  "by_method": {
+   "DELETE": 5,
+   "GET": 55,
+   "HEAD": 2,
+   "POST": 38,
+   "PUT": 3
+  },
+  "by_file": {
+   "backend/app/main.py": 64,
+   "backend/app/routers/auth.py": 4,
+   "backend/app/routers/backup.py": 3,
+   "backend/app/routers/media.py": 8,
+   "backend/app/routers/scrapers.py": 6,
+   "backend/app/routers/subtitles.py": 12,
+   "backend/app/routers/update.py": 6
+  },
+  "multi_method_handlers": [
+   {
+    "source": "backend/app/routers/subtitles.py",
+    "handler": "api_default_subtitle_font",
+    "line": 204,
+    "methods": [
+     "GET",
+     "HEAD"
+    ]
+   },
+   {
+    "source": "backend/app/routers/subtitles.py",
+    "handler": "api_serve_font",
+    "line": 238,
+    "methods": [
+     "GET",
+     "HEAD"
+    ]
+   }
+  ]
+ },
+ "routes": [
+  {
+   "source": "backend/app/main.py",
+   "lineno": 124,
+   "method": "GET",
+   "python_path": "/api/health",
+   "handler": "health",
+   "handler_lineno": 125,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "call:JSONResponse"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 178,
+   "method": "GET",
+   "python_path": "/api/scan",
+   "handler": "api_scan",
+   "handler_lineno": 179,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "total",
+    "roots",
+    "all_codes_count"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 189,
+   "method": "GET",
+   "python_path": "/api/scan/status",
+   "handler": "api_scan_status",
+   "handler_lineno": 190,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "media_root",
+    "status",
+    "done",
+    "total",
+    "roots"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 199,
+   "method": "GET",
+   "python_path": "/api/scan/log",
+   "handler": "api_scan_log",
+   "handler_lineno": 200,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "lines",
+     "type": "int",
+     "required": false,
+     "default": 100
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "lines",
+    "total",
+    "error"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 222,
+   "method": "POST",
+   "python_path": "/api/library/clear",
+   "handler": "api_library_clear",
+   "handler_lineno": 223,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok",
+    "message"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 233,
+   "method": "GET",
+   "python_path": "/api/setup/status",
+   "handler": "api_setup_status",
+   "handler_lineno": 234,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "needs_setup",
+    "roots"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 238,
+   "method": "POST",
+   "python_path": "/api/setup/save",
+   "handler": "api_setup_save",
+   "handler_lineno": 239,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok",
+    "scan_started"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 263,
+   "method": "GET",
+   "python_path": "/api/library-settings",
+   "handler": "api_library_settings",
+   "handler_lineno": 264,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 268,
+   "method": "POST",
+   "python_path": "/api/library-settings",
+   "handler": "api_save_library_setting",
+   "handler_lineno": 269,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 288,
+   "method": "GET",
+   "python_path": "/api/folders",
+   "handler": "api_folders",
+   "handler_lineno": 289,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "tree"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 293,
+   "method": "GET",
+   "python_path": "/api/search",
+   "handler": "api_search",
+   "handler_lineno": 294,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "q",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "limit",
+     "type": "int",
+     "required": false,
+     "default": 100
+    },
+    {
+     "name": "offset",
+     "type": "int",
+     "required": false,
+     "default": 0
+    },
+    {
+     "name": "field",
+     "type": "str",
+     "required": false,
+     "default": ""
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "movies",
+    "total"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 300,
+   "method": "GET",
+   "python_path": "/api/movies",
+   "handler": "api_movies",
+   "handler_lineno": 301,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "folder",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "tag",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "code",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "actress",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "staff",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "category_id",
+     "type": "int",
+     "required": false,
+     "default": 0
+    },
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "sort",
+     "type": "str",
+     "required": false,
+     "default": "created_desc"
+    },
+    {
+     "name": "limit",
+     "type": "int",
+     "required": false,
+     "default": 50
+    },
+    {
+     "name": "offset",
+     "type": "int",
+     "required": false,
+     "default": 0
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 309,
+   "method": "GET",
+   "python_path": "/api/favorites",
+   "handler": "api_favorites",
+   "handler_lineno": 310,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "sort",
+     "type": "str",
+     "required": false,
+     "default": "created_desc"
+    },
+    {
+     "name": "limit",
+     "type": "int",
+     "required": false,
+     "default": 50
+    },
+    {
+     "name": "offset",
+     "type": "int",
+     "required": false,
+     "default": 0
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 315,
+   "method": "GET",
+   "python_path": "/api/detail/{movie_id}",
+   "handler": "api_detail",
+   "handler_lineno": 316,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "name:movie"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 323,
+   "method": "GET",
+   "python_path": "/api/progress/{movie_id}",
+   "handler": "api_get_progress",
+   "handler_lineno": 324,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 328,
+   "method": "POST",
+   "python_path": "/api/progress/{movie_id}",
+   "handler": "api_save_progress",
+   "handler_lineno": 329,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 356,
+   "method": "GET",
+   "python_path": "/api/config",
+   "handler": "api_get_config",
+   "handler_lineno": 357,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "javdb_base_url",
+    "tmdb_access_token",
+    "tmdb_configured",
+    "scrape_concurrency_per_library",
+    "scrape_global_concurrency",
+    "scraper_api_concurrency",
+    "scraper_http_timeout",
+    "media_root",
+    "update_check_enabled",
+    "update_check_interval_hours"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 372,
+   "method": "POST",
+   "python_path": "/api/config",
+   "handler": "api_update_config",
+   "handler_lineno": 373,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 400,
+   "method": "GET",
+   "python_path": "/api/recent-watched",
+   "handler": "api_recent_watched",
+   "handler_lineno": 401,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "limit",
+     "type": "int",
+     "required": false,
+     "default": 200
+    },
+    {
+     "name": "offset",
+     "type": "int",
+     "required": false,
+     "default": 0
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 407,
+   "method": "POST",
+   "python_path": "/api/auth/change-password",
+   "handler": "api_change_password",
+   "handler_lineno": 408,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [
+    "_has_app_auth"
+   ],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 431,
+   "method": "POST",
+   "python_path": "/api/movies/{movie_id}/rescrape",
+   "handler": "api_movie_rescrape",
+   "handler_lineno": 432,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 439,
+   "method": "POST",
+   "python_path": "/api/movies/{movie_id}/manual-scrape",
+   "handler": "api_movie_manual_scrape",
+   "handler_lineno": 440,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 455,
+   "method": "POST",
+   "python_path": "/api/rescrape-folder",
+   "handler": "api_rescrape_folder",
+   "handler_lineno": 456,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 471,
+   "method": "POST",
+   "python_path": "/api/search-scrape",
+   "handler": "api_search_scrape",
+   "handler_lineno": 472,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "results"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 489,
+   "method": "POST",
+   "python_path": "/api/rescrape-folder-manual",
+   "handler": "api_rescrape_folder_manual",
+   "handler_lineno": 490,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 510,
+   "method": "POST",
+   "python_path": "/api/apply-folder-scrape",
+   "handler": "api_apply_folder_scrape",
+   "handler_lineno": 511,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 529,
+   "method": "POST",
+   "python_path": "/api/search-backdrops",
+   "handler": "api_search_backdrops",
+   "handler_lineno": 530,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "backdrops"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 540,
+   "method": "POST",
+   "python_path": "/api/folder/backdrop",
+   "handler": "api_folder_backdrop",
+   "handler_lineno": 541,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 556,
+   "method": "POST",
+   "python_path": "/api/folder/cover",
+   "handler": "api_folder_cover",
+   "handler_lineno": 557,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 572,
+   "method": "PUT",
+   "python_path": "/api/folder/edit",
+   "handler": "api_folder_edit",
+   "handler_lineno": 573,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 588,
+   "method": "POST",
+   "python_path": "/api/folder/delete",
+   "handler": "api_folder_delete",
+   "handler_lineno": 589,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 603,
+   "method": "POST",
+   "python_path": "/api/folder/watched",
+   "handler": "api_folder_watched",
+   "handler_lineno": 604,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 618,
+   "method": "GET",
+   "python_path": "/api/folder/specials",
+   "handler": "api_folder_specials",
+   "handler_lineno": 619,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "folder",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "include_movies",
+     "type": "bool",
+     "required": false,
+     "default": false
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 626,
+   "method": "POST",
+   "python_path": "/api/folder/specials",
+   "handler": "api_set_folder_specials",
+   "handler_lineno": 627,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 640,
+   "method": "GET",
+   "python_path": "/api/movies/{movie_id}/alternative-covers",
+   "handler": "api_alternative_covers",
+   "handler_lineno": 641,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "covers"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 689,
+   "method": "POST",
+   "python_path": "/api/movies/{movie_id}/cover",
+   "handler": "api_movie_change_cover",
+   "handler_lineno": 690,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "multipart",
+   "auth_checks": [],
+   "returns": [
+    "ok",
+    "cover_local",
+    "cover_remote"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 744,
+   "method": "PUT",
+   "python_path": "/api/movies/{movie_id}",
+   "handler": "api_edit_movie",
+   "handler_lineno": 745,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 769,
+   "method": "GET",
+   "python_path": "/api/media-roots",
+   "handler": "api_media_roots",
+   "handler_lineno": 770,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "items"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 793,
+   "method": "GET",
+   "python_path": "/api/library-passwords",
+   "handler": "api_library_passwords",
+   "handler_lineno": 794,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 798,
+   "method": "POST",
+   "python_path": "/api/library-passwords",
+   "handler": "api_set_library_password",
+   "handler_lineno": 799,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 807,
+   "method": "POST",
+   "python_path": "/api/library-verify",
+   "handler": "api_verify_library",
+   "handler_lineno": 808,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 817,
+   "method": "POST",
+   "python_path": "/api/javdb/fetch",
+   "handler": "api_javdb_fetch",
+   "handler_lineno": 818,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "code",
+     "type": "str",
+     "required": true,
+     "default": null
+    },
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 828,
+   "method": "GET",
+   "python_path": "/api/categories",
+   "handler": "api_categories",
+   "handler_lineno": 829,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 833,
+   "method": "POST",
+   "python_path": "/api/categories",
+   "handler": "api_create_category",
+   "handler_lineno": 834,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 838,
+   "method": "PUT",
+   "python_path": "/api/categories/{cat_id}",
+   "handler": "api_update_category",
+   "handler_lineno": 839,
+   "path_params": [
+    "cat_id"
+   ],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 844,
+   "method": "DELETE",
+   "python_path": "/api/categories/{cat_id}",
+   "handler": "api_delete_category",
+   "handler_lineno": 845,
+   "path_params": [
+    "cat_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 852,
+   "method": "POST",
+   "python_path": "/api/movies/{movie_id}/tags",
+   "handler": "api_add_tag",
+   "handler_lineno": 853,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 861,
+   "method": "DELETE",
+   "python_path": "/api/movies/{movie_id}/tags/{tag}",
+   "handler": "api_remove_tag",
+   "handler_lineno": 862,
+   "path_params": [
+    "movie_id",
+    "tag"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 867,
+   "method": "DELETE",
+   "python_path": "/api/movies/{movie_id}",
+   "handler": "api_delete_movie",
+   "handler_lineno": 868,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 875,
+   "method": "GET",
+   "python_path": "/api/review-queue",
+   "handler": "api_review_queue",
+   "handler_lineno": 876,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "limit",
+     "type": "int",
+     "required": false,
+     "default": 50
+    },
+    {
+     "name": "offset",
+     "type": "int",
+     "required": false,
+     "default": 0
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 881,
+   "method": "POST",
+   "python_path": "/api/review-queue/{movie_id}/approve",
+   "handler": "api_approve_review",
+   "handler_lineno": 882,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 888,
+   "method": "POST",
+   "python_path": "/api/review-queue/clear",
+   "handler": "api_clear_review_queue",
+   "handler_lineno": 889,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 914,
+   "method": "GET",
+   "python_path": "/api/media/{file_path:path}",
+   "handler": "api_media_file",
+   "handler_lineno": 915,
+   "path_params": [
+    "file_path"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "_require_media_access",
+    "_has_media_access"
+   ],
+   "returns": [
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 944,
+   "method": "GET",
+   "python_path": "/api/folder-backdrops",
+   "handler": "api_folder_backdrops",
+   "handler_lineno": 945,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "path",
+     "type": "str",
+     "required": false,
+     "default": ""
+    },
+    {
+     "name": "media_root",
+     "type": "str",
+     "required": false,
+     "default": ""
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "backdrops",
+    "logos"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 993,
+   "method": "GET",
+   "python_path": "/api/tmdb-images/{tmdb_id}",
+   "handler": "api_tmdb_images",
+   "handler_lineno": 994,
+   "path_params": [
+    "tmdb_id"
+   ],
+   "query_params": [
+    {
+     "name": "media_type",
+     "type": "str",
+     "required": false,
+     "default": "movie"
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1003,
+   "method": "GET",
+   "python_path": "/api/tmdb-videos/{tmdb_id}",
+   "handler": "api_tmdb_videos",
+   "handler_lineno": 1004,
+   "path_params": [
+    "tmdb_id"
+   ],
+   "query_params": [
+    {
+     "name": "media_type",
+     "type": "str",
+     "required": false,
+     "default": "movie"
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1013,
+   "method": "GET",
+   "python_path": "/api/person/{person_id}",
+   "handler": "api_person_detail",
+   "handler_lineno": 1014,
+   "path_params": [
+    "person_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1025,
+   "method": "GET",
+   "python_path": "/api/person/{person_id}/credits",
+   "handler": "api_person_credits",
+   "handler_lineno": 1026,
+   "path_params": [
+    "person_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1035,
+   "method": "GET",
+   "python_path": "/api/person-images/{person_id}",
+   "handler": "api_person_images",
+   "handler_lineno": 1036,
+   "path_params": [
+    "person_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1045,
+   "method": "GET",
+   "python_path": "/api/tmdb-reviews/{tmdb_id}",
+   "handler": "api_tmdb_reviews",
+   "handler_lineno": 1046,
+   "path_params": [
+    "tmdb_id"
+   ],
+   "query_params": [
+    {
+     "name": "media_type",
+     "type": "str",
+     "required": false,
+     "default": "movie"
+    },
+    {
+     "name": "page",
+     "type": "int",
+     "required": false,
+     "default": 1
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1055,
+   "method": "GET",
+   "python_path": "/api/tmdb-keywords/{tmdb_id}",
+   "handler": "api_tmdb_keywords",
+   "handler_lineno": 1056,
+   "path_params": [
+    "tmdb_id"
+   ],
+   "query_params": [
+    {
+     "name": "media_type",
+     "type": "str",
+     "required": false,
+     "default": "movie"
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1065,
+   "method": "GET",
+   "python_path": "/api/release-dates/{tmdb_id}",
+   "handler": "api_release_dates",
+   "handler_lineno": 1066,
+   "path_params": [
+    "tmdb_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1075,
+   "method": "GET",
+   "python_path": "/api/season-images/{series_id}/{season_num}",
+   "handler": "api_season_images",
+   "handler_lineno": 1076,
+   "path_params": [
+    "series_id",
+    "season_num"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/main.py",
+   "lineno": 1085,
+   "method": "GET",
+   "python_path": "/api/episode-images/{series_id}/{season_num}/{ep_num}",
+   "handler": "api_episode_images",
+   "handler_lineno": 1086,
+   "path_params": [
+    "series_id",
+    "season_num",
+    "ep_num"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/routers/auth.py",
+   "lineno": 20,
+   "method": "POST",
+   "python_path": "/api/auth/login",
+   "handler": "api_auth_login",
+   "handler_lineno": 21,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "token",
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/routers/auth.py",
+   "lineno": 33,
+   "method": "POST",
+   "python_path": "/api/auth/setup",
+   "handler": "api_auth_setup",
+   "handler_lineno": 34,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "token",
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/routers/auth.py",
+   "lineno": 51,
+   "method": "GET",
+   "python_path": "/api/auth/status",
+   "handler": "api_auth_status",
+   "handler_lineno": 52,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "need_auth",
+    "auth_configured"
+   ]
+  },
+  {
+   "source": "backend/app/routers/auth.py",
+   "lineno": 56,
+   "method": "POST",
+   "python_path": "/api/media-token",
+   "handler": "api_media_token",
+   "handler_lineno": 57,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "has_app_auth"
+   ],
+   "returns": [
+    "token",
+    "expires_at"
+   ]
+  },
+  {
+   "source": "backend/app/routers/backup.py",
+   "lineno": 18,
+   "method": "GET",
+   "python_path": "/api/backup",
+   "handler": "api_backup",
+   "handler_lineno": 19,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "backup_type",
+     "type": "str",
+     "required": false,
+     "default": "core"
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "call:FileResponse",
+    "call:Response"
+   ]
+  },
+  {
+   "source": "backend/app/routers/backup.py",
+   "lineno": 100,
+   "method": "POST",
+   "python_path": "/api/restore",
+   "handler": "api_restore",
+   "handler_lineno": 101,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "ok",
+    "message"
+   ]
+  },
+  {
+   "source": "backend/app/routers/backup.py",
+   "lineno": 141,
+   "method": "POST",
+   "python_path": "/api/restore/upload",
+   "handler": "api_restore_upload",
+   "handler_lineno": 142,
+   "path_params": [],
+   "query_params": [],
+   "body": "multipart",
+   "auth_checks": [],
+   "returns": [
+    "ok",
+    "message"
+   ]
+  },
+  {
+   "source": "backend/app/routers/media.py",
+   "lineno": 50,
+   "method": "GET",
+   "python_path": "/api/stream/{movie_id}",
+   "handler": "api_stream",
+   "handler_lineno": 51,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:get_video_stream"
+   ]
+  },
+  {
+   "source": "backend/app/routers/media.py",
+   "lineno": 59,
+   "method": "GET",
+   "python_path": "/api/media-info/{movie_id}",
+   "handler": "api_media_info",
+   "handler_lineno": 60,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "name:info"
+   ]
+  },
+  {
+   "source": "backend/app/routers/media.py",
+   "lineno": 73,
+   "method": "GET",
+   "python_path": "/api/cover/{movie_id}",
+   "handler": "api_cover",
+   "handler_lineno": 74,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:Response",
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/routers/media.py",
+   "lineno": 103,
+   "method": "GET",
+   "python_path": "/api/continue-cover/{movie_id}",
+   "handler": "api_continue_cover",
+   "handler_lineno": 104,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/routers/media.py",
+   "lineno": 115,
+   "method": "POST",
+   "python_path": "/api/continue-cover-reset/{movie_id}",
+   "handler": "api_continue_cover_reset",
+   "handler_lineno": 116,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "has_app_auth"
+   ],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/routers/media.py",
+   "lineno": 125,
+   "method": "GET",
+   "python_path": "/api/cached-cover/{cache_key}",
+   "handler": "api_cached_cover",
+   "handler_lineno": 126,
+   "path_params": [
+    "cache_key"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/routers/media.py",
+   "lineno": 137,
+   "method": "GET",
+   "python_path": "/api/episode-still/{movie_id}",
+   "handler": "api_episode_still",
+   "handler_lineno": 138,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:FileResponse",
+    "call:Response"
+   ]
+  },
+  {
+   "source": "backend/app/routers/media.py",
+   "lineno": 163,
+   "method": "GET",
+   "python_path": "/api/thumbnail/{movie_id}/{index}",
+   "handler": "api_thumbnail",
+   "handler_lineno": 164,
+   "path_params": [
+    "movie_id",
+    "index"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:Response"
+   ]
+  },
+  {
+   "source": "backend/app/routers/scrapers.py",
+   "lineno": 17,
+   "method": "GET",
+   "python_path": "/api/scrapers",
+   "handler": "api_list_scrapers",
+   "handler_lineno": 18,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "items"
+   ]
+  },
+  {
+   "source": "backend/app/routers/scrapers.py",
+   "lineno": 25,
+   "method": "GET",
+   "python_path": "/api/scraper-plugins",
+   "handler": "api_list_scraper_plugins",
+   "handler_lineno": 26,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "items"
+   ]
+  },
+  {
+   "source": "backend/app/routers/scrapers.py",
+   "lineno": 30,
+   "method": "POST",
+   "python_path": "/api/scraper-plugins/install",
+   "handler": "api_install_scraper_plugin",
+   "handler_lineno": 31,
+   "path_params": [],
+   "query_params": [],
+   "body": "multipart",
+   "auth_checks": [],
+   "returns": [
+    "ok",
+    "plugin"
+   ]
+  },
+  {
+   "source": "backend/app/routers/scrapers.py",
+   "lineno": 39,
+   "method": "POST",
+   "python_path": "/api/scraper-plugins/{name}/enable",
+   "handler": "api_enable_scraper_plugin",
+   "handler_lineno": 40,
+   "path_params": [
+    "name"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok",
+    "plugin"
+   ]
+  },
+  {
+   "source": "backend/app/routers/scrapers.py",
+   "lineno": 51,
+   "method": "POST",
+   "python_path": "/api/scraper-plugins/{name}/disable",
+   "handler": "api_disable_scraper_plugin",
+   "handler_lineno": 52,
+   "path_params": [
+    "name"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok",
+    "plugin"
+   ]
+  },
+  {
+   "source": "backend/app/routers/scrapers.py",
+   "lineno": 57,
+   "method": "DELETE",
+   "python_path": "/api/scraper-plugins/{name}",
+   "handler": "api_delete_scraper_plugin",
+   "handler_lineno": 58,
+   "path_params": [
+    "name"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 26,
+   "method": "GET",
+   "python_path": "/api/subtitle-tracks/{movie_id}",
+   "handler": "api_subtitle_tracks",
+   "handler_lineno": 27,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "name:all_tracks"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 74,
+   "method": "GET",
+   "python_path": "/api/subtitle/{movie_id}/{track_index}",
+   "handler": "api_subtitle",
+   "handler_lineno": 75,
+   "path_params": [
+    "movie_id",
+    "track_index"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:Response"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 107,
+   "method": "GET",
+   "python_path": "/api/subtitle-content/{movie_id}/{track_index}",
+   "handler": "api_subtitle_content",
+   "handler_lineno": 108,
+   "path_params": [
+    "movie_id",
+    "track_index"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:Response"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 137,
+   "method": "GET",
+   "python_path": "/api/subtitle-file/{movie_id}/{track_index}/{filename}",
+   "handler": "api_subtitle_file",
+   "handler_lineno": 138,
+   "path_params": [
+    "movie_id",
+    "track_index",
+    "filename"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 155,
+   "method": "GET",
+   "python_path": "/api/external-play/{movie_id}.m3u",
+   "handler": "api_external_play_playlist",
+   "handler_lineno": 156,
+   "path_params": [
+    "movie_id"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [
+    "require_media_access"
+   ],
+   "returns": [
+    "call:Response"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 187,
+   "method": "GET",
+   "python_path": "/api/subtitle-fonts",
+   "handler": "api_list_fonts",
+   "handler_lineno": 188,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "fonts"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 202,
+   "method": "HEAD",
+   "python_path": "/api/subtitle-fonts/default",
+   "handler": "api_default_subtitle_font",
+   "handler_lineno": 204,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 203,
+   "method": "GET",
+   "python_path": "/api/subtitle-fonts/default",
+   "handler": "api_default_subtitle_font",
+   "handler_lineno": 204,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 211,
+   "method": "POST",
+   "python_path": "/api/subtitle-fonts/upload",
+   "handler": "api_upload_font",
+   "handler_lineno": 212,
+   "path_params": [],
+   "query_params": [],
+   "body": "multipart",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 229,
+   "method": "DELETE",
+   "python_path": "/api/subtitle-fonts/{name}",
+   "handler": "api_delete_font",
+   "handler_lineno": 230,
+   "path_params": [
+    "name"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "ok"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 236,
+   "method": "HEAD",
+   "python_path": "/api/subtitle-fonts/{name:path}",
+   "handler": "api_serve_font",
+   "handler_lineno": 238,
+   "path_params": [
+    "name"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/routers/subtitles.py",
+   "lineno": 237,
+   "method": "GET",
+   "python_path": "/api/subtitle-fonts/{name:path}",
+   "handler": "api_serve_font",
+   "handler_lineno": 238,
+   "path_params": [
+    "name"
+   ],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "call:FileResponse"
+   ]
+  },
+  {
+   "source": "backend/app/routers/update.py",
+   "lineno": 15,
+   "method": "GET",
+   "python_path": "/api/version",
+   "handler": "api_version",
+   "handler_lineno": 16,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "version",
+    "runtime_version",
+    "current_source",
+    "base_version",
+    "effective_version",
+    "overlay_active",
+    "overlay_is_outdated",
+    "status_note"
+   ]
+  },
+  {
+   "source": "backend/app/routers/update.py",
+   "lineno": 31,
+   "method": "GET",
+   "python_path": "/api/update/check",
+   "handler": "api_update_check",
+   "handler_lineno": 32,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "include_registry_sync",
+     "type": "bool",
+     "required": false,
+     "default": false
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": []
+  },
+  {
+   "source": "backend/app/routers/update.py",
+   "lineno": 37,
+   "method": "POST",
+   "python_path": "/api/update/perform",
+   "handler": "api_update_perform",
+   "handler_lineno": 38,
+   "path_params": [],
+   "query_params": [],
+   "body": "json-object",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/routers/update.py",
+   "lineno": 50,
+   "method": "GET",
+   "python_path": "/api/update/status",
+   "handler": "api_update_status",
+   "handler_lineno": 51,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "call:get_update_status"
+   ]
+  },
+  {
+   "source": "backend/app/routers/update.py",
+   "lineno": 56,
+   "method": "POST",
+   "python_path": "/api/update/rollback",
+   "handler": "api_update_rollback",
+   "handler_lineno": 57,
+   "path_params": [],
+   "query_params": [],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "name:result"
+   ]
+  },
+  {
+   "source": "backend/app/routers/update.py",
+   "lineno": 65,
+   "method": "GET",
+   "python_path": "/api/update/changelog",
+   "handler": "api_update_changelog",
+   "handler_lineno": 66,
+   "path_params": [],
+   "query_params": [
+    {
+     "name": "version",
+     "type": "str",
+     "required": true,
+     "default": null
+    }
+   ],
+   "body": "none",
+   "auth_checks": [],
+   "returns": [
+    "version",
+    "body"
+   ]
+  }
+ ]
+}

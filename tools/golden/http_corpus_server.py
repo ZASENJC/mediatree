@@ -18,7 +18,7 @@
 用法（由 `http_corpus.py` 调用）：
 
     MT_NET_OFFLINE=1 DATA_DIR=/tmp/a6-xxx MEDIA_ROOT=fixtures \\
-        PYTHONPATH=backend:tools/golden \\
+        MT_PARITY_PYTHON=../mediatree-python \\
         python3.11 tools/golden/http_corpus_server.py --port 28611
 """
 
@@ -35,10 +35,12 @@ import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import python_source  # noqa: E402
 import upstream_replay  # noqa: E402
+
+sys.path.insert(0, str(python_source.root() / "backend"))
 
 _TAPE: upstream_replay.Tape | None = None
 _BLOCKED: list[str] = []

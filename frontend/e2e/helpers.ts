@@ -29,16 +29,6 @@ export async function findMovie(page: Page, pathPart: string): Promise<MovieRow>
   return movie!
 }
 
-/** 后端是否提供这个新接口；旧后端返回 404 / 401 / 405。 */
-export async function supports(page: Page, path: string): Promise<boolean> {
-  return page.evaluate(async path => {
-    const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${localStorage.getItem('mediatree_token')}` } })
-    const ok = res.ok
-    await res.body?.cancel()
-    return ok
-  }, path)
-}
-
 /** 样本视频只有 2 秒，路过播放页就会看完，旧后端上又改不回未看。只是路过的用例不把进度写进后端。 */
 export async function keepUnwatched(page: Page) {
   await page.route(/\/api\/(progress\/\d+|movies\/\d+\/tags)$/, route => {
