@@ -133,7 +133,7 @@ impl Files {
     pub fn entries(&self, shelf: Shelf) -> Vec<Entry> {
         let mut found = Vec::new();
         self.visit(shelf, |name, path, metadata| {
-            let Some(key) = name.strip_suffix(".jpg").filter(|key| keys::is_digest(key)) else {
+            let Some(key) = name.strip_suffix(".jpg").filter(|key| keys::is_key(key)) else {
                 return;
             };
             found.push(Entry {

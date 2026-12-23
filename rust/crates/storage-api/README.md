@@ -21,7 +21,7 @@
 | --- | --- | --- | --- |
 | `lease.acquire` | `scope, ttl_ms=60000` | `scope, fence, expires_at_ms, took_over` | — |
 | `lease.renew` / `lease.release` | `scope, fence, ttl_ms` / `scope, fence` | `expires_at_ms` / 空 | — |
-| `scan.upsert_movies` | `items`（最多 1000 条；`is_loose` 为真时清掉媒体库里的共用封面，用户上传或选的、刮削到的保留） | `movie_ids, effects` | 是 |
+| `scan.upsert_movies` | `items`（最多 1000 条；`cover_local` 换掉来源封面，`other_cover` 只在没有封面时用，用户选的都不动；记着的媒体库里的图两者都不是时清掉） | `movie_ids, effects` | 是 |
 | `scan.remove_movies` | `media_root, movies[{id,path,file?{size,mtime_ns,inode},heir?}], guard_report`（最多 1000 部；先存档再删除，`id` 与 `path` 对不上的跳过；`heir` 是同一个文件或同一部影片的另一条记录的路径，它得到收藏、标签和分类，自己没有进度时也得到进度，存档里就不带进度） | `removed` | 是 |
 | `scan.restore_movies` | `media_root, movies[{entry,path,replaces?,forget_scraped}]`（最多 1000 部；`entry` 来自 `mt_store::removed::list`；路径上空白的记录让位，别的要写在 `replaces` 里，格式同上一行的一项，先存档再删） | `restored`，恢复了的 `entry` | 是 |
 | `scan.move_movies` | `media_root, moves[{id,from,to,forget_scraped}]`（最多 10000 条；同一次请求里可以互换或顺移） | `moved, skipped[{id,reason}]`；`reason` 是 `changed`（`id` 与 `from` 对不上）、`taken`（目标是别的库的影片）或 `in_use`（目标上的影片不止有扫描写的内容，或者两边都只有扫描写的内容） | 是 |

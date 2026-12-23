@@ -350,85 +350,89 @@ fn diff_116_a_title_from_the_file_name_follows_it() {
     );
 }
 
+/// What the user has chosen, then a picture named like a cover, the scraped one, any other.
 #[test]
-fn diff_122_only_pictures_of_the_folder_leave_a_film_among_others() {
-    let scratch = Scratch::new("upsert-loose");
+fn diff_134_the_best_cover_stays() {
+    let scratch = Scratch::new("upsert-covers");
     let service = support::service(&scratch);
     let lease = support::acquire(&service, "/media/upsert", "scan@1");
-    let upsert = |name: &str, cover: Option<&str>, is_loose: Option<bool>| {
-        let mut item = json!({
-            "path": format!("/media/upsert/{name}.mkv"), "media_root": "/media/upsert",
-            "code": name, "title": name, "clean_title": name, "folder_levels": ".",
-            "cover_local": cover,
+    let upsert = |covers: (Option<&str>, Option<&str>), role: &str| {
+        let item = json!({
+            "path": "/media/upsert/film.mkv", "media_root": "/media/upsert", "code": "film",
+            "cover_local": covers.0, "other_cover": covers.1, "content_role": role,
         });
-        if let Some(is_loose) = is_loose {
-            item["is_loose"] = is_loose.into();
-        }
         lease.run(&service, "scan.upsert_movies", json!({ "items": [item] }));
+        let sql = "SELECT cover_local, cover_remote FROM movies WHERE path LIKE '%/film.mkv'";
+        support::rows(&service, sql).remove(0)
     };
-    let (folder, own) = ("/media/upsert/poster.jpg", "/media/upsert/own.jpg");
+    let (named, other) = ("/media/upsert/poster.jpg", "/media/upsert/still.jpg");
+    let before = "/media/upsert/old.jpg";
     let address = "https://image.example/1.jpg";
-    let scraped = "scraper_source='tmdb', tmdb_id=1";
-    // What is stored, then the cover after a scan without and with a picture of its own.
+    let scraped = "scraper_source='tmdb', tmdb_id=1, cover_remote";
+    // What is stored, then the cover after a scan that finds nothing, a cover, another picture.
+    let chosen = |key| [Some(key); 3];
     let cases = [
-        ("shared", format!("cover_local='{folder}'"), None, own),
+        ("cover_local='key'".to_owned(), chosen("key")),
+        (format!("cover_local='key', {scraped}=NULL"), chosen("key")),
         (
-            "shared-scraped",
-            format!("cover_local='{folder}', cover_remote='{address}', {scraped}"),
-            None,
-            own,
+            format!("cover_local='user-key', {scraped}='{address}'"),
+            chosen("user-key"),
         ),
         (
-            "scraped",
-            format!("cover_local='key', cover_remote='{address}', {scraped}"),
-            Some("key"),
-            own,
-        ),
-        (
-            "uploaded",
-            format!("cover_local='key', {scraped}"),
-            Some("key"),
-            "key",
-        ),
-        (
-            "picked",
             format!("cover_local='key', cover_remote='{address}'"),
-            Some("key"),
-            "key",
+            chosen("key"),
         ),
         (
-            "picked-by-python",
-            format!("cover_local='{folder}', cover_remote='/media/upsert/b.jpg'"),
-            Some(folder),
-            folder,
+            format!("cover_local='{before}', cover_remote='/media/upsert/b.jpg'"),
+            chosen(before),
         ),
         (
-            "elsewhere",
+            format!("cover_local='key', {scraped}='{address}'"),
+            [Some("key"), Some(named), Some("key")],
+        ),
+        (
+            format!("cover_local='{before}', {scraped}='{address}'"),
+            [None, Some(named), None],
+        ),
+        (
+            format!("cover_local=NULL, {scraped}='{address}'"),
+            [None, Some(named), None],
+        ),
+        (
+            format!("cover_local='{before}'"),
+            [None, Some(named), Some(other)],
+        ),
+        (
             "cover_local='/media/upsert2/a.jpg'".to_owned(),
-            Some("/media/upsert2/a.jpg"),
-            own,
+            [
+                Some("/media/upsert2/a.jpg"),
+                Some(named),
+                Some("/media/upsert2/a.jpg"),
+            ],
         ),
-        ("empty", "cover_local=''".to_owned(), Some(""), own),
+        (
+            "cover_local=''".to_owned(),
+            [None, Some(named), Some(other)],
+        ),
     ];
-    let covers = |name: &str| {
-        let sql = format!("SELECT cover_local FROM movies WHERE path LIKE '%/{name}.mkv'");
-        support::rows(&service, &sql)
-    };
-    for (name, stored, without, with) in cases {
-        upsert(name, None, Some(true));
-        let store = format!("UPDATE movies SET {stored} WHERE path LIKE '%/{name}.mkv'");
-        for (cover, expected) in [(None, without), (Some(own), Some(with))] {
+    let pictures = [(None, None), (Some(named), None), (None, Some(other))];
+    for (stored, expected) in cases {
+        for (covers, expected) in pictures.into_iter().zip(expected) {
+            upsert((None, None), "main");
+            let store = format!("UPDATE movies SET {stored} WHERE path LIKE '%/film.mkv'");
             support::seed(&service, &store);
-            upsert(name, cover, Some(true));
-            assert_eq!(covers(name), [json!([expected])], "{name} {cover:?}");
+            let address = support::rows(&service, "SELECT cover_remote FROM movies").remove(0);
+            let row = upsert(covers, "main");
+            assert_eq!(row, json!([expected, address[0]]), "{stored} {covers:?}");
+            assert_eq!(upsert(covers, "main"), row, "{stored} {covers:?} again");
+            support::seed(&service, "DELETE FROM movies");
         }
-        for is_loose in [None, Some(false)] {
-            support::seed(&service, &store);
-            let before = covers(name);
-            upsert(name, None, is_loose);
-            assert_eq!(covers(name), before, "{name}");
-            upsert(name, Some(own), is_loose);
-            assert_eq!(covers(name), [json!([own])], "{name}");
+    }
+    for role in ["main", "special"] {
+        for (covers, expected) in pictures.into_iter().zip([None, Some(named), Some(other)]) {
+            assert_eq!(upsert(covers, role), json!([expected, null]), "new {role}");
+            assert_eq!(upsert(covers, role), json!([expected, null]), "{role}");
+            support::seed(&service, "DELETE FROM movies");
         }
     }
 }

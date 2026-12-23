@@ -11,7 +11,18 @@ use super::run::{data_dir, Backup};
 use super::text;
 use crate::record::Record;
 
-const NAMES: [&str; 7] = ["a", "b", "c", "x/a", "x/b", "y/a", "y/c"];
+type Names = [&'static str; 7];
+/// Some names stand for the same film or episode.
+const FILMS: Names = ["a", "b", "c", "x/a", "x/b", "y/a", "y/c"];
+const EPISODES: Names = [
+    "Lost S01E01",
+    "Lost S01E02",
+    "Lost S01E03",
+    "x/Lost S01E01",
+    "x/Lost S01E02",
+    "y/Lost S01E01",
+    "y/Lost S01E03",
+];
 
 /// The length of a file, which is different for each content, and its inode.
 type Instance = (u64, u64);
@@ -45,11 +56,14 @@ struct Known {
     optional: HashSet<u64>,
     /// What another version has got.
     renewed: HashSet<u64>,
+    /// The content that each tag belongs to.
+    tags: BTreeMap<u64, u64>,
     /// What no row has. It does not go to a copy that has a row by then.
     put_away: HashSet<u64>,
 }
 
 struct World {
+    all: Names,
     home: Home,
     random: Random,
     contents: u64,
@@ -63,6 +77,11 @@ struct World {
     seen: HashSet<Instance>,
     /// The names that each content had, without folders.
     names: BTreeMap<u64, BTreeSet<&'static str>>,
+    /// The tags that each content has got. Those of other databases count as well.
+    tagged: HashSet<(u64, u64)>,
+    has_restored: bool,
+    /// The contents that several files had at once. Any of them may have the tags.
+    shared: HashSet<u64>,
     /// The content that each name had last.
     last: BTreeMap<&'static str, u64>,
     /// Contents whose place another one has taken. Only the archive may still know them.
@@ -78,6 +97,7 @@ struct World {
 impl World {
     async fn new(seed: u64) -> Self {
         let mut world = Self {
+            all: if seed % 4 < 2 { FILMS } else { EPISODES },
             home: Home::with(&[]),
             random: Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1),
             contents: 0,
@@ -87,6 +107,9 @@ impl World {
             started: BTreeSet::new(),
             seen: HashSet::new(),
             names: BTreeMap::new(),
+            tagged: HashSet::new(),
+            has_restored: false,
+            shared: HashSet::new(),
             last: BTreeMap::new(),
             replaced: HashSet::new(),
             saved: None,
@@ -96,12 +119,13 @@ impl World {
             log: Vec::new(),
         };
         // Without any file the library would count as offline.
-        for name in ["stays", "a", "b", "c", "x/a"] {
+        world.write("stays");
+        for name in world.all.into_iter().take(4) {
             world.write(name);
         }
         world.scan(None).await;
         world.check().unwrap();
-        for name in ["a", "b", "c"] {
+        for name in world.all.into_iter().take(3) {
             world.watch(name);
         }
         world
@@ -118,7 +142,7 @@ impl World {
     }
 
     fn files(&self) -> Vec<&'static str> {
-        let names = NAMES.into_iter();
+        let names = self.all.into_iter();
         names.filter(|name| self.path(name).exists()).collect()
     }
 
@@ -144,15 +168,27 @@ impl World {
         self.known.places.insert(self.progress, name);
     }
 
+    fn tag(&mut self, name: &'static str) {
+        let (content, _) = self.instance(name);
+        self.progress += 1;
+        let tag = self.progress;
+        self.home.edit(&format!("{name}.mkv"), |movie| {
+            movie.tags.insert(tag);
+        });
+        self.known.tags.insert(tag, content);
+        self.tagged.insert((tag, content));
+        self.log.push(format!("tag {name}: {tag}"));
+    }
+
     /// Something a user does between two scans.
     fn change(&mut self) {
         let files = self.files();
         let (Some(from), Some(other)) = (self.random.pick(&files), self.random.pick(&files)) else {
-            self.write("a");
+            self.write(self.all[0]);
             return;
         };
         let (from, other) = (*from, *other);
-        let to = NAMES[self.random.below(NAMES.len())];
+        let to = self.all[self.random.below(self.all.len())];
         let name = |name: &str| format!("{name}.mkv");
         let action = self.random.below(13);
         self.log.push(format!("{action} {from} {other} {to}"));
@@ -243,12 +279,16 @@ impl World {
     async fn scan(&mut self, fuse: Option<usize>) -> bool {
         let files = self.instances();
         self.started.extend(files.clone());
+        let mut contents = HashSet::new();
+        let shared = files.values().filter(|file| !contents.insert(file.0));
+        self.shared.extend(shared.map(|file| file.0));
         let new = files.into_values().filter(|file| self.seen.insert(*file));
         self.new.extend(new.collect::<Vec<_>>());
         *self.home.store.fuse.lock().unwrap() = fuse;
         // As the job does.
         let mut summary = self.home.try_scan().await;
         while summary.as_ref().is_ok_and(|summary| summary.is_outdated) {
+            self.note_rows();
             summary = self.home.try_scan().await;
         }
         let is_done = summary.is_ok();
@@ -260,12 +300,10 @@ impl World {
     /// After an interrupted scan nobody knows whether another version has already taken the
     /// place of a file that is gone. The file may come back before the next scan.
     fn note_replaced(&mut self) {
+        self.note_rows();
         let files = self.instances();
         let rows = self.home.rows();
         for (name, file) in &files {
-            if rows.contains_key(&format!("{name}.mkv")) {
-                self.before.insert((*name, *file));
-            }
             let progress = self.home.movie(&format!("{name}.mkv")).progress;
             let owner = progress.and_then(|progress| self.known.owners.get(&progress));
             let place = progress.and_then(|progress| self.known.places.get(&progress));
@@ -282,6 +320,24 @@ impl World {
             }
         }
         self.note_put_away();
+        // Its row may have gone in favour of that of a link or copy.
+        for progress in &self.known.put_away {
+            let owner = self.known.owners[progress];
+            let mut rows = rows
+                .keys()
+                .filter_map(|path| files.get(path.strip_suffix(".mkv")?));
+            if rows.any(|file| file.0 == owner.0) {
+                self.known.given_up.insert(*progress);
+            }
+        }
+    }
+
+    /// A scan that is not the last one may have added rows, too.
+    fn note_rows(&mut self) {
+        let rows = self.home.rows();
+        let mut files = self.instances();
+        files.retain(|name, _| rows.contains_key(&format!("{name}.mkv")));
+        self.before.extend(files);
     }
 
     fn note_put_away(&mut self) {
@@ -310,6 +366,7 @@ impl World {
 
     /// Compares what the scan has made of the changes with the rule.
     fn check(&mut self) -> Result<(), String> {
+        self.check_tags()?;
         let files = self.instances();
         let progress = |name: &&str| self.home.movie(&format!("{name}.mkv")).progress;
         let now: BTreeMap<&str, Option<u64>> =
@@ -355,10 +412,7 @@ impl World {
             let mut same = self.before.iter().filter(|(_, other)| other.0 == owner.0);
             let has_copy = same.any(|(name, _)| Some(name) != place);
             let is_gone = has_copy || !is_there(owner) && copy(owner).is_none();
-            let mut names = self.started.iter().filter(|(_, other)| *other == file);
-            let is_version =
-                self.is_version(name, file) || names.any(|(name, _)| self.is_version(name, file));
-            if owner.0 != file.0 && !(is_gone && is_version) {
+            if owner.0 != file.0 && !(is_gone && self.may_replace(name, file)) {
                 return Err(format!("{name} has the progress {progress} of {owner:?}"));
             }
             owners.insert(*progress, file);
@@ -372,11 +426,15 @@ impl World {
             }
             for (name, file) in &files {
                 let is_same = file == owner || copy(owner) == Some(*file);
-                let own = now[name].and_then(|own| self.known.owners.get(&own));
+                let own = now[name].and_then(|own| owners.get(&own));
                 let mut before = self.before.iter();
                 let had_row = before.any(|(other, had)| other == name && had.0 == file.0);
+                // Of several copies one without any tags is chosen first.
+                let is_chosen = !self.shared.contains(&file.0)
+                    || self.home.movie(&format!("{name}.mkv")).tags.is_empty();
                 let is_optional = self.known.optional.contains(progress)
-                    || had_row && self.known.put_away.contains(progress);
+                    || had_row && self.known.put_away.contains(progress)
+                    || !is_chosen;
                 if is_same && !is_optional && own.is_none_or(|own| own.0 != file.0) {
                     return Err(format!("{name} lost the progress {progress}"));
                 }
@@ -409,6 +467,52 @@ impl World {
         self.note_put_away();
         self.is_restored = false;
         Ok(())
+    }
+
+    fn tags(&self, name: &str) -> BTreeSet<u64> {
+        self.home.movie(&format!("{name}.mkv")).tags
+    }
+
+    /// Tags stay with the content as well. Another version of the movie may get them, too.
+    fn check_new_tags(&mut self) -> Result<(), String> {
+        let files = self.instances();
+        for (name, file) in &files {
+            for tag in self.tags(name) {
+                if !self.tagged.contains(&(tag, file.0)) && !self.may_replace(name, *file) {
+                    return Err(format!("{name} has the tag {tag}"));
+                }
+                self.tagged.insert((tag, file.0));
+                let owner = self.known.tags.entry(tag).or_insert(file.0);
+                if files.values().all(|other| other.0 != *owner) {
+                    *owner = file.0;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn check_tags(&mut self) -> Result<(), String> {
+        self.check_new_tags()?;
+        let files = self.instances();
+        for (tag, content) in &self.known.tags {
+            let instances = self.seen.iter().filter(|seen| seen.0 == *content);
+            let is_clear = !self.has_restored && instances.count() == 1;
+            if !is_clear || self.shared.contains(content) {
+                continue;
+            }
+            let mut same = files.iter().filter(|(_, file)| file.0 == *content);
+            if let Some((name, _)) = same.find(|(name, _)| !self.tags(name).contains(tag)) {
+                return Err(format!("{name} lost the tag {tag}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the file may be another version of the movie that had this name, or the one it
+    /// had when the scan started.
+    fn may_replace(&self, name: &str, file: Instance) -> bool {
+        let mut names = self.started.iter().filter(|(_, other)| *other == file);
+        self.is_version(name, file) || names.any(|(name, _)| self.is_version(name, file))
     }
 
     /// Whether the content was never seen before, or its movie had a name of the same one.
@@ -452,7 +556,7 @@ impl World {
                 }
             }
         }
-        self.is_restored = true;
+        (self.is_restored, self.has_restored) = (true, true);
         // When a row had another file at the same path later, that is the one it is known by.
         let recorded = Record::new(&data_dir(&self.home.media), text(&self.home.media));
         let recorded = recorded.load().snapshot;
@@ -486,6 +590,7 @@ impl World {
                 self.scan(Some(fuse)).await;
                 self.home.change_nothing();
                 self.note_replaced();
+                self.check_new_tags()?;
                 if self.random.below(2) == 0 {
                     self.change();
                 }
@@ -507,6 +612,11 @@ impl World {
             if let Some(name) = self.random.pick(&files).copied() {
                 self.watch(name);
                 self.log.push(format!("watch {name}: {}", self.progress));
+            }
+            if self.random.below(3) == 0 {
+                if let Some(name) = self.random.pick(&files).copied() {
+                    self.tag(name);
+                }
             }
             match self.random.below(8) {
                 0 => {

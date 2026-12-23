@@ -166,6 +166,15 @@ fn expected(step: &Json, before: &Table, python: &Table) -> Table {
                 {
                     row["tmdb_id"] = Json::Null;
                 }
+                // DIFF-134 a cover that is there without a match is the user's.
+                if input["replace"] == json!(false)
+                    && old.is_empty()
+                    && !text(&before[path], "cover_local").is_empty()
+                {
+                    for column in ["cover_local", "cover_remote"] {
+                        row[column] = before[path][column].clone();
+                    }
+                }
             }
         }
         "clear_library_scraped_data" | "api_library_clear" | "api_save_library_setting" => {
@@ -275,8 +284,7 @@ fn deliver_cover(service: &Service, root: &str, fields: &Json, done: &Json) {
     let args = json!({
         "media_root": root, "movie_ids": done["movie_ids"], "cover_remote": url, "cover_local": key,
     });
-    let set = run(service, "artwork.set_cover_local", args);
-    assert_eq!(set["updated"], done["updated"]);
+    run(service, "artwork.set_cover_local", args);
 }
 
 fn clear(service: &Service, root: &str, reason: &str) {

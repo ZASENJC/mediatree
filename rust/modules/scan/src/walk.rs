@@ -4,8 +4,8 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use mt_localmeta::{
-    detect_special_parent_levels, join, should_skip_dir, split_path, DirCache, EntryKind, Listing,
-    MediaFs,
+    detect_special_parent_levels, join, should_skip_dir, split_path, CoverFinder, DirCache,
+    EntryKind, Listing, MediaFs,
 };
 use mt_naming::py::lower_suffix;
 use mt_naming::VIDEO_EXTS;
@@ -49,6 +49,7 @@ pub(crate) fn walk_library(
 ) {
     let root = normalize(&library.media_root);
     let zone = local_zone();
+    let mut covers = CoverFinder::default();
     walk_folders(&mut DirCache::new(fs), &root, &mut |dirs, found| {
         let folder = Folder {
             library,
@@ -59,7 +60,7 @@ pub(crate) fn walk_library(
             levels: found.levels,
             special_parent_levels: found.special_parent_levels,
         };
-        folder.emit_items(dirs, found.listing, &found.videos, emit)
+        folder.emit_items(dirs, &mut covers, found.listing, &found.videos, emit)
     });
 }
 

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use jiff::tz::TimeZone;
-use mt_localmeta::{DiskFs, MediaFs};
+use mt_localmeta::{is_named_cover, DiskFs, MediaFs};
 use serde_json::{json, Value};
 use storage_api::args::UpsertItem;
 
@@ -112,6 +112,20 @@ fn recognize_dashed_episode(row: &mut Value) {
     row["local_metadata"] = metadata.into();
 }
 
+/// DIFF-134: the cover of a series goes before the still of an episode, and that is no cover
+/// for the others.
+fn replace_stills(row: &mut Value) {
+    let video = row["path"].as_str().unwrap();
+    let cover = row["cover_local"].as_str().unwrap_or("");
+    if cover.ends_with("S01E01.still.jpg") {
+        row["cover_local"] = "fixtures/media/Anime/葬送的芙莉莲/poster.jpg".into();
+    } else if cover.ends_with("第一集.jpg") && !video.ends_with("第一集.mkv") {
+        row["cover_local"] = Value::Null;
+    } else if !cover.is_empty() && !is_named_cover(cover, video) {
+        row["other_cover"] = row["cover_local"].take();
+    }
+}
+
 /// An absent key and `null` mean the same to `scan.upsert_movies`.
 fn without_nulls(mut item: Value) -> Value {
     item.as_object_mut()
@@ -180,6 +194,7 @@ fn the_fixture_library() {
         }
         replace_encoder_code(&mut item);
         recognize_dashed_episode(&mut item);
+        replace_stills(&mut item);
         item["created_at"] = local_time.clone().into();
         let item = item.to_string().replace("fixtures/media", root);
         let item = without_nulls(serde_json::from_str(&item).unwrap());
@@ -498,63 +513,55 @@ fn diff_122_films_sharing_a_folder_have_codes_and_covers_of_their_own() {
     let root = text(temp.path());
     let items = scan(root, "auto").into_iter().map(|item| {
         let relative = |path: &str| path[root.len() + 1..].to_owned();
-        let cover = item.cover_local.as_deref().map(relative);
-        (relative(&item.path), item.code, cover, item.is_loose)
+        let named = item.cover_local.as_deref().map(relative);
+        let other = item.other_cover.as_deref().map(relative);
+        (relative(&item.path), item.code, named, other)
     });
     let items: Vec<_> = items.collect();
+    let (poster, own, mixed) = (
+        "SNIS-001-poster.jpg",
+        "mixed/Arrival (2016).jpg",
+        "mixed/folder.jpg",
+    );
     let expected = [
-        ("ABP-123.mkv", "ABP-123", None, true),
-        (
-            "SNIS-001.mkv",
-            "SNIS-001",
-            Some("SNIS-001-poster.jpg"),
-            true,
-        ),
-        (
-            "mixed/Arrival (2016).mkv",
-            "Arrival",
-            Some("mixed/Arrival (2016).jpg"),
-            true,
-        ),
-        ("mixed/Dune (2021).mkv", "Dune", None, true),
+        ("ABP-123.mkv", "ABP-123", None, None),
+        ("SNIS-001.mkv", "SNIS-001", Some(poster), None),
+        ("mixed/Arrival (2016).mkv", "Arrival", Some(own), None),
+        ("mixed/Dune (2021).mkv", "Dune", None, None),
         (
             "mixed/SP/Trailer (2016).mkv",
             "Trailer (2016)",
-            Some("mixed/folder.jpg"),
-            false,
+            Some(mixed),
+            None,
         ),
         (
             "mixed/SP/Trailer (2021).mkv",
             "Trailer (2021)",
-            Some("mixed/folder.jpg"),
-            false,
+            Some(mixed),
+            None,
         ),
         (
             "movie/ABP-456.mkv",
             "ABP-456",
             Some("movie/cover.jpg"),
-            false,
+            None,
         ),
         (
             "season/Show - S01E01.mkv",
             "ABP-789",
-            Some("season/ABP-789.jpg"),
-            false,
+            Some("poster.jpg"),
+            None,
         ),
         (
             "season/Show - S01E02.mkv",
             "ABP-789",
-            Some("season/ABP-789.jpg"),
-            false,
+            Some("poster.jpg"),
+            None,
         ),
     ];
-    let expected = expected.map(|(path, code, cover, is_loose)| {
-        (
-            path.to_owned(),
-            code.to_owned(),
-            cover.map(str::to_owned),
-            is_loose,
-        )
+    let expected = expected.map(|(path, code, named, other)| {
+        let [named, other] = [named, other].map(|cover| cover.map(str::to_owned));
+        (path.to_owned(), code.to_owned(), named, other)
     });
     assert_eq!(items, expected);
 }

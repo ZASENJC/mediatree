@@ -162,10 +162,10 @@ impl Artwork {
         url: &str,
         headers: &[(String, String)],
     ) -> Option<Restored> {
-        if key != keys::digest(url) {
+        if key != keys::digest(url) && key != keys::chosen(url) {
             return None;
         }
-        match self.downloads.restore(shelf, url, headers).await {
+        match self.downloads.restore(shelf, key, url, headers).await {
             Ok(Fetched::Saved) => {
                 let (files, key) = (self.files.clone(), key.to_owned());
                 let file = web::blocking(move || files.open(shelf, &key)).await;

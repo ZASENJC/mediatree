@@ -42,28 +42,9 @@ const OWN_COVER_ENDINGS: [&str; 11] = [
 ];
 pub const EPISODE_IMAGE_MARKERS: [&str; 3] = ["cover", "still", "thumb"];
 
-fn pick<'a>(listing: &'a Listing, names: &[&'a str], extensions: &[&str]) -> Option<&'a str> {
-    let exists = |name: &str| {
-        listing
-            .get(name)
-            .is_some_and(|entry| entry.kind != EntryKind::Broken)
-    };
-    names.iter().copied().find(|name| exists(name)).or_else(|| {
-        extensions.iter().find_map(|extension| {
-            listing
-                .entries()
-                .iter()
-                .map(|entry| entry.name.as_str())
-                .find(|name| name.ends_with(extension) && exists(name))
-        })
-    })
-}
-
-/// The cover image in a folder.
-#[must_use]
-pub fn find_cover(dirs: &mut DirCache<'_>, folder: &str) -> Option<String> {
-    let listing = dirs.list(folder)?;
-    pick(&listing, &COVER_NAMES, &[".jpg", ".png"]).map(|name| join(folder, name))
+pub(crate) fn exists(listing: &Listing, name: &str) -> bool {
+    let entry = listing.get(name);
+    entry.is_some_and(|entry| entry.kind != EntryKind::Broken)
 }
 
 /// The cover named after a video, for one that shares its folder with unrelated films
@@ -73,38 +54,13 @@ pub fn find_own_cover(dirs: &mut DirCache<'_>, video_path: &str) -> Option<Strin
     let (folder, _) = split_path(video_path);
     let stem = path_stem(video_path);
     let listing = dirs.list(folder)?;
-    let names = OWN_COVER_ENDINGS.iter().flat_map(|ending| {
-        IMAGE_EXTS
-            .iter()
-            .map(move |extension| format!("{stem}{ending}{extension}"))
-    });
-    let mut found = names.filter(|name| listing.has_file(name));
+    let mut found = own_cover_names(stem).filter(|name| listing.has_file(name));
     found.next().map(|name| join(folder, &name))
 }
 
-/// The nearest cover from `folder` up to and including `media_root`.
-#[must_use]
-pub fn find_cover_recursive(
-    dirs: &mut DirCache<'_>,
-    folder: &str,
-    media_root: &str,
-) -> Option<String> {
-    let mut current = folder;
-    loop {
-        let inside = current
-            .strip_prefix(media_root)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/') || media_root == "/");
-        if !inside {
-            return None;
-        }
-        if let Some(cover) = find_cover(dirs, current) {
-            return Some(cover);
-        }
-        if current == media_root {
-            return None;
-        }
-        current = split_path(current).0;
-    }
+pub(crate) fn own_cover_names(stem: &str) -> impl Iterator<Item = String> + '_ {
+    let name = move |ending| IMAGE_EXTS.map(|extension| format!("{stem}{ending}{extension}"));
+    OWN_COVER_ENDINGS.into_iter().flat_map(name)
 }
 
 /// The NFO file describing a folder.
@@ -114,8 +70,11 @@ pub fn find_cover_recursive(
 #[must_use]
 pub fn find_nfo_file(dirs: &mut DirCache<'_>, folder: &str, lone_video: bool) -> Option<String> {
     let listing = dirs.list(folder)?;
-    let extensions: &[&str] = if lone_video { &[".nfo"] } else { &[] };
-    pick(&listing, &NFO_NAMES, extensions).map(|name| join(folder, name))
+    let mut names = NFO_NAMES.into_iter().filter(|name| exists(&listing, name));
+    let mut others = listing.entries().iter().map(|entry| entry.name.as_str());
+    let other =
+        || others.find(|name| lone_video && name.ends_with(".nfo") && exists(&listing, name));
+    names.next().or_else(other).map(|name| join(folder, name))
 }
 
 /// The NFO that describes one video among others, `<stem>.nfo`.
