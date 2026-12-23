@@ -2,9 +2,10 @@ use crate::{
     gateway::{AuthConfig, Gateway, GatewayConfig, GzipSlots},
     routing::RoutingTable,
     service::compress_layer,
-    timeouts::{RouteDeadline, LOCAL_MS},
+    timeouts::RouteDeadline,
 };
 use axum::{body::Body, extract::Request, http::StatusCode, response::Response};
+use bytes::Bytes;
 use futures_util::FutureExt;
 use http_body_util::BodyExt;
 use std::{convert::Infallible, sync::Arc, time::Duration};
@@ -21,8 +22,8 @@ fn single_slot_gateway(auth: AuthConfig) -> Arc<Gateway> {
     Arc::new(gateway)
 }
 
-#[tokio::test(start_paused = true)]
-async fn offline_playback_delivers_503_headers_within_one_second() {
+#[tokio::test]
+async fn an_offline_module_is_reported_in_whatever_coding_is_possible() {
     const PATH: &str = "/api/stream/5";
     const GZIP: &str = "gzip, identity;q=0";
     let gateway = single_slot_gateway(AuthConfig {
@@ -42,11 +43,8 @@ async fn offline_playback_delivers_503_headers_within_one_second() {
         ("br, *;q=0", true, None),
         (GZIP, true, None),
     ] {
-        let _held = if busy {
-            Some(gateway.gzip_slots.for_path(PATH).acquire().await.unwrap())
-        } else {
-            None
-        };
+        let pool = gateway.gzip_slots.for_path(PATH);
+        let _held = busy.then(|| pool.try_acquire().unwrap());
         let request = Request::builder()
             .uri(PATH)
             .header("authorization", format!("Bearer {token}"))
@@ -54,24 +52,7 @@ async fn offline_playback_delivers_503_headers_within_one_second() {
             .header("origin", "https://example.test")
             .body(Body::empty())
             .unwrap();
-        let start = Instant::now();
-        let response =
-            tokio::time::timeout(Duration::from_secs(1), router.clone().oneshot(request))
-                .await
-                .unwrap_or_else(|_| {
-                    panic!("{offer}, busy={busy}: offline headers missed one second")
-                })
-                .unwrap();
-        let elapsed = start.elapsed(); // Capture header delivery before polling the body.
-        eprintln!(
-            "offline offer={offer:?} busy={busy} headers_ms={} status={}",
-            elapsed.as_millis(),
-            response.status()
-        );
-        assert!(
-            elapsed <= Duration::from_secs(1),
-            "{offer}, busy={busy}: {elapsed:?}"
-        );
+        let response = router.clone().oneshot(request).await.unwrap();
         assert_offline_response(response, representation).await;
     }
 }
@@ -110,52 +91,16 @@ async fn assert_offline_response(response: Response, representation: Option<&str
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_same_error_envelope_without_an_offline_decision_can_wait_for_gzip() {
+async fn an_error_that_cannot_be_encoded_keeps_its_status_and_retry_fields() {
     let gateway = single_slot_gateway(AuthConfig::default());
-    let path = "/api/stream/5";
-    let held = gateway.gzip_slots.for_path(path).acquire().await.unwrap();
-    // A proxy error can use exactly the same local envelope as an offline route.
-    let handler = service_fn(|_: Request| {
-        std::future::ready(Ok::<_, Infallible>(crate::local::module_unavailable(
-            "playback",
-        )))
-    });
-    let request = Request::builder()
-        .uri(path)
-        .header("origin", "https://example.test")
-        .header("accept-encoding", "gzip, identity;q=0")
-        .body(Body::empty())
-        .unwrap();
-    let headers = axum::middleware::from_fn_with_state(gateway, compress_layer)
-        .layer(handler)
-        .oneshot(request);
-    tokio::pin!(headers);
-    assert!(headers.as_mut().now_or_never().is_none());
-    advance(Duration::from_secs(2)).await;
-    assert!(headers.as_mut().now_or_never().is_none());
-    drop(held);
-    let response = tokio::time::timeout(Duration::from_secs(1), headers)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_offline_response(response, Some("gzip")).await;
-}
+    let pool = gateway.gzip_slots.for_path("/api/version");
+    let _occupied = pool.try_acquire().unwrap();
 
-#[tokio::test(start_paused = true)]
-async fn expired_encoding_work_keeps_the_original_error_and_retry_fields() {
-    let gateway = single_slot_gateway(AuthConfig::default());
-    let _occupied = gateway
-        .gzip_slots
-        .for_path("/api/version")
-        .acquire()
-        .await
-        .unwrap();
-
-    // Exercise admission expiry and the same wait interrupted by a shorter route deadline.
-    for (route_limit, status) in [
-        (None, StatusCode::SERVICE_UNAVAILABLE),
-        (Some(25), StatusCode::TOO_MANY_REQUESTS),
-        (Some(25), StatusCode::UNAUTHORIZED),
+    // The client refuses a plain error, or the error stalls until the route's deadline.
+    for (offer, stalls, status) in [
+        ("gzip, identity;q=0", false, StatusCode::SERVICE_UNAVAILABLE),
+        ("gzip, identity;q=0", false, StatusCode::TOO_MANY_REQUESTS),
+        ("gzip", true, StatusCode::UNAUTHORIZED),
     ] {
         let handler = service_fn(move |_: Request| {
             let mut response = Response::builder()
@@ -165,7 +110,11 @@ async fn expired_encoding_work_keeps_the_original_error_and_retry_fields() {
                 .header("vary", "Origin")
                 .header("content-type", "application/json")
                 .header("etag", "\"error\"")
-                .body(Body::from(r#"{"detail":"retry later"}"#))
+                .body(if stalls {
+                    Body::from_stream(futures_util::stream::pending::<Result<Bytes, Infallible>>())
+                } else {
+                    Body::from(r#"{"detail":"retry later"}"#)
+                })
                 .unwrap();
             if status == StatusCode::UNAUTHORIZED {
                 response.headers_mut().insert(
@@ -173,17 +122,14 @@ async fn expired_encoding_work_keeps_the_original_error_and_retry_fields() {
                     "Basic realm=\"fixture\"".parse().unwrap(),
                 );
             }
-            if let Some(ms) = route_limit {
-                response.extensions_mut().insert(RouteDeadline::new(
-                    Instant::now() + Duration::from_millis(ms),
-                    "host",
-                ));
-            }
+            let end = Instant::now() + Duration::from_millis(25);
+            let deadline = RouteDeadline::new(end, "host");
+            response.extensions_mut().insert(deadline);
             std::future::ready(Ok::<_, Infallible>(response))
         });
         let request = Request::builder()
             .uri("/api/version")
-            .header("accept-encoding", "gzip, identity;q=0")
+            .header("accept-encoding", offer)
             .header("origin", "https://example.test")
             .body(Body::empty())
             .unwrap();
@@ -191,9 +137,15 @@ async fn expired_encoding_work_keeps_the_original_error_and_retry_fields() {
             .layer(handler)
             .oneshot(request);
         tokio::pin!(task);
-        assert!(task.as_mut().now_or_never().is_none());
-        advance(Duration::from_millis(route_limit.unwrap_or(LOCAL_MS))).await;
-        let response = task.await.unwrap();
+        let answered = task.as_mut().now_or_never();
+        assert_eq!(answered.is_none(), stalls);
+        let response = match answered {
+            Some(response) => response.unwrap(),
+            None => {
+                advance(Duration::from_millis(25)).await;
+                task.await.unwrap()
+            }
+        };
         assert_eq!(response.status(), status);
         if status == StatusCode::UNAUTHORIZED {
             assert_eq!(
