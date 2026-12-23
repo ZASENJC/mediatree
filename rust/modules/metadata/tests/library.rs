@@ -103,6 +103,10 @@ async fn skipped_folders_match_python() {
             row[column] = value;
         }
         let folder = case["row_folder_levels"].as_str().unwrap();
+        // DIFF-122：媒体库根目录的影片也要刮削，见 `loose.rs`。
+        if folder.is_empty() {
+            continue;
+        }
         let seed =
             Seed::default()
                 .library(ROOT, "tmdb_movie")

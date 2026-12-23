@@ -71,6 +71,12 @@ impl Scrapers {
         self.0.enabled_plugins.iter().any(|known| known == name)
     }
 
+    /// 按番号刮削的库。
+    #[must_use]
+    pub fn uses_codes(&self, library: &Library) -> bool {
+        library.scraper == JAVDATABASE || self.has_plugin(&library.scraper)
+    }
+
     /// 不可用的名字换成默认刮削器。
     #[must_use]
     pub fn normalize(&self, name: Option<&str>) -> String {

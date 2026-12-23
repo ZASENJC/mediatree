@@ -13,7 +13,8 @@ use serde_json::Value;
 
 use super::{repository, Movies, Seed};
 
-const PATIENCE: Duration = Duration::from_secs(60);
+// 机器忙的时候，插件要一两分钟才编译完。
+const PATIENCE: Duration = Duration::from_secs(240);
 pub const TOKEN: &str = "not-a-real-token";
 /// `admin:a-test-password`
 const LOGIN: &str = "Basic YWRtaW46YS10ZXN0LXBhc3N3b3Jk";
@@ -48,6 +49,15 @@ impl Drop for Installation {
 impl Installation {
     /// 带三个内置插件，数据库的初始内容是 `seed`。返回时可以请求本模块的接口。
     pub fn start(seed: &Seed) -> Self {
+        Self::build(false, |_| seed.clone())
+    }
+
+    /// 另外带上扫描模块。`prepare` 在媒体目录里放好文件，返回数据库的初始内容。
+    pub fn with_scans(prepare: impl FnOnce(&Path) -> Seed) -> Self {
+        Self::build(true, prepare)
+    }
+
+    fn build(has_scans: bool, prepare: impl FnOnce(&Path) -> Seed) -> Self {
         let alone = ONE_AT_A_TIME.lock();
         let alone = alone.unwrap_or_else(PoisonError::into_inner);
         let temporary = tempfile::Builder::new()
@@ -55,10 +65,11 @@ impl Installation {
             .tempdir_in("/tmp")
             .unwrap();
         let directory = temporary.path().to_owned();
-        lay_out(&directory.join("app"));
+        lay_out(&directory.join("app"), has_scans);
         for name in ["data", "media"] {
             fs::create_dir(directory.join(name)).unwrap();
         }
+        let seed = prepare(&directory.join("media"));
         seed.write(&directory.join("data/browser.db"));
         let free = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = free.local_addr().unwrap().port();
@@ -98,6 +109,10 @@ impl Installation {
             assert!(started.elapsed() < PATIENCE, "timed out: {what}");
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+
+    pub fn media(&self) -> PathBuf {
+        self.directory.join("media")
     }
 
     pub fn data(&self) -> PathBuf {
@@ -154,9 +169,10 @@ impl Installation {
 }
 
 /// 按发布包的布局摆放程序和插件。
-fn lay_out(app: &Path) {
+fn lay_out(app: &Path, has_scans: bool) {
     let programs = ["mt-host", "mt-storaged", "mt-gateway", "mt-plugin-runner"];
-    let packages = ["host", "storaged", "gateway", "plugin-runner"];
+    let mut packages = vec!["host", "storaged", "gateway", "plugin-runner"];
+    packages.extend(has_scans.then_some("scan"));
     let packages: Vec<_> = packages
         .iter()
         .flat_map(|package| ["-p", package])
@@ -180,6 +196,15 @@ fn lay_out(app: &Path) {
         Path::new(env!("CARGO_BIN_EXE_mod-metadata")),
         home.join("bin/mod-metadata"),
     );
+    if has_scans {
+        let home = app.join("modules/scan");
+        let program = built.iter().find(|file| file.ends_with("mod-scan"));
+        copy(program.unwrap(), home.join("bin/mod-scan"));
+        copy(
+            &module.join("../scan/module.json"),
+            home.join("module.json"),
+        );
+    }
     for name in ["tmdb", "bangumi", "javdatabase"] {
         let source = repository().join("rust/plugins").join(name);
         let component = component(&source);
