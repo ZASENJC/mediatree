@@ -49,7 +49,7 @@ const GATEWAY_GRACE: Duration = Duration::from_secs(6);
 const STORAGED_GRACE: Duration = Duration::from_secs(8);
 
 /// Shown while `storaged` brings back the library an unfinished restore was replacing.
-const RESTORING: &str = "正在恢复数据：上次的备份恢复没有完成，正在还原到恢复之前的数据";
+pub(crate) const RESTORING: &str = "正在恢复数据：上次的备份恢复没有完成，正在还原到恢复之前的数据";
 
 /// What a supervised module looks like from outside.
 #[derive(Debug, Clone, PartialEq, Eq)]

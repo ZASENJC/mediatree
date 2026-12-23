@@ -114,6 +114,7 @@ impl Harness {
             runtime,
             supervisor: supervisor.clone(),
             had_admin: false,
+            restart: tokio::sync::Notify::new(),
         });
         supervisor
             .install_recorder(Recorder {

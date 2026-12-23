@@ -1,0 +1,244 @@
+# mt-store schema dump v1
+# source: 
+[objects]
+--- index events_by_key
+CREATE INDEX events_by_key ON events (key, seq)
+--- index events_by_type
+CREATE INDEX events_by_type ON events (type, seq)
+--- index hot_swaps_by_module
+CREATE INDEX hot_swaps_by_module ON hot_swaps (module, id)
+--- index sqlite_autoindex_bad_versions_1
+<NULL>
+--- index sqlite_autoindex_consumer_offsets_1
+<NULL>
+--- index sqlite_autoindex_data_migrations_1
+<NULL>
+--- index sqlite_autoindex_events_1
+<NULL>
+--- index sqlite_autoindex_generations_1
+<NULL>
+--- index sqlite_autoindex_host_facts_1
+<NULL>
+--- index sqlite_autoindex_modules_1
+<NULL>
+--- index sqlite_autoindex_tasks_1
+<NULL>
+--- index tasks_unfinished
+CREATE UNIQUE INDEX tasks_unfinished ON tasks (kind, scope)
+    WHERE finished_at IS NULL
+--- table bad_versions
+CREATE TABLE bad_versions (
+    module     TEXT NOT NULL,
+    version    TEXT NOT NULL,
+    reason     TEXT NOT NULL,
+    marked_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (module, version)
+)
+--- table consumer_offsets
+CREATE TABLE consumer_offsets (
+    consumer    TEXT NOT NULL,
+    type        TEXT NOT NULL,
+    seq         INTEGER NOT NULL,
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (consumer, type)
+)
+--- table data_migrations
+CREATE TABLE data_migrations (
+            id TEXT PRIMARY KEY,
+            applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+--- table events
+CREATE TABLE events (
+    seq      INTEGER PRIMARY KEY AUTOINCREMENT,
+    id       TEXT NOT NULL,
+    type     TEXT NOT NULL,
+    version  INTEGER NOT NULL,
+    source   TEXT NOT NULL,
+    ts       TEXT NOT NULL,
+    key      TEXT NOT NULL,
+    data     TEXT NOT NULL,
+    UNIQUE (id)
+)
+--- table generations
+CREATE TABLE generations (
+    module      TEXT NOT NULL,
+    generation  INTEGER NOT NULL,
+    state       TEXT NOT NULL,
+    started_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    stopped_at  TEXT,
+    exit_code   INTEGER,
+    PRIMARY KEY (module, generation)
+)
+--- table host_facts
+CREATE TABLE host_facts (
+    name   TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
+)
+--- table hot_swaps
+CREATE TABLE hot_swaps (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    module            TEXT NOT NULL,
+    from_generation   INTEGER,
+    to_generation     INTEGER NOT NULL,
+    version           TEXT NOT NULL,
+    package_sha256    TEXT NOT NULL,
+    outcome           TEXT NOT NULL,
+    reason            TEXT,
+    created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+)
+--- table modules
+CREATE TABLE modules (
+    id          TEXT PRIMARY KEY,
+    kind        TEXT NOT NULL,
+    version     TEXT NOT NULL,
+    state       TEXT NOT NULL,
+    generation  INTEGER NOT NULL,
+    entry       TEXT NOT NULL,
+    hot_swap    TEXT NOT NULL,
+    last_error  TEXT,
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+)
+--- table sqlite_sequence
+CREATE TABLE sqlite_sequence(name,seq)
+--- table tasks
+CREATE TABLE tasks (
+    id                TEXT PRIMARY KEY,
+    kind              TEXT NOT NULL,
+    scope             TEXT NOT NULL,
+    owner             TEXT NOT NULL,
+    cause             TEXT NOT NULL,
+    state             TEXT NOT NULL,
+    cancel_requested  INTEGER NOT NULL,
+    progress          TEXT,
+    checkpoint        TEXT,
+    payload           TEXT,
+    result            TEXT,
+    error             TEXT,
+    created_at        TEXT NOT NULL,
+    updated_at        TEXT NOT NULL,
+    finished_at       TEXT
+)
+--- table update_records
+CREATE TABLE update_records (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    version     TEXT NOT NULL,
+    mode        TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    note        TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+)
+[columns]
+--- bad_versions
+cid=0 name=module type=TEXT notnull=1 dflt=<NULL> pk=1
+cid=1 name=version type=TEXT notnull=1 dflt=<NULL> pk=2
+cid=2 name=reason type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=marked_at type=TEXT notnull=1 dflt=datetime('now') pk=0
+--- consumer_offsets
+cid=0 name=consumer type=TEXT notnull=1 dflt=<NULL> pk=1
+cid=1 name=type type=TEXT notnull=1 dflt=<NULL> pk=2
+cid=2 name=seq type=INTEGER notnull=1 dflt=<NULL> pk=0
+cid=3 name=updated_at type=TEXT notnull=1 dflt=datetime('now') pk=0
+--- data_migrations
+cid=0 name=id type=TEXT notnull=0 dflt=<NULL> pk=1
+cid=1 name=applied_at type=TEXT notnull=1 dflt=datetime('now') pk=0
+--- events
+cid=0 name=seq type=INTEGER notnull=0 dflt=<NULL> pk=1
+cid=1 name=id type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=type type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=version type=INTEGER notnull=1 dflt=<NULL> pk=0
+cid=4 name=source type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=5 name=ts type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=6 name=key type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=7 name=data type=TEXT notnull=1 dflt=<NULL> pk=0
+--- generations
+cid=0 name=module type=TEXT notnull=1 dflt=<NULL> pk=1
+cid=1 name=generation type=INTEGER notnull=1 dflt=<NULL> pk=2
+cid=2 name=state type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=started_at type=TEXT notnull=1 dflt=datetime('now') pk=0
+cid=4 name=stopped_at type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=5 name=exit_code type=INTEGER notnull=0 dflt=<NULL> pk=0
+--- host_facts
+cid=0 name=name type=TEXT notnull=0 dflt=<NULL> pk=1
+cid=1 name=value type=TEXT notnull=1 dflt=<NULL> pk=0
+--- hot_swaps
+cid=0 name=id type=INTEGER notnull=0 dflt=<NULL> pk=1
+cid=1 name=module type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=from_generation type=INTEGER notnull=0 dflt=<NULL> pk=0
+cid=3 name=to_generation type=INTEGER notnull=1 dflt=<NULL> pk=0
+cid=4 name=version type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=5 name=package_sha256 type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=6 name=outcome type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=7 name=reason type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=8 name=created_at type=TEXT notnull=1 dflt=datetime('now') pk=0
+--- modules
+cid=0 name=id type=TEXT notnull=0 dflt=<NULL> pk=1
+cid=1 name=kind type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=version type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=state type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=4 name=generation type=INTEGER notnull=1 dflt=<NULL> pk=0
+cid=5 name=entry type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=6 name=hot_swap type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=7 name=last_error type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=8 name=updated_at type=TEXT notnull=1 dflt=datetime('now') pk=0
+--- sqlite_sequence
+cid=0 name=name type= notnull=0 dflt=<NULL> pk=0
+cid=1 name=seq type= notnull=0 dflt=<NULL> pk=0
+--- tasks
+cid=0 name=id type=TEXT notnull=0 dflt=<NULL> pk=1
+cid=1 name=kind type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=scope type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=owner type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=4 name=cause type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=5 name=state type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=6 name=cancel_requested type=INTEGER notnull=1 dflt=<NULL> pk=0
+cid=7 name=progress type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=8 name=checkpoint type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=9 name=payload type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=10 name=result type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=11 name=error type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=12 name=created_at type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=13 name=updated_at type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=14 name=finished_at type=TEXT notnull=0 dflt=<NULL> pk=0
+--- update_records
+cid=0 name=id type=INTEGER notnull=0 dflt=<NULL> pk=1
+cid=1 name=version type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=2 name=mode type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=3 name=status type=TEXT notnull=1 dflt=<NULL> pk=0
+cid=4 name=note type=TEXT notnull=0 dflt=<NULL> pk=0
+cid=5 name=created_at type=TEXT notnull=1 dflt=datetime('now') pk=0
+[indexes]
+--- bad_versions
+name=sqlite_autoindex_bad_versions_1 unique=1 origin=pk partial=0
+--- consumer_offsets
+name=sqlite_autoindex_consumer_offsets_1 unique=1 origin=pk partial=0
+--- data_migrations
+name=sqlite_autoindex_data_migrations_1 unique=1 origin=pk partial=0
+--- events
+name=events_by_key unique=0 origin=c partial=0
+name=events_by_type unique=0 origin=c partial=0
+name=sqlite_autoindex_events_1 unique=1 origin=u partial=0
+--- generations
+name=sqlite_autoindex_generations_1 unique=1 origin=pk partial=0
+--- host_facts
+name=sqlite_autoindex_host_facts_1 unique=1 origin=pk partial=0
+--- hot_swaps
+name=hot_swaps_by_module unique=0 origin=c partial=0
+--- modules
+name=sqlite_autoindex_modules_1 unique=1 origin=pk partial=0
+--- sqlite_sequence
+--- tasks
+name=sqlite_autoindex_tasks_1 unique=1 origin=pk partial=0
+name=tasks_unfinished unique=1 origin=c partial=1
+--- update_records
+[foreign_keys]
+--- bad_versions
+--- consumer_offsets
+--- data_migrations
+--- events
+--- generations
+--- host_facts
+--- hot_swaps
+--- modules
+--- sqlite_sequence
+--- tasks
+--- update_records

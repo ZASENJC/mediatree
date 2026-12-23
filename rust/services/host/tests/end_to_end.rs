@@ -45,6 +45,22 @@ fn install(program: &str, to: &Path) {
         .unwrap_or_else(|error| panic!("build {} first: {error}", built.display()));
 }
 
+/// The programs built last, with a page of their own.
+fn build(app: &Path, version: &str) {
+    for program in ["mt-host", "mt-storaged", "mt-gateway"] {
+        install(program, &app.join("bin"));
+    }
+    install("mod-catalog", &app.join("modules/catalog/bin"));
+    let manifest = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../modules/catalog/module.json"
+    );
+    std::fs::copy(manifest, app.join("modules/catalog/module.json")).expect("manifest");
+    std::fs::write(app.join("VERSION"), format!("{version}\n")).expect("version");
+    std::fs::create_dir_all(app.join("frontend/dist")).expect("mkdir");
+    std::fs::write(app.join("frontend/dist/index.html"), "<html>home</html>").expect("page");
+}
+
 fn temporary() -> tempfile::TempDir {
     // Sockets are not accepted below a directory that a group may write to.
     let private = std::fs::Permissions::from_mode(0o700);
@@ -55,22 +71,10 @@ fn temporary() -> tempfile::TempDir {
 }
 
 impl Installation {
-    /// The programs built last, with a page of their own.
     fn start() -> Self {
         let temporary = temporary();
         let app = temporary.path().join("app");
-        for program in ["mt-host", "mt-storaged", "mt-gateway"] {
-            install(program, &app.join("bin"));
-        }
-        install("mod-catalog", &app.join("modules/catalog/bin"));
-        let manifest = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../modules/catalog/module.json"
-        );
-        std::fs::copy(manifest, app.join("modules/catalog/module.json")).expect("manifest");
-        std::fs::write(app.join("VERSION"), "1.2.00\n").expect("version");
-        std::fs::create_dir_all(app.join("frontend/dist")).expect("mkdir");
-        std::fs::write(app.join("frontend/dist/index.html"), "<html>home</html>").expect("page");
+        build(&app, "1.2.00");
         Self::run(temporary, &app)
     }
 
@@ -90,7 +94,7 @@ impl Installation {
             .env("DATA_DIR", dir.join("data"))
             .env("MEDIA_ROOT", dir.join("media"))
             .env("MT_RUN_ROOT", dir.join("run"))
-            .env("PORT", port.to_string())
+            .env("MT_LISTEN", format!("127.0.0.1:{port}"))
             .env("MT_NET_REPLAY_DIR", dir.join("no-recordings"))
             .stdin(Stdio::null())
             .stderr(output)
@@ -148,6 +152,8 @@ impl Installation {
 
     fn set_up(&mut self) {
         until("healthy", || self.get("/api/health") == 200);
+        // The gateway is healthy a moment before it knows whether there is an account.
+        until("the account state", || self.get("/api/auth/status") == 200);
         let account = r#"{"username":"admin","password":"a-test-password"}"#;
         let (status, body) = self.request("POST", "/api/auth/setup", account);
         assert_eq!(status, 200, "{body}");
@@ -155,19 +161,23 @@ impl Installation {
         self.token = body["token"].as_str().expect("token").to_string();
     }
 
-    /// The pid of a program below the host.
+    /// The pid of a program the supervisor has started.
     fn pid(&self, program: &str) -> u32 {
-        let own = self.host.id().to_string();
-        let arguments = ["-n", "-P", &own, "-f", program];
-        let found = Command::new("pgrep").args(arguments).output();
-        let found = String::from_utf8(found.expect("pgrep").stdout).expect("pids");
-        found.trim().parse().expect("one process")
+        child_of(child_of(self.host.id(), "supervise"), program)
     }
 
     fn command(&self, id: &str, command: &str) {
         let (status, body) = self.request("POST", &format!("/api/modules/{id}/{command}"), "");
         assert_eq!(status, 200, "{body}");
     }
+}
+
+fn child_of(parent: u32, command: &str) -> u32 {
+    let parent = parent.to_string();
+    let arguments = ["-n", "-P", &parent, "-f", command];
+    let found = Command::new("pgrep").args(arguments).output();
+    let found = String::from_utf8(found.expect("pgrep").stdout).expect("pids");
+    found.trim().parse().expect("one process")
 }
 
 fn kill(pid: u32) {
@@ -236,6 +246,46 @@ fn an_installation_survives_the_loss_of_its_parts() {
             "{pid} is left"
         );
     }
+}
+
+#[test]
+#[ignore = "needs the programs of the other packages, and more than a minute"]
+fn an_update_that_has_worked_is_kept_when_it_crashes_later() {
+    let temporary = temporary();
+    let app = temporary.path().join("app");
+    build(&app, "1.2.00");
+    let releases = temporary.path().join("data/releases");
+    let package = releases.join("1.3.00");
+    build(&package, "1.3.00");
+    let platform = match std::env::consts::ARCH {
+        "aarch64" => "linux-arm64",
+        _ => "linux-amd64",
+    };
+    let manifest = json!({ "base_api": 2, "platform": platform }).to_string();
+    std::fs::write(package.join("manifest.json"), manifest).expect("manifest");
+    std::fs::write(releases.join("current"), "1.3.00\n").expect("pointer");
+    let home = Installation::run(temporary, &app);
+    let version = || {
+        let (_, body) = home.request("GET", "/api/version", "");
+        let body: Value = serde_json::from_str(&body).unwrap_or_default();
+        (body["version"].clone(), body["current_source"].clone())
+    };
+    let package = (json!("1.3.00"), json!("app-package"));
+    until("the new version", || version() == package);
+    let record = || std::fs::read_to_string(releases.join("starting")).unwrap_or_default();
+    assert_eq!(record(), "1.3.00 1\n");
+    let started = Instant::now();
+    while record() != "1.3.00 ok\n" {
+        assert!(started.elapsed() < Duration::from_secs(75), "{}", record());
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    for _ in 0..4 {
+        kill(child_of(home.host.id(), "supervise"));
+        until("the version to stop", || version() != package);
+        until("the same version again", || version() == package);
+    }
+    assert_eq!(record(), "1.3.00 ok\n");
+    assert!(!releases.join("failed").exists());
 }
 
 fn a_killed_module_is_answered_for_and_replaced(home: &Installation) {
