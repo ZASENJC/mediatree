@@ -82,7 +82,7 @@ flowchart TB
 |---|---:|---|---|
 | `modules/catalog` | 31 | `database.py` | 完成 |
 | `modules/user-state` | 3 | `database.py` | 完成 |
-| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；复验新发现的 3 条少见改名情况修改中 |
+| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成，已评审并复验 |
 | `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 完成 |
 | `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 完成，已评审 |
 | `modules/artwork` | 9 | `covers.py` | 完成 |
