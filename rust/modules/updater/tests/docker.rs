@@ -189,11 +189,13 @@ async fn a_container_that_does_not_stay_up_is_rolled_back() {
         .await;
         let calls = docker.calls();
         let last = [
-            "rm -f mediatree",
+            "rename mediatree mediatree_mediatree_next",
             "rename mediatree_mediatree_prev mediatree",
             "start mediatree",
+            "container inspect mediatree",
+            "rm -f mediatree_mediatree_next",
         ];
-        assert_eq!(calls[calls.len() - 3..], last, "{fault}");
+        assert_eq!(calls[calls.len() - last.len()..], last, "{fault}");
 
         // 旧容器重新启动后如实报告。
         let outcome = "updates/docker-update.result";
@@ -221,7 +223,7 @@ async fn diff_125_a_compose_project_gets_its_old_container_back() {
             r#"{"status":"ok"}200 application/json"#,
             "rm -f mediatree_mediatree_prev",
         ),
-        ("000 ", "start mediatree"),
+        ("000 ", "rm -f mediatree_mediatree_next"),
     ] {
         let (rig, docker) = prepared(managed_by_compose).await;
         docker.set("page", page);

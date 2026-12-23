@@ -98,8 +98,17 @@ works() {
     at=$(now)
     waited=$((at - started))
     case $state in
-      # 没有回答是 Docker 的问题，不是容器的。
-      '' | 'true 0') ;;
+      'true 0') ;;
+      # 旧容器还查得到，说明 Docker 没有问题，是新容器没有了：`docker compose up` 可能留下旧的那个。
+      # 否则是 Docker 一时没有回答，再问。
+      '')
+        if docker container inspect "$parked" >/dev/null 2>&1 &&
+          ! docker container inspect "$name" >/dev/null 2>&1; then
+          why='新容器被删掉了，可能是更新时执行了 docker compose up'
+          echo "new container is gone after ${waited}s"
+          return 1
+        fi
+        ;;
       true*)
         why='新容器反复重启'
         echo "new container is restart-looping after ${waited}s (restarts=${state#* })"

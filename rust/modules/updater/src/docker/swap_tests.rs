@@ -338,8 +338,10 @@ fn diff_138_a_container_that_runs_but_does_not_work_is_taken_back() {
         assert!(seconds == 0 || run.seconds == seconds, "{}", run.seconds);
         // 先停下，数据才存好。
         let stop = run.calls.iter().rposition(|call| call == "stop mediatree");
-        let removed = run.calls.iter().rposition(|call| call == "rm -f mediatree");
-        assert!(stop < removed, "{:?}", run.calls);
+        let removed = run.calls.iter().rposition(|call| call == "rm -f next");
+        // 旧容器确实回来了，才删新容器。
+        let revived = run.calls.iter().rposition(|call| call == "start mediatree");
+        assert!(stop < revived && revived < removed, "{:?}", run.calls);
     }
 }
 
@@ -448,6 +450,38 @@ fn diff_138_the_only_container_is_never_removed() {
         assert_eq!(run.outcome, Some(Outcome::Stuck(outcome)));
         let last = format!("旧容器已经不在，只能留下新容器。{expected}\n");
         assert!(run.log.ends_with(&last), "{}", run.log);
+    }
+}
+
+/// DIFF-138：`docker compose up` 也可能留下旧容器而删掉新容器，这时马上换回，不等到时限。
+#[test]
+fn diff_138_a_new_container_that_was_removed_is_not_waited_for() {
+    let scenario = r#"[ "$1 $time" = "inspect 1004" ] && rm mediatree
+        state() { [ ! -e mediatree ] || echo 'true 0'; }"#;
+    let (run, new_runs) = swapped(scenario);
+    assert!(!new_runs);
+    assert_eq!(
+        reason(&run),
+        "新容器被删掉了，可能是更新时执行了 docker compose up"
+    );
+    assert_eq!(run.seconds, 5);
+}
+
+/// DIFF-138：换回的过程中，`docker compose up` 也可能刚好删掉旧容器，新容器要留着。
+#[test]
+fn diff_138_the_old_container_may_vanish_while_it_is_taken_back() {
+    for vanishes in [
+        r#"[ "$1 $time" = "stop 1300" ] && rm mediatree_mediatree_prev"#,
+        r#"[ "$1 $2" = "rename mediatree_mediatree_prev" ] && rm "$2""#,
+        r#"[ "$1 $version" = "start old" ] && rm "$2""#,
+        r#"[ "$1" = container ] && [ "$(cat "$3")" = "old running" ] && rm "$3""#,
+    ] {
+        let stage = Stage::new(&format!("step=10; page() {{ echo '000 '; }}\n{vanishes}"));
+        let run = stage.swap("", 15, true, 0);
+        assert_eq!(stage.containers(), ["mediatree new running"], "{vanishes}");
+        let expected = "原因：等了 5 分钟仍然不正常。网页打不开。请在宿主机执行 docker rm -f mediatree，再用原来的 docker run 命令重建容器。";
+        assert_eq!(run.outcome, Some(Outcome::Stuck(expected.to_owned())));
+        assert!(run.log.contains("只能留下新容器"), "{}", run.log);
     }
 }
 
