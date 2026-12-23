@@ -315,6 +315,11 @@ fn a_number_is_a_title() {
     let mut host = host(&[("movie", query, &rows)]);
     let found = film(&mut host, "1917 (2019)", "1917 (2019).mkv");
     assert_eq!(found, (hit("movie/8"), 1));
+
+    // DIFF-035：年份没有括号的，和别的片名一样搜。
+    let mut host = self::host(&[("movie", "language=zh-CN&query=1917", &rows)]);
+    let found = film(&mut host, "1917.2019.1080p", "a.mkv");
+    assert_eq!(found, (hit("movie/8"), 1));
 }
 
 /// DIFF-144：有集号的只查剧集，免得配成同名的影片。
