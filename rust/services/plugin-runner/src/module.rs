@@ -11,7 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::Json;
 use clap::Parser;
-use plugin_runner::{one_line, refuse, wire, Installed, PluginRunner};
+use plugin_runner::{one_line, refuse, wire, Installed, PluginRunner, TIMEOUT_KEY};
 use sdk::middleware::module_unavailable;
 use sdk::{ConfigSnapshot, ModuleHandle, ModuleManifest, ModuleRoutes, Platform, Routes};
 use serde_json::Value;
@@ -67,12 +67,12 @@ impl Module {
         // One program serves every plugin, so its manifest takes on the plugin's identity.
         let mut manifest = ModuleManifest::from_json(include_str!("../module.json"))?;
         manifest.id.clone_from(&context.module_id);
-        manifest.config_keys = runner
-            .describe()
-            .config_keys
-            .into_iter()
-            .map(contracts::manifest::ConfigKey::new)
-            .collect();
+        let mut keys = runner.describe().config_keys;
+        if !keys.iter().any(|key| key == TIMEOUT_KEY) {
+            keys.push(TIMEOUT_KEY.to_string());
+        }
+        let keys = keys.into_iter().map(contracts::manifest::ConfigKey::new);
+        manifest.config_keys = keys.collect();
         tracing::info!(plugin = ?runner, "plugin loaded");
         Ok(Self {
             manifest,

@@ -79,24 +79,12 @@ pub enum QueryError {
     /// Any SQLite failure (including an authorizer denial, which surfaces as
     /// `SQLITE_AUTH` during `prepare`).
     Sqlite(rusqlite::Error),
-    /// A JSON TEXT column held something Python's `json.loads` rejects.
-    ///
-    /// Python raises and the request becomes a 500 (`database.py:315` for
-    /// `categories.movie_ids`); every other JSON column is decoded with a
-    /// swallow-and-default helper instead.
-    InvalidJson {
-        /// Column that failed to decode.
-        column: &'static str,
-    },
 }
 
 impl std::fmt::Display for QueryError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             QueryError::Sqlite(error) => write!(f, "catalog query failed: {error}"),
-            QueryError::InvalidJson { column } => {
-                write!(f, "catalog query failed: invalid JSON in `{column}`")
-            }
         }
     }
 }
@@ -105,7 +93,6 @@ impl std::error::Error for QueryError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             QueryError::Sqlite(error) => Some(error),
-            QueryError::InvalidJson { .. } => None,
         }
     }
 }

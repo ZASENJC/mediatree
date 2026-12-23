@@ -7,6 +7,7 @@ use crate::clean::{
     extract_romaji,
 };
 use crate::py::split_whitespace;
+use crate::query::is_useful_search_query;
 
 const STOPWORDS: [&str; 8] = ["the", "a", "an", "of", "and", "or", "to", "in"];
 
@@ -51,6 +52,19 @@ pub fn candidate_title_matches(
     [title, original_title.unwrap_or_default()]
         .into_iter()
         .any(|title| title_matches(title, folder_name, code) || title_matches(title, query, code))
+}
+
+/// Whether `title` is all that `name` says, in one of its languages: `沙丘 Dune`.
+#[must_use]
+pub fn is_exact_title(title: &str, name: &str) -> bool {
+    let (title, name) = (clean_folder_name(title), clean_folder_name(name));
+    if title.is_empty() || title == name {
+        return !title.is_empty();
+    }
+    // `F9` does not say `F`, and `她2` does not say `她`.
+    let is_word = |word: &str| [extract_cjk(word), extract_alpha(word)].contains(&word.to_owned());
+    (is_useful_search_query(&title) || split_whitespace(&name).all(is_word))
+        && [extract_cjk(&name), extract_alpha(&name)].contains(&title)
 }
 
 fn overlaps(a: &str, b: &str, min_chars: usize) -> bool {

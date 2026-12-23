@@ -32,8 +32,8 @@ Watch progress and favorites are kept.
 
 ## Names that match well
 
-- Movies: one folder per movie, with the year in the name, for example `Dune (2021)/Dune.mkv`. Videos placed directly in the library folder are matched by their own file names.
-- TV shows: one folder per show, with the episode in the file name, for example `S01E02`, `1x02`, `[02]` or `第2话`.
+- Movies: one folder per movie, with the year in the name, for example `Dune (2021)/Dune.mkv`. Put the year in brackets: among movies with the same title, the one from that year is chosen, give or take a year. Very short titles such as `It (2017)`, `Up (2009)` or `9 (2009)` need the year, because they are not searched for without it. Videos placed directly in the library folder are matched by their own file names.
+- TV shows: one folder per show, with the episode in the file name, for example `S01E02`, `1x02`, `[02]` or `第2话`. When shows share a title, add the year the show first aired to the folder name, for example `Doctor Who (2005)`, not the year of a season.
 - JAV: the full code in the file name.
 - If you know the ID, you can put it in the name, for example `[tmdbid=438631]` or `[imdbid=tt1160419]`. It is then matched by ID.
 - Extras: a folder named `sp` inside the movie folder.
@@ -68,7 +68,7 @@ Under **Scrapers** (刮削器) in the settings:
 
 - **Disable** (停用): libraries can no longer choose it.
 - **Delete** (删除): a built-in scraper is only hidden.
-- **Upload plugin** (上传插件): installs a scraper written by somebody else. It is off until you click **Enable** (启用). A plugin that a library still uses cannot be deleted. Choose another scraper for that library first.
+- **Upload plugin** (上传插件): installs a scraper written by somebody else. The list shows which sites it may contact. It is off until you click **Enable** (启用). A plugin that a library still uses cannot be deleted. Choose another scraper for that library first.
 
 Uploaded plugins run in isolation. They can only reach the sites they declare, and cannot read your files or account. They still decide what information you see, so only install plugins you trust.
 

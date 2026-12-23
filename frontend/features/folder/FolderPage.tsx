@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { api, Movie, FolderNode, resolveApiUrl } from '../../sdk/api'
 import { getExcluded } from '../../sdk/store'
-import { getCached, setCache } from '../../sdk/cache'
+import { cacheGeneration, getCached, setCache } from '../../sdk/cache'
 import { hasDifferentMovies, ROOT_FOLDER, ROOT_FOLDER_TITLE } from '../../sdk/folders'
 import { saveScrollPos, useRestoreScroll } from '../../sdk/scroll'
 import { MovieCard } from '../../components/MovieCard'
@@ -104,9 +104,10 @@ export default function FolderPage() {
       setLoading(false)
       return
     }
+    const since = cacheGeneration()
     api.movies({ folder: folderPath, sort, limit: 2000, media_root: mediaRoot || undefined })
       .then((data) => {
-        setCache(cacheKey, { movies: data.movies })
+        setCache(cacheKey, { movies: data.movies }, since)
         if (seq !== loadSeqRef.current) return
         setAllMovies(data.movies)
         setLoading(false)

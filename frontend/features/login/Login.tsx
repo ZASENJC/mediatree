@@ -21,6 +21,12 @@ function AdminLostHelp({ detail, onBack }: { detail: string; onBack: () => void 
   )
 }
 
+/** 登录失效时登录页直接显示在原来的地址上，登录后刷新就回到那里。 */
+function enterApp() {
+  if (window.location.pathname === '/login') window.location.href = '/'
+  else window.location.reload()
+}
+
 export default function Login({ onLogin }: { onLogin?: () => void }) {
   const nativeApp = isNativeApp()
   const [serverUrlInput, setServerUrlInput] = useState(() => getServerUrl())
@@ -49,7 +55,7 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
       if (!data.need_auth) {
         if (!loggedOut) {
           onLogin?.()
-          window.location.href = '/'
+          enterApp()
           return
         }
         setChecking(false)
@@ -57,7 +63,7 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
       }
       const tok = getToken()
       if (tok && data.auth_configured) {
-        window.location.href = '/'
+        enterApp()
         return
       }
       setChecking(false)
@@ -66,6 +72,13 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
       setChecking(false)
     })
   }, [nativeApp])
+
+  // 另一个标签页登录后，这里也跟着进去。
+  useEffect(() => {
+    const onStorage = () => { if (getToken()) enterApp() }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -87,7 +100,7 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
       setAuthConfigured(status.auth_configured)
       if (!status.need_auth) {
         onLogin?.()
-        window.location.href = '/'
+        enterApp()
         return
       }
       if (!username || !password) {
@@ -107,7 +120,7 @@ export default function Login({ onLogin }: { onLogin?: () => void }) {
         setToken(data.token || '')
         await api.ensureMediaToken(true).catch(() => {})
         onLogin?.()
-        window.location.href = '/'
+        enterApp()
       }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'admin_lost') setAdminLost(err.message)

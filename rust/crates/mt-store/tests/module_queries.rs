@@ -7,11 +7,12 @@ use mt_store::queries::metadata::{
     untitled_episodes, FolderReach, MatchedSeason,
 };
 use mt_store::queries::playback::playback_source;
-use mt_store::queries::scan::known_files;
+use mt_store::queries::scan::{known_files, movies_in_use};
 use mt_store::queries::subtitles::subtitle_source;
 use mt_store::queries::watcher::registered_libraries;
 use mt_store::queries::{
-    find_folder_backdrop, get_folder_specials, get_movies, get_recent_watched, MovieQuery,
+    find_folder_backdrop, get_folder_specials, get_movies, get_recent_watched, valid_scraper,
+    MovieQuery, ScraperAvailability,
 };
 use mt_store::{open_readonly, ReadGrant};
 use rusqlite::Connection;
@@ -59,6 +60,7 @@ fn with_changed_store(change: &str, check: impl FnOnce(&Connection)) {
         "javdb_cache",
         "library_settings",
         "scraper_plugins",
+        "categories",
     ]);
     let store = open_readonly(&path, grant).unwrap();
     check(store.connection());
@@ -213,6 +215,21 @@ fn hidden_builtins_stay_visible_to_the_plugin_service() {
     });
 }
 
+// DIFF-014: a Python plugin that was switched on before the upgrade cannot be chosen.
+#[test]
+fn python_plugins_are_not_available() {
+    let wasm = "UPDATE scraper_plugins SET entrypoint='mine.wasm' WHERE name='mine'";
+    for (change, enabled) in [("", &[][..]), (wasm, &["mine"])] {
+        with_changed_store(change, |conn| {
+            let available = ScraperAvailability::load(conn, true).unwrap();
+            assert_eq!(available.enabled_plugins, enabled);
+            assert_eq!(available.disabled_builtins, ["auto"]);
+            let scraper = valid_scraper(Some("mine"), &available);
+            assert_eq!(scraper == "mine", !enabled.is_empty());
+        });
+    }
+}
+
 #[test]
 fn media_modules_get_the_file_and_its_decorated_fields() {
     with_store(|conn| {
@@ -247,6 +264,24 @@ fn scan_and_watcher_read_their_libraries() {
             .collect();
         assert_eq!(found, [("/a", true), ("/b", false)]);
     });
+}
+
+#[test]
+fn what_the_user_has_done_puts_a_movie_in_use() {
+    let conn = Connection::open_in_memory().unwrap();
+    mt_store::migrate(&conn).unwrap();
+    conn.execute_batch(
+        "INSERT INTO movies (id, path, code) VALUES
+           (1, '/1', ''), (2, '/2', ''), (3, '/3', ''), (4, '/4', ''), (5, '/5', ''),
+           (6, '/6', ''), (7, '/7', '');
+         INSERT INTO user_data (user_id, item_id, playback_position_ticks, play_count, played)
+           VALUES ('u', '1', 10, 0, 0), ('u', '2', 0, 0, 1), ('u', '3', 0, 0, 0);
+         INSERT INTO tags (movie_id, tag) VALUES (4, 'favorite');
+         INSERT INTO categories (name, movie_ids) VALUES
+           ('A', '[5, \"6\", null]'), ('B', 'broken'), ('C', NULL);",
+    )
+    .unwrap();
+    assert_eq!(movies_in_use(&conn).unwrap(), [1, 2, 4, 5, 6].into());
 }
 
 // DIFF-101
@@ -303,6 +338,43 @@ fn a_folder_that_differs_only_in_case_is_another_folder() {
     // Files without a folder are one season when they share a directory.
     let recent = get_recent_watched(&conn, "/n", 10, 0).unwrap();
     assert_eq!(ids(&recent.movies), [8]);
+}
+
+/// Members may be text, as SQLite compared them for Python. DIFF-025: a category without a
+/// movie lists nothing instead of everything.
+#[test]
+fn a_category_lists_exactly_its_movies() {
+    let cases: [(&str, &[i64]); 9] = [
+        (r#"["1", "x"]"#, &[1]),
+        (
+            r#"[2, " 1 ", "3.0", 5.0, 1.5, null, [6], "６"]"#,
+            &[1, 2, 3, 5],
+        ),
+        ("[4]", &[]),
+        (r#"["x"]"#, &[]),
+        ("[999999]", &[]),
+        ("[]", &[]),
+        ("null", &[]),
+        ("damaged", &[]),
+        (r#"{"1": 1}"#, &[]),
+    ];
+    let stored = cases.map(|(members, _)| format!("('c', '{members}')"));
+    let stored = stored.join(",");
+    let insert = format!("INSERT INTO categories (name, movie_ids) VALUES {stored}");
+    with_changed_store(&insert, |conn| {
+        for (category_id, (members, expected)) in (1..).zip(cases) {
+            let query = MovieQuery {
+                category_id,
+                ..MovieQuery::default()
+            };
+            let page = get_movies(conn, &query).unwrap();
+            let ids = page.movies.iter().filter_map(|movie| movie.integer("id"));
+            let mut ids: Vec<_> = ids.collect();
+            ids.sort_unstable();
+            assert_eq!(ids, expected, "{members}");
+            assert_eq!(page.total, expected.len() as i64, "{members}");
+        }
+    });
 }
 
 #[test]

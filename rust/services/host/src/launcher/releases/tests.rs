@@ -324,6 +324,22 @@ fn attempts_are_counted_across_restarts_until_the_version_works() {
 }
 
 #[test]
+fn a_damaged_file_is_named() {
+    let installation = Installation::with("1.1.01", &["1.2.00"], "1.2.00", "");
+    let dir = installation.dir.path().join("releases/1.2.00");
+    assert_eq!(damaged_file(&dir), None, "a package without a list");
+    let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    let version = sha256(&dir.join("VERSION")).expect("hash");
+    let files = format!(r#"{{"files": {{"VERSION": "{version}", "bin/mt-host": "{empty}"}}}}"#);
+    installation.describe("1.2.00", &files);
+    assert_eq!(damaged_file(&dir), None);
+    std::fs::write(dir.join("bin/mt-host"), "x").expect("write");
+    assert_eq!(damaged_file(&dir).as_deref(), Some("bin/mt-host"));
+    std::fs::remove_file(dir.join("bin/mt-host")).expect("remove");
+    assert_eq!(damaged_file(&dir).as_deref(), Some("bin/mt-host"));
+}
+
+#[test]
 fn a_start_that_ended_with_the_machine_does_not_count() {
     let mut installation = Installation::with("1.1.01", &["1.2.00"], "1.2.00", "");
     let releases = &mut installation.releases;

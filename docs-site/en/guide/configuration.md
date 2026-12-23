@@ -68,6 +68,7 @@ If you need a proxy to reach TMDB, set `HTTP_PROXY` and `HTTPS_PROXY` in `.env`.
 | `scrape_concurrency_per_library` | `SCRAPE_CONCURRENCY_PER_LIBRARY` | `8` | Folders scraped at the same time in one library. |
 | `scrape_global_concurrency` | `SCRAPE_GLOBAL_CONCURRENCY` | `16` | Folders scraped at the same time in all libraries. |
 | `scraper_api_concurrency` | `SCRAPER_API_CONCURRENCY` | `8` | Requests sent to one source at the same time. |
+| `scraper_http_timeout` | `SCRAPER_HTTP_TIMEOUT` | `10` | Seconds to wait for each request, from 1 to 60. Raise it if your network is slow and sources often time out. |
 
 The defaults suit most people. Lower them if a source often reports too many requests.
 
@@ -111,7 +112,7 @@ Turn on **Back up the database regularly** (定时备份数据库) under **Data 
 
 An automatic backup contains movie information, watch history, favorites and tags. It has no covers. To include them, use **Download full backup** (下载完整备份 (含封面图)).
 
-No backup contains the settings or the fonts you added. When you move to another machine, also save `data/config.json` and `data/fonts/`. `config.json` contains your TMDB token and password check data, so do not share it.
+No backup contains the settings or the fonts you uploaded. When you move to another machine, also save `data/config.json` and `data/fonts/`. `config.json` contains your TMDB token and password check data, so do not share it.
 
 ::: tip If the disk with the data folder fails, these backups are lost too
 Download important backups and keep them somewhere else.

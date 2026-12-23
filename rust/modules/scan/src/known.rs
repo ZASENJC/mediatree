@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mt_localmeta::MediaFs;
 use mt_store::queries::scan::KnownFile;
-use mt_store::removed::{self, RemovedMovie};
+use mt_store::removed::{self, RemovedMovie, TakenBack};
 use storage_api::args::{Fingerprint, MovieMove, RemovedFile};
 
 use crate::cleanup::probe_media_root;
@@ -15,6 +15,15 @@ use crate::pairing::{content, find_changes, Changes, Files};
 use crate::record::{fingerprint, Record, Seen, Snapshot, CLOCK_SET};
 use crate::volumes::{volume_of, Volumes};
 use crate::walk::{list_videos, normalize, Library};
+
+/// What the database has about a library.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Stored {
+    pub rows: Vec<KnownFile>,
+    /// The movies with progress, tags or categories.
+    pub in_use: HashSet<i64>,
+    pub taken_back: TakenBack,
+}
 
 #[derive(Clone)]
 pub(crate) struct Known {
@@ -51,7 +60,7 @@ impl Known {
     pub(crate) fn new(
         fs: &dyn MediaFs,
         library: &Library,
-        rows: Vec<KnownFile>,
+        stored: &Stored,
         data_dir: &Path,
         now: i64,
     ) -> (Self, Changes) {
@@ -59,11 +68,12 @@ impl Known {
         let loaded = record.load();
         let root = normalize(&library.media_root);
         let files = files(fs, &root);
+        let rows = stored.rows.iter();
         let mut known = Self {
             volumes: Volumes::of(fs, &root, files.keys()),
             files,
             root,
-            rows: rows.iter().map(|row| (row.id, row.path.clone())).collect(),
+            rows: rows.map(|row| (row.id, row.path.clone())).collect(),
             missing: Vec::new(),
             stuck: HashSet::new(),
             recorded: loaded.snapshot,
@@ -73,14 +83,14 @@ impl Known {
             },
             now,
             record,
-            removed: removed::list(data_dir, &library.media_root),
+            removed: removed::list(data_dir, &library.media_root, &stored.taken_back),
         };
         let mut changes = Changes::default();
         // Without any file the whole library is offline.
         if !known.files.is_empty() {
             let (recorded, files) = (&known.recorded, &known.files);
             (known.missing, changes) =
-                find_changes(fs, library, &rows, recorded, files, &known.removed);
+                find_changes(fs, library, stored, recorded, files, &known.removed);
         }
         (known, changes)
     }

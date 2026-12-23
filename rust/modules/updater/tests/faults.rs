@@ -12,22 +12,10 @@ use std::time::Duration;
 use mt_net::{Hop, NetError};
 use sdk::testkit::{eventually, TestWorld};
 use serde_json::json;
-use support::{answer, detail, file, listing, perform, sha256, text, Package, Rig};
+use support::{answer, detail, file, listing, noise, perform, sha256, text, Package, Rig};
 
 const OLD: &str = "1.1.01";
 const NEW: &str = "1.1.02";
-
-/// 压缩不动的内容，归档因此有 `bytes` 这么大。
-fn noise(bytes: usize) -> Vec<u8> {
-    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
-    let words = std::iter::repeat_with(|| {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        state.to_le_bytes()
-    });
-    words.take(bytes / 8).flatten().collect()
-}
 
 fn large(bytes: usize) -> Package {
     Package::new(NEW).with(file("bin/mt-gateway", noise(bytes)))

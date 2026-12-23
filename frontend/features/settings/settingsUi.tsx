@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import type { LibrarySetting, ScraperInfo, ScraperPlugin } from '../../sdk/api/types'
+import { scraperLabel } from '../../sdk/scrapers'
 
 export const cardClass = "settings-section"
 export const sectionTitle = "settings-section-title"
@@ -57,5 +59,32 @@ export function OptionRow({ title, description, children }: {
         {children}
       </div>
     </div>
+  )
+}
+
+/** 上传的插件要访问的网站，启用之前就能看到。 */
+export function PluginSites({ hosts }: { hosts?: string[] }) {
+  if (!hosts) return null
+  return (
+    <p className="mt-1 break-words text-xs text-gray-400">
+      {hosts.length > 0 ? `可以访问：${hosts.join('、')}（包括子域名）` : '不访问任何网站'}
+    </p>
+  )
+}
+
+/** 媒体库原来选的刮削器不能用时，说明原因和现在用的是哪个。 */
+export function ScraperFallback({ setting, plugins, options }: {
+  setting?: LibrarySetting
+  plugins: ScraperPlugin[]
+  options: ScraperInfo[]
+}) {
+  const name = setting?.scraper_fallback_from
+  if (!name) return null
+  const plugin = plugins.find(item => item.name === name)
+  return (
+    <p role="status" className="mt-3 break-words rounded-2xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+      原来选的刮削器“{plugin?.label || scraperLabel(name, options)}”不能用了，现在改用“{scraperLabel(setting.scraper, options)}”。
+      {plugin?.error && `${plugin.error}。`}影片和已有资料不受影响。保存后不再提示。
+    </p>
   )
 }

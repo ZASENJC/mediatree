@@ -12,7 +12,9 @@ use crate::*;
 
 mod diffs;
 mod loose;
+mod same;
 mod series;
+mod year;
 
 const APPROVED: &str = include_str!("tests/approved.txt");
 

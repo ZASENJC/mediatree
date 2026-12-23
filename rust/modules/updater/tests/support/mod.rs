@@ -272,6 +272,18 @@ pub fn file(name: &str, content: impl Into<Vec<u8>>) -> Member {
     }
 }
 
+/// 压缩不动的内容，归档因此有 `bytes` 这么大。
+pub fn noise(bytes: usize) -> Vec<u8> {
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let words = std::iter::repeat_with(|| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state.to_le_bytes()
+    });
+    words.take(bytes / 8).flatten().collect()
+}
+
 pub struct Package {
     pub version: String,
     pub members: Vec<Member>,

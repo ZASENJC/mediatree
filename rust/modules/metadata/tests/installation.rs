@@ -222,6 +222,47 @@ fn an_uploaded_plugin_scrapes_until_it_is_deleted() {
     assert!(!files.exists());
 }
 
+// DIFF-140
+/// 图片模块只在插件启用时从它声明的网站取图；启用之前，用户能看到是哪些网站。
+#[test]
+fn covers_from_an_uploaded_plugins_site_follow_its_switch() {
+    let picture = "https://covers.example/a.png";
+    let columns = json!({ "cover_remote": picture });
+    let seed = Seed::default()
+        .library(FILMS, "auto")
+        .movie(FILMS, "你好", "a.mkv", &columns);
+    let home = Installation::with_picture(&seed, picture);
+    let film = movie(&home, &format!("{FILMS}/你好/a.mkv"));
+    let cover = |home: &Installation| home.get(&format!("/api/cover/{}", film["id"])).0;
+    home.until("the artwork module", |home| cover(home) == 404);
+
+    let source = repository().join("rust/plugins/examples/hello-scraper");
+    let manifest = fs::read(source.join("plugin.json")).unwrap();
+    let mut manifest: Value = serde_json::from_slice(&manifest).unwrap();
+    manifest["permissions"]["net"] = json!(["covers.example", "api.example.test"]);
+    let component = fs::read(component(&source)).unwrap();
+    let (status, answer) = upload(&home, &manifest, &component);
+    assert_eq!(status, 200, "{answer}");
+    let hosts = json!(["api.example.test", "covers.example"]);
+    assert_eq!(answer["plugin"]["net_hosts"], hosts);
+    let (_, listed) = home.get("/api/scraper-plugins");
+    for row in listed["items"].as_array().unwrap() {
+        let expected = (row["name"] == "hello").then_some(&hosts);
+        assert_eq!(row.get("net_hosts"), expected, "{row}");
+    }
+    assert_eq!(cover(&home), 404);
+
+    post(&home, "/api/scraper-plugins/hello/enable", &Value::Null);
+    home.until("the cover", |home| cover(home) == 200);
+    post(&home, "/api/scraper-plugins/hello/disable", &Value::Null);
+    home.until("no cover", |home| cover(home) == 404);
+    post(&home, "/api/scraper-plugins/hello/enable", &Value::Null);
+    home.until("the cover again", |home| cover(home) == 200);
+    let deleted = home.send("DELETE", "/api/scraper-plugins/hello", "text/plain", b"");
+    assert_eq!(deleted.0, 200);
+    home.until("no cover either", |home| cover(home) == 404);
+}
+
 /// Python 后端对同一批上游应答的结果。
 #[test]
 fn the_tmdb_reads_match_python() {

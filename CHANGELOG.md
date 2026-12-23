@@ -19,6 +19,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - **Service status**: see whether each service is running and restart one from Settings
 - **New episodes fill themselves in**: episodes added to a matched series get their details automatically. If a title or still is not available on air day, it is checked again daily
 - **Unmark as watched**
+- **Subtitle fonts**: upload and delete subtitle fonts in Settings instead of copying files by hand
 
 ### Data safety
 
@@ -27,6 +28,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - A failed restore is undone instead of leaving a damaged database
 - With a damaged database the app still starts and can restore a backup; the old files are kept
 - If a new version fails to start, the last working version is started again and the reason is shown
+- If files of the installed app package are damaged, the last working version is used. A service that was stopped after repeated errors is tried again when the container restarts
 - Folder actions no longer affect other folders with similar names
 - If a new cover fails to download, the old one is kept
 
@@ -39,10 +41,13 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - Title, year, duration and movie IDs from NFO files are used. Movies with an NFO and a poster also get cast, ratings and descriptions online, and what the NFO says is kept
 - External subtitles in GBK and Big5 are readable
 - Covers can be replaced from an image link
+- When a file or folder name contains a year, titles from that year are preferred, so remakes are no longer mixed up
 - Episode numbers written as “Title - 01” or in full-width digits are recognized, and technical tags no longer stay in titles
 - Transcoded playback shows the full duration and supports seeking and resuming
 - Rolling back to the version built into the image takes effect
 - Errors from a metadata source are explained instead of being shown as “not found”
+- When a sign-in expires, you sign in again on the same page. Playback is not interrupted, and unsaved progress is stored after you sign in
+- When the network is unstable or the service is restarting, the page retries and explains the problem instead of staying blank
 
 ### Security
 
@@ -53,12 +58,29 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 
 ### Before you upgrade
 
-- A full Docker image update is required; the app package cannot be used
+- A full Docker image update is required; the app package cannot be used. Replace the image on the host. Do not use the full image update in the old version's settings, which loses some container settings
 - Before upgrading, stop the container and copy the whole data directory. A "full" backup made by the old version can miss recent data, so do not rely on it
-- Uploaded Python scraper plugins stop working and must be rewritten in the new format. Built-in sources are not affected
+- Uploaded Python scraper plugins stop working and must be rewritten in the new format. Libraries that used one switch to the default source, Settings says so, and existing details stay. Built-in sources are not affected
 - The first metadata run after upgrading completes movies that used to be skipped. In a large library this takes a while; the task center shows its progress and can cancel it
 - The first scan after upgrading records file identities. Renames and moves are recognized from the second scan on
 - Memory use is higher: about 180 MB, up from about 65 MB. Check that small devices have room
+
+---
+
+## 1.1.03 (2026-12-23)
+
+### Data safety
+
+- A scan no longer deletes the records of a library whose disk is offline, not mounted or empty. Previously one scan in that state removed every record, and watch progress and favorites could not be recovered when the disk came back
+- Records are also kept when more than half of a library with 20 or more files disappears at once. The scan result and the log say why nothing was deleted
+- A full Docker image update started from Settings replays the real environment values. For containers made with `docker run`, the sign-in name and password were replaced with `***`
+- That update also keeps named volumes and the user, security, log and device settings. For containers made with `docker run`, the old container is started again if the new one exits within 15 seconds
+
+### Release Type
+
+- App package update; a full Docker image update is not required
+- Records that an earlier scan already deleted cannot be restored by this update. Restore them from a backup
+- If you once used the full image update in Settings with a `docker run` container, check that the sign-in name and password are not `***`
 
 ---
 

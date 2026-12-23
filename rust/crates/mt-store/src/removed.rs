@@ -4,12 +4,17 @@
 //! There is a folder per library with a file per `scan.remove_movies`, named after the time.
 //! Each line is one movie: 16 hex digits of the SHA-256 of the rest, a space, and a JSON
 //! object. Only storaged writes here, and it replaces files whole.
+//!
+//! A movie that came back stays in its file, because an older database may be restored later
+//! that does not have it. Which ones a database has taken back is noted in the database.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use rusqlite::{Connection, OptionalExtension as _};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -19,6 +24,27 @@ use crate::queries::artwork::ArtworkReference;
 
 /// The folder below the data directory.
 pub const FOLDER: &str = "removed";
+
+/// The row of the otherwise unused `config` table with the [`TakenBack`] as JSON.
+pub const TAKEN_BACK: &str = "scan.restore_movies";
+
+/// The movies that a database has taken back, by batch (`<library_folder>/<name>`): the id
+/// each had, and the one it has now.
+pub type TakenBack = BTreeMap<String, BTreeMap<i64, i64>>;
+
+/// Reads what this database has taken back.
+///
+/// # Errors
+///
+/// Propagates SQLite failures.
+pub fn taken_back(conn: &Connection) -> rusqlite::Result<TakenBack> {
+    let mut statement = conn.prepare_cached("SELECT value FROM config WHERE key=?")?;
+    let value: Option<Option<String>> = statement
+        .query_row([TAKEN_BACK], |row| row.get(0))
+        .optional()?;
+    let value = value.flatten().unwrap_or_default();
+    Ok(serde_json::from_str(&value).unwrap_or_default())
+}
 
 /// How long a removed movie is kept.
 pub const MAX_AGE_MS: u64 = 180 * 24 * 3600 * 1000;
@@ -38,6 +64,10 @@ pub struct RemovedMovie {
     pub path: String,
     /// What was known about the file.
     pub file: Option<Fingerprint>,
+    /// It has progress, tags or categories.
+    pub is_in_use: bool,
+    /// Another movie with the same content has its progress.
+    pub is_progress_given: bool,
     /// Unix time in milliseconds.
     pub removed_at_ms: u64,
 }
@@ -129,6 +159,12 @@ pub struct Head {
     /// What was known about the file.
     #[serde(default)]
     pub file: Option<Fingerprint>,
+    /// It has progress, tags or categories.
+    #[serde(default)]
+    pub is_in_use: bool,
+    /// Another movie got its progress.
+    #[serde(default)]
+    pub is_progress_given: bool,
     /// Its row.
     pub movie: HeadMovie,
 }
@@ -142,11 +178,12 @@ pub struct HeadMovie {
     pub media_root: String,
 }
 
-/// The movies removed from one library, latest first. What is damaged or cannot be read is
-/// left out, because a scan has to go on without it.
+/// The movies removed from one library that the database has not `taken_back`, latest first.
+/// What is damaged or cannot be read is left out, because a scan has to go on without it.
 #[must_use]
-pub fn list(data_dir: &Path, media_root: &str) -> Vec<RemovedMovie> {
-    let folder = data_dir.join(library_folder(media_root));
+pub fn list(data_dir: &Path, media_root: &str, taken_back: &TakenBack) -> Vec<RemovedMovie> {
+    let library = library_folder(media_root);
+    let folder = data_dir.join(&library);
     let now = now_ms();
     let mut movies = Vec::new();
     for batch in batches(&folder).unwrap_or_default().iter().rev() {
@@ -155,12 +192,18 @@ pub fn list(data_dir: &Path, media_root: &str) -> Vec<RemovedMovie> {
         }
         let content = fs::read(&batch.path).unwrap_or_default();
         let heads = lines(&content).filter_map(|(_, movie)| serde_json::from_slice(movie?).ok());
-        let own = heads.filter(|head: &Head| head.movie.media_root == media_root);
+        let taken = taken_back.get(&format!("{library}/{}", batch.name));
+        let own = heads.filter(|head: &Head| {
+            let is_back = taken.is_some_and(|ids| ids.contains_key(&head.movie.id));
+            head.movie.media_root == media_root && !is_back
+        });
         movies.extend(own.map(|head| RemovedMovie {
             entry: format!("{}/{}", batch.name, head.movie.id),
             id: head.movie.id,
             path: head.movie.path,
             file: head.file,
+            is_in_use: head.is_in_use,
+            is_progress_given: head.is_progress_given,
             removed_at_ms: batch.removed_at_ms,
         }));
     }

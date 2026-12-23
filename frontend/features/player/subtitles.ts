@@ -1,5 +1,5 @@
 import type Artplayer from 'artplayer'
-import { api, resolveMediaUrl, type SubtitleTrack } from '../../sdk/api'
+import { api, resolveMediaUrl, type SubtitleFont, type SubtitleTrack } from '../../sdk/api'
 import { apiErrorFrom } from '../../sdk/api/errors'
 
 const BUNDLED_CJK_FALLBACK_FONT = '/fonts/SourceHanSansCN-Bold.woff2'
@@ -15,7 +15,6 @@ const ASS_CJK_FONT_ALIASES = [
   '楷体', '仿宋', '华文黑体', '蘋方', '苹方', 'ヒラギノ角ゴ', '游ゴシック', 'メイリオ',
 ]
 
-export type SubtitleFont = { name: string; size: number; family: string }
 
 type AssPluginController = {
   setVisible: (visible: boolean) => void
@@ -89,15 +88,18 @@ function isCjkFont(font: SubtitleFont) {
   return CJK_FONT_RE.test(font.family || '') || CJK_FONT_RE.test(font.name || '')
 }
 
+/** 浏览器会把字体缓存一天，同名文件被替换后靠大小区分。 */
+const fontUrl = (font: SubtitleFont) => `${absoluteApiUrl(api.fontUrl(font.name))}?v=${font.size}`
+
 export function buildAssFontConfig(fonts: SubtitleFont[]) {
   const bundledFallback = bundledCjkFontUrl()
   const map: Record<string, string> = {}
   const urls = new Set<string>([bundledFallback])
   const uploadedCjkFont = fonts.find(font => !font.name.startsWith('system/') && isCjkFont(font) && /\.(ttf|otf|woff2?)$/i.test(font.name))
-  const fallbackFont = uploadedCjkFont ? absoluteApiUrl(api.fontUrl(uploadedCjkFont.name)) : bundledFallback
+  const fallbackFont = uploadedCjkFont ? fontUrl(uploadedCjkFont) : bundledFallback
 
   fonts.forEach(font => {
-    const url = absoluteApiUrl(api.fontUrl(font.name))
+    const url = fontUrl(font)
     if (!font.name.startsWith('system/')) urls.add(url)
     addFontAlias(map, font.family, url)
     addFontAlias(map, fontStem(font.name), url)
@@ -171,6 +173,9 @@ export function getAssPlugin(art: Artplayer): AssPluginController | null {
   const plugin = art.plugins.artplayerPluginAss as AssPluginController | undefined
   return plugin || null
 }
+
+/** 播放器把菜单右侧的文字当 HTML 插入，轨道名来自文件，要先转义。 */
+export const trackTooltip = (track: SubtitleTrack) => htmlLabel(trackLabel(track)).innerHTML
 
 export function htmlLabel(text: string) {
   const span = document.createElement('span')

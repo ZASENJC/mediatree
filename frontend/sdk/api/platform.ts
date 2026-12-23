@@ -1,8 +1,5 @@
 import { request } from './client'
 
-/** 旧后端没有这些接口：401 / 404 只说明功能不存在，不代表登录过期。 */
-const probe = { keepSession: true } as const
-
 const post = (body?: unknown) => ({
   method: 'POST',
   ...(body === undefined
@@ -74,6 +71,8 @@ export interface RestoreResult {
   ok: boolean
   /** 找不到对应影片的标签、观看记录和分类数；旧后端不统计。 */
   orphan_count?: number
+  /** 要给用户看的说明，例如损坏的原数据库留在哪里；旧后端没有。 */
+  notice?: string
 }
 
 export interface HealthItem {
@@ -104,24 +103,24 @@ export interface LibraryHealth {
 
 export const platformApi = {
   tasks: (limit = 50, signal?: AbortSignal) =>
-    request<{ tasks: Task[] }>(`/tasks${query({ limit })}`, { ...probe, signal }).then(data => data.tasks),
+    request<{ tasks: Task[] }>(`/tasks${query({ limit })}`, { signal }).then(data => data.tasks),
 
   cancelTask: (id: string) => request<Task>(`/tasks/${encodeURIComponent(id)}/cancel`, post()),
 
-  modules: () => request<{ modules: ServiceModule[] }>('/modules', probe).then(data => data.modules),
+  modules: () => request<{ modules: ServiceModule[] }>('/modules').then(data => data.modules),
 
   controlModule: (id: string, action: 'enable' | 'disable' | 'restart') =>
     request<{ ok: boolean }>(`/modules/${encodeURIComponent(id)}/${action}`, post()),
 
   downloadToken: (path: string) =>
-    request<{ token: string; expires_at: number }>('/download-token', { ...post({ method: 'GET', path }), ...probe }),
+    request<{ token: string; expires_at: number }>('/download-token', { ...post({ method: 'GET', path }), keepCache: true }),
 
-  backupSchedule: () => request<BackupSchedule>('/backup/schedule', probe),
+  backupSchedule: () => request<BackupSchedule>('/backup/schedule'),
 
   saveBackupSchedule: (data: Pick<BackupSchedule, 'enabled' | 'interval_hours' | 'keep'>) =>
     request<BackupSchedule>('/backup/schedule', post(data)),
 
-  backups: () => request<{ backups: BackupFile[]; note?: string }>('/backups', probe),
+  backups: () => request<{ backups: BackupFile[]; note?: string }>('/backups'),
 
   startBackup: () => request<Task>('/backups', post()),
 
@@ -134,7 +133,6 @@ export const platformApi = {
   /** `summary` 只要计数，用来决定入口是否显示。 */
   libraryHealth: (mediaRoot: string, summary = false, signal?: AbortSignal) =>
     request<LibraryHealth>(`/library/health${query({ media_root: mediaRoot, summary: summary ? 1 : undefined })}`, {
-      ...probe,
       signal,
     }),
 }

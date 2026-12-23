@@ -59,7 +59,9 @@ In these cases the file counts as a new movie:
 
 ## The database is damaged
 
-MediaTree still starts. Choose a backup under **Data and updates** (数据与更新) and restore it. Automatic backups work too.
+MediaTree still starts and shows a red notice at the top of the page. Select **去恢复** (Restore) and choose a backup. Automatic backups work too.
+
+Until you restore, the container is reported as `unhealthy`. If you use a tool such as autoheal that restarts containers, stop it first, or it may interrupt the restore.
 
 The old files are not deleted. They are in `browser.db.damaged-<time>/` in the data folder. Once you are sure the restore worked, you can delete them.
 
@@ -110,6 +112,10 @@ docker logs --tail 200 mediatree
 ## Do I have to mount the Docker socket?
 
 No. Mounting `/var/run/docker.sock` gives the container full control over Docker on your machine, so it is not recommended. See [Updates & Rollback](/en/guide/updates).
+
+## What does a library password protect?
+
+It keeps people from casually opening a library in the web interface. It is not a separate account. Anyone who can sign in can still read that library through other clients or the API, so do not share the account with people who should not see it.
 
 ## Can I run it without a password?
 

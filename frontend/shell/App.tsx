@@ -29,12 +29,17 @@ import {
   getMediaTokenSync,
 } from '../sdk/api'
 import { errorText } from '../sdk/api/errors'
+import { clearActiveLibrary, registerSessionResetHandler } from '../sdk/api/session'
 import { getUiPrefs, setUiPrefs, getUpdateNotification } from '../sdk/store'
 import { isActiveTask, watchTasks } from '../sdk/tasks'
 import { useTasks } from '../sdk/useTasks'
 import { startProgressOutbox } from '../sdk/progressOutbox'
 import { onLiveEvent } from '../sdk/live'
 import { isRestoringHere } from '../sdk/restore'
+import { LibraryGate } from '../components/LibraryGate'
+import { LibraryPasswordModal } from '../components/LibraryPasswordModal'
+import { LoadFailure } from '../components/LoadFailure'
+import { DatabaseDamageBanner } from './DatabaseDamageBanner'
 import { TaskIndicator } from './TaskIndicator'
 import { useLibrarySearch } from './useLibrarySearch'
 import { useScanToast } from './useScanToast'
@@ -53,6 +58,9 @@ const navItems = [
   { path: '/browse', label: '浏览' },
   { path: '/favorites', label: '收藏' },
 ]
+
+/** 网址里的 `media_root` 决定显示哪个媒体库的页面。 */
+const LIBRARY_PAGES = new Set(['/folder', '/browse'])
 
 const TOPBAR_LIBRARY_LABEL_LIMIT = 5
 const TOPBAR_LIBRARY_LABEL_PREFIX = 2
@@ -108,6 +116,8 @@ export default function App({ shell }: { shell: Shell }) {
   const searchQuery = search.query
   const [showLibraryModal, setShowLibraryModal] = useState(false)
   const [libraries, setLibraries] = useState<MediaRoot[]>([])
+  const [librariesLoaded, setLibrariesLoaded] = useState(false)
+  const [librariesError, setLibrariesError] = useState<unknown>(null)
   const [activeLib, setActiveLib] = useState(getActiveLibrary())
   const [passwordTarget, setPasswordTarget] = useState<MediaRoot | null>(null)
   const [showSetup, setShowSetup] = useState(false)
@@ -129,6 +139,8 @@ export default function App({ shell }: { shell: Shell }) {
   const [topbarHovering, setTopbarHovering] = useState(false)
   const [topbarFocused, setTopbarFocused] = useState(false)
   const [, setMediaTokenVersion] = useState(0)
+  // 登录成功后整页刷新，所以退出后不用再改回来。
+  const [signedOut, setSignedOut] = useState(() => !getToken())
   const [checkingMediaToken, setCheckingMediaToken] = useState(() => Boolean(getToken()) && !getMediaTokenSync())
   const { theaterMode, setTheaterMode } = useTheater()
   const toasts = useToastController()
@@ -150,6 +162,10 @@ export default function App({ shell }: { shell: Shell }) {
   const contentPathname = settingsDrawerOpen
     ? mainRouteLocation.pathname
     : location.pathname
+
+  // 没选媒体库时看到的是所有库的内容，所以有上锁的库就必须先选一个。
+  const mustChooseLibrary = !activeLib && libraries.some(lib => lib.locked)
+  const showContent = Boolean(activeLib) || (librariesLoaded && !mustChooseLibrary)
 
   const currentLibraryLabel = (() => {
     if (!activeLib) return ''
@@ -361,19 +377,27 @@ export default function App({ shell }: { shell: Shell }) {
       if (!mountedRef.current) return
       const items = data.items || []
       setLibraries(items)
-      if (items.length > 1 && !getActiveLibrary()) {
+      setLibrariesLoaded(true)
+      setLibrariesError(null)
+      if (getActiveLibrary() || items.length === 0) return
+      if (items.length > 1 || items[0].locked) {
         setShowLibraryModal(true)
-      } else if (items.length >= 1 && !getActiveLibrary()) {
-        const first = items[0]
-        if (!first.locked) {
-          setActiveLibrary(first.path)
-          setActiveLib(first.path)
-        }
+      } else {
+        setActiveLibrary(items[0].path)
+        setActiveLib(items[0].path)
       }
-    } catch {}
+    } catch (error) {
+      if (mountedRef.current) setLibrariesError(error)
+    }
   }, [])
 
   useEffect(() => { loadLibraries() }, [loadLibraries])
+  useEffect(() => registerSessionResetHandler(() => {
+    if (getToken()) return
+    // 上锁的媒体库，重新登录后要再输一次密码。
+    if (libraries.some(lib => lib.locked && lib.path === getActiveLibrary())) clearActiveLibrary()
+    setSignedOut(true)
+  }), [libraries])
   useEffect(() => {
     if (!getToken()) {
       setCheckingMediaToken(false)
@@ -403,7 +427,7 @@ export default function App({ shell }: { shell: Shell }) {
 
   // Version update check (every 15 minutes)
   useEffect(() => {
-    if (!getToken()) return
+    if (signedOut) return
     const check = async () => {
       try {
         const result = await api.checkForUpdates()
@@ -420,14 +444,14 @@ export default function App({ shell }: { shell: Shell }) {
     check()
     const t = setInterval(check, 15 * 60 * 1000)
     return () => clearInterval(t)
-  }, [])
+  }, [signedOut])
 
   useEffect(() => {
     if (!searchQuery.trim()) setSearchOpen(false)
   }, [searchQuery])
 
   useEffect(() => {
-    if (!getToken()) return
+    if (signedOut) return
     const stopTasks = watchTasks()
     const stopOutbox = startProgressOutbox()
     prefetchBuiltinPages()
@@ -435,7 +459,7 @@ export default function App({ shell }: { shell: Shell }) {
       stopTasks()
       stopOutbox()
     }
-  }, [])
+  }, [signedOut])
 
   useEffect(() => {
     if (!getToken()) return
@@ -531,13 +555,14 @@ export default function App({ shell }: { shell: Shell }) {
     setMobileSearchOpen(false)
   }
 
-  const openSettingsDrawer = () => {
+  const openSettings = (path: string) => {
     setMobileNavOpen(false)
     closeSearch()
     if (settingsDrawerOpen) return
     settingsBackgroundScrollRef.current = readSettingsBackgroundScrollLock()
-    navigate('/settings', { state: { settingsBackgroundLocation: mainRouteLocation } })
+    navigate(path, { state: { settingsBackgroundLocation: mainRouteLocation } })
   }
+  const openSettingsDrawer = () => openSettings('/settings')
 
   const closeSettingsDrawer = () => {
     if (!settingsDrawerOpen) return
@@ -688,7 +713,7 @@ export default function App({ shell }: { shell: Shell }) {
     return <div className="min-h-screen bg-aurora" />
   }
 
-  if (!getToken()) {
+  if (signedOut) {
     return mountPoint('login', {}, location.search, { onLogin: loadLibraries })
   }
 
@@ -927,6 +952,7 @@ export default function App({ shell }: { shell: Shell }) {
             {renderSearchPanel('absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto p-1 liquid-glass')}
           </form>
         )}
+        <DatabaseDamageBanner onRestore={() => openSettings('/settings?tab=data')} />
       </header>
       )}
 
@@ -942,14 +968,21 @@ export default function App({ shell }: { shell: Shell }) {
           switch. `location={mainRouteLocation}` is the settings-drawer background
           location, so opening the drawer does not disturb the page underneath.
         */}
-        <Routes key={activeLib} location={mainRouteLocation}>
-          {routeEntries.map(entry => (
-            <Route
-              key={entry.featureId}
-              path={entry.pattern}
-              element={mountPoint('__route__', activeRoute?.params ?? {}, mainRouteLocation.search, { featureId: entry.featureId })}
-            />
-          ))}
+        {!showContent && librariesError ? <LoadFailure error={librariesError} onRetry={loadLibraries} /> : null}
+        {showContent && <Routes key={activeLib} location={mainRouteLocation}>
+          {routeEntries.map(entry => {
+            const content = mountPoint('__route__', activeRoute?.params ?? {}, mainRouteLocation.search, { featureId: entry.featureId })
+            const mediaRoot = new URLSearchParams(mainRouteLocation.search).get('media_root') ?? ''
+            return (
+              <Route
+                key={entry.featureId}
+                path={entry.pattern}
+                element={LIBRARY_PAGES.has(entry.pattern)
+                  ? <LibraryGate mediaRoot={mediaRoot} onCancel={() => navigate('/', { replace: true })}>{content}</LibraryGate>
+                  : content}
+              />
+            )
+          })}
           {/* The underlay for a deep-linked drawer: there is no background location,
               so the home page shows through, exactly as before F3. */}
           <Route path="/settings" element={<FeatureMountPoint
@@ -962,8 +995,8 @@ export default function App({ shell }: { shell: Shell }) {
             props={{ params: {}, search: mainRouteLocation.search, featureId: 'home' }}
             active
           />} />
-        </Routes>
-        {settingsDrawerOpen && mountPoint('settings', {}, '', { onClose: closeSettingsDrawer })}
+        </Routes>}
+        {settingsDrawerOpen && mountPoint('settings', {}, location.search, { onClose: closeSettingsDrawer })}
         {searchOpen && (
           <div className="fixed inset-0 z-40" onClick={closeSearch} />
         )}
@@ -972,17 +1005,18 @@ export default function App({ shell }: { shell: Shell }) {
       {/* 旧后端没有功能包清单，这不是需要用户知道的问题。 */}
       {settingsDrawerOpen && manifestStatus.reason !== 'endpoint_missing' && <ModuleStatusPanel status={manifestStatus} shell={shell} />}
 
-      {showLibraryModal && (
+      {showLibraryModal && !settingsDrawerOpen && (
         <LibraryModal
           libraries={libraries}
           activeLib={activeLib}
           onSelect={selectLibrary}
-          onClose={() => setShowLibraryModal(false)}
+          mustChoose={mustChooseLibrary}
+          onClose={mustChooseLibrary ? openSettingsDrawer : () => setShowLibraryModal(false)}
         />
       )}
 
       {passwordTarget && (
-        <PasswordModal
+        <LibraryPasswordModal
           target={passwordTarget}
           onOk={onPasswordOk}
           onCancel={() => setPasswordTarget(null)}
@@ -1038,9 +1072,11 @@ function ScanToast({ status, done, total, className = '' }: { status: string; do
   )
 }
 
-function LibraryModal({ libraries, activeLib, onSelect, onClose }: {
+function LibraryModal({ libraries, activeLib, mustChoose, onSelect, onClose }: {
   libraries: MediaRoot[]
   activeLib: string
+  /** 不能取消，但要留一条去设置的路：忘了密码只能在那里重设。 */
+  mustChoose: boolean
   onSelect: (lib: MediaRoot) => void
   onClose: () => void
 }) {
@@ -1080,74 +1116,8 @@ function LibraryModal({ libraries, activeLib, onSelect, onClose }: {
           onClick={onClose}
           className="mt-4 w-full rounded-full py-2 text-sm text-gray-500 transition-colors hover:bg-white/10 hover:text-white"
         >
-          取消
+          {mustChoose ? '忘记密码？到设置里重设' : '取消'}
         </button>
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
-function PasswordModal({ target, onOk, onCancel }: {
-  target: MediaRoot
-  onOk: (path: string) => void
-  onCancel: () => void
-}) {
-  const [pwd, setPwd] = useState('')
-  const [error, setError] = useState('')
-  const [checking, setChecking] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!pwd) return
-    setChecking(true)
-    setError('')
-    try {
-      const res = await api.verifyLibrary(target.path, pwd)
-      if (res.ok) {
-        onOk(target.path)
-      } else {
-        setError('密码错误')
-      }
-    } catch (error) {
-      setError(errorText(error, '验证失败'))
-    }
-    setChecking(false)
-  }
-
-  return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl">
-      <div className="glass-modal w-full max-w-xs p-6">
-        <div className="mb-4 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-apple-yellow/10">
-            <svg className="h-6 w-6 text-apple-yellow" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-            </svg>
-          </div>
-          <h2 className="text-lg font-bold">{target.label}</h2>
-          <p className="mt-1 text-xs text-gray-500">此媒体库已加密，请输入密码</p>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            type="password"
-            value={pwd}
-            onChange={e => setPwd(e.target.value)}
-            placeholder="输入密码"
-            autoFocus
-            className="glass-input w-full px-3 py-2 text-sm"
-          />
-          {error && <p className="text-xs text-red-400">{error}</p>}
-          <button
-            type="submit"
-            disabled={checking}
-            className="glass-button-primary w-full"
-          >
-            {checking ? '验证中...' : '确认'}
-          </button>
-          <button type="button" onClick={onCancel} className="w-full rounded-full py-2 text-sm text-gray-400 transition-colors hover:bg-white/10 hover:text-white">
-            取消
-          </button>
-        </form>
       </div>
     </div>,
     document.body,

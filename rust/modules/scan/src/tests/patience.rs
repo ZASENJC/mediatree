@@ -81,6 +81,32 @@ async fn diff_110_before_the_clock_is_set_nothing_is_removed_and_no_time_counts(
     assert_eq!(home.scan().await.removed, 30);
 }
 
+/// Making way for another file has nothing to do with the time.
+#[tokio::test]
+async fn diff_111_episodes_shift_while_the_clock_is_wrong() {
+    let home = Home::with(&["E05.mkv", "E06.mkv", "E07.mkv", "E08.mkv"]);
+    home.scan().await;
+    home.watch("E05.mkv");
+    home.watch("E07.mkv");
+    let [five, seven] = ["E05.mkv", "E07.mkv"].map(|name| home.movie(name));
+    set_clock(&home, 1000);
+    home.park("E07.mkv");
+    home.rename("E06.mkv", "E07.mkv");
+    home.rename("E05.mkv", "E06.mkv");
+    home.scan().await;
+    home.park("E06.mkv");
+    home.scan().await;
+    set_clock(&home, None);
+    home.scan().await;
+    assert_eq!(home.movie("E07.mkv").progress, None);
+    let parked = home.media.with_file_name("parked");
+    for (from, to, movie) in [("E06.mkv", "E55.mkv", five), ("E07.mkv", "E77.mkv", seven)] {
+        fs::rename(parked.join(from), home.media.join(to)).unwrap();
+        home.scan().await;
+        assert_eq!(home.movie(to), movie);
+    }
+}
+
 #[tokio::test]
 async fn diff_110_the_last_movies_go_after_30_days_if_the_disk_is_the_same() {
     for id in [7, 0] {

@@ -32,6 +32,8 @@ pub struct Shared {
 pub struct Settings {
     pub version: u64,
     pub config: BTreeMap<String, String>,
+    /// The longest a request waits for the upstream; a plugin can only ask for less.
+    pub timeout: Duration,
     pub client: Client,
 }
 
@@ -48,6 +50,7 @@ impl std::fmt::Debug for Settings {
         f.debug_struct("Settings")
             .field("version", &self.version)
             .field("config", &config)
+            .field("timeout", &self.timeout)
             .field("client", &self.client)
             .finish()
     }
@@ -111,12 +114,17 @@ impl types::Host for State {}
 
 impl host::Host for State {
     async fn http_fetch(&mut self, req: host::HttpRequest) -> Result<host::HttpResponse, String> {
+        let longest = self.settings.timeout;
+        let timeout = match u64::from(req.timeout_ms) {
+            0 => longest,
+            wanted => longest.min(Duration::from_millis(wanted)),
+        };
         let request = Request {
             method: req.method,
             url: req.url,
             headers: req.headers,
             body: req.body.map(Into::into),
-            timeout: (req.timeout_ms > 0).then(|| Duration::from_millis(u64::from(req.timeout_ms))),
+            timeout: Some(timeout),
         };
         let fetch = self.settings.client.fetch(request, self.deadline);
         // `mt-net` logs why the network failed, which a plugin can cause without end.
@@ -199,6 +207,7 @@ mod tests {
             config: config
                 .map(|(key, value)| (key.into(), value.into()))
                 .collect(),
+            timeout: Duration::ZERO,
             client: Client::new(transport, policy),
         }
     }

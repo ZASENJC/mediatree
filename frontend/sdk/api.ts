@@ -26,6 +26,7 @@ export type {
   ScraperPlugin,
   StaffEntry,
   StaffMember,
+  SubtitleFont,
   SubtitleTrack,
   UpdateCheckResult,
   UpdateInfo,

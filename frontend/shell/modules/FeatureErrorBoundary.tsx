@@ -13,6 +13,7 @@
  * `mount()` failure is not a React render error and never reaches a boundary).
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { FeatureLoadError } from './descriptor'
 
 export interface FeatureErrorBoundaryProps {
   /** Feature id, used in the message and in `console.error` context. */
@@ -73,6 +74,8 @@ export interface FeatureErrorFallbackProps {
 
 /** The visible part; shared by the boundary and by mount-time failures. */
 export function FeatureErrorFallback({ featureId, title, error, onRetry }: FeatureErrorFallbackProps) {
+  // 有的浏览器会记住取失败的脚本，只有刷新整页才会重新取。
+  const missingScript = error instanceof FeatureLoadError && error.stage === 'builtin'
   return (
     <div
       className="mt-feature-error glass-panel mx-auto my-6 w-full max-w-xl p-6 text-center"
@@ -86,10 +89,16 @@ export function FeatureErrorFallback({ featureId, title, error, onRetry }: Featu
       </div>
       <h2 className="text-base font-semibold text-white">{title || '这个区域加载失败'}</h2>
       <p className="mt-1 text-xs text-gray-400">
-        {error?.message || '功能包未能加载，页面其它部分仍可正常使用。'}
+        {missingScript
+          ? '页面没有加载出来，可能是网络不稳定，或者服务刚重启。'
+          : error?.message || '功能包未能加载，页面其它部分仍可正常使用。'}
       </p>
-      <button type="button" onClick={onRetry} className="glass-button-primary mt-4 px-4 py-2 text-sm">
-        重试
+      <button
+        type="button"
+        onClick={missingScript ? () => window.location.reload() : onRetry}
+        className="glass-button-primary mt-4 px-4 py-2 text-sm"
+      >
+        {missingScript ? '重新加载' : '重试'}
       </button>
     </div>
   )

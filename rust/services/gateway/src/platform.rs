@@ -195,8 +195,10 @@ impl HostClient {
         &self,
         consumer: &str,
     ) -> Result<impl Stream<Item = String> + Unpin, HostError> {
-        let target =
-            format!("/internal/events/subscribe?consumer={consumer}&types={CONFIG_CHANGED}");
+        let target = format!(
+            "/internal/events/subscribe?consumer={consumer}&types={}",
+            EVENTS.join(",")
+        );
         let (status, body) = timeout(CALL_LIMIT, self.send("GET", target, None, None))
             .await
             .map_err(|_| HostError::NoAnswer)??;
@@ -207,7 +209,7 @@ impl HostClient {
     }
 
     async fn commit_events(&self, consumer: &str, seq: u64) -> Result<(), HostError> {
-        let request = json!({"consumer": consumer, "types": [CONFIG_CHANGED], "seq": seq});
+        let request = json!({"consumer": consumer, "types": EVENTS, "seq": seq});
         let target = "/internal/events/commit".to_owned();
         let (status, _) = self
             .send("POST", target, Some(&request), Some(CALL_LIMIT))
@@ -219,7 +221,8 @@ impl HostClient {
     }
 }
 
-const CONFIG_CHANGED: &str = "config.changed";
+const DATABASE_RESTORED: &str = "database.restored";
+const EVENTS: [&str; 2] = ["config.changed", DATABASE_RESTORED];
 
 #[derive(Deserialize)]
 struct RouteTable {
@@ -375,10 +378,11 @@ async fn follow_events(
             // Not committed: the reconnect delivers it again.
             return;
         }
-        let seq = serde_json::from_str::<Value>(&line)
-            .ok()
-            .and_then(|event| event.get("seq")?.as_u64());
-        if let Some(seq) = seq {
+        let event: Value = serde_json::from_str(&line).unwrap_or_default();
+        if event["type"] == DATABASE_RESTORED {
+            gateway.damage.restored();
+        }
+        if let Some(seq) = event["seq"].as_u64() {
             if let Err(error) = host.commit_events(consumer, seq).await {
                 tracing::debug!(%error, seq, "cannot commit the event position");
             }

@@ -1,3 +1,4 @@
+import { setDatabaseDamaged } from '../databaseDamage'
 import { moduleInfo } from '../moduleInfo'
 
 /** 接口错误。给用户看的文字用 `errorText()` 取，不要直接用 `message`。 */
@@ -64,6 +65,7 @@ const TRANSLATED: Record<string, string> = {
   'Plugin is used by a library': '有媒体库正在使用这个插件，请先换成别的来源',
   'Plugin name is reserved': '插件名称与内置插件重复',
   'Only .zip scraper plugins are supported': '只支持 .zip 格式的刮削插件',
+  'Only font files allowed (.ttf, .otf, .ttc, .woff, .woff2)': '只支持 .ttf、.otf、.ttc、.woff、.woff2 格式的字体',
   'Invalid backup file': '备份文件无效或已损坏',
   'Invalid file type, expected .db or .tar.gz': '只能使用 .db 或 .tar.gz 格式的备份文件',
 }
@@ -110,6 +112,8 @@ export async function apiErrorFrom(res: Response): Promise<ApiError> {
     unavailableMessage(body) ||
     reason(detailMessage(body.detail) || text(body.error) || (isHtml || raw.startsWith('{') ? '' : raw)) ||
     statusMessage(res.status, retryAfter)
+  // 所有请求的失败都经过这里，页面顶部据此提示去恢复。
+  if (body.code === 'database_damaged') setDatabaseDamaged(true)
   return new ApiError(message, {
     status: res.status,
     code: text(body.code),

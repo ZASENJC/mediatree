@@ -95,6 +95,16 @@ impl Memberships {
         Ok(())
     }
 
+    /// Puts a movie into the categories of another one of this database as well.
+    pub(super) fn share(&mut self, from: i64, to: i64) {
+        for category in &mut self.categories {
+            if category.ids.contains(&from) && category.ids.insert(to) {
+                category.members.push(PyValue::Int(to));
+                category.is_changed = true;
+            }
+        }
+    }
+
     /// The same category, renamed or not, or else the one with its name: in another database
     /// the id means something else.
     fn find(&self, row: &Columns) -> Option<&Category> {

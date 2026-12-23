@@ -3,6 +3,9 @@
 //! These are the only requests that reach the filesystem without a credential. Files are
 //! opened one path segment at a time below the directory that was opened at startup and no
 //! symbolic link is followed, so nothing outside `dist` can be served.
+//!
+//! `cargo xtask bundle` puts `<file>.gz` next to what is worth compressing. That copy is sent
+//! as it is, which costs no encoder. It has no address of its own.
 
 use std::fs::File;
 use std::io::Read;
@@ -146,14 +149,20 @@ impl StaticFiles {
         None
     }
 
-    /// Serve one request, or `None` when the path belongs to no mount. Reads from disk.
+    /// Serve one request, or `None` when the path belongs to no mount. `gzip` says whether the
+    /// client takes the compressed copy. Reads from disk.
     #[must_use]
-    pub fn serve(&self, method: &Method, path: &str) -> Option<Response> {
+    pub fn serve(&self, method: &Method, path: &str, gzip: bool) -> Option<Response> {
         let mount = Mount::match_path(path)?;
         if method != Method::GET && method != Method::HEAD {
             return Some(method_not_allowed("GET, HEAD"));
         }
-        let Some((mut file, mut length)) = self.open(path) else {
+        if path.ends_with(".gz") {
+            return Some(empty(StatusCode::NOT_FOUND));
+        }
+        let copy = gzip.then(|| self.open(&format!("{path}.gz"))).flatten();
+        let encoded = copy.is_some();
+        let Some((mut file, mut length)) = copy.or_else(|| self.open(path)) else {
             return Some(empty(StatusCode::NOT_FOUND));
         };
         let mut body = Body::empty();
@@ -174,6 +183,9 @@ impl StaticFiles {
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         ] {
             headers.insert(name, HeaderValue::from_static(value));
+        }
+        if encoded {
+            headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
         }
         headers.insert(header::CONTENT_LENGTH, HeaderValue::from(length));
         Some(response)
@@ -232,7 +244,7 @@ mod tests {
     }
 
     fn status(files: &StaticFiles, path: &str) -> StatusCode {
-        files.serve(&Method::GET, path).unwrap().status()
+        files.serve(&Method::GET, path, false).unwrap().status()
     }
 
     #[test]
@@ -280,7 +292,7 @@ mod tests {
             ("/modules/_shared/react-18.js", script, "no-store"),
             ("/modules/home/1.2.00-3f9a1c/index.js", script, forever),
         ] {
-            let response = files.serve(&Method::GET, path).unwrap();
+            let response = files.serve(&Method::GET, path, false).unwrap();
             assert_eq!(response.status(), StatusCode::OK, "{path}");
             let headers = response.headers();
             assert_eq!(headers[header::CONTENT_TYPE], content_type, "{path}");
@@ -340,7 +352,10 @@ mod tests {
     #[test]
     fn a_write_method_is_405() {
         let dist = Dist::new("method", &[("assets/x.js", "x")]);
-        let response = dist.files().serve(&Method::POST, "/assets/x.js").unwrap();
+        let response = dist
+            .files()
+            .serve(&Method::POST, "/assets/x.js", false)
+            .unwrap();
         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
         assert_eq!(response.headers()[header::ALLOW], "GET, HEAD");
     }
@@ -348,7 +363,10 @@ mod tests {
     #[test]
     fn head_has_the_length_of_the_file() {
         let dist = Dist::new("head", &[("assets/x.js", "12345")]);
-        let response = dist.files().serve(&Method::HEAD, "/assets/x.js").unwrap();
+        let response = dist
+            .files()
+            .serve(&Method::HEAD, "/assets/x.js", false)
+            .unwrap();
         assert_eq!(response.headers()[header::CONTENT_LENGTH], "5");
     }
 }

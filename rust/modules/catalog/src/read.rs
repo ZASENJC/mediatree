@@ -9,12 +9,10 @@ use mt_store::queries::library::stored_library_scrapers;
 use mt_store::queries::{
     get_all_library_settings, get_categories, get_folder_specials, get_library_password_hash,
     get_library_passwords, get_library_settings, get_media_roots, get_movie_detail, get_movies,
-    get_review_queue, has_any_library_setting, FolderNode, MoviePage, MovieQuery, QueryError,
-    ScraperAvailability,
+    get_review_queue, has_any_library_setting, FolderNode, MovieQuery, ScraperAvailability,
 };
 use mt_store::row::Row;
-use mt_store::ReadOnlyStore;
-use sdk::web::{self, is_truthy, path_int, Failure, JsonObject, Params};
+use sdk::web::{self, path_int, Failure, JsonObject, Params};
 use sdk::CommandName;
 use serde_json::json;
 
@@ -90,14 +88,6 @@ pub async fn movies(State(module): Module, mut params: Params) -> Answer {
     list(&module, params.finish(query)?).await
 }
 
-fn has_members(store: &ReadOnlyStore, category: i64) -> Result<bool, QueryError> {
-    let categories = get_categories(store.connection())?;
-    let found = categories
-        .iter()
-        .find(|row| row.integer("id") == Some(category));
-    Ok(found.is_some_and(|row| row.get("movie_ids").is_some_and(is_truthy)))
-}
-
 pub async fn favorites(State(module): Module, mut params: Params) -> Answer {
     let query = MovieQuery {
         tag: "favorite".to_owned(),
@@ -133,17 +123,7 @@ pub async fn loose_movies(State(module): Module, mut params: Params) -> Answer {
 async fn list(module: &Catalog, query: MovieQuery) -> Answer {
     let page = module
         .database
-        .read(move |store| {
-            let category = query.category_id;
-            // 查询函数照 Python 在这种情况下返回全部影片（DIFF-025）。
-            if category != 0 && !has_members(store, category)? {
-                return Ok(MoviePage {
-                    movies: Vec::new(),
-                    total: 0,
-                });
-            }
-            get_movies(store.connection(), &query)
-        })
+        .read(move |store| get_movies(store.connection(), &query))
         .await?;
     Ok(web::value(&page.to_value()))
 }

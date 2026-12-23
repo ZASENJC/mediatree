@@ -110,7 +110,6 @@ pub struct Episode {
 pub struct HttpRequest {
     pub url: String,
     pub headers: Vec<(String, String)>,
-    pub timeout_ms: u32,
 }
 
 #[derive(Debug, Clone)]

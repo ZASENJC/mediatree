@@ -4,7 +4,7 @@ import { callApi, findMovie, openSettings, PASSWORD, supports, USER } from './he
 test.describe('登录', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test('未登录打开深链接时显示登录页，密码不对有提示，登录后进入首页', async ({ page }) => {
+  test('未登录打开深链接时显示登录页，密码不对有提示，登录后回到原来的页面', async ({ page }) => {
     await page.goto('/favorites')
     await page.getByPlaceholder('输入账号').fill(USER)
     await page.getByPlaceholder('输入密码').fill('wrong-password')
@@ -14,6 +14,7 @@ test.describe('登录', () => {
     await page.getByPlaceholder('输入密码').fill(PASSWORD)
     await page.getByRole('button', { name: '登录' }).click()
     await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/favorites$/)
   })
 })
 
@@ -63,6 +64,63 @@ test('从文件夹或影片返回时，回到原来的滚动位置', async ({ pa
     await expect(page.locator(cards).last()).toBeVisible()
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY)), { message: `${url} 返回后的位置` }).toBe(before)
   }
+})
+
+test('首页改了文件夹，进去就是新内容；在详情页收藏后回来再进也是', async ({ page }) => {
+  await page.goto('/')
+  const card = page.locator('.home-poster-card', { hasText: '葬送的芙莉莲' })
+  const episodes = page.locator('.folder-episode-grid .media-grid-card.cursor-pointer')
+  const watched = episodes.getByTitle('已看', { exact: true })
+  const openFolder = async () => {
+    await card.locator('.home-poster-cover').click({ position: { x: 20, y: 60 } })
+    await expect(episodes).not.toHaveCount(0)
+  }
+  // 先进一次，让文件夹页记住旧内容。
+  await openFolder()
+  const count = await episodes.count()
+  await expect(watched).toHaveCount(0)
+  await page.goBack()
+
+  await card.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+  await page.locator('.glass-modal input').first().fill('葬送的芙莉莲（改）')
+  await page.locator('.glass-modal').getByRole('button', { name: '保存' }).click()
+  await expect(card).toContainText('葬送的芙莉莲（改）')
+  await card.hover()
+  await card.getByRole('button', { name: '标记已看' }).click()
+  await expect(card.getByRole('button', { name: '取消已看' })).toBeVisible()
+  await openFolder()
+  await expect(page.locator('main')).toContainText('葬送的芙莉莲（改）')
+  await expect(watched).toHaveCount(count)
+
+  const favorite = (name: string) => page.getByRole('button', { name, exact: true })
+  await episodes.first().click()
+  await favorite('收藏').click()
+  await expect(favorite('已收藏')).toBeVisible()
+  await page.goBack()
+  await episodes.first().click()
+  await expect(favorite('已收藏')).toBeVisible()
+  await favorite('已收藏').click()
+  await expect(favorite('收藏')).toBeVisible()
+
+  // 反过来：在文件夹页取消已看，回到首页也跟着变。
+  await page.goBack()
+  await episodes.first().hover()
+  const saved = page.waitForResponse(res => res.request().method() !== 'GET' && res.url().includes('/watched'))
+  await episodes.first().getByRole('button', { name: '取消已看' }).click()
+  await saved
+  await expect(watched).toHaveCount(count - 1)
+  await page.goBack()
+  await expect(card.getByRole('button', { name: '标记已看' })).toBeAttached()
+  await expect(card.getByTitle('未观看 1 集')).toBeVisible()
+
+  // 在文件夹页改标题，当前页也要跟着变。
+  await openFolder()
+  await episodes.first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+  await page.locator('.glass-modal input').first().fill('葬送的芙莉莲 第一集（改）')
+  await page.locator('.glass-modal').getByRole('button', { name: '保存' }).click()
+  await expect(page.locator('.folder-episode-grid')).toContainText('葬送的芙莉莲 第一集（改）')
 })
 
 test('不存在的影片显示未找到', async ({ page }) => {

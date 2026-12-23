@@ -50,7 +50,7 @@
 - 上传的包解到 `$DATA_DIR/plugins/.staging/`，查过清单再交给 host 试运行和换入。数据库没写成时撤下刚装的版本。
 - 新装和更新后的插件都是停用的，内容变了要用户自己再启用（DIFF-120）。
 - 旧的 Python 插件（入口是 `.py`）总是显示为停用并说明原因。`$DATA_DIR/scraper_plugins/` 里的原文件不动
-  （DIFF-014）。
+  （DIFF-014）。正在用它的媒体库改用默认刮削器，任务结果的 `errors` 里说明一次。
 - 内置刮削器停用后只是不再被选用，进程照常运行，因为 TMDB 的只读接口还要用它。它的清单与 Python 逐字相同，
   换回 Python 版时不用改写数据库。
 - 停用插件不改媒体库的设置，刮削时改用默认来源，再启用就恢复。
@@ -103,7 +103,7 @@
 - `key` 是 `md5(url)` 十六进制的前 16 位。`path` 是 `<data_dir>/<目录>/<key>.jpg`，`data_dir` 保持配置里的写法。
   `movies.cover_local` 存 `key`，`movies.episode_still_local` 存 `path`，与 Python 相同。
 - 幂等：文件已存在就直接返回，不联网。同一地址的并发请求只下载一次。
-- 只接受 `mt-net` 图片白名单内的地址，下载超时 30 秒。metadata 最多等 40 秒。
+- 只接受图片白名单内的地址（见 `modules/artwork/README.md`），下载超时 30 秒。metadata 最多等 40 秒。
 - 失败返回非 2xx 和 `{"detail": "<中文原因>", "code": "…"}`：`400 invalid_arguments`、`403 url_not_allowed`、
   `502 download_failed`、`415 not_an_image`。metadata 对它们一视同仁，按没有图片处理，不重试。
 

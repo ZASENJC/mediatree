@@ -11,8 +11,9 @@ import { TaskList } from '../../components/TaskList'
 import { AccountPanel } from './AccountPanel'
 import { AutoBackupPanel } from './AutoBackupPanel'
 import { BackupPanel } from './BackupPanel'
+import { FontsPanel } from './FontsPanel'
 import { ServicesPanel } from './ServicesPanel'
-import { btnDark, btnPrimary, cardClass, inputClass, labelClass, messageClass, OptionRow, sectionTitle, Switch } from './settingsUi'
+import { btnDark, btnPrimary, cardClass, inputClass, labelClass, messageClass, OptionRow, PluginSites, ScraperFallback, sectionTitle, Switch } from './settingsUi'
 import { ThemePanel } from './ThemePanel'
 import { UpdatePanel } from './UpdatePanel'
 import { useLibraryScan, type LibraryScan } from './useLibraryScan'
@@ -27,6 +28,8 @@ type SettingsTabId = 'general' | 'security' | 'library' | 'scraper' | 'data' | '
 interface SettingsProps {
   open?: boolean
   onClose?: () => void
+  /** `?tab=data` 直接打开那一页。 */
+  search?: string
 }
 
 const SETTINGS_TABS: { id: SettingsTabId; label: string }[] = [
@@ -70,7 +73,7 @@ function ScanProgress({ scan }: { scan: LibraryScan }) {
   )
 }
 
-export default function Settings({ open = true, onClose }: SettingsProps = {}) {
+export default function Settings({ open = true, onClose, search }: SettingsProps = {}) {
   const nativeApp = isNativeApp()
   const [librariesLoading, setLibrariesLoading] = useState(true)
 
@@ -82,7 +85,10 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
   const [serverMsg, setServerMsg] = useState('')
   const [hideHomeTitleText, setHideHomeTitleText] = useState(() => getUiPrefs().hideHomeTitleText || false)
   const [showSourceName, setShowSourceName] = useState(() => getUiPrefs().showSourceName || false)
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('general')
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(() => {
+    const wanted = new URLSearchParams(search).get('tab')
+    return SETTINGS_TABS.find(tab => tab.id === wanted)?.id ?? 'general'
+  })
   const [closing, setClosing] = useState(false)
   const [settingsScrollbarVisible, setSettingsScrollbarVisible] = useState(false)
 
@@ -193,6 +199,9 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
         await api.setLibraryPassword(media_root, libPasswords[media_root])
       }
       setLibMsg('已保存')
+      setLibraries(prev => prev.map(lib => lib.path === media_root && lib.settings
+        ? { ...lib, settings: { ...lib.settings, scraper_fallback_from: undefined } }
+        : lib))
     } catch (error) {
       setLibMsg(`保存失败：${errorText(error)}`)
     }
@@ -362,6 +371,8 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
 
         <ThemePanel />
       </div>
+
+      <FontsPanel />
     </div>
   )
 
@@ -425,6 +436,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
                   />
                 </label>
               </div>
+              <ScraperFallback setting={lib.settings} plugins={plugins} options={scrapers} />
               <div className="settings-library-footer">
                 <div className="settings-library-status">
                   {scan && <ScanProgress scan={scan} />}
@@ -549,6 +561,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
                     {plugin.name} · v{plugin.version} · {plugin.supported_media_types.join(', ') || '通用'}
                   </p>
                   {plugin.description && <p className="mt-1 text-xs text-gray-500">{plugin.description}</p>}
+                  <PluginSites hosts={plugin.net_hosts} />
                   {plugin.error && <p className="mt-1 text-xs text-red-400">{plugin.error}</p>}
                 </div>
                 <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] text-gray-400">

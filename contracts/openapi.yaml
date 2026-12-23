@@ -82,6 +82,32 @@ paths:
                         type: boolean
                       data_dir_writable:
                         type: boolean
+        "503":
+          description: "A probe failed, or the gateway has no account state yet. A damaged database also has detail and code."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, checks]
+                additionalProperties: false
+                properties:
+                  status:
+                    type: string
+                    const: "error"
+                  checks:
+                    type: object
+                    required: [database, data_dir_writable]
+                    additionalProperties: false
+                    properties:
+                      database:
+                        type: boolean
+                      data_dir_writable:
+                        type: boolean
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                    const: "database_damaged"
         "405":
           description: "POST /api/health. Starlette answers 405 with an Allow header."
           headers:
@@ -4636,7 +4662,7 @@ components:
 
     ScraperPlugin:
       type: object
-      description: "Row of /api/scraper-plugins. All ten keys are always present: Python normalises missing DB values to empty strings and false instead of omitting them."
+      description: "Row of /api/scraper-plugins. The ten required keys are always present: Python normalises missing DB values to empty strings and false instead of omitting them."
       required: [name, version, label, description, supported_media_types, enabled, builtin, installed_at, updated_at, error]
       additionalProperties: false
       properties:
@@ -4662,6 +4688,11 @@ components:
           type: string
         error:
           type: string
+        net_hosts:
+          type: array
+          description: "Rust only. The sites an uploaded plugin states in permissions.net, for the user to see before enabling it. Absent for built-in and Python plugins."
+          items:
+            type: string
 
     ScrapeSearchResult:
       type: object
@@ -4711,6 +4742,9 @@ components:
         enabled:
           type: integer
           description: "0 or 1: the SQLite INTEGER column serialised unchanged."
+        scraper_fallback_from:
+          type: string
+          description: "The stored scraper when it cannot be used; `scraper` is what runs instead (DIFF-064, DIFF-014)."
 
     MediaRootItem:
       type: object

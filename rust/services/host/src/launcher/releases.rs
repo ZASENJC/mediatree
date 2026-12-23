@@ -1,10 +1,12 @@
 //! `data/releases/`: the installed application packages, which one is to run, and how its
 //! first start went.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use crate::logs::{say, LogLevel};
 use crate::version::weight;
@@ -47,7 +49,8 @@ pub(crate) struct Choice {
 pub(crate) enum Progress {
     /// Started this many times, never successfully.
     Attempts(u32),
-    /// It has worked before, so later trouble is not a reason to leave it.
+    /// It has worked before, so later trouble is no reason to leave it, unless its files are
+    /// damaged.
     Works,
 }
 
@@ -266,10 +269,38 @@ fn is_version_name(name: &str) -> bool {
         })
 }
 
+fn manifest(dir: &Path) -> Value {
+    let manifest = std::fs::read(dir.join("manifest.json")).unwrap_or_default();
+    serde_json::from_slice(&manifest).unwrap_or_default()
+}
+
+/// The first file of the application in `dir` that is not what its manifest says. Reads all
+/// of them, which takes a moment.
+pub(crate) fn damaged_file(dir: &Path) -> Option<String> {
+    let manifest = manifest(dir);
+    let mut files = manifest["files"].as_object()?.iter();
+    let damaged = files.find(|(name, expected)| {
+        let actual = sha256(&dir.join(name)).ok();
+        actual.as_deref() != expected.as_str()
+    });
+    damaged.map(|(name, _)| name.clone())
+}
+
+fn sha256(file: &Path) -> std::io::Result<String> {
+    let mut file = std::fs::File::open(file)?;
+    let mut hash = Sha256::new();
+    let mut part = vec![0; 1 << 16];
+    loop {
+        match file.read(&mut part)? {
+            0 => return Ok(format!("{:x}", hash.finalize())),
+            read => hash.update(&part[..read]),
+        }
+    }
+}
+
 /// Whether `dir` holds an application this image can start. A Python package is none.
 fn is_application(dir: &Path) -> bool {
-    let manifest = std::fs::read(dir.join("manifest.json")).unwrap_or_default();
-    let manifest: Value = serde_json::from_slice(&manifest).unwrap_or_default();
+    let manifest = manifest(dir);
     ["bin/mt-host", "VERSION", "frontend/dist/index.html"]
         .iter()
         .all(|file| dir.join(file).is_file())

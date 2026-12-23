@@ -139,8 +139,14 @@ pub fn build_search_queries<S: AsRef<str>>(names: &[S]) -> Vec<String> {
     for (query, is_title) in variants {
         let query = collapse_spaces(&query);
         let key = query.to_lowercase();
-        if !query.is_empty() && !queries.iter().any(|(seen, _)| seen.to_lowercase() == key) {
-            queries.push((query, is_title));
+        let seen = queries
+            .iter_mut()
+            .find(|(seen, _)| seen.to_lowercase() == key);
+        match seen {
+            // A later name can prove what an earlier one left open: `1917`, `1917 (2019)`.
+            Some((_, is_proven)) => *is_proven |= is_title,
+            None if query.is_empty() => {}
+            None => queries.push((query, is_title)),
         }
     }
     queries.retain(|(query, is_title)| *is_title || is_useful_search_query(query));

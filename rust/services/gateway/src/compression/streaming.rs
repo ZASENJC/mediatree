@@ -11,8 +11,8 @@ use std::io::{self, Write};
 use std::sync::Arc;
 
 use axum::body::{Body, BodyDataStream};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
+use axum::http::{response::Parts, StatusCode};
+use axum::response::Response;
 use bytes::{Bytes, BytesMut};
 use flate2::{write::GzEncoder, Compression};
 use futures_util::{stream, StreamExt};
@@ -61,55 +61,65 @@ impl Input {
             self.remaining.split_to(limit.min(self.remaining.len())),
         ))
     }
+
+    /// The whole body again, after `prefix` was read from it.
+    fn unread(self, prefix: Bytes) -> Body {
+        let read = [prefix, self.remaining].map(Ok);
+        Body::from_stream(stream::iter(read).chain(self.source))
+    }
 }
 
 /// A matching conditional GET discards the body. The prefix alone selects its
-/// representation metadata without constructing or admitting a codec.
+/// representation metadata without constructing a codec.
 pub(super) async fn reaches_threshold(body: Body) -> io::Result<bool> {
     Ok(Input::new(body).probe_prefix().await?.len() == MIN_COMPRESS_BYTES)
 }
 
 /// Probe an unknown length only when the client can accept a short identity body.
 /// Otherwise gzip can start at the first slice, even for a short duplex response.
+///
+/// With every encoder busy the response goes out uncompressed at once. That includes a
+/// client that refuses identity: RFC 9110 section 12.4.1 lets a server disregard the field.
 pub(crate) async fn stream_response(
     response: Response,
     declared: Option<usize>,
     pool: &GzipPool,
     probe_threshold: bool,
 ) -> Response {
-    let (mut parts, body) = response.into_parts();
+    if !(probe_threshold && declared.is_none()) {
+        let Some(permit) = pool.try_acquire() else {
+            return response;
+        };
+        let (parts, body) = response.into_parts();
+        return encoded(parts, Input::new(body), None, permit);
+    }
+    let (parts, body) = response.into_parts();
     let mut input = Input::new(body);
-    let prefix = if probe_threshold && declared.is_none() {
-        match input.probe_prefix().await {
-            Ok(bytes) if bytes.len() < MIN_COMPRESS_BYTES => {
-                return Response::from_parts(parts, Body::from(bytes));
-            }
-            Ok(bytes) => Some(bytes),
-            Err(error) => {
-                tracing::warn!(%error, "could not read the gzip negotiation prefix");
-                return crate::local::json_response(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    &serde_json::json!({"detail": "Internal Server Error"}),
-                );
-            }
+    let prefix = match input.probe_prefix().await {
+        Ok(bytes) if bytes.len() < MIN_COMPRESS_BYTES => {
+            return Response::from_parts(parts, Body::from(bytes));
         }
-    } else {
-        None
+        Ok(bytes) => bytes,
+        Err(error) => {
+            tracing::warn!(%error, "could not read the gzip negotiation prefix");
+            return crate::local::json_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &serde_json::json!({"detail": "Internal Server Error"}),
+            );
+        }
     };
-    // 04 §7: notify the client within one second when routing already knows the module is
-    // offline. All other responses retain the usual bounded wait before headers are sent.
-    let permit = if parts
-        .extensions
-        .get::<crate::service::OfflineModule>()
-        .is_some()
-    {
-        pool.try_acquire()
-    } else {
-        pool.acquire().await
-    };
-    let Some(permit) = permit else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
+    match pool.try_acquire() {
+        Some(permit) => encoded(parts, input, Some(prefix), permit),
+        None => Response::from_parts(parts, input.unread(prefix)),
+    }
+}
+
+fn encoded(
+    mut parts: Parts,
+    input: Input,
+    prefix: Option<Bytes>,
+    permit: OwnedSemaphorePermit,
+) -> Response {
     set_gzip_headers(&mut parts.headers);
     // Record when the final encoded frame is yielded so a later poll for EOF stays
     // successful even if an idle consumer's deadline timer has already run.

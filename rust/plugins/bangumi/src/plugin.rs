@@ -40,13 +40,14 @@
 
 use crate::api::{
     detail_cache_key, detail_url, project_detail_row, project_search_row, search_cache_key,
-    search_url, DetailRow, SearchRow, ACCEPT, CACHE_TTL_SECS, HTTP_TIMEOUT_MS, USER_AGENT,
+    search_url, DetailRow, SearchRow, ACCEPT, CACHE_TTL_SECS, USER_AGENT,
 };
 use crate::convert::{apply_fields_from_detail, ApplyFields};
 use crate::json;
 use crate::pyjson::Json;
 use mt_naming::{
-    build_search_queries, candidate_title_matches, clean_search_title, is_specific_search_query,
+    build_search_queries, candidate_title_matches, clean_search_title, is_exact_title,
+    is_specific_search_query, release_year, short_title, YearFit, YearOf,
 };
 use plugin_support::error::{Error, Failures};
 
@@ -70,6 +71,7 @@ pub const ALIAS_COLLECT_CAP: usize = 5;
 pub const ALIAS_QUERY_CAP: usize = 3;
 /// The `type=6` fallback's query parameter (`bangumi_scraper.py:129`).
 pub const LIVE_ACTION_TYPE: &str = "6";
+const ANIME_TYPE: &str = "2";
 
 // --------------------------------------------------------------------------- //
 // WIT-shaped records
@@ -510,6 +512,26 @@ fn search_or_record(
     }
 }
 
+/// Searches for a title of a character or two (DIFF-144). Everything contains those, so only
+/// the exact title in the right year will do. Books, music and games are left out.
+fn by_short_title(
+    host: &mut impl Host,
+    ctx: &ScrapeContext,
+    title: &str,
+    year: i64,
+    failures: &mut Failures,
+) -> Result<Option<SearchRow>, Error> {
+    for bangumi_type in [ANIME_TYPE, LIVE_ACTION_TYPE] {
+        let rows = search_or_record(host, ctx, title, Some(bangumi_type), failures)?;
+        let is_match =
+            |row: &SearchRow| is_named(row, title) && year_fit(row, Some(year)) != YearFit::Other;
+        if let Some(row) = choose(&rows, Some(year), title, is_match) {
+            return Ok(Some(row));
+        }
+    }
+    Ok(None)
+}
+
 /// The three-stage fallback, factored out so tests can drive it directly.
 fn resolve_with(
     host: &mut impl Host,
@@ -520,15 +542,27 @@ fn resolve_with(
     let raw_title = search_name;
     // `clean_search_title(search_name, [code])` (`bangumi_scraper.py:62`).
     let clean_title = clean_search_title(&[raw_title, code]);
+    let mut failures = Failures::default();
+    // Each season is an entry of its own here, so the year of a season counts, and the year
+    // of the series in the name of a season does not.
+    let short = short_title(raw_title).filter(|(_, stated)| stated.of != YearOf::Series);
+    if let Some((title, stated)) = &short {
+        let found = by_short_title(host, ctx, title, stated.year, &mut failures)?;
+        if let Some(found) = found {
+            return resolved(host, ctx, &found, failures);
+        }
+    }
     if clean_title.is_empty() {
         // `:63-65` - not a single request is made.
         host.log(
             INFO,
             &format!("  Bangumi: no clean title for raw_title='{raw_title}', skipping search"),
         );
-        return Ok(None);
+        return failures.finish(None);
     }
 
+    let year = release_year(raw_title).filter(|year| year.of != YearOf::Series);
+    let year = year.map(|year| year.year);
     let mut names = vec![clean_title.as_str(), raw_title, code];
     let queries = build_search_queries(&names);
     let primary_query = queries
@@ -537,7 +571,7 @@ fn resolve_with(
         .unwrap_or_else(|| clean_title.clone());
     let mut seen_original_titles: Vec<String> = Vec::new();
     let mut best: Option<SearchRow> = None;
-    let mut failures = Failures::default();
+    let fits = |row: &SearchRow| short.is_none() || year_fit(row, year) != YearFit::Other;
 
     // ---- stage 1: multi-query loop (bangumi_scraper.py:73-112) ------------
     for query in &queries {
@@ -567,13 +601,12 @@ fn resolve_with(
             {
                 seen_original_titles.push(candidate.original_title.clone());
             }
-            let matched = candidate_matches(candidate, &clean_title, query, code)
-                || relaxed_accept(query, &primary_query, results.len(), query);
-            if matched {
-                best = Some(candidate.clone());
-                break;
-            }
         }
+        best = choose(&results, year, &clean_title, |candidate| {
+            fits(candidate)
+                && (candidate_matches(candidate, &clean_title, query, code)
+                    || relaxed_accept(query, &primary_query, results.len(), query))
+        });
         if best.is_some() {
             break;
         }
@@ -603,14 +636,11 @@ fn resolve_with(
             if results.is_empty() {
                 continue;
             }
-            for candidate in results.iter().take(MATCH_WINDOW) {
-                let matched = candidate_matches(candidate, &clean_title, query, code)
-                    || relaxed_accept(query, &primary_query, results.len(), query);
-                if matched {
-                    best = Some(candidate.clone());
-                    break;
-                }
-            }
+            best = choose(&results, year, &clean_title, |candidate| {
+                fits(candidate)
+                    && (candidate_matches(candidate, &clean_title, query, code)
+                        || relaxed_accept(query, &primary_query, results.len(), query))
+            });
             if best.is_some() {
                 break;
             }
@@ -664,14 +694,11 @@ fn resolve_with(
                 if results.is_empty() {
                     continue;
                 }
-                for candidate in results.iter().take(MATCH_WINDOW) {
-                    let matched = candidate_matches(candidate, &clean_title, query, code)
-                        || relaxed_accept(query, &anchor, results.len(), query);
-                    if matched {
-                        best = Some(candidate.clone());
-                        break;
-                    }
-                }
+                best = choose(&results, year, &clean_title, |candidate| {
+                    fits(candidate)
+                        && (candidate_matches(candidate, &clean_title, query, code)
+                            || relaxed_accept(query, &anchor, results.len(), query))
+                });
                 if best.is_some() {
                     break;
                 }
@@ -686,8 +713,16 @@ fn resolve_with(
         );
         return failures.finish(None);
     };
+    resolved(host, ctx, &best, failures)
+}
 
-    // ---- detail + projection (bangumi_scraper.py:203-209) ----------------
+/// Detail and projection (`bangumi_scraper.py:203-209`).
+fn resolved(
+    host: &mut impl Host,
+    ctx: &ScrapeContext,
+    best: &SearchRow,
+    mut failures: Failures,
+) -> Result<Option<Resolved>, Error> {
     let detail = BangumiScraper.fetch_detail(host, ctx, &best.source_id)?;
     // `:204-205` - a successful fetch with an empty title is treated as a miss.
     let Some(detail) = detail.filter(|detail| !detail.title.is_empty()) else {
@@ -700,6 +735,32 @@ fn resolve_with(
         // `data["_search_match_passed"] = True` (`:208`).
         search_match_passed: true,
     }))
+}
+
+/// The first match among the leading rows, unless a match further down fits the year in the
+/// name better (DIFF-139). Within a year the exact title goes first.
+fn choose(
+    rows: &[SearchRow],
+    year: Option<i64>,
+    clean_title: &str,
+    is_match: impl Fn(&SearchRow) -> bool,
+) -> Option<SearchRow> {
+    let ranked = rows.iter().enumerate().filter_map(|(index, row)| {
+        let fit = year_fit(row, year);
+        let is_considered = fit != YearFit::Other || index < MATCH_WINDOW;
+        let is_longer = fit != YearFit::Other && !is_named(row, clean_title);
+        (is_considered && is_match(row)).then_some(((fit, is_longer), row))
+    });
+    let best = ranked.min_by_key(|(rank, _)| *rank);
+    best.map(|(_, row)| row.clone())
+}
+
+fn year_fit(row: &SearchRow, year: Option<i64>) -> YearFit {
+    YearFit::of(year, row.release_date.as_deref().unwrap_or(""))
+}
+
+fn is_named(row: &SearchRow, name: &str) -> bool {
+    is_exact_title(&row.title, name) || is_exact_title(&row.original_title, name)
 }
 
 /// `candidate_title_matches(candidate, clean_title, query, code)`.
@@ -1084,7 +1145,7 @@ pub fn request_headers() -> Vec<(String, String)> {
 }
 
 /// Builds the request the plugin would send, without sending it. Used by the
-/// request-level tests so a wrong header or timeout is a test failure rather than a
+/// request-level tests so a wrong header is a test failure rather than a
 /// review comment.
 #[must_use]
 pub fn build_request(url: &str) -> HttpRequest {
@@ -1093,7 +1154,8 @@ pub fn build_request(url: &str) -> HttpRequest {
         url: url.to_string(),
         headers: request_headers(),
         body: None,
-        timeout_ms: HTTP_TIMEOUT_MS,
+        // As long as the user allows.
+        timeout_ms: 0,
     }
 }
 
@@ -1105,7 +1167,6 @@ mod tests {
     fn request_shape_matches_the_recorded_headers() {
         let request = build_request("https://api.bgm.tv/v0/subjects/8");
         assert_eq!(request.method, "GET");
-        assert_eq!(request.timeout_ms, 10_000);
         assert!(request
             .headers
             .contains(&("User-Agent".to_string(), USER_AGENT.to_string())));

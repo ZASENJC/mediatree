@@ -11,8 +11,7 @@ use crate::sql::REVIEW_QUEUE_COLUMNS;
 
 /// `database.py:1126-1138` — `get_categories`.
 ///
-/// `movie_ids` is decoded into an array; invalid JSON becomes `[]` **here**
-/// (unlike the same column's use as a filter, where Python lets it raise).
+/// `movie_ids` is decoded into an array; invalid JSON becomes `[]`.
 /// Ordered `created_at DESC` with no secondary key (DIFF-029 territory: two
 /// categories created in the same second come back in table order).
 ///
@@ -166,7 +165,8 @@ pub struct ScraperAvailability {
     /// Names of built-in plugins the operator disabled or hid
     /// (`scraper_plugins` rows with `builtin=1`).
     pub disabled_builtins: Vec<String>,
-    /// Names of enabled uploaded plugins (`builtin=0, enabled=1, deleted!=1`).
+    /// Names of enabled uploaded plugins (`builtin=0, enabled=1, deleted!=1`), without the
+    /// Python ones: they cannot run any more (DIFF-014).
     pub enabled_plugins: Vec<String>,
     /// `default_scraper_name_sync()`'s result, used as the last resort.
     pub default_scraper: String,
@@ -204,6 +204,7 @@ impl ScraperAvailability {
             conn,
             "SELECT name, COALESCE(builtin, 0)!=0, \
              COALESCE(enabled, 0)!=0 AND COALESCE(deleted, 0)=0 \
+             AND (COALESCE(builtin, 0)!=0 OR COALESCE(entrypoint, '') NOT LIKE '%.py') \
              FROM scraper_plugins ORDER BY name",
             &[],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),

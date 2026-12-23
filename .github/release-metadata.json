@@ -4,6 +4,10 @@
     "reason": "应用包级更新；不需要完整 Docker 镜像更新。"
   },
   "versions": {
+    "1.1.03": {
+      "requires_image_update": false,
+      "reason": "应用包级更新；本版本修复磁盘掉线后扫描误删影片记录，不需要完整 Docker 镜像更新。"
+    },
     "1.1.02": {
       "requires_image_update": false,
       "reason": "应用包级更新；本版本包含账号初始化、配置文件写入和更新包校验的安全修复，不需要完整 Docker 镜像更新。"

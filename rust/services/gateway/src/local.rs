@@ -126,10 +126,19 @@ pub fn validate_new_credentials(username: &str, password: &str) -> Result<(), Au
     Ok(())
 }
 
+const DAMAGED: &str = "数据库已损坏，请在设置的备份里用备份恢复";
+const DAMAGED_CODE: &str = "database_damaged";
+
+/// `503` instead of an answer that failed because the database is damaged.
+pub(crate) fn database_damaged() -> Response {
+    let body = json!({ "detail": DAMAGED, "code": DAMAGED_CODE });
+    json_response(StatusCode::SERVICE_UNAVAILABLE, &body)
+}
+
 /// The `checks` object of `/api/health`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HealthChecks {
-    /// The database answered.
+    /// The database works.
     pub database: bool,
     /// The data directory accepted a write.
     pub data_dir_writable: bool,
@@ -174,6 +183,15 @@ impl HealthChecks {
         let mut body = self.body();
         body["status"] = "error".into();
         body["detail"] = "服务尚未就绪".into();
+        json_response(StatusCode::SERVICE_UNAVAILABLE, &body)
+    }
+
+    /// `503` for a database that has to be restored. The route is public: no paths, no causes.
+    #[must_use]
+    pub fn damaged(self) -> Response {
+        let mut body = self.body();
+        body["detail"] = DAMAGED.into();
+        body["code"] = DAMAGED_CODE.into();
         json_response(StatusCode::SERVICE_UNAVAILABLE, &body)
     }
 }

@@ -11,6 +11,8 @@ use super::{optional, run, Outcome};
 use crate::error::sqlite_error;
 
 const WEB_USER_ID: &str = "web";
+/// The tag of movies that were watched.
+pub(super) const WATCHED: &str = "watched";
 const WATCHED_THRESHOLD: f64 = 0.9;
 const CONTINUE_WATCHING_MIN_SECONDS: f64 = 60.0;
 const TICKS_PER_SECOND: f64 = 10_000_000.0;
@@ -137,22 +139,14 @@ pub fn clear_watched(tx: &Transaction<'_>, movie_id: i64) -> Result<(), Storaged
     Ok(())
 }
 
-/// Whether removing this row would lose something a scan cannot find again: what
-/// [`is_in_use`] looks for, chosen pictures and edited names.
-///
-/// Edits of a scraped movie look like scraped values and are not noticed.
-pub fn has_user_data(tx: &Transaction<'_>, movie_id: i64) -> Result<bool, StoragedError> {
-    Ok(is_in_use(tx, movie_id)?
-        || exists(
-            tx,
-            "SELECT EXISTS(SELECT 1 FROM movies WHERE id=?1 AND ( \
-                (cover_local!='' AND instr(cover_local, '/')=0 AND COALESCE(cover_remote, '')='') \
-                OR (fanart_local!='' AND instr(fanart_local, '/')=0) \
-                OR (scraper_source IS NULL AND (actress!='' OR (title!='' AND title IS NOT clean_title \
-                    AND title IS NOT CASE WHEN json_valid(local_metadata) \
-                        THEN json_extract(local_metadata, '$.nfo.title') END)))))",
-            movie_id,
-        )?)
+/// Whether a movie was played, by the web player or according to the user.
+pub(super) fn has_progress(tx: &Transaction<'_>, movie_id: i64) -> Result<bool, StoragedError> {
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM user_data WHERE item_id=CAST(?1 AS TEXT) \
+             AND (playback_position_ticks!=0 OR play_count!=0 OR played!=0)) \
+         OR EXISTS(SELECT 1 FROM tags WHERE movie_id=?1 AND tag='{WATCHED}')"
+    );
+    exists(tx, &sql, movie_id)
 }
 
 /// Whether a movie has progress, tags (favorites are one) or categories.

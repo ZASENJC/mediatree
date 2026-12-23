@@ -436,6 +436,69 @@ fn a_version_that_keeps_crashing_gives_way_to_the_image() {
     assert!(host.stop().success());
 }
 
+/// DIFF-146. Whether a disk lost a file is certain, other reasons to crash are not: the next
+/// start may well succeed, so the version stays.
+#[test]
+fn a_version_that_has_worked_is_left_only_when_its_files_are_damaged() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    let crash = "echo x >> \"$DATA_DIR/attempts\"\nexit 7\n";
+    host.install("1.3.00", Some(crash));
+    write(&host.releases("starting"), "1.3.00 ok\n");
+    let manifest = host.releases("1.3.00/manifest.json");
+    let intact = std::fs::read_to_string(&manifest).expect("manifest");
+    assert_eq!(host.restart("updater"), 202);
+    let errors = dir.path().join("stderr");
+    wait("the hint", Duration::from_secs(20), || {
+        let errors = std::fs::read_to_string(&errors).expect("stderr");
+        errors
+            .contains("删除数据目录里的 releases/current")
+            .then_some(())
+    });
+    let attempts = std::fs::read_to_string(host.data.join("attempts")).expect("attempts");
+    assert_eq!(attempts.lines().count(), 3);
+    assert_eq!(
+        [host.release("failed"), host.release("current")],
+        ["", "1.3.00"]
+    );
+
+    let mut manifest_now: serde_json::Value = serde_json::from_str(&intact).expect("json");
+    manifest_now["files"] = json!({ "bin/mt-host": "0".repeat(64) });
+    write(&manifest, &manifest_now.to_string());
+    host.wait_for("gateway", 2);
+    assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
+    let failed = host.release("failed");
+    assert_eq!(failed, "1.3.00\n程序文件已损坏：bin/mt-host\n");
+    assert!(host.stop().success());
+}
+
+/// The supervisor of a damaged version may well run, without anybody reaching the page.
+#[test]
+#[ignore = "takes more than half a minute"]
+fn a_version_that_has_worked_is_left_when_one_of_its_modules_is_damaged() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    host.install("1.3.00", None);
+    write(&host.releases("starting"), "1.3.00 ok\n");
+    let manifest = host.releases("1.3.00/manifest.json");
+    let text = std::fs::read_to_string(&manifest).expect("manifest");
+    let mut content: serde_json::Value = serde_json::from_str(&text).expect("json");
+    content["files"] = json!({ "bin/mt-gateway": "0".repeat(64) });
+    write(&manifest, &content.to_string());
+    assert_eq!(host.restart("updater"), 202);
+    let failed = wait("the failure", Duration::from_secs(60), || {
+        Some(host.release("failed")).filter(|failed| !failed.is_empty())
+    });
+    assert_eq!(failed, "1.3.00\n程序文件已损坏：bin/mt-gateway\n");
+    host.wait_for("gateway", 3);
+    assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
+    assert!(host.stop().success());
+}
+
 /// The user's machine loses its power several times while a good version is on trial.
 #[test]
 #[cfg(target_os = "linux")]

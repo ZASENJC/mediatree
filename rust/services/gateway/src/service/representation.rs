@@ -107,9 +107,9 @@ async fn encode_or_revalidate(
             return original;
         }
     }
-    // A deadline or admission failure can replace the negotiated response. Keep
-    // its status and only send its plain error payload when the client accepts it.
-    if negotiated.status().is_server_error() {
+    // The error may have found no free encoder, or a deadline replaced the response. Keep
+    // the status and only send a plain error payload when the client accepts it.
+    if negotiated.status().is_server_error() || negotiated.status().is_client_error() {
         compression::vary_accept_encoding(negotiated.headers_mut());
         if !choice.identity_allowed && !negotiated.headers().contains_key(header::CONTENT_ENCODING)
         {

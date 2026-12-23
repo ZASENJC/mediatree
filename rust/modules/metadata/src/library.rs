@@ -227,7 +227,11 @@ impl Metadata {
         let library = request.media_root.as_str();
         let (scrapers, settings) = self.library(library).await.map_err(internal)?;
         if !settings.enabled || settings.scraper == NONE {
-            return Ok(json!({ "total": 0, "scraper": settings.scraper }));
+            let mut result = json!({ "total": 0, "scraper": settings.scraper });
+            if let Some(notice) = settings.notice() {
+                result["errors"] = json!([reason(&notice, 1)]);
+            }
+            return Ok(result);
         }
         let config = self.platform.config().snapshot();
         let parallel = bounded(config.get("scrape_concurrency_per_library"), 4);
@@ -269,6 +273,9 @@ impl Metadata {
             state.total = counts.success + counts.failed + counts.skipped + remaining;
             state.counts = counts;
             state.reasons.clone_from(&checkpoint.reasons);
+            state
+                .reasons
+                .extend(settings.notice().map(|text| (text, 1)));
             state.missing.clone_from(&checkpoint.missing);
         });
 
@@ -684,7 +691,7 @@ impl Job<'_> {
         let errors: Vec<_> = state
             .reasons
             .iter()
-            .map(|(message, count)| json!({ "message": message, "count": count }))
+            .map(|(message, count)| reason(message, *count))
             .collect();
         json!({
             "total": state.total,
@@ -695,6 +702,10 @@ impl Job<'_> {
             "errors": errors,
         })
     }
+}
+
+fn reason(message: &str, count: u64) -> Value {
+    json!({ "message": message, "count": count })
 }
 
 /// 任务失败时给用户看的话，细节进日志。

@@ -25,8 +25,9 @@ const entry = (version: string): VersionEntry =>
   ({ version, display_version: version, published_at: '', html_url: '', source: 'github-release', size: 1 })
 
 /** 正在运行应用包 1.1.05，镜像自带 1.1.03。 */
-async function open({ rollback = '', current = '1.1.05', versions = [] as string[], check }: {
+async function open({ rollback = '', note, current = '1.1.05', versions = [] as string[], check }: {
   rollback?: string
+  note?: string
   current?: string
   versions?: string[]
   check?: () => Promise<UpdateCheckResult>
@@ -34,7 +35,7 @@ async function open({ rollback = '', current = '1.1.05', versions = [] as string
   const info = { runtime_version: current, current_source: 'app-package' as const, base_version: '1.1.03' }
   vi.spyOn(api, 'getVersion').mockResolvedValue({ version: current, ...info })
   vi.spyOn(api, 'updateStatus').mockResolvedValue({
-    status: 'idle', version: '', downloaded: 0, total: 0, message: '', can_rollback: rollback !== '', rollback_version: rollback,
+    status: 'idle', version: '', downloaded: 0, total: 0, message: '', can_rollback: rollback !== '', rollback_version: rollback, rollback_note: note,
   } satisfies UpdateStatus)
   vi.spyOn(api, 'checkForUpdates').mockImplementation(check ?? (async () =>
     ({ ...info, current_version: current, has_update: false, versions: versions.map(entry) })))
@@ -110,6 +111,17 @@ describe('换回另一个已安装的版本', () => {
     await open({ rollback: '1.1.04', versions: ['1.1.05', '1.1.04'] })
     expect(buttons()).toContain('回滚此版本')
     expect(buttons()).not.toContain('切换到此版本')
+  })
+
+  it('不能换回去时，在按钮的位置说明原因；有按钮就不显示', async () => {
+    const note = '上一个版本 1.1.02 比镜像自带的 1.1.03 旧，不能回滚。'
+    await open({ note })
+    expect(element.textContent).toContain(note)
+    expect(buttons().some(text => text?.startsWith('切换到'))).toBe(false)
+    await act(async () => root.render(null))
+
+    await open({ note, rollback: '1.1.04' })
+    expect(element.textContent).not.toContain(note)
   })
 
   it('换了也没有效果的目标不显示', () => {

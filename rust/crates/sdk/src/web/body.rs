@@ -1,5 +1,7 @@
 use axum::body::Bytes;
 use axum::extract::{FromRequest, Request};
+use axum::http::{header, HeaderMap, HeaderValue};
+use contracts::body::is_json;
 use contracts::error::ValidationError;
 use mt_store::pyjson::{py_json_dumps, Value};
 use mt_store::pyjson_parse::{parse_json, ParseErrorKind};
@@ -17,16 +19,25 @@ impl<S: Send + Sync> FromRequest<S> for JsonObject {
     type Rejection = Failure;
 
     async fn from_request(request: Request, state: &S) -> Result<Self, Failure> {
+        let headers = request.headers().clone();
         let raw = Bytes::from_request(request, state)
             .await
             .map_err(|error| Failure::text(error.status().as_u16(), error.body_text()))?;
-        Self::parse(&raw)
+        Self::read(&headers, &raw)
     }
 }
 
 impl JsonObject {
-    /// 解析原始请求体。
-    pub fn parse(raw: &[u8]) -> Result<Self, Failure> {
+    /// 解析原始请求体。`Content-Type` 不是 JSON 时不解析，直接拒绝。
+    pub fn read(headers: &HeaderMap, raw: &[u8]) -> Result<Self, Failure> {
+        let content_type = headers.get(header::CONTENT_TYPE);
+        if !raw.is_empty() && !is_json(content_type.map(HeaderValue::as_bytes)) {
+            return Err(not_a_dictionary(String::from_utf8_lossy(raw).into()));
+        }
+        Self::parse(raw)
+    }
+
+    fn parse(raw: &[u8]) -> Result<Self, Failure> {
         if raw.is_empty() {
             return Err(Failure::missing_body());
         }
@@ -43,12 +54,7 @@ impl JsonObject {
         match parsed {
             Value::Null => Err(Failure::missing_body()),
             Value::Object(pairs) => Ok(Self(pairs)),
-            other => Err(Failure::validation(vec![ValidationError {
-                kind: "dict_type".to_owned(),
-                loc: vec!["body".to_owned()],
-                msg: "Input should be a valid dictionary".to_owned(),
-                input: to_json(&other),
-            }])),
+            other => Err(not_a_dictionary(to_json(&other))),
         }
     }
 
@@ -94,6 +100,15 @@ impl JsonObject {
     pub fn pairs(&self) -> &[(String, Value)] {
         &self.0
     }
+}
+
+fn not_a_dictionary(input: serde_json::Value) -> Failure {
+    Failure::validation(vec![ValidationError {
+        kind: "dict_type".to_owned(),
+        loc: vec!["body".to_owned()],
+        msg: "Input should be a valid dictionary".to_owned(),
+        input,
+    }])
 }
 
 const EXPECTING_VALUE: &str = "Expecting value";
@@ -205,6 +220,37 @@ mod tests {
             }
             other => panic!("expected dict_type, got {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn a_body_of_another_type_is_refused_unread() {
+        async fn read(
+            content_type: Option<&str>,
+            body: &'static str,
+        ) -> Result<JsonObject, Failure> {
+            let mut request = Request::new(body.into());
+            if let Some(value) = content_type {
+                let value = HeaderValue::from_str(value).unwrap();
+                request.headers_mut().insert(header::CONTENT_TYPE, value);
+            }
+            JsonObject::from_request(request, &()).await
+        }
+        let body = r#"{"position": 70}"#;
+        for content_type in [None, Some(""), Some("text/plain")] {
+            match read(content_type, body).await {
+                Err(Failure::Validation(entries)) => {
+                    assert_eq!(entries[0].kind, "dict_type");
+                    assert_eq!(entries[0].input, body);
+                }
+                other => panic!("expected dict_type, got {other:?}"),
+            }
+            match read(content_type, "").await {
+                Err(Failure::Validation(entries)) => assert_eq!(entries[0].kind, "missing"),
+                other => panic!("expected missing, got {other:?}"),
+            }
+        }
+        let read = read(Some("application/json; charset=utf-8"), body).await;
+        assert!(read.unwrap().contains("position"));
     }
 
     #[test]

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CSSProperties } from 'react'
 import Artplayer, { Option, Setting, SettingOption } from 'artplayer'
-import { api, type Movie, type SubtitleTrack, resolveMediaUrl } from '../../sdk/api'
+import { api, type Movie, type SubtitleFont, type SubtitleTrack, resolveMediaUrl } from '../../sdk/api'
 import { errorText } from '../../sdk/api/errors'
 import { getUiPrefs, setUiPrefs } from '../../sdk/store'
 import { saveProgress } from '../../sdk/progressOutbox'
+import { onSubtitleFontsChanged } from '../../sdk/subtitleFonts'
 import artplayerPluginAss from '../../extensions/ass/artplayerPluginAss'
 import VRVideoLayer, { VRMode } from '../../extensions/vr/VRVideoLayer'
 import { useTheater } from '../../shell/theater'
@@ -26,6 +27,7 @@ import {
   sortSubtitleTracks,
   subtitleLanguagePriority,
   trackLabel,
+  trackTooltip,
 } from './subtitles'
 
 interface Props {
@@ -394,19 +396,26 @@ export default function VideoPlayer({
   }, [movieId])
 
   useEffect(() => {
-    const initialConfig = buildAssFontConfig([])
-    setFontUrls(initialConfig.fonts)
-    setAvailableFonts(initialConfig.availableFonts)
-    setAssFallbackFont(initialConfig.fallbackFont)
-    let cancelled = false
-    api.subtitleFonts().then(({ fonts }) => {
-      if (cancelled) return
+    let latest = 0
+    const applyFonts = (fonts: SubtitleFont[]) => {
       const config = buildAssFontConfig(fonts)
       setFontUrls(config.fonts)
       setAvailableFonts(config.availableFonts)
       setAssFallbackFont(config.fallbackFont)
-    }).catch(() => {})
-    return () => { cancelled = true }
+    }
+    const load = () => {
+      const request = ++latest
+      api.subtitleFonts().then(({ fonts }) => {
+        if (request === latest) applyFonts(fonts)
+      }).catch(() => {})
+    }
+    applyFonts([])
+    load()
+    const stop = onSubtitleFontsChanged(load)
+    return () => {
+      latest += 1
+      stop()
+    }
   }, [])
 
   function chooseDefaultTrack(trackList: SubtitleTrack[]) {
@@ -677,7 +686,7 @@ export default function VideoPlayer({
 
   const activateSubtitleTrack = useCallback(async (art: Artplayer, track: SubtitleTrack) => {
     const requestId = ++subtitleSwitchRequestRef.current
-    const label = trackLabel(track)
+    const label = trackTooltip(track)
     const url = absoluteApiUrl(track.url || api.subtitleUrl(movieId, track.index))
     const isCurrentRequest = () => (
       mountedRef.current
@@ -798,7 +807,7 @@ export default function VideoPlayer({
     if (art?.fullscreen || art?.fullscreenWeb) notice(message)
   }
 
-  /** 字幕没加载成：菜单改回画面上实际显示的那一条，返回它的名称。 */
+  /** 字幕没加载成：菜单改回画面上实际显示的那一条，返回它在菜单里的文字。 */
   function revertSubtitle(art: Artplayer, error: unknown) {
     console.error('VideoPlayer: subtitle activation failed', error)
     const shown = shownTrackRef.current
@@ -807,14 +816,14 @@ export default function VideoPlayer({
     setActiveTrack(shown)
     updateSetting(art, buildSubtitleSetting(tracksRef.current, shown))
     reportSubtitleFailure(errorText(error, '字幕加载失败，文件可能已被移动或无法转换'))
-    return track ? trackLabel(track) : '关闭'
+    return track ? trackTooltip(track) : '关闭'
   }
 
   const buildSubtitleSetting = useCallback((trackList: SubtitleTrack[], selectedIndex: number): Setting => {
     const textTracks = sortSubtitleTracks(trackList)
     const selectedTrack = textTracks.find(track => track.index === selectedIndex)
     const visible = subtitleVisibleRef.current
-    const tooltip = selectedTrack ? (visible ? trackLabel(selectedTrack) : '隐藏') : '关闭'
+    const tooltip = selectedTrack ? (visible ? trackTooltip(selectedTrack) : '隐藏') : '关闭'
 
     const innerMenu: Setting[] = [
       {
@@ -843,7 +852,7 @@ export default function VideoPlayer({
           }
           const menu = this.setting.find('setting_subtitle')
           const tooltipTrack = textTracks.find(track => track.index === activeTrackRef.current) || chooseDefaultTrack(textTracks)
-          if (menu) menu.tooltip = nextVisible ? (tooltipTrack ? trackLabel(tooltipTrack) : '开') : '关闭'
+          if (menu) menu.tooltip = nextVisible ? (tooltipTrack ? trackTooltip(tooltipTrack) : '开') : '关闭'
           return nextVisible
         },
       },

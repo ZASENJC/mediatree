@@ -170,7 +170,7 @@ impl Rig {
 
     /// 文件回来后像扫描那样恢复它的记录，返回恢复了几部。
     pub fn bring_back(&self, root: &str, path: &str) -> usize {
-        let saved = mt_store::removed::list(&self.data, root);
+        let saved = mt_store::removed::list(&self.data, root, &Default::default());
         let saved = saved.iter().filter(|movie| movie.path == path);
         let movies: Vec<_> = saved
             .map(|movie| json!({ "entry": movie.entry, "path": path, "forget_scraped": false }))
