@@ -40,7 +40,7 @@
 
 use crate::api::{
     detail_cache_key, detail_url, project_detail_row, project_search_row, search_cache_key,
-    search_url, DetailRow, SearchRow, ACCEPT, CACHE_TTL_SECS, HTTP_TIMEOUT_MS, USER_AGENT,
+    search_url, DetailRow, SearchRow, ACCEPT, CACHE_TTL_SECS, USER_AGENT,
 };
 use crate::convert::{apply_fields_from_detail, ApplyFields};
 use crate::json;
@@ -1084,7 +1084,7 @@ pub fn request_headers() -> Vec<(String, String)> {
 }
 
 /// Builds the request the plugin would send, without sending it. Used by the
-/// request-level tests so a wrong header or timeout is a test failure rather than a
+/// request-level tests so a wrong header is a test failure rather than a
 /// review comment.
 #[must_use]
 pub fn build_request(url: &str) -> HttpRequest {
@@ -1093,7 +1093,8 @@ pub fn build_request(url: &str) -> HttpRequest {
         url: url.to_string(),
         headers: request_headers(),
         body: None,
-        timeout_ms: HTTP_TIMEOUT_MS,
+        // As long as the user allows.
+        timeout_ms: 0,
     }
 }
 
@@ -1105,7 +1106,6 @@ mod tests {
     fn request_shape_matches_the_recorded_headers() {
         let request = build_request("https://api.bgm.tv/v0/subjects/8");
         assert_eq!(request.method, "GET");
-        assert_eq!(request.timeout_ms, 10_000);
         assert!(request
             .headers
             .contains(&("User-Agent".to_string(), USER_AGENT.to_string())));

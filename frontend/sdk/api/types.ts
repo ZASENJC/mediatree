@@ -22,6 +22,8 @@ export interface ScraperPlugin {
   installed_at?: string
   updated_at?: string
   error?: string
+  /** Sites an uploaded plugin may contact; absent for built-in ones and unknown lists. */
+  net_hosts?: string[]
 }
 
 export interface ScrapeSearchResult {

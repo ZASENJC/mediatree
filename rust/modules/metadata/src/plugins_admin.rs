@@ -126,12 +126,29 @@ impl Metadata {
         Ok(data.join("plugins"))
     }
 
+    /// 给设置页的行。上传的插件带上要访问的网站，用户启用前能看到。
+    async fn public_rows(&self, rows: Vec<ScraperPlugin>) -> Result<Vec<Value>, Failure> {
+        let plugins = self.plugins_directory()?;
+        let rows = web::blocking(move || {
+            let rows = rows.iter().map(|row| {
+                let mut answer = public_row(row);
+                if !row.builtin && !is_legacy(row) {
+                    if let Some(hosts) = package::net_hosts(&plugins, &row.name, &row.version) {
+                        answer["net_hosts"] = json!(hosts);
+                    }
+                }
+                answer
+            });
+            rows.collect()
+        });
+        Ok(rows.await)
+    }
+
     /// 改了插件之后的响应。
     async fn plugin_answer(&self, name: &str) -> Result<Response, Failure> {
         let row = self.plugin_row(name).await?;
-        Ok(web::json(
-            &json!({ "ok": true, "plugin": public_row(&row) }),
-        ))
+        let row = self.public_rows(vec![row]).await?.pop();
+        Ok(web::json(&json!({ "ok": true, "plugin": row })))
     }
 
     async fn install_plugin(self: Arc<Self>, staged: Staged) -> Result<Response, Failure> {
@@ -373,9 +390,9 @@ pub async fn scrapers(State(module): State<Arc<Metadata>>) -> Result<Response, F
 }
 
 pub async fn list(State(module): State<Arc<Metadata>>) -> Result<Response, Failure> {
-    let rows = module.plugin_rows().await?;
-    let rows = rows.iter().filter(|row| !row.deleted);
-    let items: Vec<_> = rows.map(public_row).collect();
+    let mut rows = module.plugin_rows().await?;
+    rows.retain(|row| !row.deleted);
+    let items = module.public_rows(rows).await?;
     Ok(web::json(&json!({ "items": items })))
 }
 

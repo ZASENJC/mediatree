@@ -96,13 +96,14 @@ impl Harness {
         let runtime = RuntimeDb::open(&data_dir).expect("runtime.db");
         let runtime = Arc::new(std::sync::Mutex::new(runtime));
         let capabilities = Arc::new(std::sync::Mutex::new(registry));
+        let events = EventLog::new(Arc::clone(&runtime));
         let plugins = Plugins::new(
             Application::new(data_dir.join("app")),
             &data_dir,
             true,
             supervisor.clone(),
             Arc::clone(&capabilities),
-            Arc::clone(&runtime),
+            events.clone(),
         );
         let state = Arc::new(AppState {
             config: std::sync::Mutex::new(config),
@@ -110,7 +111,7 @@ impl Harness {
             capabilities,
             plugins,
             tasks: Tasks::open(Arc::clone(&runtime)).expect("tasks"),
-            events: EventLog::new(Arc::clone(&runtime)),
+            events,
             runtime,
             supervisor: supervisor.clone(),
             had_admin: false,

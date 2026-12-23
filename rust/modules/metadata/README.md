@@ -103,7 +103,7 @@
 - `key` 是 `md5(url)` 十六进制的前 16 位。`path` 是 `<data_dir>/<目录>/<key>.jpg`，`data_dir` 保持配置里的写法。
   `movies.cover_local` 存 `key`，`movies.episode_still_local` 存 `path`，与 Python 相同。
 - 幂等：文件已存在就直接返回，不联网。同一地址的并发请求只下载一次。
-- 只接受 `mt-net` 图片白名单内的地址，下载超时 30 秒。metadata 最多等 40 秒。
+- 只接受图片白名单内的地址（见 `modules/artwork/README.md`），下载超时 30 秒。metadata 最多等 40 秒。
 - 失败返回非 2xx 和 `{"detail": "<中文原因>", "code": "…"}`：`400 invalid_arguments`、`403 url_not_allowed`、
   `502 download_failed`、`415 not_an_image`。metadata 对它们一视同仁，按没有图片处理，不重试。
 

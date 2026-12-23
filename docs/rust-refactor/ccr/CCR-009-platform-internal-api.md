@@ -60,6 +60,12 @@
 - `setup` 只在 `auth_state == "setup"` 时成功；`expected_revision` 不符返回 `409 revision_conflict`。并发建号最多一个成功。
 - 日志、事件、错误里不出现令牌、密码、哈希。
 
+### 3.3 算出来的配置项与插件的配置（2026-12-23 增补）
+
+- `plugin_image_hosts`：字符串数组，启用中的上传插件在 `plugin.json` 的 `permissions.net` 里声明的网站，去重并排序。它不写进 `config.json`，不改变 `revision`，照常按清单的 `config_keys` 裁剪，目前只有 artwork 读取。插件启用、停用、更新或删除使名单变化时，host 发布 `config.changed`；模块收到任何 `config.changed` 都重新读取配置，不看 `revision`。
+- 名单只说明主机名合法。地址是否在内网由 `mt-net` 按 `Source::ThirdParty` 在每一跳检查。
+- 每个插件进程的清单都带 `scraper_http_timeout`，由 plugin-runner 用作单次请求的上限。插件自己仍然只读得到它在 `config_keys` 里声明的项。
+
 ## 4. 任务
 
 表在 `runtime.db`，由 host 写。状态机见 03 §6。

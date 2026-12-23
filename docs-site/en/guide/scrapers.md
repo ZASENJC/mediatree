@@ -68,7 +68,7 @@ Under **Scrapers** (刮削器) in the settings:
 
 - **Disable** (停用): libraries can no longer choose it.
 - **Delete** (删除): a built-in scraper is only hidden.
-- **Upload plugin** (上传插件): installs a scraper written by somebody else. It is off until you click **Enable** (启用). A plugin that a library still uses cannot be deleted. Choose another scraper for that library first.
+- **Upload plugin** (上传插件): installs a scraper written by somebody else. The list shows which sites it may contact. It is off until you click **Enable** (启用). A plugin that a library still uses cannot be deleted. Choose another scraper for that library first.
 
 Uploaded plugins run in isolation. They can only reach the sites they declare, and cannot read your files or account. They still decide what information you see, so only install plugins you trust.
 

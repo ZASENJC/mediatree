@@ -14,7 +14,6 @@
   },
   "net": {
     "min_interval_ms": 3000,
-    "timeout_ms": 10000,
     "max_response_bytes": 8388608,
     "max_redirects": 5
   },

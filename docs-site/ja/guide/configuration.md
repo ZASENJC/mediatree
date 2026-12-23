@@ -68,6 +68,7 @@ TMDB への接続にプロキシが必要なときは、`.env` に `HTTP_PROXY` 
 | `scrape_concurrency_per_library` | `SCRAPE_CONCURRENCY_PER_LIBRARY` | `8` | 1 つのライブラリで同時に処理するフォルダ数。 |
 | `scrape_global_concurrency` | `SCRAPE_GLOBAL_CONCURRENCY` | `16` | 全ライブラリの合計で同時に処理するフォルダ数。 |
 | `scraper_api_concurrency` | `SCRAPER_API_CONCURRENCY` | `8` | 1 つの取得元へ同時に送るリクエスト数。 |
+| `scraper_http_timeout` | `SCRAPER_HTTP_TIMEOUT` | `10` | 1 回のリクエストを待つ秒数。1～60 で指定します。回線が遅く、時間切れが何度も起きるときは大きくします。 |
 
 ふつうは初期値のままで大丈夫です。リクエストが多すぎると何度も表示されるときは、小さくします。
 

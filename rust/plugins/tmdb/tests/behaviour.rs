@@ -72,7 +72,6 @@ fn credentials() {
         assert_eq!(sent.map(|(_, value)| value.as_str()), header);
         assert_eq!(request.url.contains("api_key"), !suffix.is_empty());
         assert!(request.url.ends_with(suffix));
-        assert_eq!(request.timeout_ms, 10_000);
     }
 }
 
