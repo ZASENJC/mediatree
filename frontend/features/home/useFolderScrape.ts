@@ -70,7 +70,6 @@ export function useFolderScrape({ runtime, folder, load }: FolderActionProps) {
     setApplying(true)
     ctx.ui.taskProgress.show({ status: '正在刮削媒体信息...' })
     try {
-      runtime.clearCache()
       const res = await api.applyFolderScrape(folder.path, folder.mediaRoot, result.source_id, result.source, result.media_type)
       if (res.ok) {
         ctx.ui.toast(`已应用: ${res.title}`)

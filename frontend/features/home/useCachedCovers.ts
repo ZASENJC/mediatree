@@ -22,11 +22,13 @@ export function useCachedCovers(runtime: HomeRuntime, tree: FolderNode[], setTre
     const schedule = (attempt: number) => {
       if (stopped || attempt >= RETRY_MS.length) return
       timer = runtime.timers.setTimeout(async () => {
-        runtime.clearCache()
-        const data = await runtime.track('cached-covers', signal => runtime.api.folders(signal)).catch(() => null)
+        const data = await runtime.track('cached-covers', signal => runtime.api.folders(signal, false)).catch(() => null)
         if (stopped) return
         const cached = new Map(data?.tree.filter(node => !isRemote(node)).map(node => [keyOf(node), node]))
-        if (cached.size > 0) setTree(prev => prev.map(node => (isRemote(node) && cached.get(keyOf(node))) || node))
+        if (cached.size > 0) {
+          runtime.clearCache()
+          setTree(prev => prev.map(node => (isRemote(node) && cached.get(keyOf(node))) || node))
+        }
         schedule(attempt + 1)
       }, RETRY_MS[attempt])
     }

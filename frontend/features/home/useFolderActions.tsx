@@ -21,7 +21,6 @@ function useQuickActions({ runtime, folder, load }: FolderActionProps) {
   const { ctx, api } = runtime
 
   const rescan = async () => {
-    runtime.clearCache()
     try {
       const [cfg, settings] = await Promise.all([api.getConfig(), api.librarySettings().catch(() => [])])
       const scraper = settings.find(item => item.media_root === folder.mediaRoot)?.scraper || 'auto'
@@ -51,7 +50,6 @@ function useQuickActions({ runtime, folder, load }: FolderActionProps) {
     const ok = await ctx.ui.confirm(`确定要删除目录 "${folder.name}" 下的所有影片？\n此操作不可撤销。`)
     if (!ok) return
     try {
-      runtime.clearCache()
       await api.deleteFolder(folder.path, folder.mediaRoot)
       ctx.ui.toast('已删除')
       void load()
@@ -78,7 +76,6 @@ function useFolderEdit({ runtime, folder, load }: FolderActionProps) {
   }
 
   const save = async (fields: HomeEditFields) => {
-    runtime.clearCache()
     try {
       await api.editFolder(folder.path, folder.mediaRoot, fields)
     } catch (error) {

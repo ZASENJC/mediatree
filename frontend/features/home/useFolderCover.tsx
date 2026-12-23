@@ -41,7 +41,6 @@ export function useFolderCover({ runtime, folder, load, refresh }: FolderActionP
   const selectCover = async (url: string) => {
     try {
       await api.changeFolderCover(folder.path, folder.mediaRoot, url)
-      runtime.clearCache()
       await refresh()
       setVersion(v => v + 1)
       setOpen(false)

@@ -29,7 +29,7 @@ function CheckIcon({ className = 'h-4 w-4' }: { className?: string }) {
 }
 
 /** 点了“已看”先改卡片，服务器拒绝时恢复原样。 */
-export function useFolderWatched({ ctx, api, clearCache }: HomeRuntime) {
+export function useFolderWatched({ ctx, api }: HomeRuntime) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({})
 
   const toggle = async (e: MouseEvent, node: FolderNode) => {
@@ -40,7 +40,6 @@ export function useFolderWatched({ ctx, api, clearCache }: HomeRuntime) {
     setOverrides(prev => ({ ...prev, [key]: newVal }))
     try {
       await api.setFolderWatched(node.path, node.media_root || '', newVal)
-      clearCache()
     } catch (error) {
       setOverrides(prev => ({ ...prev, [key]: current }))
       ctx.ui.toast(errorText(error, '标记失败'))

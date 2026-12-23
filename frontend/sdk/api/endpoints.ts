@@ -114,6 +114,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ position, duration, stopped, snapshot }),
       keepalive: !!snapshot,
+      keepCache: true,
     }),
 
   ensureMediaToken,
@@ -181,9 +182,6 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ folder, media_root: mediaRoot || getActiveLibrary(), show_specials: showSpecials }),
-    }).then(result => {
-      clearCache()
-      return result
     }),
 
   deleteMovie: (movieId: number) =>
@@ -196,9 +194,6 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
-    }).then(result => {
-      clearCache('config')
-      return result
     }),
 
   mediaRoots: () => request<{ items: MediaRoot[] }>('/media-roots', undefined, 'media_roots'),
@@ -241,37 +236,23 @@ export const api = {
 
   scraperPlugins: () => request<{ items: ScraperPlugin[] }>('/scraper-plugins'),
 
-  installScraperPlugin: async (file: File) => {
+  installScraperPlugin: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
-    const res = await request<{ ok: boolean; plugin: ScraperPlugin }>('/scraper-plugins/install', {
+    return request<{ ok: boolean; plugin: ScraperPlugin }>('/scraper-plugins/install', {
       method: 'POST',
       body: formData,
     })
-    clearCache('scrapers')
-    return res
   },
 
   enableScraperPlugin: (name: string) =>
-    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/enable`, { method: 'POST' })
-      .then(result => {
-        clearCache('scrapers')
-        return result
-      }),
+    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/enable`, { method: 'POST' }),
 
   disableScraperPlugin: (name: string) =>
-    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/disable`, { method: 'POST' })
-      .then(result => {
-        clearCache('scrapers')
-        return result
-      }),
+    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/disable`, { method: 'POST' }),
 
   deleteScraperPlugin: (name: string) =>
-    request<{ ok: boolean }>(`/scraper-plugins/${encodeURIComponent(name)}`, { method: 'DELETE' })
-      .then(result => {
-        clearCache('scrapers')
-        return result
-      }),
+    request<{ ok: boolean }>(`/scraper-plugins/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 
   subtitleTracks: (movieId: number, signal?: AbortSignal) => request<SubtitleTrack[]>(`/subtitle-tracks/${movieId}`, signal ? { signal } : undefined),
 
@@ -351,6 +332,7 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, scraper: scraper || 'tmdb_movie', media_root: mediaRoot || getActiveLibrary() }),
+      keepCache: true,
     }),
 
   rescrapeFolderManual: (folder: string, mediaRoot: string, query: string, scraper?: string) =>
@@ -372,6 +354,7 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ results }),
+      keepCache: true,
     }),
 
   changeFolderBackdrop: (folder: string, mediaRoot: string, url: string) =>
