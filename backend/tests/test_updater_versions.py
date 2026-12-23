@@ -405,5 +405,80 @@ class UpdaterVersionStateTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse((updates_dir / "mediatree-app-1.0.02.tar.gz").exists())
 
 
+class DockerUpdateOutcomeTest(unittest.TestCase):
+    """A rolled-back full-image update must not report success.
+
+    `mark_update_success_after_restart()` used to flip any `restarting` status to
+    "更新已完成。" on the next boot. The container swap rolls back whenever the
+    new container fails to start or does not survive the settle window, so the
+    old version comes back up and writes the exact opposite of the truth — and
+    clears the only pointer to data/updates/docker-update.log.
+    """
+
+    def _mark(self, *, target: str, effective: str, update_type: str = "docker-image",
+              runtime: str = "") -> dict:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            releases_dir = root / "releases"
+            updates_dir = root / "updates"
+            status_file = updates_dir / "status.json"
+            releases_dir.mkdir(parents=True)
+            updates_dir.mkdir(parents=True)
+            status_file.write_text(json.dumps({
+                "status": "restarting",
+                "version": target,
+                "message": "正在执行 Docker 镜像更新，服务将短暂重启...",
+                "update_type": update_type,
+                "logs": ["$ docker run --rm docker:cli sh -c '<helper script>'"],
+            }), encoding="utf-8")
+
+            with patch.object(updater, "RELEASES_DIR", releases_dir), \
+                    patch.object(updater, "UPDATES_DIR", updates_dir), \
+                    patch.object(updater, "UPDATE_STATUS_FILE", status_file), \
+                    patch.object(updater, "get_current_version", return_value=runtime or effective), \
+                    patch.object(updater, "get_version_state", return_value={"current_version": effective}):
+                updater.mark_update_success_after_restart()
+
+            return json.loads(status_file.read_text(encoding="utf-8"))
+
+    def test_rolled_back_image_update_reports_an_error(self):
+        status = self._mark(target="1.2.00", effective="1.1.01")
+
+        self.assertEqual(status["status"], "error")
+        self.assertEqual(status["version"], "1.2.00")
+        self.assertIn("未生效", status["message"])
+        self.assertIn("1.1.01", status["message"])
+        self.assertIn("docker-update.log", status["message"])
+        # The helper log line must survive so the user can still diagnose it.
+        self.assertTrue(status["logs"])
+
+    def test_landed_image_update_reports_success(self):
+        status = self._mark(target="1.2.00", effective="1.2.00")
+
+        self.assertEqual(status["status"], "success")
+        self.assertEqual(status["version"], "1.2.00")
+        self.assertEqual(status["message"], "更新已完成。")
+
+    def test_stale_app_package_overlay_does_not_fake_a_rollback(self):
+        # A full-image update to 1.2.00 with a 1.1.01 app-package still in the
+        # data volume: get_current_version() reads the overlay, so only the
+        # effective version proves the image landed.
+        status = self._mark(target="1.2.00", effective="1.2.00", runtime="1.1.01")
+
+        self.assertEqual(status["status"], "success")
+
+    def test_unknown_version_is_not_treated_as_a_rollback(self):
+        status = self._mark(target="1.2.00", effective="unknown")
+
+        self.assertEqual(status["status"], "success")
+
+    def test_app_package_restart_is_not_version_checked(self):
+        # The restarted process is by definition running the installed package,
+        # and its VERSION may lag the image base without that being a failure.
+        status = self._mark(target="1.2.00", effective="1.1.01", update_type="app-package")
+
+        self.assertEqual(status["status"], "success")
+
+
 if __name__ == "__main__":
     unittest.main()
