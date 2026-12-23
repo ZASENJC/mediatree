@@ -172,7 +172,10 @@ async fn unusable_plugins_are_refused_with_a_reason() {
 async fn an_upload_is_tried_out_before_it_is_installed() {
     let fixture = Fixture::new();
     let seen = fixture.dir.path().join("seen");
-    fixture.checker(&format!("env > {0}; echo \"$@\" >> {0}", seen.display()));
+    fixture.checker(&format!(
+        "(env; echo \"$@\"; ulimit -d) > {}",
+        seen.display()
+    ));
     fixture.installed("extra", "1.0.0");
     let plugins = fixture.plugins();
     plugins.enable("extra", None).await.expect("enable");
@@ -188,6 +191,7 @@ async fn an_upload_is_tried_out_before_it_is_installed() {
     let seen = std::fs::read_to_string(seen).expect("seen");
     assert!(seen.contains("--self-check --manifest "), "{seen}");
     assert!(seen.contains("MT_NET_OFFLINE=1"), "{seen}");
+    assert!(seen.ends_with("\n1048576\n"), "the limit in KiB: {seen}");
     assert!(!seen.contains("HOME="), "the host's environment: {seen}");
 
     // The same version once more replaces the files.
