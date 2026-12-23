@@ -134,14 +134,11 @@ database:
     table: movies
     row: .1080p.WEB-DL.x264-AAC.mkv
     columns: [code, review_candidates]
-  - diff: DIFF-045  # NFO 和海报都有，按原规则不再联网刮削
+  - diff: DIFF-045  # NFO 里的标题和时长优先
     since: catalog.setup_save.normal
     table: movies
     row: /The.Matrix.1999.1080p.BluRay.x264.mkv
-    columns: [title, original_title, overview, release_date, duration, cover_local, cover_remote,
-              fanart_local, javdb_score, javdb_likes, javdb_thumbnails, local_metadata, tmdb_id,
-              tmdb_type, cast, crew, scraper_source, source_id, scraper_raw, genre, studios,
-              tagline, status, content_rating, code]
+    columns: [title, duration, local_metadata]
   - diff: DIFF-047
     since: catalog.setup_save.normal
     table: movies
