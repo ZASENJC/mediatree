@@ -3,6 +3,7 @@
 mod support;
 
 use std::fs;
+use std::path::Path;
 
 use axum::http::Request;
 use backup::Backup;
@@ -141,6 +142,77 @@ async fn malicious_archives_are_refused_before_anything_is_written() {
     assert_eq!(sha256(&rig.database()), before);
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
     rig.assert_no_leftovers();
+}
+
+/// 建一个表结构完整、没有影片的数据库。
+fn create_empty(path: &Path, page_size: u64) {
+    let (connection, _) = mt_store::open_and_migrate(path).unwrap();
+    let sql = format!("PRAGMA journal_mode = DELETE; PRAGMA page_size = {page_size}; VACUUM;");
+    connection.execute_batch(&sql).unwrap();
+    drop(connection);
+    let header = fs::read(path).unwrap();
+    let stored = u16::from_be_bytes([header[16], header[17]]);
+    assert_eq!(u64::from(stored), page_size);
+}
+
+/// 别的进程还开着旧库、旧库有未落盘的写入时，恢复出来的库里不能混进旧数据。
+///
+/// Python 在这三种情形下都会损坏数据库（`f06.json` 是其中第一种的另一次录制）。
+/// 页大小与现有库不同的备份不能直接替换，规格要求拒绝。
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_of_the_old_database_survives_a_restore() {
+    let after = &golden("restore_matrix.json")[0]["integrity_after"];
+    let damaged = &golden("f06.json")[0]["integrity_after"];
+    assert_ne!(damaged["integrity_check"], after["integrity_check"]);
+    let forms = cases("f06_repro.json");
+    let succeeded: Value =
+        serde_json::from_str(forms[0]["restore"]["body"].as_str().unwrap()).unwrap();
+    for form in &forms {
+        let name = form["form"].as_str().unwrap();
+        let rig = Rig::new().await;
+        let app = rig.app().await;
+        let candidate = rig.backups().join("empty.db");
+        fs::create_dir_all(rig.backups()).unwrap();
+        let page_size = form["candidate"]["page_size"].as_u64().unwrap();
+        create_empty(&candidate, page_size);
+
+        rig.add_category("still in the log");
+        let log = rig.data.join("browser.db-wal");
+        assert!(fs::metadata(&log).unwrap().len() > 0, "{name}");
+        let grant = mt_store::ReadGrant::all_tables(["movies"]);
+        let held = mt_store::open_readonly(&rig.database(), grant).unwrap();
+        let mut statement = held.connection().prepare("SELECT id FROM movies").unwrap();
+        let mut rows = statement.query([]).unwrap();
+        assert!(rows.next().unwrap().is_some(), "{name}");
+
+        let reply = app.post("/api/restore", json!({ "path": candidate })).await;
+        if page_size != forms[0]["candidate"]["page_size"] {
+            assert_eq!(reply.status, 400, "{name}");
+            assert_eq!(rig.movies(), 24);
+            assert_eq!(count(&rig.database(), "categories"), 1);
+            continue;
+        }
+        assert_eq!(reply.status, 200, "{name}: {}", reply.text());
+        assert_eq!(reply.json()["ok"], succeeded["ok"]);
+        assert_eq!(reply.json()["message"], succeeded["message"]);
+        for table in [
+            "categories",
+            "library_settings",
+            "movies",
+            "tags",
+            "user_data",
+        ] {
+            assert_eq!(
+                json!(count(&rig.database(), table)),
+                after[table],
+                "{name} {table}"
+            );
+        }
+        // 快照会做完整性检查，不通过就不是 200。
+        assert_eq!(download(&app, "/api/backup").await.status, 200, "{name}");
+        rig.add_category("written afterwards");
+        assert_eq!(count(&rig.database(), "categories"), 1, "{name}");
+    }
 }
 
 /// DIFF-066：Python 没有上限，51 KB 的归档能写满 50 MB。
