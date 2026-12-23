@@ -3,92 +3,18 @@
 mod support;
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use mt_store::removed::{self, RemovedMovie};
 use serde_json::{json, Value as Json};
 use storaged::{ErrorCode, Service, ServiceConfig, Writer};
-use support::{acquire, rows, run, seed, service, Lease, Scratch};
+use support::removed::{
+    categories, everything, files, listed, removal, remove, restoration, restore, started, REMOVE,
+    RESTORE,
+};
+use support::{acquire, rows, run, seed, service, Scratch};
 
-const REMOVE: &str = "scan.remove_movies";
-const RESTORE: &str = "scan.restore_movies";
 const DAY_MS: u64 = 24 * 3600 * 1000;
-
-const LIBRARY: &str = "
-INSERT INTO movies (id, path, code, media_root, folder_levels, title, clean_title, tmdb_id) VALUES
-  (1, '/a/x/1.mkv', '1', '/a', 'x', 'One', 'One', 11),
-  (2, '/a/x/2.mkv', '2', '/a', 'x', 'Two', 'Two', 22),
-  (3, '/b/1.mkv', '1', '/b', '.', 'Other', 'Other', 33);
-INSERT INTO user_data (user_id, item_id, playback_position_ticks, play_count, last_played_date)
-  VALUES ('web', '1', 700, 2, '2026-01-02 03:04:05'), ('kid', '1', 800, 0, NULL), ('web', '3', 900, 0, NULL);
-INSERT INTO tags (movie_id, tag, created_at) VALUES
-  (1, 'favorite', '2026-01-01'), (3, 'watched', '2026-01-02'), (1, 'watched', '2026-01-03');
-INSERT INTO categories (name, movie_ids) VALUES ('mine', '[3, 1]'), ('none', '[3]'), ('broken', 'x');";
-
-fn started(scratch: &Scratch) -> (Service, Lease) {
-    let service = service(scratch);
-    seed(&service, LIBRARY);
-    let lease = acquire(&service, "/a", "scan@1");
-    (service, lease)
-}
-
-/// Every table a movie has rows in.
-fn everything(service: &Service) -> Vec<Vec<Json>> {
-    [
-        "SELECT * FROM movies ORDER BY id",
-        "SELECT * FROM user_data ORDER BY item_id, user_id",
-        "SELECT * FROM tags ORDER BY id",
-        "SELECT * FROM categories ORDER BY id",
-    ]
-    .map(|sql| rows(service, sql))
-    .to_vec()
-}
-
-fn removal(movies: &[(i64, &str)]) -> Json {
-    let movies = movies.iter().map(|(id, path)| {
-        let file = json!({ "size": 1000 + id, "mtime_ns": -5, "inode": u64::MAX });
-        json!({ "id": id, "path": path, "file": file })
-    });
-    let movies: Vec<_> = movies.collect();
-    json!({ "media_root": "/a", "movies": movies, "guard_report": {} })
-}
-
-fn restoration<'a>(movies: impl IntoIterator<Item = (&'a RemovedMovie, &'a str)>) -> Json {
-    let movies = movies.into_iter().map(
-        |(movie, path)| json!({ "entry": movie.entry, "path": path, "forget_scraped": false }),
-    );
-    let movies: Vec<_> = movies.collect();
-    json!({ "media_root": "/a", "movies": movies })
-}
-
-fn listed(scratch: &Scratch) -> Vec<RemovedMovie> {
-    removed::list(scratch.path(), "/a")
-}
-
-/// Removes a movie of [`LIBRARY`] and returns its entry.
-fn remove(scratch: &Scratch, service: &Service, lease: &Lease, id: i64) -> RemovedMovie {
-    let path = format!("/a/x/{id}.mkv");
-    let done = lease.run(service, REMOVE, removal(&[(id, &path)]));
-    assert_eq!(done, json!({ "removed": 1 }));
-    listed(scratch).remove(0)
-}
-
-fn restore(service: &Service, lease: &Lease, movie: &RemovedMovie, path: &str) -> bool {
-    let done = lease.run(service, RESTORE, restoration([(movie, path)]));
-    let entries: Vec<&str> = if done["restored"] == json!([]) {
-        vec![]
-    } else {
-        vec![&movie.entry]
-    };
-    assert_eq!(done, json!({ "restored": entries }));
-    !entries.is_empty()
-}
-
-fn files(scratch: &Scratch) -> Vec<PathBuf> {
-    let folder = scratch.join(&removed::library_folder("/a"));
-    let batches = removed::batches(&folder).unwrap();
-    batches.into_iter().map(|batch| batch.path).collect()
-}
 
 /// Every column gets a value of every kind, so that one that is lost or changed shows up.
 #[test]
@@ -155,74 +81,57 @@ fn a_restored_movie_is_the_same_in_every_column() {
 }
 
 #[test]
-fn a_movie_whose_id_is_taken_comes_back_under_a_new_one() {
-    let scratch = Scratch::new("taken-id");
-    let (service, lease) = started(&scratch);
-    let movie = remove(&scratch, &service, &lease, 1);
-    // As after `admin.restore` of a backup in which the id is another movie's.
-    seed(
-        &service,
-        "INSERT INTO movies (id, path, code, media_root) VALUES (1, '/b/new.mkv', 'n', '/b');
-         DELETE FROM user_data WHERE item_id='1'; DELETE FROM tags WHERE movie_id=1;
-         INSERT INTO user_data (user_id, item_id, playback_position_ticks) VALUES ('web', '1', 5);
-         INSERT INTO tags (movie_id, tag) VALUES (1, 'watched');",
-    );
-    assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
-    let id = &rows(&service, "SELECT id FROM movies WHERE path='/a/x/1.mkv'")[0][0];
-    assert_ne!(id, &json!(1));
-    let progress = "SELECT item_id, playback_position_ticks FROM user_data \
-                    WHERE user_id='web' AND item_id!='3' ORDER BY playback_position_ticks";
-    assert_eq!(
-        rows(&service, progress),
-        [json!(["1", 5]), json!([id.to_string(), 700])]
-    );
-    let tags = "SELECT movie_id, tag FROM tags WHERE movie_id!=3 ORDER BY movie_id, tag";
-    assert_eq!(
-        rows(&service, tags),
-        [
-            json!([1, "watched"]),
-            json!([id, "favorite"]),
-            json!([id, "watched"])
-        ]
-    );
-    // The old id stays in the category, where it means the other movie now.
-    let members = format!("[3, 1, {id}]");
-    assert_eq!(
-        rows(
-            &service,
-            "SELECT movie_ids FROM categories WHERE name='mine'"
-        ),
-        [json!([members])]
-    );
-}
-
-#[test]
-fn categories_get_their_movie_back_unless_they_are_gone() {
+fn categories_get_their_movie_back_unless_the_user_deleted_them() {
     let scratch = Scratch::new("categories");
     let (service, lease) = started(&scratch);
     seed(
         &service,
-        "INSERT INTO categories (name, movie_ids) VALUES ('gone', '[1]')",
+        "INSERT INTO categories (name, movie_ids) VALUES ('gone', '[1]'), ('last', '[]')",
     );
     let movie = remove(&scratch, &service, &lease, 1);
+    // An edit saves the movies the user sees.
     seed(
         &service,
         "UPDATE categories SET name='renamed', movie_ids='[3, 7]' WHERE name='mine';
-         DELETE FROM categories WHERE name='gone';
-         INSERT INTO categories (id, name, movie_ids, created_at)
-           VALUES (4, 'another', '[]', '2020-01-01');",
+         DELETE FROM categories WHERE name='gone';",
     );
     assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
-    let categories = "SELECT name, movie_ids FROM categories ORDER BY id";
+    let expected = [
+        json!(["renamed", "[3, 7, 1]"]),
+        json!(["none", "[3]"]),
+        json!(["broken", "x"]),
+        json!(["last", "[]"]),
+    ];
+    assert_eq!(categories(&service), expected);
+}
+
+/// As `scan.move_movies` does for a movie that was not removed in between.
+#[test]
+fn a_movie_that_comes_back_elsewhere_loses_only_what_the_old_name_said() {
+    let scratch = Scratch::new("renamed");
+    let (service, lease) = started(&scratch);
+    seed(
+        &service,
+        "UPDATE movies SET cover_local='/a/x/poster.jpg', fanart_local='0123456789abcdef', \
+         scraper_source='tmdb', overview='Text' WHERE id IN (1, 2)",
+    );
+    let one = remove(&scratch, &service, &lease, 1);
+    let two = remove(&scratch, &service, &lease, 2);
+    let mut args = restoration([(&one, "/a/y/1.mkv"), (&two, "/a/x/2.mkv")]);
+    args["movies"][1]["forget_scraped"] = json!(true);
+    lease.run(&service, RESTORE, args);
+    let sql = "SELECT id, path, title, tmdb_id, overview, cover_local, fanart_local \
+               FROM movies WHERE media_root='/a' ORDER BY id";
+    let (cover, backdrop) = ("/a/x/poster.jpg", "0123456789abcdef");
     assert_eq!(
-        rows(&service, categories),
+        rows(&service, sql),
         [
-            json!(["renamed", "[3, 7, 1]"]),
-            json!(["none", "[3]"]),
-            json!(["broken", "x"]),
-            json!(["another", "[]"]),
+            json!([1, "/a/y/1.mkv", "One", 11, "Text", null, backdrop]),
+            json!([2, "/a/x/2.mkv", null, null, null, cover, backdrop]),
         ]
     );
+    let progress = "SELECT COUNT(*) FROM user_data WHERE item_id='1'";
+    assert_eq!(rows(&service, progress), [json!([2])]);
 }
 
 #[test]

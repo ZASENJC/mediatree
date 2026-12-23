@@ -385,7 +385,9 @@ impl Service {
     ) -> Result<RestoreReport, StoragedError> {
         let _copying = self.begin_copy()?;
         let _maintenance = self.begin_maintenance("admin.restore")?;
-        let report = admin::restore(&self.writer, request, reached)?;
+        let restored = admin::restore(&self.writer, request, reached);
+        self.gate().archive.doubt();
+        let report = restored?;
         self.gate().leases.revoke_all();
         log::info(
             "restore completed",
