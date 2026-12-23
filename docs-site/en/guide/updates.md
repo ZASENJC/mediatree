@@ -116,6 +116,7 @@ You do not need to change the data or restore a backup. Progress, favorites, tag
 
 - **Switch to X** (切换到 X) and **Roll back to this version** (回滚此版本) on the update page cannot return to the Python version. Only the image can.
 - If the version is now lower than before the upgrade, update to the earlier one with an app package in the settings.
+- Do not rename or move videos while you use the Python version. It treats them as new videos, so their progress and favorites are lost, and moving to the Rust version again does not bring them back.
 - The update page will offer the new version again. To stay on Python, do not start a full image update and do not set `image` back to `latest`.
 
 To move to the Rust version again, set `image` back to `zasenjc/mediatree:latest`, then run `docker compose pull` and `docker compose up -d`.
