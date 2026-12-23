@@ -31,6 +31,8 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - If files of the installed app package are damaged, the last working version is used. A service that was stopped after repeated errors is tried again when the container restarts
 - Folder actions no longer affect other folders with similar names
 - If a new cover fails to download, the old one is kept
+- A scan no longer replaces a cover you chose, and an episode still no longer replaces the real cover
+- When a scan keeps records because files could not be found, it says why
 
 ### Fixed
 
@@ -49,6 +51,9 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - Errors from a metadata source are explained instead of being shown as “not found”
 - When a sign-in expires, you sign in again on the same page. Playback is not interrupted, and unsaved progress is stored after you sign in
 - When the network is unstable or the service is restarting, the page retries and explains the problem instead of staying blank
+- The episode list can be opened in full screen and no longer closes by itself
+- Dialogs, menus and movie cards work with the keyboard. Ctrl+click opens a card in a new tab
+- Folder and Browse pages with many movies respond much faster while opening
 
 ### Security
 

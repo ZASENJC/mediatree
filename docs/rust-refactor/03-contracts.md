@@ -380,7 +380,7 @@ export type ShellStorageKey =
 - 功能包之间**不能**互相 import，只能依赖 `@mediatree/sdk` 和外部化的 `react`、`react-dom`、`react-router-dom`。
 - 功能包在 `mount` 时自己创建 React root，在 `dispose` 时调用 `root.unmount()`。所有定时器、事件监听、请求、Worker、ArtPlayer 实例和 WebGL 资源都必须通过 `ctx.lifetime` 创建，或在 `onDispose` 中显式释放。
 - 应用壳为每个功能包挂载点包一层错误边界：加载或渲染失败时，只在该区域显示错误和“重试”按钮。
-- **API 缓存键**：`serverUrl | sha256(token)[:8] | activeLibrary | featureId | contractVersion | url`。相同键的进行中请求会合并（single-flight）。`session.onChange` 触发时整体清空缓存；事件带有失效标签（例如 `movies:<media_root>`）时，按标签清除对应缓存。
+- **API 缓存键**：`serverUrl | sha256(token)[:8] | activeLibrary | featureId | contractVersion | url`。相同键的进行中请求会合并（single-flight）。`session.onChange` 触发时整体清空缓存；事件带有失效标签（例如 `movies:<media_root>`）时，按标签清除对应缓存。写请求结束后（失败也算）也清空缓存，`keepCache` 可以关掉。读请求遇到网络错误时，1 秒后自动重试一次。
 - 播放相关的扩展（`extension-ass`、`extension-vr`）同样遵守上述生命周期规则，并额外导出 `capabilities()`，供播放器功能包按需加载。
 - **`FeatureLifetime` 必须提供 `dispose()` / `disposed` / `stats()`**（CCR-004）。没有 `dispose()` 就没有"卸载"这个动作，F3 无法切换功能包；没有 `stats()` 就无法断言 04 §6.3 的 8 类计数归零。`stats()` 至少返回 `{timeouts, intervals, listeners, disposers}`。
 - **`ApiClient` 必须提供 `cacheKey()` / `invalidate()` / `clear()` / `stats()` / `scope`**（CCR-004）。理由：契约要求键包含 6 个维度、要求按标签失效，但若没有自省接口，"键符合契约"和"失效生效"都只是声明而不是可测事实。
@@ -389,6 +389,8 @@ export type ShellStorageKey =
 - **请求取消**：`ctx.api` 的每次请求必须自动绑定 `ctx.lifetime.signal`。注意现状并非如此——`api/client.ts` 虽支持 `AbortSignal`，但全库只有 1 处真的传入（`VideoPlayer.tsx:400-401`），F2 必须真正实现，否则 F6 的卸载检查（04 §6.3 的“进行中的 fetch”）无从判定。
 
 ### 9.1 功能包清单（`/modules/manifest.json`）
+
+没有内置可信公钥时，应用壳不请求这份清单，直接使用自带的页面。
 ```json
 {
   "schema": 1,
