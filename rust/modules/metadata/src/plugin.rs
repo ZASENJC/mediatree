@@ -102,8 +102,8 @@ pub fn display_name(plugin: &str) -> &str {
     }
 }
 
-/// 插件的说明清理成一行纯文本。改变文字方向的字符也去掉，它们能让界面显示出别的意思。
-fn plain_text(message: &str) -> String {
+/// 不可信的文字清理成一行，最多 `limit` 个字。改变文字方向的字符也去掉，它们能让界面显示出别的意思。
+pub fn plain_text(message: &str, limit: usize) -> String {
     let visible = message.chars().map(|c| match c {
         '\u{200b}'..='\u{200f}'
         | '\u{2028}'..='\u{202e}'
@@ -114,7 +114,7 @@ fn plain_text(message: &str) -> String {
     });
     let visible: String = visible.collect();
     let line = visible.split_whitespace().collect::<Vec<_>>().join(" ");
-    match line.char_indices().nth(MAX_MESSAGE_CHARS) {
+    match line.char_indices().nth(limit) {
         Some((end, _)) => format!("{}…", &line[..end]),
         None => line,
     }
@@ -299,7 +299,7 @@ impl Plugins {
         Err(PluginError {
             plugin: plugin.to_owned(),
             reason,
-            message: plain_text(&detail),
+            message: plain_text(&detail, MAX_MESSAGE_CHARS),
         })
     }
 
