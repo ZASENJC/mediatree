@@ -222,40 +222,6 @@ pub fn nfo_type(local_metadata: &str) -> String {
     kind.unwrap_or_default().to_lowercase()
 }
 
-/// Whether `movies.local_metadata` holds more than file-name parsing results.
-#[must_use]
-pub fn has_meaningful_local_metadata(local_metadata: &str) -> bool {
-    let Some(fields) = json_object(local_metadata) else {
-        return false;
-    };
-    let filled = |key: &str| {
-        fields.get(key).is_some_and(|value| match value {
-            Value::Null => false,
-            Value::String(text) => !text.is_empty(),
-            Value::Array(items) => !items.is_empty(),
-            Value::Object(fields) => !fields.is_empty(),
-            _ => true,
-        })
-    };
-    (filled("nfo") && fields["nfo"].is_object())
-        || ["title", "original_title", "plot", "year", "premiered"]
-            .into_iter()
-            .any(filled)
-}
-
-/// Whether local files alone describe a movie, so scraping can be skipped.
-///
-/// `cover_exists` must check the file itself.
-#[must_use]
-pub fn has_local_data(
-    local_metadata: Option<&str>,
-    cover_local: Option<&str>,
-    cover_exists: impl FnOnce(&str) -> bool,
-) -> bool {
-    local_metadata.is_some_and(has_meaningful_local_metadata)
-        && cover_local.is_some_and(|cover| !cover.is_empty() && cover_exists(cover))
-}
-
 /// The scraped columns that decide whether a movie needs scraping again.
 #[derive(Debug, Clone, Default)]
 pub struct ScrapedColumns<'a> {

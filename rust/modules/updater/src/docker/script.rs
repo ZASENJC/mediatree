@@ -45,33 +45,38 @@ fn watch(name: &str) -> String {
 
 const STARTED: &str = "echo \"[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] starting container swap\"; ";
 
-/// 旧容器先改名停住，新容器站稳后才删除；新容器起不来就改回原名重新启动。
+/// 更新中途断电时，用户照着日志就能恢复。
+fn recovery(command: &str) -> String {
+    let lines = format!("如果更新中断后服务没有恢复，请在宿主机执行：\n{command}");
+    format!("printf '%s\\n' {}; ", quote(&lines))
+}
+
+/// 停下旧容器，换上已经建好的 `next`，站稳后才删除旧容器；站不稳就改回原名重新启动。
 ///
-/// `had_prev` 保证改名失败时绝不会执行 `docker rm -f`，那会删掉仍在使用的容器。
-pub fn swap(container: &Container, run_command: &[String]) -> String {
-    let name = quote(&container.name);
+/// 只有旧容器已经改名、原名确实属于新容器时，才会执行 `docker rm -f` 原名。
+pub fn swap(container: &Container, next: &str) -> String {
+    let (name, next) = (quote(&container.name), quote(next));
     let parked = quote(&format!("{}{PARKED}", container.name));
-    let run: Vec<_> = run_command.iter().map(|part| quote(part)).collect();
-    let run = run.join(" ");
+    let hint = recovery(&format!(
+        "docker inspect {parked} >/dev/null && {{ docker rm -f {name}; docker rename {parked} {name}; }}; docker start {name}"
+    ));
     let (redirect, watch) = (redirect_output(), watch(&name));
     format!(
-        "set -u; {redirect}{STARTED}\
-         rollback() {{ if [ \"$had_prev\" = 1 ]; then \
-         docker rm -f {name} >/dev/null 2>&1; \
-         docker rename {parked} {name} && docker start {name}; \
-         echo 'rollback finished'; \
-         else echo 'no rollback container; service is down'; fi; }}; \
+        "set -u; {redirect}{STARTED}{hint}\
+         rollback() {{ docker rm -f {name} >/dev/null 2>&1; \
+         docker rename {parked} {name} && docker start {name} && echo 'rollback finished'; }}; \
          docker rm -f {parked} >/dev/null 2>&1; \
-         had_prev=0; \
-         if docker rename {name} {parked}; then had_prev=1; \
-         docker stop {parked} >/dev/null 2>&1; \
-         else echo 'rename failed; no rollback container available'; fi; \
-         if {run}; then {watch}\
+         docker stop {name} >/dev/null 2>&1; \
+         if docker rename {name} {parked} && docker rename {next} {name}; then \
+         if docker start {name}; then {watch}\
          if [ \"$alive\" = 1 ]; then \
          echo 'new container stayed up; discarding rollback container'; \
-         if [ \"$had_prev\" = 1 ]; then docker rm -f {parked} >/dev/null 2>&1; fi; \
+         docker rm -f {parked} >/dev/null 2>&1; \
          else echo 'new container did not stay up; rolling back'; rollback; fi; \
-         else echo 'new container failed to start; rolling back'; rollback; fi"
+         else echo 'new container failed to start; rolling back'; rollback; fi; \
+         else echo 'rename failed; keeping the current container'; \
+         docker rename {parked} {name} 2>/dev/null; docker start {name}; \
+         docker rm -f {next} >/dev/null 2>&1; fi"
     )
 }
 
@@ -84,10 +89,19 @@ pub fn compose(container: &Container, project: &str, new_image: &str) -> String 
     let old = quote(&compose_file(container, &old_image));
     let project = quote(project);
     let (redirect, watch) = (redirect_output(), watch(&quote(&container.name)));
-    let up = |file: &str| format!("docker compose -f {file} --project-name {project} up -d");
+    // 让新容器仍记着 Compose 文件原来的目录。
+    let directory = match container.label("com.docker.compose.project.working_dir") {
+        "" => "/tmp",
+        directory => directory,
+    };
+    let directory = quote(directory);
+    let up = |file: &str| {
+        format!("docker compose -f {file} --project-directory {directory} --project-name {project} up -d")
+    };
+    let hint = recovery(&format!("cd {directory} && docker compose up -d"));
     let (up_new, up_old) = (up("/tmp/c.yml"), up("/tmp/previous.yml"));
     format!(
-        "set -u; {redirect}{STARTED}\
+        "set -u; {redirect}{STARTED}{hint}\
          docker tag {old_id} {old_image}; \
          printf %s {new} > /tmp/c.yml; printf %s {old} > /tmp/previous.yml; \
          alive=0; \

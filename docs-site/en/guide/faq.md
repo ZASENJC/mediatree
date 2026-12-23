@@ -5,7 +5,7 @@
 Run this on the machine that runs Docker:
 
 ```bash
-docker exec -it mediatree /opt/mediatree/base/bin/mt-host reset-admin
+docker exec -it mediatree mt-host reset-admin
 docker restart mediatree
 ```
 
@@ -16,7 +16,7 @@ The second command restarts the container. The new password works after the rest
 To use it in a script, pass the password through standard input:
 
 ```bash
-echo 'new-password' | docker exec -i mediatree /opt/mediatree/base/bin/mt-host reset-admin
+echo 'new-password' | docker exec -i mediatree mt-host reset-admin
 docker restart mediatree
 ```
 

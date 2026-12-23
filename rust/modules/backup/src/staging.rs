@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use mt_fs::Root;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::{self, Restored};
+
 const DIRECTORY: &str = ".restore";
 const JOURNAL: &str = "journal.json";
 
@@ -17,9 +19,8 @@ const JOURNAL: &str = "journal.json";
 pub enum Journal {
     /// 正在换入，封面可能只换了一部分。
     Applying {
-        /// 换库之前的 `browser.db.pre-restore`。storaged 提交时替换这个文件，
-        /// 所以它变了就说明数据库换成功了。
-        previous: Option<Stamp>,
+        /// 换库之前已有的旧库。
+        before: Kept,
         /// 原来没有、由这次恢复新增的封面。
         added: Vec<PathBuf>,
     },
@@ -27,16 +28,43 @@ pub enum Journal {
     Restored,
 }
 
+/// 以前恢复时留下的旧库。storaged 提交时替换 `browser.db.pre-restore`，旧库已损坏时
+/// 则新增一个 `browser.db.damaged-*`，所以恢复前后各看一次就知道换成功没有。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Kept {
+    replaced: Option<Stamp>,
+    damaged: Vec<PathBuf>,
+}
+
+impl Kept {
+    pub fn look(live: &Path) -> io::Result<Self> {
+        Ok(Self {
+            replaced: Stamp::of(&admin::replaced_database(live))?,
+            damaged: admin::damaged_databases(live)?,
+        })
+    }
+
+    /// 从 `self` 到 `now` 之间完成的那次恢复，没有就是 `None`。
+    pub fn restored(&self, now: Self) -> Option<Restored> {
+        let mut damaged = now.damaged.into_iter();
+        let damaged_path = damaged.find(|path| !self.damaged.contains(path));
+        (damaged_path.is_some() || self.replaced != now.replaced).then_some(Restored {
+            orphan_count: None,
+            damaged_path,
+        })
+    }
+}
+
 /// 用来判断一个文件有没有被替换。不用 inode，它在部分网络盘上重新挂载后会变。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Stamp {
+struct Stamp {
     seconds: i64,
     nanoseconds: i64,
     size: u64,
 }
 
 impl Stamp {
-    pub fn of(path: &Path) -> io::Result<Option<Self>> {
+    fn of(path: &Path) -> io::Result<Option<Self>> {
         match fs::symlink_metadata(path) {
             Ok(metadata) => Ok(Some(Self {
                 seconds: metadata.mtime(),

@@ -336,3 +336,21 @@ async fn the_sites_of_uploaded_plugins_supply_images_while_they_are_in_use() {
     check(&next, &[], 7);
     fixture.supervisor.shutdown().await;
 }
+
+#[test]
+fn an_installation_that_was_interrupted_is_undone() {
+    let fixture = Fixture::new();
+    let demo = |version: &str| fixture.dir.path().join("data/plugins/demo").join(version);
+    fixture.write("data/plugins/demo/.replaced", "demo", &[]);
+    fixture.upload("abc", "demo");
+    drop(fixture.plugins());
+    assert!(demo("9.9.9").join("plugin.json").is_file());
+    assert!(!demo(REPLACED).exists() && !fixture.staged("").exists());
+
+    // The new one had already taken its place.
+    fixture.write("data/plugins/demo/.replaced", "demo", &[]);
+    std::fs::write(demo("9.9.9").join("new"), "").expect("write");
+    drop(fixture.plugins());
+    assert!(demo("9.9.9").join("new").is_file());
+    assert!(!demo(REPLACED).exists());
+}

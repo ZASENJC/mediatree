@@ -7,7 +7,7 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, Once};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use axum::extract::Request;
 use axum::response::Response;
@@ -287,6 +287,17 @@ impl Drop for Rig {
     fn drop(&mut self) {
         self.kill_storaged();
     }
+}
+
+/// Writes a file that is large enough to be recognised as a copy. It takes no space, and
+/// `number` makes it one of its own.
+pub fn write_large(path: &Path, number: u64) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let _ = fs::remove_file(path);
+    let file = fs::File::create(path).unwrap();
+    file.set_len(1024 * 1024 + number).unwrap();
+    let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    file.set_modified(modified).unwrap();
 }
 
 async fn forward(client: &InternalClient, request: Request) -> Response {

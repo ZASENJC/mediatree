@@ -5,7 +5,7 @@
 Docker を動かしているマシンで実行します。
 
 ```bash
-docker exec -it mediatree /opt/mediatree/base/bin/mt-host reset-admin
+docker exec -it mediatree mt-host reset-admin
 docker restart mediatree
 ```
 
@@ -16,7 +16,7 @@ docker restart mediatree
 スクリプトで使うときは、標準入力からパスワードを渡します。
 
 ```bash
-echo '新しいパスワード' | docker exec -i mediatree /opt/mediatree/base/bin/mt-host reset-admin
+echo '新しいパスワード' | docker exec -i mediatree mt-host reset-admin
 docker restart mediatree
 ```
 

@@ -275,7 +275,7 @@ fn an_update_that_has_worked_is_kept_when_it_crashes_later() {
     let package = (json!("1.3.00"), json!("app-package"));
     until("the new version", || version() == package);
     let record = || std::fs::read_to_string(releases.join("starting")).unwrap_or_default();
-    assert_eq!(record(), "1.3.00 1\n");
+    assert!(record().starts_with("1.3.00 1"));
     let started = Instant::now();
     while record() != "1.3.00 ok\n" {
         assert!(started.elapsed() < Duration::from_secs(75), "{}", record());

@@ -16,8 +16,8 @@ use storage_api::{ErrorCode, RestoreReport, RestoreRequest, StoragedError};
 
 use super::snapshot::write_image;
 use super::{
-    beside, candidate, copy_database, damaged, has_journal, integrity, open_read_only,
-    remove_database, remove_file, sync_directory,
+    beside, candidate, copy_database, damaged, has_journal, integrity, open_image, remove_database,
+    remove_file, sync_directory,
 };
 use crate::error::{io_error, sqlite_error};
 use crate::log;
@@ -236,7 +236,7 @@ fn install(
     live: &mut Connection,
     between: &dyn Fn() -> Result<(), StoragedError>,
 ) -> Result<(), StoragedError> {
-    copy_database(&open_read_only(image)?, live, PAGES_PER_STEP, between)
+    copy_database(&open_image(image)?, live, PAGES_PER_STEP, between)
 }
 
 pub(super) fn usable(live: &Connection) -> Result<(), StoragedError> {
@@ -259,7 +259,7 @@ pub(crate) fn finish_interrupted(live: &Path) -> Result<(), StoragedError> {
     if files.undo.is_dir() {
         return damaged::put_back(&files);
     }
-    let found = integrity(&open_read_only(&files.undo)?)?;
+    let found = integrity(&open_image(&files.undo)?)?;
     if found != "ok" {
         return Err(StoragedError::new(
             ErrorCode::Io,

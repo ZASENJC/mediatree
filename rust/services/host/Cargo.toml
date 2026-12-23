@@ -22,6 +22,7 @@ axum.workspace = true
 futures-util.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 rusqlite.workspace = true
+jiff.workspace = true
 rustix = { workspace = true, features = ["fs", "termios"] }
 # The hashes and signatures of hot-swap packages.
 ring.workspace = true

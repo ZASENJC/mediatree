@@ -1,8 +1,11 @@
 mod cleanup;
 mod golden;
 mod home;
+mod keeping;
 mod log;
 mod offline;
+mod patience;
+mod random;
 mod renames;
 mod run;
 mod status;

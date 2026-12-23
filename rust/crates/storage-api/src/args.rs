@@ -109,6 +109,10 @@ pub struct RemovedFile {
     /// How to recognise the file under another name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<Fingerprint>,
+    /// The path of a row that has the same file. It gets the progress, tags and categories
+    /// unless it has any of its own, and is not changed otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heir: Option<String>,
 }
 
 /// What the last scan saw of a file.
@@ -161,8 +165,8 @@ pub struct MovieMove {
     pub id: i64,
     /// The stored path.
     pub from: String,
-    /// The path to store. A row of this library that has it and holds nothing of the user's
-    /// is replaced; any other one stays, and so does this movie.
+    /// The path to store. A row of this library that has it is replaced if only scans have
+    /// written to it, but not to this movie. Otherwise both stay.
     pub to: String,
     /// Removes scraped data and everything read from the old name.
     pub forget_scraped: bool,
