@@ -4,7 +4,7 @@
 //! knows nothing but how to choose a version, start it, and tell whether it works.
 
 use std::os::unix::process::{CommandExt, ExitStatusExt};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::time::{Duration, SystemTime};
 
@@ -26,6 +26,9 @@ pub const UNUSABLE: u8 = 3;
 
 /// How long a version may go without either working or a sign of being busy.
 pub(crate) const START_LIMIT: Duration = Duration::from_secs(5 * 60);
+/// When the files of a version that has worked are compared with its manifest. Not at once,
+/// because reading all of them would slow down the start.
+const CHECK_AFTER: Duration = Duration::from_secs(30);
 /// Somewhat more than the supervisor needs for its own shutdown, and less than the ten
 /// seconds Docker waits.
 const STOP_LIMIT: Duration = Duration::from_millis(9200);
@@ -110,9 +113,7 @@ pub async fn run(places: Places) -> Result<u8, String> {
                     }
                     (Some(package), None) => {
                         // It has worked. Only its files can have become worse.
-                        let dir = choice.dir.clone();
-                        let looked = tokio::task::spawn_blocking(move || damaged_file(&dir));
-                        if let Some(file) = looked.await.ok().flatten() {
+                        if let Some(file) = look_for_damage(&choice.dir).await {
                             let reason = format!("程序文件已损坏：{file}");
                             give_up(&mut releases, package, &reason);
                             pause = PAUSE;
@@ -141,6 +142,14 @@ fn begin_trial<'a>(releases: &mut Releases, choice: &'a Choice) -> Option<(&'a s
     };
     releases.begin(package, earlier + 1);
     Some((package, earlier))
+}
+
+/// Not a task of the runtime, which would wait for it when the container is stopped.
+async fn look_for_damage(dir: &Path) -> Option<String> {
+    let (tell, told) = tokio::sync::oneshot::channel();
+    let dir = dir.to_path_buf();
+    std::thread::spawn(move || tell.send(damaged_file(&dir)));
+    told.await.ok().flatten()
 }
 
 fn give_up(releases: &mut Releases, package: &str, reason: &str) {
@@ -187,6 +196,13 @@ async fn attend(
         }
     };
     let mut look = tokio::time::interval(Duration::from_secs(1));
+    let has_worked = choice.package.is_some() && patience.is_none();
+    let damage = async {
+        tokio::time::sleep(CHECK_AFTER).await;
+        look_for_damage(&choice.dir).await
+    };
+    tokio::pin!(damage);
+    let mut is_checked = !has_worked;
     let ending = loop {
         tokio::select! {
             status = child.wait() => break ended(status),
@@ -194,6 +210,17 @@ async fn attend(
                 end(&mut child).await;
                 children::end_all(Duration::ZERO).await;
                 return Ending::Stopped;
+            }
+            found = &mut damage, if !is_checked => {
+                is_checked = true;
+                if found.is_some() {
+                    end(&mut child).await;
+                    // Which file it is gets said when the version is given up.
+                    break Ending::Failed {
+                        reason: "程序文件与安装时不同".to_string(),
+                        status: UNUSABLE,
+                    };
+                }
             }
             _ = look.tick(), if patience.is_some() => {
                 match patience.as_mut().map(|patience| patience.look(Instant::now())) {

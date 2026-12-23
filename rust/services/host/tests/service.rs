@@ -474,6 +474,31 @@ fn a_version_that_has_worked_is_left_only_when_its_files_are_damaged() {
     assert!(host.stop().success());
 }
 
+/// The supervisor of a damaged version may well run, without anybody reaching the page.
+#[test]
+#[ignore = "takes more than half a minute"]
+fn a_version_that_has_worked_is_left_when_one_of_its_modules_is_damaged() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    host.install("1.3.00", None);
+    write(&host.releases("starting"), "1.3.00 ok\n");
+    let manifest = host.releases("1.3.00/manifest.json");
+    let text = std::fs::read_to_string(&manifest).expect("manifest");
+    let mut content: serde_json::Value = serde_json::from_str(&text).expect("json");
+    content["files"] = json!({ "bin/mt-gateway": "0".repeat(64) });
+    write(&manifest, &content.to_string());
+    assert_eq!(host.restart("updater"), 202);
+    let failed = wait("the failure", Duration::from_secs(60), || {
+        Some(host.release("failed")).filter(|failed| !failed.is_empty())
+    });
+    assert_eq!(failed, "1.3.00\n程序文件已损坏：bin/mt-gateway\n");
+    host.wait_for("gateway", 3);
+    assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
+    assert!(host.stop().success());
+}
+
 /// The user's machine loses its power several times while a good version is on trial.
 #[test]
 #[cfg(target_os = "linux")]

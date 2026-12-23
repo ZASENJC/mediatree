@@ -2186,7 +2186,7 @@ diff_rules:
     scope: {kind: process}
     compare:
       mode: conditional
-      when: {title: too-short-to-search, bracketed_year: present}
+      when: {title: too-short-or-in-another-script, bracketed_year: present}
       then: {mode: right-authoritative, require: {result: "搜索，只接受片名完全相同且年份相同或差一年的结果"}}
       else: {mode: identical}
     verify: "mt-naming、插件与 metadata 具名测试。"
@@ -2205,6 +2205,20 @@ diff_rules:
       else: {mode: identical}
     verify: "网关具名测试与真实进程测试。"
     reason: "旧版返回 500 和内部错误，用户不知道怎么办。"
+
+  - id: R-146
+    diff: DIFF-146
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-host]}
+    compare:
+      mode: conditional
+      when: {start: after-repeated-failures-or-with-damaged-package-files}
+      then: {mode: right-authoritative, require: {result: "模块再试一次；文件损坏的应用包退回上一个能用的版本并写明原因"}}
+      else: {mode: identical}
+    verify: "host 具名测试。"
+    reason: "旧版没有模块与校验值；应用包损坏时一直重启。"
 
   - id: R-095
     diff: DIFF-095
