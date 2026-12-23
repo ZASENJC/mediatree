@@ -101,6 +101,7 @@ jobs:
           cargo test --locked -p host --test end_to_end -- --ignored --skip a_released_application
           cargo test --locked -p scan --test installation -- --ignored
           cargo test --locked -p updater --test rehearsal -- --ignored
+          cargo test --locked -p updater --lib real -- --ignored --test-threads 1
 
   rust-image:
     strategy:
