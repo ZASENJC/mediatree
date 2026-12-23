@@ -1,5 +1,28 @@
-export type ManualScraperName = 'auto' | 'tmdb_movie' | 'tmdb_tv' | 'tmdb_collection' | 'bangumi' | 'javdatabase'
+export type ManualScraperName = 'auto' | 'tmdb_movie' | 'tmdb_tv' | 'tmdb_collection' | 'bangumi' | 'javdatabase' | (string & {})
 export type ScrapeMediaType = 'movie' | 'tv' | 'collection' | (string & {})
+
+export interface ScraperInfo {
+  name: ManualScraperName
+  label: string
+  description: string
+  supported_media_types: string[]
+  requires_api_key: boolean
+  enabled: boolean
+  builtin: boolean
+}
+
+export interface ScraperPlugin {
+  name: string
+  version: string
+  label: string
+  description: string
+  supported_media_types: string[]
+  enabled: boolean
+  builtin: boolean
+  installed_at?: string
+  updated_at?: string
+  error?: string
+}
 
 export interface ScrapeSearchResult {
   source: string
@@ -60,6 +83,7 @@ export interface FolderNode {
   path: string
   is_leaf: boolean
   movie_count: number
+  video_count?: number
   cover?: string
   random_cover?: string
   backdrop?: string
@@ -148,8 +172,6 @@ export interface Category {
 }
 
 export interface Config {
-  javdb_enabled: boolean
-  tmdb_api_key: string
   tmdb_access_token: string
   tmdb_configured: boolean
   media_root: string

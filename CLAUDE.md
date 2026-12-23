@@ -4,11 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Push Workflow
 
+- Before each code change, read the current project guidance (`AGENTS.md`, `CLAUDE.md`, and any task-relevant docs).
 - Before each push, sync `CLAUDE.md`, `AGENTS.md`, `CHANGELOG.md`, and `README.md` to reflect the current code state.
 - Include documentation updates in the same commit; do not commit them separately.
+- Include normative-document updates in the same commit whenever the implementation changes product behavior, architecture, workflows, release/update policy, or future agent instructions.
 - Version rule: use `0.0.00` three-level format without `v` prefix (e.g., `1.0.01`, `1.0.02`), increment sequentially, no more skipping major/minor version numbers. When updating the version number, also create a corresponding GitHub Release (`gh release create 1.0.00`) synced with the CHANGELOG entry for that version.
 - Default release decision rule: unless the user explicitly overrides it, automatically decide whether a change should ship as `app-package` or require a full Docker image update. Use `app-package` for pure application/frontend changes; require a full image update for Dockerfile/runtime/system-package/python/entrypoint/self-update capability changes or anything unsafe to deliver as an app package. Treat app-package and image releases as sharing one version baseline rather than two separate tracks. Ordinary pushes must not run the release workflow; manually trigger `.github/workflows/release-tag.yml` only when performing an app-package or full Docker image release. Every release refreshes DockerHub `zasenjc/mediatree:latest` from a local build/push (`scripts/push-docker-release.sh`), not GitHub Actions; only full Docker image updates also publish a versioned DockerHub tag such as `zasenjc/mediatree:1.0.10`. For Windows releases, make a separate `应用包更新` vs `全量更新` decision before publishing: keep `requires_windows_base_update: false` only for shared backend/application changes that can run on the existing bundled runtime without changing WinUI views, Windows DTO/API consumption, dependencies, packaging, or native/runtime surfaces. Web React UI changes are Web-only unless separately implemented in `windows/MediaTree.Windows/`; when a Web feature must appear in Windows, adapt it in WinUI and set `requires_windows_base_update: true` so a Windows full package is published.
 - GitHub Release notes must stay user-facing: include concise functional changes and user upgrade guidance there; keep implementation details, configuration changes, test notes, and maintainer bookkeeping in `CHANGELOG.md` / `CHANGELOG_zh-CN.md`.
+
+## Product Collaboration Rules
+
+- Treat the user as a product manager with no programming background: translate natural-language requests into product goals, user workflows, and acceptance criteria before choosing the technical implementation.
+- Do not require the user to provide technical terminology. When a request is vague, first infer the likely product intent from the repository context, state the interpretation in Chinese, and ask only the minimum necessary clarification if implementation would otherwise be risky.
+- Build from the product outcome first, then map that outcome to code, tests, docs, and release steps.
 
 ## Interaction Language Rules
 
@@ -67,12 +75,13 @@ Application update packages must be produced by `scripts/build-app-package.sh`. 
 ### Configuration
 
 Copy `.env.example` to `.env` and configure:
-- `AUTH_USER` / `AUTH_PASS` (required) — web UI credentials
-- `TMDB_API_KEY` / `TMDB_ACCESS_TOKEN` (optional) — enables TMDB API
-- `MEDIA_VOLUMES` — format `/host/path:/media/alias:ro`
-- `DATA_DIR` — persistent data (DB, covers, config), default `./data`
-- `HOST_PORT` — default `27580`
-- `JAVDB_ENABLED` — enable/disable the Javdatabase scraper. Scraper cache TTLs and the Javdatabase request interval are internal runtime policy, not user-facing env/config knobs.
+- `AUTH_USER` / `AUTH_PASS` — optional preconfigured web UI credentials; leave blank for first-run admin setup
+- `PUID` / `PGID` — Docker Compose runtime UID/GID used by `user: "${PUID:-1000}:${PGID:-1000}"`
+- `TMDB_ACCESS_TOKEN` (optional) — enables TMDB API; Settings exposes only the TMDB read access token. Keep legacy `TMDB_API_KEY` backend compatibility hidden from Settings unless a future migration explicitly removes or redesigns it.
+- Media mounts — configure directly in `docker-compose.yml` as `/host/path:/media/alias:ro`
+- Data mount — configure directly in `docker-compose.yml`, default `./data:/app/data`
+- Host port — configure directly in `docker-compose.yml`, default `27580:80`
+- Javdatabase is provided as a built-in scraper plugin. Select `Javdatabase` per library in Settings; there is no separate environment/config toggle for it. Scraper cache TTLs and the Javdatabase request interval are internal runtime policy, not user-facing env/config knobs.
 
 ## Architecture
 
@@ -85,19 +94,22 @@ In production, the backend serves the built frontend at `/`. In development, run
 - `auto_scrape.py` — Automatic scrape scheduling and watcher path policy. Coalesces affected media roots, filters relevant file/folder changes, and centralizes container-safe watcher polling defaults.
 - `database.py` — All SQLite CRUD (~1150 lines): `init_db()` with schema migrations, movie/folder/tag/category ops, and Web playback progress in `user_data`.
 - `config.py` — `pydantic-settings` + JSON config persistence. `Settings` class reads `.env`, then `load_persisted_config()` overlays `data/config.json` except for internal scraper cache/request policy keys. Runtime changes via `/api/config` POST write back to `config.json`.
-- `models.py` — Pydantic v2 models: `Movie`, `JavdbCache`, `Category`, `Tag`, `ScanResult`, `ConfigUpdate`, `FolderNode`.
+- `models.py` — Pydantic v2 models: `Movie`, `JavdbCache`, `Category`, `Tag`, `ScanResult`, `FolderNode`.
 - `stream.py` — Video streaming with HTTP Range support (byte-range seeking), ffmpeg transcoding, media info extraction via ffprobe.
 - `covers.py` — Cover image management: download, compress (Pillow, max 500px, JPEG q=80), episode still generation.
 - `title_match.py` — Title matching utilities: code extraction, TMDB ID token parsing, CJK/romaji extraction, season inference, folder clean name generation.
 - `updater.py` — Two-tier self-update system. App-package mode: downloads `mediatree-app-<version>.tar.gz` into `data/releases/`, supports rollback to previous version, and cleans older packages after successful restart. Docker mode: `get_available_versions()` polls DockerHub tags, `perform_update()` pulls target image then restarts via `docker compose up -d`. `fetch_github_release_body()` fetches full GitHub release notes for the CHANGELOG modal.
 
-### Scraper plugin system (`backend/app/scrapers/`)
+### Scraper plugin system
 - `base.py` — `BaseScraper` abstract class with `search() -> ScrapeCandidate` and `get_detail() -> ScrapeResult`. Dataclasses defined here.
-- `registry.py` — Maps scraper names to instances. Built-in: `tmdb_movie`, `tmdb_tv`, `bangumi`, `javdatabase`, `auto` (TMDB ID → Bangumi → TMDB title search chain), `none` (no-op). Use `register_scraper()`/`get_scraper()`.
+- `registry.py` — Maps scraper names to instances. Built-ins are loaded from `backend/app/builtin_plugins/scrapers/*/plugin.json` manifests. Built-in: `tmdb_movie`, `tmdb_tv`, `tmdb_collection`, `bangumi`, `javdatabase`, `auto` (IMDB/TMDB ID → TMDB title → Bangumi chain), `none` (no-op). Use `get_scraper()` and `list_scrapers()`.
+- `scraper_plugins.py` — Scraper plugin management service. Installs trusted local `.zip` plugins into `settings.data_dir/scraper_plugins/<name>/<version>/`, validates archive boundaries and manifests, keeps uploaded plugins disabled until explicitly enabled, prevents names reserved by built-ins/aliases, and stores Settings control state for built-in scrapers. Built-ins can be disabled or hidden from Settings without deleting application-shipped code.
 - `tmdb_scraper.py`, `bangumi_scraper.py`, `javdatabase_scraper.py` — Thin adapters wrapping `tmdb.py`, `bangumi.py`, `javdb.py`.
+- `auto_scraper.py`, `none_scraper.py` — Core classes used by the built-in `auto` and `none` plugin entrypoints.
+- `backend/app/builtin_plugins/scrapers/<name>/plugin.py` — Thin built-in plugin entrypoint that subclasses or configures the reusable scraper class.
 - `utils.py` — Shared helper functions for scraper result processing.
 - Scraper cache TTLs are internal defaults (TMDB/Bangumi 168h, Javdatabase 24h). Empty results are not cached; manual scans/rescrapes/manual apply bypass scraper cache. Javdatabase network requests are internally spaced at least 3s apart.
-- To add a scraper: create new file here, subclass `BaseScraper`, register in `registry.py`.
+- To add an application-shipped scraper: add the reusable class under `backend/app/scrapers/`, then add `plugin.json` and `plugin.py` under `backend/app/builtin_plugins/scrapers/<name>/`. To add a user-installed scraper: upload a valid plugin zip from Settings and enable it.
 
 ### Subtitle rendering pipeline
 1. Backend: `subtitles.py` detects embedded (ffprobe) + external subtitles (basename + lang suffix matching). ASS passthrough; SRT/other converted to WebVTT via ffmpeg.
@@ -133,7 +145,7 @@ In production, the backend serves the built frontend at `/`. In development, run
 - `GET /api/version` — return the user-visible current version (highest installed version), plus runtime/image details for internal update decisions (public, no auth)
 - `GET /api/update/changelog?version=0.0.00` — fetch full GitHub release body for CHANGELOG modal
 - `GET /api/update/status` — return current app-package update status
-- Frontend auto-checks every 15 minutes in `App.tsx`, shows red dot on Settings nav when update available
+- Frontend auto-checks every 15 minutes in `App.tsx`, shows red dot on the Settings gear in the right action capsule when update available
 - Settings page update panel: version list with "更新日志" (modal), app-package "下载并更新", old-version "回滚此版本", and full-image "完整镜像更新" actions
 - CHANGELOG modal: full-screen darkened backdrop (`bg-black/60 backdrop-blur-sm`), centered `glass-modal` panel
 - Docker self-upgrade requires `docker.sock` access and a Docker-CLI-capable image; app-package mode does not require Docker socket access
@@ -170,6 +182,7 @@ scan_media(root)
 - `cover_remote`: direct URL, used as `<img src>`
 - `fanart_local`: folder hero background image
 - Episode stills stored in `data/stills/`
+- Folder headers prefer TMDB Chinese title logos, then English logos, and finally text. Folder episode cards prefer episode stills before shared landscape artwork; shared artwork must keep one cacheable URL and the responsive cards must retain a 16:9 intrinsic size.
 
 ### Frontend key patterns
 - API client in `api.ts`: single `request()` function with 120s TTL cache, auth token management, all typed methods. Supports `VITE_API_BASE_URL` env override for Capacitor native app.
@@ -185,7 +198,7 @@ scan_media(root)
 - `src/utils/`: `polling.ts`, `vttParser.ts` (WebVTT subtitle parser)
 - `src/hooks/`: `useSearch.ts`
 - `src/constants/`: `sortOptions.ts`
-- `App.tsx`: root component with glassmorphism nav bar, route definitions (`/`, `/folder`, `/browse`, `/detail/:id`, `/favorites`, `/settings`, `/login`, `/setup`), search overlay (desktop dropdown + mobile standalone bar), library modal. All modal/overlay backdrops use `bg-black/40 backdrop-blur-2xl z-[60]` to sit above sticky header (`z-50`).
+- `App.tsx`: root component with glassmorphism nav bar, route definitions (`/`, `/folder`, `/browse`, `/detail/:id`, `/favorites`, `/settings`, `/login`, `/setup`), search overlay (desktop dropdown + mobile standalone bar), library modal. Modal/overlay backdrops generally use `bg-black/40 backdrop-blur-2xl z-[60]` to sit above sticky header (`z-50`); the Settings drawer is the exception and keeps a transparent click-capture backdrop so liquid glass applies only to the drawer panel.
 - `ContextMenu.tsx`: singleton right-click menu with glassmorphism inline styles (backdrop blur, rounded-2xl, semi-transparent background)
 
 ### UI Design System (Glassmorphism + Apple style)
@@ -201,7 +214,7 @@ scan_media(root)
   - `apple-focus` — card hover animation (translate-y -1, scale 1.02, glow shadow)
   - `liquid-glass` — animated liquid glass background effect
 - Also includes: theater/cinema mode styles (`.theater-active`), player customizations, scroll optimization (content-visibility, will-change), markdown changelog rendering styles
-- Navigation header: two separate glass capsules (brand+nav left, actions right). On mobile (<380px), "MediaTree" abbreviates to "MT". Favorites/Settings hidden in "..." dropdown on mobile.
+- Navigation header: two separate glass capsules (brand+nav left, actions right). Settings lives as a gear icon in the right action capsule next to search, with the update red dot anchored to that icon. On mobile (<380px), "MediaTree" abbreviates to "MT"; Favorites is hidden in the "..." dropdown on mobile.
 - Search: desktop inline search in actions capsule; mobile standalone search bar triggered by magnifying glass icon. Both share same results panel (`glass-popover`).
 
 ### Windows native frontend
@@ -229,7 +242,7 @@ scan_media(root)
 - Style changes: `index.css` (`@layer components` for global glass-* / apple-focus classes) + `tailwind.config.js` (color palette, shadows, backgrounds) + `pages/*.tsx` / `components/*.tsx` (use predefined component classes)
 - Glass component class reference: `glass-panel` (large container), `glass-card` (card), `glass-button` (default button), `glass-button-primary` (primary button), `glass-input` (input field), `glass-popover` (popover), `glass-modal` (dialog), `glass-chip` (tag), `apple-focus` (hover animation)
 - New API: `main.py` (route) + `database.py` (CRUD) + `api.ts` (frontend client)
-- New scraper: create in `backend/app/scrapers/`, subclass `BaseScraper`, register in `registry.py`
+- New built-in scraper: create the reusable class under `backend/app/scrapers/`, then add `plugin.json` and `plugin.py` under `backend/app/builtin_plugins/scrapers/<name>/`
 - Scan logic: `scanner.py` `scan_media()` / `scrape_for_library()`
 - Cover handling: `scanner.py:_apply_scraped_data()` + `database.py:_normalize_cover_path()`
 - Player/subtitles: `VideoPlayer.tsx` + `artplayerPluginAss.ts`; playback pages update `document.title` with `▶` / `⏸` plus the current title until the user leaves the page

@@ -1,15 +1,17 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { useEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { api, Movie, FolderNode } from '../api'
-import { getExcluded, setExcluded } from '../store'
-import { getCached, setCache } from '../cache'
-import { saveScrollPos } from '../scroll'
-import { WatchedBadge } from '../components/WatchedBadge'
-import SortDropdown from '../components/SortDropdown'
+import { api, Movie, FolderNode } from '../../api'
+import { getExcluded, setExcluded } from '../../store'
+import { getCached, setCache } from '../../cache'
+import { saveScrollPos } from '../../scroll'
+import { WatchedBadge } from '../../components/WatchedBadge'
+import SortDropdown from '../../components/SortDropdown'
 
-import { BROWSE_SORT_OPTIONS } from '../constants/sortOptions'
+import { BROWSE_SORT_OPTIONS } from '../../constants/sortOptions'
 
 const MOBILE_TREE_EXIT_MS = 300
+const BROWSE_OPENING_ANIMATION_MS = 1680
+const BROWSE_OPENING_MAX_ITEMS = 48
 
 export default function Browse() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -33,7 +35,9 @@ export default function Browse() {
   const [excluded, setExcludedState] = useState<Set<string>>(getExcluded())
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false)
   const [mobileTreeClosing, setMobileTreeClosing] = useState(false)
+  const [browseOpening, setBrowseOpening] = useState(false)
   const mobileTreeCloseTimer = useRef<number | null>(null)
+  const browseOpeningStartedRef = useRef(false)
   const pageSize = 48
 
   const sortedFolders = useMemo(() => {
@@ -157,6 +161,16 @@ export default function Browse() {
     }
   }, [])
 
+  useEffect(() => {
+    if (loading || browseOpeningStartedRef.current) return
+    browseOpeningStartedRef.current = true
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    setBrowseOpening(true)
+    const timer = window.setTimeout(() => setBrowseOpening(false), BROWSE_OPENING_ANIMATION_MS)
+    return () => window.clearTimeout(timer)
+  }, [loading])
+
   const handleFolderSelect = (path: string) => {
     setFolder(path)
     closeMobileTree()
@@ -187,8 +201,8 @@ export default function Browse() {
   )
 
   return (
-    <div className="space-y-5">
-      <div className="glass-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+    <div className={`home-aligned-page browse-page space-y-5 ${browseOpening ? 'is-browse-opening' : ''}`}>
+      <div className="home-section-header browse-library-header">
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -201,15 +215,14 @@ export default function Browse() {
               </svg>
             </button>
             <div className="min-w-0">
-              <p className="text-xs uppercase tracking-[0.24em] text-apple-blue/80">Browse</p>
-              <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              <h2 className="home-section-title truncate">
                 {staff ? `Staff: ${decodeURIComponent(staff)}` : actress ? `演员: ${decodeURIComponent(actress)}` : codeQuery ? `搜索: ${decodeURIComponent(codeQuery)}` : folder ? `浏览: ${decodeURIComponent(folder)}` : '全部影片'}
-              </h1>
-              <p className="mt-1 text-sm text-gray-500">共 {total} 部</p>
+              </h2>
+              <p className="mt-1 text-xs text-gray-500">共 {total} 部</p>
             </div>
           </div>
         </div>
-        <SortDropdown options={BROWSE_SORT_OPTIONS} current={sort} onChange={handleSortChange} variant="menu" />
+        <SortDropdown options={BROWSE_SORT_OPTIONS} current={sort} onChange={handleSortChange} variant="menu" size="heading" />
       </div>
 
       {mobileTreeOpen && (
@@ -218,7 +231,7 @@ export default function Browse() {
             className={`absolute inset-0 bg-black/20 ${mobileTreeClosing ? 'mobile-folder-backdrop-out' : 'mobile-folder-backdrop-in'}`}
             onClick={closeMobileTree}
           />
-          <aside className={`mobile-folder-drawer absolute left-0 top-0 flex h-full w-[82vw] max-w-xs flex-col overflow-hidden rounded-r-[2rem] border-r border-white/10 bg-[rgba(8,10,18,0.86)] p-4 shadow-[24px_0_80px_rgba(0,0,0,0.42),inset_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-2xl ${mobileTreeClosing ? 'mobile-folder-drawer-out' : 'mobile-folder-drawer-in'}`}>
+          <aside className={`mobile-folder-drawer absolute left-0 top-0 flex h-full w-[82vw] max-w-xs flex-col overflow-hidden rounded-r-[2rem] bg-[rgba(8,10,18,0.86)] p-4 shadow-[24px_0_80px_rgba(0,0,0,0.42),inset_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-2xl ${mobileTreeClosing ? 'mobile-folder-drawer-out' : 'mobile-folder-drawer-in'}`}>
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.2em] text-apple-blue/70">Folders</p>
@@ -237,9 +250,9 @@ export default function Browse() {
         </div>
       )}
 
-      <div className="flex gap-5">
+      <div className="flex gap-10">
         <div className="hidden w-60 shrink-0 lg:block">
-          <div className="glass-panel sticky top-20 p-4">
+          <div className="glass-panel sticky top-28 p-4">
             <h3 className="mb-3 text-xs font-medium uppercase tracking-[0.24em] text-gray-500">文件夹</h3>
             {renderFolderTree()}
           </div>
@@ -247,9 +260,9 @@ export default function Browse() {
 
         <div className="min-w-0 flex-1">
           {loading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 media-grid">
+            <div className="home-poster-grid media-grid">
               {Array.from({ length: 12 }).map((_, i) => (
-                <div key={i} className="aspect-[2/3] animate-pulse rounded-2xl border border-white/10 bg-white/[0.06] media-grid-card" />
+                <div key={i} className="home-poster-card aspect-[2/3] animate-pulse rounded-2xl bg-white/[0.06] media-grid-card" />
               ))}
             </div>
           ) : movies.length === 0 ? (
@@ -259,12 +272,13 @@ export default function Browse() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 media-grid">
-                {movies.map((movie) => (
+              <div className="home-poster-grid media-grid">
+                {movies.map((movie, index) => (
                   <div
                     key={movie.id}
                     onClick={() => { saveScrollPos(); navigate(`/detail/${movie.id}`) }}
-                    className="glass-card apple-focus media-grid-card group cursor-pointer overflow-hidden"
+                    className="glass-card apple-focus home-poster-card media-grid-card group cursor-pointer overflow-hidden"
+                    style={{ '--home-opening-index': Math.min(index, BROWSE_OPENING_MAX_ITEMS) } as CSSProperties}
                   >
                     <div className="relative aspect-[2/3] overflow-hidden bg-white/[0.04]">
                       <img

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
 import { getActiveLibrary, setActiveLibrary, api, clearCache, MediaRoot, getToken, getMediaTokenSync } from './api'
@@ -6,25 +6,62 @@ import { getUiPrefs, setUiPrefs, getUpdateNotification } from './store'
 import { useToastController } from './toast'
 import { useTaskProgressController } from './taskProgress'
 import { useTheater } from './theater'
-import Home from './pages/Home'
-import Browse from './pages/Browse'
-import FolderPage from './pages/Folder'
-import Detail from './pages/Detail'
-import Favorites from './pages/Favorites'
-import Settings from './pages/Settings'
-import Login from './pages/Login'
-import SetupWizard from './pages/SetupWizard'
+import { useMediaGridMotion } from './hooks/useMediaGridMotion'
+import Home from './pages/home'
+import Browse from './pages/browse'
+import FolderPage from './pages/folder'
+import Detail from './pages/detail'
+import Favorites from './pages/favorites'
+import Settings from './pages/settings'
+import Login from './pages/login'
+import SetupWizard from './pages/setup'
 
 const navItems = [
   { path: '/', label: '首页' },
   { path: '/browse', label: '浏览' },
   { path: '/favorites', label: '收藏' },
-  { path: '/settings', label: '设置' },
 ]
+
+const TOPBAR_LIBRARY_LABEL_LIMIT = 5
+const TOPBAR_LIBRARY_LABEL_PREFIX = 2
+const SETTINGS_BOTTOM_SCROLL_TOLERANCE = 8
+
+type SettingsBackgroundScrollLock = {
+  x: number
+  y: number
+  bottomOffset: number
+}
+
+function formatTopbarLibraryLabel(label: string) {
+  const normalized = label.trim()
+  if (!normalized) return ''
+
+  const chars = Array.from(normalized)
+  if (chars.length <= TOPBAR_LIBRARY_LABEL_LIMIT) return normalized
+  return `${chars.slice(0, TOPBAR_LIBRARY_LABEL_PREFIX).join('')}...`
+}
+
+function readSettingsBackgroundScrollLock(): SettingsBackgroundScrollLock {
+  const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  return {
+    x: window.scrollX,
+    y: window.scrollY,
+    bottomOffset: Math.max(0, maxScrollY - window.scrollY),
+  }
+}
+
+function getSettingsBackgroundRestoreY(scrollLock: SettingsBackgroundScrollLock): number {
+  if (scrollLock.bottomOffset <= SETTINGS_BOTTOM_SCROLL_TOLERANCE) {
+    const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    return Math.max(0, maxScrollY - scrollLock.bottomOffset)
+  }
+  return scrollLock.y
+}
 
 export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
+  useMediaGridMotion()
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<any[]>([])
@@ -39,7 +76,12 @@ export default function App() {
   const [scanToast, setScanToast] = useState<{ visible: boolean; status: string; done: number; total: number }>({ visible: false, status: '', done: 0, total: 0 })
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  const [desktopSearchOpen, setDesktopSearchOpen] = useState(false)
   const [hasUpdate, setHasUpdate] = useState(() => getUpdateNotification().available)
+  const [topbarWheelDirection, setTopbarWheelDirection] = useState<'up' | 'down' | null>(null)
+  const [topbarCompact, setTopbarCompact] = useState(false)
+  const [topbarHovering, setTopbarHovering] = useState(false)
+  const [topbarFocused, setTopbarFocused] = useState(false)
   const [, setMediaTokenVersion] = useState(0)
   const [checkingMediaToken, setCheckingMediaToken] = useState(() => Boolean(getToken()) && !getMediaTokenSync())
   const { theaterMode, setTheaterMode } = useTheater()
@@ -47,15 +89,187 @@ export default function App() {
   const taskProgress = useTaskProgressController()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const moreBtnRef = useRef<HTMLButtonElement | null>(null)
+  const topbarLeftRef = useRef<HTMLDivElement | null>(null)
+  const topbarRightRef = useRef<HTMLDivElement | null>(null)
+  const desktopSearchRootRef = useRef<HTMLDivElement | null>(null)
+  const settingsBackgroundScrollRef = useRef<SettingsBackgroundScrollLock | null>(null)
+
+  const settingsDrawerOpen = location.pathname === '/settings'
+  const settingsBackgroundLocation = settingsDrawerOpen
+    ? (location.state as { settingsBackgroundLocation?: typeof location } | null)?.settingsBackgroundLocation
+    : null
+  const mainRouteLocation = settingsDrawerOpen
+    ? (settingsBackgroundLocation || { ...location, pathname: '/', search: '', hash: '' })
+    : location
+  const contentPathname = settingsDrawerOpen
+    ? mainRouteLocation.pathname
+    : location.pathname
 
   const currentLibraryLabel = (() => {
     if (!activeLib) return ''
     const parts = activeLib.split('/').filter(Boolean)
     return parts[parts.length - 1] || activeLib
   })()
+  const currentLibraryDisplayLabel = formatTopbarLibraryLabel(currentLibraryLabel)
+
+  const topbarOpenByInteraction = topbarHovering || desktopSearchOpen || mobileNavOpen || mobileSearchOpen || showLibraryModal || settingsDrawerOpen
+  const topbarShouldCompact = topbarWheelDirection === 'down' && !topbarOpenByInteraction
 
   const mountedRef = useRef(true)
-  useEffect(() => { return () => { mountedRef.current = false } }, [])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+
+  const measureExpandedTopbarGlass = useCallback((element: HTMLElement) => {
+    if (typeof document === 'undefined' || !document.body) {
+      return Math.ceil(Math.max(element.scrollWidth, element.getBoundingClientRect().width))
+    }
+
+    const host = document.createElement('div')
+    host.className = 'mt-topbar is-expanded topbar-measure-host'
+    const clone = element.cloneNode(true) as HTMLElement
+    clone.style.removeProperty('--mt-topbar-expanded-width')
+    clone.style.setProperty('inline-size', 'max-content')
+    clone.style.setProperty('max-inline-size', 'none')
+    clone.style.setProperty('transition', 'none')
+    host.appendChild(clone)
+    document.body.appendChild(host)
+    const width = Math.ceil(Math.max(clone.scrollWidth, clone.getBoundingClientRect().width))
+    host.remove()
+    return width
+  }, [])
+
+  const measureTopbarGlass = useCallback(() => {
+    ;[topbarLeftRef.current, topbarRightRef.current].forEach((element) => {
+      if (!element) return
+      const width = measureExpandedTopbarGlass(element)
+      if (width > 0) element.style.setProperty('--mt-topbar-expanded-width', `${width}px`)
+    })
+  }, [measureExpandedTopbarGlass])
+
+  const flushTopbarLayout = useCallback(() => {
+    void topbarLeftRef.current?.offsetWidth
+    void topbarRightRef.current?.offsetWidth
+  }, [])
+
+  const setTopbarWheelDirectionWithMeasure = useCallback((direction: 'up' | 'down' | null) => {
+    if (direction === 'down') {
+      setTopbarFocused(false)
+      setDesktopSearchOpen(false)
+      setSearchOpen(false)
+      setMobileSearchOpen(false)
+      if (!topbarCompact) measureTopbarGlass()
+    }
+    setTopbarWheelDirection(direction)
+  }, [topbarCompact, measureTopbarGlass])
+
+  useEffect(() => {
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY > 0) {
+        setTopbarWheelDirectionWithMeasure('down')
+      } else if (event.deltaY < 0) {
+        setTopbarWheelDirectionWithMeasure('up')
+      }
+    }
+
+    window.addEventListener('wheel', onWheel, { passive: true })
+    return () => {
+      window.removeEventListener('wheel', onWheel)
+    }
+  }, [setTopbarWheelDirectionWithMeasure])
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return
+    let frame = 0
+    let commitFrame = 0
+
+    if (topbarShouldCompact) {
+      if (topbarCompact) return
+      measureTopbarGlass()
+      flushTopbarLayout()
+      frame = window.requestAnimationFrame(() => {
+        commitFrame = window.requestAnimationFrame(() => {
+          setTopbarCompact(true)
+        })
+      })
+      return () => {
+        if (frame) window.cancelAnimationFrame(frame)
+        if (commitFrame) window.cancelAnimationFrame(commitFrame)
+      }
+    }
+
+    setTopbarCompact(false)
+    frame = window.requestAnimationFrame(measureTopbarGlass)
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [topbarShouldCompact, topbarCompact, measureTopbarGlass, flushTopbarLayout])
+
+  useLayoutEffect(() => {
+    if (topbarShouldCompact || topbarCompact || typeof window === 'undefined') return
+    const frame = window.requestAnimationFrame(measureTopbarGlass)
+    return () => window.cancelAnimationFrame(frame)
+  }, [topbarShouldCompact, topbarCompact, measureTopbarGlass, currentLibraryDisplayLabel, libraries.length, location.pathname, hasUpdate, desktopSearchOpen])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    let frame = 0
+    const onResize = () => {
+      if (topbarCompact || frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        measureTopbarGlass()
+      })
+    }
+
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [topbarCompact, measureTopbarGlass])
+
+  useLayoutEffect(() => {
+    if (!settingsDrawerOpen || typeof window === 'undefined' || typeof document === 'undefined') return
+
+    const scrollLock = settingsBackgroundScrollRef.current || readSettingsBackgroundScrollLock()
+    settingsBackgroundScrollRef.current = scrollLock
+    const { body, documentElement } = document
+    const previousBodyStyle = {
+      overflowY: body.style.overflowY,
+      scrollbarGutter: body.style.getPropertyValue('scrollbar-gutter'),
+    }
+    const previousDocumentElementStyle = {
+      overflowY: documentElement.style.overflowY,
+      scrollbarGutter: documentElement.style.getPropertyValue('scrollbar-gutter'),
+    }
+    const previousScrollRestoration = window.history.scrollRestoration
+
+    window.history.scrollRestoration = 'manual'
+    body.style.overflowY = 'hidden'
+    body.style.setProperty('scrollbar-gutter', 'stable')
+    documentElement.style.overflowY = 'hidden'
+    documentElement.style.setProperty('scrollbar-gutter', 'stable')
+    window.scrollTo(scrollLock.x, scrollLock.y)
+
+    return () => {
+      body.style.overflowY = previousBodyStyle.overflowY
+      body.style.setProperty('scrollbar-gutter', previousBodyStyle.scrollbarGutter)
+      documentElement.style.overflowY = previousDocumentElementStyle.overflowY
+      documentElement.style.setProperty('scrollbar-gutter', previousDocumentElementStyle.scrollbarGutter)
+      window.history.scrollRestoration = previousScrollRestoration
+      const restoreScroll = () => {
+        window.scrollTo(scrollLock.x, getSettingsBackgroundRestoreY(scrollLock))
+      }
+      window.requestAnimationFrame(() => {
+        restoreScroll()
+        window.requestAnimationFrame(restoreScroll)
+      })
+      window.setTimeout(restoreScroll, 80)
+      settingsBackgroundScrollRef.current = null
+    }
+  }, [settingsDrawerOpen])
 
   const loadLibraries = useCallback(async () => {
     if (!getToken()) return
@@ -94,7 +308,12 @@ export default function App() {
   useEffect(() => {
     setMobileNavOpen(false)
     setMobileSearchOpen(false)
+    setDesktopSearchOpen(false)
+    setSearchOpen(false)
   }, [location.pathname])
+  useEffect(() => {
+    if (desktopSearchOpen) searchInputRef.current?.focus()
+  }, [desktopSearchOpen])
   useEffect(() => {
     if (mobileSearchOpen) searchInputRef.current?.focus()
   }, [mobileSearchOpen])
@@ -229,9 +448,52 @@ export default function App() {
     setSearchLoading(false)
   }
 
+  const openDesktopSearch = useCallback(() => {
+    setDesktopSearchOpen(true)
+    if (searchQuery.trim() || searchResults.length > 0) {
+      setSearchOpen(true)
+    }
+  }, [searchQuery, searchResults.length])
+
+  const closeDesktopSearch = useCallback(() => {
+    setDesktopSearchOpen(false)
+    setSearchOpen(false)
+  }, [])
+
+  useEffect(() => {
+    if (!desktopSearchOpen) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (!desktopSearchRootRef.current?.contains(target)) closeDesktopSearch()
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    return () => document.removeEventListener('pointerdown', handlePointerDown, true)
+  }, [desktopSearchOpen, closeDesktopSearch])
+
   const closeSearch = () => {
+    closeDesktopSearch()
     setSearchOpen(false)
     setMobileSearchOpen(false)
+  }
+
+  const openSettingsDrawer = () => {
+    setMobileNavOpen(false)
+    closeSearch()
+    if (settingsDrawerOpen) return
+    settingsBackgroundScrollRef.current = readSettingsBackgroundScrollLock()
+    navigate('/settings', { state: { settingsBackgroundLocation: mainRouteLocation } })
+  }
+
+  const closeSettingsDrawer = () => {
+    if (!settingsDrawerOpen) return
+    if (settingsBackgroundLocation) {
+      navigate(-1)
+      return
+    }
+    navigate('/', { replace: true })
   }
 
   const clearSearch = () => {
@@ -324,35 +586,42 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="mt-app-shell min-h-screen flex flex-col">
       {!theaterMode && (
-      <header className="sticky top-0 z-50 pt-2 sm:pt-3">
-        <div className="mx-auto flex h-12 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 transform-gpu sm:h-14 sm:gap-3">
+      <header
+        className={`mt-topbar sticky top-0 z-50 pt-6 sm:pt-9 ${topbarCompact ? 'is-compact' : 'is-expanded'} ${settingsDrawerOpen ? 'is-settings-drawer-open' : ''}`}
+        onPointerEnter={() => setTopbarHovering(true)}
+        onPointerLeave={() => setTopbarHovering(false)}
+        onFocusCapture={() => setTopbarFocused(true)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setTopbarFocused(false)
+          }
+        }}
+      >
+        <div className="topbar-shell flex h-12 w-full min-w-0 items-center justify-between gap-2 transform-gpu sm:h-14 sm:gap-3">
           <div className="relative">
-          <div className="flex min-w-0 items-center gap-2 liquid-glass pl-3 pr-3 py-1.5 sm:pl-4 sm:pr-4 sm:py-2">
-            <Link to="/" className="shrink-0 text-base font-semibold tracking-tight text-white transition-colors hover:text-apple-blue sm:text-lg">
-              <span className="hidden min-[380px]:inline">MediaTree</span>
-              <span className="min-[380px]:hidden">MT</span>
+          <div ref={topbarLeftRef} className="flex min-w-0 items-center gap-1.5 liquid-glass topbar-glass topbar-left-glass px-3 py-1.5 sm:px-4 sm:py-2">
+            <Link to="/" className="topbar-brand-link shrink-0 text-base font-semibold tracking-tight text-white transition-colors hover:text-white sm:text-lg">
+              <img className="topbar-logo-mark" src="/site-logo.png" alt="" aria-hidden="true" />
+              <span className="topbar-brand-text hidden min-[380px]:inline">MediaTree</span>
+              <span className="topbar-brand-text min-[380px]:hidden">MT</span>
             </Link>
-            <nav className="flex min-w-0 items-center justify-center gap-1 overflow-visible">
+            <nav className="topbar-collapsible topbar-nav flex min-w-0 items-center justify-center gap-1 overflow-visible">
             {navItems.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
                 className={`shrink-0 rounded-full px-1.5 py-1.5 text-xs transition-all sm:px-3 sm:text-sm ${
-                  item.path === '/favorites' || item.path === '/settings' ? 'hidden sm:inline-flex' : 'inline-flex'
+                  item.path === '/favorites' ? 'hidden sm:inline-flex' : 'inline-flex'
                 } ${
-                  location.pathname === item.path
+                  contentPathname === item.path
                     ? 'bg-white/18 text-white shadow-sm'
-                    : 'text-gray-400 hover:bg-white/10 hover:text-white'
+                    : 'text-white hover:bg-white/10'
                 }`}
               >
                 <span className="relative">
                   {item.label}
-                  {item.path === '/settings' && hasUpdate && (
-                    <span className="absolute -top-1 -right-2.5 h-2 w-2 rounded-full bg-red-500"
-                          style={{ boxShadow: '0 0 6px rgba(239, 68, 68, 0.7)' }} />
-                  )}
                 </span>
               </Link>
             ))}
@@ -360,7 +629,7 @@ export default function App() {
               <button
                 ref={moreBtnRef}
                 onClick={() => setMobileNavOpen(v => !v)}
-                className="rounded-full px-1.5 py-1.5 text-xs text-gray-400 transition-colors hover:bg-white/10 hover:text-white sm:px-2"
+                className="rounded-full px-1.5 py-1.5 text-xs text-white transition-colors hover:bg-white/10 sm:px-2"
                 aria-label="更多导航"
               >
                 ···
@@ -371,22 +640,18 @@ export default function App() {
           {mobileNavOpen && (
             <>
               <div className="absolute right-0 top-full z-[70] mt-2 w-32 p-1 liquid-glass">
-                {navItems.filter(item => item.path === '/favorites' || item.path === '/settings').map(item => (
+                {navItems.filter(item => item.path === '/favorites').map(item => (
                   <Link
                     key={item.path}
                     to={item.path}
                     className={`block rounded-3xl px-3 py-2 text-sm transition-colors ${
-                      location.pathname === item.path
+                      contentPathname === item.path
                         ? 'bg-white/15 text-white'
-                        : 'text-gray-300 hover:bg-white/10 hover:text-white'
+                        : 'text-white hover:bg-white/10'
                     }`}
                   >
                     <span className="relative">
                       {item.label}
-                      {item.path === '/settings' && hasUpdate && (
-                        <span className="absolute -top-1 -right-3 h-2 w-2 rounded-full bg-red-500"
-                              style={{ boxShadow: '0 0 6px rgba(239, 68, 68, 0.7)' }} />
-                      )}
                     </span>
                   </Link>
                 ))}
@@ -394,46 +659,73 @@ export default function App() {
               <div className="fixed inset-0 z-[60]" onClick={() => setMobileNavOpen(false)} />
             </>
           )}
-          </div>
-          <div className="relative shrink-0">
-            <div className="flex items-center justify-end gap-1 liquid-glass px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2">
+        </div>
+        <div ref={desktopSearchRootRef} className="relative shrink-0">
+            <div ref={topbarRightRef} className="flex items-center justify-end gap-1.5 liquid-glass topbar-glass topbar-right-glass px-3 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+            <div className="topbar-collapsible topbar-right-expanded flex items-center justify-end gap-1.5 sm:gap-2">
             {libraries.length > 1 && (
               <button
+                type="button"
                 onClick={() => setShowLibraryModal(true)}
-                className="glass-button h-8 max-w-9 gap-1.5 px-2 text-xs sm:max-w-none sm:px-3"
+                className="glass-button topbar-library-button h-8 max-w-9 gap-1.5 px-2 text-xs sm:max-w-none sm:px-3"
                 title={currentLibraryLabel || '切换媒体库'}
               >
                 <svg className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                 </svg>
-                <span className="hidden truncate sm:inline">{currentLibraryLabel || '库'}</span>
+                <span className="topbar-library-label hidden truncate sm:inline-block">{currentLibraryDisplayLabel || '库'}</span>
               </button>
             )}
             {currentLibraryLabel && libraries.length <= 1 && (
-              <span className="glass-chip hidden max-w-32 truncate text-gray-400 sm:inline-flex">
-                {currentLibraryLabel}
+              <span className="glass-chip topbar-library-chip hidden max-w-32 truncate text-white sm:inline-flex" title={currentLibraryLabel}>
+                <span className="topbar-library-label">{currentLibraryDisplayLabel}</span>
               </span>
             )}
-            <form onSubmit={handleSearch} className="hidden sm:block">
-              <div className="relative">
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() => setSearchOpen(true)}
-                placeholder="搜索..."
-                className="glass-input w-44 py-1.5 pl-8 pr-3 text-sm md:w-52 md:focus:w-60"
-              />
-              <svg className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              </div>
+            <form onSubmit={handleSearch} className={`topbar-search-form ${desktopSearchOpen ? 'is-open' : ''} hidden sm:flex`}>
+              {desktopSearchOpen ? (
+                <>
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => setSearchOpen(true)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') closeDesktopSearch()
+                    }}
+                    placeholder="搜索..."
+                    className="topbar-search-input glass-input"
+                    aria-label="搜索"
+                  />
+                  <button
+                    type="button"
+                    onClick={closeDesktopSearch}
+                    className="topbar-search-toggle topbar-icon-button"
+                    aria-label="收起搜索"
+                  >
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openDesktopSearch}
+                  className="topbar-icon-button hidden sm:inline-flex"
+                  aria-label="展开搜索"
+                  title="展开搜索"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </button>
+              )}
             </form>
             <button
               type="button"
               onClick={() => setMobileSearchOpen(v => !v)}
-              className="rounded-full p-1.5 text-gray-400 transition-colors hover:bg-white/10 hover:text-white sm:p-2 sm:hidden"
+              className="rounded-full p-1.5 text-white transition-colors hover:bg-white/10 sm:p-2 sm:hidden"
               aria-label="搜索"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -441,8 +733,21 @@ export default function App() {
               </svg>
             </button>
             <button
+              type="button"
+              onClick={openSettingsDrawer}
+              className={`topbar-icon-button relative inline-flex ${settingsDrawerOpen ? 'bg-white/18 text-white shadow-sm' : 'text-white hover:bg-white/10'}`}
+              aria-label="设置"
+              title="设置"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317a1.724 1.724 0 012.354 0l.9.9c.25.25.61.36.954.29l1.258-.252a1.724 1.724 0 012.012 1.238l.208 1.276c.056.346.276.642.58.807l1.184.64a1.724 1.724 0 01.708 2.299l-.536 1.1c-.155.319-.155.69 0 1.009l.536 1.1a1.724 1.724 0 01-.708 2.3l-1.184.64a1.724 1.724 0 00-.58.806l-.208 1.276a1.724 1.724 0 01-2.012 1.238l-1.258-.252a1.724 1.724 0 00-.954.29l-.9.9a1.724 1.724 0 01-2.354 0l-.9-.9a1.724 1.724 0 00-.954-.29l-1.258.252a1.724 1.724 0 01-2.012-1.238l-.208-1.276a1.724 1.724 0 00-.58-.806l-1.184-.64a1.724 1.724 0 01-.708-2.3l.536-1.1a1.724 1.724 0 000-1.009l-.536-1.1a1.724 1.724 0 01.708-2.299l1.184-.64c.304-.165.524-.46.58-.807l.208-1.276a1.724 1.724 0 012.012-1.238l1.258.252c.344.07.704-.04.954-.29l.9-.9z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              {hasUpdate && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500" />}
+            </button>
+            <button
               onClick={() => api.logout()}
-              className="rounded-full p-1.5 text-gray-500 transition-colors hover:bg-red-500/10 hover:text-red-300 sm:p-2"
+              className="topbar-round-button rounded-full text-white transition-colors hover:bg-red-500/10 hover:text-white"
               title="登出"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -450,11 +755,25 @@ export default function App() {
               </svg>
             </button>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (libraries.length > 1) setShowLibraryModal(true)
+              }}
+              className="topbar-compact-library-trigger"
+              title={currentLibraryLabel || '切换媒体库'}
+              aria-label="切换媒体库"
+            >
+              <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+            </button>
+            </div>
             {renderSearchPanel('hidden sm:block absolute right-0 top-full z-50 mt-2 max-h-96 w-96 overflow-y-auto p-1 liquid-glass')}
           </div>
         </div>
         {mobileSearchOpen && (
-          <form onSubmit={handleSearch} className="relative mx-auto mt-2 max-w-7xl px-4 sm:hidden">
+          <form onSubmit={handleSearch} className="relative mt-2 w-full min-w-0 px-4 sm:hidden">
             <div className="relative">
             <input
               ref={searchInputRef}
@@ -465,7 +784,7 @@ export default function App() {
               placeholder="搜索..."
               className="glass-input w-full py-2 pl-9 pr-3 text-sm"
             />
-            <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
             </div>
@@ -475,15 +794,18 @@ export default function App() {
       </header>
       )}
 
-      <main className={`flex-1 w-full min-h-0 ${theaterMode ? 'flex flex-col max-w-none mx-0 px-0 py-0' : 'max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7'}`}>
-        <Routes key={activeLib}>
+      <main className={`flex-1 w-full min-h-0 ${theaterMode ? 'flex flex-col max-w-none mx-0 px-0 py-0' : 'mt-content mx-auto'}`}>
+        <Routes key={activeLib} location={mainRouteLocation}>
           <Route path="/" element={<Home />} />
           <Route path="/browse" element={<Browse />} />
           <Route path="/folder" element={<FolderPage />} />
           <Route path="/detail/:id" element={<Detail />} />
           <Route path="/favorites" element={<Favorites />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings" element={<Home />} />
         </Routes>
+        {settingsDrawerOpen && (
+          <Settings open onClose={closeSettingsDrawer} />
+        )}
         {searchOpen && (
           <div className="fixed inset-0 z-40" onClick={closeSearch} />
         )}
@@ -534,7 +856,7 @@ function ScanToast({ status, done, total, className = '' }: { status: string; do
   const complete = status.includes('完成')
   const indeterminate = total <= 0 && !complete
   return (
-    <div className={`fixed bottom-3 left-3 right-3 z-50 rounded-3xl border border-white/10 bg-black/60 p-4 shadow-glass backdrop-blur-2xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-80 ${className}`}>
+    <div className={`fixed bottom-3 left-3 right-3 z-50 rounded-3xl bg-black/60 p-4 shadow-glass backdrop-blur-2xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-80 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className={`text-sm font-medium ${complete ? 'text-green-300' : 'text-white'}`}>{status}</p>
@@ -636,7 +958,7 @@ function PasswordModal({ target, onOk, onCancel }: {
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl">
       <div className="glass-modal w-full max-w-xs p-6">
         <div className="mb-4 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-apple-yellow/30 bg-apple-yellow/10">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-apple-yellow/10">
             <svg className="h-6 w-6 text-apple-yellow" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
             </svg>

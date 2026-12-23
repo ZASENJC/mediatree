@@ -8,10 +8,88 @@ All notable changes to MediaTree are documented here.
 
 ## Unreleased
 
+---
+
+## 1.1.02 (2026-12-22)
+
+### Security
+
+- Media access tokens are rejected until an admin account exists. The signing key no longer falls back to a fixed value, and the undocumented `MEDIATREE_MEDIA_TOKEN_SECRET` variable is no longer read
+- An unreadable or damaged `config.json` now locks sign-in and first-run setup with an explanatory 503 instead of reopening admin registration. The damaged file is never overwritten
+- `config.json` is written to a temporary file, synced, and renamed into place. Setup and password changes return an error when credentials cannot be saved
+- App update packages that contain symbolic or hard links are rejected before extraction
+
+### Release Type
+
+- App package update; a full Docker image update is not required
+- If `config.json` is reported as unreadable after upgrading, restore it from a backup in the data directory and restart. Move it away first only if you want to run first-time setup again
+
+---
+
+## 1.1.01 (2026-07-14)
+
+### Folder Browsing
+
+- Added TMDB title artwork to folder headers, preferring Chinese logos, then English logos, and falling back to the folder title when artwork is unavailable
+- Enlarged folder titles, simplified the hero controls, and removed the redundant generic folder label and in-page home button
+- Changed episode cards to use episode stills first and fall back to shared folder landscape artwork in a responsive two-column mobile and adaptive desktop grid
+- Kept shared landscape artwork cacheable across episode cards and stabilized offscreen 16:9 card sizing to avoid repeated downloads and scroll jumps
+
+### Security
+
+- Updated `pydantic-settings` to 2.14.2, `python-multipart` to 0.0.31, and `Pillow` to 12.3.0 to include their current security fixes
+
+### Release Type
+
+- Full Docker image update required so the patched Python dependencies are installed
+- Docker Compose users should run `docker compose pull && docker compose up -d` on the host; new installs using `zasenjc/mediatree:latest` receive the refreshed baseline
+
+---
+
+## 1.1.0 (2026-06-21)
+
+### Settings
+
+- Changed Settings into a right-side drawer that opens above the current page instead of replacing the main route
+- Expanded the Settings category rail so tab labels stay fully visible, while keeping the text small and the active selection surface wider
+- Kept the Settings liquid-glass effect on the drawer panel only, so opening Settings no longer blurs or dims the page underneath
+- Added a subtle GitHub project attribution link to the bottom of the Settings drawer
+- Removed the deprecated global Javdatabase enable toggle; Javdatabase is now controlled through scraper selection and plugin registration only
+- Kept only the TMDB Read Access Token in Settings scraper config and linked it to the token setup tutorial
+
 ### Library
 
-- Added `video_count` to `/api/folders` folder-tree nodes so home folder cards can show the actual main-video count for episode folders while media-library totals continue to use the season-aware `movie_count`
-- Updated Windows desktop home folder cards to show episode-folder video counts, while Settings media-library rows continue to show `movie_count` totals
+- Reworked the home page so "Continue Watching" appears as a compact horizontal strip above the media library poster grid, with lighter section labels and no tab switcher
+- Stabilized the home media library's initial layout so poster rows no longer slide down while the page finishes rendering
+- Made home media library poster repositioning animate more naturally at a 60fps-tuned cadence when sorting or layout changes move cards
+
+### Playback
+
+- Made the detail page open with an autoplaying player fitted to the first viewport, while keeping title, metadata, and galleries below the player
+- Let mobile and touch detail pages use the normal stacked player layout instead of forcing the first-viewport fit
+- Preserved the normal embedded-player default so reused `VideoPlayer` instances do not autoplay unless a page opts in
+
+### Maintenance
+
+- Updated the frontend build toolchain and transitive development dependencies to clear current `npm audit` findings
+
+### Release Type
+
+- App-package update; no full Docker image update is required
+- Docker Compose users can update from Settings; new installs using `zasenjc/mediatree:latest` receive the refreshed baseline
+
+### Scraping
+
+- Converted application-shipped scrapers to manifest-driven built-in plugins under `backend/app/builtin_plugins/scrapers`
+- Kept uploaded scraper plugins isolated under `settings.data_dir/scraper_plugins` while `/api/scrapers` exposes built-ins and enabled uploaded plugins through the same registry
+
+---
+
+## 1.0.16 (2026-06-15)
+
+### Library
+
+- Changed home-page folder cards to show the source folder's raw video count while keeping Settings media-library counts grouped by TV season/display item
 
 ### Release Pipeline
 
@@ -22,6 +100,7 @@ All notable changes to MediaTree are documented here.
 ### Release Type
 
 - Full Docker image update is required because this changes the Dockerfile/runtime font policy and release packaging path
+- Docker Compose users should run `docker compose pull && docker compose up -d`
 
 ---
 
@@ -357,7 +436,7 @@ All notable changes to MediaTree are documented here.
 
 - **Toast z-index fix**: toast notifications and scan progress now render via `createPortal` to `document.body`, fixing an issue where they were hidden behind modal backdrops due to `#root` stacking context
 - **Manual scrape progress toast**: after applying a manual scrape result, a progress indicator appears in the bottom-right with indeterminate animation, then auto-dismisses on completion
-- **TMDB config warning**: toast reminder to configure TMDB API Key in Settings when performing scrape operations without TMDB credentials
+- **TMDB config warning**: toast reminder to configure TMDB credentials in Settings when performing scrape operations without TMDB credentials
 
 ### Backend
 

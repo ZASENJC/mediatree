@@ -11,6 +11,7 @@ def _is_expected_migration_error(exc: Exception) -> bool:
         "duplicate column name" in message
         or "no such table: movies" in message
         or "no such table: tags" in message
+        or "no such table: scraper_plugins" in message
     )
 
 
@@ -53,6 +54,7 @@ async def init_schema(get_db):
         "ALTER TABLE movies ADD COLUMN content_rating TEXT",
         "ALTER TABLE movies ADD COLUMN content_role TEXT DEFAULT 'main'",
         "ALTER TABLE movies ADD COLUMN special_parent_levels TEXT",
+        "ALTER TABLE scraper_plugins ADD COLUMN deleted INTEGER DEFAULT 0",
     ]
     for mig in migrations:
         try:
@@ -196,6 +198,23 @@ async def init_schema(get_db):
         );
 
         CREATE INDEX IF NOT EXISTS idx_scraper_cache_query ON scraper_cache(source, query);
+
+        CREATE TABLE IF NOT EXISTS scraper_plugins (
+            name TEXT PRIMARY KEY,
+            version TEXT NOT NULL,
+            label TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            supported_media_types TEXT DEFAULT '[]',
+            entrypoint TEXT NOT NULL,
+            class_name TEXT NOT NULL,
+            installed_path TEXT NOT NULL,
+            enabled INTEGER DEFAULT 0,
+            builtin INTEGER DEFAULT 0,
+            deleted INTEGER DEFAULT 0,
+            installed_at TEXT DEFAULT (datetime('now')),
+            updated_at TEXT DEFAULT (datetime('now')),
+            error TEXT
+        );
 
         CREATE TABLE IF NOT EXISTS user_data (
             user_id TEXT NOT NULL,

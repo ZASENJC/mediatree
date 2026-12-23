@@ -19,7 +19,7 @@ cp .env.example .env
 cp docker-compose.example.yml docker-compose.yml
 ```
 
-`.env` と `docker-compose.yml` を編集します。最低限、管理者アカウント、データディレクトリ、メディアのマウントを設定してください。
+`.env` と `docker-compose.yml` を編集します。最低限、データディレクトリとメディアのマウントを設定してください。管理者アカウントは事前設定するか、初回起動時に作成できます。
 
 ### 2. 最小構成の docker-compose.yml
 
@@ -29,17 +29,17 @@ services:
     image: zasenjc/mediatree:latest
     container_name: mediatree
     restart: unless-stopped
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
     ports:
       - "27580:80"
     volumes:
       - ./data:/app/data
-      - /path/to/your/movies:/media/movies:ro
+      - /path/to/your/media:/media/movies:ro
+    env_file:
+      - .env
     environment:
-      - AUTH_USER=admin
-      - AUTH_PASS=change-me
-      - PORT=80
-      - SCAN_ON_STARTUP=true
-      - JAVDB_ENABLED=true
+      PORT: "80"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/api/health"]
       interval: 30s
@@ -67,11 +67,11 @@ docker compose up -d
 
 ### データディレクトリの権限
 
-コンテナは非 root ユーザーで動作します。`./data` に書き込めない場合は、ホスト側で権限を調整します。
+コンテナは既定で `.env` の `PUID=1000` / `PGID=1000` で動作します。Linux/macOS では `id -u` と `id -g` で現在の UID/GID を確認できます。`./data` に書き込めない場合は、ホスト側で権限を調整します。
 
 ```bash
 mkdir -p ./data
-sudo chown -R 1000:1000 ./data
+sudo chown -R "$(id -u):$(id -g)" ./data
 chmod 755 ./data
 ```
 

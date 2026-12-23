@@ -8,11 +8,19 @@ This supplements `CLAUDE.md` with Codex-specific guidance for this repository.
 - Backend code lives under `backend/app/` and uses FastAPI, SQLite, ffmpeg/ffprobe, and scraper integrations.
 - Frontend code lives under `frontend/` and uses React 18, TypeScript, Vite, Tailwind, ArtPlayer, and Capacitor.
 - Media under nested `sp` folders is treated as folder-level specials: keep it out of normal listings, scraping, continue watching, and player episode queues unless a specials-specific path is being changed.
+- Folder pages prefer TMDB Chinese title logos, then English logos, with the text title as fallback. Episode cards prefer episode stills and then shared folder landscape artwork; preserve shared-image cache reuse and responsive 16:9 sizing when changing this flow.
 - Browser playback compatibility includes automatic AC3 transcoding; preserve this behavior when touching stream or player capability code.
 - Playback pages update the browser tab title with `▶` / `⏸` and the current media title while the user stays on the page; restore the site title only when leaving playback.
 - Scraper cache TTLs and Javdatabase request spacing are internal backend policy: do not re-expose them as Settings/environment configuration. Manual scans, rescrapes, and manual apply paths must bypass scraper cache.
 - Keep user-facing explanations, plans, summaries, questions, and change reports in Chinese.
 - Keep code identifiers, file names, paths, commands, config keys, API routes, function names, class names, and logs in their original English.
+
+## Product Collaboration Rules
+
+- Treat the user as a product manager with no programming background: translate natural-language requests into product goals, user workflows, and acceptance criteria before choosing the technical implementation.
+- Do not require the user to provide technical terminology. When a request is vague, first infer the likely product intent from the repository context, state the interpretation in Chinese, and ask only the minimum necessary clarification if implementation would otherwise be risky.
+- Before every code change, read the current project guidance (`AGENTS.md`, `CLAUDE.md`, and any task-relevant docs) so implementation stays aligned with product constraints, release policy, and local conventions.
+- When a change is committed, keep the normative docs updated in the same commit whenever the change affects product behavior, architecture, workflows, release/update policy, or future agent instructions.
 
 ## Model Recommendations
 
@@ -156,9 +164,18 @@ Codex does not provide Claude Code hooks in this repo, so enforce security throu
 ## Git Hygiene
 
 - Preserve user changes and ignored local files unless the user explicitly asks to remove or reset them.
+- Before each code change, read the current project guidance (`AGENTS.md`, `CLAUDE.md`, and any task-relevant docs).
 - Before each push, sync `CLAUDE.md`, `AGENTS.md`, `CHANGELOG.md`, and `README.md` to reflect the current code state.
+- Include any required normative-document updates in the same commit as the implementation they describe.
 - `docker-compose.yml`, `.env`, `data/`, `frontend/node_modules/`, and `frontend/dist/` are local/runtime artifacts.
 - Do not revert unrelated changes.
+
+## Scraper Plugin Management
+
+- Settings 的“插件管理”同时管理内置刮削器和用户上传插件。
+- 停用内置刮削器会让它从 `/api/scrapers`、媒体库下拉选项和运行时 registry 中消失，但仍保留在插件管理中，可重新启用。
+- 删除内置刮削器只会在当前配置中隐藏该内置项，不删除应用自带代码；仍在使用该内置项的媒体库会回退到当前可用默认刮削器。用户上传插件删除才会移除运行时安装目录，且上传插件被媒体库使用时仍禁止删除。
+- 如果变更影响刮削器可用性，保持 `scraper_plugins.py`、`scrapers/registry.py`、`database._valid_scraper()` 和设置页展示一致。
 
 ## Update Release Policy
 

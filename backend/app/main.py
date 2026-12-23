@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Query, HTTPException, UploadFile, File
+from fastapi import BackgroundTasks, FastAPI, Request, Query, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,16 +20,17 @@ from .database import (
     get_media_roots, get_folder_tree_from_db,
     get_library_passwords, set_library_password, verify_library_password_v2,
     get_all_library_settings, save_library_settings, has_any_library_setting,
-    get_library_settings, save_progress, get_progress,
+    get_library_settings, save_progress, get_progress, CONTINUE_WATCHING_MIN_SECONDS,
     get_review_queue, approve_review_item, clear_review_queue,
     get_folder_specials, set_folder_specials_visibility,
 )
-from .auth import store_auth_credentials, valid_new_auth_credentials, verify_auth_credentials
+from .auth import CredentialsNotSaved, store_auth_credentials, valid_new_auth_credentials, verify_auth_credentials
 from .scanner import scan_media, scrape_for_library, run_scan_for_root, rescrape_movie, rescrape_movie_manual, rescrape_folder, rescrape_folder_manual, search_for_scrape, apply_folder_scrape_result, fetch_search_backdrops, change_folder_cover, change_folder_backdrop, edit_folder_movies, delete_folder_movies, request_cancel_scan, clear_library_scraped_data, ensure_javdatabase_allowed
 from .javdb import search_javdb
 from .routers.auth import router as auth_router
 from .routers.backup import router as backup_router
 from .routers.media import router as media_router
+from .routers.scrapers import router as scrapers_router
 from .routers.subtitles import router as subtitles_router
 from .routers.update import router as update_router
 from .security import (
@@ -108,6 +109,7 @@ app = FastAPI(title="MediaTree", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(backup_router)
 app.include_router(media_router)
+app.include_router(scrapers_router)
 app.include_router(subtitles_router)
 app.include_router(update_router)
 app.add_middleware(AuthMiddleware)
@@ -324,13 +326,21 @@ async def api_get_progress(movie_id: int):
 
 
 @app.post("/api/progress/{movie_id}")
-async def api_save_progress(movie_id: int, data: dict):
-    return await save_progress(
+async def api_save_progress(movie_id: int, data: dict, background_tasks: BackgroundTasks):
+    result = await save_progress(
         movie_id,
         float(data.get("position") or 0),
         float(data.get("duration") or 0) if data.get("duration") is not None else None,
         bool(data.get("stopped", False)),
     )
+    if data.get("snapshot") and result.get("ok") and not result.get("played"):
+        position = float(result.get("position") or 0)
+        if position > CONTINUE_WATCHING_MIN_SECONDS:
+            movie = await get_movie_detail(movie_id)
+            from .covers import generate_continue_snapshot, should_use_continue_snapshot
+            if should_use_continue_snapshot(movie):
+                background_tasks.add_task(generate_continue_snapshot, movie["path"], position)
+    return result
 
 
 # ─── Config ───
@@ -346,9 +356,7 @@ def _mask_sensitive(value: str) -> str:
 @app.get("/api/config")
 async def api_get_config():
     return {
-        "javdb_enabled": settings.javdb_enabled,
         "javdb_base_url": settings.javdb_base_url,
-        "tmdb_api_key": _mask_sensitive(settings.tmdb_api_key),
         "tmdb_access_token": _mask_sensitive(settings.tmdb_access_token),
         "tmdb_configured": bool(settings.tmdb_api_key or settings.tmdb_access_token),
         "scrape_concurrency_per_library": settings.scrape_concurrency_per_library,
@@ -363,17 +371,13 @@ async def api_get_config():
 
 @app.post("/api/config")
 async def api_update_config(data: dict):
-    if "javdb_enabled" in data:
-        settings.javdb_enabled = data["javdb_enabled"]
     if "javdb_base_url" in data:
         settings.javdb_base_url = data["javdb_base_url"]
-    if "tmdb_api_key" in data:
-        val = data["tmdb_api_key"]
-        if val and "***" not in val:
-            settings.tmdb_api_key = val
     if "tmdb_access_token" in data:
         val = data["tmdb_access_token"]
-        if val and "***" not in val:
+        if val == "":
+            settings.tmdb_access_token = ""
+        elif val and "***" not in val:
             settings.tmdb_access_token = val
     if "scrape_concurrency_per_library" in data:
         settings.scrape_concurrency_per_library = int(data["scrape_concurrency_per_library"])
@@ -415,7 +419,10 @@ async def api_change_password(request: Request, data: dict):
     if not valid:
         raise HTTPException(status_code=400, detail=reason)
 
-    store_auth_credentials(new_user, new_pass)
+    try:
+        store_auth_credentials(new_user, new_pass)
+    except CredentialsNotSaved as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {"ok": True}
 
 
@@ -936,14 +943,14 @@ async def api_media_file(file_path: str, request: Request):
 
 @app.get("/api/folder-backdrops")
 async def api_folder_backdrops(path: str = Query(""), media_root: str = Query("")):
-    """Return TMDB backdrops for a folder using its scraped tmdb_id."""
+    """Return TMDB backdrops and title logos for a folder."""
     from .tmdb import fetch_tmdb_images
     from .database import get_db
     import re
     if not settings.tmdb_access_token and not settings.tmdb_api_key:
         raise HTTPException(status_code=503, detail="TMDB not configured")
     if not path:
-        return {"backdrops": []}
+        return {"backdrops": [], "logos": []}
     db = await get_db()
     mr_where = " AND media_root=?" if media_root else ""
     mr_params = [media_root] if media_root else []
@@ -971,10 +978,16 @@ async def api_folder_backdrops(path: str = Query(""), media_root: str = Query(""
             if m:
                 tmdb_type = "tv" if re.search(r'\[tmdbtype=tv\]', row2["folder_levels"] or "", re.IGNORECASE) else "movie"
                 result = await fetch_tmdb_images(int(m.group(1)), tmdb_type)
-                return {"backdrops": (result or {}).get("backdrops", [])}
-        return {"backdrops": []}
+                return {
+                    "backdrops": (result or {}).get("backdrops", []),
+                    "logos": (result or {}).get("logos", []),
+                }
+        return {"backdrops": [], "logos": []}
     result = await fetch_tmdb_images(row["tmdb_id"], row["tmdb_type"] or "movie")
-    return {"backdrops": (result or {}).get("backdrops", [])}
+    return {
+        "backdrops": (result or {}).get("backdrops", []),
+        "logos": (result or {}).get("logos", []),
+    }
 
 
 @app.get("/api/tmdb-images/{tmdb_id}")

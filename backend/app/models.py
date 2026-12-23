@@ -50,15 +50,11 @@ class ScanResult(BaseModel):
     errors: list[str]
 
 
-class ConfigUpdate(BaseModel):
-    javdb_cookie: Optional[str] = None
-    javdb_enabled: Optional[bool] = None
-
-
 class FolderNode(BaseModel):
     name: str
     path: str
     is_leaf: bool = False
     movie_count: int = 0
+    video_count: int = 0
     cover: Optional[str] = None
     children: Optional[list["FolderNode"]] = None

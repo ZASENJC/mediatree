@@ -18,6 +18,7 @@ AUTH_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
 MEDIA_ROUTE_PREFIXES = (
     "/api/stream/",
     "/api/cover/",
+    "/api/continue-cover/",
     "/api/episode-still/",
     "/api/thumbnail/",
     "/api/subtitle-tracks/",
@@ -98,6 +99,8 @@ def sign_media_token(expiry: int, nonce: str) -> str:
 
 
 def _verify_media_token(token: str) -> bool:
+    if not settings.auth_configured:
+        return False
     return _verify_signed_token(token, "media")
 
 

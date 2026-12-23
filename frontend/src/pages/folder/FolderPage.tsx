@@ -1,17 +1,30 @@
-import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
+import { useEffect, useState, useMemo, useRef, useCallback, useLayoutEffect, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { useSearchParams, useNavigate } from 'react-router-dom'
-import { api, Movie, FolderNode, resolveApiUrl } from '../api'
-import { getExcluded } from '../store'
-import { getCached, setCache } from '../cache'
-import { saveScrollPos, restoreScrollPos } from '../scroll'
-import { MovieCard } from '../components/MovieCard'
-import SortDropdown from '../components/SortDropdown'
-import { showToast } from '../toast'
+import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
+import { api, Movie, FolderNode, resolveApiUrl } from '../../api'
+import { getExcluded } from '../../store'
+import { getCached, setCache } from '../../cache'
+import { restoreScrollPos } from '../../scroll'
+import { MovieCard } from '../../components/MovieCard'
+import SortDropdown from '../../components/SortDropdown'
+import { showToast } from '../../toast'
+import FolderTitle, { type FolderLogo } from './folderTitle'
 
-import { LIBRARY_SORT_OPTIONS } from '../constants/sortOptions'
+import { LIBRARY_SORT_OPTIONS } from '../../constants/sortOptions'
 
 type SortMode = 'name' | 'created_desc' | 'created_asc' | 'release_date_desc' | 'release_date_asc' | 'random'
+const FOLDER_ENTRY_TRANSITION_MS = 520
+
+type FolderTransitionState = {
+  rect: {
+    left: number
+    top: number
+    width: number
+    height: number
+  }
+  coverSrc: string
+  title: string
+}
 
 interface SeasonTab { name: string; path: string; count: number }
 
@@ -30,6 +43,11 @@ function isSeasonLabel(label: string) {
 export default function FolderPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const initialFolderTransitionRef = useRef<FolderTransitionState | null>(
+    (location.state as { folderTransition?: FolderTransitionState } | null)?.folderTransition || null,
+  )
+  const initialFolderTransition = initialFolderTransitionRef.current
   const folderPath = searchParams.get('path') || ''
   const mediaRoot = searchParams.get('media_root') || ''
   const seasonFilter = searchParams.get('season') || ''
@@ -45,12 +63,17 @@ export default function FolderPage() {
   const [loading, setLoading] = useState(true)
   const [folderDisplayTitle, setFolderDisplayTitle] = useState('')
   const [folderBackdrop, setFolderBackdrop] = useState('')
+  const [folderLogos, setFolderLogos] = useState<FolderLogo[]>([])
   const [overviewModal, setOverviewModal] = useState(false)
   const [specialMovies, setSpecialMovies] = useState<Movie[]>([])
   const [specialCount, setSpecialCount] = useState(0)
   const [showSpecials, setShowSpecials] = useState(false)
   const [specialsLoading, setSpecialsLoading] = useState(false)
   const [specialsToggling, setSpecialsToggling] = useState(false)
+  const [folderTransition, setFolderTransition] = useState<FolderTransitionState | null>(null)
+  const [folderEntering, setFolderEntering] = useState(false)
+  const [folderEntryBackdropKey, setFolderEntryBackdropKey] = useState<number | null>(null)
+  const folderEntryStartedRef = useRef(false)
 
   // ─── Backdrop Carousel (powered by folder-scraped TMDB data) ───
   const [backdrops, setBackdrops] = useState<{ url: string; width: number; height: number }[]>([])
@@ -121,15 +144,17 @@ export default function FolderPage() {
     }).catch(() => {})
   }, [folderPath])
 
-  // Load backdrops from folder-scraped TMDB data
+  // Load backdrop and title logo artwork from folder-scraped TMDB data
   useEffect(() => {
     if (!folderPath) return
     if (lastPath.current === folderPath + mediaRoot) return
     lastPath.current = folderPath + mediaRoot
     setBackdrops([])
+    setFolderLogos([])
     setBackdropIdx(0)
     api.folderBackdrops(folderPath, mediaRoot)
       .then(data => {
+        setFolderLogos(data?.logos || [])
         if (data?.backdrops?.length) {
           setBackdrops(data.backdrops.slice(0, 10))
           prevIdxRef.current = -1
@@ -156,6 +181,7 @@ export default function FolderPage() {
 
   // Determine which backdrop source to use
   const activeBackdrop = resolveApiUrl(backdrops.length > 0 ? backdrops[backdropIdx]?.url : folderBackdrop)
+  const episodeFallbackBackdrop = resolveApiUrl(backdrops[0]?.url || folderBackdrop)
   const exitBackdrop = resolveApiUrl(prevIdxRef.current >= 0 && backdrops.length > prevIdxRef.current ? backdrops[prevIdxRef.current]?.url : '')
 
   useEffect(() => {
@@ -177,6 +203,26 @@ export default function FolderPage() {
   }, [allMovies, seasonFilter])
 
   useEffect(() => { restoreScrollPos() }, [])
+  useLayoutEffect(() => {
+    if (!initialFolderTransition) return
+    if (loading || folderEntryStartedRef.current) return
+    folderEntryStartedRef.current = true
+    setFolderEntryBackdropKey(activeBackdrop ? fadeKey : null)
+    setFolderTransition(initialFolderTransition)
+    setFolderEntering(true)
+    navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null })
+    const clearEnteringTimer = window.setTimeout(() => setFolderEntering(false), FOLDER_ENTRY_TRANSITION_MS)
+    const clearTransitionTimer = window.setTimeout(() => setFolderTransition(null), FOLDER_ENTRY_TRANSITION_MS)
+    return () => {
+      window.clearTimeout(clearEnteringTimer)
+      window.clearTimeout(clearTransitionTimer)
+    }
+  }, [initialFolderTransition, loading])
+
+  useEffect(() => {
+    if (!folderEntering || !activeBackdrop) return
+    setFolderEntryBackdropKey(fadeKey)
+  }, [activeBackdrop, fadeKey, folderEntering])
 
   const seasonTabs = useMemo(() => {
     const seen = new Set<string>()
@@ -289,6 +335,8 @@ export default function FolderPage() {
   const displayedMoviesLoading = specialsSelected && (specialsLoading || (specialsToggling && !showSpecials))
   const displayedEmptyText = specialsSelected ? '此文件夹下没有花絮' : '此文件夹下没有影片'
   const displayedCountText = specialsSelected ? `${specialCount} 个花絮` : `${movies.length} 部影片`
+  const backdropImageClass = 'pointer-events-none absolute inset-0 h-full w-full object-cover object-center saturate-115'
+  const useFolderEntryBackdropImage = folderEntering || (folderEntryBackdropKey === fadeKey && Boolean(activeBackdrop))
 
   if (loading) {
     return (
@@ -327,47 +375,49 @@ export default function FolderPage() {
         </div>,
         document.body,
       )}
-      <div className="relative space-y-6">
+      <div className={`folder-page ${folderEntering ? 'is-folder-entering' : ''} relative z-0 space-y-6`}>
+      {activeBackdrop && (
+        <div className="folder-backdrop-layer pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          {exitBackdrop && (
+            <img
+              key={`exit-${fadeKey}`}
+              src={exitBackdrop}
+              alt=""
+              className={`${backdropImageClass} animate-backdrop-out`}
+            />
+          )}
+          <img
+            key={`enter-${fadeKey}`}
+            src={activeBackdrop}
+            alt=""
+            className={`${backdropImageClass} ${useFolderEntryBackdropImage ? 'folder-entry-backdrop-image' : 'animate-backdrop-in'}`}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,transparent_58%,rgba(3,4,10,0.72)_100%)]" />
+        </div>
+      )}
+      <div className="folder-content-layer">
       {activeBackdrop ? (
-        <div className="relative -mt-5 min-h-[56vh] sm:-mt-7 sm:min-h-[62vh]"
+        <div
+          className="relative -mt-5 min-h-[calc(100dvh-5.5rem)] sm:-mt-7 sm:min-h-[calc(100dvh-6.75rem)]"
           onMouseEnter={() => setBackdropHover(true)}
           onMouseLeave={() => setBackdropHover(false)}
         >
-          <div className="absolute inset-x-[calc(50%-50vw)] -top-20 h-[calc(100%+10rem)] overflow-hidden">
-            {/* Crossfade: exiting backdrop (animate-out) */}
-            {exitBackdrop && (
-              <img
-                key={`exit-${fadeKey}`}
-                src={exitBackdrop}
-                alt=""
-                className="pointer-events-none absolute inset-0 h-full w-full scale-[1.04] object-cover saturate-115 animate-backdrop-out [mask-image:linear-gradient(to_bottom,transparent_5%,black_15%,black_55%,rgba(0,0,0,0.82)_70%,rgba(0,0,0,0.45)_84%,rgba(0,0,0,0.08)_95%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_5%,black_15%,black_55%,rgba(0,0,0,0.82)_70%,rgba(0,0,0,0.45)_84%,rgba(0,0,0,0.08)_95%,transparent_100%)]"
-              />
-            )}
-            {/* Crossfade: entering backdrop (animate-in) */}
-            <img
-              key={`enter-${fadeKey}`}
-              src={activeBackdrop}
-              alt=""
-              className="pointer-events-none absolute inset-0 h-full w-full scale-[1.04] object-cover saturate-115 animate-backdrop-in [mask-image:linear-gradient(to_bottom,transparent_5%,black_15%,black_55%,rgba(0,0,0,0.82)_70%,rgba(0,0,0,0.45)_84%,rgba(0,0,0,0.08)_95%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_5%,black_15%,black_55%,rgba(0,0,0,0.82)_70%,rgba(0,0,0,0.45)_84%,rgba(0,0,0,0.08)_95%,transparent_100%)]"
-            />
-            {/* Fade overlay: top edge soft + bottom gradient to page bg */}
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_32%,rgba(3,4,10,0.12)_68%,transparent_100%),linear-gradient(180deg,rgba(3,4,10,0)_0%,rgba(3,4,10,0.04)_30%,rgba(3,4,10,0.15)_50%,rgba(3,4,10,0.4)_65%,rgba(3,4,10,0.7)_78%,rgba(3,4,10,0.94)_90%,transparent_100%)]" />
-          </div>
-
           {/* Arrow controls — visible on hover only when multiple backdrops */}
           {backdrops.length > 1 && (
             <>
               <button
+                aria-label="上一张背景图"
                 onClick={(e) => { e.stopPropagation(); cycleTo((backdropIdxRef.current - 1 + backdrops.length) % backdrops.length) }}
-                className={`absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/40 p-2 text-white/70 backdrop-blur transition-all hover:bg-black/60 hover:text-white sm:left-5 sm:p-2.5 ${
+                className={`absolute left-3 top-1/2 z-20 -translate-y-1/2 p-2 text-white/70 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] transition-[color,opacity,transform] hover:scale-110 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:left-5 sm:p-2.5 ${
                   backdropHover ? 'opacity-100' : 'opacity-0'
                 }`}
               >
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
               </button>
               <button
+                aria-label="下一张背景图"
                 onClick={(e) => { e.stopPropagation(); cycleTo((backdropIdxRef.current + 1) % backdrops.length) }}
-                className={`absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/40 p-2 text-white/70 backdrop-blur transition-all hover:bg-black/60 hover:text-white sm:right-5 sm:p-2.5 ${
+                className={`absolute right-3 top-1/2 z-20 -translate-y-1/2 p-2 text-white/70 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] transition-[color,opacity,transform] hover:scale-110 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:right-5 sm:p-2.5 ${
                   backdropHover ? 'opacity-100' : 'opacity-0'
                 }`}
               >
@@ -376,17 +426,12 @@ export default function FolderPage() {
             </>
           )}
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 pb-14 sm:p-7 sm:pb-24">
-            <button onClick={() => { saveScrollPos(); navigate('/') }}
-              className="pointer-events-auto glass-chip mb-4 text-sm text-gray-300 drop-shadow hover:text-white">
-              返回首页
-            </button>
-            <p className="text-xs uppercase tracking-[0.28em] text-apple-blue/90 drop-shadow">Folder</p>
-            <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 pb-16 sm:p-7 sm:pb-24">
+            <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0">
-                <h1 className="max-w-4xl break-words text-3xl font-bold tracking-tight text-white drop-shadow-2xl sm:text-5xl">{showTitle}</h1>
+                <FolderTitle title={showTitle} logos={folderLogos} hasBackdrop />
                 {folderOverviewText && (
-                  <p className="mt-2 max-w-[320px] text-xs leading-relaxed text-gray-400/70 drop-shadow line-clamp-2">
+                  <p className="mt-4 max-w-[320px] text-xs leading-relaxed text-gray-400/70 drop-shadow line-clamp-2">
                     {folderOverviewText.length > 46 ? folderOverviewText.slice(0, 46) : folderOverviewText}
                     {folderOverviewText.length > 46 && <span>… </span>}
                     <button
@@ -405,14 +450,9 @@ export default function FolderPage() {
       ) : (
         <div className="glass-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div className="min-w-0">
-            <button onClick={() => { saveScrollPos(); navigate('/') }}
-              className="glass-chip mb-2 text-sm text-gray-400 hover:text-white">
-              返回首页
-            </button>
-            <p className="text-xs uppercase tracking-[0.24em] text-apple-blue/80">Folder</p>
-            <h1 className="break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">{showTitle}</h1>
+            <FolderTitle title={showTitle} logos={folderLogos} hasBackdrop={false} />
             {folderOverviewText && (
-              <p className="mt-1.5 max-w-[320px] text-xs leading-relaxed text-gray-400 line-clamp-2">
+              <p className="mt-3 max-w-[320px] text-xs leading-relaxed text-gray-400 line-clamp-2">
                 {folderOverviewText.length > 46 ? folderOverviewText.slice(0, 46) : folderOverviewText}
                 {folderOverviewText.length > 46 && <span>… </span>}
                 <button
@@ -430,11 +470,11 @@ export default function FolderPage() {
 
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
         {(seasonTabs.length > 0 || specialCount > 0) && (
-        <div className="-mt-2 inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-3xl border border-white/15 bg-white/[0.08] p-2 shadow-[0_10px_34px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl backdrop-saturate-150 sm:max-w-[calc(100%_-_9rem)]">
+        <div className="-mt-2 inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-3xl bg-white/[0.08] p-2 shadow-[0_10px_34px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl backdrop-saturate-150 sm:max-w-[calc(100%_-_9rem)]">
           <button
             onClick={() => selectSeason(null)}
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
-              !seasonFilter && !specialsSelected ? 'bg-apple-blue/80 text-white shadow-glow' : 'text-gray-400 hover:bg-white/[0.08] hover:text-white'
+              !seasonFilter && !specialsSelected ? 'bg-apple-blue/80 text-white shadow-glow' : 'text-white/80 hover:bg-white/[0.08] hover:text-white'
             }`}
           >
             全部 ({allMovies.length})
@@ -443,7 +483,7 @@ export default function FolderPage() {
             <button key={tab.path}
               onClick={() => selectSeason(tab.path)}
               className={`rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
-                seasonFilter === tab.path ? 'bg-apple-blue/80 text-white shadow-glow' : 'text-gray-400 hover:bg-white/[0.08] hover:text-white'
+                seasonFilter === tab.path ? 'bg-apple-blue/80 text-white shadow-glow' : 'text-white/80 hover:bg-white/[0.08] hover:text-white'
               }`}
             >
               {tab.name} ({tab.count})
@@ -454,7 +494,7 @@ export default function FolderPage() {
               onClick={selectSpecials}
               disabled={specialsToggling && specialsSelected}
               className={`rounded-full px-3 py-1.5 text-xs font-medium transition-all disabled:cursor-wait disabled:opacity-70 ${
-                specialsSelected ? 'bg-apple-pink/80 text-white shadow-glow' : 'text-gray-400 hover:bg-apple-pink/10 hover:text-apple-pink'
+                specialsSelected ? 'bg-apple-pink/80 text-white shadow-glow' : 'text-white/80 hover:bg-apple-pink/10 hover:text-white'
               }`}
             >
               {specialsToggling && specialsSelected ? '花絮加载中...' : `花絮 (${specialCount})`}
@@ -467,24 +507,53 @@ export default function FolderPage() {
         </div>
       </div>
 
-      {displayedMoviesLoading ? (
-        <div className="glass-panel py-20 text-center text-gray-500">
-          <div className="mx-auto mb-3 h-6 w-6 animate-spin rounded-full border-2 border-apple-pink border-t-transparent" />
-          <p>花絮加载中...</p>
-        </div>
-      ) : displayedMovies.length === 0 ? (
-        <div className="glass-panel py-20 text-center text-gray-500">
-          <p className="mb-2 text-3xl font-light text-white/60">--</p>
-          <p>{displayedEmptyText}</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 media-grid">
-          {displayedMovies.map((movie) => (
-            <MovieCard key={movie.id} movie={movie} onUpdated={specialsSelected ? loadSpecials : load} showBadges={false} />
-          ))}
-        </div>
-      )}
+      <div className="folder-episode-section">
+        {displayedMoviesLoading ? (
+          <div className="glass-panel py-20 text-center text-gray-500">
+            <div className="mx-auto mb-3 h-6 w-6 animate-spin rounded-full border-2 border-apple-pink border-t-transparent" />
+            <p>花絮加载中...</p>
+          </div>
+        ) : displayedMovies.length === 0 ? (
+          <div className="glass-panel py-20 text-center text-gray-500">
+            <p className="mb-2 text-3xl font-light text-white/60">--</p>
+            <p>{displayedEmptyText}</p>
+          </div>
+        ) : (
+          <div className="folder-episode-grid media-grid">
+            {displayedMovies.map((movie) => (
+              <MovieCard
+                key={movie.id}
+                movie={movie}
+                onUpdated={specialsSelected ? loadSpecials : load}
+                showBadges={false}
+                coverStrategy="episode-still-or-landscape"
+                landscapeFallbackSrc={episodeFallbackBackdrop}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      </div>
     </div>
+      {folderTransition && createPortal(
+        <div
+          className="home-folder-transition"
+          aria-hidden="true"
+          style={{
+            '--home-folder-transition-left': `${folderTransition.rect.left}px`,
+            '--home-folder-transition-top': `${folderTransition.rect.top}px`,
+            '--home-folder-transition-width': `${folderTransition.rect.width}px`,
+            '--home-folder-transition-height': `${folderTransition.rect.height}px`,
+          } as CSSProperties}
+        >
+          <img
+            src={folderTransition.coverSrc}
+            alt={folderTransition.title}
+            className="home-folder-transition-image"
+          />
+        </div>,
+        document.body,
+      )}
     </>
   )
 }

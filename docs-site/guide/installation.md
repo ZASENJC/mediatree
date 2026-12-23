@@ -19,7 +19,7 @@ cp .env.example .env
 cp docker-compose.example.yml docker-compose.yml
 ```
 
-编辑 `.env` 和 `docker-compose.yml`，至少设置管理员账号、数据目录和媒体目录挂载。
+编辑 `.env` 和 `docker-compose.yml`，至少设置数据目录和媒体目录挂载；管理员账号可以预置，也可以首次打开网页时创建。
 
 ### 2. 最小 docker-compose.yml
 
@@ -29,17 +29,17 @@ services:
     image: zasenjc/mediatree:latest
     container_name: mediatree
     restart: unless-stopped
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
     ports:
       - "27580:80"
     volumes:
       - ./data:/app/data
-      - /path/to/your/movies:/media/movies:ro
+      - /path/to/your/media:/media/movies:ro
+    env_file:
+      - .env
     environment:
-      - AUTH_USER=admin
-      - AUTH_PASS=change-me
-      - PORT=80
-      - SCAN_ON_STARTUP=true
-      - JAVDB_ENABLED=true
+      PORT: "80"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/api/health"]
       interval: 30s
@@ -67,11 +67,11 @@ docker compose up -d
 
 ### 数据目录权限
 
-容器以非 root 用户运行。若 `./data` 无法写入，可以在宿主机调整权限：
+容器默认以 `.env` 中的 `PUID=1000` / `PGID=1000` 运行。Linux/macOS 可用 `id -u` 和 `id -g` 查看当前用户 UID/GID；若 `./data` 无法写入，可以在宿主机调整权限：
 
 ```bash
 mkdir -p ./data
-sudo chown -R 1000:1000 ./data
+sudo chown -R "$(id -u):$(id -g)" ./data
 chmod 755 ./data
 ```
 

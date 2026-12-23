@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { api, Movie, type ManualScraperName, type ScrapeSearchResult } from '../api'
+import { api, Movie, type ManualScraperName, type ScrapeSearchResult, type ScraperInfo } from '../api'
 import { saveScrollPos } from '../scroll'
 import { showToast } from '../toast'
 import { showTaskProgress, hideTaskProgress } from '../taskProgress'
@@ -11,6 +11,8 @@ import EditModal from './EditModal'
 import { clearCache } from '../cache'
 import CoverPickerModal from './CoverPickerModal'
 import { specialMovieTitle } from '../movieTitle'
+import { normalizeScraperOptions } from '../scrapers'
+import { formatMovieCardEpisodePrefix, formatMovieCardEpisodeTitle, getMovieCardCover, resolveMovieCardImageSrc, type MovieCardCoverStrategy } from './movieCardCover'
 
 interface MovieCardProps {
   movie: Movie
@@ -18,9 +20,11 @@ interface MovieCardProps {
   showBadges?: boolean
   hideTitle?: boolean
   adaptiveCover?: boolean
+  coverStrategy?: MovieCardCoverStrategy
+  landscapeFallbackSrc?: string
 }
 
-export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = false, adaptiveCover = false }: MovieCardProps) {
+export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = false, adaptiveCover = false, coverStrategy = 'auto', landscapeFallbackSrc }: MovieCardProps) {
   const navigate = useNavigate()
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   const [showEdit, setShowEdit] = useState(false)
@@ -33,22 +37,31 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
   const [searching, setSearching] = useState(false)
   const [applying, setApplying] = useState(false)
   const [coverVersion, setCoverVersion] = useState(() => movie.updated_at || '')
+  const [coverLoadFailed, setCoverLoadFailed] = useState(false)
   const prevMovieId = useRef(movie.id)
   const [hovered, setHovered] = useState(false)
   const [libraryScrapers, setLibraryScrapers] = useState<Record<string, string>>({})
+  const [scraperOptions, setScraperOptions] = useState<ScraperInfo[]>(normalizeScraperOptions(undefined, false))
 
   useEffect(() => {
     if (prevMovieId.current !== movie.id) {
       prevMovieId.current = movie.id
       setCoverVersion(movie.updated_at || '')
+      setCoverLoadFailed(false)
     }
   }, [movie.id, movie.updated_at])
+  useEffect(() => {
+    setCoverLoadFailed(false)
+  }, [coverStrategy, landscapeFallbackSrc])
   useEffect(() => {
     api.mediaRoots().then(data => {
       const scrapers: Record<string, string> = {}
       ;(data.items || []).forEach(item => { scrapers[item.path] = item.scraper || 'auto' })
       setLibraryScrapers(scrapers)
     }).catch(() => {})
+    api.scrapers()
+      .then(data => setScraperOptions(normalizeScraperOptions(data.items, false)))
+      .catch(() => setScraperOptions(normalizeScraperOptions(undefined, false)))
   }, [])
   const [localWatched, setLocalWatched] = useState<boolean | null>(null)
 
@@ -79,30 +92,42 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
     }
   }, [movie.id, movie.tags])
 
-  const isEpisode = movie.tmdb_type === 'tv' && movie.tmdb_episode != null
+  const coverState = getMovieCardCover(movie, coverStrategy)
+  const isEpisode = coverState.isEpisode
   const isSpecial = movie.content_role === 'special'
-  const hasEpisodeStill = !!(isEpisode && movie.episode_still)
-  const withVersion = (url: string) => coverVersion ? `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(coverVersion)}` : url
-  const coverSrc = (hasEpisodeStill
+  const episodePrefix = formatMovieCardEpisodePrefix(movie)
+  const displayEpisodeTitle = formatMovieCardEpisodeTitle(movie)
+  const landscapeCoverSrc = landscapeFallbackSrc || api.coverUrl(movie.id)
+  const usesSharedLandscapeCover = coverStrategy === 'episode-still-or-landscape' && Boolean(landscapeFallbackSrc)
+  const coverSrc = coverState.kind === 'episode-still'
     ? api.episodeStillUrl(movie.id)
-    : api.coverUrl(movie.id))
+    : coverStrategy === 'episode-still-or-landscape'
+    ? landscapeCoverSrc
+    : api.coverUrl(movie.id)
+  const resolvedCoverSrc = resolveMovieCardImageSrc(
+    coverSrc,
+    coverVersion,
+    usesSharedLandscapeCover && coverState.kind !== 'episode-still',
+  )
+  const coverPlaceholder = '暂无单集海报'
   const displayTitle = isSpecial
     ? specialMovieTitle(movie)
     : isEpisode
-    ? `E${String(movie.tmdb_episode).padStart(2, '0')} ${movie.episode_title || movie.title || movie.code}`
+    ? displayEpisodeTitle
     : (movie.title || movie.code)
   const watched = localWatched !== null ? localWatched : (movie.tags || []).includes('watched')
   const progressPercent = Math.max(0, Math.min(100, movie.progress_percent || 0))
   const showProgress = !watched && progressPercent > 0 && progressPercent < 90
   const movieLibraryScraper = movie.media_root ? libraryScrapers[movie.media_root] : undefined
   const canUseJavdatabase = movieLibraryScraper === 'javdatabase'
+  const manualScraperOptions = normalizeScraperOptions(scraperOptions, canUseJavdatabase)
 
   const checkTmdbConfig = useCallback(async (scraperName: string = manualScraper) => {
     try {
       const cfg = await api.getConfig()
       const normalizedScraper = scraperName === 'tmdb' ? 'tmdb_movie' : (scraperName || 'auto')
       if (!cfg.tmdb_configured && (normalizedScraper === 'auto' || normalizedScraper.startsWith('tmdb'))) {
-        showToast('TMDB API 未配置，刮削可能失败，请在设置中填写 API Key')
+        showToast('TMDB 读访问令牌未配置，刮削可能失败，请在设置中填写令牌')
       }
     } catch {}
   }, [manualScraper])
@@ -241,21 +266,38 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
         onMouseLeave={() => setHovered(false)}
         className="glass-card apple-focus media-grid-card group cursor-pointer overflow-hidden"
       >
-        <div className={`${adaptiveCover ? 'min-h-40 overflow-hidden' : (hasEpisodeStill ? 'aspect-video' : 'aspect-[2/3]')} relative bg-white/[0.04]`}>
-          <img
-            src={withVersion(coverSrc)}
-            alt={movie.code}
-            className={`${adaptiveCover ? 'h-auto' : 'h-full'} w-full object-cover transition-transform duration-500 group-hover:scale-105`}
-            loading="lazy"
-            onError={(e) => {
-              const img = e.target as HTMLImageElement
-              if (hasEpisodeStill) {
-                img.src = withVersion(api.coverUrl(movie.id))
-              } else {
-                img.style.display = 'none'
-              }
-            }}
-          />
+        <div className={`${adaptiveCover ? 'min-h-40 overflow-hidden' : (coverState.usesLandscape ? 'aspect-video' : 'aspect-[2/3]')} relative bg-white/[0.04]`}>
+          {coverState.kind === 'placeholder' || (coverStrategy !== 'auto' && coverLoadFailed) ? (
+            <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-3 text-center text-xs font-medium text-white/30">
+              {coverPlaceholder}
+            </div>
+          ) : (
+            <img
+              src={resolvedCoverSrc}
+              alt={movie.code}
+              className={`${adaptiveCover ? 'h-auto' : 'h-full'} w-full object-cover transition-transform duration-500 group-hover:scale-105`}
+              loading="lazy"
+              onError={(e) => {
+                const img = e.target as HTMLImageElement
+                if (coverStrategy !== 'episode-still-only' && coverState.kind === 'episode-still') {
+                  const fallbackSrc = resolveMovieCardImageSrc(
+                    coverStrategy === 'episode-still-or-landscape'
+                      ? landscapeCoverSrc
+                      : api.coverUrl(movie.id),
+                    coverVersion,
+                    usesSharedLandscapeCover,
+                  )
+                  if (img.getAttribute('src') !== fallbackSrc) {
+                    img.src = fallbackSrc
+                    return
+                  }
+                  setCoverLoadFailed(true)
+                } else {
+                  setCoverLoadFailed(true)
+                }
+              }}
+            />
+          )}
           <WatchedBadge watched={watched} />
 
           {hovered && (
@@ -289,9 +331,9 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
           </div>
           )}
 
-          {showBadges && isEpisode && (
+          {showBadges && isEpisode && episodePrefix && (
             <span className="absolute left-2 top-2 z-10 rounded-full border border-apple-blue/35 bg-apple-blue/70 px-2 py-0.5 text-[10px] font-semibold text-white shadow-glow backdrop-blur-xl">
-              S{movie.tmdb_season}·E{movie.tmdb_episode}
+              {episodePrefix}
             </span>
           )}
 
@@ -345,12 +387,9 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
                 value={manualScraper} onChange={e => setManualScraper(e.target.value as ManualScraperName)}
                 className="glass-input px-3 py-2 text-sm text-gray-300"
               >
-                <option value="auto">自动</option>
-                <option value="tmdb_movie">TMDB 电影</option>
-                <option value="tmdb_tv">TMDB 剧集/番剧</option>
-                <option value="tmdb_collection">TMDB 合集</option>
-                <option value="bangumi">Bangumi</option>
-                {canUseJavdatabase && <option value="javdatabase">Javdatabase</option>}
+                {manualScraperOptions.map(option => (
+                  <option key={option.name} value={option.name}>{option.label}</option>
+                ))}
               </select>
               <button onClick={handleSearch} disabled={searching}
                 className="glass-button-primary px-4 py-2 text-sm">
@@ -393,7 +432,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
       )}
 
       {applying && (
-        <div className="fixed bottom-3 left-3 right-3 z-[60] rounded-3xl border border-white/10 bg-black/60 p-4 shadow-glass backdrop-blur-2xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-72">
+        <div className="fixed bottom-3 left-3 right-3 z-[60] rounded-3xl bg-black/60 p-4 shadow-glass backdrop-blur-2xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-72">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-white">正在应用刮削结果...</p>

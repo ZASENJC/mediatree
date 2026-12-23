@@ -12,6 +12,8 @@ import type {
   Movie,
   ScrapeMediaType,
   ScrapeSearchResult,
+  ScraperInfo,
+  ScraperPlugin,
   SubtitleTrack,
   UpdateCheckResult,
   UpdateInfo,
@@ -100,11 +102,12 @@ export const api = {
 
   getProgress: (id: number) => request<{ position: number; played: boolean; progress_percent: number }>(`/progress/${id}`),
 
-  saveProgress: (id: number, position: number, duration?: number, stopped?: boolean) =>
+  saveProgress: (id: number, position: number, duration?: number, stopped?: boolean, snapshot?: boolean) =>
     request<{ ok: boolean; played: boolean; progress_percent: number }>(`/progress/${id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ position, duration, stopped }),
+      body: JSON.stringify({ position, duration, stopped, snapshot }),
+      keepalive: !!snapshot,
     }),
 
   ensureMediaToken,
@@ -114,6 +117,11 @@ export const api = {
   externalPlaylistUrl: (id: number) => appendMediaToken(`${getApiBase()}/external-play/${id}.m3u`),
 
   coverUrl: (id: number) => appendMediaToken(`${getApiBase()}/cover/${id}`),
+
+  continueCoverUrl: (id: number) => appendMediaToken(`${getApiBase()}/continue-cover/${id}`),
+
+  resetContinueCover: (id: number) =>
+    request<{ ok: boolean }>(`/continue-cover-reset/${id}`, { method: 'POST' }),
 
   thumbnailUrl: (id: number, index: number) => appendMediaToken(`${getApiBase()}/thumbnail/${id}/${index}`),
 
@@ -222,6 +230,42 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
+
+  scrapers: () => request<{ items: ScraperInfo[] }>('/scrapers', undefined, 'scrapers'),
+
+  scraperPlugins: () => request<{ items: ScraperPlugin[] }>('/scraper-plugins'),
+
+  installScraperPlugin: async (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const res = await request<{ ok: boolean; plugin: ScraperPlugin }>('/scraper-plugins/install', {
+      method: 'POST',
+      body: formData,
+    })
+    clearCache('scrapers')
+    return res
+  },
+
+  enableScraperPlugin: (name: string) =>
+    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/enable`, { method: 'POST' })
+      .then(result => {
+        clearCache('scrapers')
+        return result
+      }),
+
+  disableScraperPlugin: (name: string) =>
+    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/disable`, { method: 'POST' })
+      .then(result => {
+        clearCache('scrapers')
+        return result
+      }),
+
+  deleteScraperPlugin: (name: string) =>
+    request<{ ok: boolean }>(`/scraper-plugins/${encodeURIComponent(name)}`, { method: 'DELETE' })
+      .then(result => {
+        clearCache('scrapers')
+        return result
+      }),
 
   subtitleTracks: (movieId: number, signal?: AbortSignal) => request<SubtitleTrack[]>(`/subtitle-tracks/${movieId}`, signal ? { signal } : undefined),
 
@@ -388,7 +432,10 @@ export const api = {
   // ─── TMDB Extended API ───
 
   folderBackdrops: (path: string, mediaRoot: string) =>
-    request<{ backdrops: { url: string; width: number; height: number }[] }>(`/folder-backdrops?path=${encodeURIComponent(path)}&media_root=${encodeURIComponent(mediaRoot)}`, undefined, `folder_backdrops_${path}`),
+    request<{
+      backdrops: { url: string; width: number; height: number }[]
+      logos: { url: string; width: number; height: number; language: string | null }[]
+    }>(`/folder-backdrops?path=${encodeURIComponent(path)}&media_root=${encodeURIComponent(mediaRoot)}`, undefined, `folder_backdrops_${path}_${mediaRoot}`),
 
   tmdbImages: (tmdbId: number, mediaType: string) =>
     request<{ posters: { url: string; width: number; height: number; language: string; vote_count: number; vote_average: number }[]; backdrops: { url: string; width: number; height: number; language: string }[]; logos: { url: string; width: number; height: number; language: string }[] }>(`/tmdb-images/${tmdbId}?media_type=${encodeURIComponent(mediaType)}`, undefined, `tmdb_images_${tmdbId}_${mediaType}`),

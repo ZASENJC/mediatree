@@ -19,7 +19,7 @@ cp .env.example .env
 cp docker-compose.example.yml docker-compose.yml
 ```
 
-Edit `.env` and `docker-compose.yml`. At minimum, set the admin account, data directory, and media mounts.
+Edit `.env` and `docker-compose.yml`. At minimum, set the data directory and media mounts; you can either preconfigure the admin account or create it on first launch.
 
 ### 2. Minimal docker-compose.yml
 
@@ -29,17 +29,17 @@ services:
     image: zasenjc/mediatree:latest
     container_name: mediatree
     restart: unless-stopped
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
     ports:
       - "27580:80"
     volumes:
       - ./data:/app/data
-      - /path/to/your/movies:/media/movies:ro
+      - /path/to/your/media:/media/movies:ro
+    env_file:
+      - .env
     environment:
-      - AUTH_USER=admin
-      - AUTH_PASS=change-me
-      - PORT=80
-      - SCAN_ON_STARTUP=true
-      - JAVDB_ENABLED=true
+      PORT: "80"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/api/health"]
       interval: 30s
@@ -67,11 +67,11 @@ Open `http://localhost:27580`. If `AUTH_USER` / `AUTH_PASS` are not preset, the 
 
 ### Data Directory Permissions
 
-The container runs as a non-root user. If `./data` is not writable, adjust it on the host:
+The container runs as `PUID=1000` / `PGID=1000` from `.env` by default. On Linux/macOS, check your current UID/GID with `id -u` and `id -g`. If `./data` is not writable, adjust it on the host:
 
 ```bash
 mkdir -p ./data
-sudo chown -R 1000:1000 ./data
+sudo chown -R "$(id -u):$(id -g)" ./data
 chmod 755 ./data
 ```
 
