@@ -31,9 +31,13 @@ SPEC.loader.exec_module(image_test)
 docker, until = image_test.docker, image_test.until
 
 STREAMS = 10
+# What a scan ends with: the last one belongs to libraries that are not scraped.
+FINISHED = ("done", "idle", "disabled")
 
 
 class Server(image_test.Container):
+    patience = 1200
+
     def __init__(self, image, media, data, cpus):
         started = time.monotonic()
         super().__init__(image, [
@@ -69,12 +73,12 @@ class Server(image_test.Container):
     def scan(self):
         started = time.monotonic()
         self.get("/api/scan")
-        done = lambda: all(
-            root["status"] in ("done", "idle") for root in self.get("/api/scan/status")["roots"].values()
-        )
-        time.sleep(0.5)
-        until("the scan", done, 1200)
+        until("the scan", self.is_settled, 1200)
         return time.monotonic() - started
+
+    def is_settled(self):
+        roots = self.get("/api/scan/status")["roots"].values()
+        return bool(roots) and all(root["status"] in FINISHED for root in roots)
 
 
 def latency(server, seconds, rate=50, until_done=None):
@@ -110,7 +114,7 @@ def measure(image, media, cpus):
             library = {"media_root": "/media/library", "alias": "library", "enabled": True, "scraper": "none"}
             started = time.monotonic()
             server.json("POST", "/api/setup/save", {"libraries": [library]})
-            until("the first scan", lambda: settled(server), 1800)
+            until("the first scan", lambda: has_library(server), 1800)
             result = {"first_scan_s": time.monotonic() - started}
             idle = latency(server, 10)
             with concurrent.futures.ThreadPoolExecutor(1) as pool:
@@ -133,12 +137,8 @@ def measure(image, media, cpus):
     return result
 
 
-def settled(server):
-    """The number of movies has stopped growing and no scan is running."""
-    roots = server.get("/api/scan/status")["roots"].values()
-    if not roots or any(root["status"] not in ("done", "idle") for root in roots):
-        return False
-    return server.get("/api/movies?limit=1")["total"] > 0
+def has_library(server):
+    return server.is_settled() and server.get("/api/movies?limit=1")["movies"]
 
 
 def soak(image, media, cpus, seconds):
@@ -148,7 +148,7 @@ def soak(image, media, cpus, seconds):
             until("every service", server.is_serving)
             library = {"media_root": "/media/library", "alias": "library", "enabled": True, "scraper": "none"}
             server.json("POST", "/api/setup/save", {"libraries": [library]})
-            until("the scan", lambda: settled(server), 600)
+            until("the scan", lambda: has_library(server), 600)
             movies = [movie["id"] for movie in server.get("/api/movies?limit=100")["movies"]]
             end, seeks, failures = time.monotonic() + seconds, [], []
 

@@ -5,7 +5,7 @@
 在运行 Docker 的机器上执行：
 
 ```bash
-docker exec -it mediatree /opt/mediatree/base/bin/mt-host reset-admin
+docker exec -it mediatree mt-host reset-admin
 docker restart mediatree
 ```
 
@@ -16,7 +16,7 @@ docker restart mediatree
 想在脚本里使用时，把密码从标准输入传进去：
 
 ```bash
-echo '新密码' | docker exec -i mediatree /opt/mediatree/base/bin/mt-host reset-admin
+echo '新密码' | docker exec -i mediatree mt-host reset-admin
 docker restart mediatree
 ```
 
