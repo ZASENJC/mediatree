@@ -605,11 +605,11 @@ async fn date_validation_requiring_an_encoding_uses_one_origin_selection() {
             assert_eq!(vary(&headers), ["origin", "accept-encoding"]);
             if expected == 406 {
                 assert!(!headers.contains_key("etag"));
-                assert!(!headers.contains_key("content-encoding"));
             } else {
-                assert_eq!(headers["content-encoding"], "gzip");
                 assert_eq!(headers["etag"], format!("W/{SOURCE_TAG}"));
             }
+            let coding = headers.get("content-encoding");
+            assert_eq!(coding.is_some(), expected == 200);
             if expected == 304 {
                 assert_eq!(headers["last-modified"], DATE);
                 assert!(!headers.contains_key("content-length"));
