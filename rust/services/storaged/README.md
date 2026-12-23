@@ -50,6 +50,8 @@ ID、进度、标签、分类和资料一起放回。用户自己删除的不存
 ## 快照与恢复
 
 快照用独立的只读连接在线备份，不暂停写入，校验通过才改名到 `data/backups/` 里的目标。
+快照和 `.pre-restore` 都是单个文件，但保留 WAL 文件头：旧版放好备份后才切到 WAL，从别的模式切换要独占数据库，会报 `database is locked`。
+检查这种文件要用 `admin::open_image`（`immutable=1`），否则 SQLite 会在旁边建 `-shm`，目录只读时直接失败。
 
 恢复期间所有写命令立即返回 `maintenance_in_progress`：
 
