@@ -1,7 +1,8 @@
-//! The real `mt-host`, `mt-storaged`, `mt-gateway` and `mod-catalog` as one installation.
+//! The real `mt-host`, `mt-storaged`, `mt-gateway`, `mod-catalog` and `mod-playback` as one
+//! installation.
 //!
 //! Ignored by default because the other programs have to be built first:
-//! `cargo build -p host -p storaged -p gateway -p catalog --bins`, then
+//! `cargo build -p host -p storaged -p gateway -p catalog -p playback --bins`, then
 //! `cargo test -p host --test end_to_end an_installation -- --ignored`.
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -50,12 +51,13 @@ fn build(app: &Path, version: &str) {
     for program in ["mt-host", "mt-storaged", "mt-gateway"] {
         install(program, &app.join("bin"));
     }
-    install("mod-catalog", &app.join("modules/catalog/bin"));
-    let manifest = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../modules/catalog/module.json"
-    );
-    std::fs::copy(manifest, app.join("modules/catalog/module.json")).expect("manifest");
+    for id in ["catalog", "playback"] {
+        let folder = app.join("modules").join(id);
+        install(&format!("mod-{id}"), &folder.join("bin"));
+        let modules = concat!(env!("CARGO_MANIFEST_DIR"), "/../../modules");
+        let manifest = Path::new(modules).join(id).join("module.json");
+        std::fs::copy(manifest, folder.join("module.json")).expect("manifest");
+    }
     std::fs::write(app.join("VERSION"), format!("{version}\n")).expect("version");
     std::fs::create_dir_all(app.join("frontend/dist")).expect("mkdir");
     std::fs::write(app.join("frontend/dist/index.html"), "<html>home</html>").expect("page");
@@ -228,6 +230,7 @@ fn an_installation_survives_the_loss_of_its_parts() {
     a_killed_module_is_answered_for_and_replaced(&home);
     a_module_that_keeps_dying_is_given_up_until_it_is_enabled(&home);
     an_unfinished_restore_is_undone_at_once(&home);
+    a_film_plays_on_while_other_modules_are_replaced(&home);
     a_restart_of_the_gateway_is_answered(&home);
     the_page_heard_of_it_until_the_gateway_went(events);
 
@@ -324,6 +327,40 @@ fn a_module_that_keeps_dying_is_given_up_until_it_is_enabled(home: &Installation
     assert_eq!(home.get(CATALOG), 503);
     home.command("catalog", "enable");
     until("available again", || home.get(CATALOG) == 200);
+}
+
+fn a_film_plays_on_while_other_modules_are_replaced(home: &Installation) {
+    // Far more than the buffers on the way hold, and without a repeating pattern.
+    let film: Vec<u8> = (0..8_000_000_u32)
+        .flat_map(|word| word.wrapping_mul(2_654_435_761).to_be_bytes())
+        .collect();
+    std::fs::write(home.dir.join("media/film.mp4"), &film).expect("film");
+    let player = home.pid("mod-playback");
+    let mut stream = home
+        .open("GET", "/api/media/film.mp4", "", "1.0")
+        .expect("stream");
+    let mut played = vec![0; 100_000];
+    stream.read_exact(&mut played).expect("the beginning");
+
+    let generation = home.module("catalog")["generation"].as_u64();
+    kill(home.pid("mod-catalog"));
+    kill(home.pid("mt-storaged"));
+    until("unavailable", || home.get(CATALOG) == 503);
+    until("available again", || home.get(CATALOG) == 200);
+    home.command("catalog", "restart");
+    until("restarted", || {
+        let catalog = home.module("catalog");
+        catalog["state"] == "ready" && catalog["generation"].as_u64() == generation.map(|n| n + 2)
+    });
+
+    stream.read_to_end(&mut played).expect("the rest");
+    let head = played.windows(4).position(|bytes| bytes == b"\r\n\r\n");
+    let head = head.expect("head") + 4;
+    assert!(
+        played.starts_with(b"HTTP/1.") && played[..head].windows(5).any(|part| part == b" 200 ")
+    );
+    assert!(played[head..] == film, "{} bytes", played.len() - head);
+    assert_eq!(home.pid("mod-playback"), player);
 }
 
 fn an_unfinished_restore_is_undone_at_once(home: &Installation) {
