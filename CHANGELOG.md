@@ -10,6 +10,23 @@ All notable changes to MediaTree are documented here.
 
 ---
 
+## 1.1.03 (2026-12-23)
+
+### Data safety
+
+- A scan no longer deletes the records of a library whose disk is offline, not mounted or empty. Previously one scan in that state removed every record, and watch progress and favorites could not be recovered when the disk came back
+- Records are also kept when more than half of a library with 20 or more files disappears at once. The scan result and the log say why nothing was deleted
+- A full Docker image update started from Settings replays the real environment values. For containers made with `docker run`, the sign-in name and password were replaced with `***`
+- That update also keeps named volumes and the user, security, log and device settings. For containers made with `docker run`, the old container is started again if the new one exits within 15 seconds
+
+### Release Type
+
+- App package update; a full Docker image update is not required
+- Records that an earlier scan already deleted cannot be restored by this update. Restore them from a backup
+- If you once used the full image update in Settings with a `docker run` container, check that the sign-in name and password are not `***`
+
+---
+
 ## 1.1.02 (2026-12-22)
 
 ### Security

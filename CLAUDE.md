@@ -156,12 +156,19 @@ In production, the backend serves the built frontend at `/`. In development, run
 scan_media(root)
   → upsert_movie() for each file (fills local fields: path, code, clean_title, episode_number, display_title, cover_local)
   → mark files under `sp` directory segments as `content_role='special'` with `special_parent_levels`
-  → cleanup_deleted_files() (removes DB entries for missing files)
+  → cleanup_deleted_files(root, scanned_count=...) (removes DB entries for missing files, behind mount-safety guards)
   → scrape_for_library() (network metadata for unscraped non-special movies, using configured scraper + fallback chain)
 ```
 
 - Root-level orphan `sp` folders are skipped; nested `sp` folders are treated as specials for their parent folder.
 - Specials stay out of home/search/favorites/recent/episode lists by default and are loaded through the folder specials API when shown.
+
+#### Cleanup safety guards (`scanner.py:cleanup_deleted_files`)
+An unmounted disk or an offline NAS makes every path under a media root vanish at once. Deleting those rows orphans watch progress and favorites for good, because a rescan mints new ids. Cleanup therefore skips the whole root when it is missing or unreadable, when the scan found no media files while the database still has rows, or when more than half of at least 20 rows disappeared at once. The reason is logged and returned as `cleanup_skipped`. Anything that deletes movie rows during a scan must go through these guards.
+
+#### Full-image update (`updater.py`)
+- `_format_command_for_logs()` is for logs only. The executed script is built by `_build_docker_run_script()` with the real values.
+- Named volumes, user, groups, security options, log settings and devices are replayed. For `docker run` containers the old container is parked as `<name>_mediatree_prev` until the new one has stayed up for 15 seconds.
 
 ### Fallback chain (in `scanner.py`)
 - `javdatabase` scraper: independent (only searches by JAV code, no fallback)
