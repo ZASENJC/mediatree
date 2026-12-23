@@ -148,12 +148,22 @@ fn a_damaged_copy_never_replaces_a_backup() {
          WHERE name='idx_movies_code';
          PRAGMA writable_schema=OFF;",
     );
-    let error = fails(&service, "admin.snapshot", again.clone(), ErrorCode::Sqlite);
+    let error = fails(
+        &service,
+        "admin.snapshot",
+        again.clone(),
+        ErrorCode::DatabaseDamaged,
+    );
     assert!(error.message.contains("damaged"), "{error}");
     assert!(files(&scratch.join("backups")) == before);
 
     seed(&service, "ALTER TABLE tags RENAME TO lost");
-    fails(&service, "admin.snapshot", again, ErrorCode::Sqlite);
+    fails(
+        &service,
+        "admin.snapshot",
+        again,
+        ErrorCode::DatabaseDamaged,
+    );
     assert!(files(&scratch.join("backups")) == before);
 }
 
