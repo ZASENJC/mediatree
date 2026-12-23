@@ -159,6 +159,25 @@ fn a_row_at_the_path_gives_way_unless_it_has_user_data() {
     assert_eq!(everything(&service), before);
 }
 
+/// The database is from before the removal, and the movie has another file since.
+#[test]
+fn a_movie_that_is_still_there_does_not_come_back_twice() {
+    let scratch = Scratch::new("twice");
+    let (service, lease) = started(&scratch);
+    let movie = remove(&scratch, &service, &lease, 1);
+    seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root) VALUES (1, '/a/new/1.mkv', '', '/a')",
+    );
+    assert!(!restore(&service, &lease, &movie, "/a/x/1.mkv"));
+    // Now it is another movie with the same id.
+    seed(
+        &service,
+        "UPDATE user_data SET playback_position_ticks=5 WHERE item_id='1'",
+    );
+    assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
+}
+
 #[test]
 fn a_restore_stays_inside_its_library() {
     let scratch = Scratch::new("inside");

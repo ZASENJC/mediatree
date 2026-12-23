@@ -56,8 +56,12 @@ pub(crate) fn judge<'a>(
     missing: impl Iterator<Item = &'a KnownFile>,
 ) -> Verdict {
     let missing: Vec<_> = missing.filter(|row| is_missing(fs, &row.path)).collect();
+    let mut verdict = Verdict {
+        missing_since: known.held_since(),
+        ..Verdict::default()
+    };
     if missing.is_empty() {
-        return Verdict::default();
+        return verdict;
     }
     let mut disks = Disks {
         fs,
@@ -70,7 +74,6 @@ pub(crate) fn judge<'a>(
     let causes: Vec<Option<(&str, Cause)>> = causes.collect();
     let losses = losses(known, &missing, &causes);
 
-    let mut verdict = Verdict::default();
     let mut kept: BTreeMap<(&str, Cause), usize> = BTreeMap::new();
     for (row, cause) in missing.iter().zip(causes) {
         let in_loss = || {

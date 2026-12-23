@@ -10,8 +10,9 @@ use serde_json::{json, Value};
 use storage_api::args::UpsertItem;
 
 use super::{golden_file, repo, text, touch};
+use crate::listing::list_videos;
 use crate::time::{folder_time, local_zone};
-use crate::walk::{list_videos, walk_library, Library};
+use crate::walk::{walk_library, Library};
 
 fn scan(root: &str, scraper: &str) -> Vec<UpsertItem> {
     let library = Library {
@@ -148,10 +149,9 @@ fn the_walk_finds_what_python_found() {
     let walk = golden_file("walk_order.json");
     let mut expected = sorted(walk["item_order"].as_array().unwrap().iter().collect());
     expected.retain(|path| !is_in_skipped_folder(path));
-    let mut found = list_videos(&DiskFs, media);
-    found.sort_unstable();
+    let found = list_videos(&DiskFs, media).files;
     let found: Vec<_> = found
-        .iter()
+        .keys()
         .map(|path| path.replace(media, "fixtures/media"))
         .collect();
     assert_eq!(found, expected);

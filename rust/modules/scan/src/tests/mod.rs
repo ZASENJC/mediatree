@@ -2,6 +2,7 @@ mod cleanup;
 mod golden;
 mod home;
 mod keeping;
+mod listing;
 mod log;
 mod offline;
 mod patience;

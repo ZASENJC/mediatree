@@ -1,20 +1,21 @@
 //! A library before the walk, and what the scan writes down about it.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::mem;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use mt_localmeta::MediaFs;
+use mt_localmeta::{split_path, MediaFs};
 use mt_store::queries::scan::KnownFile;
 use mt_store::removed::{self, RemovedMovie, TakenBack};
 use storage_api::args::{Fingerprint, MovieMove, RemovedFile};
 
-use crate::cleanup::probe_media_root;
+use crate::listing::{has_fixed_number, list_videos, Videos};
 use crate::offline::{is_missing, judge, Verdict};
-use crate::pairing::{content, find_changes, Changes, Files};
-use crate::record::{fingerprint, Record, Seen, Snapshot, CLOCK_SET};
+use crate::pairing::{content, find_changes, instance, Changes, Content, Files};
+use crate::record::{Record, Seen, Snapshot, CLOCK_SET};
 use crate::volumes::{volume_of, Volumes};
-use crate::walk::{list_videos, normalize, Library};
+use crate::walk::{normalize, Library};
 
 /// What the database has about a library.
 #[derive(Debug, Clone, Default)]
@@ -34,6 +35,12 @@ pub(crate) struct Known {
     pub missing: Vec<KnownFile>,
     /// Rows that could not be moved to where their file is.
     pub stuck: HashSet<i64>,
+    /// Rows whose file may be in one of the `unsettled` folders. Nothing is done about them.
+    held: HashSet<i64>,
+    /// Folders whose files kept changing their names, so that another scan is needed.
+    pub unsettled: HashSet<String>,
+    /// The files that rows had which are missing now or have made way.
+    lost: HashSet<Content>,
     /// What the last scan has recorded.
     pub recorded: Snapshot,
     /// Why this scan must not remove anything.
@@ -41,7 +48,7 @@ pub(crate) struct Known {
     /// When the scan started, in seconds since 1970.
     pub now: i64,
     record: Record,
-    /// The files there were when the scan started.
+    /// The files there were when the scan started, without those in `unsettled` folders.
     files: Files,
     /// Where they were.
     volumes: Volumes,
@@ -67,7 +74,7 @@ impl Known {
         let record = Record::new(data_dir, &library.media_root);
         let loaded = record.load();
         let root = normalize(&library.media_root);
-        let files = files(fs, &root);
+        let Videos { files, unsettled } = list_videos(fs, &root);
         let rows = stored.rows.iter();
         let mut known = Self {
             volumes: Volumes::of(fs, &root, files.keys()),
@@ -76,6 +83,9 @@ impl Known {
             rows: rows.map(|row| (row.id, row.path.clone())).collect(),
             missing: Vec::new(),
             stuck: HashSet::new(),
+            held: HashSet::new(),
+            unsettled,
+            lost: HashSet::new(),
             recorded: loaded.snapshot,
             distrust: match loaded.is_damaged {
                 true => Some(Distrust::Damaged),
@@ -86,13 +96,50 @@ impl Known {
             removed: removed::list(data_dir, &library.media_root, &stored.taken_back),
         };
         let mut changes = Changes::default();
+        let moving = known.hold(&stored.rows);
         // Without any file the whole library is offline.
         if !known.files.is_empty() {
+            let mut stored = stored.clone();
+            stored.rows.retain(|row| !known.held.contains(&row.id));
+            let mut removed = known.removed.clone();
+            removed.retain(|movie| {
+                !movie
+                    .file
+                    .is_some_and(|file| moving.contains(&content(&file)))
+            });
             let (recorded, files) = (&known.recorded, &known.files);
             (known.missing, changes) =
-                find_changes(fs, library, stored, recorded, files, &known.removed);
+                find_changes(fs, library, &stored, recorded, files, &removed);
         }
         (known, changes)
+    }
+
+    /// Leaves out the files in unsettled folders and all rows whose file may be there. Returns
+    /// what these files contain.
+    fn hold(&mut self, rows: &[KnownFile]) -> HashSet<Content> {
+        if self.unsettled.is_empty() {
+            return HashSet::new();
+        }
+        let is_settled = |path: &str| !self.unsettled.contains(split_path(path).0);
+        let files = mem::take(&mut self.files).into_iter();
+        let (files, moving): (Files, Files) = files.partition(|(path, _)| is_settled(path));
+        let there: HashSet<_> = files.values().map(content).collect();
+        let is_held = |row: &&KnownFile| {
+            let is_there = match self.recorded.seen(row.id, &row.path) {
+                Some(seen) => there.contains(&content(&seen.file)),
+                None => files.contains_key(&row.path),
+            };
+            !is_settled(&row.path) || !is_there
+        };
+        self.held = rows.iter().filter(is_held).map(|row| row.id).collect();
+        tracing::info!(
+            "Scan: files in {} folders of {} are being renamed, {} records wait for another scan",
+            self.unsettled.len(),
+            self.root,
+            self.held.len()
+        );
+        self.files = files;
+        moving.values().map(content).collect()
     }
 
     /// What storaged keeps about a row it removes. `heir` is the path of the row that gets the
@@ -143,6 +190,13 @@ impl Known {
         removed: &HashSet<i64>,
         stuck: Vec<KnownFile>,
     ) {
+        let ids = removed.iter().chain(&self.held);
+        let lost = ids.filter_map(|id| Some((*id, self.rows.get(id)?)));
+        let missing = self.missing.iter().chain(&stuck);
+        let lost = lost.chain(missing.map(|row| (row.id, &row.path)));
+        let lost = lost.filter_map(|(id, path)| self.recorded.seen(id, path));
+        self.lost = lost.map(|seen| content(&seen.file)).collect();
+
         self.rows.retain(|id, _| !removed.contains(id));
         let mut movers = HashMap::new();
         for change in moved {
@@ -184,11 +238,37 @@ impl Known {
         if self.files.contains_key(path) {
             return false;
         }
+        if self.unsettled.contains(split_path(path).0) {
+            return self.rows.values().all(|row| row != path);
+        }
         let is_same = |other: &Fingerprint| content(other) == content(file);
         let renamed = self.files.iter().filter(|(_, known)| is_same(known));
         let mut removed = self.removed.iter();
-        renamed.into_iter().any(|(path, _)| is_missing(fs, path))
+        self.lost.contains(&content(file))
+            || renamed.into_iter().any(|(path, _)| is_missing(fs, path))
             || removed.any(|movie| movie.path == path || movie.file.as_ref().is_some_and(is_same))
+    }
+
+    /// Whether another file has got this name since the scan started.
+    pub(crate) fn is_replaced(&self, fs: &dyn MediaFs, path: &str, file: &Fingerprint) -> bool {
+        let Some(before) = self.files.get(path) else {
+            return false;
+        };
+        // A copy that nobody knows makes no difference.
+        let is_known = || (self.files.values()).any(|other| instance(other) == instance(file));
+        before.inode != file.inode
+            && (content(before) != content(file) || is_known())
+            && has_fixed_number(fs, path)
+    }
+
+    /// Since when the rows that nothing is done about were missing before.
+    pub(crate) fn held_since(&self) -> BTreeMap<String, i64> {
+        let held = self.held.iter().filter_map(|id| self.rows.get(id));
+        let since = |path: &String| {
+            let since = self.recorded.missing_since.get(path)?;
+            Some((path.clone(), *since))
+        };
+        held.filter_map(since).collect()
     }
 
     /// The rows whose file has disappeared since the scan started, to another name or for
@@ -197,7 +277,8 @@ impl Known {
         if self.files.is_empty() {
             return Vec::new();
         }
-        let missing: HashSet<_> = self.missing.iter().map(|row| row.id).collect();
+        let missing = self.missing.iter().map(|row| &row.id);
+        let missing: HashSet<_> = missing.chain(&self.held).copied().collect();
         let unseen = self
             .rows
             .iter()
@@ -234,8 +315,9 @@ impl Known {
                 .map_or_else(|| recorded.losses.clone(), |verdict| verdict.losses.clone()),
             ..Snapshot::default()
         };
+        let is_open = |id| self.stuck.contains(id) || self.held.contains(id);
         for (id, path) in written {
-            let Some(file) = walked.get(path).filter(|_| !self.stuck.contains(id)) else {
+            let Some(file) = walked.get(path).filter(|_| !is_open(id)) else {
                 continue;
             };
             let seen = Seen {
@@ -274,20 +356,6 @@ impl Known {
             self.distrust = Some(Distrust::NotSaved);
         }
     }
-}
-
-/// Empty as well when the media root is not available.
-fn files(fs: &dyn MediaFs, root: &str) -> Files {
-    if probe_media_root(fs, root).is_some() {
-        return Files::new();
-    }
-    let paths = list_videos(fs, root).into_iter();
-    paths
-        .filter_map(|path| {
-            let file = fingerprint(&fs.stat(&path).ok()?);
-            Some((path, file))
-        })
-        .collect()
 }
 
 pub(crate) fn now() -> i64 {

@@ -222,17 +222,22 @@ fn check_count(count: usize) -> Result<(), StoragedError> {
 }
 
 /// Whether the movie itself is in the database, as after `admin.restore` of a backup from
-/// before the removal. A copy of its file must not get its progress then.
+/// before the removal. Another file must not get the same progress then.
 fn is_still_there(
     tx: &Transaction<'_>,
     saved: &SavedMovie,
     path: &str,
 ) -> Result<bool, StoragedError> {
-    let (id, saved_path) = (&saved.movie["id"], &saved.movie["path"]);
-    let sql = "SELECT EXISTS(SELECT 1 FROM movies WHERE id=?1 AND path=?2 AND path!=?3)";
-    let row = rusqlite::params![sql_value(id), sql_value(saved_path), path];
-    tx.query_row(sql, row, |row| row.get(0))
-        .map_err(sqlite_error)
+    let id = saved.movie["id"].as_i64().unwrap_or_default();
+    let sql = "SELECT path FROM movies WHERE id=? AND media_root IS ?";
+    let row = rusqlite::params![id, sql_value(&saved.movie["media_root"])];
+    let there: Option<String> = optional(tx.query_row(sql, row, |row| row.get(0)))?;
+    let Some(there) = there.filter(|there| there != path) else {
+        return Ok(false);
+    };
+    // The id may also be that of a movie which was added after the restore.
+    let has_same_progress = || Ok(user_data(tx, id)? == saved.user_data);
+    Ok(saved.movie["path"] == there || !saved.user_data.is_empty() && has_same_progress()?)
 }
 
 /// Removes the row at `path` if only scans have written to it. Returns whether the path is free.

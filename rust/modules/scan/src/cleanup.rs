@@ -53,7 +53,7 @@ pub(crate) fn conclude(
     written: &[(i64, String)],
 ) -> (CleanupPlan, bool) {
     let vanished = known.vanished(fs, walked);
-    let is_outdated = !vanished.is_empty();
+    let is_outdated = !vanished.is_empty() || !known.unsettled.is_empty();
     let mut verdict = Verdict::default();
     let mut notice = why_unavailable(fs, known);
     if notice.is_none() {
