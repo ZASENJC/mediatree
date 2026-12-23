@@ -87,11 +87,11 @@ test('服务状态：中文名称，核心服务不能停用，停用要确认',
   const modules = [
     { id: 'catalog', kind: 'core-service', version: '1', generation: 1, state: 'ready', healthy: true, needs_operator: false, last_error: null },
     { id: 'metadata', kind: 'service', version: '1', generation: 1, state: 'ready', healthy: true, needs_operator: false, last_error: null },
-    { id: 'subtitles', kind: 'service', version: '1', generation: 3, state: 'crashloop', healthy: false, needs_operator: true, last_error: '进程启动后立即退出' },
+    { id: 'subtitles', kind: 'service', version: '1', generation: 3, state: 'disabled', healthy: false, needs_operator: true, last_error: '进程启动后立即退出' },
   ]
   await page.route('**/api/modules', route => json(route, { modules }))
   await page.route('**/api/modules/metadata/disable', route => {
-    modules[1] = { ...modules[1], state: 'disabled', healthy: false }
+    modules[1] = { ...modules[1], state: 'stopped', healthy: false }
     return json(route, { ok: true, id: 'metadata', generation: 2 })
   })
   await page.goto('/')
@@ -99,7 +99,7 @@ test('服务状态：中文名称，核心服务不能停用，停用要确认',
   const row = (id: string) => page.locator(`[data-service="${id}"]`)
   await expect(row('catalog')).toContainText('媒体库浏览')
   await expect(row('catalog').getByRole('button', { name: '停用' })).toHaveCount(0)
-  await expect(row('subtitles')).toContainText('反复出错')
+  await expect(row('subtitles')).toContainText('反复出错，已停下')
   await expect(row('subtitles')).toContainText('进程启动后立即退出')
 
   page.once('dialog', dialog => dialog.accept())
