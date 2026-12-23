@@ -99,6 +99,9 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
     };
     note(&host.log, LogLevel::Info, "正在停止");
     stop(&host.state, &supervisor, background).await;
+    // Programs of a module that ignored their end. The launcher would do it too, but
+    // may be what has died.
+    children::end_all(Duration::ZERO).await;
     // Kept open until here: modules save their last progress through it.
     let _ = close.send(());
     if outcome.is_ok() {

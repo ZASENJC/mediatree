@@ -453,3 +453,24 @@ fn a_version_whose_public_server_keeps_failing_is_undone_with_its_reason() {
     assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
     assert!(host.stop().success());
 }
+
+#[test]
+fn nothing_outlives_a_launcher_that_is_killed() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    let programs = wait("the programs", Duration::from_secs(10), || {
+        let text = std::fs::read_to_string(host.data.join("programs")).unwrap_or_default();
+        (text.lines().count() >= 4).then_some(text)
+    });
+    host.process.kill().expect("kill");
+    host.process.wait().expect("wait");
+    let modules = host.started().into_iter().map(|(_, pid)| pid);
+    let programs = programs.lines().filter_map(|line| line.split_once(' '));
+    for pid in modules.chain(programs.map(|(_, pid)| pid.to_string())) {
+        wait("everything to end", Duration::from_secs(10), || {
+            (!runs(&pid)).then_some(())
+        });
+    }
+}
