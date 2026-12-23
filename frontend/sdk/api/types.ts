@@ -55,6 +55,8 @@ export interface LibrarySetting {
   tmdb_key: string
   password_hash?: string
   enabled: number
+  /** 原来选的刮削器不能用了，`scraper` 是现在代替它的。 */
+  scraper_fallback_from?: string
 }
 
 export interface MediaRoot {

@@ -13,7 +13,7 @@ import { AutoBackupPanel } from './AutoBackupPanel'
 import { BackupPanel } from './BackupPanel'
 import { FontsPanel } from './FontsPanel'
 import { ServicesPanel } from './ServicesPanel'
-import { btnDark, btnPrimary, cardClass, inputClass, labelClass, messageClass, OptionRow, PluginSites, sectionTitle, Switch } from './settingsUi'
+import { btnDark, btnPrimary, cardClass, inputClass, labelClass, messageClass, OptionRow, PluginSites, ScraperFallback, sectionTitle, Switch } from './settingsUi'
 import { ThemePanel } from './ThemePanel'
 import { UpdatePanel } from './UpdatePanel'
 import { useLibraryScan, type LibraryScan } from './useLibraryScan'
@@ -194,6 +194,9 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
         await api.setLibraryPassword(media_root, libPasswords[media_root])
       }
       setLibMsg('已保存')
+      setLibraries(prev => prev.map(lib => lib.path === media_root && lib.settings
+        ? { ...lib, settings: { ...lib.settings, scraper_fallback_from: undefined } }
+        : lib))
     } catch (error) {
       setLibMsg(`保存失败：${errorText(error)}`)
     }
@@ -428,6 +431,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
                   />
                 </label>
               </div>
+              <ScraperFallback setting={lib.settings} plugins={plugins} options={scrapers} />
               <div className="settings-library-footer">
                 <div className="settings-library-status">
                   {scan && <ScanProgress scan={scan} />}

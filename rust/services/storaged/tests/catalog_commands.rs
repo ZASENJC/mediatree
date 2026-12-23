@@ -418,7 +418,7 @@ fn reviewing_skips_extras() {
 fn manifest(name: &str, version: &str) -> PluginManifest {
     serde_json::from_value(json!({
         "name": name, "version": version, "label": "L", "description": "说明",
-        "supported_media_types": ["movie", "剧"], "entrypoint": "p.py", "class_name": "P",
+        "supported_media_types": ["movie", "剧"], "entrypoint": "plugin.wasm", "class_name": "P",
     }))
     .unwrap()
 }
