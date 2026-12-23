@@ -24,7 +24,7 @@
 | metadata | `modules/metadata` | E10a–d | 刮削、手动操作、插件安装、TMDB 只读接口、DIFF-119、122、130 已合并，完成 |
 | artwork | `modules/artwork` | E11 | 完成 |
 | frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 独立评审完成；播放页换集等“只换参数的跳转”已修并有 e2e；键盘与读屏、大页面已合并；两种后端的整套 e2e 通过，完成 |
-| parity | `tools/parity/`、`rust/tools/contract-harness` | P2 门槛：新旧版逐接口对比、数据往返 | 完成：对比 1203 条请求无未登记差异，往返 174 项一致；之后合入的改名修改由完整检查重跑往返 |
+| parity | `tools/parity/`、`rust/tools/contract-harness` | P2 门槛：新旧版逐接口对比、数据往返 | 完成：对比 1203 条请求无未登记差异，往返 174 项一致（最终代码上重跑过） |
 | win | 分支 `rr/win-client` | R-6 | 完成，已推送；GitHub 的 Windows 环境里编译、打包、签名成功，156 项测试通过、1 项跳过（要连真实服务器）；安装和播放待人工确认 |
 | 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像通过整机验收（`scripts/test-rust-image.py`，默认部署与只读系统盘两种）；CI 改动已合并，随下一次推送生效 |
 
