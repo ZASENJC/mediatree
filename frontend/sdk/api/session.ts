@@ -7,10 +7,11 @@ let memoryToken = ''
 let memoryActiveLibrary = ''
 let memoryServerUrl = ''
 const resetHandlers = new Set<() => void>()
+const expiryHandlers = new Set<(token: string) => void>()
 
 export function registerSessionResetHandler(handler: () => void) {
   resetHandlers.add(handler)
-  return () => resetHandlers.delete(handler)
+  return () => { resetHandlers.delete(handler) }
 }
 
 function resetSessionDependents() {
@@ -40,12 +41,13 @@ export function getServerUrl(): string {
 
 export function setServerUrl(url: string): string {
   const normalized = normalizeServerUrl(url)
-  if (normalized !== memoryServerUrl) resetSessionDependents()
+  const changed = normalized !== memoryServerUrl
   memoryServerUrl = normalized
   try {
     if (normalized) localStorage.setItem(SERVER_URL_KEY, normalized)
     else localStorage.removeItem(SERVER_URL_KEY)
   } catch {}
+  if (changed) resetSessionDependents()
   return normalized
 }
 
@@ -66,11 +68,12 @@ export function getToken(): string {
 
 export function setToken(t: string) {
   memoryToken = t
-  resetSessionDependents()
   try {
     if (t) localStorage.setItem('mediatree_token', t)
     else localStorage.removeItem('mediatree_token')
   } catch {}
+  // 存好再通知：回调里读到的必须已经是新会话。
+  resetSessionDependents()
 }
 
 let renewing = false
@@ -85,9 +88,16 @@ export async function renewingSession<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** 带着会话 `sent` 发出的请求收到 401，是否说明当前登录已失效。 */
-export function sessionExpired(sent: string): boolean {
-  return !renewing && sent === getToken()
+/** 会话失效后由应用壳决定什么时候退出登录。 */
+export function onSessionExpired(handler: (token: string) => void): () => void {
+  expiryHandlers.add(handler)
+  return () => { expiryHandlers.delete(handler) }
+}
+
+/** 带着会话 `sent` 发出的请求收到 401 时调用；已经换过会话的不算。 */
+export function reportUnauthorized(sent: string) {
+  if (renewing || !sent || sent !== getToken()) return
+  expiryHandlers.forEach(handler => handler(sent))
 }
 
 export function getActiveLibrary(): string {

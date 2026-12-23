@@ -29,6 +29,7 @@ import {
   getMediaTokenSync,
 } from '../sdk/api'
 import { errorText } from '../sdk/api/errors'
+import { clearActiveLibrary, registerSessionResetHandler } from '../sdk/api/session'
 import { getUiPrefs, setUiPrefs, getUpdateNotification } from '../sdk/store'
 import { isActiveTask, watchTasks } from '../sdk/tasks'
 import { useTasks } from '../sdk/useTasks'
@@ -129,6 +130,8 @@ export default function App({ shell }: { shell: Shell }) {
   const [topbarHovering, setTopbarHovering] = useState(false)
   const [topbarFocused, setTopbarFocused] = useState(false)
   const [, setMediaTokenVersion] = useState(0)
+  // 登录成功后整页刷新，所以退出后不用再改回来。
+  const [signedOut, setSignedOut] = useState(() => !getToken())
   const [checkingMediaToken, setCheckingMediaToken] = useState(() => Boolean(getToken()) && !getMediaTokenSync())
   const { theaterMode, setTheaterMode } = useTheater()
   const toasts = useToastController()
@@ -374,6 +377,12 @@ export default function App({ shell }: { shell: Shell }) {
   }, [])
 
   useEffect(() => { loadLibraries() }, [loadLibraries])
+  useEffect(() => registerSessionResetHandler(() => {
+    if (getToken()) return
+    // 上锁的媒体库，重新登录后要再输一次密码。
+    if (libraries.some(lib => lib.locked && lib.path === getActiveLibrary())) clearActiveLibrary()
+    setSignedOut(true)
+  }), [libraries])
   useEffect(() => {
     if (!getToken()) {
       setCheckingMediaToken(false)
@@ -403,7 +412,7 @@ export default function App({ shell }: { shell: Shell }) {
 
   // Version update check (every 15 minutes)
   useEffect(() => {
-    if (!getToken()) return
+    if (signedOut) return
     const check = async () => {
       try {
         const result = await api.checkForUpdates()
@@ -420,14 +429,14 @@ export default function App({ shell }: { shell: Shell }) {
     check()
     const t = setInterval(check, 15 * 60 * 1000)
     return () => clearInterval(t)
-  }, [])
+  }, [signedOut])
 
   useEffect(() => {
     if (!searchQuery.trim()) setSearchOpen(false)
   }, [searchQuery])
 
   useEffect(() => {
-    if (!getToken()) return
+    if (signedOut) return
     const stopTasks = watchTasks()
     const stopOutbox = startProgressOutbox()
     prefetchBuiltinPages()
@@ -435,7 +444,7 @@ export default function App({ shell }: { shell: Shell }) {
       stopTasks()
       stopOutbox()
     }
-  }, [])
+  }, [signedOut])
 
   useEffect(() => {
     if (!getToken()) return
@@ -688,7 +697,7 @@ export default function App({ shell }: { shell: Shell }) {
     return <div className="min-h-screen bg-aurora" />
   }
 
-  if (!getToken()) {
+  if (signedOut) {
     return mountPoint('login', {}, location.search, { onLogin: loadLibraries })
   }
 

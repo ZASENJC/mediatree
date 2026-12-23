@@ -21,7 +21,7 @@ import {
   type UiService,
 } from '../../sdk/context'
 import type { TaskProgressState } from '../../sdk/context/types'
-import { registerSessionResetHandler, sessionExpired, setToken } from '../../sdk/api/session'
+import { registerSessionResetHandler, reportUnauthorized } from '../../sdk/api/session'
 import type { ShellHistory } from './history'
 import { showToast } from '../toast'
 import { hideTaskProgress, showTaskProgress } from '../taskProgress'
@@ -124,13 +124,7 @@ export function createShellFeatureContext(options: CreateShellContextOptions): F
       onChange: cb => options.onThemeChange?.(cb) ?? (() => {}),
     },
     host: options.host,
-    onUnauthorized(sentToken) {
-      // A 401 means the session is gone: drop the token so the shell falls back to
-      // the login screen instead of leaving every feature retrying. The SDK's own
-      // cache clear is triggered by `registerSessionResetHandler` inside
-      // `setToken`/`session.onChange`, which every mounted context subscribes to.
-      if (sessionExpired(sentToken)) setToken('')
-    },
+    onUnauthorized: reportUnauthorized,
   })
 }
 

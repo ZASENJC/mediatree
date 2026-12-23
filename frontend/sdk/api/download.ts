@@ -1,5 +1,5 @@
-import { authHeaders } from './client'
-import { apiErrorFrom, ApiError, isUnsupported } from './errors'
+import { requestRaw } from './client'
+import { ApiError, isUnsupported } from './errors'
 import { platformApi } from './platform'
 import { getApiBase, isNativeApp } from './session'
 
@@ -34,8 +34,7 @@ export async function downloadFile(path: string): Promise<void> {
   if (isNativeApp()) {
     throw new ApiError('当前服务器版本不支持在 App 内下载，请用浏览器打开 MediaTree 后下载', { status: 501 })
   }
-  const res = await fetch(`${getApiBase()}${path}`, { headers: authHeaders(), cache: 'no-store' })
-  if (!res.ok) throw await apiErrorFrom(res)
+  const res = await requestRaw(path)
   const url = URL.createObjectURL(await res.blob())
   clickLink(url, filenameFrom(res))
   // 浏览器在点击后才开始读取，立刻回收会让大文件下载失败。

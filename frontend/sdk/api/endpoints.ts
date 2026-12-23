@@ -1,6 +1,5 @@
-import { authHeaders, clearCache, request } from './client'
+import { clearCache, request, requestRaw } from './client'
 import { downloadFile } from './download'
-import { apiErrorFrom } from './errors'
 import type { RestoreResult } from './platform'
 import { appendMediaToken, ensureMediaToken, resolveApiUrl, resolveMediaUrl } from './mediaUrls'
 import { clearActiveLibrary, getActiveLibrary, getApiBase, setToken } from './session'
@@ -259,8 +258,7 @@ export const api = {
   subtitleUrl: (movieId: number, trackIndex: number) => appendMediaToken(`${getApiBase()}/subtitle/${movieId}/${trackIndex}`),
 
   subtitleContent: async (movieId: number, trackIndex: number) => {
-    const res = await fetch(`${getApiBase()}/subtitle-content/${movieId}/${trackIndex}`, { headers: authHeaders() })
-    if (!res.ok) throw await apiErrorFrom(res)
+    const res = await requestRaw(`/subtitle-content/${movieId}/${trackIndex}`, { cache: 'default' })
     return res.text()
   },
 
