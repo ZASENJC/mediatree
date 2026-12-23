@@ -144,11 +144,14 @@ fn diff_111_pictures_the_user_chose_outlive_a_new_identity() {
     seed(
         &service,
         "UPDATE movies SET cover_local='fedcba9876543210', cover_remote='', \
-         fanart_local='00112233445566ff' WHERE id=2",
+         fanart_local='00112233445566ff' WHERE id=2;
+         UPDATE movies SET cover_local='user-0123456789abcdef', cover_remote='https://img/3.jpg', \
+         scraper_source='tmdb', media_root='/a', path='/a/x/3.mkv' WHERE id=3",
     );
     let moves = json!([
         change(1, "/a/x/1.mkv", "/a/y/1.mkv", true),
         change(2, "/a/x/2.mkv", "/a/y/2.mkv", true),
+        change(3, "/a/x/3.mkv", "/a/y/3.mkv", true),
     ]);
     lease.run(&service, NAME, args(moves));
     let sql = "SELECT cover_local, cover_remote, fanart_local FROM movies \
@@ -158,6 +161,7 @@ fn diff_111_pictures_the_user_chose_outlive_a_new_identity() {
         [
             json!([null, null, null]),
             json!(["fedcba9876543210", "", "00112233445566ff"]),
+            json!(["user-0123456789abcdef", "https://img/3.jpg", null]),
         ]
     );
 }

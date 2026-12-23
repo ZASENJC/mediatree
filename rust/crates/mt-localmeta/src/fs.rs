@@ -30,6 +30,8 @@ pub struct Stat {
     pub id: (u64, u64),
     pub size: u64,
     pub modified: SystemTime,
+    /// How many names the file has, as far as the file system says so.
+    pub links: u64,
 }
 
 /// The file system as the scanner sees it. Paths are absolute and `/`-separated.
@@ -100,6 +102,7 @@ impl MediaFs for DiskFs {
             id: (metadata.dev(), metadata.ino()),
             size: metadata.size(),
             modified: metadata.modified()?,
+            links: metadata.nlink(),
         })
     }
 
@@ -181,6 +184,20 @@ pub struct Listing {
 }
 
 impl Listing {
+    /// `None` when `dir` cannot be read.
+    #[must_use]
+    pub fn read(fs: &dyn MediaFs, dir: &str) -> Option<Self> {
+        match fs.read_dir(dir) {
+            Ok(entries) => Some(Self::new(entries)),
+            Err(error) => {
+                if error.kind() != io::ErrorKind::NotFound {
+                    tracing::warn!("无法读取目录 {dir}: {error}");
+                }
+                None
+            }
+        }
+    }
+
     #[must_use]
     pub fn new(mut entries: Vec<Entry>) -> Self {
         entries.sort_by(|a, b| a.name.cmp(&b.name));
@@ -254,15 +271,7 @@ impl<'fs> DirCache<'fs> {
         if let Some(known) = self.listings.get(dir) {
             return known.clone();
         }
-        let listing = match self.fs.read_dir(dir) {
-            Ok(entries) => Some(Arc::new(Listing::new(entries))),
-            Err(error) => {
-                if error.kind() != io::ErrorKind::NotFound {
-                    tracing::warn!("无法读取目录 {dir}: {error}");
-                }
-                None
-            }
-        };
+        let listing = Listing::read(self.fs, dir).map(Arc::new);
         if self.listings.len() >= MAX_LISTINGS {
             self.listings.clear();
         }

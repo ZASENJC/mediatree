@@ -4,8 +4,8 @@ use std::ops::ControlFlow;
 
 use jiff::tz::TimeZone;
 use mt_localmeta::{
-    build_local_metadata, find_cover_recursive, find_local_episode_still, find_own_cover, join,
-    AudioTrack, DirCache, EntryKind, FolderAudio, Listing, LocalMetadata, Nfo,
+    build_local_metadata, find_local_episode_still, join, AudioTrack, CoverFinder, Covers,
+    DirCache, EntryKind, FolderAudio, Listing, LocalMetadata, Nfo,
 };
 use mt_naming::py::path_stem;
 use mt_naming::{
@@ -29,12 +29,9 @@ pub(crate) struct Folder<'a> {
     pub special_parent_levels: Option<String>,
 }
 
-/// What all videos of a folder share. In a loose folder the code and the cover are those of
-/// one video.
+/// What all videos of a folder share. In a loose folder the code is that of one video.
 struct Shared {
-    is_loose: bool,
     code: FolderCode,
-    cover: Option<String>,
     created_at: Option<String>,
     local: LocalMetadata,
     audio: FolderAudio,
@@ -51,6 +48,7 @@ impl Folder<'_> {
     pub(crate) fn emit_items(
         &self,
         dirs: &mut DirCache<'_>,
+        covers: &mut CoverFinder,
         listing: &Listing,
         videos: &[&str],
         emit: &mut dyn FnMut(UpsertItem) -> ControlFlow<()>,
@@ -59,33 +57,33 @@ impl Folder<'_> {
         let is_loose = self.special_parent_levels.is_none()
             && is_loose_folder(self.levels, videos, &self.library.scraper);
         let mut shared = Shared {
-            is_loose,
             code: self.folder_code(listing),
-            cover: find_cover_recursive(dirs, self.path, self.root),
             created_at: modified.and_then(|modified| folder_time(modified, self.zone)),
             local: build_local_metadata(dirs, self.path, self.name, videos.len() == 1),
             audio: FolderAudio::collect(dirs, self.path),
         };
         for video in videos {
             let path = join(self.path, video);
-            let still = find_local_episode_still(dirs, &path);
-            if is_loose {
+            let info = parse_anime_filename(video);
+            let is_episode = !info.episode_label.is_empty();
+            let covers = if is_loose {
                 shared.code = self.code_in([path_stem(video)]);
-                shared.cover = find_own_cover(dirs, &path);
-            }
-            emit(self.item(&shared, video, path, still))?;
+                Covers::own(dirs, &path, is_episode)
+            } else {
+                covers.find(dirs, &path, self.root, is_episode)
+            };
+            let still = find_local_episode_still(dirs, &path);
+            let mut item = self.item(&shared, video, path, info);
+            item.cover_local = covers.named;
+            item.other_cover = covers.other;
+            item.episode_still.clone_from(&still);
+            item.episode_still_local = still;
+            emit(item)?;
         }
         ControlFlow::Continue(())
     }
 
-    fn item(
-        &self,
-        shared: &Shared,
-        video: &str,
-        path: String,
-        still: Option<String>,
-    ) -> UpsertItem {
-        let info = parse_anime_filename(video);
+    fn item(&self, shared: &Shared, video: &str, path: String, info: AnimeNameInfo) -> UpsertItem {
         let nfo = shared.local.nfo.as_ref();
         let local_metadata = py_json_dumps(&self.metadata_json(shared, &info));
         let audio_tracks = shared.audio.tracks_for(video);
@@ -94,15 +92,11 @@ impl Folder<'_> {
             path,
             code: shared.code.code.clone(),
             folder_levels: Some(self.levels.to_owned()),
-            cover_local: shared.cover.clone(),
-            is_loose: shared.is_loose,
             media_root: self.library.media_root.clone(),
             local_metadata: Some(Some(local_metadata)),
             external_audio_tracks: Some(Some(audio_tracks)),
             content_role: Some("main".to_owned()),
             special_parent_levels: self.special_parent_levels.clone(),
-            episode_still: still.clone(),
-            episode_still_local: still,
             release_date: nfo.and_then(|nfo| nfo.premiered.clone()),
             duration: nfo.and_then(|nfo| nfo.runtime).filter(|m| *m != 0),
             created_at: shared.created_at.clone(),

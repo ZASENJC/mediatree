@@ -1,5 +1,6 @@
-# 回放 fixtures/http-corpus 时允许出现的差异，由 judge.py 使用。
+# 允许出现的差异，由 judge.py 使用。
 # 每条对应 docs/rust-refactor/09-diff-registry.md 里一个已批准的 DIFF；新版的回答写死，变了就要重看。
+# 以 `re:` 开头的是正则。
 responses:
   - diff: DIFF-001
     cases: [playback.stream.range-out-of-bounds]
@@ -49,7 +50,7 @@ responses:
   - diff: DIFF-049
     cases: [artwork.movie_cover.json-branch]
     status: [400, 200]
-    body: {ok: true, cover_local: 4bcf61ea241051a2,
+    body: {ok: true, cover_local: user-4bcf61ea241051a2,
            cover_remote: "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"}
   - diff: DIFF-051
     cases: [catalog.categories.create.missing-name]
@@ -76,7 +77,7 @@ responses:
     body: {detail: Unauthorized}
   - diff: DIFF-090
     cases: [scan.run.empty-root.normal]
-    fields: {"$.roots[*].runs": 0, "$.roots[*].task_id": <any>}
+    fields: {"$.roots[*].task_id": <any>}
   - diff: DIFF-110
     cases: [scan.status.empty.normal]
     fields: {"$.roots[*].cleanup_skipped": null}
@@ -97,7 +98,6 @@ responses:
     cases: [updater.check.normal, updater.check.registry-sync]
     fields: {$.error: GitHub 没有正常回答}
 
-# since 是第一个出现这处差异的写请求；row 是影片路径的结尾。
   - diff: DIFF-090
     cases: [scan.status.empty.normal]
     fields:
@@ -116,13 +116,326 @@ responses:
   - diff: DIFF-129
     cases: [metadata.search_scrape.unknown-scraper]
     fields: {"$.results[14].score": 7.0, "$.results[17].score": 8.0}
+  # 以下是 cases.yaml 里的请求和逐条路由生成的请求。
+  - diff: DIFF-001
+    cases: [range.last-byte]
+    status: [500, 206]
+    body: <binary 1 bytes sha256=7da59d0dfbe21f43e842e8afb43e12a6445bbac07c2fc26984c71d0de3f99c9c>
+    headers: {<<: *media, content-range: bytes 16123-16123/16124}
+  - diff: DIFF-001
+    cases: [range.end-too-large]
+    status: [206, 206]
+    body: <binary 16114 bytes sha256=2d0212722f912bcfb5aea695a1f17ee0716331287c0fe4a76103b15880e0194f>
+    headers: {content-range: bytes 10-16123/16124}
+  - diff: DIFF-001
+    cases: [range.suffix-too-large]
+    status: [500, 206]
+    body: &whole-file <binary 16124 bytes sha256=ed2cce1d80beae2a4f37ce33f7f14ab6a06a1f15cd8b07c0ef7285ebd75a7e9a>
+    headers: {<<: *media, content-range: bytes 0-16123/16124}
+  - diff: DIFF-001
+    cases: [range.suffix-zero]
+    status: [500, 416]
+    body: &empty <binary 0 bytes sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855>
+    headers: {content-range: bytes */16124}
+  - diff: DIFF-001
+    cases: [range.several, range.no-numbers, range.garbage, range.other-unit]
+    status: [500, 200]
+    body: *whole-file
+    headers: {accept-ranges: bytes, access-control-allow-origin: "*"}
+  - diff: DIFF-104
+    cases: [range.spaces]
+    status: [206, 200]
+    body: *whole-file
+    headers: {content-range: <absent>, access-control-allow-headers: <absent>, access-control-expose-headers: <absent>}
+  - diff: DIFF-001
+    cases: [range.zero-byte-file-range]
+    headers: {content-range: bytes */0}
+  - diff: DIFF-104
+    cases: [range.media-file-bad]
+    body: *empty
+  - diff: DIFF-097
+    cases: [range.head-stream]
+    status: [405, 200]
+    body: *empty
+    headers: {accept-ranges: bytes, access-control-allow-origin: "*"}
+  - diff: DIFF-097
+    cases: [list.head]
+    status: [405, 200]
+    body: ""
+  - diff: DIFF-046
+    cases: [subtitle.big5]
+    body: "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\n繁體中文字幕測試\n\n2\n00:00:02.000 --> 00:00:03.000\n第二行對白\n"
+  - diff: DIFF-046
+    cases: [subtitle.sjis]
+    body: "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\nこんにちは、世界\n\n2\n00:00:02.000 --> 00:00:03.000\n二行目\n"
+  - diff: DIFF-046
+    cases: [subtitle.latin1]
+    status: [404, 200]
+    body: "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\nÇa été déjà vu\n\n2\n00:00:02.000 --> 00:00:03.000\nSeñor\n"
+    headers: {access-control-allow-origin: "*"}
+  - diff: DIFF-046
+    cases: [subtitle.broken]
+    status: [404, 200]
+    body: 're:WEBVTT\n\n.*garbage'
+    headers: {access-control-allow-origin: "*"}
+  - diff: DIFF-046
+    cases: [subtitle.ass-gbk, subtitle.content-ass-gbk]
+    status: [404, 200]
+    body: 're:\[Script Info\]\nTitle: 测试\n(.|\n)*,简体中文\n'
+    headers: {access-control-allow-origin: "*"}
+  - diff: DIFF-106
+    cases: [name.folders]
+    fields: {"$.tree[3].display_title": 花, "$.tree[10].display_title": 字幕}
+  - diff: DIFF-095
+    cases: [list.search-pinyin]
+    fields: {$.movies: 1, $.total: 1}
+  - diff: DIFF-118
+    cases: [list.thumbnail-negative]
+    status: [200, 404]
+    body: {detail: Not Found}
+  - diff: DIFF-118
+    cases: [write.cover-not-image]
+    status: [500, 400]
+    body: {detail: 不支持这种图片格式：The image format could not be determined}
+  - diff: DIFF-091
+    cases: [last.cover-unsafe-url]
+    status: [200, 400]
+    body: {detail: 图片地址不可用：主机 `127.0.0.1` 不在允许访问的名单内}
+  - diff: DIFF-049
+    cases: [last.chosen-url]
+    status: [400, 200]
+    body: {ok: true, cover_local: user-4bcf61ea241051a2, cover_remote: "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"}
+  - diff: DIFF-049
+    cases: [last.chosen-url-kept]
+    fields: {$.cover_remote: "re:string:https://image.tmdb.org/.*"}
+  - diff: DIFF-134  # 旧版扫描后都变成目录里找到的图
+    cases: [last.chosen-upload-kept]
+    fields: {$.cover_local: 90e1de741ffcbfb5}
+  - diff: DIFF-134
+    cases: [last.chosen-url-kept, last.chosen-folder-kept]
+    fields: {$.cover_local: user-4bcf61ea241051a2}
+  - diff: DIFF-134  # 来源封面
+    cases: [last.still-source, last.still-restored]
+    fields: {$.cover_local: 4bcf61ea241051a2}
+  - diff: DIFF-101
+    cases: [last.movies]
+    fields: {$.total: 53}
+  - diff: DIFF-016
+    cases: [last.font-upload]
+    fields: {$.name: 中文 字体.ttf}
+  - diff: DIFF-112  # 按文件名排序，旧版按目录里的先后
+    cases: [last.font-list]
+    fields: {"$.fonts[*].default": <any>, "$.fonts[*].family": <any>, "$.fonts[*].size": <any>,
+             "$.fonts[*].name": "re:CorpusDeleteMe.ttf|SourceHanSansCN-Bold.ttf|中文 字体.ttf"}
+  - diff: DIFF-016
+    cases: [last.font-get]
+    status: [404, 200]
+    body: <binary 436 bytes sha256=4bc992accbc508a85cc1e7b78974bcaf666a6dbab4a60f008d3cc8a28e72eb86>
+    headers: {accept-ranges: bytes, cache-control: "public, max-age=86400"}
+  - diff: DIFF-016
+    cases: [last.font-delete]
+    status: [404, 200]
+    body: {ok: true}
+  - diff: DIFF-101  # 目录名 `%` 在旧版里匹配到了别的目录
+    cases: [last.delete-folder-percent]
+    fields: {$.deleted: 0}
+  - diff: DIFF-013
+    cases: [gzip.movies]
+    headers: {content-length: <absent>}
+  - diff: DIFF-025
+    cases: [query-category_id=-1.catalog.movies, 'query-category_id= 5 .catalog.movies']
+    body: {movies: [], total: 0}
+  - diff: DIFF-099
+    cases: [page.asset]
+    headers: {cache-control: "public, max-age=31536000, immutable"}
+  - diff: DIFF-090
+    cases: [first.scan-unregistered, first.scan-everything, scan.tricky-again, scan.root-with-slash,
+            last.chosen-scan, last.still-scan]
+    fields: {"$.roots[*].task_id": <any>}
+  - diff: DIFF-047
+    cases: [first.scan-everything]
+    fields: {$.all_codes_count: 22, $.total: 22, "$.roots[3].total": 22}
+  - diff: DIFF-090
+    cases: [scan.no-wait]
+    fields:
+      $.all_codes_count: 0
+      $.total: 0
+      "$.roots[0].runs": 0
+      "$.roots[0].total": 0
+      "$.roots[0].task_id": <any>
+  - diff: DIFF-090
+    cases: [first.scan-status-done]
+    fields: {"$.roots[*].global_concurrency": 16, "$.roots[*].per_library_concurrency": 8}
+  - diff: DIFF-065
+    cases: [first.scan-status-done]
+    fields: {"$.roots[*].scrape_errors": 0}
+  - diff: DIFF-110
+    cases: [first.scan-status-done]
+    fields: {"$.roots[*].cleanup_skipped": null}
+  - diff: DIFF-002
+    cases: [backup.unknown-type]
+    status: [200, 200]
+    body: "re:<binary .*>"
+    headers: {accept-ranges: <absent>}
+  - diff: DIFF-007
+    cases: [backup.not-gzip]
+    status: [500, 400]
+    body: &bad-backup {detail: 备份文件已损坏或不是 MediaTree 的备份，原数据未改动}
+  - diff: DIFF-126
+    cases: [backup.nothing-inside]
+    status: [200, 400]
+    body: *bad-backup
+  - diff: DIFF-051
+    cases: [last.category-empty-name]
+    status: [200, 400]
+    body: {detail: name required}
+  - diff: DIFF-051
+    cases: ['re:(id-(zero|negative|space|huge)|body-duplicate)\.catalog\.categories\.update',
+            body-duplicate.catalog.categories.create]
+    status: [500, 400]
+    body: {detail: name required}
+  - diff: DIFF-131  # 编号超出 64 位整数，按“不存在的编号”处理
+    cases:
+      - 're:id-huge\.(playback\.stream|media_probe\.media_info|subtitles\..*|metadata\.alternative_covers)'
+      - 're:id-huge\.artwork\.(movie_cover|cover|continue_cover|episode_still|thumbnail)'
+      - name.media-directory
+    status: [500, 404]
+    body: {detail: Not Found}
+  - diff: DIFF-131
+    cases: ['re:id-huge\.(catalog\.(categories\.delete|movie_tags\.remove|movie_delete|review_queue\.approve)|artwork\.continue_cover_reset)']
+    status: [500, 200]
+    body: {ok: true}
+  - diff: DIFF-131
+    cases: [id-huge.catalog.detail]
+    status: [500, 404]
+    body: {detail: Movie not found}
+  - diff: DIFF-131
+    cases: [id-huge.metadata.movie_rescrape]
+    status: [500, 400]
+    body: {detail: Movie not found}
+  - diff: DIFF-131
+    cases: [id-huge.user_state.progress.get]
+    status: [500, 200]
+    body: {played: false, position: 0, progress_percent: 0}
+  - diff: DIFF-131
+    cases: [id-huge.user_state.progress.save]
+    status: [500, 200]
+    body: {error: Movie not found, ok: false}
+  - diff: DIFF-131  # 分页参数和分类编号超界
+    cases: ['re:query-(category_id|offset)=9{20}\.catalog\.movies', 're:query-(limit|offset)=9{20}\.catalog\.review_queue\.list',
+            query-offset=99999999999999999999.catalog.favorites]
+    status: [500, 200]
+    body: {movies: [], total: <any>}
+  - diff: DIFF-131
+    cases: ['re:query-limit=9{20}\.catalog\.(movies|favorites)']
+    status: [500, 200]
+    body: "re:\\{\"movies\":\\[\\{(.|\\n)*"
+  - diff: DIFF-131  # 正文里有 NaN
+    cases: ['re:body-duplicate\.gateway\.(change_password|auth_login)']
+    status: [401, 400]
+    body: &bad-json {detail: There was an error parsing the body}
+  - diff: DIFF-131
+    cases: [body-duplicate.gateway.auth_setup]
+    status: [409, 400]
+    body: *bad-json
+  - diff: DIFF-131
+    cases: [body-duplicate.host.config.save]
+    status: [200, 422]
+    body: &not-json {code: invalid_body, detail: 请求体不是有效的 JSON}
+  - diff: DIFF-131
+    cases: [first.setup-number-password]
+    status: [500, 400]
+    body: {detail: password must be at least 8 characters}
+  - diff: DIFF-133
+    cases: [body-malformed.host.config.save, body-empty.host.config.save]
+    status: [422, 422]
+    body: *not-json
+  - diff: DIFF-133
+    cases: ['re:body-(array|null|string)\.host\.config\.save']
+    status: [422, 422]
+    body: {code: invalid_body, detail: 请求体必须是 JSON 对象}
+  - diff: DIFF-133
+    cases: [body-text.host.config.save]
+    status: [422, 422]
+    body: {code: invalid_body, detail: 请求的 Content-Type 必须是 application/json}
+  - diff: DIFF-133
+    cases: [json.bom]
+    status: [200, 422]
+    body: 're:\{"detail":\[\{.*"type":"json_invalid"\}\]\}'
+  - diff: DIFF-131
+    cases: [write.tag-unknown-movie]
+    status: [500, 404]
+    body: {detail: Movie not found}
+  - diff: DIFF-131
+    cases: [write.config-bad-number]
+    status: [500, 400]
+    body: {code: bad_request, detail: 字段 scraper_http_timeout 不是有效数字}
+  - diff: DIFF-132
+    cases: [last.movie-bad-duration]
+    status: [200, 400]
+    body: {detail: 时长必须是数字，修改没有保存}
+  - diff: DIFF-132  # 旧版读不了自己存下的时长
+    cases: [last.detail]
+    status: [500, 200]
+    body: 're:\{"actress".*'
+  - diff: DIFF-133
+    cases: ['re:id-empty\.(metadata\.(movie_rescrape|movie_manual_scrape|alternative_covers)|artwork\.movie_cover|catalog\.movie_tags\.add)',
+            wrong-method.playback.external_playlist]
+    status: [404, 405]
+    body: {detail: Method Not Allowed}
+  - diff: DIFF-133
+    cases: [id-empty.catalog.movie_tags.remove]
+    status: [404, 307]
+    body: *empty
+  - diff: DIFF-133
+    cases: [id-empty.metadata.person_credits]
+    status: [404, 422]
+    body:
+      detail:
+        - &not-integer
+          input: ""
+          loc: [path, person_id]
+          msg: Input should be a valid integer, unable to parse string as an integer
+          type: int_parsing
+  - diff: DIFF-133
+    cases: ['re:id-fraction\.metadata\.(season|episode)_images']
+    status: [422, 422]
+    body: {detail: [{<<: *not-integer, input: "1.5", loc: [path, series_id]}]}
+  - diff: DIFF-133
+    cases: ['re:id-full-width\.metadata\.(season|episode)_images']
+    status: [422, 422]
+    body: {detail: [{<<: *not-integer, input: "１", loc: [path, series_id]}]}
+  - diff: DIFF-133
+    cases: [id-fraction.artwork.thumbnail]
+    status: [422, 422]
+    body: {detail: [{<<: *not-integer, input: "1.5", loc: [path, movie_id]}]}
+  - diff: DIFF-133
+    cases: [id-full-width.artwork.thumbnail]
+    status: [422, 422]
+    body: {detail: [{<<: *not-integer, input: "１", loc: [path, movie_id]}]}
+  - diff: DIFF-099
+    cases: [page.asset, page.font, page.logo]
+    headers: {accept-ranges: <absent>}
+  - diff: DIFF-099
+    cases: [page.font]
+    headers: {cache-control: "public, max-age=86400"}
 
+# since 是第一个出现这处差异的写请求；row 是影片路径的结尾。
 database:
   - diff: DIFF-049
     since: artwork.movie_cover.json-branch
     table: movies
     row: /The.Matrix.1999.1080p.BluRay.x264.mkv
     columns: [cover_local, cover_remote]
+  - &covers
+    diff: DIFF-134
+    since: artwork.folder_cover.normal  # 用户选的另有编号，扫描时才认得出
+    table: movies
+    row: "/沙丘 Dune (2021) - 2160p.mkv"
+    columns: [cover_local]
+  - {<<: *covers, since: catalog.setup_save.normal, row: /葬送的芙莉莲 S01E01.mkv}
+  - {<<: *covers, since: catalog.setup_save.normal, row: /葬送的芙莉莲 S01E02.mkv}
+  - {<<: *covers, since: catalog.setup_save.normal, row: "/中文剧名 第一集.mkv"}
   - &complete-fields
     diff: DIFF-060
     since: metadata.movie_rescrape.normal
@@ -161,6 +474,18 @@ database:
     table: movies
     row: /The.Matrix.1999.1080p.BluRay.x264.mkv
     columns: [title, duration, local_metadata]
+  - diff: DIFF-139  # 旧版配成了《沙丘行星》
+    since: catalog.setup_save.normal
+    table: movies
+    row: "/沙丘 Dune (2021) - 2160p.mkv"
+    columns: [title, original_title, overview, release_date, duration, cover_local, cover_remote, fanart_local,
+              javdb_score, javdb_likes, javdb_thumbnails, tmdb_id, source_id, scraper_raw, cast, crew, genre,
+              studios, tagline, content_rating]
+  - diff: DIFF-130  # 本地海报优先
+    since: catalog.setup_save.normal
+    table: movies
+    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
+    columns: [cover_local, cover_remote]
   - diff: DIFF-047
     since: catalog.setup_save.normal
     table: movies
@@ -187,11 +512,55 @@ database:
   - {diff: DIFF-129, table: javdb_cache, row: SSIS-001, kind: missing-row}
   - {diff: DIFF-129, table: sqlite_sequence, row: javdb_cache, kind: missing-row}
 
+  # 以下是 cases.yaml 里的请求。
+  - {diff: DIFF-049, since: last.chosen-url, table: movies, row: "/分号;逗号,.mkv", columns: [cover_local, cover_remote]}
+  - {<<: *covers, since: last.chosen-folder, row: /a#b.mkv}
+  # 扫描是 GET，之后的第一个写请求才看得到结果。
+  - {<<: *covers, since: last.delete-folder-percent, row: /a#b.mkv}
+  - {<<: *covers, since: last.delete-folder-percent, row: "/a+b & c.mkv"}
+  - {<<: *covers, since: last.delete-folder-percent, row: "/剧集 S01E01.mkv"}
+  - {<<: *covers, since: last.delete-folder-percent, row: "/剧集 S01E02.mkv"}
+  - {<<: *covers, since: first.setup-save, row: /葬送的芙莉莲 S01E01.mkv}
+  - {<<: *covers, since: first.setup-save, row: /葬送的芙莉莲 S01E02.mkv}
+  - {<<: *covers, since: first.setup-save, row: "/中文剧名 第二集.mkv"}
+  # 只有一边写入的影片。运行超过五分钟，修改时间才看得出不同，所以没有 since。
+  - {diff: DIFF-049, table: movies, row: "/分号;逗号,.mkv", kind: timestamp, columns: [updated_at]}
+  - {diff: DIFF-091, table: movies, row: /SNIS-001.mkv, kind: timestamp, columns: [updated_at]}
+  - {diff: DIFF-132, since: last.movie-bad-duration, table: movies, row: /SNIS-001.mkv, columns: [duration]}
+  - {diff: DIFF-047, since: first.setup-save, table: movies, row: /隐藏目录里的视频.mkv, kind: missing-row}
+  - {diff: DIFF-047, since: first.setup-save, table: movies, row: /资源分支视频.mkv, kind: missing-row}
+  - {diff: DIFF-047, since: first.setup-save, table: movies, columns: [id]}
+  - {diff: DIFF-047, since: first.setup-save, table: sqlite_sequence, row: movies, columns: [seq]}
+  - <<: *episode-names
+    since: first.setup-save
+    columns: &episode-fields [code, clean_title, display_title, title, episode_number, local_metadata,
+                              tmdb_episode, tmdb_season, tmdb_type]
+  - <<: *episode-names
+    since: first.setup-save
+    row: "/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv"
+    columns: *episode-fields
+  - {diff: DIFF-031, since: first.setup-save, table: movies, row: "[x265_flac].mkv", columns: [code]}
+  - {diff: DIFF-031, since: first.setup-save, table: movies, row: .1080p.BluRay.x264.mkv, columns: [code]}
+  - {diff: DIFF-031, since: first.setup-save, table: movies, row: .1080p.WEB-DL.x264-AAC.mkv, columns: [code]}
+  - diff: DIFF-045
+    since: first.setup-save
+    table: movies
+    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
+    columns: [title, duration, release_date, local_metadata]
+  - diff: DIFF-101
+    since: last.delete-folder-percent
+    table: movies
+    row: /反斜杠\x.mkv
+    kind: extra-row
+  - {diff: DIFF-091, since: last.cover-unsafe-url, table: movies, row: /SNIS-001.mkv, columns: [cover_local, cover_remote]}
+  - {diff: DIFF-051, since: last.category-empty-name, table: categories, kind: missing-row}
+  - {diff: DIFF-051, since: last.category-empty-name, table: sqlite_sequence, row: categories, columns: [seq]}
+
 # 与实现无关、每次运行都不同的内容。
 environment:
   - reason: 日志内容两边本来就不同
-    cases: [scan.log.zero-lines]
-    fields: {$.lines: <any>}
+    cases: [scan.log.zero-lines, scan.log-negative, 're:query-lines=.*\.scan\.log']
+    fields: {$.lines: <any>, "$.lines[*]": <any>, $.total: <any>}
   - reason: 文件名里的时间差一秒
-    cases: [backup.create.core.normal]
+    cases: [backup.create.core.normal, backup.unknown-type]
     headers: {content-disposition: 're:attachment; filename="mediatree_backup_\d{8}_\d{6}\.db"'}

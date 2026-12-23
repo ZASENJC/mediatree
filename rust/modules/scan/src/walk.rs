@@ -1,10 +1,11 @@
 //! The walk over a media library (Python: `scanner.scan_media`).
 
 use std::ops::ControlFlow;
+use std::sync::Arc;
 
 use mt_localmeta::{
-    detect_special_parent_levels, join, should_skip_dir, split_path, DirCache, EntryKind, Listing,
-    MediaFs,
+    detect_special_parent_levels, join, should_skip_dir, split_path, CoverFinder, DirCache,
+    EntryKind, Listing, MediaFs,
 };
 use mt_naming::py::lower_suffix;
 use mt_naming::VIDEO_EXTS;
@@ -48,6 +49,7 @@ pub(crate) fn walk_library(
 ) {
     let root = normalize(&library.media_root);
     let zone = local_zone();
+    let mut covers = CoverFinder::default();
     walk_folders(&mut DirCache::new(fs), &root, &mut |dirs, found| {
         let folder = Folder {
             library,
@@ -58,27 +60,28 @@ pub(crate) fn walk_library(
             levels: found.levels,
             special_parent_levels: found.special_parent_levels,
         };
-        folder.emit_items(dirs, found.listing, &found.videos, emit)
+        folder.emit_items(dirs, &mut covers, found.listing, &found.videos, emit)
     });
 }
 
-/// The path of every video [`walk_library`] would visit.
-pub(crate) fn list_videos(fs: &dyn MediaFs, media_root: &str) -> Vec<String> {
-    let mut paths = Vec::new();
-    let mut dirs = DirCache::new(fs);
-    walk_folders(&mut dirs, &normalize(media_root), &mut |_, folder| {
-        paths.extend(folder.videos.iter().map(|video| join(folder.path, video)));
-        ControlFlow::Continue(())
-    });
-    paths
+/// Where a walk gets the listings from.
+pub(crate) trait Folders {
+    /// `None` when the folder cannot be read.
+    fn list(&mut self, path: &str) -> Option<Arc<Listing>>;
+}
+
+impl Folders for DirCache<'_> {
+    fn list(&mut self, path: &str) -> Option<Arc<Listing>> {
+        DirCache::list(self, path)
+    }
 }
 
 /// Extras directly under the media root are left out, and so are hidden and system folders.
 /// Links to directories are not followed.
-fn walk_folders<'fs>(
-    dirs: &mut DirCache<'fs>,
+pub(crate) fn walk_folders<F: Folders>(
+    dirs: &mut F,
     root: &str,
-    visit: &mut dyn FnMut(&mut DirCache<'fs>, VideoFolder<'_>) -> ControlFlow<()>,
+    visit: &mut dyn FnMut(&mut F, VideoFolder<'_>) -> ControlFlow<()>,
 ) {
     let mut pending = vec![(root.to_owned(), String::from("."))];
     while let Some((path, levels)) = pending.pop() {
@@ -127,7 +130,7 @@ fn videos(listing: &Listing) -> Vec<&str> {
         .collect()
 }
 
-fn subfolders(listing: &Listing) -> impl DoubleEndedIterator<Item = &str> {
+pub(crate) fn subfolders(listing: &Listing) -> impl DoubleEndedIterator<Item = &str> {
     listing
         .entries()
         .iter()

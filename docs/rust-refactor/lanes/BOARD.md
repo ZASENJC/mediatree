@@ -12,21 +12,21 @@
 
 | 车道 | 范围 | 承接的卡 | 状态 |
 |---|---|---|---|
-| host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 已合并，含应用包选择、容器内重启与遗留子进程清理；镜像内已用默认部署方式走通；评审三的问题已修，待复验 |
+| host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 已合并，含应用包选择、容器内重启与遗留子进程清理；镜像内已用默认部署方式走通；评审与复验完成 |
 | sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 完成 |
 | storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成 |
-| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；压缩名额用完返回 503 已修；正在做损坏库的提示和静态文件预先压缩 |
+| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 完成，已评审；含损坏库的提示和静态文件预先压缩 |
 | libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 完成 |
-| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；复验发现改名后记录可能跟错影片，修改中，之后做 DIFF-134 |
+| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并，含 DIFF-134；改名后记录跟错影片已修并复验；复验新发现的 3 条少见情况（P2）修改中 |
 | plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 完成 |
 | play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | 完成 |
-| data | `modules/{backup,updater}` | E15、E16 | 完成；复验中 |
+| data | `modules/{backup,updater}` | E15、E16 | 已合并，评审问题已修并复验；复验新发现的 2 条 P2（内容不完整的镜像、更新刚开始时断电）已修；P3 修改中 |
 | metadata | `modules/metadata` | E10a–d | 刮削、手动操作、插件安装、TMDB 只读接口、DIFF-119、122、130 已合并，完成 |
 | artwork | `modules/artwork` | E11 | 完成 |
-| frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 字幕字体、登录失效、页面加载失败已合并；独立评审中，按评审结果修改 |
-| parity | `tools/parity/`、`rust/tools/contract-harness` | P2 门槛：新旧版逐接口对比、数据往返 | 对比 1181 条请求，差异已全部归类；修复合入后做最后一轮 |
-| win | 分支 `rr/win-client` | R-6 | 完成，待在 Windows 上编译和人工确认；含 workflow 改动，等推送权限 |
-| 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像通过整机验收（`scripts/test-rust-image.py`，默认部署与只读系统盘两种）；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |
+| frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 独立评审完成；播放页换集等“只换参数的跳转”已修并有 e2e；键盘与读屏、大页面修改中 |
+| parity | `tools/parity/`、`rust/tools/contract-harness` | P2 门槛：新旧版逐接口对比、数据往返 | 完成：对比 1203 条请求无未登记差异，往返 174 项一致；之后合入的改名修改由完整检查重跑往返 |
+| win | 分支 `rr/win-client` | R-6 | 完成，已推送；GitHub 的 Windows 环境里编译、打包、签名成功，156 项测试通过、1 项跳过（要连真实服务器）；安装和播放待人工确认 |
+| 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像通过整机验收（`scripts/test-rust-image.py`，默认部署与只读系统盘两种）；CI 改动已合并，随下一次推送生效 |
 
 `rust/tools/demo-p1` 已删除，场景改为 `rust/services/host/tests/end_to_end.rs` 里对真实程序的测试。
 

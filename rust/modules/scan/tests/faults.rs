@@ -19,7 +19,9 @@ async fn a_library_survives_renames_deletions_and_a_lost_mount() {
     }
     let module = rig.spawn(1).await;
     let scan = async || {
-        module.get(&format!("/api/scan?media_root={root}")).await;
+        module
+            .get(&format!("/api/scan?wait=0&media_root={root}"))
+            .await;
         let task = rig.settled().await;
         assert_eq!(task.state, TaskState::Done, "{}", module.logs());
         task.result
@@ -98,7 +100,9 @@ async fn a_rescan_replaces_encoder_codes_and_keeps_what_users_did() {
     rig.touch("anime/ABP-123/ABP-123.x264.mkv");
     let module = rig.spawn(1).await;
     let scan = async || {
-        module.get(&format!("/api/scan?media_root={root}")).await;
+        module
+            .get(&format!("/api/scan?wait=0&media_root={root}"))
+            .await;
         assert_eq!(rig.settled().await.state, TaskState::Done);
     };
     scan().await;
@@ -130,7 +134,9 @@ async fn a_killed_scan_is_finished_by_the_next_process() {
         rig.touch(&format!("anime/{index:04}/movie.mkv"));
     }
     let mut module = rig.spawn(1).await;
-    module.get(&format!("/api/scan?media_root={root}")).await;
+    module
+        .get(&format!("/api/scan?wait=0&media_root={root}"))
+        .await;
     eventually("rows arrive", || rig.movies().len() >= 400).await;
     module.kill();
     rig.world.host().interrupt_tasks();
@@ -178,7 +184,9 @@ async fn a_scan_outlives_a_storaged_restart() {
         rig.touch(&format!("anime/{index:04}/movie.mkv"));
     }
     let module = rig.spawn(1).await;
-    module.get(&format!("/api/scan?media_root={root}")).await;
+    module
+        .get(&format!("/api/scan?wait=0&media_root={root}"))
+        .await;
     eventually("rows arrive", || rig.movies().len() >= 400).await;
     rig.kill_storaged();
     tokio::time::sleep(Duration::from_millis(500)).await;
@@ -202,7 +210,7 @@ async fn a_new_generation_scans_again_after_the_old_one() {
         rig.touch(&format!("anime/{index:04}/movie.mkv"));
     }
     let (old, new) = (rig.spawn(1).await, rig.spawn(2).await);
-    let uri = format!("/api/scan?media_root={root}");
+    let uri = format!("/api/scan?wait=0&media_root={root}");
     let first = old.get(&uri).await.json()["roots"][0].clone();
     eventually("rows arrive", || rig.movies().len() >= 400).await;
     rig.touch("anime/0000/new.mkv");
@@ -230,7 +238,9 @@ async fn a_restored_database_is_scanned_from_the_beginning() {
         rig.touch(&format!("anime/{index:04}/movie.mkv"));
     }
     let module = rig.spawn(1).await;
-    module.get(&format!("/api/scan?media_root={root}")).await;
+    module
+        .get(&format!("/api/scan?wait=0&media_root={root}"))
+        .await;
     eventually("rows arrive", || rig.movies().len() >= 400).await;
     // storaged ends every lease, so nothing based on the old ids can be written.
     rig.command("backup", "admin.restore", json!({ "src": backup }))

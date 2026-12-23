@@ -101,16 +101,40 @@ fn folder_names() {
     }
 }
 
+/// Folders whose only picture is the still of one episode, and the cover above them. Python
+/// took the still for all (DIFF-134).
+const WITH_A_STILL: [(&str, Option<&str>); 2] = [
+    (
+        "Anime/葬送的芙莉莲/Season 1",
+        Some("Anime/葬送的芙莉莲/poster.jpg"),
+    ),
+    ("中文目录/电视剧/第一季", None),
+];
+
 #[test]
 fn covers_and_nfo_files() {
     let (disk, root) = (DiskFs, media());
     let mut dirs = DirCache::new(&disk);
+    let mut covers = CoverFinder::default();
+    let mut cover = |dirs: &mut DirCache<'_>, dir: &str, root: &str| {
+        let found = covers.find(dirs, &join(dir, "Unrelated.mkv"), root, false);
+        found.named.or(found.other)
+    };
     let file = golden("scan/cover_and_nfo_lookup.json");
+    let expected = |row: &Value, result: &str| {
+        let dir = row["dir"].as_str().unwrap();
+        let mut stills = WITH_A_STILL.iter();
+        match stills.find(|(folder, _)| dir.starts_with(folder)) {
+            Some((_, above)) if result == "find_cover_recursive" => json!(above),
+            Some(_) => Value::Null,
+            None => row[result].clone(),
+        }
+    };
     let mut checked = 0;
     for row in file["directories"].as_array().unwrap() {
         let dir = absolute(&root, &row["dir"]);
-        let cover = relative(&root, find_cover(&mut dirs, &dir));
-        assert_eq!(cover, row["find_cover"], "{row}");
+        let cover = relative(&root, cover(&mut dirs, &dir, &dir));
+        assert_eq!(cover, expected(row, "find_cover"), "{row}");
         let nfo = relative(&root, find_nfo_file(&mut dirs, &dir, true));
         assert_eq!(nfo, row["find_nfo_file"], "{row}");
         checked += usize::from(exists(&dir));
@@ -119,10 +143,107 @@ fn covers_and_nfo_files() {
     for row in file["recursive_from_each_dir"].as_array().unwrap() {
         let dir = absolute(&root, &row["dir"]);
         if exists(&dir) {
-            let cover = relative(&root, find_cover_recursive(&mut dirs, &dir, &root));
-            assert_eq!(cover, row["find_cover_recursive"], "{row}");
+            let cover = relative(&root, cover(&mut dirs, &dir, &root));
+            assert_eq!(cover, expected(row, "find_cover_recursive"), "{row}");
         }
     }
+}
+
+/// `named` or (`other`) for the first of the files.
+#[test]
+fn diff_134_a_picture_is_the_cover_of_its_own_video() {
+    let cases: [(&[&str], &str); 17] = [
+        // Films.
+        (
+            &["F/Film.mkv", "F/poster.jpg", "F/Film.jpg"],
+            "F/poster.jpg",
+        ),
+        (
+            &["F/Film.mkv", "F/Film-poster.jpg", "poster.jpg"],
+            "F/Film-poster.jpg",
+        ),
+        (&["F/Film.mkv", "F/Film.png"], "F/Film.png"),
+        (&["F/Film.mkv", "folder.jpg", "F/scene.jpg"], "folder.jpg"),
+        (&["F/Film.mkv", "F/scene.jpg"], "(F/scene.jpg)"),
+        (&["F/Film.mkv", "scene.jpg"], "(scene.jpg)"),
+        (&["F/Film.mkv", "F/scene.webp"], "-"),
+        (&["F/Film B.mkv", "F/Film A.mkv", "F/Film A.jpg"], "-"),
+        // Episodes. A poster of the show is better than the still.
+        (
+            &["S/1/S S01E01.mkv", "S/1/S S01E01.jpg", "S/poster.jpg"],
+            "S/poster.jpg",
+        ),
+        (
+            &["S/1/S S01E01.mkv", "S/1/S S01E01.jpg", "S/1/A.jpg"],
+            "(S/1/S S01E01.jpg)",
+        ),
+        (
+            &["S/1/S S01E01.mkv", "S/1/S S01E01.still.jpg"],
+            "(S/1/S S01E01.still.jpg)",
+        ),
+        (
+            &["S/1/S S01E02.mkv", "S/1/S S01E01.mkv", "S/1/S S01E01.jpg"],
+            "-",
+        ),
+        (
+            &[
+                "S/1/S S01E02.mkv",
+                "S/1/S S01E01.mkv",
+                "S/1/S S01E01.still.jpg",
+            ],
+            "-",
+        ),
+        // The video of the still is gone.
+        (&["S/1/S S01E02.mkv", "S/1/S S01E01.still.jpg"], "-"),
+        (
+            &[
+                "S/1/S S01E02.mkv",
+                "S/1/S S01E01.still.jpg",
+                "S/1/scene.jpg",
+            ],
+            "(S/1/scene.jpg)",
+        ),
+        (
+            &["S/1/sp/Menu.mkv", "S/1/S S01E01.mkv", "S/1/S S01E01.jpg"],
+            "-",
+        ),
+        (
+            &["S/1/sp/Menu.mkv", "S/1/S S01E01.mkv", "S/1/scene.jpg"],
+            "(S/1/scene.jpg)",
+        ),
+    ];
+    for (files, expected) in cases {
+        let temp = tempfile::tempdir().unwrap();
+        for name in files {
+            std::fs::create_dir_all(temp.path().join(name).parent().unwrap()).unwrap();
+            write(temp.path(), name, b"");
+        }
+        let root = temp.path().to_str().unwrap();
+        let (video, is_episode) = (join(root, files[0]), files[0].contains("S01E"));
+        let mut dirs = DirCache::new(&DiskFs);
+        let found = CoverFinder::default().find(&mut dirs, &video, root, is_episode);
+        let name = |path: String| path[root.len() + 1..].to_owned();
+        let covers = match (found.named.map(name), found.other.map(name)) {
+            (Some(named), None) => named,
+            (None, Some(other)) => format!("({other})"),
+            (None, None) => "-".to_owned(),
+            both => panic!("{both:?}"),
+        };
+        assert_eq!(covers, expected, "{files:?}");
+    }
+    for (picture, video, is_named) in [
+        ("poster.jpg", "Film.mkv", true),
+        ("Film-poster.webp", "Film.mkv", true),
+        ("Film.still.jpg", "Film.mkv", false),
+        ("scene.jpg", "Film.mkv", false),
+        ("poster.jpg", "S S01E01.mkv", true),
+        ("S S01E01-thumb.jpg", "S S01E01.mkv", false),
+    ] {
+        let [picture, video] = [picture, video].map(|name| join("/m/F", name));
+        let found = is_named_cover(&picture, &video);
+        assert_eq!(found, is_named, "{picture}");
+    }
+    assert!(!is_named_cover("0123456789abcdef", "/m/F/Film.mkv"));
 }
 
 // DIFF-094
@@ -130,15 +251,20 @@ fn covers_and_nfo_files() {
 fn cover_choice_is_fixed() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().to_str().unwrap();
+    let film = join(path, "Film.mkv");
     let mut left: Vec<_> = COVER_NAMES.iter().rev().copied().collect();
     left.extend(["b.jpg", "a.jpg", "0.png"]);
     for name in &left {
         write(folder.path(), name, b"");
     }
+    let find = || CoverFinder::default().find(&mut DirCache::new(&DiskFs), &film, path, false);
     let mut chosen = Vec::new();
     while !left.is_empty() {
-        let cover = find_cover(&mut DirCache::new(&DiskFs), path).unwrap();
+        let covers = find();
+        let is_named = covers.named.is_some();
+        let cover = covers.named.or(covers.other).unwrap();
         let name = split_path(&cover).1.to_owned();
+        assert_eq!(is_named, COVER_NAMES.contains(&name.as_str()), "{name}");
         std::fs::remove_file(cover).unwrap();
         left.retain(|other| *other != name);
         chosen.push(name);
@@ -148,7 +274,7 @@ fn cover_choice_is_fixed() {
         .chain(["a.jpg", "b.jpg", "0.png"])
         .collect();
     assert_eq!(chosen, expected);
-    assert_eq!(find_cover(&mut DirCache::new(&DiskFs), path), None);
+    assert_eq!(find(), Covers::default());
 }
 
 fn nfo_json(nfo: &Nfo) -> Value {
@@ -287,7 +413,7 @@ fn diff_122_a_film_among_others_only_has_the_covers_named_after_it() {
     for name in own {
         write(folder.path(), name, b"");
     }
-    let find = || find_own_cover(&mut DirCache::new(&DiskFs), &path("Dune (2021).mkv"));
+    let find = || Covers::own(&mut DirCache::new(&DiskFs), &path("Dune (2021).mkv"), false).named;
     for name in own {
         assert_eq!(find(), Some(path(name)));
         std::fs::remove_file(path(name)).unwrap();

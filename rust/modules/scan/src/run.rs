@@ -15,6 +15,7 @@ use tokio::task::{spawn_blocking, JoinError};
 
 use crate::cleanup::{conclude, CleanupReport};
 use crate::known::{Distrust, Known, Stored};
+use crate::offline::is_not_found;
 use crate::pairing::{requests, Changes, Files};
 use crate::record::fingerprint;
 use crate::walk::{walk_library, Library};
@@ -330,13 +331,21 @@ fn send_batches(
     let mut walked = Walked::default();
     let mut batch = Vec::new();
     walk_library(fs, library, &mut |item| {
-        if let Ok(stat) = fs.stat(&item.path) {
-            let file = fingerprint(&stat);
-            if known.is_for_next_scan(fs, &item.path, &file) {
+        match fs.stat(&item.path) {
+            Ok(stat) => {
+                let file = fingerprint(&stat);
+                if known.is_for_next_scan(fs, &item.path, &file) {
+                    walked.has_renamed_files = true;
+                    return ControlFlow::Continue(());
+                }
+                walked.has_renamed_files |= known.is_replaced(fs, &item.path, &file);
+                walked.files.insert(item.path.clone(), file);
+            }
+            Err(error) if is_not_found(&error) => {
                 walked.has_renamed_files = true;
                 return ControlFlow::Continue(());
             }
-            walked.files.insert(item.path.clone(), file);
+            Err(_) => {}
         }
         batch.push(item);
         if batch.len() < BATCH_SIZE {

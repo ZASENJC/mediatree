@@ -9,7 +9,7 @@ use serde_json::json;
 use storage_api::args::{UpsertItem, UpsertMovies};
 use storage_api::{ErrorCode, RowEffect, Scope, StoragedError, MAX_UPSERT_ITEMS};
 
-use super::moves::IS_SCRAPED;
+use super::user_state::has_chosen_cover;
 use super::{invalid, optional, run, Context, Outcome};
 use crate::error::sqlite_error;
 
@@ -80,13 +80,9 @@ pub fn upsert_movie(
     let Some(id) = existing else {
         return Ok((insert_movie(tx, item)?, RowEffect::Inserted));
     };
+    update_cover(tx, item)?;
     if role(item) == SPECIAL {
         update_special(tx, item)?;
-    } else if item.is_loose {
-        let mut item = item.clone();
-        let own_cover = item.cover_local.take();
-        update_main(tx, &item)?;
-        update_loose_cover(tx, &item, own_cover)?;
     } else {
         update_main(tx, item)?;
     }
@@ -147,6 +143,7 @@ fn normalized(item: &UpsertItem) -> UpsertItem {
         display_title: Some(title),
         duration: item.duration,
         cover_local: item.cover_local.clone(),
+        other_cover: item.other_cover.clone(),
         folder_levels: item.folder_levels.clone(),
         local_metadata: item.local_metadata.clone(),
         media_root: item.media_root.clone(),
@@ -163,7 +160,7 @@ fn update_special(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), Storage
     tx.execute(
             "UPDATE movies SET code=?, title=?, original_title=NULL, overview=NULL, \
              actress=NULL, release_date=NULL, duration=COALESCE(?, duration), \
-             cover_local=COALESCE(?, cover_local), cover_remote=NULL, fanart_local=NULL, \
+             cover_remote=NULL, fanart_local=NULL, \
              javdb_url=NULL, javdb_score=NULL, javdb_likes=NULL, javdb_thumbnails=NULL, \
              folder_levels=?, local_metadata=?, media_root=?, \
              tmdb_id=NULL, tmdb_type=NULL, tmdb_season=NULL, tmdb_episode=NULL, \
@@ -181,7 +178,6 @@ fn update_special(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), Storage
                 item.code,
                 item.title,
                 item.duration,
-                item.cover_local,
                 item.folder_levels,
                 local_metadata(item),
                 item.media_root,
@@ -206,7 +202,7 @@ fn update_main(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), StoragedEr
                THEN COALESCE(?, title) ELSE COALESCE(NULLIF(title, ''), ?) END, \
              actress=COALESCE(?, actress), \
              release_date=COALESCE(?, release_date), \
-             duration=COALESCE(?, duration), cover_local=COALESCE(?, cover_local), \
+             duration=COALESCE(?, duration), \
              cover_remote=COALESCE(?, cover_remote), fanart_local=COALESCE(?, fanart_local), \
              javdb_url=COALESCE(?, javdb_url), javdb_score=COALESCE(?, javdb_score), \
              javdb_likes=COALESCE(?, javdb_likes), javdb_thumbnails=COALESCE(?, javdb_thumbnails), \
@@ -227,7 +223,6 @@ fn update_main(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), StoragedEr
                 item.actress,
                 item.release_date,
                 item.duration,
-                item.cover_local,
                 item.cover_remote,
                 fanart(item),
                 item.javdb_url,
@@ -256,29 +251,27 @@ fn update_main(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), StoragedEr
         .map_err(sqlite_error)
 }
 
-/// The cover of a film among unrelated ones (DIFF-122). Scans used to store the first
-/// picture of the folder for all of them, as a path; scraped, uploaded and picked covers are
-/// stored as keys.
-///
-/// An address only counts as picked by the user when the movie was never scraped. Python
-/// stored the path of a picked picture as an address; a later scan may have replaced it, so
-/// it is left alone.
-fn update_loose_cover(
-    tx: &Transaction<'_>,
-    item: &UpsertItem,
-    own_cover: Option<String>,
-) -> Result<(), StoragedError> {
+/// The user's choice comes first, then a picture that is named like a cover, a scraped cover,
+/// and any other picture (DIFF-134). A stored path of the library is one that a scan has
+/// found, and scans used to take pictures of other movies as well.
+fn update_cover(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), StoragedError> {
     let library = format!("{}/", item.media_root.trim_end_matches('/'));
     let sql = format!(
         "UPDATE movies SET cover_local=CASE \
-           WHEN cover_local!='' AND (instr(cover_remote, '://')=0 AND cover_remote!='' \
-             OR instr(cover_local, '/')=0 \
-               AND (COALESCE(cover_remote, '')='' OR NOT {IS_SCRAPED})) THEN cover_local \
-           WHEN instr(cover_local, ?1)=1 THEN ?2 \
-           ELSE COALESCE(?2, cover_local) END \
-         WHERE path=?3"
+           WHEN {} THEN cover_local \
+           WHEN ?1!='' THEN ?1 \
+           WHEN COALESCE(cover_local, '')='' OR instr(cover_local, ?3)=1 \
+             THEN CASE WHEN COALESCE(cover_remote, '')='' THEN ?2 END \
+           ELSE cover_local END \
+         WHERE path=?4",
+        has_chosen_cover()
     );
-    run(tx, &sql, rusqlite::params![library, own_cover, item.path])?;
+    let (named, other) = (&item.cover_local, &item.other_cover);
+    run(
+        tx,
+        &sql,
+        rusqlite::params![named, other, library, item.path],
+    )?;
     Ok(())
 }
 
@@ -299,7 +292,7 @@ fn insert_movie(tx: &Transaction<'_>, item: &UpsertItem) -> Result<i64, Storaged
                 item.actress,
                 item.release_date,
                 item.duration,
-                item.cover_local,
+                item.cover_local.as_ref().or(item.other_cover.as_ref()),
                 item.cover_remote,
                 fanart(item),
                 item.javdb_url,

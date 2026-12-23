@@ -135,6 +135,11 @@ impl Fixture {
         path
     }
 
+    pub fn write(&self, sql: &str) {
+        let (connection, _) = mt_store::open_and_migrate(&self.database()).unwrap();
+        connection.execute_batch(sql).unwrap();
+    }
+
     pub fn database(&self) -> PathBuf {
         self.root().join("browser.db")
     }

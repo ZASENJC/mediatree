@@ -13,7 +13,7 @@ use serde_json::json;
 use crate::change::ChangeError;
 use crate::download::FetchError;
 use crate::files::Shelf;
-use crate::Artwork;
+use crate::{keys, Artwork};
 
 #[derive(Deserialize)]
 struct Fetch {
@@ -44,8 +44,9 @@ pub async fn fetch(State(module): State<Arc<Artwork>>, body: Bytes) -> Response 
         Kind::Cover => Shelf::Covers,
         Kind::Still => Shelf::Stills,
     };
-    match module.downloads.store(shelf, &url).await {
-        Ok(key) => {
+    let key = keys::digest(&url);
+    match module.downloads.store(shelf, &key, &url).await {
+        Ok(()) => {
             let path = module.files.path(shelf, &key);
             web::json(&json!({ "key": key, "path": path.to_string_lossy() }))
         }

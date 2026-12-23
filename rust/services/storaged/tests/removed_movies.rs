@@ -122,12 +122,12 @@ fn a_movie_that_comes_back_elsewhere_loses_only_what_the_old_name_said() {
     lease.run(&service, RESTORE, args);
     let sql = "SELECT id, path, title, tmdb_id, overview, cover_local, fanart_local \
                FROM movies WHERE media_root='/a' ORDER BY id";
-    let (cover, backdrop) = ("/a/x/poster.jpg", "0123456789abcdef");
+    let backdrop = "0123456789abcdef";
     assert_eq!(
         rows(&service, sql),
         [
             json!([1, "/a/y/1.mkv", "One", 11, "Text", null, backdrop]),
-            json!([2, "/a/x/2.mkv", null, null, null, cover, backdrop]),
+            json!([2, "/a/x/2.mkv", null, null, null, null, backdrop]),
         ]
     );
     let progress = "SELECT COUNT(*) FROM user_data WHERE item_id='1'";
@@ -157,6 +157,25 @@ fn a_row_at_the_path_gives_way_unless_it_has_user_data() {
     seed(&service, "DELETE FROM tags WHERE movie_id=9");
     assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
     assert_eq!(everything(&service), before);
+}
+
+/// The database is from before the removal, and the movie has another file since.
+#[test]
+fn a_movie_that_is_still_there_does_not_come_back_twice() {
+    let scratch = Scratch::new("twice");
+    let (service, lease) = started(&scratch);
+    let movie = remove(&scratch, &service, &lease, 1);
+    seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root) VALUES (1, '/a/new/1.mkv', '', '/a')",
+    );
+    assert!(!restore(&service, &lease, &movie, "/a/x/1.mkv"));
+    // Now it is another movie with the same id.
+    seed(
+        &service,
+        "UPDATE user_data SET playback_position_ticks=5 WHERE item_id='1'",
+    );
+    assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
 }
 
 #[test]

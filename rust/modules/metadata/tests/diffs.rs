@@ -170,9 +170,13 @@ async fn turning_scraping_off_stops_it_before_clearing() {
             assert_eq!(movie[column].is_null(), !kept, "{path}: {column}");
         }
     }
-    // 之后的扫描不再刮削。
+    // 之后的扫描不再刮削，也不建任务，否则扫描状态报 `done` 而不是 `disabled`。
     rig.scanned(ROOT, "manual");
-    rig.finished(2).await;
+    eventually("the scan is handled", || {
+        host.committed(EventType::ScanCompleted) > 0
+    })
+    .await;
+    assert_eq!(host.tasks().len(), 1);
     assert!(rig.plugins.calls().is_empty());
 }
 

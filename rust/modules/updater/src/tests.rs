@@ -472,8 +472,10 @@ fn old_packages_are_cleaned_like_python() {
             .collect();
         remaining.sort();
         assert_eq!(remaining, strings(&case["remaining_release_dirs"]));
-        assert_eq!(packages.rollback_target().is_some(), case["can_rollback"]);
-        assert_eq!(packages.rollback_version(), text(&case["rollback_version"]));
+        let target = packages.rollback_target();
+        assert_eq!(target.is_some(), case["can_rollback"]);
+        let version = target.map(|(_, version)| version).unwrap_or_default();
+        assert_eq!(version, text(&case["rollback_version"]));
     }
 }
 

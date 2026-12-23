@@ -27,6 +27,7 @@ from pathlib import Path
 import upstream
 
 REPO = Path(__file__).resolve().parents[2]
+PYTHON = Path(os.environ.get("MT_PARITY_PYTHON", REPO))  # 里面有 backend/ 的源码目录
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", REPO / "rust/target"))
 APP = TARGET / "parity-app"
 HARNESS = TARGET / "debug/contract-harness"
@@ -110,7 +111,7 @@ class World:
         # 后端复制出来运行，才能配占位前端，也不在仓库里留下 __pycache__。
         python = self.root / "python"
         ignore = shutil.ignore_patterns("__pycache__", "tests", "data")
-        shutil.copytree(REPO / "backend", python / "backend", ignore=ignore)
+        shutil.copytree(PYTHON / "backend", python / "backend", ignore=ignore)
         shutil.copytree(REPO / "tools/golden", python / "tools/golden", ignore=ignore)
         shutil.copy(REPO / "VERSION", python / "VERSION")
         (python / "fixtures").symlink_to(self.fixtures)
@@ -210,7 +211,7 @@ class Side:
         if self.name == "python":
             return True
         # 没有账号时问不到 /api/modules，所以看 host 的日志。插件编译 Wasm 最慢。
-        states = dict(re.findall(r"^host: (\S+)@\d+：\S+ → (\w+)", self.log.read_text(), re.M))
+        states = dict(re.findall(r" host: (\S+)@\d+：\S+ → (\w+)", self.log.read_text()))
         return "plugin-tmdb" in states and set(states.values()) == {"ready"}
 
     def call(self, method: str, path: str, body=None, *, auth: tuple[str, str] | None = None,

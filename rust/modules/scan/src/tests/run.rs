@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -51,6 +51,14 @@ pub(super) struct Movie {
     pub progress: Option<u64>,
     /// Scraped or edited.
     pub title: Option<String>,
+    /// Categories go the same ways.
+    pub tags: BTreeSet<u64>,
+}
+
+impl Movie {
+    fn is_in_use(&self) -> bool {
+        self.progress.is_some() || !self.tags.is_empty()
+    }
 }
 
 impl Memory {
@@ -127,14 +135,15 @@ impl Memory {
         let mut saved = self.movie(movie.id);
         self.movies.lock().unwrap().remove(&movie.id);
         let heir = movie.heir.as_ref().and_then(|path| rows.get(path));
-        let own = heir.map(|heir| (*heir, self.movie(*heir)));
-        let own = own.filter(|(_, own)| own.progress.is_none());
         let mut is_given = false;
-        if let Some(((heir, own), progress)) = own.zip(saved.progress) {
-            let progress = Some(progress);
-            self.give(heir, Movie { progress, ..own });
-            saved.progress = None;
-            is_given = true;
+        if let Some(heir) = heir {
+            let mut own = self.movie(*heir);
+            if own.progress.is_none() {
+                own.progress = saved.progress.take();
+                is_given = own.progress.is_some();
+            }
+            own.tags.extend(&saved.tags);
+            self.give(*heir, own);
         }
         for (batch, movies) in self.taken_back.lock().unwrap().iter() {
             if !is_given && movies.values().any(|now| *now == movie.id) {
@@ -143,7 +152,7 @@ impl Memory {
         }
         let line = json!({
             "file": movie.file,
-            "is_in_use": saved.progress.is_some(),
+            "is_in_use": saved.is_in_use(),
             "is_progress_given": is_given,
             "movie": { "id": movie.id, "path": movie.path, "media_root": media_root },
         });
@@ -179,9 +188,7 @@ impl LibraryStore for Memory {
         let in_use = rows.values().copied();
         Ok(Stored {
             rows: files.collect(),
-            in_use: in_use
-                .filter(|id| self.movie(*id).progress.is_some())
-                .collect(),
+            in_use: in_use.filter(|id| self.movie(*id).is_in_use()).collect(),
             taken_back: self.taken_back.lock().unwrap().clone(),
         })
     }
@@ -231,7 +238,12 @@ impl LibraryStore for Memory {
             let Some(RestoredFile { path, replaces, .. }) = wanted else {
                 continue;
             };
-            let is_there = rows.get(&removed.path) == Some(&removed.id) && *path != removed.path;
+            let movie = self.archived.lock().unwrap()[&removed.entry].clone();
+            let there = rows.iter().find(|(_, id)| **id == removed.id);
+            let has_same =
+                || movie.progress.is_some() && self.movie(removed.id).progress == movie.progress;
+            let is_there = there
+                .is_some_and(|(there, _)| there != path && (*there == removed.path || has_same()));
             let has_more = |id: &i64| self.movie(*id) != Movie::default();
             if is_there || replaces.is_none() && rows.get(path).is_some_and(has_more) {
                 continue;
@@ -241,7 +253,6 @@ impl LibraryStore for Memory {
             let id = if is_free { removed.id } else { self.next_id() };
             self.next.fetch_max(id, Ordering::Relaxed);
             rows.insert(path.clone(), id);
-            let movie = self.archived.lock().unwrap()[&removed.entry].clone();
             self.give(id, movie);
             let (batch, _) = removed.entry.split_once('/').unwrap();
             let batch = format!("{}/{batch}", removed::library_folder(media_root));

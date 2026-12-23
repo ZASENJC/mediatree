@@ -6,6 +6,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use mt_fs::Root;
 use regex::Regex;
@@ -24,6 +25,8 @@ const STAGING: &str = ".staging";
 /// host 写在 `releases/` 里的文件：启动失败而被退回的版本，以及正在尝试启动的版本。
 const FAILED: &str = "failed";
 const STARTING: &str = "starting";
+/// 比 host 的 5 分钟长一些。新版本有正当理由忙着时，host 会更新记录的修改时间。
+const TRIAL_LIMIT: Duration = Duration::from_secs(6 * 60);
 
 static NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^v?[0-9]+(?:\.[0-9]+){1,3}(?:[-_][A-Za-z0-9][A-Za-z0-9._-]*)?$")
@@ -91,23 +94,14 @@ impl Packages {
         note.filter(|_| self.installed(&previous))
     }
 
-    /// 能回滚到的版本：[`BASE`] 或一个已安装的、不比镜像旧的版本。
-    pub fn rollback_target(&self) -> Option<String> {
+    /// 能回滚到的版本：[`BASE`] 或一个已安装的、不比镜像旧的版本，以及它的版本号。
+    pub fn rollback_target(&self) -> Option<(String, String)> {
         let previous = self.pointer("previous");
-        let usable = if previous == BASE {
-            is_usable(&self.base)
-        } else {
-            self.installed(&previous) && self.rollback_note().is_none()
-        };
-        usable.then_some(previous)
-    }
-
-    /// 回滚目标的版本号，不能回滚时为空。
-    pub fn rollback_version(&self) -> String {
-        match self.rollback_target() {
-            Some(target) if target == BASE => self.base_version(),
-            target => target.unwrap_or_default(),
+        if previous == BASE {
+            return is_usable(&self.base).then(|| (previous, self.base_version()));
         }
+        let usable = self.installed(&previous) && self.rollback_note().is_none();
+        usable.then(|| (previous.clone(), previous))
     }
 
     pub fn base_version(&self) -> String {
@@ -115,12 +109,28 @@ impl Packages {
             .map_or_else(String::new, |version| bare(&version).to_owned())
     }
 
-    /// 启动失败、已被 host 自动退回的版本和原因：文件的第一行和第二行。
-    pub fn failed(&self) -> Option<(String, String)> {
+    /// 不能用、已被 host 自动退回的版本和原因：文件的第一行和第二行。
+    /// 镜像后来换成了更新的，或者运行的就是它，就不用再提了。
+    pub fn taken_back(&self, running: &str) -> Option<(String, String)> {
         let text = fs::read_to_string(self.releases.join(FAILED)).ok()?;
         let mut lines = text.lines().map(|line| line.trim().to_owned());
         let version = lines.next().filter(|version| !version.is_empty())?;
-        Some((version, lines.next().unwrap_or_default()))
+        let outdated = older_than_image(&version, &self.base_version()).is_some();
+        let reason = lines.next().unwrap_or_default();
+        (version != running && !outdated).then_some((version, reason))
+    }
+
+    /// host 是否还没有确认 `version` 能正常工作。它确认之后写 `<版本> ok`；磁盘写满时写不进去，
+    /// 那么过了它的时限还没有退回，就是确认了。
+    pub fn is_on_trial(&self, version: &str) -> bool {
+        let file = self.releases.join(STARTING);
+        let record = fs::read_to_string(&file).unwrap_or_default();
+        let mut words = record.split_whitespace();
+        let changed = fs::metadata(&file).and_then(|found| found.modified());
+        let age = changed.ok().and_then(|at| at.elapsed().ok());
+        words.next() == Some(version)
+            && words.next() != Some("ok")
+            && age.is_none_or(|age| age < TRIAL_LIMIT)
     }
 
     /// 换版本之前清掉上一次的启动记录，让 host 重新计数。

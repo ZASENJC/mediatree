@@ -70,7 +70,7 @@ flowchart TB
 
 | 单元 | 状态 | 还差什么 |
 |---|---|---|
-| `services/host` | 可用，评审提出的问题已修，复验中 | — |
+| `services/host` | 可用，已评审并复验 | — |
 | `services/gateway` | 可用，已评审 | — |
 | `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | — |
 | `services/plugin-runner` | 可用，已评审 | — |
@@ -82,15 +82,15 @@ flowchart TB
 |---|---:|---|---|
 | `modules/catalog` | 31 | `database.py` | 完成 |
 | `modules/user-state` | 3 | `database.py` | 完成 |
-| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；改名与移动的配对按复验结果修改中 |
+| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；复验新发现的 3 条少见改名情况修改中 |
 | `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 完成 |
 | `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 完成，已评审 |
 | `modules/artwork` | 9 | `covers.py` | 完成 |
 | `modules/media-probe` | 1 | `stream.py` | 完成 |
 | `modules/playback` | 3 | `stream.py`、`routers/media.py` | 完成 |
 | `modules/subtitles` | 11 | `subtitles.py` | 完成 |
-| `modules/backup` | 9 | `routers/backup.py` | 完成，评审提出的问题已修，复验中 |
-| `modules/updater` | 5 | `updater.py` | 完成，更新演练 15 项通过；评审提出的问题已修，复验中 |
+| `modules/backup` | 9 | `routers/backup.py` | 完成，已评审并复验 |
+| `modules/updater` | 5 | `updater.py` | 完成，更新演练 15 项通过；复验新发现的 2 条完整镜像更新问题已修 |
 | `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 完成 |
 | `plugins/{bangumi,tmdb,javdatabase}` | — | `bangumi.py`、`tmdb.py`、`javdb.py` | 完成；共用代码在 `plugins/support` |
 
@@ -100,9 +100,9 @@ flowchart TB
 
 | 单元 | 状态 |
 |---|---|
-| `shell/`、`sdk/` | 完成，评审中 |
+| `shell/`、`sdk/` | 完成，已评审 |
 | `features/home`、`features/browse` | 完成，独立 `FeatureModule` |
-| `features/{folder,detail,favorites,health,login,setup,settings,player}`、`extensions/{ass,vr}` | 功能完成，评审中；随应用壳一起打包（首个 Rust 版不做热替换，R-2） |
+| `features/{folder,detail,favorites,health,login,setup,settings,player}`、`extensions/{ass,vr}` | 功能完成，已评审，键盘与大页面的改进进行中；随应用壳一起打包（首个 Rust 版不做热替换，R-2） |
 
 ## 5. 仓库目录
 

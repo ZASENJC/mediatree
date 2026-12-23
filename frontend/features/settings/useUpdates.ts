@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, clearCache, type UpdateCheckResult, type UpdateStatus } from '../../sdk/api'
 import { ApiError, errorText } from '../../sdk/api/errors'
 import { dismissUpdate } from '../../sdk/store'
-import { isDockerSetupError, normalizeVersion, switchTarget, type InstalledVersion } from './updateText'
+import { isDockerSetupError, isRunning, normalizeVersion, switchTarget, type InstalledVersion } from './updateText'
 
 const POLL_MS = 1500
 
@@ -40,15 +40,15 @@ export function useUpdates() {
     if (status.status !== 'restarting') setRollbackVersion((status.can_rollback && status.rollback_version) || '')
   }, [])
 
-  const startPolling = (targetVersion: string) => {
+  const startPolling = useCallback((targetVersion: string) => {
     stopPolling()
     const target = normalizeVersion(targetVersion)
-    let attempts = 0
+    let failures = 0
     let restarted = false
     const poll = async () => {
-      attempts++
       try {
         const status = await api.updateStatus()
+        failures = 0
         applyStatus(status)
         if (status.status === 'error') {
           setMessage(isDockerSetupError(status.message) ? '' : `更新失败: ${status.message || '未知错误'}`)
@@ -60,27 +60,28 @@ export function useUpdates() {
             stopPolling()
           }
         } else if (status.status === 'restarting') {
+          // 新版本启动后仍是这个状态，确认能正常工作才算成功，之前还可能退回。
           restarted = true
-          const version = await api.getVersion()
-          if (normalizeVersion(version.version) === target) reloadPage()
         }
       } catch {
-        if (attempts >= 40) {
-          setMessage('服务重启中，请稍后手动刷新页面查看最新版本')
-          stopPolling()
-        }
+        failures++
+        if (failures === 40) setMessage('服务重启中，请稍后手动刷新页面查看最新版本')
       }
     }
     void poll()
     timer.current = window.setInterval(poll, POLL_MS)
-  }
+  }, [applyStatus, stopPolling])
 
   const check = useCallback(async () => {
     setChecking(true)
     setMessage('正在检查更新...')
     // 这两项不用联网，不等 GitHub。
     api.getVersion().then(info => setLocal({ ...info, current_version: info.version })).catch(() => {})
-    api.updateStatus().then(applyStatus).catch(() => {})
+    api.updateStatus().then(status => {
+      applyStatus(status)
+      // 更新时离开过页面，回来后接着等结果。
+      if (isRunning(status.status) && !timer.current) startPolling(status.version)
+    }).catch(() => {})
     try {
       const checked = await api.checkForUpdates()
       setResult(checked)
@@ -93,7 +94,7 @@ export function useUpdates() {
       setResult(null)
     }
     setChecking(false)
-  }, [applyStatus])
+  }, [applyStatus, startPolling])
 
   useEffect(() => {
     void check()

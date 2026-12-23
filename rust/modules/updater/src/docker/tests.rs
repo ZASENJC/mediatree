@@ -5,9 +5,10 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use super::container::Container;
+use super::networks::connects;
 use super::options::Options;
-use super::replay::{compose_file, create_command, image, manual_command};
-use super::script::{compose, swap};
+use super::replay::{create_command, image, manual_advice, manual_command};
+use super::script::swap;
 use super::update::{helper_command, log_mount};
 use crate::redact;
 use crate::tests::{golden, list, strings, text};
@@ -37,13 +38,11 @@ fn results(file: &str) -> Vec<Value> {
     list(&golden(file)["results"]).clone()
 }
 
-/// Python 写错的三处：`$` 被 Compose 当作变量（DIFF-136）；UDP 端口丢了协议，
-/// IPv6 主机地址少了方括号（DIFF-137）。
+/// Python 写错的两处：UDP 端口丢了协议，IPv6 主机地址少了方括号（DIFF-137）。
 fn corrected(name: &str, recorded: &str) -> String {
     let (wrong, right) = match name {
         "S14_ports_multi_binding" => ("9000:9000", "9000:9000/udp"),
         "S15_ipv6_host_ip" => ("::1:27580:80", "[::1]:27580:80"),
-        "S17_secrets_with_specials" if recorded.starts_with("services:") => ("a$b", "a$$b"),
         _ => return recorded.to_owned(),
     };
     recorded.replace(wrong, right)
@@ -51,17 +50,12 @@ fn corrected(name: &str, recorded: &str) -> String {
 
 /// 从 `docker inspect` 的原始输出开始比较，因此也覆盖“有没有读漏一项”。
 #[test]
-fn rebuilt_containers_match_except_diff_136_and_diff_137() {
+fn rebuilt_containers_match_except_diff_137() {
     let scenarios = scenarios();
     assert_eq!(scenarios.len(), 21);
-    let files = [
-        "docker.compose_yaml.json",
-        "docker.run_cmd.json",
-        "docker.run_script.json",
-    ];
-    let [composed, commands, scripts] = files.map(results);
+    let [commands, scripts] = ["docker.run_cmd.json", "docker.run_script.json"].map(results);
     for (index, Scenario { name, container }) in scenarios.iter().enumerate() {
-        let expected = [&composed[index], &commands[index], &scripts[index]];
+        let expected = [&commands[index], &scripts[index]];
         assert!(expected.iter().all(|case| case["scenario"] == **name));
         assert_eq!(
             Options::of(container).unsupported,
@@ -69,13 +63,8 @@ fn rebuilt_containers_match_except_diff_136_and_diff_137() {
             "{name} can be updated"
         );
         let image = image(text(&expected[0]["version_tag"]));
-        assert_eq!(
-            compose_file(container, &image),
-            corrected(name, text(&expected[0]["text"])),
-            "{name}"
-        );
         // DIFF-138：先 `create` 再换，而不是停下旧容器之后才 `run -d`。
-        let recorded = strings(&expected[1]["argv"]);
+        let recorded = strings(&expected[0]["argv"]);
         let created: Vec<_> = ["docker", "create"]
             .into_iter()
             .map(str::to_owned)
@@ -85,11 +74,11 @@ fn rebuilt_containers_match_except_diff_136_and_diff_137() {
         assert_eq!(command, created, "{name}");
         let fixed = ["S14_", "S15_"].iter().any(|fixed| name.starts_with(fixed));
         assert_eq!(command[2..] != recorded[3..], fixed, "{name}");
-        let shown = text(&expected[1]["log_line"]).replacen("docker run -d", "docker create", 1);
+        let shown = text(&expected[0]["log_line"]).replacen("docker run -d", "docker create", 1);
         let shown = corrected(name, &shown).replace("[::1]:27580:80", "'[::1]:27580:80'");
         assert_eq!(redact::command(&command), shown, "{name}");
         let quoted: Vec<_> = recorded.iter().map(|part| redact::quote(part)).collect();
-        assert!(text(&expected[2]["text"]).contains(&quoted.join(" ")));
+        assert!(text(&expected[1]["text"]).contains(&quoted.join(" ")));
     }
 }
 
@@ -156,24 +145,21 @@ fn real_values_reach_the_script_and_never_the_logs() {
             .collect();
         assert_eq!(secrets.len() as u64, case["secret_count"]);
         let command = create_command(&container, "next", "i");
-        let composed = compose(&container, "project", "i");
         // DIFF-138：换容器的脚本里不再有环境变量。
-        let script = swap(&container, "next");
+        let script = swap(&container, "next", "new");
         assert!(secrets
             .iter()
             .all(|secret| secret.len() < 4 || !script.contains(secret)));
-        for script in [&script, &composed] {
-            assert!(!script.contains("***"), "{name}");
-            let logged = [
-                redact::helper_command(&helper_command(None, script.clone())),
-                redact::log_tail(&[redact::command(&command)]).concat(),
-            ];
-            for secret in secrets.iter().filter(|secret| secret.len() > 3) {
-                assert!(
-                    logged.iter().all(|line| !line.contains(secret.as_str())),
-                    "{name}"
-                );
-            }
+        assert!(!script.contains("***"), "{name}");
+        let logged = [
+            redact::helper_command(&helper_command(None, script)),
+            redact::log_tail(&[redact::command(&command)]).concat(),
+        ];
+        for secret in secrets.iter().filter(|secret| secret.len() > 3) {
+            assert!(
+                logged.iter().all(|line| !line.contains(secret.as_str())),
+                "{name}"
+            );
         }
         for secret in &secrets {
             assert!(
@@ -184,9 +170,9 @@ fn real_values_reach_the_script_and_never_the_logs() {
     }
 }
 
-/// 真实的值经过两层 shell 之后仍然一字不差。
+/// DIFF-136：真实的值不经过 Compose 文件，经过 shell 之后仍然一字不差。
 #[test]
-fn unusual_values_survive_the_shell() {
+fn diff_136_unusual_values_survive() {
     let values = [
         "AUTH_PASS=it's \"quoted\" $HOME `id` $(id) \\ ; rm -rf x",
         "NAME=两个 词\ttab",
@@ -212,32 +198,41 @@ fn unusual_values_survive_the_shell() {
     assert_eq!(printed, command[1..]);
 }
 
-/// DIFF-136：Compose 读回来的值与容器里的一字不差。
+/// DIFF-137：命令行写不出来的形式，用效果相同的写法。
 #[test]
-fn diff_136_unusual_values_survive_compose() {
-    let values = [
-        "AUTH_PASS=pa$word",
-        "A=a${b}c$(d)$$e",
-        "B=it's \"quoted\" \\ 100% #x: y",
-        "C=a\nb\tc",
-    ];
+fn diff_137_settings_are_kept_in_another_form() {
+    let network = |fixed: &str, address: &str, mac: &str| {
+        json!({ "Aliases": ["tree"], "IPAddress": address, "MacAddress": mac,
+                "IPAMConfig": { "IPv4Address": fixed } })
+    };
     let inspected = json!([{
-        "Name": "/tree", "Config": { "Env": values, "Labels": { "rule": "Host(`x`) && $y" } },
-        "HostConfig": { "ExtraHosts": ["$h:1.1.1.1"] },
+        "Name": "/tree",
+        "Config": { "Healthcheck": { "Test": ["CMD", "curl", "-f", "http://a/?b&c"] } },
+        "HostConfig": { "NetworkMode": "a" },
+        "NetworkSettings": { "Networks": {
+            // 由 IP 算出来的：IP 固定时照抄，否则由 Docker 重新分配。
+            "a": network("10.0.0.9", "10.0.0.9", "02:42:0a:00:00:09"),
+            "b": network("", "10.0.1.9", "02:42:0a:00:01:09"),
+            "c": network("10.0.2.9", "10.0.2.9", "7e:c7:5a:5d:05:af"),
+        } },
     }]);
     let container = Container::parse(inspected.to_string().as_bytes()).unwrap();
-    let file = compose_file(&container, "i");
-    // 每个 `$` 都成对出现，去掉一半就是原来的值。
-    assert!(!file.replace("$$", "").contains('$'), "{file}");
-    for value in values.into_iter().chain(["$h:1.1.1.1"]) {
-        let line = format!("      - {}", json!(value));
-        assert!(
-            file.replace("$$", "$").contains(&line) || value.contains("$$"),
-            "{file}"
-        );
-    }
-    assert!(file.contains("A=a$${b}c$$(d)$$$$e"));
-    assert!(file.contains(r#""rule": "Host(`x`) && $$y""#), "{file}");
+    assert_eq!(Options::of(&container).unsupported, [""; 0]);
+    let created = [
+        "docker create --name next --network a",
+        "--health-cmd curl -f 'http://a/?b&c'",
+        "--network-alias tree --ip 10.0.0.9 --mac-address 02:42:0a:00:00:09",
+        r#"--network "name=c","mac-address=7e:c7:5a:5d:05:af","alias=tree","ip=10.0.2.9" i"#,
+    ];
+    assert_eq!(
+        create_command(&container, "next", "i").join(" "),
+        created.join(" ")
+    );
+    let connected: Vec<_> = connects(&container, "next").concat();
+    assert_eq!(
+        connected.join(" "),
+        "docker network connect --alias tree b next"
+    );
 }
 
 /// DIFF-137：不认识的设置要拒绝，并给出能照抄的命令，命令里没有密码。
@@ -271,7 +266,7 @@ fn diff_137_settings_that_cannot_be_kept_are_named() {
         ),
         (json!({ "Cmd": ["sh"] }), json!({}), "Config.Cmd"),
         (
-            json!({ "Healthcheck": { "Test": ["CMD", "true"] } }),
+            json!({ "Healthcheck": { "Test": ["SOMETHING-NEW", "true"] } }),
             json!({}),
             "Config.Healthcheck",
         ),
@@ -297,7 +292,7 @@ fn diff_137_settings_that_cannot_be_kept_are_named() {
     .clone();
     let compose = "docker compose -p media -f '/srv/my media/a.yml' -f '/srv/my media/b.yml'";
     assert_eq!(
-        manual_command(&managed, "image"),
-        format!("cd '/srv/my media' && {compose} pull tree && {compose} up -d tree")
+        manual_advice(&managed, "image", ""),
+        format!("请先把 Compose 文件里的镜像改成要更新的版本，再在宿主机执行：cd '/srv/my media' && {compose} pull tree && {compose} up -d")
     );
 }

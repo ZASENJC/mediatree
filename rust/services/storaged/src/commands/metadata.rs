@@ -12,6 +12,7 @@ use storage_api::args::{
 use storage_api::{ErrorCode, StoragedError};
 
 use super::json::{dumps, falsy, sql_value};
+use super::user_state::has_chosen_cover;
 use super::{episodes, invalid, main_subtree, optional, run, subtree, Context, Outcome, MAIN_ONLY};
 use crate::error::sqlite_error;
 
@@ -306,6 +307,10 @@ fn assignments(
         };
         parts.push(if replace {
             format!("{name}={new}")
+        } else if name == "cover_remote" {
+            // The address goes with the picture, and a merge keeps the one the user has chosen.
+            let chosen = has_chosen_cover();
+            format!("{name}=CASE WHEN {chosen} THEN {name} ELSE COALESCE({new}, {name}) END")
         } else {
             format!("{name}=COALESCE({new}, {})", kept(name, new_family))
         });

@@ -17,7 +17,7 @@ async fn scanning_a_corpus() {
     let module = rig.spawn(1).await;
     for pass in ["first", "second"] {
         let started = Instant::now();
-        let answer = module.get("/api/scan").await;
+        let answer = module.get("/api/scan?wait=0").await;
         assert_eq!(answer.status, 200, "{}", answer.text());
         let answered = started.elapsed();
         let task = rig.settled_within(Duration::from_secs(600)).await;

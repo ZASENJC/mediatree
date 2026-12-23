@@ -39,7 +39,13 @@ pub struct UpsertItem {
     pub actress: Option<String>,
     pub release_date: Option<String>,
     pub duration: Option<i64>,
+    /// The path of a picture that goes before a scraped cover, but not before one that the
+    /// user has chosen (DIFF-134).
     pub cover_local: Option<String>,
+    /// The path of a picture for a movie that has no other cover. A stored path from the
+    /// library that is neither of the two is removed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_cover: Option<String>,
     pub cover_remote: Option<String>,
     pub fanart_local: Option<String>,
     /// Stored as `fanart_local` when that one is empty.
@@ -69,10 +75,6 @@ pub struct UpsertItem {
     /// `main` or `special`; an extra never keeps scraped metadata.
     pub content_role: Option<String>,
     pub special_parent_levels: Option<String>,
-    /// The folder holds unrelated films (DIFF-122): a stored picture of the library that is
-    /// not this film's own is removed, and one the user has chosen stays.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub is_loose: bool,
     /// Overwrites the stored time when it is not empty.
     pub created_at: Option<String>,
 }
@@ -424,12 +426,16 @@ pub struct SetCoverLocal {
     pub cover_local: String,
 }
 
+/// The bare cache key of a cover that the user chose by its address starts with this. Those
+/// of scraped covers do not, and both have an address (DIFF-134).
+pub const CHOSEN_COVER: &str = "user-";
+
 /// `artwork.set_movie_cover`: a cover the user chose for one movie.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetMovieCover {
     /// The movie; an extra may be selected explicitly.
     pub movie_id: i64,
-    /// The bare cache key.
+    /// The bare cache key, with [`CHOSEN_COVER`] in front if there is an address.
     pub cover_local: String,
     /// The chosen address, or `None` for an upload.
     #[serde(default)]

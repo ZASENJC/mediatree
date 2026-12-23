@@ -5,6 +5,7 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 
 use md5::{Digest as _, Md5};
+use storage_api::args::CHOSEN_COVER;
 
 /// `md5(bytes).hexdigest()[:16]`
 #[must_use]
@@ -14,9 +15,16 @@ pub fn digest(bytes: impl AsRef<[u8]>) -> String {
     key
 }
 
-/// 是否是 [`digest`] 产生的键。
+/// 用户按网址选的封面的键，与刮削来的区分开（DIFF-134）。
 #[must_use]
-pub fn is_digest(key: &str) -> bool {
+pub fn chosen(url: &str) -> String {
+    format!("{CHOSEN_COVER}{}", digest(url))
+}
+
+/// 是否是 [`digest`] 或 [`chosen`] 产生的键。
+#[must_use]
+pub fn is_key(name: &str) -> bool {
+    let key = name.strip_prefix(CHOSEN_COVER).unwrap_or(name);
     key.len() == 16
         && key
             .bytes()
@@ -28,7 +36,7 @@ pub fn is_digest(key: &str) -> bool {
 pub fn stored(image: &str) -> Option<&str> {
     let name = image.rsplit('/').next()?;
     let key = name.strip_suffix(".jpg").unwrap_or(name);
-    is_digest(key).then_some(key)
+    is_key(key).then_some(key)
 }
 
 /// 用作背景的本地图片。它保持原尺寸，不能与同一图片缩小后的封面共用键。
@@ -69,9 +77,9 @@ mod tests {
     fn keys_match_the_ones_python_wrote() {
         let url = "https://image.tmdb.org/t/p/w1280/tlm8UkiQsitc8rSuIAscQDCnP8d.jpg";
         assert_eq!(digest(url), "f751bee70c0110bf");
-        assert!(is_digest("f751bee70c0110bf"));
-        for other in ["F751BEE70C0110BF", "f751bee70c0110b", "ep_1", ""] {
-            assert!(!is_digest(other), "{other}");
+        assert!(is_key("f751bee70c0110bf") && is_key(&chosen(url)));
+        for other in ["F751BEE70C0110BF", "f751bee70c0110b", "user-", "ep_1", ""] {
+            assert!(!is_key(other), "{other}");
         }
     }
 }

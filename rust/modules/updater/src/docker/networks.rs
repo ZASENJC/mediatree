@@ -2,9 +2,8 @@
 
 use serde_json::Value;
 
-use super::container::{plain, Container, BRIDGE};
+use super::container::{plain, Container};
 use super::options::{is_empty, list, Options};
-use super::replay::yaml;
 
 /// 由 Docker 分配或算出来的内容，不是设置。
 const ASSIGNED: [&str; 12] = [
@@ -21,10 +20,6 @@ const ASSIGNED: [&str; 12] = [
     "MacAddress",
     "NetworkID",
 ];
-const ADDRESSES: [(&str, &str, &str); 2] = [
-    ("IPv4Address", "--ip", "ipv4_address"),
-    ("IPv6Address", "--ip6", "ipv6_address"),
-];
 
 fn aliases(container: &Container, endpoint: &Value) -> Vec<String> {
     let mut aliases: Vec<_> = list(endpoint.get("Aliases")).map(plain).collect();
@@ -33,23 +28,21 @@ fn aliases(container: &Container, endpoint: &Value) -> Vec<String> {
     aliases
 }
 
-/// 别名与固定地址，用作 `docker create` 或 `docker network connect` 的参数。
-fn arguments(container: &Container, endpoint: &Value, alias: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    for name in aliases(container, endpoint) {
-        found.extend([alias.to_owned(), name]);
-    }
-    for (key, flag, _) in ADDRESSES {
-        let address = plain(&endpoint["IPAMConfig"][key]);
-        if !["", "null"].contains(&address.as_str()) {
-            found.extend([flag.to_owned(), address]);
+/// 别名与固定地址，键是 `docker create --network 名=值,…` 里的写法。
+fn endpoint_settings(container: &Container, endpoint: &Value) -> Vec<(&'static str, String)> {
+    let aliases = aliases(container, endpoint).into_iter();
+    let mut found: Vec<_> = aliases.map(|alias| ("alias", alias)).collect();
+    for (key, name) in [("IPv4Address", "ip"), ("IPv6Address", "ip6")] {
+        let address = &endpoint["IPAMConfig"][key];
+        if !is_empty(address) {
+            found.push((name, plain(address)));
         }
     }
     found
 }
 
-/// 网卡地址。Docker 不说明它是用户指定的还是自动生成的，所以一律保留；
-/// 由 IP 算出来的除外（旧版 Docker），留着会与以后分到这个 IP 的容器相同。
+/// 网卡地址。Docker 不说明它是用户指定的还是自动生成的，所以一律保留。旧版 Docker 由 IP
+/// 算出来的除外，留着会与以后分到这个 IP 的容器相同；IP 固定时不会，用户也常这样写。
 fn mac(endpoint: &Value) -> Option<String> {
     let address = plain(endpoint.get("MacAddress")?);
     let derived = endpoint["IPAddress"].as_str().map(|ip| {
@@ -58,27 +51,39 @@ fn mac(endpoint: &Value) -> Option<String> {
             format!("{mac}:{octet:02x}")
         })
     });
-    (!address.is_empty() && Some(&address) != derived.as_ref()).then_some(address)
+    let fixed = !is_empty(&endpoint["IPAMConfig"]["IPv4Address"]);
+    let kept = fixed || Some(&address) != derived.as_ref();
+    (!address.is_empty() && kept).then_some(address)
+}
+
+/// 第一个以外的网络。
+fn others(container: &Container) -> impl Iterator<Item = (&String, &Value)> {
+    let primary = container.primary_network();
+    let networks = container.networks.iter();
+    networks.filter(move |(name, _)| *name != primary)
 }
 
 pub fn add(options: &mut Options, container: &Container) {
-    let primary = container.primary_network();
-    let custom = ![BRIDGE, "host", "none"].contains(&primary);
-    if let Some(endpoint) = container.networks.get(primary) {
-        let settings = arguments(container, endpoint, "--network-alias");
-        options.arguments.extend(settings);
-        if let Some(mac) = mac(endpoint) {
-            options.arguments.extend(["--mac-address".to_owned(), mac]);
+    if let Some(endpoint) = container.networks.get(container.primary_network()) {
+        for (key, value) in endpoint_settings(container, endpoint) {
+            let flag = if key == "alias" { "network-alias" } else { key };
+            options.argument(&format!("--{flag}"), value);
         }
-        if custom {
-            compose_networks(options, container, primary);
+        if let Some(mac) = mac(endpoint) {
+            options.argument("--mac-address", mac);
         }
     }
-    // Compose 不能把服务同时接到默认的 `bridge` 和别的网络。
-    if !custom && container.networks.len() > 1 && container.compose_project().is_some() {
-        options
-            .unsupported
-            .push("NetworkSettings.Networks".to_owned());
+    // 其余网络的网卡地址只能在创建时指定，需要 Docker 25；更旧的 Docker 上没有要保留的。
+    for (name, endpoint) in others(container) {
+        let Some(mac) = mac(endpoint) else { continue };
+        let settings = endpoint_settings(container, endpoint);
+        let fields = [("name", name.clone()), ("mac-address", mac)];
+        let fields = fields.into_iter().chain(settings);
+        // 参数是一行 CSV。
+        let fields: Vec<_> = fields
+            .map(|(key, value)| format!("\"{key}={value}\""))
+            .collect();
+        options.argument("--network", fields.join(","));
     }
     for (name, endpoint) in &container.networks {
         let settings = endpoint.as_object().into_iter().flatten();
@@ -94,44 +99,16 @@ pub fn add(options: &mut Options, container: &Container) {
     }
 }
 
-fn compose_networks(options: &mut Options, container: &Container, primary: &str) {
-    options.line("    networks:");
-    // 这两个名字由 Compose 自动加上。
-    let automatic = [container.name.as_str(), container.compose_service()];
-    for (name, endpoint) in &container.networks {
-        options.line(format!("      {}:", yaml(&name.as_str().into())));
-        // 决定哪个是第一个网络。
-        let priority = if name == primary { 1000 } else { 0 };
-        options.line(format!("        priority: {priority}"));
-        let mut names = aliases(container, endpoint);
-        names.retain(|alias| !automatic.contains(&alias.as_str()));
-        if !names.is_empty() {
-            options.line(format!("        aliases: {}", yaml(&names.into())));
-        }
-        for (key, _, field) in ADDRESSES {
-            let address = &endpoint["IPAMConfig"][key];
-            if !is_empty(address) {
-                options.line(format!("        {field}: {}", yaml(address)));
-            }
-        }
-        if let Some(mac) = mac(endpoint) {
-            options.line(format!("        mac_address: {}", yaml(&mac.into())));
-        }
-    }
-}
-
-/// 创建之后再接入其余网络：旧版 Docker 不能在创建时接入多个。
+/// 创建之后再接入剩下的网络：旧版 Docker 不能在创建时接入多个。
 pub fn connects(container: &Container, name: &str) -> Vec<Vec<String>> {
-    let primary = container.primary_network();
-    let others = container
-        .networks
-        .iter()
-        .filter(|(network, _)| *network != primary);
+    let left = others(container).filter(|(_, endpoint)| mac(endpoint).is_none());
     let command = |(network, endpoint): (&String, &Value)| {
         let mut command = ["docker", "network", "connect"].map(str::to_owned).to_vec();
-        command.extend(arguments(container, endpoint, "--alias"));
+        for (key, value) in endpoint_settings(container, endpoint) {
+            command.extend([format!("--{key}"), value]);
+        }
         command.extend([network.clone(), name.to_owned()]);
         command
     };
-    others.map(command).collect()
+    left.map(command).collect()
 }

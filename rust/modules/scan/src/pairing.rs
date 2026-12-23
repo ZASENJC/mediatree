@@ -25,7 +25,7 @@ pub(crate) type Files = BTreeMap<String, Fingerprint>;
 const LARGE: u64 = 1024 * 1024;
 const MOVES_AT_ONCE: usize = 1000;
 
-type Content = (u64, i64);
+pub(crate) type Content = (u64, i64);
 
 /// What neither a rename nor a copy that keeps the time changes.
 pub(crate) fn content(file: &Fingerprint) -> Content {
@@ -33,7 +33,7 @@ pub(crate) fn content(file: &Fingerprint) -> Content {
 }
 
 /// The file itself, among its copies.
-fn instance(file: &Fingerprint) -> (Content, u64) {
+pub(crate) fn instance(file: &Fingerprint) -> (Content, u64) {
     (content(file), file.inode)
 }
 

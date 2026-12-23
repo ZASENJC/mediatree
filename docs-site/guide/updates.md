@@ -116,6 +116,7 @@ docker compose up -d
 
 - 更新页的“切换到 X”和“回滚此版本”不能换回 Python 版，只能更换镜像。
 - 换回后，如果版本号比升级前低，在设置里用应用包更新到原来的版本即可。
+- 用着 Python 版时不要给影片改名或移动位置。旧版会把它们当成新影片，进度和收藏就找不回来了，再升级到 Rust 版也不会恢复。
 - 更新页会再次提示有新版本。想留在 Python 版，就不要点完整镜像更新，也不要把 `image` 改回 `latest`。
 
 想再次升级到 Rust 版时，把 `image` 改回 `zasenjc/mediatree:latest`，再执行 `docker compose pull` 和 `docker compose up -d`。

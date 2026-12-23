@@ -176,6 +176,7 @@ impl MediaFs for Locked {
             id: (0, 0),
             size: 0,
             modified: std::time::SystemTime::UNIX_EPOCH,
+            links: 1,
         })
     }
 
@@ -258,20 +259,20 @@ fn diff_110_a_disk_lost_while_rows_are_checked_removes_nothing() {
     let fs = Drops(AtomicI64::new(0));
     let data_dir = tempfile::tempdir().unwrap();
     // However far the scan gets before the walk, and then after it.
-    let (mut lost_early, mut kept) = (0, 0);
+    let mut kept = 0;
     for first in (0..=600).step_by(20) {
         fs.0.store(first, Relaxed);
         let known = known(&fs, text(temp.path()), &rows, data_dir.path());
+        assert!(known.missing.is_empty(), "nor has any row lost its file");
         for second in (0..=600).step_by(7) {
             fs.0.store(second, Relaxed);
             let plan = conclude(&fs, &mut known.clone(), 100);
             assert!(plan.movies.is_empty(), "{first} and {second}: {plan:?}");
-            lost_early += usize::from(!known.missing.is_empty());
             kept += usize::from(plan.notice.is_some());
         }
     }
-    // It did stop everywhere, and 600 looks are enough for a whole scan.
-    assert!(lost_early > 100 && kept > 100, "{lost_early} {kept}");
+    // It did stop there, and 600 looks are enough for a whole scan.
+    assert!(kept > 100, "{kept}");
     fs.0.store(i64::MAX, Relaxed);
     let mut known = known(&fs, text(temp.path()), &rows, data_dir.path());
     fs.0.store(600, Relaxed);

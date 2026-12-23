@@ -42,6 +42,8 @@ pub(crate) struct Jobs {
     active: Mutex<HashMap<String, Active>>,
     /// Marked as changed when a restore replaced the database.
     database: watch::Sender<()>,
+    /// Marked as changed when a library leaves `active`.
+    left: watch::Sender<()>,
 }
 
 #[derive(Debug)]
@@ -57,6 +59,7 @@ impl Default for Jobs {
             slots: Semaphore::new(LIBRARIES_AT_ONCE),
             active: Mutex::default(),
             database: watch::Sender::default(),
+            left: watch::Sender::default(),
         }
     }
 }
@@ -90,7 +93,22 @@ impl Jobs {
         if !active.get(media_root).is_some_and(is_current) {
             return false;
         }
-        active.remove(media_root).is_some_and(|scan| scan.again)
+        let again = active.remove(media_root).is_some_and(|scan| scan.again);
+        self.left.send_replace(());
+        again
+    }
+
+    async fn left(&self, media_root: &str, task_id: &str) {
+        let mut left = self.left.subscribe();
+        let is_active = || {
+            let active = sdk::lock(&self.active);
+            let scan = active.get(media_root);
+            scan.is_some_and(|scan| scan.task_id == task_id)
+        };
+        while is_active() {
+            // The sender is part of `self`.
+            let _ = left.changed().await;
+        }
     }
 }
 
@@ -195,6 +213,15 @@ impl Scan {
                 queued(task.id)
             }
         }
+    }
+
+    /// The result of an accepted scan once its files are stored; `None` if it failed.
+    pub(crate) async fn result_of(&self, media_root: &str, task_id: &str) -> Option<Value> {
+        self.jobs.left(media_root, task_id).await;
+        let task = self.platform.tasks().get(task_id).await;
+        let task = task.inspect_err(|error| tracing::warn!(%error, "cannot read a finished scan"));
+        let task = task.ok().filter(|task| task.state == TaskState::Done)?;
+        Some(task.result)
     }
 
     /// Takes over scans whose process went away. They start from the beginning.

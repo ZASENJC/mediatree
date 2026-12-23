@@ -37,6 +37,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - Movies stored directly in a library's root folder are now scraped and listed on the home page
 - Downloading a backup from Settings works. Downloaded backups no longer pile up on the server
 - Replacing the full Docker image from Settings keeps ports, networks, resource limits and passwords containing `$`. If a setting cannot be kept, nothing is changed and the manual command is shown
+- If the new image cannot serve the web page or one of its services does not start, the previous container is used again
 - Logs use the local time zone (set `TZ` in `.env`)
 - Title, year, duration and movie IDs from NFO files are used. Movies with an NFO and a poster also get cast, ratings and descriptions online, and what the NFO says is kept
 - External subtitles in GBK and Big5 are readable
