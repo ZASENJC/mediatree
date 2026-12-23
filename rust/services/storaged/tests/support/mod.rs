@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+pub mod removed;
+
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -27,6 +29,12 @@ impl Scratch {
         let path =
             std::env::temp_dir().join(format!("storaged-{}-{label}-{index}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("scratch dir");
+        Self { path }
+    }
+
+    /// The new directory `path`.
+    pub fn at(path: PathBuf) -> Self {
         std::fs::create_dir_all(&path).expect("scratch dir");
         Self { path }
     }
