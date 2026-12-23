@@ -79,6 +79,9 @@ pub async fn run(places: Places) -> Result<u8, String> {
             let reason = format!("{ATTEMPTS} 次都没有启动成功。{last_reason}");
             give_up(&mut releases, &package, reason.trim());
         }
+        if let Some((package, file)) = releases.unreadable() {
+            give_up(&mut releases, &package, &damaged(file));
+        }
         let choice = releases.choose();
         let trial = begin_trial(&mut releases, &choice);
         let started = Instant::now();
@@ -114,8 +117,7 @@ pub async fn run(places: Places) -> Result<u8, String> {
                     (Some(package), None) => {
                         // It has worked. Only its files can have become worse.
                         if let Some(file) = look_for_damage(&choice.dir).await {
-                            let reason = format!("程序文件已损坏：{file}");
-                            give_up(&mut releases, package, &reason);
+                            give_up(&mut releases, package, &damaged(&file));
                             pause = PAUSE;
                         } else if pause >= HINT_AFTER {
                             say(LogLevel::Error, HINT);
@@ -150,6 +152,11 @@ async fn look_for_damage(dir: &Path) -> Option<String> {
     let dir = dir.to_path_buf();
     std::thread::spawn(move || tell.send(damaged_file(&dir)));
     told.await.ok().flatten()
+}
+
+/// The updater recognises the beginning.
+fn damaged(file: &str) -> String {
+    format!("程序文件已损坏：{file}")
 }
 
 fn give_up(releases: &mut Releases, package: &str, reason: &str) {
