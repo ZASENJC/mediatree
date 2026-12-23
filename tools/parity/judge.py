@@ -71,7 +71,7 @@ def judge(report: dict, expected: dict[str, list[dict]]) -> Verdict:
             verdict.same += 1
             continue
         entries = [entry for entry in expected["environment"] + expected["responses"]
-                   if case["case_id"] in entry["cases"]]
+                   if names(entry["cases"], case["case_id"])]
         for difference in case["differences"]:
             match = next((entry for entry in entries if explains(entry, case, difference)), None)
             record(verdict, used, match,
@@ -80,7 +80,8 @@ def judge(report: dict, expected: dict[str, list[dict]]) -> Verdict:
     judge_database(report["database"]["differences"], expected["database"], verdict, used)
     seen = {case["case_id"] for case in report["entries"]}
     for entry in expected["responses"] + expected["database"]:
-        if id(entry) not in used and seen.intersection(entry.get("cases") or [entry["since"]]):
+        wanted = entry.get("cases") or entry.get("since") or []
+        if id(entry) not in used and any(names(wanted, case_id) for case_id in seen):
             verdict.unused.append(json.dumps(entry, ensure_ascii=False))
     return verdict
 
@@ -139,7 +140,13 @@ def explains_row(entry: dict, difference: dict, key: str, label: str) -> bool:
             and difference["kind"] == entry.get("kind", "value")
             and difference["column"] in entry.get("columns", ["*"])
             and key.endswith(entry.get("row", ""))
-            and label.partition("-")[2] == entry["since"])
+            and ("since" not in entry or names(entry["since"], label.partition("-")[2])))
+
+
+def names(wanted: list[str] | str, case_id: str) -> bool:
+    """`re:` 开头的是正则，其余要求全等。"""
+    wanted = [wanted] if isinstance(wanted, str) else wanted
+    return any(matches(name, case_id) for name in wanted)
 
 
 def body_of(case: dict):
