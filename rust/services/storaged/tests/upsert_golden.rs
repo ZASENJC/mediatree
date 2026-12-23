@@ -349,3 +349,86 @@ fn diff_116_a_title_from_the_file_name_follows_it() {
         ]
     );
 }
+
+#[test]
+fn diff_122_only_pictures_of_the_folder_leave_a_film_among_others() {
+    let scratch = Scratch::new("upsert-loose");
+    let service = support::service(&scratch);
+    let lease = support::acquire(&service, "/media/upsert", "scan@1");
+    let upsert = |name: &str, cover: Option<&str>, is_loose: Option<bool>| {
+        let mut item = json!({
+            "path": format!("/media/upsert/{name}.mkv"), "media_root": "/media/upsert",
+            "code": name, "title": name, "clean_title": name, "folder_levels": ".",
+            "cover_local": cover,
+        });
+        if let Some(is_loose) = is_loose {
+            item["is_loose"] = is_loose.into();
+        }
+        lease.run(&service, "scan.upsert_movies", json!({ "items": [item] }));
+    };
+    let (folder, own) = ("/media/upsert/poster.jpg", "/media/upsert/own.jpg");
+    let address = "https://image.example/1.jpg";
+    let scraped = "scraper_source='tmdb', tmdb_id=1";
+    // What is stored, then the cover after a scan without and with a picture of its own.
+    let cases = [
+        ("shared", format!("cover_local='{folder}'"), None, own),
+        (
+            "shared-scraped",
+            format!("cover_local='{folder}', cover_remote='{address}', {scraped}"),
+            None,
+            own,
+        ),
+        (
+            "scraped",
+            format!("cover_local='key', cover_remote='{address}', {scraped}"),
+            Some("key"),
+            own,
+        ),
+        (
+            "uploaded",
+            format!("cover_local='key', {scraped}"),
+            Some("key"),
+            "key",
+        ),
+        (
+            "picked",
+            format!("cover_local='key', cover_remote='{address}'"),
+            Some("key"),
+            "key",
+        ),
+        (
+            "picked-by-python",
+            format!("cover_local='{folder}', cover_remote='/media/upsert/b.jpg'"),
+            Some(folder),
+            folder,
+        ),
+        (
+            "elsewhere",
+            "cover_local='/media/upsert2/a.jpg'".to_owned(),
+            Some("/media/upsert2/a.jpg"),
+            own,
+        ),
+        ("empty", "cover_local=''".to_owned(), Some(""), own),
+    ];
+    let covers = |name: &str| {
+        let sql = format!("SELECT cover_local FROM movies WHERE path LIKE '%/{name}.mkv'");
+        support::rows(&service, &sql)
+    };
+    for (name, stored, without, with) in cases {
+        upsert(name, None, Some(true));
+        let store = format!("UPDATE movies SET {stored} WHERE path LIKE '%/{name}.mkv'");
+        for (cover, expected) in [(None, without), (Some(own), Some(with))] {
+            support::seed(&service, &store);
+            upsert(name, cover, Some(true));
+            assert_eq!(covers(name), [json!([expected])], "{name} {cover:?}");
+        }
+        for is_loose in [None, Some(false)] {
+            support::seed(&service, &store);
+            let before = covers(name);
+            upsert(name, None, is_loose);
+            assert_eq!(covers(name), before, "{name}");
+            upsert(name, Some(own), is_loose);
+            assert_eq!(covers(name), [json!([own])], "{name}");
+        }
+    }
+}

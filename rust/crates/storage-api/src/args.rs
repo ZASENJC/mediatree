@@ -69,6 +69,10 @@ pub struct UpsertItem {
     /// `main` or `special`; an extra never keeps scraped metadata.
     pub content_role: Option<String>,
     pub special_parent_levels: Option<String>,
+    /// The folder holds unrelated films (DIFF-122): a stored picture of the library that is
+    /// not this film's own is removed, and one the user has chosen stays.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_loose: bool,
     /// Overwrites the stored time when it is not empty.
     pub created_at: Option<String>,
 }
