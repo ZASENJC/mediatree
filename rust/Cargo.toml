@@ -254,4 +254,4 @@ E = [
   "rust/crates/mt-localmeta/",
 ]
 F = ["frontend/"]
-G = ["rust/Dockerfile.rust", "docker/", "scripts/", ".github/workflows/"]
+G = ["Dockerfile", "docker/", "scripts/", ".github/workflows/"]

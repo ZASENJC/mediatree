@@ -120,7 +120,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -f Dockerfile.rust -t mediatree:ci .
+      - run: docker build -t mediatree:ci .
       - run: scripts/test-rust-image.py mediatree:ci
 
   rust-standalone:

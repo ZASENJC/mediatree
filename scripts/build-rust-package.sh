@@ -24,7 +24,7 @@ xtask() { (cd rust && cargo run --quiet --locked -p xtask -- "$@"); }
 
 for platform in ${PLATFORMS//,/ }; do
   dir="$WORK/${platform//\//-}"
-  docker buildx build -f Dockerfile.rust --target app-dir --platform "$platform" --output "type=local,dest=$dir" .
+  docker buildx build --target app-dir --platform "$platform" --output "type=local,dest=$dir" .
   xtask archive --dir "$dir" --out "$OUT"
 done
 xtask release-manifest --dir "$OUT" --version "$VERSION" --requires-image "$REQUIRES_IMAGE" --reason "$REASON"

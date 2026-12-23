@@ -4,7 +4,7 @@
 //! Ignored by default because the other programs have to be built first:
 //! `cargo build -p host -p storaged -p gateway -p catalog -p playback --bins`, then
 //! `cargo test -p host --test end_to_end an_installation -- --ignored`. The test whose name
-//! starts with `a_container` also needs an image built from `Dockerfile.rust`:
+//! starts with `a_container` also needs an image built from `Dockerfile`:
 //! `mediatree:rust-dev`, or what `MT_E2E_IMAGE` names.
 
 use std::io::{BufRead, BufReader, Read, Write};

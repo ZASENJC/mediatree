@@ -10,13 +10,12 @@ frontend/tsconfig.tsbuildinfo
 docs-site/node_modules/
 docs-site/.vitepress/dist/
 
+# Rust
+rust/**/target/
+
 # Python
-backend/__pycache__/
-backend/**/__pycache__/
-backend/tests/
+__pycache__/
 *.pyc
-*.pyo
-*.egg-info/
 
 # IDE / editor
 .vscode/
