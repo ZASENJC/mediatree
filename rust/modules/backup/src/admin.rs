@@ -1,5 +1,7 @@
 //! 对 storaged 的 `admin.*` 调用，都在这个文件里。
 
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -8,7 +10,7 @@ use sdk::{ClientError, InternalClient, ModuleContext};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use storage_api::{CmdRequest, SnapshotReport, CMD_PREFIX};
+use storage_api::{CmdRequest, SnapshotReport, CMD_PREFIX, DAMAGED_SUFFIX};
 use tokio::time::Instant;
 
 use crate::refusal::Refusal;
@@ -22,9 +24,26 @@ const RETRY: Duration = Duration::from_millis(250);
 pub const REJECTED: &str =
     "备份文件已损坏、不是 MediaTree 的数据库，或来自更新的版本，原数据未改动";
 
+const DAMAGED: &str = "数据库已损坏，无法备份。请先用以前的备份恢复，已有的备份都还在";
+
 /// 换下来的旧库。storaged 用一次改名写下它，那就是恢复的提交点。
+/// 旧库已损坏时改为新增一个 [`damaged_databases`]，这个文件不变。
 pub fn replaced_database(live: &Path) -> PathBuf {
     beside(live, ".pre-restore")
+}
+
+/// 恢复时因为已损坏而原样留底的旧库，每次一个文件夹。
+pub fn damaged_databases(live: &Path) -> io::Result<Vec<PathBuf>> {
+    let first = beside(live, DAMAGED_SUFFIX);
+    let prefix = first.file_name().unwrap_or_default().to_string_lossy();
+    let mut found = Vec::new();
+    for entry in fs::read_dir(live.parent().unwrap_or(Path::new("/")))? {
+        let entry = entry?;
+        if entry.file_name().to_string_lossy().starts_with(&*prefix) {
+            found.push(entry.path());
+        }
+    }
+    Ok(found)
 }
 
 /// storaged 正在恢复，或者中断后还没有重启来收尾。
@@ -46,11 +65,14 @@ pub struct Admin {
 }
 
 /// `admin.restore` 的结果里本模块要用的部分。
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 pub struct Restored {
     /// 恢复后找不到影片的记录数；旧版 storaged 不统计。
     #[serde(default)]
     pub orphan_count: Option<u64>,
+    /// 旧库已损坏时，原样留底的文件夹。
+    #[serde(default)]
+    pub damaged_path: Option<PathBuf>,
 }
 
 impl Admin {
@@ -70,8 +92,12 @@ impl Admin {
             .await
             .map_err(|error| match error {
                 Failed::Unreachable | Failed::Interrupted => storage_unavailable(),
-                Failed::Refused(code) if is_busy(&code) => busy(),
-                Failed::Refused(_) => Refusal::new(500, "备份数据库失败，请查看日志"),
+                Failed::Refused { code, .. } => match code.as_str() {
+                    code if is_busy(code) => busy(),
+                    "database_damaged" => Refusal::new(500, DAMAGED),
+                    "disk_full" => Refusal::new(507, "磁盘空间不足，备份未完成"),
+                    _ => Refusal::new(500, "备份数据库失败，请查看日志"),
+                },
             })
     }
 
@@ -86,8 +112,9 @@ impl Admin {
             .map_err(|error| match error {
                 Failed::Unreachable => storage_unavailable(),
                 Failed::Interrupted => Refusal::new(503, "存储服务中断，恢复未完成，原数据未改动"),
-                Failed::Refused(code) if is_busy(&code) => busy(),
-                Failed::Refused(code) => match code.as_str() {
+                Failed::Refused { code, body } => match code.as_str() {
+                    code if is_busy(code) => busy(),
+                    "disk_full" => Refusal::new(507, explanation(&body)),
                     "restore_rejected" | "invalid_arguments" | "path_not_allowed" => {
                         Refusal::new(400, REJECTED)
                     }
@@ -107,7 +134,9 @@ impl Admin {
         let deadline = Instant::now() + PATIENCE;
         loop {
             match post::<Answer<T>>(client, &path, &request).await {
-                Err(Failed::Refused(code)) if is_busy(&code) && Instant::now() < deadline => {
+                Err(Failed::Refused { code, .. })
+                    if is_busy(&code) && Instant::now() < deadline =>
+                {
                     tokio::time::sleep(RETRY).await;
                 }
                 answer => return answer.map(|answer| answer.result),
@@ -122,8 +151,8 @@ enum Failed {
     Unreachable,
     /// 命令已送达，但没等到结果。
     Interrupted,
-    /// storaged 给出的错误码。
-    Refused(String),
+    /// storaged 拒绝或没有做成。
+    Refused { code: String, body: String },
 }
 
 async fn post<T: DeserializeOwned>(
@@ -140,11 +169,20 @@ async fn post<T: DeserializeOwned>(
                 ClientError::Status {
                     status: 503, code, ..
                 } if code.is_empty() => Failed::Unreachable,
-                ClientError::Status { code, .. } => Failed::Refused(code),
+                ClientError::Status { code, body, .. } => Failed::Refused { code, body },
                 ClientError::Connect { .. } | ClientError::NoHostSocket => Failed::Unreachable,
                 _ => Failed::Interrupted,
             }
         })
+}
+
+/// `admin.restore` 写给用户看的原因，里面有还缺多少空间。
+fn explanation(body: &str) -> String {
+    let error: Value = serde_json::from_str(body).unwrap_or_default();
+    let message = error["message"].as_str();
+    message
+        .unwrap_or("磁盘空间不足，没有恢复，原数据未改动")
+        .to_owned()
 }
 
 fn is_busy(code: &str) -> bool {

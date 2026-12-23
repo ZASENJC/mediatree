@@ -1473,7 +1473,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["downloadBackup"],
-        diffs: &["DIFF-002", "DIFF-003"],
+        diffs: &["DIFF-002", "DIFF-003", "DIFF-141"],
     },
     Route {
         id: "backup.restore",
@@ -2061,7 +2061,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["version", "mode"],
         frontend_callers: &["performUpdate"],
-        diffs: &["DIFF-053", "DIFF-126"],
+        diffs: &["DIFF-053", "DIFF-126", "DIFF-142"],
     },
     Route {
         id: "updater.status",
@@ -2093,7 +2093,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["rollbackUpdate"],
-        diffs: &["DIFF-128"],
+        diffs: &["DIFF-128", "DIFF-142"],
     },
     Route {
         id: "updater.changelog",

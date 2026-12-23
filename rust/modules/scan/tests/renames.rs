@@ -24,7 +24,9 @@ fn renamed(movies: &[Movie], from: &str, to: &str) -> Vec<Movie> {
 
 const SCRAPED: &str = "
 UPDATE movies SET title='旧片名', tmdb_id=7, tmdb_type='tv', overview='旧简介', scraper_source='tmdb',
-  cover_remote='https://img/7.jpg', cover_local='0123456789abcdef', pending_review=1;
+  scraper_raw='{\"title\":\"旧片名\"}', cover_remote='https://img/7.jpg', cover_local='0123456789abcdef',
+  pending_review=1;
+UPDATE movies SET title='手填片名' WHERE path LIKE '%/S01E02.mkv';
 UPDATE movies SET cover_remote=NULL, cover_local='fedcba9876543210' WHERE path LIKE '%/S01E03.mkv';
 UPDATE user_data SET is_favorite=1;
 INSERT INTO tags (movie_id, tag) SELECT id, 'mine' FROM movies;
@@ -68,19 +70,23 @@ async fn diff_111_scraped_data_stays_unless_the_name_means_something_else() {
         rig.column(DETAILS),
         [
             "旧片名|7|旧简介|https://img/7.jpg|0123456789abcdef|1|Done/Wrong (2020)|1|1",
-            "旧片名|7|旧简介|https://img/7.jpg|0123456789abcdef|1|Done/Wrong (2020)|1|2",
+            "手填片名|7|旧简介|https://img/7.jpg|0123456789abcdef|1|Done/Wrong (2020)|1|2",
             "旧片名|7|旧简介|fedcba9876543210|1|Done/Wrong (2020)|1|3",
         ]
     );
     assert_eq!(rig.column(USER_STATE), users);
 
-    // Another show: nothing of the old match may stay on any of its episodes. A cover the
-    // user has uploaded is not part of the match.
+    // Another show: nothing of the old match may stay on any of its episodes. A title the user
+    // has entered and a cover they have uploaded are not part of the match.
     fs::rename(folder("Done/Wrong (2020)"), folder("Right")).unwrap();
     rig.scan(&module, &root).await;
     assert_eq!(rig.movies(), renamed(&movies, "/Wrong/", "/Right/"));
     let details = rig.column(DETAILS);
-    let expected = ["0|Right|1|1", "0|Right|1|2", "fedcba9876543210|0|Right|1|3"];
+    let expected = [
+        "0|Right|1|1",
+        "手填片名|0|Right|1|2",
+        "fedcba9876543210|0|Right|1|3",
+    ];
     assert_eq!(details, expected);
     assert_eq!(rig.column(USER_STATE), users);
     let published = rig.world.host().published();
@@ -93,6 +99,7 @@ UPDATE movies SET code='F-02', episode_number=NULL, tmdb_type=NULL, tmdb_season=
   clean_title='Sousou no Frieren - 0' || id || ' F02B9CEE',
   title='Sousou no Frieren - 0' || id || ' F02B9CEE', display_title='Sousou no Frieren - 0' || id || ' F02B9CEE';
 UPDATE movies SET title='葬送的芙莉莲', bangumi_id='400602', overview='简介', scraper_source='bangumi',
+  scraper_raw='{\"title\":\"葬送的芙莉莲\"}',
   cover_remote='https://img/7.jpg', cover_local='0123456789abcdef' WHERE id < 3;
 UPDATE user_data SET is_favorite=1;";
 
@@ -199,7 +206,8 @@ async fn renamed_show(rig: &Rig) -> (String, ModuleProcess, Vec<Movie>) {
     rig.edit(
         "INSERT INTO user_data (user_id, item_id, playback_position_ticks) \
          SELECT 'web', CAST(id AS TEXT), id * 10 FROM movies;
-         UPDATE movies SET tmdb_id=7, scraper_source='tmdb', title='旧片名';",
+         UPDATE movies SET tmdb_id=7, scraper_source='tmdb', title='旧片名',
+           scraper_raw='{\"title\":\"旧片名\"}';",
     );
     let movies = rig.movies();
     let anime = rig.media.join("anime");

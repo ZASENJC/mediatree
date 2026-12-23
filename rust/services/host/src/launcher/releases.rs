@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
-use crate::logs::say;
+use crate::logs::{say, LogLevel};
 use crate::version::weight;
 
 const CURRENT: &str = "current";
@@ -204,7 +204,10 @@ impl Releases {
             self.write(CURRENT, &previous);
         } else if let Err(error) = std::fs::remove_file(self.dir.join(CURRENT)) {
             if error.kind() != std::io::ErrorKind::NotFound {
-                say(&format!("host: 无法删除 releases/{CURRENT}：{error}"));
+                say(
+                    LogLevel::Error,
+                    &format!("无法删除 releases/{CURRENT}：{error}"),
+                );
             }
         }
     }
@@ -229,7 +232,10 @@ impl Releases {
                 mt_fs::write_atomic(&file, text.as_bytes()).map_err(|error| error.to_string())
             });
         if let Err(error) = &written {
-            say(&format!("host: 无法写入 releases/{name}：{error}"));
+            say(
+                LogLevel::Error,
+                &format!("无法写入 releases/{name}：{error}"),
+            );
         }
         written.is_ok()
     }

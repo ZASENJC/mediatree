@@ -10,7 +10,7 @@ use super::{golden_file, text, touch};
 use mt_store::queries::scan::KnownFile;
 
 use crate::cleanup::{self, CleanupPlan, CleanupReport};
-use crate::known::Known;
+use crate::known::{now, Known};
 use crate::losses::{MAX_REMOVAL_PERCENT, RATIO_GUARD_MIN_ROWS};
 use crate::pairing::Files;
 use crate::walk::Library;
@@ -28,7 +28,7 @@ fn known(fs: &dyn MediaFs, root: &str, rows: &[KnownFile], data_dir: &Path) -> K
         media_root: root.to_owned(),
         scraper: "auto".to_owned(),
     };
-    let (mut known, changes) = Known::new(fs, &library, rows.to_vec(), data_dir);
+    let (mut known, changes) = Known::new(fs, &library, rows.to_vec(), data_dir, now());
     assert!(changes.moves.is_empty() && changes.displaced.is_empty());
     known.note_missing(fs);
     known

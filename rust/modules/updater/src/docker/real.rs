@@ -1,0 +1,485 @@
+//! 用真实的 Docker 重建一次性容器，再逐项比较 `docker inspect`。
+//!
+//! 只用本机已有的 `alpine:latest`，不拉取镜像；名字都以 `mt-replay-` 开头，结束时删除。
+//! `cargo test -p updater --lib real -- --ignored --test-threads 1`
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use serde_json::{json, Value};
+
+use super::container::Container;
+use super::networks::connects;
+use super::options::{is_empty, Options};
+use super::replay::{compose_file, create_command, image, manual_command};
+use super::script::{compose, swap};
+
+const OLD: &str = "0.0.01-replay-old";
+const NEW: &str = "0.0.01-replay-new";
+const PROJECT: &str = "mt-replay-project";
+
+fn run(program: &str, arguments: &[&str]) -> (bool, String) {
+    let output = Command::new("timeout")
+        .args(["90", program])
+        .args(arguments)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    let text = [output.stdout, output.stderr].concat();
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&text).trim().to_owned(),
+    )
+}
+
+fn docker(arguments: &[&str]) -> String {
+    let (succeeded, output) = run("docker", arguments);
+    assert!(succeeded, "docker {arguments:?}: {output}");
+    output
+}
+
+/// 两个镜像、两个网络和一个卷，默认设置各不相同。
+struct Lab {
+    directory: tempfile::TempDir,
+}
+
+impl Lab {
+    fn new() -> Self {
+        let lab = Self {
+            directory: tempfile::tempdir().unwrap(),
+        };
+        lab.clear();
+        for (tag, value) in [(OLD, "old"), (NEW, "new")] {
+            let file = format!(
+                "FROM alpine:latest\nENV BUILT_IN={value} PORT=80\nLABEL version={value}\n\
+                 EXPOSE 80\nHEALTHCHECK --interval=9s CMD true\nCMD [\"sleep\", \"600\"]\n"
+            );
+            let path = lab.directory.path().join("Dockerfile");
+            fs::write(&path, file).unwrap();
+            let context = lab.directory.path().to_str().unwrap();
+            docker(&["build", "-q", "--pull=false", "-t", &image(tag), context]);
+        }
+        docker(&[
+            "network",
+            "create",
+            "--subnet",
+            "172.31.251.0/28",
+            "mt-replay-one",
+        ]);
+        docker(&[
+            "network",
+            "create",
+            "--ipv6",
+            "--subnet",
+            "172.31.251.16/28",
+            "--subnet",
+            "fd00:251::/64",
+            "mt-replay-two",
+        ]);
+        lab
+    }
+
+    fn clear(&self) {
+        let names = [
+            "mt-replay",
+            "mt-replay_mediatree_prev",
+            "mt-replay-next",
+            "mt-replay-project-tree-1",
+            "mt-replay_old",
+        ];
+        for name in names {
+            // 换过容器之后，匿名卷不再随容器删除。
+            let format =
+                "{{range .Mounts}}{{if eq .Destination \"/anonymous\"}}{{.Name}}{{end}}{{end}}";
+            let (found, volume) = run("docker", &["inspect", "-f", format, name]);
+            run("docker", &["rm", "-f", "-v", name]);
+            if found && !volume.is_empty() {
+                run("docker", &["volume", "rm", &volume]);
+            }
+        }
+        run("docker", &["volume", "rm", "mt-replay-data"]);
+        run(
+            "docker",
+            &[
+                "network",
+                "rm",
+                "mt-replay-one",
+                "mt-replay-two",
+                "mt-replay-project_default",
+            ],
+        );
+        run(
+            "docker",
+            &["image", "rm", &image(OLD), &image(NEW), &image("rollback")],
+        );
+    }
+
+    fn container(&self, name: &str) -> Container {
+        let container = Container::parse(docker(&["inspect", name]).as_bytes()).unwrap();
+        let defaults = docker(&["image", "inspect", &container.image]);
+        container.with_defaults(defaults.as_bytes()).unwrap()
+    }
+
+    /// 在本机执行助手容器的脚本。
+    fn helper(&self, script: &str) -> String {
+        let here = self.directory.path().to_str().unwrap();
+        let script = script
+            .replace("/out/updates", &format!("{here}/updates"))
+            .replace("/tmp/c.yml", &format!("{here}/c.yml"))
+            .replace("/tmp/previous.yml", &format!("{here}/previous.yml"))
+            .replace("-lt 15 ]", "-lt 3 ]");
+        run("dash", &["-c", &script]);
+        fs::read_to_string(Path::new(here).join("updates/docker-update.log")).unwrap()
+    }
+}
+
+impl Drop for Lab {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
+/// `docker inspect` 里属于设置的部分，去掉每个容器都不同的内容。
+fn settings(name: &str) -> Value {
+    let mut all: Value = serde_json::from_str(&docker(&["inspect", name])).unwrap();
+    let mut one = all[0].take();
+    let short = one["Id"].as_str().unwrap()[..12].to_owned();
+    let config = one["Config"].as_object_mut().unwrap();
+    // 没有指定的主机名就是短 ID；卷以 `Mounts` 为准。
+    config.retain(|key, value| {
+        let ignored = [
+            "Image",
+            "AttachStdin",
+            "AttachStdout",
+            "AttachStderr",
+            "StdinOnce",
+            "Volumes",
+        ];
+        !ignored.contains(&key.as_str()) && *value != json!(short)
+    });
+    sort(&mut config["Env"]);
+    let labels = config["Labels"].as_object_mut().unwrap();
+    labels.retain(|key, _| !key.starts_with("com.docker.compose."));
+    // 同一个挂载有几种写法，看实际结果。
+    let ignored = ["Binds", "Mounts", "ConsoleSize", "ContainerIDFile"];
+    let host = one["HostConfig"].as_object_mut().unwrap();
+    let mounted = host.remove("Mounts").unwrap_or_default();
+    for mount in mounted.as_array().into_iter().flatten() {
+        if let Some(size) = mount["TmpfsOptions"]["SizeBytes"].as_u64() {
+            host["Tmpfs"][mount["Target"].as_str().unwrap()] = json!(format!("size={size}"));
+        }
+    }
+    for request in host["DeviceRequests"].as_array_mut().into_iter().flatten() {
+        if is_empty(&request["Options"]) {
+            request["Options"] = Value::Null;
+        }
+    }
+    host.retain(|key, value| !ignored.contains(&key.as_str()) && !is_empty(value));
+
+    let mut networks = one["NetworkSettings"]["Networks"].take();
+    for (network, endpoint) in networks.as_object_mut().unwrap() {
+        sort(&mut endpoint["Aliases"]);
+        endpoint.as_object_mut().unwrap().retain(|key, value| {
+            let kept = ["Aliases", "IPAMConfig"].contains(&key.as_str());
+            // 只有第一个网络的网卡地址是指定的，其余由 Docker 生成。
+            let chosen = key == "MacAddress" && network == "mt-replay-one";
+            (kept || chosen) && !is_empty(value)
+        });
+    }
+    let mounts = one["Mounts"].as_array().unwrap().iter();
+    let mut mounts: Vec<_> = mounts
+        .filter(|mount| mount["Type"] != "tmpfs")
+        .map(|mount| {
+            let source = if mount["Type"] == "volume" {
+                &mount["Name"]
+            } else {
+                &mount["Source"]
+            };
+            json!([
+                mount["Destination"],
+                mount["Type"],
+                source,
+                mount["RW"],
+                mount["Propagation"]
+            ])
+        })
+        .collect();
+    mounts.sort_by_key(Value::to_string);
+    json!({
+        "Config": one["Config"], "HostConfig": one["HostConfig"],
+        "Networks": networks, "Mounts": { "all": mounts },
+    })
+}
+
+fn sort(list: &mut Value) {
+    if let Some(list) = list.as_array_mut() {
+        list.sort_by_key(Value::to_string);
+        list.dedup();
+    }
+}
+
+fn assert_same(before: &Value, after: &Value) {
+    let mut changed = Vec::new();
+    for section in ["Config", "HostConfig", "Networks", "Mounts"] {
+        let (old, new) = (
+            before[section].as_object().unwrap(),
+            after[section].as_object().unwrap(),
+        );
+        let keys: BTreeSet<_> = old.keys().chain(new.keys()).collect();
+        for key in keys
+            .into_iter()
+            .filter(|key| old.get(*key) != new.get(*key))
+        {
+            changed.push(format!(
+                "{section}.{key}: {:?} → {:?}",
+                old.get(key),
+                new.get(key)
+            ));
+        }
+    }
+    assert!(changed.is_empty(), "{}", changed.join("\n"));
+}
+
+/// 镜像自带的环境变量和标签必须是新的；换回旧值以便与更新前比较。
+fn with_old_defaults(mut after: Value) -> Value {
+    let shown = after["Config"].to_string();
+    assert!(
+        shown.contains("BUILT_IN=new") && !shown.contains("BUILT_IN=old"),
+        "{shown}"
+    );
+    assert_eq!(after["Config"]["Labels"]["version"], "new");
+    after["Config"]["Labels"]["version"] = json!("old");
+    let text = after["Config"]["Env"]
+        .to_string()
+        .replace("BUILT_IN=new", "BUILT_IN=old");
+    after["Config"]["Env"] = serde_json::from_str(&text).unwrap();
+    sort(&mut after["Config"]["Env"]);
+    after
+}
+
+/// `|` 代表参数里的空格。
+fn create(name: &str, options: &str) {
+    let options: Vec<_> = options
+        .split_whitespace()
+        .map(|part| part.replace('|', " "))
+        .collect();
+    let image = image(OLD);
+    let mut command = vec!["create", "--pull", "never", "--name", name];
+    command.extend(options.iter().map(String::as_str));
+    command.push(&image);
+    docker(&command);
+}
+
+fn create_next(container: &Container) {
+    let mut commands = vec![create_command(container, "mt-replay-next", &image(NEW))];
+    commands.extend(connects(container, "mt-replay-next"));
+    for command in &commands {
+        docker(&command[1..].iter().map(String::as_str).collect::<Vec<_>>());
+    }
+}
+
+const EVERY_SETTING: &str = "--hostname tree --domainname lan --restart on-failure:5 \
+    -p 127.0.0.1:27597:80 -p 127.0.0.1:27597:1900/udp -p [::1]::81 -p 82 --expose 99 \
+    --mount type=bind,src=/usr,dst=/media/movies,readonly -v /usr:/media/tv:ro,rslave \
+    --mount type=volume,src=mt-replay-data,dst=/app/data -v /anonymous \
+    --tmpfs /t1:size=2m,mode=700 --tmpfs /t2 -e AUTH_PASS=pa$word${x -e PORT=81 \
+    --memory 64m --memory-swap 96m --memory-reservation 32m --cpus 1.5 --cpu-shares 512 \
+    --cpuset-cpus 0-1 --pids-limit 200 --cap-add SYS_NICE --cap-drop MKNOD --read-only \
+    --shm-size 32m --dns 9.9.9.9 --dns-search lan --dns-option ndots:2 \
+    --network mt-replay-one --network-alias media --ip 172.31.251.5 \
+    --mac-address 02:42:ac:11:00:99 --health-interval 5s --health-retries 4 \
+    --health-start-period 3s --health-start-interval 1s --health-timeout 2s \
+    --ulimit nofile=1024:2048 --sysctl net.core.somaxconn=1024 --oom-score-adj 100 \
+    --stop-signal SIGKILL --stop-timeout 12 --label owner=home --tty --interactive \
+    --device-cgroup-rule c|1:3|mr --device /dev/null:/dev/nothing:r --add-host nas:10.0.0.2 \
+    --group-add 992 --user 1000:1000 --security-opt no-new-privileges:true --init \
+    --log-driver local --log-opt max-size=10m --cgroupns host";
+
+/// DIFF-137：`docker run` 建的容器，每一项设置在更新后都还在，镜像自带的则换成新的。
+#[test]
+#[ignore = "needs a real Docker daemon"]
+fn diff_137_a_real_container_keeps_every_setting() {
+    let lab = Lab::new();
+    create("mt-replay", EVERY_SETTING);
+    let second = "network connect --alias tree.internal --ip 172.31.251.20 --ip6 fd00:251::9 mt-replay-two mt-replay";
+    docker(&second.split(' ').collect::<Vec<_>>());
+    docker(&["start", "mt-replay"]);
+    let before = settings("mt-replay");
+    let container = lab.container("mt-replay");
+    assert_eq!(Options::of(&container).unsupported, [""; 0]);
+
+    create_next(&container);
+    let log = lab.helper(&swap(&container, "mt-replay-next"));
+    assert!(log.contains("new container stayed up"), "{log}");
+    assert_eq!(
+        docker(&["inspect", "-f", "{{.State.Status}}", "mt-replay"]),
+        "running"
+    );
+    assert_same(&before, &with_old_defaults(settings("mt-replay")));
+}
+
+const COMPOSE: &str = r#"
+services:
+  tree:
+    image: IMAGE
+    pull_policy: never
+    hostname: tree
+    restart: on-failure:5
+    ports: ["127.0.0.1:27597:80", "127.0.0.1:27597:1900/udp"]
+    expose: ["99"]
+    environment: { AUTH_PASS: 'pa$$word$${x', LINES: "a\nb" }
+    labels: { traefik.rule: 'Host(`x`) && $$y' }
+    volumes:
+      - data:/app/data
+      - { type: bind, source: /usr, target: /media/movies, read_only: true }
+      - /usr:/media/tv:ro
+      - { type: tmpfs, target: /t2, tmpfs: { size: 1048576 } }
+    tmpfs: ["/t1:size=2m,mode=700"]
+    mem_limit: 64m
+    memswap_limit: 96m
+    cpus: 1.5
+    cpu_shares: 512
+    pids_limit: 200
+    cap_add: [SYS_NICE]
+    cap_drop: [MKNOD]
+    read_only: true
+    shm_size: 32m
+    dns: [9.9.9.9]
+    dns_search: [lan]
+    dns_opt: ["ndots:2"]
+    healthcheck: { test: ["CMD", "true"], interval: 5s, retries: 4 }
+    ulimits: { nofile: { soft: 1024, hard: 2048 }, core: 0 }
+    sysctls: { net.core.somaxconn: 1024 }
+    oom_score_adj: 100
+    stop_signal: SIGKILL
+    stop_grace_period: 12s
+    tty: true
+    stdin_open: true
+    user: "1000:1000"
+    group_add: ["992"]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    devices: ["/dev/null:/dev/nothing:r"]
+    device_cgroup_rules: ["c 1:3 mr"]
+    extra_hosts: ["nas:10.0.0.2"]
+    logging: { driver: local, options: { max-size: 10m } }
+    networks:
+      default:
+      mt-replay-one: { aliases: [media], ipv4_address: 172.31.251.5 }
+      mt-replay-two: { ipv6_address: "fd00:251::9" }
+networks:
+  mt-replay-one: { external: true }
+  mt-replay-two: { external: true }
+volumes:
+  data: { name: mt-replay-data }
+"#;
+
+/// DIFF-136、DIFF-137：Compose 建的容器也一样，换上新版本和换回旧版本之后都不丢设置。
+#[test]
+#[ignore = "needs a real Docker daemon"]
+fn diff_137_a_real_compose_project_keeps_every_setting() {
+    let lab = Lab::new();
+    let here = lab.directory.path().to_str().unwrap();
+    let file = format!("{here}/compose.yaml");
+    fs::write(&file, COMPOSE.replace("IMAGE", &image(OLD))).unwrap();
+    docker(&["compose", "-p", PROJECT, "-f", &file, "up", "-d"]);
+    let name = "mt-replay-project-tree-1";
+    // 自动生成的网卡地址不算设置，但第一个网络的会保留下来，先去掉。
+    let before = without_mac(settings(name));
+    let container = lab.container(name);
+    assert_eq!(Options::of(&container).unsupported, [""; 0]);
+
+    let log = lab.helper(&compose(&container, PROJECT, &image(NEW)));
+    assert!(log.contains("new container stayed up"), "{log}");
+    assert!(!log.contains("variable is not set"), "{log}");
+    assert_same(&before, &with_old_defaults(without_mac(settings(name))));
+    // 用更新后的容器再生成一次，结果相同，下一次更新也就不会丢设置。
+    let updated = lab.container(name);
+    assert_eq!(compose_file(&updated, "i"), compose_file(&container, "i"));
+
+    // 镜像不存在，等同于起不来，换回旧镜像。
+    let log = lab.helper(&compose(&container, PROJECT, "mt-replay-missing:1"));
+    assert!(log.ends_with("rollback finished\n"), "{log}");
+    assert_same(&before, &without_mac(settings(name)));
+}
+
+fn without_mac(mut settings: Value) -> Value {
+    for endpoint in settings["Networks"].as_object_mut().unwrap().values_mut() {
+        endpoint.as_object_mut().unwrap().remove("MacAddress");
+    }
+    settings
+}
+
+/// DIFF-137：本机没有显卡，只创建、不启动，比较建出来的设置。
+#[test]
+#[ignore = "needs a real Docker daemon"]
+fn diff_137_graphics_and_shared_namespaces_are_kept() {
+    let lab = Lab::new();
+    for options in [
+        "--gpus all --network host --pid host --ipc host --userns host",
+        "--gpus \"device=0,1\",capabilities=compute,driver=nvidia --network none",
+        "--gpus 2 --privileged --no-healthcheck --memory-swap -1 --memory 64m --cpu-quota 5000",
+        "--security-opt seccomp=unconfined -p [::1]:27597:80",
+    ] {
+        create("mt-replay", options);
+        let before = settings("mt-replay");
+        let container = lab.container("mt-replay");
+        assert_eq!(Options::of(&container).unsupported, [""; 0], "{options}");
+        create_next(&container);
+        assert_same(&before, &with_old_defaults(settings("mt-replay-next")));
+        docker(&["rm", "-f", "-v", "mt-replay", "mt-replay-next"]);
+
+        // Compose 方式也要能表达同样的设置。
+        let file = lab.directory.path().join("c.yml");
+        fs::write(&file, compose_file(&container, &image(NEW))).unwrap();
+        docker(&[
+            "compose",
+            "-p",
+            PROJECT,
+            "-f",
+            file.to_str().unwrap(),
+            "create",
+        ]);
+        assert_same(&before, &with_old_defaults(settings("mt-replay")));
+        docker(&["rm", "-f", "-v", "mt-replay"]);
+    }
+}
+
+/// DIFF-137：拒绝更新时给出的命令真的可以照抄。
+#[test]
+#[ignore = "needs a real Docker daemon"]
+fn diff_137_the_manual_command_works() {
+    let lab = Lab::new();
+    create("mt-replay", "--network mt-replay-one -e AUTH_PASS=pa$word${x -p 127.0.0.1:27597:80 --storage-opt size=1G");
+    docker(&[
+        "network",
+        "connect",
+        "--alias",
+        "two",
+        "mt-replay-two",
+        "mt-replay",
+    ]);
+    let before = without_mac(settings("mt-replay"));
+    let container = lab.container("mt-replay");
+    assert_eq!(
+        Options::of(&container).unsupported,
+        ["HostConfig.StorageOpt"]
+    );
+    let command = manual_command(&container, &image(NEW));
+    assert!(!command.contains("pa$word"), "{command}");
+    // 测试用的镜像只在本机，不拉取。
+    let here = lab.directory.path().display();
+    let script = format!(
+        "cd {here} && {}",
+        command.replacen("docker pull", "true", 1)
+    );
+    let (succeeded, output) = run("dash", &["-c", &script]);
+    assert!(succeeded, "{output}");
+    let mut after = without_mac(settings("mt-replay"));
+    // `--env-file` 带上了全部环境变量，包括旧镜像自带的。
+    after["Config"]["Labels"]["version"] = json!("old");
+    after["HostConfig"]["StorageOpt"] = before["HostConfig"]["StorageOpt"].clone();
+    assert_same(&before, &after);
+}

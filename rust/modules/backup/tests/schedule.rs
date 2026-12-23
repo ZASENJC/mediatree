@@ -129,14 +129,9 @@ async fn a_failed_backup_reports_why_and_keeps_every_old_one() {
     for age in 1..=3 {
         old(&rig, &format!("mediatree_auto_2020010{age}_000000.db"), age);
     }
-    rig.world.storaged().respond(
-        "admin.snapshot",
-        json!({
-            "path": "", "bytes": 1, "pages": 1, "page_size": 4096,
-            "integrity_check": "*** in database main ***",
-            "counts": { "movies": 0, "categories": 0, "user_data": 0, "tags": 0 },
-        }),
-    );
+    rig.world
+        .storaged()
+        .reject("admin.snapshot", 500, "database_damaged");
     let app = quick(&rig).await;
     app.post(
         "/api/backup/schedule",
@@ -149,7 +144,10 @@ async fn a_failed_backup_reports_why_and_keeps_every_old_one() {
     .await;
     assert_eq!(names(&rig).len(), 3);
     let schedule = app.get("/api/backup/schedule").await.json();
-    assert!(schedule["last_error"].as_str().unwrap().contains("完整性"));
+    assert!(schedule["last_error"]
+        .as_str()
+        .unwrap()
+        .contains("数据库已损坏"));
     assert_eq!(schedule["last_run"], Value::Null);
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(

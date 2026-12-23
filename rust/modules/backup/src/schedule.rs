@@ -223,12 +223,6 @@ impl Backup {
 
     async fn save_backup(&self, automatic: bool) -> Result<Value, Refusal> {
         let snapshot = self.snapshot().await?;
-        if !snapshot.healthy {
-            return Err(Refusal::new(
-                500,
-                "数据库完整性检查未通过，没有生成备份，已有备份都已保留",
-            ));
-        }
         let stem = if automatic { AUTOMATIC } else { MANUAL };
         let path = blocking(move || snapshot.publish(stem, &snapshot::stamp()))
             .await

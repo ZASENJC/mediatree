@@ -3,7 +3,7 @@
 //! The progress, favorites, tags and categories of a movie all hang on the id of its row, so
 //! a file that was renamed or moved keeps its row.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use mt_localmeta::{split_path, MediaFs};
 use mt_store::queries::scan::KnownFile;
@@ -30,16 +30,40 @@ pub(crate) fn content(file: &Fingerprint) -> Content {
     (file.size, file.mtime_ns)
 }
 
+/// The file itself, among its copies.
+fn instance(file: &Fingerprint) -> (Content, u64) {
+    (content(file), file.inode)
+}
+
 /// What has to happen to the rows before the walk, in this order.
 #[derive(Debug, Default)]
 pub(crate) struct Changes {
-    /// Rows whose file is gone while their path has the file of another row.
+    /// Moves to the path of a row that may stay. Storaged refuses them when that row has more
+    /// than what scans write, or both have not. Then it stays and gets the progress.
+    pub merges: Vec<MovieMove>,
+    /// Rows whose file is gone while their path has the file of a row that moves there.
     pub displaced: Vec<KnownFile>,
     pub moves: Vec<MovieMove>,
+    /// Rows without a file, and the path of the row that has the same one.
+    pub spare: Vec<(KnownFile, String)>,
     pub restores: Vec<RestoredFile>,
 }
 
-/// The rows without a file at their path, and what can be done about them.
+impl Changes {
+    /// The rows that will not be where they are, apart from the moves.
+    fn leaving(&self) -> HashSet<i64> {
+        let gone = self.spare.iter().map(|(row, _)| row);
+        let gone = gone.chain(&self.displaced).map(|row| row.id);
+        gone.chain(self.merges.iter().map(|change| change.id))
+            .collect()
+    }
+}
+
+/// The rows without a file, and what can be done about them.
+///
+/// Progress belongs to the content of a file. So a row goes where its file is, whatever else
+/// has its old path now. Only when the content is nowhere to be found, a new file at the
+/// same path counts as a better version of the same movie.
 pub(crate) fn find_changes(
     fs: &dyn MediaFs,
     library: &Library,
@@ -48,147 +72,147 @@ pub(crate) fn find_changes(
     files: &Files,
     removed: &[RemovedMovie],
 ) -> (Vec<KnownFile>, Changes) {
-    let state = State::of(fs, rows, recorded, files);
-    let mut pool = Pool::new(files, rows);
-    pool.changed = state.changed.iter().map(|(lost, _)| lost.path).collect();
-    let mut found = pool.respelled(rows, &state.unlisted);
-    let mut lost = state.lost;
-    lost.extend(shifted(state.changed, rows, recorded));
-    let lost = pool.same_files(lost, &mut found);
+    let had = |row: &KnownFile| Some(recorded.seen(row.id, &row.path)?.file);
+    let had: Vec<_> = rows.iter().map(had).collect();
+    let mut pool = Pool::new(files);
+    let lots = pool.sort(fs, rows, &had);
+    let missing = lots.missing;
+    let mut found = pool.respelled(rows, &lots.unlisted);
+    let lost = pool.same_files(lots.lost, &mut found);
     let lost = pool.copies(lost, &mut found);
-    let displaced = lost
-        .iter()
-        .filter(|lost| pool.claimed.contains(lost.path))
-        .map(|lost| rows[lost.index].clone());
-    let displaced = displaced.collect();
 
-    let gone: HashSet<usize> = found.iter().map(|(index, _)| *index).collect();
-    for index in &gone {
-        pool.owners.remove(rows[*index].path.as_str());
-    }
-    let missing = state.missing.into_iter();
-    let missing = missing.filter(|index| !gone.contains(index));
-    let missing = missing.map(|index| rows[index].clone()).collect();
-    let moves = found.into_iter().map(|(index, to)| MovieMove {
-        id: rows[index].id,
-        from: rows[index].path.clone(),
-        to: to.to_owned(),
-        forget_scraped: is_another_movie(library, &rows[index].path, to),
-    });
-    let changes = Changes {
-        displaced,
-        moves: moves.collect(),
-        restores: find_removed(library, &mut pool, removed),
+    // The paths where another row could be in the way.
+    let paths: HashSet<&str> = lost.iter().map(|lost| lost.path).collect();
+    let is_other_episode = |from: &str, to: &str| {
+        Identity::of(library, from).is_other_episode(&Identity::of(library, to))
     };
-    (missing, changes)
+    // A file that was renamed over the old one leaves no other in its place. That is what
+    // happens to a better version, so then the row at the path may stay.
+    let movers = found
+        .iter()
+        .filter(|(_, to)| paths.contains(to))
+        .filter(|(row, to)| !missing.contains(row) || is_other_episode(&rows[*row].path, to));
+    let mut displacing: HashSet<&str> = movers.map(|(_, to)| *to).collect();
+    let mut returning = pool.returning(removed);
+    returning.retain(|(_, to)| paths.contains(to));
+    let other_episodes = returning
+        .iter()
+        .filter(|(from, to)| is_other_episode(from, to));
+    displacing.extend(other_episodes.map(|(_, to)| *to));
+    // Rows that are only in the way when their own file is somewhere else.
+    let returning = returning.iter().map(|(_, to)| *to);
+    let mut in_the_way: HashSet<&str> = displacing.iter().copied().chain(returning).collect();
+    in_the_way.extend(missing.iter().map(|row| rows[*row].path.as_str()));
+    let mut changes = pool.make_way(library, rows, &lost, &in_the_way, &displacing);
+
+    let mut leaving = changes.leaving();
+    leaving.extend(found.iter().map(|(row, _)| rows[*row].id));
+    let stays = |row: &&KnownFile| !leaving.contains(&row.id);
+    let staying = rows.iter().filter(stays).map(|row| row.path.as_str());
+    let staying: HashSet<&str> = staying.collect();
+    for (row, to) in found {
+        let moves = if staying.contains(to) {
+            &mut changes.merges
+        } else {
+            &mut changes.moves
+        };
+        moves.push(change(library, &rows[row], to));
+    }
+    // A row that came here with its file had that already when the other movie was removed.
+    let places = |id: &i64| recorded.movies.get(id).map_or(0, Vec::len);
+    let moved = pool.settled.iter().filter(|(_, id)| places(id) > 1);
+    pool.claimed.extend(moved.map(|(path, _)| *path));
+    let had = had.iter().flatten().map(content).collect();
+    changes.restores = find_removed(library, &mut pool, removed, &staying, had);
+    let missing = missing.iter().map(|row| &rows[*row]).filter(stays);
+    (missing.cloned().collect(), changes)
 }
 
-/// What has become of the files that rows had. Numbers are places in the list of rows.
+fn change(library: &Library, row: &KnownFile, to: &str) -> MovieMove {
+    MovieMove {
+        id: row.id,
+        from: row.path.clone(),
+        to: to.to_owned(),
+        forget_scraped: is_another_movie(library, &row.path, to),
+    }
+}
+
+/// The rows that are not settled. Numbers are places in the list of rows.
 #[derive(Default)]
-struct State<'a> {
-    missing: Vec<usize>,
-    /// Those of the missing ones that the last scan has seen.
-    lost: Vec<Lost<'a>>,
-    /// Movies whose path has another file now, and its content.
-    changed: Vec<(Lost<'a>, Content)>,
+struct Lots<'r> {
+    /// Rows without a file at their path.
+    missing: BTreeSet<usize>,
+    /// Those of the missing ones whose file is known, and those whose path has another file
+    /// now.
+    lost: Vec<Lost<'r>>,
     /// Files that are not listed under this name, and their inode.
     unlisted: Vec<(usize, u64)>,
 }
 
-impl<'a> State<'a> {
-    fn of(fs: &dyn MediaFs, rows: &'a [KnownFile], recorded: &Snapshot, files: &Files) -> Self {
-        let mut state = Self::default();
-        for (index, row) in rows.iter().enumerate() {
-            let seen = recorded.movies.get(&row.id).map(|seen| Lost {
-                index,
-                id: Some(row.id),
-                path: &row.path,
-                file: seen.file,
-            });
-            if let Some(now) = files.get(&row.path) {
-                let changed = seen.filter(|seen| content(&seen.file) != content(now));
-                state
-                    .changed
-                    .extend(changed.map(|seen| (seen, content(now))));
-                continue;
-            }
-            match fs.stat(&row.path) {
-                Ok(stat) => state.unlisted.push((index, fingerprint(&stat).inode)),
-                Err(error) if is_not_found(&error) => {
-                    state.missing.push(index);
-                    state.lost.extend(seen);
-                }
-                Err(_) => {}
-            }
-        }
-        state
-    }
-}
-
-/// A row whose path has another file now belongs to a better version of the same movie, unless
-/// files have swapped or shifted their names. Returns the movies of the latter.
-fn shifted<'a>(
-    changed: Vec<(Lost<'a>, Content)>,
-    rows: &[KnownFile],
-    recorded: &Snapshot,
-) -> impl Iterator<Item = Lost<'a>> {
-    let seen = rows.iter().filter_map(|row| recorded.movies.get(&row.id));
-    let had: HashSet<Content> = seen.map(|seen| content(&seen.file)).collect();
-    let taken_over: HashSet<Content> = changed.iter().map(|(_, now)| *now).collect();
-    let changed = changed.into_iter();
-    changed
-        .filter(move |(lost, now)| had.contains(now) || taken_over.contains(&content(&lost.file)))
-        .map(|(lost, _)| lost)
-}
-
-/// Movies that were removed because their file was gone, and that have one again.
+/// Movies that were removed because their file was gone, and that have one again. Paths in
+/// `occupied` have a row, and `had` is what rows had.
 fn find_removed(
     library: &Library,
     pool: &mut Pool<'_>,
     removed: &[RemovedMovie],
+    occupied: &HashSet<&str>,
+    mut had: HashSet<Content>,
 ) -> Vec<RestoredFile> {
     let mut found = Vec::new();
     let mut lost = Vec::new();
     let mut by_path: Vec<(usize, &str)> = Vec::new();
-    // The latest removal comes first.
+    let known = removed.iter().filter_map(|movie| movie.file.as_ref());
+    let known: HashSet<_> = known.map(instance).collect();
+    // The latest removal comes first, and is the one that counts for a file.
     let mut files = HashSet::new();
     for (index, movie) in removed.iter().enumerate() {
         let now = pool.files.get_key_value(&movie.path);
-        if let (Some((path, now)), Some(file)) = (now, &movie.file) {
-            // A row may have come back with an older database. Storaged keeps it when it has
-            // something of the user's.
-            if content(now) == content(file) {
-                if pool.claimed.insert(path) {
-                    found.push((index, path.as_str()));
-                }
-                continue;
+        let Some(file) = movie.file else {
+            by_path.extend(now.map(|(path, _)| (index, path.as_str())));
+            continue;
+        };
+        had.insert(content(&file));
+        if !files.insert(instance(&file)) {
+            continue;
+        }
+        let own = now.filter(|(_, now)| content(now) == content(&file));
+        let row = own.and_then(|(path, _)| pool.settled.get(path.as_str()));
+        if row == Some(&movie.id) {
+            // Which happens when an older database was restored.
+            continue;
+        }
+        // Storaged keeps the row of another movie when it has something of the user's.
+        let is_copy = |now| row.is_none() && !known.contains(&instance(now));
+        let own = own.filter(|(_, now)| now.inode == file.inode || is_copy(now));
+        let path = &movie.path;
+        let movie = Lost { index, path, file };
+        // What another row has is only the same file under the same name. A movie whose
+        // progress went to that row must not come back with every copy.
+        let has_moved = own.is_none_or(|(_, now)| now.inode != file.inode)
+            && pool.same_file(&movie, |path| !pool.is_open(path)).is_none();
+        let other = pool.same_file(&movie, |path| has_moved && pool.is_open(path));
+        if let Some(path) = other.or(own.map(|(path, _)| path.as_str())) {
+            if pool.claimed.insert(path) {
+                found.push((index, path));
             }
-        }
-        by_path.extend(now.map(|(path, _)| (index, path.as_str())));
-        if let Some(file) = movie
-            .file
-            .filter(|file| files.insert((&movie.path, content(file))))
-        {
-            lost.push(Lost {
-                index,
-                id: None,
-                path: &movie.path,
-                file,
-            });
+        } else if pool.by_content.contains_key(&content(&file)) {
+            lost.push(movie);
+        } else {
+            // A new version takes the place of a file that is nowhere else.
+            by_path.extend(now.map(|(path, _)| (index, path.as_str())));
         }
     }
-    let mut lost = pool.same_files(lost, &mut found);
-    for (index, path) in by_path {
-        let is_found = found.iter().any(|(found, _)| *found == index);
-        // Whatever row there is belongs to this file more than the name does.
-        let is_free = !pool.owners.contains_key(path) && !pool.claimed.contains(path);
-        if !is_found && is_free {
-            pool.claimed.insert(path);
-            found.push((index, path));
-            lost.retain(|lost| lost.index != index);
-        }
-    }
+    lost.retain(|lost| pool.alike(lost).all(|path| pool.is_open(path)));
     pool.copies(lost, &mut found);
+    let mut is_found: HashSet<usize> = found.iter().map(|(index, _)| *index).collect();
+    for (index, path) in by_path {
+        // The file must not be known as that of another movie.
+        let is_free = !occupied.contains(path) && !had.contains(&content(&pool.files[path]));
+        if is_free && !is_found.contains(&index) && pool.claimed.insert(path) {
+            is_found.insert(index);
+            found.push((index, path));
+        }
+    }
     let restores = found.into_iter().map(|(index, path)| RestoredFile {
         entry: removed[index].entry.clone(),
         path: path.to_owned(),
@@ -206,44 +230,129 @@ fn is_another_movie(library: &Library, from: &str, to: &str) -> bool {
 struct Lost<'a> {
     /// In the list it comes from.
     index: usize,
-    /// `None` when it has no row.
-    id: Option<i64>,
     path: &'a str,
     file: Fingerprint,
+}
+
+fn count(lost: &[Lost<'_>]) -> HashMap<Content, usize> {
+    let mut counts = HashMap::new();
+    for lost in lost {
+        *counts.entry(content(&lost.file)).or_default() += 1;
+    }
+    counts
 }
 
 /// The files a movie may have gone to.
 struct Pool<'a> {
     files: &'a Files,
-    /// The row at the path of a file.
-    owners: HashMap<&'a str, i64>,
-    /// Paths whose row had another file before.
-    changed: HashSet<&'a str>,
+    /// Without empty files, which all look the same.
+    by_content: HashMap<Content, Vec<&'a str>>,
+    /// The files that belong to a row.
+    settled: HashMap<&'a str, i64>,
+    /// Those of them that nothing was recorded about.
+    unknown: HashSet<&'a str>,
+    /// Those that a movie has gone to.
     claimed: HashSet<&'a str>,
 }
 
 type Found<'a> = Vec<(usize, &'a str)>;
 
 impl<'a> Pool<'a> {
-    fn new(files: &'a Files, rows: &'a [KnownFile]) -> Self {
-        let owners = rows.iter().map(|row| (row.path.as_str(), row.id));
+    fn new(files: &'a Files) -> Self {
+        let mut by_content: HashMap<_, Vec<_>> = HashMap::new();
+        for (path, file) in files.iter().filter(|(_, file)| file.size > 0) {
+            by_content
+                .entry(content(file))
+                .or_default()
+                .push(path.as_str());
+        }
         Self {
             files,
-            owners: owners.collect(),
-            changed: HashSet::new(),
+            by_content,
+            settled: HashMap::new(),
+            unknown: HashSet::new(),
             claimed: HashSet::new(),
         }
     }
 
-    /// Whether the movie `id` may take over the file. That of a newer row is a copy the scan
-    /// has met before the original was gone.
-    fn is_open(&self, path: &str, id: Option<i64>) -> bool {
-        let is_free = match self.owners.get(path) {
-            None => true,
-            Some(owner) if self.changed.contains(path) => Some(*owner) != id,
-            Some(owner) => id.is_some_and(|id| id < *owner),
-        };
-        is_free && !self.claimed.contains(path)
+    /// Settles the rows whose path has the file it had, or one that was never seen before.
+    fn sort<'r>(
+        &mut self,
+        fs: &dyn MediaFs,
+        rows: &'r [KnownFile],
+        had: &[Option<Fingerprint>],
+    ) -> Lots<'r> {
+        let mut lots = Lots::default();
+        let all: HashSet<_> = had.iter().flatten().map(instance).collect();
+        for (index, (row, had)) in rows.iter().zip(had).enumerate() {
+            let path = row.path.as_str();
+            let seen = had.map(|file| Lost { index, path, file });
+            if let Some((path, now)) = self.files.get_key_value(&row.path) {
+                // One copy may have taken the name of another.
+                let has_left = |seen: &Lost<'_>| {
+                    let is_other = seen.file.inode != now.inode;
+                    content(&seen.file) != content(now)
+                        || is_other && all.contains(&instance(now))
+                        || is_other && self.same_file(seen, |_| true).is_some()
+                };
+                let is_known = seen.is_some();
+                if let Some(seen) = seen.filter(has_left) {
+                    lots.lost.push(seen);
+                    continue;
+                }
+                self.settled.insert(path, row.id);
+                self.unknown.extend((!is_known).then_some(path.as_str()));
+                continue;
+            }
+            match fs.stat(&row.path) {
+                Ok(stat) => lots.unlisted.push((index, fingerprint(&stat).inode)),
+                Err(error) if is_not_found(&error) => {
+                    lots.missing.insert(index);
+                    lots.lost.extend(seen);
+                }
+                Err(_) => {}
+            }
+        }
+        lots
+    }
+
+    /// Decides about the rows whose file belongs to another row, and those whose path does.
+    /// All of `displacing` have to leave, and the others in `in_the_way` only if their file is
+    /// somewhere else.
+    fn make_way(
+        &mut self,
+        library: &Library,
+        rows: &[KnownFile],
+        lost: &[Lost<'_>],
+        in_the_way: &HashSet<&str>,
+        displacing: &HashSet<&str>,
+    ) -> Changes {
+        let mut changes = Changes::default();
+        let counts = count(lost);
+        for lost in lost {
+            let is_displaced = displacing.contains(lost.path);
+            // A scan that died has added a row for the file, but not yet noted it.
+            let has_new_row = self
+                .same_file(lost, |path| self.unknown.contains(path))
+                .is_some();
+            if !has_new_row && !in_the_way.contains(lost.path) {
+                continue;
+            }
+            let row = &rows[lost.index];
+            match self.twin(lost, &counts, |path| !self.is_open(path)) {
+                Some(path) if self.claimed.insert(path) => {
+                    changes.merges.push(change(library, row, path));
+                }
+                Some(path) if !is_displaced => changes.spare.push((row.clone(), path.to_owned())),
+                _ if is_displaced => changes.displaced.push(row.clone()),
+                _ => {}
+            }
+        }
+        changes
+    }
+
+    fn is_open(&self, path: &str) -> bool {
+        !self.settled.contains_key(path) && !self.claimed.contains(path)
     }
 
     /// Rows whose path is spelled differently than the file, on a disk that ignores case.
@@ -266,79 +375,91 @@ impl<'a> Pool<'a> {
         found
     }
 
-    /// Finds renamed files by inode, size and time, and returns the movies that are left.
-    /// Hard links are the same file, so any of them will do.
+    /// Finds renamed files, and returns the movies that are left.
     fn same_files<'l>(&mut self, lost: Vec<Lost<'l>>, found: &mut Found<'a>) -> Vec<Lost<'l>> {
-        let by_content = self.by_content(&lost);
-        let mut rest = Vec::new();
-        for lost in lost {
-            let files = by_content.get(&content(&lost.file)).into_iter().flatten();
-            let same = files
-                .copied()
-                .filter(|path| self.files[*path].inode == lost.file.inode)
-                .filter(|path| self.is_open(path, lost.id));
-            match same.min_by_key(|path| self.is_merge(path)) {
-                Some(path) => {
-                    self.claimed.insert(path);
-                    found.push((lost.index, path));
-                }
-                None => rest.push(lost),
-            }
-        }
-        rest
+        self.claim(lost, found, |pool, lost| {
+            pool.same_file(lost, |path| pool.is_open(path))
+        })
     }
 
-    /// Finds files that were moved to another disk. Size and time have to be unique, because
-    /// some disks give many files the same time.
+    /// Finds files that were moved to another disk.
     fn copies<'l>(&mut self, lost: Vec<Lost<'l>>, found: &mut Found<'a>) -> Vec<Lost<'l>> {
-        let by_content = self.by_content(&lost);
-        let mut counts: HashMap<Content, usize> = HashMap::new();
-        for lost in &lost {
-            *counts.entry(content(&lost.file)).or_default() += 1;
-        }
+        let counts = count(&lost);
+        self.claim(lost, found, |pool, lost| {
+            pool.copy(lost, &counts, |path| pool.is_open(path))
+        })
+    }
+
+    fn claim<'l>(
+        &mut self,
+        lost: Vec<Lost<'l>>,
+        found: &mut Found<'a>,
+        find: impl Fn(&Self, &Lost<'l>) -> Option<&'a str>,
+    ) -> Vec<Lost<'l>> {
         let mut rest = Vec::new();
         for lost in lost {
-            let key = content(&lost.file);
-            let files = by_content.get(&key).into_iter().flatten();
-            let open: Vec<&'a str> = files
-                .copied()
-                .filter(|path| self.is_open(path, lost.id))
-                .collect();
-            let inodes: HashSet<u64> = open.iter().map(|path| self.files[*path].inode).collect();
-            let path = open.first().copied().filter(|path| {
-                let has_same_name = split_path(path).1 == split_path(lost.path).1;
-                counts[&key] == 1 && inodes.len() == 1 && (key.0 >= LARGE || has_same_name)
-            });
-            match path {
-                Some(path) => {
-                    self.claimed.insert(path);
-                    found.push((lost.index, path));
-                }
-                None => rest.push(lost),
+            if let Some(path) = find(self, &lost) {
+                self.claimed.insert(path);
+                found.push((lost.index, path));
+            } else {
+                rest.push(lost);
             }
         }
         rest
     }
 
-    fn is_merge(&self, path: &str) -> bool {
-        self.owners.contains_key(path) && !self.changed.contains(path)
+    /// Where files of removed movies were, and where they are now.
+    fn returning<'r>(&self, removed: &'r [RemovedMovie]) -> Vec<(&'r str, &'a str)> {
+        let mut files = HashSet::new();
+        let removed = removed.iter().enumerate().filter_map(|(index, movie)| {
+            let (path, file) = (movie.path.as_str(), movie.file?);
+            files
+                .insert(instance(&file))
+                .then_some(Lost { index, path, file })
+        });
+        let now = |lost: Lost<'r>| {
+            let path = self.same_file(&lost, |path| self.is_open(path))?;
+            Some((lost.path, path))
+        };
+        removed.filter_map(now).collect()
     }
 
-    /// The files that look like one of the lost ones. Empty files all look the same.
-    fn by_content(&self, lost: &[Lost<'_>]) -> HashMap<Content, Vec<&'a str>> {
-        let mut paths: HashMap<_, Vec<_>> = lost
-            .iter()
-            .filter(|lost| lost.file.size > 0)
-            .map(|lost| (content(&lost.file), Vec::new()))
-            .collect();
-        if !paths.is_empty() {
-            for (path, file) in self.files {
-                if let Some(paths) = paths.get_mut(&content(file)) {
-                    paths.push(path.as_str());
-                }
-            }
-        }
-        paths
+    fn alike(&self, lost: &Lost<'_>) -> impl Iterator<Item = &'a str> + '_ {
+        let alike = self.by_content.get(&content(&lost.file));
+        alike.into_iter().flatten().copied()
+    }
+
+    /// The file has the same inode, size and time. Any of several hard links will do.
+    fn same_file(&self, lost: &Lost<'_>, is_wanted: impl Fn(&str) -> bool) -> Option<&'a str> {
+        let mut files = self.alike(lost);
+        files.find(|path| self.files[*path].inode == lost.file.inode && is_wanted(path))
+    }
+
+    /// The file that a movie shares with another one.
+    fn twin(
+        &self,
+        lost: &Lost<'_>,
+        counts: &HashMap<Content, usize>,
+        is_wanted: impl Fn(&str) -> bool,
+    ) -> Option<&'a str> {
+        let same = self.same_file(lost, &is_wanted);
+        same.or_else(|| self.copy(lost, counts, is_wanted))
+    }
+
+    /// The file is a copy. Its size and time have to be unique, because some disks give many
+    /// files the same time.
+    fn copy(
+        &self,
+        lost: &Lost<'_>,
+        counts: &HashMap<Content, usize>,
+        is_wanted: impl Fn(&str) -> bool,
+    ) -> Option<&'a str> {
+        let files: Vec<_> = self.alike(lost).filter(|path| is_wanted(path)).collect();
+        let inodes: HashSet<u64> = files.iter().map(|path| self.files[*path].inode).collect();
+        let is_unique = counts.get(&content(&lost.file)) == Some(&1) && inodes.len() == 1;
+        let path = files.first().copied().filter(|_| is_unique)?;
+        let has_same_name = split_path(path).1 == split_path(lost.path).1;
+        (lost.file.size >= LARGE || has_same_name).then_some(path)
     }
 }
 

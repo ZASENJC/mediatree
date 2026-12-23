@@ -137,25 +137,41 @@ pub fn clear_watched(tx: &Transaction<'_>, movie_id: i64) -> Result<(), Storaged
     Ok(())
 }
 
-/// Whether removing this row would lose something a scan cannot find again: progress, tags
-/// (favorites are one), categories, chosen pictures and edited names.
+/// Whether removing this row would lose something a scan cannot find again: what
+/// [`is_in_use`] looks for, chosen pictures and edited names.
 ///
 /// Edits of a scraped movie look like scraped values and are not noticed.
 pub fn has_user_data(tx: &Transaction<'_>, movie_id: i64) -> Result<bool, StoragedError> {
-    tx.prepare_cached(
-        "SELECT EXISTS(SELECT 1 FROM user_data WHERE item_id=CAST(?1 AS TEXT) \
+    Ok(is_in_use(tx, movie_id)?
+        || exists(
+            tx,
+            "SELECT EXISTS(SELECT 1 FROM movies WHERE id=?1 AND ( \
+                (cover_local!='' AND instr(cover_local, '/')=0 AND COALESCE(cover_remote, '')='') \
+                OR (fanart_local!='' AND instr(fanart_local, '/')=0) \
+                OR (scraper_source IS NULL AND (actress!='' OR (title!='' AND title IS NOT clean_title \
+                    AND title IS NOT CASE WHEN json_valid(local_metadata) \
+                        THEN json_extract(local_metadata, '$.nfo.title') END)))))",
+            movie_id,
+        )?)
+}
+
+/// Whether a movie has progress, tags (favorites are one) or categories.
+pub(super) fn is_in_use(tx: &Transaction<'_>, movie_id: i64) -> Result<bool, StoragedError> {
+    let sql = "SELECT EXISTS(SELECT 1 FROM user_data WHERE item_id=CAST(?1 AS TEXT) \
              AND (playback_position_ticks!=0 OR play_count!=0 OR is_favorite!=0 OR played!=0)) \
          OR EXISTS(SELECT 1 FROM tags WHERE movie_id=?1) \
          OR EXISTS(SELECT 1 FROM categories, json_each( \
              CASE WHEN json_valid(movie_ids) THEN movie_ids ELSE '[]' END) AS member \
-             WHERE CAST(member.value AS TEXT)=CAST(?1 AS TEXT)) \
-         OR EXISTS(SELECT 1 FROM movies WHERE id=?1 AND ( \
-             (cover_local!='' AND instr(cover_local, '/')=0 AND COALESCE(cover_remote, '')='') \
-             OR (fanart_local!='' AND instr(fanart_local, '/')=0) \
-             OR (scraper_source IS NULL AND (actress!='' OR (title!='' AND title IS NOT clean_title \
-                 AND title IS NOT CASE WHEN json_valid(local_metadata) \
-                     THEN json_extract(local_metadata, '$.nfo.title') END)))))",
-    )
-    .and_then(|mut statement| statement.query_row([movie_id], |row| row.get(0)))
-    .map_err(sqlite_error)
+             WHERE CAST(member.value AS TEXT)=CAST(?1 AS TEXT))";
+    exists(tx, sql, movie_id)
+}
+
+pub(super) fn exists(
+    tx: &Transaction<'_>,
+    sql: &str,
+    movie_id: i64,
+) -> Result<bool, StoragedError> {
+    tx.prepare_cached(sql)
+        .and_then(|mut statement| statement.query_row([movie_id], |row| row.get(0)))
+        .map_err(sqlite_error)
 }

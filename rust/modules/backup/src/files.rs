@@ -73,8 +73,8 @@ pub async fn restore(
     } else {
         Source::Archive(path)
     };
-    let orphans = module.restore(source, None).await?;
-    Ok(succeeded("Backup restored successfully", orphans))
+    let restored = module.restore(source, None).await?;
+    Ok(succeeded("Backup restored successfully", restored).await)
 }
 
 impl Backup {

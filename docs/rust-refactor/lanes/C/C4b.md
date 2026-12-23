@@ -222,10 +222,9 @@ GET /api/movies?limit=2 -> HTTP/1.1 200 OK
 
 ## 7. `hot_swaps` 落库
 
-生产代码：`host::hotswap::swap_and_record`（`examples/record_swap.rs` 就是它的可复现调用）。实测一份真实 `runtime.db`：
+生产代码：`host::hotswap::swap_and_record`，可复现的调用见 `tests/hot_swap.rs::every_swap_is_written_to_hot_swaps`。当时用一个后来已删除的示例程序实测，得到一份真实 `runtime.db`：
 
 ```
-$ cargo run -q -p host --example record_swap -- /tmp/c4b-record
 host: 热替换记录已写入 runtime.db（hot_swaps#1，catalog -→1 outcome=refused）
 outcome = Some("签名校验失败：清单没有 signature 字段；未签名的模块不能热替换（只能停服切换）")
 hot_swaps#1 module=catalog -→1 version=1.3.00 sha=aaaaaaaa… outcome=refused reason=签名校验失败：…
@@ -288,7 +287,6 @@ cd <repo> && MT_DEMO_REPO=$PWD rust/tools/demo-p1/target/debug/demo-p1 run --sce
 | `rust/services/host/tests/supervision.rs` | 熔断器粘住的三条新断言（Retry 无效 / 1.2 s 后仍 disabled / Restart 被拒） |
 | `rust/services/host/tests/hot_swap.rs` | `every_swap_is_written_to_hot_swaps`（拒绝 + 激活两条落库路径） |
 | `rust/services/host/tests/wiring.rs` | **新增**：4 个集成测试（发现→真子进程、探针 degraded→ready、退出监视→退避重启、能力注册） |
-| `rust/services/host/examples/record_swap.rs`（+ `Cargo.toml`） | **新增**：可复现的 `hot_swaps` 取证程序 |
 | `rust/services/gateway/src/main.rs`（+ `Cargo.toml`） | **新增** `[[bin]] mt-gateway` |
 | `rust/services/storaged/src/main.rs`（+ `Cargo.toml`） | **新增** `[[bin]] mt-storaged` |
 | `rust/modules/catalog/src/main.rs`（+ `Cargo.toml`） | **新增** `[[bin]] mod-catalog`（tokio 从 dev-dep 升为 dep） |

@@ -144,6 +144,7 @@ fn compares_versions_as_decimal_numbers() {
     assert_eq!(newer.chosen(), "1.0.10");
 }
 
+/// DIFF-128.
 #[test]
 fn a_package_this_image_cannot_start_is_passed_over() {
     let installation = Installation::with("1.1.01", &["1.2.00"], "1.2.00", "");

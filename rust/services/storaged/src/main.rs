@@ -12,8 +12,9 @@ use storaged::{ErrorCode, Service, ServiceConfig, Writer, DATABASE_FILE};
 
 /// How long a starting process waits for its predecessor to let go of the database.
 const WAIT_FOR_DATABASE: Duration = Duration::from_secs(20);
-/// How long running requests may finish after a stop signal; the host kills after 30 s.
-const DRAIN: Duration = Duration::from_secs(25);
+/// How long running requests may finish after a stop signal. The host kills after eight
+/// seconds (`STORAGED_GRACE`), or sooner when the whole container stops.
+const DRAIN: Duration = Duration::from_secs(7);
 
 fn main() -> std::process::ExitCode {
     match run() {
