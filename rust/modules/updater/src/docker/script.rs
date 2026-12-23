@@ -1,11 +1,13 @@
 //! 在助手容器里执行的脚本：换上新容器，不能用就换回旧的。
 
 use super::container::Container;
-use super::replay::{image, with_compose};
+use super::replay::{image, uses_latest, with_compose};
 use crate::redact::quote;
 
 /// 数据目录在助手容器里的位置。
 pub const LOG_MOUNT: &str = "/out";
+/// 换容器的日志里，恢复命令的前一行。
+pub const RECOVERY: &str = "如果更新中断后服务没有恢复，请在宿主机执行：\n";
 /// 旧容器在换新期间改用的名字后缀。
 const PARKED: &str = "_mediatree_prev";
 /// 新容器要连续正常这么久才算成功。
@@ -29,15 +31,20 @@ pub fn swap(container: &Container, next: &str, new_image: &str) -> String {
     };
     // 更新中途断电时，用户照着日志就能恢复。
     let recovery = format!(
-        "如果更新中断后服务没有恢复，请在宿主机执行：\n\
-         docker container inspect {quoted} >/dev/null 2>&1 && {{ docker rm -f {name}; docker rename {quoted} {name}; }}; {revive}docker start {name}"
+        "{RECOVERY}docker container inspect {quoted} >/dev/null 2>&1 && {{ docker rm -f {name}; docker rename {quoted} {name}; }}; {revive}docker start {name}"
     );
     let rebuild = with_compose(container, |compose| {
         format!("docker rm -f {name} && {compose} up -d")
     });
-    let note = rebuild.as_ref().map(|_| {
-        format!("请把 Compose 文件里 MediaTree 的镜像改成 {new_image}；如果写的是 latest，请先执行一次 docker compose pull。否则以后重建容器可能会换回旧版本。")
-    });
+    let on_rebuild = "否则以后重建容器可能会换回旧版本。";
+    let (mut note, mut note_if_latest_follows) = (String::new(), String::new());
+    if rebuild.is_some() {
+        note = format!("请把 Compose 文件里 MediaTree 的镜像改成 {new_image}；如果写的是 latest，请先执行一次 docker compose pull。{on_rebuild}");
+        // 更新过一次之后，容器记下的就不再是文件里写的镜像。
+        if !uses_latest(container) {
+            note_if_latest_follows = format!("如果 Compose 文件里 MediaTree 的镜像写的是固定版本，请改成 {new_image}，{on_rebuild}");
+        }
+    }
     let rebuild = rebuild.map_or_else(
         || format!("请在宿主机执行 docker rm -f {name}，再用原来的 docker run 命令重建容器。"),
         |steps| format!("请{steps}"),
@@ -53,7 +60,8 @@ pub fn swap(container: &Container, next: &str, new_image: &str) -> String {
         ("image", new_image),
         ("old_image", &container.image),
         ("latest", &latest),
-        ("note", &note.unwrap_or_default()),
+        ("note", &note),
+        ("note_if_latest_follows", &note_if_latest_follows),
         ("rebuild", &rebuild),
         ("always", if always { "1" } else { "0" }),
         ("recovery", &recovery),

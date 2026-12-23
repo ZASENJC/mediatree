@@ -13,7 +13,7 @@ use networks::connects;
 use options::Options;
 pub use outcome::Outcome;
 use replay::{create_command, image, manual_advice};
-use script::{swap, LOG_MOUNT};
+use script::{swap, LOG_MOUNT, RECOVERY};
 pub use update::Docker;
 
 #[cfg(test)]

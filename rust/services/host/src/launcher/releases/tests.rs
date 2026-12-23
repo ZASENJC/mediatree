@@ -381,3 +381,31 @@ fn a_failure_that_cannot_be_recorded_is_still_final_for_this_process() {
     installation.point(CURRENT, "1.2.00");
     assert_eq!(installation.chosen(), "base");
 }
+
+/// DIFF-146: a version that cannot be chosen any more is not left without a word.
+#[test]
+fn a_current_version_with_an_unreadable_manifest_is_named() {
+    let files = ["manifest.json", "VERSION", "frontend/dist/index.html"];
+    for file in files {
+        let mut made = Installation::with("1.1.01", &["1.2.00", "1.3.00"], "1.3.00", "1.2.00");
+        assert_eq!(made.releases.unreadable(), None);
+        let path = made.dir.path().join("releases/1.3.00").join(file);
+        if file == "manifest.json" {
+            made.describe("1.3.00", "{");
+        } else {
+            std::fs::remove_file(path).expect("remove");
+        }
+        let found = made.releases.unreadable();
+        assert_eq!(found, Some(("1.3.00".to_string(), file)));
+        made.releases.give_up("1.3.00", "x");
+        assert_eq!(made.releases.unreadable(), None);
+        assert_eq!(made.chosen(), "1.2.00");
+    }
+    // DIFF-128: packages of the Python version, and those for another machine.
+    let made = Installation::with("1.1.01", &["1.2.00"], "1.2.00", "");
+    made.describe("1.2.00", r#"{"base_api": 2, "platform": "linux-riscv64"}"#);
+    assert_eq!(made.releases.unreadable(), None);
+    std::fs::remove_dir_all(made.dir.path().join("releases/1.2.00/bin")).expect("remove");
+    made.describe("1.2.00", "{");
+    assert_eq!(made.releases.unreadable(), None);
+}

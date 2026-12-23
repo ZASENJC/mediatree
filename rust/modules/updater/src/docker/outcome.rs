@@ -7,7 +7,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use super::RECOVERY;
+
 const FILE: &str = "docker-update.result";
+const LOG: &str = "docker-update.log";
 const DONE: &str = "done";
 const STUCK: &str = "stuck";
 const ROLLED_BACK: &str = "rolled back";
@@ -22,6 +25,8 @@ pub enum Outcome {
     Done(String),
     /// 新容器不能用，但旧容器已经不在，后面是原因和要用户做的事。
     Stuck(String),
+    /// 助手容器没有给出结果就不在了，新容器又不正常，后面是原因和要用户做的事。
+    Unconfirmed(String),
     /// 已经换回旧容器，原因可能是空的。
     RolledBack(String),
 }
@@ -42,14 +47,18 @@ impl Outcome {
         })
     }
 
-    /// 等助手容器给出结果，每隔 `pause` 看一次。
-    pub async fn wait(updates: &Path, pause: Duration) -> Self {
+    pub fn is_stuck(updates: &Path) -> bool {
+        matches!(Self::read(updates), Some(Self::Stuck(_)))
+    }
+
+    /// 等助手容器给出结果，每隔 `pause` 看一次。它已经不在时为 `None`，不会再有人换回旧容器。
+    pub async fn wait(updates: &Path, pause: Duration) -> Option<Self> {
         let modified = || fs::metadata(file(updates)).and_then(|found| found.modified());
         let (mut last, mut silent) = (modified().ok(), 0);
         while silent < SILENT_ROUNDS {
             match Self::read(updates) {
                 Some(Self::Watching) => {}
-                Some(outcome) => return outcome,
+                Some(outcome) => return Some(outcome),
                 None => break,
             }
             tokio::time::sleep(pause).await;
@@ -57,9 +66,23 @@ impl Outcome {
             silent = if now == last { silent + 1 } else { 0 };
             last = now;
         }
-        // 没有人再来换回旧容器，新容器就是结果。
         tracing::warn!("the helper container has gone without a result");
-        Self::Done(String::new())
+        None
+    }
+
+    /// 照日志里的命令换回旧容器后，它要知道更新没有成功。它是旧版本，只认得 `stuck`。
+    pub fn give_up(updates: &Path) {
+        if let Err(error) = fs::write(file(updates), format!("{STUCK}\n")) {
+            tracing::warn!(%error, "cannot record the result of an update");
+        }
+    }
+
+    /// 日志里断电后换回旧容器的命令。
+    pub fn recovery(updates: &Path) -> Option<String> {
+        let log = fs::read(updates.join(LOG)).ok()?;
+        let log = String::from_utf8_lossy(&log);
+        let (_, command) = log.rsplit_once(RECOVERY)?;
+        command.lines().next().map(str::to_owned)
     }
 
     /// 已经告诉用户的结果不再需要。

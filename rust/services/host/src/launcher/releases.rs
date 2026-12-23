@@ -30,6 +30,10 @@ pub(crate) const ATTEMPTS: u32 = 3;
 
 /// The runtime environment this image offers. A package that needs a newer one is not started.
 const BASE_API: u64 = 2;
+const MANIFEST: &str = "manifest.json";
+const PROGRAM: &str = "bin/mt-host";
+/// Without them an application is not started.
+const NEEDED: [&str; 3] = [PROGRAM, "VERSION", "frontend/dist/index.html"];
 const PLATFORM: &str = if cfg!(target_arch = "aarch64") {
     "linux-arm64"
 } else {
@@ -132,6 +136,26 @@ impl Releases {
     pub(crate) fn exhausted(&self) -> Option<String> {
         let current = self.read(CURRENT);
         (self.is_exhausted(&current) && !self.has_failed(&current)).then_some(current)
+    }
+
+    /// The version in use and its first damaged file, if that keeps it from being chosen.
+    /// A package without the program is one for the Python image.
+    pub(crate) fn unreadable(&self) -> Option<(String, &'static str)> {
+        let current = self.read(CURRENT);
+        if !is_version_name(&current) || self.has_failed(&current) {
+            return None;
+        }
+        let dir = self.dir.join(&current);
+        let is_there = |file: &&str| dir.join(file).is_file();
+        if !is_there(&PROGRAM) {
+            return None;
+        }
+        let file = if manifest(&dir).is_object() {
+            NEEDED.into_iter().find(|file| !is_there(file))?
+        } else {
+            MANIFEST
+        };
+        Some((current, file))
     }
 
     pub(crate) fn progress(&self, package: &str) -> Progress {
@@ -270,7 +294,7 @@ fn is_version_name(name: &str) -> bool {
 }
 
 fn manifest(dir: &Path) -> Value {
-    let manifest = std::fs::read(dir.join("manifest.json")).unwrap_or_default();
+    let manifest = std::fs::read(dir.join(MANIFEST)).unwrap_or_default();
     serde_json::from_slice(&manifest).unwrap_or_default()
 }
 
@@ -311,9 +335,7 @@ fn sha256(file: &Path) -> std::io::Result<String> {
 /// Whether `dir` holds an application this image can start. A Python package is none.
 fn is_application(dir: &Path) -> bool {
     let manifest = manifest(dir);
-    ["bin/mt-host", "VERSION", "frontend/dist/index.html"]
-        .iter()
-        .all(|file| dir.join(file).is_file())
+    NEEDED.iter().all(|file| dir.join(file).is_file())
         && manifest["platform"] == PLATFORM
         && manifest["base_api"]
             .as_u64()

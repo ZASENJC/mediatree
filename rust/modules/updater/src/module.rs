@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use mt_net::Transport;
+use mt_proc::Spec;
 use sdk::{InternalClient, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
 use serde_json::json;
 use tokio::sync::Mutex;
@@ -20,9 +21,13 @@ const RESTART_ATTEMPTS: u32 = 5;
 const REPLACED_WITHIN: Duration = Duration::from_secs(10 * 60);
 /// host 退回文件损坏的版本时，原因以它开头。
 const DAMAGED: &str = "程序文件已损坏";
+/// `mt-host ready` 自己最多等 5 秒，机器慢时留有余量。
+const READY_ANSWER: Duration = Duration::from_secs(20);
+/// 问这么多次还有没启动好的，就不再等，正常间隔下约 5 分钟。
+const READY_ROUNDS: u32 = 150;
 const DONE: &str = "更新已完成。";
 const WATCHING: &str =
-    "新版本已经启动，正在确认网页和各个模块都正常，可能要几分钟。如果有问题，会自动换回旧版本。";
+    "新版本已经启动，正在确认网页和各个模块都正常，可能要几分钟。如果有问题，会自动换回旧版本。确认完成之前，请不要执行 docker compose up。";
 
 /// 模块之外的东西，测试时换成替身。
 #[derive(Debug, Clone)]
@@ -193,6 +198,9 @@ impl Updater {
             return Outcome::forget(&self.packages().updates);
         }
         match status.status.as_str() {
+            "error" if by_image && Outcome::is_stuck(&self.packages().updates) => {
+                self.look_again(status);
+            }
             // 应用包更新的“校验中”是下载之后的一步，这里是新容器在等助手容器确认。
             "restarting" | "verifying" if by_image => self.confirm(&status),
             // 要用户做的事已经说过了，重建容器之后就不对了。
@@ -284,7 +292,13 @@ impl Updater {
         if outcome == Some(Outcome::Watching) {
             self.finish(status, "verifying", running, WATCHING);
             let updates = self.packages().updates.clone();
-            let outcome = async move { Outcome::wait(&updates, pause).await };
+            let module = Arc::clone(self);
+            let outcome = async move {
+                match Outcome::wait(&updates, pause).await {
+                    Some(outcome) => outcome,
+                    None => module.judge_alone().await,
+                }
+            };
             return self.report_later(status, running, outcome);
         }
         if !by_image && installed.overlay_active() && self.packages().is_on_trial(running) {
@@ -302,6 +316,59 @@ impl Updater {
             return self.report_later(status, running, outcome);
         }
         self.report(status, running, outcome);
+    }
+
+    /// 助手容器因为断电没有做完，只能自己看新版本是否正常。
+    async fn judge_alone(&self) -> Outcome {
+        let reason = match self.trouble().await {
+            Some(reason) if !reason.is_empty() => reason,
+            _ => return Outcome::Done(String::new()),
+        };
+        let updates = &self.packages().updates;
+        Outcome::give_up(updates);
+        let advice = match Outcome::recovery(updates) {
+            Some(command) => format!("要换回旧版本，请在宿主机执行：{command}"),
+            None => "详情见 data/updates/docker-update.log。".to_owned(),
+        };
+        Outcome::Unconfirmed(format!("{}。{advice}", reason.trim_end_matches('。')))
+    }
+
+    /// 上次说过新版本不正常。重启之后好了的话，不能再叫用户换回旧版本。
+    fn look_again(self: &Arc<Self>, status: Status) {
+        let module = Arc::clone(self);
+        tokio::spawn(async move {
+            let works = module
+                .trouble()
+                .await
+                .is_some_and(|reason| reason.is_empty());
+            if works && module.board.read().as_ref() == Some(&status) {
+                Outcome::forget(&module.packages().updates);
+                module.finish(&status, "success", &status.version, DONE);
+            }
+        });
+    }
+
+    /// 问 host 哪些部分不能用，全部正常时是空的，问不出来时为 `None`。还在启动的会等。
+    async fn trouble(&self) -> Option<String> {
+        let program = self.environment.locations.app.join("bin/mt-host");
+        let mut rounds = 0;
+        loop {
+            let spec = Spec::new(program.display().to_string(), ["ready"])
+                .with_timeout(Some(READY_ANSWER));
+            let answer = self.docker.processes.run(spec).await.ok()?;
+            let output = String::from_utf8_lossy(&answer.stdout);
+            let reason = output.lines().nth(1).unwrap_or_default().to_owned();
+            // 退出码见 host 的 `src/ready.rs`。
+            match answer.code {
+                Some(0) => return Some(String::new()),
+                Some(3) if rounds < READY_ROUNDS => rounds += 1,
+                Some(3 | 4) => return Some(reason),
+                // 正在撤销没有完成的恢复。
+                Some(5) => rounds = 0,
+                _ => return None,
+            }
+            tokio::time::sleep(self.environment.pause).await;
+        }
     }
 
     fn report_old_container(&self, status: &Status, reason: &str) {
@@ -337,6 +404,10 @@ impl Updater {
                 "error",
                 format!("新版本不能正常工作，旧容器也已经不在了，没法自动换回。{advice}"),
             ),
+            Some(Outcome::Unconfirmed(advice)) => (
+                "error",
+                format!("更新过程被打断，没能自动换回旧版本。新版本不正常：{advice}"),
+            ),
             // 换回旧容器时本进程马上会被停止，由旧容器报告。
             Some(Outcome::RolledBack(_) | Outcome::Watching) => return,
         };
@@ -357,7 +428,7 @@ impl Updater {
         });
     }
 
-    /// 当前状态。失败的版本后来已经装上时，改报成功。
+    /// 当前状态。失败的版本后来已经装上时，改报成功；装好的版本不再运行时，不再提它。
     pub(crate) fn status(&self) -> Status {
         let Some(status) = self.board.read() else {
             return self.board.write(Change {
@@ -366,6 +437,14 @@ impl Updater {
             });
         };
         let current = self.board.running.as_str();
+        let (running, done) = (Weight::of(current), Weight::of(&status.version));
+        let is_known = !running.is_unknown() && !done.is_unknown();
+        if status.status == "success" && is_known && running != done {
+            return self.board.write(Change {
+                status: "idle",
+                ..Change::default()
+            });
+        }
         let unchanged = status.still_running.as_deref() == Some(current);
         let caught_up = !unchanged && Weight::of(current) >= Weight::of(&status.version);
         if status.status == "error" && !status.version.is_empty() && caught_up {
