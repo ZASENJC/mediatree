@@ -1,5 +1,6 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { moveInMenu, useFocusScope } from '../sdk/useFocusScope'
 
 interface SortOption {
   key: string
@@ -12,6 +13,14 @@ interface Props {
   onChange: (key: string) => void
   variant?: 'select' | 'menu'
   size?: 'default' | 'heading'
+}
+
+function MenuPanel({ panelRef, onClose, ...props }: HTMLAttributes<HTMLDivElement> & {
+  panelRef: RefObject<HTMLDivElement>
+  onClose: () => void
+}) {
+  useFocusScope(panelRef, onClose)
+  return <div ref={panelRef} tabIndex={-1} onKeyDown={moveInMenu} {...props} />
 }
 
 export default memo(function SortDropdown({ options, current, onChange, variant = 'select', size = 'default' }: Props) {
@@ -73,19 +82,8 @@ export default memo(function SortDropdown({ options, current, onChange, variant 
         setPositionReady(false)
       }
     }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        setPositionReady(false)
-      }
-    }
-
     document.addEventListener('pointerdown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [open])
 
   useLayoutEffect(() => {
@@ -102,9 +100,10 @@ export default memo(function SortDropdown({ options, current, onChange, variant 
 
   if (variant === 'menu') {
     const menu = (
-      <div
-        ref={menuRef}
-        className="fixed z-[9999] min-w-[132px] origin-top-right translate-y-0 scale-100 overflow-hidden rounded-[18px] bg-[rgba(8,10,18,0.72)] p-1.5 opacity-100 shadow-[0_24px_80px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-[24px] backdrop-saturate-[160%] transition-[opacity,transform] duration-150"
+      <MenuPanel
+        panelRef={menuRef}
+        onClose={() => { setOpen(false); setPositionReady(false) }}
+        className="fixed z-[9999] outline-none min-w-[132px] origin-top-right translate-y-0 scale-100 overflow-hidden rounded-[18px] bg-[rgba(8,10,18,0.72)] p-1.5 opacity-100 shadow-[0_24px_80px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.10)] backdrop-blur-[24px] backdrop-saturate-[160%] transition-[opacity,transform] duration-150"
         style={{ top: menuPosition.top, left: menuPosition.left }}
         onPointerDown={e => e.stopPropagation()}
         role="menu"
@@ -121,12 +120,13 @@ export default memo(function SortDropdown({ options, current, onChange, variant 
                 selectOption(opt.key)
               }}
               onPointerDown={e => e.stopPropagation()}
-              className={`flex w-full select-none items-center justify-between rounded-xl border-0 bg-transparent px-3 py-[7px] text-left text-sm transition-colors duration-150 focus:outline-none [-webkit-tap-highlight-color:transparent] ${
+              className={`flex w-full select-none items-center justify-between rounded-xl border-0 bg-transparent px-3 py-[7px] text-left text-sm transition-colors duration-150 focus:outline-none focus-visible:bg-white/[0.12] focus-visible:text-white [-webkit-tap-highlight-color:transparent] ${
                 active
                   ? 'bg-white/[0.12] text-white'
                   : 'text-gray-300 hover:bg-white/[0.12] hover:text-white'
               }`}
               role="menuitemradio"
+              data-autofocus={active || undefined}
               aria-checked={active}
             >
               <span className="truncate">{opt.label}</span>
@@ -136,7 +136,7 @@ export default memo(function SortDropdown({ options, current, onChange, variant 
             </button>
           )
         })}
-      </div>
+      </MenuPanel>
     )
 
     return (
@@ -144,7 +144,7 @@ export default memo(function SortDropdown({ options, current, onChange, variant 
         <button
           type="button"
           onClick={toggleMenu}
-          className={`inline-flex ${isHeadingSize ? 'h-[1.125rem] w-[1.75rem]' : 'h-8 w-12'} select-none items-center justify-center rounded-full text-gray-200 shadow-[0_10px_26px_rgba(0,0,0,0.26),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition-all duration-200 hover:bg-white/[0.14] active:scale-95 focus:outline-none [-webkit-tap-highlight-color:transparent] ${
+          className={`inline-flex ${isHeadingSize ? 'h-[1.125rem] w-[1.75rem]' : 'h-8 w-12'} select-none items-center justify-center rounded-full text-gray-200 shadow-[0_10px_26px_rgba(0,0,0,0.26),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition-all duration-200 hover:bg-white/[0.14] active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 [-webkit-tap-highlight-color:transparent] ${
             open ? 'bg-white/[0.16]' : 'bg-white/[0.08]'
           }`}
           aria-label={`排序方式：${currentLabel}`}

@@ -5,6 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MediaTree</title>
     <link rel="icon" type="image/png" href="/site-logo.png" />
+    <script>
+      // 入口脚本或样式没加载到时，只有这段代码还能运行：先重试，不行再提示，不停在白屏。
+      (() => {
+        const RELOADS = 'mediatree:shell:boot_reloads'
+        const show = () => {
+          const box = document.createElement('div')
+          const button = document.createElement('button')
+          box.setAttribute('role', 'alert')
+          box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px;background:#0a0a0c;color:#fff;font:16px/1.6 sans-serif;text-align:center'
+          button.style.cssText = 'padding:8px 20px;border:0;border-radius:999px;background:#0a84ff;color:#fff;font:inherit;cursor:pointer'
+          button.textContent = '重新加载'
+          button.onclick = () => location.reload()
+          box.append('页面没有加载完整，可能是网络不稳定，或者服务刚重启。', button)
+          document.documentElement.append(box)
+        }
+        const retry = async (url, left) => {
+          try {
+            // 5xx 是服务还没好；404 多半是刚更新过，刷新才能拿到新地址。
+            if ((await fetch(url, { cache: 'reload' })).status >= 500) throw new Error()
+            const count = Number(sessionStorage.getItem(RELOADS))
+            if (count >= 2) return show()
+            sessionStorage.setItem(RELOADS, count + 1)
+            location.reload()
+          } catch {
+            if (left) setTimeout(retry, 2000, url, left - 1)
+            else show()
+          }
+        }
+        let failed = false
+        const onError = ({ target }) => {
+          const url = target.tagName === 'SCRIPT' ? target.src : target.rel === 'stylesheet' && target.href
+          if (failed || !url) return
+          failed = true
+          setTimeout(retry, 1000, url, 2)
+        }
+        addEventListener('error', onError, true)
+        addEventListener('load', () => {
+          removeEventListener('error', onError, true)
+          if (!failed) sessionStorage.removeItem(RELOADS)
+        })
+      })()
+    </script>
   </head>
   <body class="bg-dark-900 text-white">
     <div id="ambient-root" style="position:fixed;inset:0;pointer-events:none;z-index:0"></div>

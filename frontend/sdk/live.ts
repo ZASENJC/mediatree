@@ -1,5 +1,5 @@
 import { authHeaders } from './api/client'
-import { getApiBase, getToken, registerSessionResetHandler } from './api/session'
+import { getApiBase, getToken, registerSessionResetHandler, reportUnauthorized } from './api/session'
 
 /**
  * `GET /api/events` 的唯一连接（NDJSON，用 fetch 才能带 Authorization）。
@@ -64,7 +64,9 @@ async function connect() {
   }
   try {
     alive()
+    const sent = getToken()
     const res = await fetch(`${getApiBase()}/events`, { headers: authHeaders(), signal: own.signal, cache: 'no-store' })
+    if (res.status === 401) reportUnauthorized(sent)
     if ([401, 404, 405].includes(res.status)) {
       if (controller === own) setStatus('unsupported')
       return
@@ -146,6 +148,5 @@ registerSessionResetHandler(() => {
   disconnect()
   failures = 0
   setStatus('off')
-  // 令牌在本次回调之后才写入存储。
-  window.setTimeout(sync, 0)
+  sync()
 })

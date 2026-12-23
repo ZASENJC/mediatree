@@ -1,9 +1,10 @@
 import { useEffect, useState, useMemo, useRef, useCallback, useLayoutEffect, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { ModalPanel } from '../../components/ModalPanel'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { api, Movie, FolderNode, resolveApiUrl } from '../../sdk/api'
 import { getExcluded } from '../../sdk/store'
-import { getCached, setCache } from '../../sdk/cache'
+import { cacheGeneration, getCached, setCache } from '../../sdk/cache'
 import { hasDifferentMovies, ROOT_FOLDER, ROOT_FOLDER_TITLE } from '../../sdk/folders'
 import { saveScrollPos, useRestoreScroll } from '../../sdk/scroll'
 import { MovieCard } from '../../components/MovieCard'
@@ -104,9 +105,10 @@ export default function FolderPage() {
       setLoading(false)
       return
     }
+    const since = cacheGeneration()
     api.movies({ folder: folderPath, sort, limit: 2000, media_root: mediaRoot || undefined })
       .then((data) => {
-        setCache(cacheKey, { movies: data.movies })
+        setCache(cacheKey, { movies: data.movies }, since)
         if (seq !== loadSeqRef.current) return
         setAllMovies(data.movies)
         setLoading(false)
@@ -256,22 +258,13 @@ export default function FolderPage() {
   }, [activeBackdrop, fadeKey, folderEntering])
 
   const seasonTabs = useMemo(() => {
-    const seen = new Set<string>()
-    const tabs: SeasonTab[] = []
+    const counts = new Map<string, number>()
     for (const m of allMovies) {
       const levels = m.folder_levels || ''
-      if (levels === folderPath) continue
-      const rel = levels.startsWith(folderPath + '/') ? levels.slice(folderPath.length + 1) : ''
-      const top = rel.split('/')[0]
-      if (!top || seen.has(top)) continue
-      seen.add(top)
-      const count = allMovies.filter(m2 => {
-        const l = m2.folder_levels || ''
-        return l === `${folderPath}/${top}` || l.startsWith(`${folderPath}/${top}/`)
-      }).length
-      tabs.push({ name: top, path: `${folderPath}/${top}`, count })
+      const top = levels.startsWith(folderPath + '/') ? levels.slice(folderPath.length + 1).split('/')[0] : ''
+      if (top) counts.set(top, (counts.get(top) ?? 0) + 1)
     }
-    return tabs
+    return [...counts].map(([name, count]): SeasonTab => ({ name, path: `${folderPath}/${name}`, count }))
   }, [allMovies, folderPath])
 
   const isCollection = useMemo(() => folderPath === ROOT_FOLDER || hasDifferentMovies(allMovies), [allMovies, folderPath])
@@ -389,10 +382,10 @@ export default function FolderPage() {
     <>
       {overviewModal && folderInfoMovie && createPortal(
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-2xl" onClick={() => setOverviewModal(false)}>
-          <div className="glass-modal mx-4 max-h-[80vh] max-w-2xl overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
+          <ModalPanel aria-label="影片信息" onClose={() => setOverviewModal(false)} className="glass-modal mx-4 max-h-[80vh] max-w-2xl overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-semibold text-white">影片信息</h3>
-              <button onClick={() => setOverviewModal(false)} className="rounded-full p-1 text-gray-400 transition hover:bg-white/10 hover:text-white">&times;</button>
+              <button aria-label="关闭" onClick={() => setOverviewModal(false)} className="rounded-full p-1 text-gray-400 transition hover:bg-white/10 hover:text-white">&times;</button>
             </div>
             <h4 className="text-lg font-bold text-white mb-3">{folderInfoMovie.title || showTitle}</h4>
             {(folderInfoMovie.release_date || folderInfoMovie.duration != null || folderInfoMovie.genre || folderInfoMovie.director) && (
@@ -410,7 +403,7 @@ export default function FolderPage() {
                 <p className="whitespace-pre-line text-sm leading-relaxed text-gray-300">{folderOverviewText}</p>
               </>
             )}
-          </div>
+          </ModalPanel>
         </div>,
         document.body,
       )}

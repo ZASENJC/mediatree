@@ -31,6 +31,13 @@
 
 `revision` 大于 `after` 立即返回，否则等到有变化或 `wait_ms` 到期（到期返回当前内容）。任何状态、代次变化都让 `revision` 加一。gateway 循环长轮询；连不上 host 时保留现有路由表并每 500 ms 重试。host 自己的公开路由固定转发到 host socket。
 
+### 2.1 整个版本是否能用
+
+`GET /internal/ready` 不要求身份（套接字目录只有当前用户能进），返回 `{"restoring": bool, "missing": [{"id","trouble","reason"}]}`，内容是应用自带的服务里还不能用的那些，用户停用的不算。
+
+命令 `mt-host ready [忽略的模块…]` 读它。完整镜像更新时，旧容器里的更新器用 `docker exec` 在新容器里执行，所以**退出码和两行输出以后不能再改**：`0` 全部就绪、`3` 还在启动、`4` 有服务放弃了或镜像缺文件、`5` 正在撤销没做完的恢复、`1` 问不到；第一行是没就绪的服务名，第二行是原因。
+同理，`data/updates/docker-update.result` 由旧版本写、新版本读：第一行 `watching`、`done` 或 `rolled back`，后面是原因。
+
 ## 3. 账号与配置写入
 
 ### 3.1 判定（取代 CCR-006 / 008 的来源证明）
@@ -59,6 +66,12 @@
 - 落盘（临时文件、fsync、改名、目录 fsync）成功后才返回 `200 {"revision": n}`，随后发布 `config.changed`。
 - `setup` 只在 `auth_state == "setup"` 时成功；`expected_revision` 不符返回 `409 revision_conflict`。并发建号最多一个成功。
 - 日志、事件、错误里不出现令牌、密码、哈希。
+
+### 3.3 算出来的配置项与插件的配置（2026-12-23 增补）
+
+- `plugin_image_hosts`：字符串数组，启用中的上传插件在 `plugin.json` 的 `permissions.net` 里声明的网站，去重并排序。它不写进 `config.json`，不改变 `revision`，照常按清单的 `config_keys` 裁剪，目前只有 artwork 读取。插件启用、停用、更新或删除使名单变化时，host 发布 `config.changed`；模块收到任何 `config.changed` 都重新读取配置，不看 `revision`。
+- 名单只说明主机名合法。地址是否在内网由 `mt-net` 按 `Source::ThirdParty` 在每一跳检查。
+- 每个插件进程的清单都带 `scraper_http_timeout`，由 plugin-runner 用作单次请求的上限。插件自己仍然只读得到它在 `config_keys` 里声明的项。
 
 ## 4. 任务
 

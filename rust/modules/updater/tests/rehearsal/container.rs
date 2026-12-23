@@ -17,6 +17,8 @@ pub const BASE: &str = "1.2.00";
 const MODULES: [&str; 5] = ["catalog", "user-state", "scan", "backup", "updater"];
 const EPISODES: usize = 12;
 pub const SOON: Duration = Duration::from_secs(40);
+/// host 确认新版本可用要 60 秒，熔断和重试也在这个时间以内。
+pub const TRIAL: Duration = Duration::from_secs(100);
 
 /// 应用包有 8 MiB 的录制上限，所以包里放的是转去执行真实程序的脚本。
 pub fn runs(program: &str) -> String {
@@ -149,6 +151,12 @@ impl Container {
             let left = |id: &u32| *id != self.process.id() && process(*id).is_some();
             (!stopped.iter().any(left)).then_some(())
         });
+        // 重新开机后系统的开机编号会变，host 靠它知道上次不是启动失败。
+        let record = self.pointer("starting");
+        if let [version, attempt, _] = record.split_whitespace().collect::<Vec<_>>()[..] {
+            let starting = self.dir.join("data/releases/starting");
+            fs::write(starting, format!("{version} {attempt} before\n")).unwrap();
+        }
     }
 
     pub fn start(&mut self) {
@@ -319,8 +327,8 @@ impl Container {
         Some(text(&version["version"]).to_owned())
     }
 
-    /// 等到 `version` 完全启动，且没有别的版本留下的进程。返回更新状态。
-    pub fn settles_on(&self, version: &str, within: Duration) -> Value {
+    /// 等到 `version` 完全启动，且没有别的版本留下的进程。
+    pub fn runs(&self, version: &str, within: Duration) {
         until(within, version, || {
             (self.version()? == version).then_some(())
         });
@@ -332,7 +340,12 @@ impl Container {
             names.sort();
             (names == expected).then_some(())
         });
-        until(SOON, "the updater", || {
+    }
+
+    /// `version` 在运行，更新器也已经有了结果，返回它的状态。
+    pub fn settles_on(&self, version: &str, within: Duration) -> Value {
+        self.runs(version, within);
+        until(TRIAL, "the updater", || {
             let status = self.status()?;
             let is_settled = ["idle", "success", "error"].contains(&text(&status["status"]));
             is_settled.then_some(status)
@@ -347,8 +360,33 @@ impl Container {
             .to_owned()
     }
 
+    /// `status.json` 里的状态，不经过接口，更新途中也能马上读到。
+    pub fn recorded_status(&self) -> String {
+        let status = fs::read(self.dir.join("data/updates/status.json")).unwrap_or_default();
+        let status: Value = serde_json::from_slice(&status).unwrap_or_default();
+        status["status"].as_str().unwrap_or_default().to_owned()
+    }
+
+    /// 停住一个程序，好在它往下走之前断电。
+    pub fn freeze(&self, program: &str) {
+        let running = self.processes().into_iter();
+        let found = running.filter(|(_, name)| name == program);
+        let found: Vec<_> = found.map(|(id, _)| id).collect();
+        signal("-STOP", &found);
+    }
+
     pub fn release_dir(&self, version: &str) -> PathBuf {
         self.dir.join("data/releases").join(version)
+    }
+
+    /// 直接改回 `version`。等新版本确认之后再回滚要两分钟，反复做的演练用不起。
+    pub fn put_back(&mut self, version: &str) {
+        self.stop();
+        for (name, text) in [("current", version), ("starting", &format!("{version} ok"))] {
+            fs::write(self.release_dir(name), format!("{text}\n")).unwrap();
+        }
+        self.start();
+        self.runs(version, SOON);
     }
 
     /// 换掉 GitHub 上的版本。更新器启动时读取录制，所以要重启它。

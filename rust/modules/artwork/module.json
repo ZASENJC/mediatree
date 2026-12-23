@@ -47,7 +47,7 @@
     "net": ["image.tmdb.org", "www.themoviedb.org", "javdatabase.com", "bgm.tv", "bangumi.tv"],
     "exec": ["ffmpeg"]
   },
-  "config_keys": ["media_root"],
+  "config_keys": ["media_root", "plugin_image_hosts"],
   "state_version": 1,
   "resources": { "rss_soft_mb": 512 },
   "health": { "ready_timeout_ms": 10000 },

@@ -23,7 +23,7 @@ pub use log::one_line;
 pub use manifest::{Manifest, ManifestError};
 pub use mt_net::Source;
 pub use runner::{Description, Operation, PluginRunner, ResolveInput, ResolveMode};
-pub use runner::{RunnerConfig, ScrapeContext};
+pub use runner::{RunnerConfig, ScrapeContext, TIMEOUT_KEY};
 
 /// The interface version this crate hosts.
 pub const WIT_PACKAGE: &str = "mediatree:scraper@1.0.0";

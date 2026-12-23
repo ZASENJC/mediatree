@@ -163,7 +163,7 @@ host 启动每个进程时设置如下环境变量：
 - `metadata.apply_scraped` 和 `metadata.apply_movie` 可带 `javdb_cache {code, data}`，与影片行同一事务写入，供详情页补齐字段。
 - 新媒体根用 `scan.register_libraries` 登记。
 - `lease_held`、`maintenance_in_progress`、`busy` 可以重试；恢复成功后，旧租约和影片 ID 全部作废。
-- `database_damaged`（500）：库已损坏，只有 `admin.restore` 可用。`disk_full`（507）：磁盘满，没有改动；来自 `admin.restore` 时 `message` 是可以直接给用户看的中文。
+- `database_damaged`（500）：库已损坏，只有 `admin.restore` 可用。网关对外改答 503，附 `detail` 和 `code`（DIFF-145）。`disk_full`（507）：磁盘满，没有改动；来自 `admin.restore` 时 `message` 是可以直接给用户看的中文。
 
 | 命令 | 所有者 | Python 来源 | 租约 |
 |---|---|---|---|

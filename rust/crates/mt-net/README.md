@@ -17,7 +17,7 @@
 let transport = mt_net::transport_from_env()?;          // 每个进程一份
 let client = Client::new(transport.clone(), policy);    // 每个调用方一份，克隆共享请求间隔
 let response = client.fetch(Request::get(url), deadline).await?;
-let cover = fetch_image(transport.as_ref(), url, &headers, IMAGE_TIMEOUT).await?;
+let cover = fetch_image(transport.as_ref(), &plugin_hosts, url, &headers, IMAGE_TIMEOUT).await?;
 ```
 
 - `Client::with_hosts` 换主机名单，请求间隔不重置；`Hosts::with_host_of` 把用户配置的地址加进名单。
@@ -27,6 +27,8 @@ let cover = fetch_image(transport.as_ref(), url, &headers, IMAGE_TIMEOUT).await?
 
 - 每一跳都先核对主机名单，再等请求间隔，再发送。名单条目包含子域名；写了端口就只认该端口。
   单段域名和 `co.uk` 这类公共后缀会被拒绝；判断用的是简单规则，不认识 `github.io` 之类的托管域名。
+- `fetch_image` 只访问 5 个固定的图片网站和 `plugin_hosts`，后者是上传的插件声明的网站，按
+  `Source::ThirdParty` 处理，并且不带调用方的请求头，只发一个通用的 `User-Agent`。
 - `deadline` 覆盖等待间隔和全部跳转，过期后不再发起新的一跳。`Policy::timeout` 是等待上游
   响应的最长静默时间，与 httpx 的超时含义一致。
 - 响应体上限 8 MiB，策略只能调低。

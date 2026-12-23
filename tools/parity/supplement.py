@@ -26,7 +26,8 @@ from world import FIXED_MTIME, PASSWORD, REPO, USER, World
 sys.path.insert(0, str(REPO / "tools/golden"))
 import yaml_subset  # noqa: E402
 
-LIBRARY = "刁钻 100%"
+LIBRARY, STILLS = "刁钻 100%", "剧照"
+PICTURE = "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"  # 录制里有
 SUBTITLE = "1\n00:00:00,100 --> 00:00:01,900\n{}\n\n2\n00:00:02,000 --> 00:00:03,000\n第二行\n"
 TRADITIONAL = SUBTITLE.format("繁體中文字幕測試").replace("第二行", "第二行對白")
 ASS = "[Script Info]\nTitle: 测试\n\n[Events]\nFormat: Layer, Start, End, Style, Text\n" \
@@ -68,7 +69,13 @@ def add_media(fixtures: Path) -> None:
         (folder / f"{Path(name).stem}-{Path(name).suffix[1:]}{Path(name).suffix}").write_bytes(content)
     (root / "空文件").mkdir()
     (root / "空文件/空文件.mkv").touch()
-    for path in [*root.rglob("*"), root]:
+    stills = fixtures / STILLS
+    for name in ("剧集/剧集 S01E01.mkv", "剧集/剧集 S01E02.mkv", "电影/电影.mkv"):
+        (stills / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(video, stills / name)
+    for name in ("剧集/剧集 S01E01-thumb.jpg", "电影/电影.jpg"):
+        shutil.copy(fixtures / "media/JAV/SNIS-001/poster.jpg", stills / name)
+    for path in [*root.rglob("*"), root, *stills.rglob("*"), stills]:
         os.utime(path, (FIXED_MTIME, FIXED_MTIME))
 
 
@@ -76,17 +83,22 @@ def seed(world: World, name: str) -> Path:
     """旧版扫描好新加的媒体库，两边从同一份结果开始，影片编号就相同。"""
     data = world.corpus_data(name)
     side = world.python(data)
-    root = str(world.fixtures / LIBRARY)
-    for request in (("POST", "/api/library-settings", {"media_root": root, "scraper": "none"}),
-                    ("GET", "/api/scan?" + urlencode({"media_root": root}))):
-        status, answer = side.call(*request, auth=(USER, PASSWORD))
-        if status != 200:
-            raise RuntimeError(f"准备数据失败：{request[1]} → {status} {answer!r}")
+    for root in (str(world.fixtures / LIBRARY), str(world.fixtures / STILLS)):
+        for request in (("POST", "/api/library-settings", {"media_root": root, "scraper": "none"}),
+                        ("GET", "/api/scan?" + urlencode({"media_root": root}))):
+            status, answer = side.call(*request, auth=(USER, PASSWORD))
+            if status != 200:
+                raise RuntimeError(f"准备数据失败：{request[1]} → {status} {answer!r}")
     side.stop()
     with sqlite3.connect(data / "browser.db") as database:
         database.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         database.execute("UPDATE movies SET javdb_thumbnails=? WHERE path LIKE '%/SNIS-001.mkv'",
-                         (json.dumps(["https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"]),))
+                         (json.dumps([PICTURE]),))
+        # 刮削过的样子：都有来源封面，第二集的已经被旧版换成了剧照。
+        source = "UPDATE movies SET tmdb_id=1, scraper_source='tmdb', cover_remote=? WHERE media_root=?"
+        database.execute(source, (PICTURE, str(world.fixtures / STILLS)))
+        database.execute("UPDATE movies SET cover_local='4bcf61ea241051a2' WHERE media_root=? "
+                         "AND path NOT LIKE '%E02.mkv'", (str(world.fixtures / STILLS),))
     database.close()
     return data
 
@@ -110,6 +122,7 @@ class Requests:
     def __init__(self, world: World, data: Path | None) -> None:
         self.routes = yaml_subset.load_file(REPO / "contracts/routes.yaml")["routes"]
         self.values = {"media": str(world.fixtures / "media"), "tricky": str(world.fixtures / LIBRARY),
+                       "stills": str(world.fixtures / STILLS),
                        "empty": str(world.fixtures / "upstream")}
         self.cases: list[dict] = []
         if data:
@@ -200,6 +213,7 @@ class Requests:
         corpus.mkdir()
         shutil.copytree(assets, corpus / "assets")
         (corpus / "assets/fake.tar.gz").write_bytes(b"not gzip")
+        shutil.copy(REPO / "rust/modules/subtitles/tests/fixtures/chinese.ttf", corpus / "assets/中文 字体.ttf")
         with tarfile.open(corpus / "assets/nothing.tar.gz", "w:gz") as archive:
             archive.add(corpus / "assets/corpus-upload.txt", "readme.txt")
         lines = "".join(json.dumps(case, ensure_ascii=False) + "\n" for case in self.cases)

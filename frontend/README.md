@@ -116,6 +116,7 @@ E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e
 合入后照常全跑，不要写成 `test.skip`。
 `@replay` 的用例要回放录制的上游响应，只有 `serve-rust.sh` 支持，对着 Python 后端跑时排除它。
 
+`E2E_BASE_URL` 必须写明，没设就报错：本机可能同时有别人的测试后端，不能猜端口。
 `E2E_CHROMIUM` 可指定浏览器路径，默认 `/usr/bin/chromium`。
 
 ## 关于 `frontend/android/`

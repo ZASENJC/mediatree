@@ -40,6 +40,19 @@ export const SETTINGS_SOURCES = [
   'features/settings/UpdatePanel.tsx',
   'features/settings/ChangelogModal.tsx',
   'features/settings/ServicesPanel.tsx',
+  'features/settings/FontsPanel.tsx',
+] as const
+
+/** 首页同样拆成多个文件，按页面上从上到下的顺序排列，先后顺序的断言才有意义。 */
+export const HOME_SOURCES = [
+  'features/home/ContinueStrip.tsx',
+  SRC.home,
+  'features/home/FolderGrid.tsx',
+  'features/home/homeCards.ts',
+  'features/home/useFolderActions.tsx',
+  'features/home/useFolderCover.tsx',
+  'features/home/useFolderScrape.ts',
+  'features/home/FolderScrapeModal.tsx',
 ] as const
 
 export type SourcePathKey = keyof typeof SRC

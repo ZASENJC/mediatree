@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { moveInMenu, useFocusScope } from '../sdk/useFocusScope'
 
 export interface ContextMenuItem {
   label: string
@@ -26,6 +27,7 @@ const containerStyle: React.CSSProperties = {
   backdropFilter: 'blur(24px) saturate(160%)',
   padding: '6px',
   minWidth: 132,
+  outline: 'none',
 }
 
 const itemBase: React.CSSProperties = {
@@ -61,6 +63,9 @@ export default function ContextMenu({ x, y, items, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
   const [hoverIdx, setHoverIdx] = useState(-1)
+  // 页面上没有焦点时（在卡片上点右键）聚焦第一项会显示键盘焦点框，改为聚焦菜单本身。
+  const [focusFirst] = useState(() => document.activeElement !== document.body)
+  useFocusScope(ref, onClose)
 
   useEffect(() => {
     if (activeOnClose && activeOnClose !== onClose) {
@@ -102,11 +107,12 @@ export default function ContextMenu({ x, y, items, onClose }: Props) {
 
   // `.media-grid` 的 contain 会让 fixed 按网格定位，所以放到 body 下。
   return createPortal(
-    <div ref={ref} role="menu" style={{ ...containerStyle, left: pos.x, top: pos.y }}>
+    <div ref={ref} role="menu" tabIndex={-1} onKeyDown={moveInMenu} style={{ ...containerStyle, left: pos.x, top: pos.y }}>
       {items.map((item, i) => (
         <button
           key={i}
           role="menuitem"
+          data-autofocus={(focusFirst && i === 0) || undefined}
           onClick={(e) => {
             e.stopPropagation()
             item.onClick()

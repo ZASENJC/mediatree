@@ -19,11 +19,13 @@
  * that file is **live** (three importers) and must not be deleted.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { FeatureContext, MountProps } from '../../sdk/context/types'
 import type { FolderNode, Movie } from '../../sdk/api/types'
 import { hasRootFolder, replaceRootFolder, ROOT_FOLDER } from '../../sdk/folders'
 import { WatchedBadge } from '../../components/WatchedBadge'
+import { CardLink } from '../../components/CardLink'
+import { ModalPanel } from '../../components/ModalPanel'
 import SortDropdown from '../../components/SortDropdown'
 import { useRestoreScroll } from '../../sdk/scroll'
 import { BROWSE_SORT_OPTIONS } from '../../sdk/sortOptions'
@@ -73,6 +75,14 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
   useEffect(() => {
     runtime.publishSnapshotInputs({ sort, searchQuery: codeQuery, folder, page })
   }, [runtime, sort, codeQuery, folder, page])
+
+  // 页面开着时网址里的筛选变了，例如从某位演员的影片点回“浏览”。
+  useEffect(() => {
+    setFolder(initFolder)
+    setActress(initActress)
+    setStaff(initStaff)
+    setCodeQuery(initCode)
+  }, [initFolder, initActress, initStaff, initCode])
 
   // Restored snapshots: open on the page the previous version was showing.
   useEffect(() => {
@@ -245,17 +255,20 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
       {sortedFolders.length === 0 ? (
         <p className="text-xs text-gray-600 px-2">无文件夹</p>
       ) : (
-        sortedFolders.map(node => (
-          <TreeItem
-            key={node.path}
-            node={node}
-            selectedPath={folder}
-            onSelect={handleFolderSelect}
-            excluded={excluded}
-            onToggleExclude={toggleExclude}
-            depth={0}
-          />
-        ))
+        <TreeChildren
+          nodes={sortedFolders}
+          render={node => (
+            <TreeItem
+              key={node.path}
+              node={node}
+              selectedPath={folder}
+              onSelect={handleFolderSelect}
+              excluded={excluded}
+              onToggleExclude={toggleExclude}
+              depth={0}
+            />
+          )}
+        />
       )}
     </div>
   )
@@ -307,7 +320,9 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
             className={`absolute inset-0 bg-black/20 ${mobileTreeClosing ? 'mobile-folder-backdrop-out' : 'mobile-folder-backdrop-in'}`}
             onClick={closeMobileTree}
           />
-          <aside
+          <ModalPanel
+            aria-label="文件夹"
+            onClose={closeMobileTree}
             className={`mobile-folder-drawer absolute left-0 top-0 flex h-full w-[82vw] max-w-xs flex-col overflow-hidden rounded-r-[2rem] bg-[rgba(8,10,18,0.86)] p-4 shadow-[24px_0_80px_rgba(0,0,0,0.42),inset_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-2xl ${mobileTreeClosing ? 'mobile-folder-drawer-out' : 'mobile-folder-drawer-in'}`}
           >
             <div className="mb-3 flex items-center justify-between">
@@ -324,7 +339,7 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
               </button>
             </div>
             {renderFolderTree('min-h-0 flex-1')}
-          </aside>
+          </ModalPanel>
         </div>
       )}
 
@@ -361,10 +376,6 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
                 {movies.map((movie, index) => (
                   <div
                     key={movie.id}
-                    onClick={() => {
-                      runtime.saveScroll()
-                      ctx.navigate(`/detail/${movie.id}`)
-                    }}
                     className="glass-card apple-focus home-poster-card media-grid-card group cursor-pointer overflow-hidden"
                     style={
                       {
@@ -372,7 +383,15 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
                       } as CSSProperties
                     }
                   >
-                    <div className="relative aspect-[2/3] overflow-hidden bg-white/[0.04]">
+                    <CardLink
+                      href={`/detail/${movie.id}`}
+                      aria-label={getDisplayTitle(movie)}
+                      onOpen={() => {
+                        runtime.saveScroll()
+                        ctx.navigate(`/detail/${movie.id}`)
+                      }}
+                      className="relative aspect-[2/3] overflow-hidden bg-white/[0.04]"
+                    >
                       <img
                         src={runtime.api.coverUrl(movie.id)}
                         alt={movie.code}
@@ -409,7 +428,7 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
                           {movie.duration && <span className="shrink-0">{movie.duration}分</span>}
                         </div>
                       </div>
-                    </div>
+                    </CardLink>
                   </div>
                 ))}
               </div>
@@ -492,6 +511,7 @@ function TreeItem({
             e.stopPropagation()
             onToggleExclude(node.path)
           }}
+          aria-label={`显示“${node.name}”里的影片`}
           className="h-3 w-3 shrink-0 cursor-pointer rounded accent-apple-blue"
         />
         <span
@@ -506,19 +526,48 @@ function TreeItem({
           </span>
         )}
       </div>
-      {open &&
-        hasChildren &&
-        node.children!.map(child => (
-          <TreeItem
-            key={child.path + (child.name || '')}
-            node={child}
-            selectedPath={selectedPath}
-            onSelect={onSelect}
-            excluded={excluded}
-            onToggleExclude={onToggleExclude}
-            depth={depth + 1}
-          />
-        ))}
+      {open && hasChildren && (
+        <TreeChildren
+          nodes={node.children!}
+          render={child => (
+            <TreeItem
+              key={child.path + (child.name || '')}
+              node={child}
+              selectedPath={selectedPath}
+              onSelect={onSelect}
+              excluded={excluded}
+              onToggleExclude={onToggleExclude}
+              depth={depth + 1}
+            />
+          )}
+        />
+      )}
     </div>
+  )
+}
+
+const TREE_BATCH = 200
+const TREE_ROW_HEIGHT = 32
+
+/** 上千个子目录一次画出来会卡住页面：先画一批，其余占好高度，滚到时再补。 */
+function TreeChildren({ nodes, render }: { nodes: FolderNode[]; render: (node: FolderNode) => ReactNode }) {
+  const [shown, setShown] = useState(TREE_BATCH)
+  const restRef = useRef<HTMLDivElement>(null)
+  const rest = nodes.length - shown
+  useEffect(() => {
+    const element = restRef.current
+    if (!element) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setShown(count => count + TREE_BATCH)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [shown, nodes])
+
+  return (
+    <>
+      {nodes.slice(0, shown).map(render)}
+      {rest > 0 && <div ref={restRef} style={{ height: rest * TREE_ROW_HEIGHT }} />}
+    </>
   )
 }

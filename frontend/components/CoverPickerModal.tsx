@@ -1,3 +1,5 @@
+import { ModalPanel } from './ModalPanel'
+
 interface CoverItem {
   url: string
   source: string
@@ -30,7 +32,7 @@ export default function CoverPickerModal({
   onClose,
 }: CoverPickerModalProps) {
   return (
-    <div className="glass-modal max-h-[85vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-5">
+    <ModalPanel aria-label={title || '更换封面'} onClose={onClose} className="glass-modal max-h-[85vh] w-full max-w-3xl overflow-y-auto p-4 sm:p-5">
       <h2 className="mb-1 text-lg font-bold text-white">{title || '更换封面'}</h2>
       <p className="mb-4 text-xs text-gray-500">
         {subtitle || (backdrops && backdrops.length > 0
@@ -49,10 +51,11 @@ export default function CoverPickerModal({
           <h3 className="mb-2 text-sm font-medium text-gray-400">封面图 (竖屏海报)</h3>
           <div className="mb-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
             {covers.map((c, i) => (
-              <div
+              <button
                 key={i}
+                type="button"
                 onClick={() => onSelectCover(c.url)}
-                className="group cursor-pointer overflow-hidden rounded-2xl bg-white/[0.04] transition-all hover:shadow-glow"
+                className="group flex cursor-pointer flex-col text-left overflow-hidden rounded-2xl bg-white/[0.04] transition-all hover:shadow-glow"
               >
                 <div className="aspect-[2/3]">
                   <img src={c.url} alt={c.source} className="h-full w-full object-cover" />
@@ -65,7 +68,7 @@ export default function CoverPickerModal({
                     <p className="text-[9px] text-gray-600">{c.width}x{c.height}</p>
                   )}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </>
@@ -76,16 +79,17 @@ export default function CoverPickerModal({
           <h3 className="mb-2 mt-4 text-sm font-medium text-gray-400">背景图 (横屏 Fanart)</h3>
           <div className="mb-4 grid grid-cols-2 gap-3">
             {backdrops.map((b, i) => (
-              <div
+              <button
                 key={i}
+                type="button"
                 onClick={() => onSelectBackdrop?.(b.url)}
-                className="cursor-pointer overflow-hidden rounded-2xl bg-white/[0.04] transition-all hover:shadow-glow"
+                className="flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-white/[0.04] transition-all hover:shadow-glow"
               >
                 <div className="aspect-video">
                   <img src={b.url} alt={b.source} className="h-full w-full object-cover" />
                 </div>
                 <div className="p-1 text-center text-[9px] text-gray-500">{b.source}</div>
-              </div>
+              </button>
             ))}
           </div>
         </>
@@ -105,6 +109,6 @@ export default function CoverPickerModal({
           取消
         </button>
       </div>
-    </div>
+    </ModalPanel>
   )
 }

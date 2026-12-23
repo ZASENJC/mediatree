@@ -20,9 +20,16 @@ import sys
 import time
 from pathlib import Path
 
+from supplement import PICTURE
 from world import FIXED_MTIME, PASSWORD, USER, World, build
 
 LIBRARY, HOME = "media", "家庭录像"
+# 两版扫描后封面不同的影片（DIFF-134）：旧版拿剧照和别的影片的图，也换掉用户选的。没有封面时显示截图。
+COVERS = {"python": {"葬送的芙莉莲 S01E01.mkv": "葬送的芙莉莲 S01E01.still.jpg",
+                     "葬送的芙莉莲 S01E02.mkv": "葬送的芙莉莲 S01E01.still.jpg",
+                     "中文剧名 第二集.mkv": "中文剧名 第一集.jpg", "SNIS-001.mkv": "poster.jpg"},
+          "rust": {"葬送的芙莉莲 S01E01.mkv": "poster.jpg", "葬送的芙莉莲 S01E02.mkv": "poster.jpg",
+                   "中文剧名 第二集.mkv": ""}}
 KEPT, RENAMED, GONE = "生日 100% #1.mkv", "改名-{}.mkv", "会消失.mkv"
 HOUR = 3600
 RENAMED_FIELDS = {"code", "clean_title", "display_title", "episode_label", "local_metadata"}
@@ -225,9 +232,27 @@ class Route:
         self.checks.equal(f"[{title}] 上一站的登录仍有效", 200, status)
         user.scan()
         rescanned = seen_by(user, self.libraries)
+        for path, detail in rescanned["资料"].items():
+            if Path(path).name in COVERS[user.side.name]:
+                self.checks.equal(f"[{title}] {Path(path).name} 扫描后的封面",
+                                  (COVERS[user.side.name][Path(path).name], True),
+                                  (Path(detail["cover_local"] or "").name, len(rescanned["封面"][path]) > 3))
+                detail["cover_local"] = after["资料"][path]["cover_local"]
+                rescanned["封面"][path] = after["封面"][path]
         rescanned["资料"] = after_scan(after["资料"], rescanned["资料"])
         for name, before in after.items():
             self.checks.equal(f"[{title}] 重新扫描后的{name}", before, rescanned[name])
+
+    def covers(self, user: User, title: str, movie: int) -> None:
+        """用户选的封面，上传的和用网址的，新版扫描后还在（DIFF-134）。旧版会换掉。"""
+        chosen = (self.world.fixtures / "http-corpus/assets/cover.jpg").read_bytes()
+        poster = user.id("SNIS-001.mkv")  # 文件夹里有 poster.jpg
+        user.call("POST", f"/api/movies/{poster}/cover", upload=("cover.jpg", chosen))
+        user.call("POST", f"/api/movies/{movie}/cover", {"url": PICTURE})
+        before = [user.call("GET", f"/api/cover/{one}") for one in (poster, movie)]
+        user.scan()
+        after = [user.call("GET", f"/api/cover/{one}") for one in (poster, movie)]
+        self.checks.equal(f"[{title}] 用户选的封面扫描后还在", True, before == after)
 
     def use(self, user: User, number: int, title: str) -> None:
         check = self.checks.equal
@@ -253,6 +278,8 @@ class Route:
         picture = "http-corpus/assets/cover.jpg" if number % 2 else "media/JAV/SNIS-001/poster.jpg"
         user.call("POST", f"/api/movies/{kept}/cover",
                   upload=("cover.jpg", (self.world.fixtures / picture).read_bytes()))
+        if user.side.name == "rust":
+            self.covers(user, title, renamed)
         password = f"新密码-{number}-Pass"
         user.call("POST", "/api/auth/change-password", {
             "old_username": USER, "old_password": self.password,

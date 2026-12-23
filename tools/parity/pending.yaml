@@ -1,12 +1,5 @@
 # 已经决定要修、还没修好的差异。格式同 expected.yaml，修好后从这里删掉。
+# 不登记的缺陷没有 DIFF，用 reason 写明是什么。
 responses:
 
 database:
-  - diff: DIFF-130  # 有 NFO 和海报的影片没有联网补全空缺
-    since: catalog.setup_save.normal
-    table: movies
-    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
-    columns: [original_title, overview, release_date, cover_local, cover_remote, fanart_local,
-              javdb_score, javdb_likes, javdb_thumbnails, tmdb_id, tmdb_type, cast, crew,
-              scraper_source, source_id, scraper_raw, genre, studios, tagline, status,
-              content_rating]

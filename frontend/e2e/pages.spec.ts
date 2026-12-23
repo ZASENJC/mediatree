@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { callApi, findMovie, openSettings, PASSWORD, supports, USER } from './helpers'
+import { callApi, chooseTranscode, findMovie, openSettings, PASSWORD, supports, USER, type MovieRow } from './helpers'
 
 test.describe('登录', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test('未登录打开深链接时显示登录页，密码不对有提示，登录后进入首页', async ({ page }) => {
+  test('未登录打开深链接时显示登录页，密码不对有提示，登录后回到原来的页面', async ({ page }) => {
     await page.goto('/favorites')
     await page.getByPlaceholder('输入账号').fill(USER)
     await page.getByPlaceholder('输入密码').fill('wrong-password')
@@ -14,6 +14,7 @@ test.describe('登录', () => {
     await page.getByPlaceholder('输入密码').fill(PASSWORD)
     await page.getByRole('button', { name: '登录' }).click()
     await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/favorites$/)
   })
 })
 
@@ -63,6 +64,63 @@ test('从文件夹或影片返回时，回到原来的滚动位置', async ({ pa
     await expect(page.locator(cards).last()).toBeVisible()
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY)), { message: `${url} 返回后的位置` }).toBe(before)
   }
+})
+
+test('首页改了文件夹，进去就是新内容；在详情页收藏后回来再进也是', async ({ page }) => {
+  await page.goto('/')
+  const card = page.locator('.home-poster-card', { hasText: '葬送的芙莉莲' })
+  const episodes = page.locator('.folder-episode-grid .media-grid-card.cursor-pointer')
+  const watched = episodes.getByTitle('已看', { exact: true })
+  const openFolder = async () => {
+    await card.locator('.home-poster-cover').click({ position: { x: 20, y: 60 } })
+    await expect(episodes).not.toHaveCount(0)
+  }
+  // 先进一次，让文件夹页记住旧内容。
+  await openFolder()
+  const count = await episodes.count()
+  await expect(watched).toHaveCount(0)
+  await page.goBack()
+
+  await card.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+  await page.locator('.glass-modal input').first().fill('葬送的芙莉莲（改）')
+  await page.locator('.glass-modal').getByRole('button', { name: '保存' }).click()
+  await expect(card).toContainText('葬送的芙莉莲（改）')
+  await card.hover()
+  await card.getByRole('button', { name: '标记已看' }).click()
+  await expect(card.getByRole('button', { name: '取消已看' })).toBeVisible()
+  await openFolder()
+  await expect(page.locator('main')).toContainText('葬送的芙莉莲（改）')
+  await expect(watched).toHaveCount(count)
+
+  const favorite = (name: string) => page.getByRole('button', { name, exact: true })
+  await episodes.first().click()
+  await favorite('收藏').click()
+  await expect(favorite('已收藏')).toBeVisible()
+  await page.goBack()
+  await episodes.first().click()
+  await expect(favorite('已收藏')).toBeVisible()
+  await favorite('已收藏').click()
+  await expect(favorite('收藏')).toBeVisible()
+
+  // 反过来：在文件夹页取消已看，回到首页也跟着变。
+  await page.goBack()
+  await episodes.first().hover()
+  const saved = page.waitForResponse(res => res.request().method() !== 'GET' && res.url().includes('/watched'))
+  await episodes.first().getByRole('button', { name: '取消已看' }).click()
+  await saved
+  await expect(watched).toHaveCount(count - 1)
+  await page.goBack()
+  await expect(card.getByRole('button', { name: '标记已看' })).toBeAttached()
+  await expect(card.getByTitle('未观看 1 集')).toBeVisible()
+
+  // 在文件夹页改标题，当前页也要跟着变。
+  await openFolder()
+  await episodes.first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+  await page.locator('.glass-modal input').first().fill('葬送的芙莉莲 第一集（改）')
+  await page.locator('.glass-modal').getByRole('button', { name: '保存' }).click()
+  await expect(page.locator('.folder-episode-grid')).toContainText('葬送的芙莉莲 第一集（改）')
 })
 
 test('不存在的影片显示未找到', async ({ page }) => {
@@ -120,9 +178,10 @@ test('播放器菜单里选转码，改用转码流继续播放', async ({ page 
 async function pretendLong(page: Page, playsDirectly = false) {
   await page.route('**/api/media-info/*', async route => {
     const response = await route.fetch()
+    const info = await response.json()
     // 直连能播时，视频自己的时长会盖掉它，所以等视频先读完。
     if (playsDirectly) await page.waitForFunction(() => (document.querySelector<HTMLVideoElement>('video.art-video')?.readyState ?? 0) > 0)
-    await route.fulfill({ response, json: { ...await response.json(), duration: 1200 } })
+    await route.fulfill({ response, json: { ...info, duration: 1200 } })
   })
   await page.route(/\/api\/stream\/.*transcode/, route => route.continue({ url: route.request().url().replace(/start=[\d.]+/, 'start=0') }))
 }
@@ -145,15 +204,12 @@ test('转码播放时按整部影片显示时间和跳转', async ({ page }) => 
   await page.goto(`/detail/${movie.id}`)
   const video = page.locator('video.art-video')
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
-  const chooseTranscode = async (mode: string) => {
-    await page.locator('.art-video-player').hover()
-    const entry = page.locator('[data-name=setting_transcode]:visible')
-    if (!(await entry.count())) await page.locator('.art-control-setting').click()
-    await entry.click()
-    await page.locator('.art-setting-item:visible').getByText(mode, { exact: true }).click()
-  }
-  await chooseTranscode('完整转码')
+  const rate = () => video.evaluate((el: HTMLVideoElement) => el.playbackRate)
+  await video.evaluate((el: HTMLVideoElement) => { el.playbackRate = 2 })
+  await chooseTranscode(page, '完整转码')
   await expect(video).toHaveAttribute('src', /transcode/)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
+  expect(await rate()).toBe(2)
   await expect(page.locator('.art-control-time')).toHaveText(/\/ 20:00/)
 
   const bar = (await page.locator('.art-control-progress').boundingBox())!
@@ -161,6 +217,80 @@ test('转码播放时按整部影片显示时间和跳转', async ({ page }) => 
   await expect(video).toHaveAttribute('src', /start=(59\d|60\d)\./)
   await expect(page.locator('.art-control-time')).toHaveText(/^\s*(09:5\d|10:0\d) \/ 20:00/)
 })
+
+test('播放到结尾：记为看完，下次从头开始', async ({ page }) => {
+  await page.goto('/')
+  const movie = await findMovie(page, '单视频.mkv')
+  const progress = () => callApi<{ position: number; played: boolean }>(page, `/progress/${movie.id}`)
+  await callApi(page, `/progress/${movie.id}`, { method: 'POST', body: { position: 0, duration: 100 } })
+  expect((await progress()).played).toBe(false)
+
+  await page.goto(`/detail/${movie.id}`)
+  const video = page.locator('video.art-video')
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.ended), { timeout: 60_000 }).toBe(true)
+  await expect.poll(async () => (await progress()).played).toBe(true)
+  await page.goBack()
+  // 视频只有 2 秒，所以记下开始播放那一刻的位置。
+  await page.addInitScript(() => document.addEventListener('playing', event => {
+    document.documentElement.dataset.startedAt ??= String((event.target as HTMLVideoElement).currentTime)
+  }, true))
+  await page.goto(`/detail/${movie.id}`)
+  const startedAt = page.locator('html[data-started-at]')
+  await expect(startedAt).toHaveCount(1, { timeout: 60_000 })
+  expect(Number(await startedAt.getAttribute('data-started-at'))).toBeLessThan(1)
+})
+
+for (const place of ['普通窗口', '网页全屏']) {
+  test(`选集菜单（${place}）：显示进度，点另一集就切换并播放`, async ({ page }) => {
+    await pretendLong(page, true)
+    await page.goto('/')
+    const first = await findMovie(page, '葬送的芙莉莲 S01E01.mkv')
+    const { movies } = await callApi<{ movies: MovieRow[] }>(page, `/movies?${new URLSearchParams({ folder: first.folder_levels, media_root: first.media_root, limit: '50' })}`)
+    const second = movies.find(movie => movie.id !== first.id)!
+    await callApi(page, `/progress/${first.id}`, { method: 'POST', body: { position: 0, duration: 1200 } })
+    // 列表里的百分比按资料里的片长（分钟）算。
+    await callApi(page, `/movies/${second.id}`, { method: 'PUT', body: { duration: 20 } })
+    await callApi(page, `/progress/${second.id}`, { method: 'POST', body: { position: 480, duration: 1200 } })
+
+    await page.goto(`/detail/${first.id}`)
+    const player = page.locator('.art-video-player')
+    const video = page.locator('video.art-video')
+    const info = page.locator('.detail-info-stack')
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime), { timeout: 60_000 }).toBeGreaterThan(0)
+    await expect(info).toContainText('Episode 1')
+    await expect.poll(() => page.title()).toContain('S01E01')
+    await player.hover()
+    if (place === '网页全屏') {
+      await page.locator('.art-control-fullscreenWeb').click()
+      await expect(player).toHaveClass(/art-fullscreen-web/)
+      await player.hover({ position: { x: 300, y: 300 } })
+    }
+
+    await page.getByRole('button', { name: '选集' }).click()
+    // 鼠标不动也不能自己收起。
+    await page.waitForTimeout(4000)
+    const items = page.locator('.player-episode-menu button')
+    await expect(items).toHaveCount(movies.length)
+    await expect(page.locator('.player-episode-count')).toHaveText(String(movies.length))
+    await expect(page.locator('.player-episode-menu [aria-current]')).toHaveCount(1)
+    const other = items.filter({ hasText: '40%' })
+    await expect(other).toHaveCount(1)
+    await expect(other).not.toHaveAttribute('aria-current')
+
+    const saved = page.waitForResponse(res => res.request().method() === 'POST' && res.url().includes(`/api/progress/${first.id}`))
+    await other.click()
+    expect((await saved).ok()).toBe(true)
+    await expect(page).toHaveURL(new RegExp(`/detail/${second.id}$`))
+    await expect(info).toContainText('Episode 2')
+    await expect(video).toHaveAttribute('src', new RegExp(`/api/stream/${second.id}\\b`))
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime), { timeout: 60_000 }).toBeGreaterThan(0)
+    await expect.poll(() => page.title()).toContain('S01E02')
+    await expect(page.locator('.art-video-player'), '旧播放器不能留在页面上').toHaveCount(1)
+    await page.goBack()
+    await expect(info).toContainText('Episode 1')
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  })
+}
 
 test('收藏后出现在收藏页，取消后消失', async ({ page }) => {
   await page.goto('/')

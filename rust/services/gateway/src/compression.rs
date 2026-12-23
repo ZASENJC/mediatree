@@ -95,6 +95,13 @@ pub fn accepts_gzip(headers: &HeaderMap) -> bool {
     Offers::from_headers(headers).offers_gzip()
 }
 
+/// Whether a copy that is already compressed may answer this request.
+pub(crate) fn wants_gzip(request: &HeaderMap) -> bool {
+    Offers::from_headers(request).prefers_gzip()
+        && !no_transform(request)
+        && !metadata::origin_condition(request)
+}
+
 /// Decide for one ordinary (non-duplex) response.
 #[must_use]
 pub fn policy(
@@ -290,6 +297,11 @@ pub(crate) async fn validator_response(
         // content, even when its selected representation is the unchanged identity.
         response.headers_mut().remove("content-digest");
         response.headers_mut().remove("content-md5");
+        if selection.policy == Policy::Compress {
+            // The client may hold either coding, depending on whether an encoder was free.
+            // A cache copies the fields of a 304 and would relabel the bytes it has.
+            response.headers_mut().remove(header::CONTENT_ENCODING);
+        }
         *response.status_mut() = StatusCode::NOT_MODIFIED;
     }
     metadata_only(response)

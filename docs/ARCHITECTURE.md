@@ -70,7 +70,7 @@ flowchart TB
 
 | 单元 | 状态 | 还差什么 |
 |---|---|---|
-| `services/host` | 可用，启动层评审中 | — |
+| `services/host` | 可用，已评审并复验 | — |
 | `services/gateway` | 可用，已评审 | — |
 | `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | — |
 | `services/plugin-runner` | 可用，已评审 | — |
@@ -82,15 +82,15 @@ flowchart TB
 |---|---:|---|---|
 | `modules/catalog` | 31 | `database.py` | 完成 |
 | `modules/user-state` | 3 | `database.py` | 完成 |
-| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；改名与移动的配对按复验结果修改中 |
+| `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成，已评审并复验 |
 | `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 完成 |
-| `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 刮削、手动匹配、插件安装和新集补资料完成；有 NFO 和海报的影片联网补全 DIFF-130 进行中 |
+| `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 完成，已评审 |
 | `modules/artwork` | 9 | `covers.py` | 完成 |
 | `modules/media-probe` | 1 | `stream.py` | 完成 |
 | `modules/playback` | 3 | `stream.py`、`routers/media.py` | 完成 |
 | `modules/subtitles` | 11 | `subtitles.py` | 完成 |
-| `modules/backup` | 9 | `routers/backup.py` | 完成，评审中 |
-| `modules/updater` | 5 | `updater.py` | 完成，真实更新演练通过；评审中 |
+| `modules/backup` | 9 | `routers/backup.py` | 完成，已评审并复验 |
+| `modules/updater` | 5 | `updater.py` | 完成，更新演练 15 项通过；复验新发现的 2 条完整镜像更新问题已修 |
 | `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 完成 |
 | `plugins/{bangumi,tmdb,javdatabase}` | — | `bangumi.py`、`tmdb.py`、`javdb.py` | 完成；共用代码在 `plugins/support` |
 
@@ -100,9 +100,9 @@ flowchart TB
 
 | 单元 | 状态 |
 |---|---|
-| `shell/`、`sdk/` | 已有，待 RV-7 评审 |
-| `features/home`、`features/browse` | 已迁为独立 `FeatureModule` |
-| `features/{folder,detail,favorites,login,setup,settings,player}`、`extensions/{ass,vr}` | 目录已拆分，仍随应用壳打包，待 F4b–g、F5、F6 |
+| `shell/`、`sdk/` | 完成，已评审 |
+| `features/home`、`features/browse` | 完成，独立 `FeatureModule` |
+| `features/{folder,detail,favorites,health,login,setup,settings,player}`、`extensions/{ass,vr}` | 完成，已评审；随应用壳一起打包（首个 Rust 版不做热替换，R-2） |
 
 ## 5. 仓库目录
 
@@ -126,4 +126,4 @@ flowchart TB
 | Docker 部署 | 本仓库 | 切换目标 |
 | Android 客户端 | 独立仓库 `ZASENJC/mediatree-app`（Kotlin） | 不用改。它用到的 24 种请求在新旧两版上状态、字段类型一致（2026-12-23）；本仓库的 Capacitor 配置没有提交 Android 工程 |
 | 外部播放器 | — | 保留 Basic 认证（OPEN-5） |
-| Windows 桌面版 | 分支 `codex/win`，未合并 | 改为只连接远程服务器的客户端（ADR-020 R-6），进行中 |
+| Windows 桌面版 | 本地分支 `rr/win-client`（基于 `codex/win`），待推送 | 已改为只连接远程服务器的客户端（ADR-020 R-6）。逻辑与接口在 Linux 上对新旧两种服务端测过；还没有在 Windows 上编译和运行 |

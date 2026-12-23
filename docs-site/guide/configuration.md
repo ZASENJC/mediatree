@@ -33,12 +33,13 @@ docker compose up -d
 | 数据目录 | `volumes` 里 `./data:/app/data` 的左边 |
 | 访问端口 | `ports` 里 `27580:80` 的左边 |
 
-运行用户写在 `.env`：
+运行用户和时区写在 `.env`：
 
 | 变量 | 默认值 | 作用 |
 | --- | --- | --- |
 | `PUID` | `1000` | 用哪个用户运行，用 `id -u` 查看。 |
 | `PGID` | `1000` | 用哪个用户组运行，用 `id -g` 查看。 |
+| `TZ` | UTC | 时区，例如 `Asia/Shanghai`。决定日志时间和文件夹的添加时间；定好后不要再改，否则新旧记录会差几个小时。 |
 
 `MEDIA_ROOT`、`DATA_DIR` 和 `PORT` 是容器里面的位置，默认分别是 `/media`、`/app/data` 和 `80`。按上面的方法挂载目录和端口时不用管它们。
 
@@ -67,6 +68,7 @@ docker compose up -d
 | `scrape_concurrency_per_library` | `SCRAPE_CONCURRENCY_PER_LIBRARY` | `8` | 一个媒体库同时刮削几个文件夹。 |
 | `scrape_global_concurrency` | `SCRAPE_GLOBAL_CONCURRENCY` | `16` | 所有媒体库合计同时刮削几个。 |
 | `scraper_api_concurrency` | `SCRAPER_API_CONCURRENCY` | `8` | 同时向一个来源发多少个请求。 |
+| `scraper_http_timeout` | `SCRAPER_HTTP_TIMEOUT` | `10` | 每次请求最多等几秒，可以填 1 到 60。网络较慢、经常提示“没有及时响应”时调大。 |
 
 默认值适合大多数情况。经常提示请求过多时可以调小。
 
@@ -110,7 +112,7 @@ docker logs mediatree 2>&1 | grep TRUSTED_PROXIES
 
 自动备份包含影片资料、观看记录、收藏和标签，不包含封面。要连封面一起备份，点“下载完整备份 (含封面图)”。
 
-所有备份都不包含设置和你放进去的字体。换机器时，请另外保存 `data/config.json` 和 `data/fonts/`。`config.json` 里有 TMDB 令牌和密码校验信息，不要发给别人。
+所有备份都不包含设置和你上传的字体。换机器时，请另外保存 `data/config.json` 和 `data/fonts/`。`config.json` 里有 TMDB 令牌和密码校验信息，不要发给别人。
 
 ::: tip 数据目录所在的硬盘坏了，里面的备份也会一起丢
 重要的备份请下载一份，存到别的地方。

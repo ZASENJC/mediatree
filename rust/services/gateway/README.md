@@ -9,14 +9,21 @@
 - **网关不存任何东西**：建号、改密、旧哈希升级先由 host 落盘，成功后才换内存里的凭据并报成功。结果不明时向 host 核对实际存储的内容。
 - **`X-MT-*` 与 `X-Forwarded-*` 只有网关能写**：客户端带来的全部丢弃，`Authorization` 和媒体令牌不转给模块，模块响应里的 `X-MT-*` 不转给客户端。`X-MT-Auth` 是该路由要求的级别，表示已经满足。
 - **流式转发**：正文不缓冲，两个方向互不等待；断开会传到模块。时限取契约的 `timeout_ms`，`0` 为不限。
-- **静态文件**从启动时打开的 `dist` 目录逐级打开，不跟随任何符号链接。
+- **压缩只是优化**（DIFF-013）：同时压缩的响应数按核数限制，名额用完就原样发送，不排队也不报错。因此同一个 `ETag` 可能对应两种正文：压缩版的标签改成弱标签，`304` 不写 `Content-Encoding`，带 `Range` 或强条件的请求一律按原文处理。
+- **静态文件**从启动时打开的 `dist` 目录逐级打开，不跟随任何符号链接。旁边有 `.gz` 时（`cargo xtask bundle` 生成），客户端接受 gzip 就直接发它，不占压缩名额；带 `Range` 或强条件的请求照发原文。`.gz` 本身没有网址，访问得到 404。
 
 ## 与 host 的关系（CCR-009）
 
 - 长轮询 `/internal/routes`；host 不在时保留最后一张表，每 500 ms 重试。
-- 订阅 `config.changed`，每次都重新读取 `/internal/config`。换了凭据，旧会话、媒体令牌和下载令牌立即失效，用旧会话打开的 `/api/events` 随即结束；账号丢失时也一样。正在播放的视频和进行中的下载不中断，下一次请求才需要新的凭据。
+- 订阅 `config.changed` 和 `database.restored`，每次都重新读取 `/internal/config`。换了凭据，旧会话、媒体令牌和下载令牌立即失效，用旧会话打开的 `/api/events` 随即结束；账号丢失时也一样。正在播放的视频和进行中的下载不中断，下一次请求才需要新的凭据。
 - 拿到第一份账号状态和路由表之后才开放端口，所以第一个请求就能得到正确答复；端口冲突在启动时立即报错。host 10 秒内没有答复时照常开放并记一条警告，此时页面能打开，API 返回 `503 module=host`，`/api/health` 也返回 503。拿到过一次之后，host 暂时离开不影响健康检查。
 - `/internal/health` 与 `/internal/ready` 只在自己的 Unix socket 上，并校验令牌。端口开放后才算就绪。host 会重启 `module.json` 中 `ready_timeout_ms`（20 秒）内没有就绪的网关，这个值必须比上面的 10 秒长。
+
+## 数据库损坏时
+
+- `/api/health` 返回 503，模块因此失败的请求也返回 503，两处是同一句话和 `code=database_damaged`，只在 `src/damage.rs` 判断、`src/local.rs` 写出。
+- 损坏有两个来源：storaged 打开数据库时发现的，由 `/internal/ready` 的 `damaged` 给出；运行中才坏的，由模块在 500 上加 `X-MT-Database-Damaged` 告知（SDK 的 `Failure` 自动加），网关记住，直到收到 `database.restored`。
+- `backup`、`host`、`updater` 自己写明了失败原因，原样转给用户。
 
 ## 登录限速
 
@@ -48,4 +55,4 @@
 
 ## 测试
 
-`cargo test -p gateway`。`tests/support/host.rs` 是按 CCR-009 应答的桩 host；`tests/binary.rs` 用真实 TCP 驱动发布的二进制；`tests/matrix.rs` 重放 Python 鉴权金标。
+`cargo test -p gateway`。`tests/support/host.rs` 是按 CCR-009 应答的桩 host；`tests/binary.rs` 用真实 TCP 驱动发布的二进制；`tests/matrix.rs` 重放 Python 鉴权金标。`tests/damaged_database.rs` 里有一条默认跳过，要先编译其他程序，做法见文件开头。

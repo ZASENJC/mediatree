@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,7 +8,7 @@ use sdk::{InternalClient, Module, ModuleManifest, ModuleRoutes, Platform, Routes
 use serde_json::json;
 use tokio::sync::Mutex;
 
-use crate::docker::Docker;
+use crate::docker::{Docker, Outcome};
 use crate::handlers;
 use crate::packages::Packages;
 use crate::remote::Remote;
@@ -17,7 +18,11 @@ use crate::version::{Installed, Locations, Weight};
 const RESTART_ATTEMPTS: u32 = 5;
 /// 助手容器换完容器的时间上限。换成功时本进程早已结束。
 const REPLACED_WITHIN: Duration = Duration::from_secs(10 * 60);
+/// host 退回文件损坏的版本时，原因以它开头。
+const DAMAGED: &str = "程序文件已损坏";
 const DONE: &str = "更新已完成。";
+const WATCHING: &str =
+    "新版本已经启动，正在确认网页和各个模块都正常，可能要几分钟。如果有问题，会自动换回旧版本。";
 
 /// 模块之外的东西，测试时换成替身。
 #[derive(Debug, Clone)]
@@ -170,29 +175,30 @@ impl Updater {
     }
 
     /// 核对上一个进程没做完的更新。
-    fn settle(&self) {
-        let Some(status) = self.board.read() else {
-            return;
-        };
+    fn settle(self: &Arc<Self>) {
+        let status = self.board.read().unwrap_or_default();
+        let by_image = status.update_type == DOCKER_IMAGE;
         let running = self.installed().runtime;
-        let taken_back = self
-            .packages()
-            .failed()
-            .filter(|(failed, _)| *failed == status.version && *failed != running);
-        // 新版本可能先报告过成功，随后才被退回，所以不看原来的状态。
-        if let Some((failed, reason)) = taken_back {
-            if status.status != "error" {
-                let reason = match reason.trim_end_matches('。') {
-                    "" => String::new(),
-                    reason => format!("原因：{reason}。"),
-                };
-                let message = format!("新版本 {failed} 启动失败，已自动退回 {running}。{reason}可以稍后重试，或等待下一个版本。");
-                self.finish(&status, "error", &failed, &message);
+        let reason = match Outcome::read(&self.packages().updates) {
+            // 换回来之前，新容器可能已经报告过成功。
+            Some(Outcome::RolledBack(reason)) => Some(reason),
+            // 用户已经照说明重建了容器。
+            Some(Outcome::Stuck(_)) if running != status.version => Some(String::new()),
+            _ => None,
+        };
+        if let Some(reason) = reason {
+            if by_image {
+                self.report_old_container(&status, &reason);
             }
-            return;
+            return Outcome::forget(&self.packages().updates);
         }
         match status.status.as_str() {
-            "restarting" => self.confirm(&status),
+            // 应用包更新的“校验中”是下载之后的一步，这里是新容器在等助手容器确认。
+            "restarting" | "verifying" if by_image => self.confirm(&status),
+            // 要用户做的事已经说过了，重建容器之后就不对了。
+            "success" if by_image && status.message != DONE => {
+                self.finish(&status, "success", &status.version, DONE);
+            }
             "downloading" | "verifying" | "installing" => {
                 self.packages().discard_staging();
                 self.finish(
@@ -202,12 +208,57 @@ impl Updater {
                     "更新在完成前中断，当前版本未受影响，请重新更新。",
                 );
             }
-            _ => {}
+            _ => match self.packages().taken_back(&running) {
+                Some((failed, reason)) => self.report_fallback(&status, &failed, &reason),
+                None if status.status == "restarting" => self.confirm(&status),
+                None => {}
+            },
         }
     }
 
+    /// 更新中断后运行的仍是旧容器时，清理没有用上的新容器。
+    fn clean_up(self: &Arc<Self>) {
+        let status = self.board.read().unwrap_or_default();
+        let is_unfinished = status.update_type == DOCKER_IMAGE && status.status != "success";
+        // 已经占用时，本进程就在新容器里，正等着确认。
+        let turn = Arc::clone(&self.busy).try_lock_owned();
+        if let (true, Ok(turn)) = (is_unfinished, turn) {
+            let docker = self.docker.clone();
+            tokio::spawn(async move {
+                let _turn = turn;
+                docker.discard_leftover().await;
+            });
+        }
+    }
+
+    /// host 退回的可能是刚装的版本，也可能是早就装好、文件后来坏了的版本。
+    fn report_fallback(&self, status: &Status, failed: &str, reason: &str) {
+        if status.status == "error" && status.version == failed {
+            return;
+        }
+        let running = self.installed().runtime;
+        let reason = reason.trim_end_matches('。');
+        let message = if reason.starts_with(DAMAGED) {
+            format!("版本 {failed} 的{reason}。已改用 {running}，可以重新安装 {failed}。")
+        } else {
+            let reason = match reason {
+                "" => String::new(),
+                reason => format!("原因：{reason}。"),
+            };
+            format!("新版本 {failed} 启动失败，已自动退回 {running}。{reason}可以稍后重试，或等待下一个版本。")
+        };
+        self.board.write(Change {
+            status: "error",
+            version: failed,
+            message: &message,
+            update_type: APP_PACKAGE,
+            logs: Some(Vec::new()),
+            ..Change::default()
+        });
+    }
+
     /// 重启后先确认运行的确实是目标版本，再报告成功并清理旧包。
-    fn confirm(&self, status: &Status) {
+    fn confirm(self: &Arc<Self>, status: &Status) {
         let installed = self.installed();
         let by_image = status.update_type == DOCKER_IMAGE;
         let (running, replaced) = if by_image {
@@ -222,16 +273,76 @@ impl Updater {
                 target = status.version,
                 "the update did not take effect"
             );
-            let message = if by_image {
-                format!("完整镜像更新未生效，服务仍运行 {running}。容器已回滚到旧版本，详情见 data/updates/docker-update.log。")
-            } else {
-                format!("没有切换到 {0}，重启后运行的是 {running}。可以重新安装 {0}；如果还是这样，请使用完整镜像更新。", status.version)
-            };
+            if by_image {
+                return self.report_old_container(status, "");
+            }
+            let message = format!("没有切换到 {0}，重启后运行的是 {running}。可以重新安装 {0}；如果还是这样，请使用完整镜像更新。", status.version);
             return self.finish(status, "error", &status.version, &message);
         }
-        self.finish(status, "success", running, DONE);
+        let outcome = Outcome::read(&self.packages().updates).filter(|_| by_image);
+        let pause = self.environment.pause;
+        if outcome == Some(Outcome::Watching) {
+            self.finish(status, "verifying", running, WATCHING);
+            let updates = self.packages().updates.clone();
+            let outcome = async move { Outcome::wait(&updates, pause).await };
+            return self.report_later(status, running, outcome);
+        }
+        if !by_image && installed.overlay_active() && self.packages().is_on_trial(running) {
+            let message = format!("已切换到 {running}，正在确认它能正常工作，大约需要一分钟。如果有问题，会自动换回原来的版本。");
+            // 不用“校验中”：进程这时重启的话，它表示下载没有做完。
+            self.finish(status, "restarting", running, &message);
+            let (packages, version) = (self.packages().clone(), running.to_owned());
+            // 不能工作的话，host 会结束本进程，由退回后的版本报告。
+            let outcome = async move {
+                while packages.is_on_trial(&version) {
+                    tokio::time::sleep(pause).await;
+                }
+                Outcome::Done(String::new())
+            };
+            return self.report_later(status, running, outcome);
+        }
+        self.report(status, running, outcome);
+    }
+
+    fn report_old_container(&self, status: &Status, reason: &str) {
+        let installed = self.installed();
+        let reason = match reason {
+            "" => String::new(),
+            reason => format!("原因：{}。", reason.trim_end_matches('。')),
+        };
+        let message = format!("完整镜像更新未生效，服务仍运行 {}。容器已回滚到旧版本，{reason}详情见 data/updates/docker-update.log。", installed.effective());
+        self.finish(status, "error", &status.version, &message);
+    }
+
+    /// 确认新版本可用之前，不报告成功，也不开始别的更新。
+    fn report_later(
+        self: &Arc<Self>,
+        status: &Status,
+        running: &str,
+        outcome: impl Future<Output = Outcome> + Send + 'static,
+    ) {
+        let turn = Arc::clone(&self.busy).try_lock_owned();
+        let (module, status, running) = (Arc::clone(self), status.clone(), running.to_owned());
+        tokio::spawn(async move {
+            let _turn = turn;
+            module.report(&status, &running, Some(outcome.await));
+        });
+    }
+
+    fn report(&self, status: &Status, running: &str, outcome: Option<Outcome>) {
+        let (result, message) = match outcome {
+            None => ("success", DONE.to_owned()),
+            Some(Outcome::Done(note)) => ("success", format!("{DONE}{note}")),
+            Some(Outcome::Stuck(advice)) => (
+                "error",
+                format!("新版本不能正常工作，旧容器也已经不在了，没法自动换回。{advice}"),
+            ),
+            // 换回旧容器时本进程马上会被停止，由旧容器报告。
+            Some(Outcome::RolledBack(_) | Outcome::Watching) => return,
+        };
+        self.finish(status, result, running, &message);
         if status.update_type == APP_PACKAGE {
-            let removed = self.packages().clean(&installed.runtime);
+            let removed = self.packages().clean(running);
             tracing::info!(?removed, "cleaned old app packages");
         }
     }
@@ -288,5 +399,6 @@ impl Module for Updater {
 
     fn start(self: Arc<Self>) {
         self.settle();
+        self.clean_up();
     }
 }

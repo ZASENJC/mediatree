@@ -662,6 +662,21 @@
     transition-duration: var(--mt-motion-normal);
   }
 
+  .card-link {
+    display: block;
+  }
+
+  .card-link:focus-visible {
+    outline: 2px solid var(--mt-color-accent);
+    /* 卡片会裁掉画在外面的框 */
+    outline-offset: -2px;
+  }
+
+  /* 长按打开自己的菜单，不要 iPhone 的系统菜单。 */
+  .card-link.has-menu {
+    -webkit-touch-callout: none;
+  }
+
   .apple-focus {
     /* 仅过渡实际变化的属性，避免 transition-all 触发 layout/paint */
     transition: transform var(--mt-motion-normal) ease, box-shadow var(--mt-motion-normal) ease, border-color var(--mt-motion-normal) ease;
@@ -2447,6 +2462,12 @@ textarea {
   white-space: nowrap;
 }
 
+.home-poster-link {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
 .home-poster-cover {
   flex: 0 0 auto;
   overflow: hidden;
@@ -2724,6 +2745,7 @@ textarea {
 }
 
 .home-poster-grid > .home-poster-card {
+  position: relative;
   width: 100%;
   min-width: 0;
   max-width: none;

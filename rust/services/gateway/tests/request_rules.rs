@@ -127,6 +127,12 @@ async fn a_body_that_is_not_an_object_never_reaches_the_credentials() {
             error("dict_type", dictionary, json!(object)),
         ),
         (
+            None,
+            object,
+            422,
+            error("dict_type", dictionary, json!(object)),
+        ),
+        (
             json_type,
             "{\"username\":\"密码\",}",
             422,
@@ -201,7 +207,10 @@ async fn a_download_route_opened_with_a_session_is_announced_as_download() {
 #[tokio::test]
 async fn download_links_are_refused_for_other_routes_and_limited_in_number() {
     let harness = Harness::start(HarnessConfig::configured()).await;
-    let headers = [("authorization", &*admin())];
+    let headers = [
+        ("authorization", &*admin()),
+        ("content-type", "application/json"),
+    ];
     let issue = |path: &str| {
         let body = json!({ "method": "GET", "path": path }).to_string();
         let (harness, headers) = (&harness, &headers);

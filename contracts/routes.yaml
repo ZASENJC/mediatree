@@ -87,9 +87,9 @@ routes:
       body_fields: []
     responses:
       200: "{status: 'ok', checks: {database: bool, data_dir_writable: bool}}"
-      503: "{status: 'error', checks: {database: bool, data_dir_writable: bool}, detail?: str}"
-    diffs: [DIFF-124]
-    notes: DB probe plus data_dir write probe; 503 when either check fails.
+      503: "{status: 'error', checks: {database: bool, data_dir_writable: bool}, detail?: str, code?: 'database_damaged'}"
+    diffs: [DIFF-124, DIFF-145]
+    notes: DB probe plus data_dir write probe; 503 when either check fails. A damaged database also has detail and code.
   - id: scan.run
     method: GET
     path: /api/scan
@@ -1624,7 +1624,7 @@ routes:
     responses:
       200: "application/octet-stream (mediatree_backup_<ts>.db) or application/gzip (mediatree_full_<ts>.tar.gz)"
       404: "{detail: 'Database not found'}"
-    diffs: [DIFF-002, DIFF-003]
+    diffs: [DIFF-002, DIFF-003, DIFF-141]
     notes: "Python today: app auth only, and the frontend uses a plain <a href> which sends no Authorization header, so the download 401s (K-03). Contract targets auth=download with ?dl=<token> (DIFF-003). 'full' must ship a WAL-consistent snapshot and stream the archive (DIFF-002)."
   - id: backup.restore
     method: POST
@@ -1641,7 +1641,7 @@ routes:
       body: json-object
       body_fields: [path]
     responses:
-      200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully'}"
+      200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully', orphan_count?: int, notice?: str}"
       400: "{detail: 'Backup file path required' | 'Invalid backup file type: <suffix>' | 'Backup file not found' | 'Backup file path is outside data directory' | 'Invalid backup archive path' | 'Unsupported backup member type' | 'Invalid backup file'}"
     diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
     notes: No frontend caller (Settings restores via the upload route). Restore must pause writers and clear -wal/-shm (DIFF-007).
@@ -1660,7 +1660,7 @@ routes:
       body: multipart
       body_fields: [file]
     responses:
-      200: "{ok: true, message: 'Backup restored successfully'}"
+      200: "{ok: true, message: 'Backup restored successfully', orphan_count?: int, notice?: str}"
       400: "{detail: 'No file uploaded' | 'Invalid file type, expected .db or .tar.gz'}"
     diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
     notes: "Called by a direct fetch() in Settings.tsx:1015 (no endpoints.ts method, hence empty frontend_callers). Same DIFF-007 requirements."
@@ -2310,7 +2310,7 @@ routes:
       body_fields: []
     responses:
       200: "{current_version, current_source, base_version, effective_version, overlay_active, overlay_is_outdated, status_note, has_update, dockerhub_latest, latest_sync_warning, versions: [VersionEntry], error?: str}"
-    diffs: [DIFF-123]
+    diffs: [DIFF-123, DIFF-142]
     notes: Outbound GitHub/DockerHub calls; a gateway timeout of 120s is the floor for slow networks.
   - id: updater.perform
     method: POST
@@ -2330,7 +2330,7 @@ routes:
       200: "{ok: true, message: '已安装应用包 <ver>，服务正在重启...', version, update_type: 'app-package'}"
       400: "{detail: 'version required'}"
       500: "{detail: <error from perform_update>}"
-    diffs: [DIFF-053, DIFF-126]
+    diffs: [DIFF-053, DIFF-126, DIFF-142]
     notes: "mode in {auto, app-package, docker-image}; unsupported mode comes back as ok=false from perform_update, which the route turns into 500. Timeout 0: the download can take minutes."
   - id: updater.status
     method: GET
@@ -2347,8 +2347,8 @@ routes:
       body: none
       body_fields: []
     responses:
-      200: "{status, version, downloaded, total, message, update_type, logs, can_rollback, rollback_version, updated_at}"
-    diffs: [DIFF-057, DIFF-128]
+      200: "{status, version, downloaded, total, message, update_type, logs, can_rollback, rollback_version, rollback_note?: str, updated_at}"
+    diffs: [DIFF-057, DIFF-128, DIFF-142]
     notes: "Reads data/updates/status.json; an 'error' record for an already-installed version is rewritten to success on read."
   - id: updater.rollback
     method: POST
@@ -2367,7 +2367,7 @@ routes:
     responses:
       200: "{ok: true, message: '已回滚到 <ver>，服务正在重启...', version}"
       400: "{detail: '没有可回滚的上一版本。' | <error>}"
-    diffs: [DIFF-128]
+    diffs: [DIFF-128, DIFF-142]
     notes: Rolling back from an app-package to the image built-in version removes releases/current.
   - id: updater.changelog
     method: GET

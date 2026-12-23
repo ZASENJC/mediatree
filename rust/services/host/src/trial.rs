@@ -1,8 +1,9 @@
 //! Whether a version works: decides it for one that is new, and reports it for the others.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
 
 use crate::launcher::releases::{Progress, Releases};
@@ -31,7 +32,7 @@ pub(crate) struct Parts {
 
 impl Parts {
     /// Id and reason of everything that is not ready.
-    fn missing(&self, statuses: &[ModuleStatus], switched_off: &[String]) -> Vec<Missing> {
+    fn missing(&self, statuses: &[ModuleStatus], switched_off: &BTreeSet<String>) -> Vec<Missing> {
         let unusable = self.unusable.iter().map(|(id, reason)| Missing {
             id: id.clone(),
             trouble: Trouble::Unusable,
@@ -44,6 +45,7 @@ impl Parts {
             let trouble = match state {
                 Some(ModuleState::Ready) => return None,
                 Some(ModuleState::Disabled) => Trouble::Failing,
+                _ if status.is_some_and(|status| status.keeps_failing) => Trouble::Failing,
                 _ => Trouble::Waiting,
             };
             Some(Missing {
@@ -59,22 +61,45 @@ impl Parts {
     }
 }
 
-#[derive(Debug)]
-struct Missing {
-    id: String,
-    trouble: Trouble,
+/// What does not work at the moment.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Readiness {
+    /// Nothing can be ready while an unfinished restore is undone.
+    pub(crate) restoring: bool,
+    pub(crate) missing: Vec<Missing>,
+}
+
+pub(crate) async fn readiness(supervisor: &Supervisor, parts: &Parts) -> Readiness {
+    let statuses = supervisor.statuses().await;
+    Readiness {
+        restoring: restoring(&statuses),
+        missing: parts.missing(&statuses, &supervisor.switched_off().await),
+    }
+}
+
+fn restoring(statuses: &[ModuleStatus]) -> bool {
+    let reason = |status: &ModuleStatus| status.last_error.as_deref() == Some(RESTORING);
+    statuses.iter().any(reason)
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct Missing {
+    pub(crate) id: String,
+    pub(crate) trouble: Trouble,
     reason: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Trouble {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Trouble {
     Unusable,
     Failing,
     /// Only this can still end well.
     Waiting,
 }
 
-fn list(missing: &[Missing]) -> String {
+/// For the user.
+pub(crate) fn list(missing: &[Missing]) -> String {
     let describe = |part: &Missing| {
         let trouble = match part.trouble {
             Trouble::Unusable => "无法启动",
@@ -158,8 +183,7 @@ impl Trial {
         mut missing: Vec<Missing>,
         now: Instant,
     ) -> Verdict {
-        let restoring = |status: &ModuleStatus| status.last_error.as_deref() == Some(RESTORING);
-        if statuses.iter().any(restoring) {
+        if restoring(statuses) {
             *self = Self::new(now);
             return Verdict::Busy;
         }
@@ -227,6 +251,7 @@ mod tests {
             generation,
             last_error: (state != Ready).then(|| format!("{state}")),
             needs_operator: false,
+            keeps_failing: false,
             routes: Vec::new(),
         }
     }
@@ -234,7 +259,7 @@ mod tests {
     struct Watched {
         trial: Trial,
         parts: Parts,
-        switched_off: Vec<String>,
+        switched_off: BTreeSet<String>,
         start: Instant,
     }
 
@@ -248,7 +273,7 @@ mod tests {
                     started: started.to_vec(),
                     unusable: Vec::new(),
                 },
-                switched_off: Vec::new(),
+                switched_off: BTreeSet::new(),
                 start,
             }
         }
@@ -312,13 +337,13 @@ mod tests {
         let given_up = [Ready, Disabled, Starting];
         let reason = "catalog 反复启动失败：disabled".to_string();
         assert_eq!(watched.states(given_up, 40), Verdict::Useless(reason));
-        watched.switched_off = vec!["catalog".to_string()];
+        watched.switched_off = BTreeSet::from(["catalog".to_string()]);
         assert_eq!(watched.states([Ready, Disabled, Ready], 41), Verdict::Busy);
 
         watched.parts.unusable = vec![("scan".to_string(), "入口文件不存在".to_string())];
         let reason = "scan 无法启动：入口文件不存在".to_string();
         assert_eq!(watched.states([Ready; 3], 42), Verdict::Useless(reason));
-        watched.switched_off.push("scan".to_string());
+        watched.switched_off.insert("scan".to_string());
         assert_eq!(watched.states([Ready; 3], 43), Verdict::Busy);
     }
 

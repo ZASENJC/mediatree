@@ -6,6 +6,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use mt_fs::Root;
 use regex::Regex;
@@ -14,7 +15,7 @@ use rustix::io::Errno;
 use serde_json::Value;
 
 use crate::releases::PLATFORM;
-use crate::version::{self, bare};
+use crate::version::{self, bare, older_than_image};
 
 /// 本程序的镜像提供的运行环境版本。
 pub const BASE_API: u64 = 2;
@@ -24,6 +25,8 @@ const STAGING: &str = ".staging";
 /// host 写在 `releases/` 里的文件：启动失败而被退回的版本，以及正在尝试启动的版本。
 const FAILED: &str = "failed";
 const STARTING: &str = "starting";
+/// 比 host 的 5 分钟长一些。新版本有正当理由忙着时，host 会更新记录的修改时间。
+const TRIAL_LIMIT: Duration = Duration::from_secs(6 * 60);
 
 static NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^v?[0-9]+(?:\.[0-9]+){1,3}(?:[-_][A-Za-z0-9][A-Za-z0-9._-]*)?$")
@@ -84,23 +87,21 @@ impl Packages {
         is_name(version) && is_usable(&self.releases.join(version))
     }
 
-    /// 能回滚到的版本：[`BASE`] 或一个已安装的版本。
-    pub fn rollback_target(&self) -> Option<String> {
+    /// 上一个版本还在，却不能换回去的原因。
+    pub fn rollback_note(&self) -> Option<String> {
         let previous = self.pointer("previous");
-        let usable = if previous == BASE {
-            is_usable(&self.base)
-        } else {
-            self.installed(&previous)
-        };
-        usable.then_some(previous)
+        let note = older_than_image(&previous, &self.base_version());
+        note.filter(|_| self.installed(&previous))
     }
 
-    /// 回滚目标的版本号，不能回滚时为空。
-    pub fn rollback_version(&self) -> String {
-        match self.rollback_target() {
-            Some(target) if target == BASE => self.base_version(),
-            target => target.unwrap_or_default(),
+    /// 能回滚到的版本：[`BASE`] 或一个已安装的、不比镜像旧的版本，以及它的版本号。
+    pub fn rollback_target(&self) -> Option<(String, String)> {
+        let previous = self.pointer("previous");
+        if previous == BASE {
+            return is_usable(&self.base).then(|| (previous, self.base_version()));
         }
+        let usable = self.installed(&previous) && self.rollback_note().is_none();
+        usable.then(|| (previous.clone(), previous))
     }
 
     pub fn base_version(&self) -> String {
@@ -108,12 +109,28 @@ impl Packages {
             .map_or_else(String::new, |version| bare(&version).to_owned())
     }
 
-    /// 启动失败、已被 host 自动退回的版本和原因：文件的第一行和第二行。
-    pub fn failed(&self) -> Option<(String, String)> {
+    /// 不能用、已被 host 自动退回的版本和原因：文件的第一行和第二行。
+    /// 镜像后来换成了更新的，或者运行的就是它，就不用再提了。
+    pub fn taken_back(&self, running: &str) -> Option<(String, String)> {
         let text = fs::read_to_string(self.releases.join(FAILED)).ok()?;
         let mut lines = text.lines().map(|line| line.trim().to_owned());
         let version = lines.next().filter(|version| !version.is_empty())?;
-        Some((version, lines.next().unwrap_or_default()))
+        let outdated = older_than_image(&version, &self.base_version()).is_some();
+        let reason = lines.next().unwrap_or_default();
+        (version != running && !outdated).then_some((version, reason))
+    }
+
+    /// host 是否还没有确认 `version` 能正常工作。它确认之后写 `<版本> ok`；磁盘写满时写不进去，
+    /// 那么过了它的时限还没有退回，就是确认了。
+    pub fn is_on_trial(&self, version: &str) -> bool {
+        let file = self.releases.join(STARTING);
+        let record = fs::read_to_string(&file).unwrap_or_default();
+        let mut words = record.split_whitespace();
+        let changed = fs::metadata(&file).and_then(|found| found.modified());
+        let age = changed.ok().and_then(|at| at.elapsed().ok());
+        words.next() == Some(version)
+            && words.next() != Some("ok")
+            && age.is_none_or(|age| age < TRIAL_LIMIT)
     }
 
     /// 换版本之前清掉上一次的启动记录，让 host 重新计数。
@@ -127,11 +144,23 @@ impl Packages {
     /// 启用已经解包到暂存目录的版本。`from_base` 表示正在运行的是镜像内置版本，
     /// 这时 `current` 可能还指向一个更旧的应用包。
     pub fn activate(&self, version: &str, from_base: bool) -> io::Result<()> {
+        self.activate_with(version, from_base, &|directory| {
+            Ok(rustix::fs::syncfs(fs::File::open(directory)?)?)
+        })
+    }
+
+    /// `sync` 把目录所在的磁盘落盘。
+    pub fn activate_with(
+        &self,
+        version: &str,
+        from_base: bool,
+        sync: &dyn Fn(&Path) -> io::Result<()>,
+    ) -> io::Result<()> {
         let staging = self.staging(version);
         // 先落盘再改名和改指针，否则断电后指针可能指向空文件。
-        rustix::fs::syncfs(fs::File::open(&staging)?)?;
-        self.move_in(&staging, &self.releases.join(version))?;
-        rustix::fs::syncfs(fs::File::open(&self.releases)?)?;
+        sync(&staging)?;
+        let replaced = self.move_in(version)?;
+        sync(&self.releases)?;
         let current = self.pointer("current");
         if from_base {
             self.point("previous", BASE)?;
@@ -139,23 +168,46 @@ impl Packages {
             self.point("previous", &current)?;
         }
         self.forget_attempts()?;
-        self.point("current", version)
+        self.point("current", version)?;
+        // 改名落盘之后才能删。删不干净也不算失败，以后清理时再删。
+        if let Some(Err(error)) = replaced.map(fs::remove_dir_all) {
+            tracing::warn!(%error, version, "cannot remove the replaced copy of a version");
+        }
+        Ok(())
     }
 
     /// 同一版本重装时新旧目录原子地互换，中断后 `current` 指向的始终是完整的一份。
-    fn move_in(&self, staging: &Path, target: &Path) -> io::Result<()> {
+    /// 返回换下的旧目录。
+    fn move_in(&self, version: &str) -> io::Result<Option<PathBuf>> {
+        let (staging, target) = (self.staging(version), self.releases.join(version));
         if !target.exists() {
-            return fs::rename(staging, target);
+            return fs::rename(staging, target).map(|()| None);
         }
-        match renameat_with(CWD, staging, CWD, target, RenameFlags::EXCHANGE) {
-            Ok(()) => fs::remove_dir_all(staging),
+        match renameat_with(CWD, &staging, CWD, &target, RenameFlags::EXCHANGE) {
+            Ok(()) => Ok(Some(staging)),
             // 个别文件系统不支持互换。
             Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {
-                fs::remove_dir_all(target)?;
-                fs::rename(staging, target)
+                self.move_in_twice(version).map(Some)
             }
             Err(error) => Err(error.into()),
         }
+    }
+
+    /// 分两次改名，返回旧目录的新位置。断在中间时这个版本暂时不存在，host 会用上一个版本；
+    /// 先删旧目录的话，断电后剩下的残缺目录可能仍被当成能用的。
+    pub fn move_in_twice(&self, version: &str) -> io::Result<PathBuf> {
+        let (staging, target) = (self.staging(version), self.releases.join(version));
+        // 这个名字也会被当作暂存目录清理。
+        let replaced = self.staging(&format!("{version}-old"));
+        match fs::remove_dir_all(&replaced) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => fs::rename(&target, &replaced)?,
+        }
+        if let Err(error) = fs::rename(staging, &target) {
+            fs::rename(&replaced, &target)?;
+            return Err(error);
+        }
+        Ok(replaced)
     }
 
     /// 切换到 [`Self::rollback_target`]。`from_base` 同 [`Self::activate`]。

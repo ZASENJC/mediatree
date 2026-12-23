@@ -155,7 +155,7 @@ async fn a_killed_process_is_replaced_after_a_pause() {
 }
 
 #[tokio::test]
-async fn a_module_that_keeps_failing_stays_off_until_somebody_enables_it() {
+async fn diff_146_a_module_that_keeps_failing_stays_off_until_it_is_enabled_or_the_host_restarts() {
     let dir = tempfile::tempdir().expect("tempdir");
     let host = Host::new(dir.path()).await;
     for _ in 1..5 {
@@ -180,11 +180,6 @@ async fn a_module_that_keeps_failing_stays_off_until_somebody_enables_it() {
 
     let host = Host::new(dir.path()).await;
     host.declare("flapping", SLEEP).await;
-    host.supervisor.resume("flapping").await.expect("resume");
-    assert_eq!(host.state("flapping").await, Disabled);
-    let mut newer = host.supervisor.spec("flapping").await.expect("spec");
-    newer.manifest.version = "9.0.00".to_string();
-    host.supervisor.declare(newer).await;
     host.supervisor.resume("flapping").await.expect("resume");
     assert_eq!(host.state("flapping").await, Starting);
     assert_eq!(host.generation("flapping").await, 6, "numbers go on");

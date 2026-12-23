@@ -374,6 +374,7 @@ fn a_socket_directory_that_cannot_be_used_is_reported() {
     assert!(errors.contains("无法准备套接字目录"), "{errors}");
 }
 
+/// DIFF-135.
 #[test]
 fn an_update_takes_over_and_one_that_fails_is_undone() {
     let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
@@ -432,6 +433,69 @@ fn a_version_that_keeps_crashing_gives_way_to_the_image() {
         failed.starts_with("1.3.00\n") && failed.contains("状态码 7"),
         "{failed}"
     );
+    assert!(host.stop().success());
+}
+
+/// DIFF-146. Whether a disk lost a file is certain, other reasons to crash are not: the next
+/// start may well succeed, so the version stays.
+#[test]
+fn a_version_that_has_worked_is_left_only_when_its_files_are_damaged() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    let crash = "echo x >> \"$DATA_DIR/attempts\"\nexit 7\n";
+    host.install("1.3.00", Some(crash));
+    write(&host.releases("starting"), "1.3.00 ok\n");
+    let manifest = host.releases("1.3.00/manifest.json");
+    let intact = std::fs::read_to_string(&manifest).expect("manifest");
+    assert_eq!(host.restart("updater"), 202);
+    let errors = dir.path().join("stderr");
+    wait("the hint", Duration::from_secs(20), || {
+        let errors = std::fs::read_to_string(&errors).expect("stderr");
+        errors
+            .contains("删除数据目录里的 releases/current")
+            .then_some(())
+    });
+    let attempts = std::fs::read_to_string(host.data.join("attempts")).expect("attempts");
+    assert_eq!(attempts.lines().count(), 3);
+    assert_eq!(
+        [host.release("failed"), host.release("current")],
+        ["", "1.3.00"]
+    );
+
+    let mut manifest_now: serde_json::Value = serde_json::from_str(&intact).expect("json");
+    manifest_now["files"] = json!({ "bin/mt-host": "0".repeat(64) });
+    write(&manifest, &manifest_now.to_string());
+    host.wait_for("gateway", 2);
+    assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
+    let failed = host.release("failed");
+    assert_eq!(failed, "1.3.00\n程序文件已损坏：bin/mt-host\n");
+    assert!(host.stop().success());
+}
+
+/// The supervisor of a damaged version may well run, without anybody reaching the page.
+#[test]
+#[ignore = "takes more than half a minute"]
+fn a_version_that_has_worked_is_left_when_one_of_its_modules_is_damaged() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    host.install("1.3.00", None);
+    write(&host.releases("starting"), "1.3.00 ok\n");
+    let manifest = host.releases("1.3.00/manifest.json");
+    let text = std::fs::read_to_string(&manifest).expect("manifest");
+    let mut content: serde_json::Value = serde_json::from_str(&text).expect("json");
+    content["files"] = json!({ "bin/mt-gateway": "0".repeat(64) });
+    write(&manifest, &content.to_string());
+    assert_eq!(host.restart("updater"), 202);
+    let failed = wait("the failure", Duration::from_secs(60), || {
+        Some(host.release("failed")).filter(|failed| !failed.is_empty())
+    });
+    assert_eq!(failed, "1.3.00\n程序文件已损坏：bin/mt-gateway\n");
+    host.wait_for("gateway", 3);
+    assert_eq!(host.environment("updater", "MEDIATREE_APP_SOURCE"), "base");
     assert!(host.stop().success());
 }
 
@@ -524,6 +588,47 @@ fn a_version_whose_public_server_keeps_failing_is_undone_with_its_reason() {
 fn a_version_with_a_module_that_keeps_failing_is_undone_with_its_reason() {
     let module = "modules/catalog/bin/mod-catalog";
     is_undone(module, Some("exit 9\n"), "catalog 反复启动失败：");
+}
+
+#[test]
+fn whether_everything_works_can_be_asked_from_outside() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    // A directory that others can write to is refused.
+    let private = std::fs::Permissions::from_mode(0o700);
+    std::fs::set_permissions(dir.path(), private).expect("chmod");
+    let sockets = dir.path().join("run");
+    let ready = |ignored: &[&str]| {
+        let answer = Command::new(env!("CARGO_BIN_EXE_mt-host"))
+            .arg("ready")
+            .args(ignored)
+            .env("MT_RUN_ROOT", &sockets)
+            .output()
+            .expect("mt-host");
+        let text = String::from_utf8(answer.stdout).expect("text");
+        (answer.status.code(), text)
+    };
+    // The sockets of another host on this machine must not answer.
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mt-host"));
+    let host = Host::spawn(dir.path(), command.env("MT_RUN_ROOT", &sockets));
+    host.wait_until_ready();
+    let (status, text) = ready(&[]);
+    assert_eq!(status, Some(4));
+    assert!(text.starts_with("broken\nbroken 无法启动："), "{text}");
+    assert_eq!(ready(&["broken"]), (Some(0), "\n\n".to_string()));
+
+    // It cannot be started again.
+    let program = dir.path().join("app/modules/catalog/bin/mod-catalog");
+    script(&program, "exit 9\n");
+    let killed = Command::new("kill")
+        .arg(host.wait_for("catalog", 1))
+        .status();
+    assert!(killed.expect("kill").success());
+    let text = wait("the module to be missed", Duration::from_secs(10), || {
+        let (status, text) = ready(&["broken"]);
+        (status == Some(3)).then_some(text)
+    });
+    assert!(text.starts_with("catalog\ncatalog 没有就绪："), "{text}");
 }
 
 /// Installs a version in which `program` is missing, or runs `commands`. The version before

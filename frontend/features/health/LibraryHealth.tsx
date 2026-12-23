@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { LibraryPasswordModal } from '../../components/LibraryPasswordModal'
 import { LoadFailure } from '../../components/LoadFailure'
 import { api, getActiveLibrary, type MediaRoot } from '../../sdk/api'
 import { isAbortError, isUnsupported } from '../../sdk/api/errors'
 import { platformApi, type HealthItem, type LibraryHealth } from '../../sdk/api/platform'
+import { isLibraryOpen } from '../../sdk/libraryLocks'
 import { formatBytes } from '../../sdk/time'
 
 type Category = keyof LibraryHealth['counts']
@@ -120,17 +122,28 @@ function CategoryContent({ report, category }: { report: LibraryHealth; category
   )
 }
 
+const Note = ({ children }: { children: ReactNode }) => (
+  <div className="glass-panel px-6 py-16 text-center text-sm text-gray-400">{children}</div>
+)
+
 export default function LibraryHealthPage() {
   const [params, setParams] = useSearchParams()
-  const [libraries, setLibraries] = useState<MediaRoot[]>([])
+  const [libraries, setLibraries] = useState<MediaRoot[] | null>(null)
   const [report, setReport] = useState<LibraryHealth | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [attempt, setAttempt] = useState(0)
-  const mediaRoot = params.get('media_root') || getActiveLibrary() || libraries[0]?.path || ''
+  const [, setUnlockCount] = useState(0)
+  const requested = libraries?.find(library => library.path === params.get('media_root'))
+  const opened = libraries?.filter(isLibraryOpen) ?? []
+  const current = opened.find(library => library === requested)
+    ?? opened.find(library => library.path === getActiveLibrary())
+    ?? opened[0]
+  const mediaRoot = current?.path ?? ''
   const selected = CATEGORIES.find(item => item.id === params.get('type'))
 
   useEffect(() => {
     let cancelled = false
+    setError(null)
     api.mediaRoots().then(
       data => { if (!cancelled) setLibraries(data.items || []) },
       reason => { if (!cancelled) setError(reason) },
@@ -157,27 +170,38 @@ export default function LibraryHealthPage() {
 
   return (
     <div className="home-aligned-page space-y-5">
+      {requested && !isLibraryOpen(requested) && (
+        <LibraryPasswordModal
+          key={requested.path}
+          target={requested}
+          onOk={() => setUnlockCount(count => count + 1)}
+          onCancel={() => change({})}
+        />
+      )}
       <div className="home-section-header flex-wrap gap-3">
         <div>
           <h2 className="home-section-title">媒体库健康检查</h2>
           <p className="mt-1 text-xs text-gray-500">找出重复、缺集和信息不全的影片，点击可直接查看。</p>
         </div>
-        {libraries.length > 1 && (
+        {libraries && (libraries.length > 1 || opened.length < libraries.length) && (
           <select
             aria-label="选择媒体库"
             value={mediaRoot}
             onChange={e => change({ media_root: e.target.value })}
             className="glass-input max-w-full px-3 py-2 text-sm text-gray-300"
           >
+            {!current && <option value="" disabled>选择媒体库</option>}
             {libraries.map(library => <option key={library.path} value={library.path}>{library.label}</option>)}
           </select>
         )}
       </div>
 
       {error && isUnsupported(error) ? (
-        <div className="glass-panel px-6 py-16 text-center text-sm text-gray-400">当前服务器版本不支持健康检查，更新后即可使用</div>
+        <Note>当前服务器版本不支持健康检查，更新后即可使用</Note>
       ) : error ? (
         <LoadFailure error={error} onRetry={() => setAttempt(value => value + 1)} />
+      ) : libraries && !current ? (
+        <Note>{libraries.length > 0 ? '媒体库设了密码，选择媒体库并输入密码后才能查看' : '还没有添加媒体库'}</Note>
       ) : !report ? (
         <div className="glass-panel animate-pulse px-6 py-16 text-center text-sm text-gray-400">正在检查媒体库...</div>
       ) : (

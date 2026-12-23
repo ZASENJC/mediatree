@@ -117,6 +117,8 @@ export function createRemoteLoader(options: RemoteLoaderOptions = {}): FeatureLo
  * failure, which the error boundary shows with a retry button — that only
  * happens when the shell and the manifest disagree, i.e. a packaging bug.
  */
+const CHUNK_RETRY_MS = 1500
+
 export type BuiltinRegistry = Record<string, () => Promise<RawFeatureModule>>
 
 export function createBuiltinLoader(registry: BuiltinRegistry): FeatureLoader {
@@ -127,7 +129,11 @@ export function createBuiltinLoader(registry: BuiltinRegistry): FeatureLoader {
         throw new FeatureLoadError(descriptor.id, 'builtin', `no built-in bundle registered for "${descriptor.id}"`)
       }
       try {
-        return await thunk()
+        // 多半是网络抖动或服务刚重启，稍等再取一次。
+        return await thunk().catch(async () => {
+          await new Promise(resolve => setTimeout(resolve, CHUNK_RETRY_MS))
+          return thunk()
+        })
       } catch (error) {
         throw new FeatureLoadError(descriptor.id, 'builtin', `built-in bundle failed to load: ${describe(error)}`, error)
       }

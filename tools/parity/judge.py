@@ -67,16 +67,22 @@ def judge(report: dict, expected: dict[str, list[dict]]) -> Verdict:
     verdict = Verdict()
     used: set[int] = set()
     for case in report["entries"]:
-        if not case["differences"]:
+        differences = [one for one in case["differences"] if not same_moment(one)]
+        if not differences:
             verdict.same += 1
             continue
         entries = [entry for entry in expected["environment"] + expected["responses"]
                    if names(entry["cases"], case["case_id"])]
-        for difference in case["differences"]:
+        unexplained = []
+        for difference in differences:
             match = next((entry for entry in entries if explains(entry, case, difference)), None)
-            record(verdict, used, match,
-                   f"[{case['seq']}] {case['case_id']} {difference['path']}："
-                   f"{short(difference['left'])} → {short(difference['right'])}")
+            if match is None:
+                unexplained.append(f"{difference['path'].removeprefix('response.')}："
+                                   f"{short(difference['left'])} → {short(difference['right'])}")
+            else:
+                record(verdict, used, match)
+        if unexplained:
+            verdict.unexplained.append(f"[{case['seq']}] {case['case_id']} {len(unexplained)} 处，例如 {unexplained[0]}")
     judge_database(report["database"]["differences"], expected["database"], verdict, used)
     seen = {case["case_id"] for case in report["entries"]}
     for entry in expected["responses"] + expected["database"]:
@@ -91,6 +97,8 @@ def judge_database(differences: list[dict], expected: list[dict], verdict: Verdi
     known = set()
     unexplained: dict[tuple, list[str]] = {}
     for difference in differences:
+        if same_moment(difference):
+            continue
         key, _, label = difference["key"].partition(" @ ")
         change = (key, *(difference[name] for name in ("table", "column", "kind", "left", "right")))
         if change in known:  # 同一处差异会在之后每个快照里重复出现
@@ -102,18 +110,24 @@ def judge_database(differences: list[dict], expected: list[dict], verdict: Verdi
             unexplained.setdefault(group, []).append(
                 f"[{key}] 自 {label}：{short(difference['left'])} → {short(difference['right'])}")
         else:
-            record(verdict, used, match, "")
+            record(verdict, used, match)
     for (table, column, kind), lines in unexplained.items():
         verdict.unexplained.append(f"数据库 {table}.{column} {kind} {len(lines)} 处，例如 {lines[0]}")
 
 
-def record(verdict: Verdict, used: set[int], match: dict | None, line: str) -> None:
-    if match is None:
-        verdict.unexplained.append(line)
-    else:
-        used.add(id(match))
-        counts = verdict.pending if match.get("pending") else verdict.explained
-        counts[match.get("diff") or match["reason"]] += 1
+def same_moment(difference: dict) -> bool:
+    """两边先后处理同一个请求，写下的时间会差几秒。开始后五分钟内的都写成 `<now>`，之后才带秒数。"""
+    seconds = [re.fullmatch(r"<now(?:\+(\d+)s)?>", str(difference[side])) for side in ("left", "right")]
+    if not all(seconds):
+        return False
+    left, right = (int(one[1] or 300) for one in seconds)
+    return abs(left - right) <= 5
+
+
+def record(verdict: Verdict, used: set[int], match: dict) -> None:
+    used.add(id(match))
+    counts = verdict.pending if match.get("pending") else verdict.explained
+    counts[match.get("diff") or match["reason"]] += 1
 
 
 def explains(entry: dict, case: dict, difference: dict) -> bool:
@@ -130,7 +144,8 @@ def explains(entry: dict, case: dict, difference: dict) -> bool:
     if path in ("response.status", "response.error"):
         return "status" in entry
     if "body" in entry:
-        return matches(entry["body"], body_of(case))
+        text = case["right"]["excerpt"]  # 太长时是截断的，只能用正则比较
+        return matches(entry["body"], text if isinstance(entry["body"], str) else json.loads(text))
     return any(re.fullmatch(pattern(name), path) and matches(value, right)
                for name, value in entry.get("fields", {}).items())
 
@@ -147,11 +162,6 @@ def names(wanted: list[str] | str, case_id: str) -> bool:
     """`re:` 开头的是正则，其余要求全等。"""
     wanted = [wanted] if isinstance(wanted, str) else wanted
     return any(matches(name, case_id) for name in wanted)
-
-
-def body_of(case: dict):
-    text = case["right"]["excerpt"]
-    return json.loads(text) if case["right"]["body"] == "json" else text
 
 
 def pattern(name: str) -> str:

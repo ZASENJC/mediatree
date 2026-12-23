@@ -149,7 +149,8 @@ export function createShellHistory(options: CreateHistoryOptions = {}): ShellHis
 export function createMaskedHistory(
   history: ShellHistory,
   mask: () => { pathname: string; search: string } | null,
-): ShellHistory {
+): ShellHistory & { refresh(): void } {
+  const listeners = new Set<Parameters<ShellHistory['listen']>[0]>()
   const translate = (loc: ShellLocation): ShellLocation => {
     const masked = mask()
     if (!masked) return loc
@@ -169,7 +170,17 @@ export function createMaskedHistory(
     replace: (to, state) => history.replace(to, state),
     go: delta => history.go(delta),
     listen(cb) {
-      return history.listen(update => cb({ action: update.action, location: translate(update.location) }))
+      listeners.add(cb)
+      const stop = history.listen(update => cb({ action: update.action, location: translate(update.location) }))
+      return () => {
+        listeners.delete(cb)
+        stop()
+      }
+    },
+    /** 遮罩的内容变了，让页面重新读取当前位置。 */
+    refresh() {
+      const update = { action: history.action, location: translate(history.location) }
+      listeners.forEach(listener => listener(update))
     },
   }
 }

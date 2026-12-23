@@ -34,6 +34,9 @@ impl Engine {
         let mut config = Config::new();
         config.epoch_interruption(true);
         config.wasm_threads(false);
+        // Every thread that compiles leaves a heap of its own behind, which the process would
+        // keep for as long as it lives.
+        config.parallel_compilation(false);
         let engine =
             wasmtime::Engine::new(&config).map_err(|error| failed("无法创建 Wasm 引擎", error))?;
         let component =

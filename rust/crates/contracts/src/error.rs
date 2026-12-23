@@ -139,6 +139,10 @@ impl ErrorCode {
     }
 }
 
+/// Set by a module on a `500` whose cause is a damaged `browser.db`. The gateway removes it
+/// and tells the user what to do instead.
+pub const DATABASE_DAMAGED_HEADER: &str = "x-mt-database-damaged";
+
 /// Frozen user-facing error text.
 ///
 /// These live here, not at the call sites, because `06-collaboration.md` red line

@@ -3,7 +3,7 @@
 //! 默认不运行，因为要先编译其它包的程序：
 //! `cargo build -p host -p storaged -p gateway -p catalog -p user-state -p scan -p backup
 //! -p updater --bins`，然后 `cargo test -p updater --test rehearsal -- --ignored`。
-//! 全部约六分钟，其中五分钟是 `a_version_that_hangs_is_left` 在等 host 的时限。
+//! 全部约十五分钟：host 确认一个新版本要一分钟，`a_version_that_hangs_is_left` 要等满它的五分钟时限。
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -11,16 +11,15 @@ mod support;
 mod container;
 
 use std::fs;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use container::{release, runs, script, until, Container, BASE, SOON};
+use container::{release, runs, script, until, Container, BASE, SOON, TRIAL};
 use serde_json::{json, Value};
 use support::{text, Package};
 
 const OLD: &str = "1.2.01";
 const NEW: &str = "1.2.02";
-/// host 确认新版本可用要 60 秒，熔断和重试也在这个时间以内。
-const TRIAL: Duration = Duration::from_secs(100);
+const WITHIN_A_MINUTE: Duration = Duration::from_secs(60);
 
 /// 从镜像版本更新到 [`OLD`]，并留下一些数据。
 fn updated(new: Package) -> (Container, Value) {
@@ -185,7 +184,7 @@ fn is_left(home: &mut Container, library: &Value, within: Duration, reason: &str
     home.assert_docker_untouched();
 }
 
-/// 新版本改过数据库才失败；同一个版本修好后能重新装上。
+/// DIFF-135：新版本改过数据库才失败；同一个版本修好后能重新装上。
 #[test]
 #[ignore = "needs the programs of the other packages"]
 fn a_version_that_ends_at_once_is_left_and_can_be_installed_again() {
@@ -226,6 +225,36 @@ fn a_version_whose_storage_fails_is_left() {
     is_left(&mut home, &library, TRIAL, "storaged 反复启动失败");
 }
 
+/// `ids` 里的模块一启动就退出，返回失败时给用户的说明。
+fn message_when_broken(ids: &[&str]) -> String {
+    let package = ids.iter().fold(release(NEW), |package, id| {
+        package.with(script(&format!("modules/{id}/bin/mod-{id}"), "exit 1\n"))
+    });
+    let (mut home, library) = updated(package);
+    let reason = "反复启动失败：进程退出，状态码 1";
+    is_left(&mut home, &library, WITHIN_A_MINUTE, reason);
+    text(&home.status().unwrap()["message"]).to_owned()
+}
+
+/// 核心都正常，只有普通模块坏了：页面打得开，但少了功能。原因里要写明是哪个模块。
+#[test]
+#[ignore = "needs the programs of the other packages"]
+fn a_version_with_a_broken_module_is_left() {
+    let message = message_when_broken(&["scan"]);
+    assert!(message.contains("scan 反复启动失败"), "{message}");
+    let others = ["catalog", "user-state", "backup", "updater"];
+    assert!(!others.iter().any(|id| message.contains(id)), "{message}");
+}
+
+#[test]
+#[ignore = "needs the programs of the other packages"]
+fn a_version_with_every_module_broken_is_left() {
+    let all = ["catalog", "user-state", "scan", "backup", "updater"];
+    let message = message_when_broken(&all);
+    // host 不等全部失败就会退回，所以不一定列全。
+    assert!(all.iter().any(|id| message.contains(id)), "{message}");
+}
+
 #[test]
 #[ignore = "needs the programs of the other packages, and more than five minutes"]
 fn a_version_that_hangs_is_left() {
@@ -235,19 +264,20 @@ fn a_version_that_hangs_is_left() {
     is_left(&mut home, &library, limit, "5 分钟内没有启动成功");
 }
 
-/// 它先报告过更新成功，确认期内才崩溃。
+/// 它先正常了一会儿，确认期内才崩溃。在那之前不能告诉用户更新已经完成。
 #[test]
 #[ignore = "needs the programs of the other packages"]
-fn a_version_that_crashes_after_its_success_is_left() {
+fn a_version_that_crashes_before_it_is_confirmed_is_left() {
     let real = runs("mt-host");
     let crashes = real.replacen("exec ", "exec /usr/bin/timeout -s KILL 15 ", 1);
     let (home, library) = updated(release(NEW).with(script("bin/mt-host", &crashes)));
     home.update(NEW);
-    until(SOON, "the update succeeds at first", || {
+    until(SOON, "the update is being confirmed", || {
         let status = home.status()?;
-        (status["status"] == "success" && status["version"] == NEW).then_some(())
+        text(&status["message"]).contains("正在确认").then_some(())
     });
     until(TRIAL, "the version is given up", || {
+        assert_ne!(home.recorded_status(), "success");
         (!home.pointer("failed").is_empty()).then_some(())
     });
     let status = home.settles_on(OLD, SOON);
@@ -257,6 +287,43 @@ fn a_version_that_crashes_after_its_success_is_left() {
         "{status}"
     );
     home.assert_library(&library, "after the fallback");
+}
+
+/// DIFF-146：用了一阵的版本坏了一个文件，就改用上一个版本，重新安装后恢复。
+#[test]
+#[ignore = "needs the programs of the other packages"]
+fn diff_146_a_version_damaged_later_is_left_and_can_be_installed_again() {
+    let scan = "modules/scan/bin/mod-scan";
+    let package = release(NEW);
+    let content = package.members.iter().find(|member| member.name == scan);
+    let manifest = json!({
+        "version": NEW, "base_api": 2, "platform": support::PLATFORM,
+        "files": { scan: support::sha256(&content.unwrap().content) },
+    });
+    let (mut home, library) =
+        updated(package.with(support::file("manifest.json", manifest.to_string())));
+    home.update(NEW);
+    home.settles_on(NEW, SOON);
+    home.stop();
+    let file = home.release_dir(NEW).join(scan);
+    let mut content = fs::read(&file).unwrap();
+    content.extend(b"# damaged");
+    fs::write(&file, content).unwrap();
+    home.start();
+    until(TRIAL, "the version is given up", || {
+        (!home.pointer("failed").is_empty()).then_some(())
+    });
+    let status = home.settles_on(OLD, SOON);
+    assert_eq!(status["status"], "error", "{status}");
+    let expected =
+        format!("版本 {NEW} 的程序文件已损坏：{scan}。已改用 {OLD}，可以重新安装 {NEW}。");
+    assert_eq!(status["message"], expected);
+    home.assert_library(&library, "after the fallback");
+
+    home.update(NEW);
+    let status = home.settles_on(NEW, SOON);
+    assert_eq!(status["status"], "success", "{status}");
+    assert_eq!(home.pointer("failed"), "");
 }
 
 /// 退回的版本也坏了，就用镜像里的，告诉用户的仍是当初要装的版本。
@@ -279,28 +346,97 @@ fn the_image_is_what_remains_when_every_package_fails() {
     home.settles_on(BASE, SOON);
 }
 
-/// 从点下更新到启动完成，每隔一小段断一次电。
+/// 一次更新走到哪一步，从磁盘上看，与机器快慢无关。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Stage {
+    Idle,
+    Downloading,
+    Installing,
+    /// `current` 已经指向 [`NEW`]。
+    Committed,
+    /// host 已经在启动它。
+    Starting,
+    Running,
+}
+
+impl Stage {
+    fn of(home: &Container) -> Self {
+        if home.pointer("starting").starts_with(NEW) {
+            return match home.version() {
+                Some(version) if version == NEW => Self::Running,
+                _ => Self::Starting,
+            };
+        }
+        if home.pointer("current") == NEW {
+            return Self::Committed;
+        }
+        match home.recorded_status().as_str() {
+            "downloading" | "verifying" => Self::Downloading,
+            "installing" => Self::Installing,
+            _ => Self::Idle,
+        }
+    }
+}
+
+/// 更新到 [`NEW`]，走到 `stage` 之后再过 `delay` 断电，然后重新开机。返回断电时 `current` 的内容。
+fn cut_at(home: &mut Container, stage: Stage, delay: Duration) -> String {
+    std::thread::scope(|scope| {
+        let update = scope.spawn(|| {
+            let body = json!({ "version": NEW });
+            home.post("/api/update/perform", &body)
+        });
+        let deadline = Instant::now() + SOON;
+        while Stage::of(home) < stage {
+            assert!(Instant::now() < deadline, "never got to {stage:?}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        std::thread::sleep(delay);
+        home.freeze("mod-updater");
+        home.cut_power();
+        let _ = update.join();
+    });
+    let current = home.pointer("current");
+    home.start();
+    current
+}
+
+/// 在更新的每一步断电：`current` 指向谁，重新开机后就运行谁。
 #[test]
 #[ignore = "needs the programs of the other packages"]
 fn a_power_cut_during_an_update_leaves_one_working_version() {
-    let (mut home, library) = updated(release(NEW));
+    // 内容多一些，下载和解包才不会一闪而过。
+    let bulk = support::file("modules/bulk", support::noise(4 << 20));
+    let (mut home, library) = updated(release(NEW).with(bulk));
     let mut landed = Vec::new();
-    for round in 0..18 {
-        // 提交前的步骤很快，所以开头隔得密。
-        cut_after(&mut home, Duration::from_millis(10 * round * round));
-        let version = until(SOON, "a version", || home.version());
-        let status = home.settles_on(&version, SOON);
-        home.assert_library(&library, &format!("round {round}"));
-        if version == NEW {
-            assert_eq!(status["status"], "success", "round {round}: {status}");
-            rolls_back(&home, OLD);
-        } else {
-            assert_eq!(version, OLD, "round {round}");
+    for stage in [
+        Stage::Downloading,
+        Stage::Installing,
+        Stage::Committed,
+        Stage::Starting,
+        Stage::Running,
+    ] {
+        for delay in [0, 0, 30, 200].map(Duration::from_millis) {
+            let when = format!("{stage:?} + {delay:?}");
+            let version = cut_at(&mut home, stage, delay);
+            home.runs(&version, SOON);
+            home.assert_library(&library, &when);
+            let status = until(SOON, "the updater", || home.status());
+            if version == NEW {
+                assert!(
+                    text(&status["message"]).contains("正在确认"),
+                    "{when}: {status}"
+                );
+                home.put_back(OLD);
+            } else {
+                assert!(stage < Stage::Committed, "{when}");
+                assert_eq!(version, OLD, "{when}");
+                assert_eq!(status["status"], "error", "{when}: {status}");
+            }
+            landed.push((when, version));
         }
-        landed.push(version);
     }
     println!("{landed:?}");
-    assert!(landed.contains(&OLD.to_owned()) && landed.contains(&NEW.to_owned()));
+    assert!(landed.iter().any(|(_, version)| version == OLD));
 }
 
 #[test]
@@ -308,31 +444,19 @@ fn a_power_cut_during_an_update_leaves_one_working_version() {
 fn a_power_cut_while_falling_back_does_not_stop_it() {
     let (mut home, library) = updated(release(NEW).with(script("bin/mt-host", "exit 7\n")));
     for round in 0..12 {
-        cut_after(&mut home, Duration::from_millis(1200 + 400 * round));
+        let delay = Duration::from_millis(400 * round);
+        cut_at(&mut home, Stage::Committed, delay);
         let status = home.settles_on(OLD, SOON);
         home.assert_library(&library, &format!("round {round}"));
         assert_eq!(status["status"], "error", "round {round}: {status}");
     }
 }
 
-fn cut_after(home: &mut Container, delay: Duration) {
-    std::thread::scope(|scope| {
-        let update = scope.spawn(|| {
-            let body = json!({ "version": NEW });
-            home.post("/api/update/perform", &body)
-        });
-        std::thread::sleep(delay);
-        home.cut_power();
-        let _ = update.join();
-    });
-    home.start();
-}
-
 /// 恢复备份与更新撞在一起时，数据要么全是恢复前的，要么全是备份里的。
 #[test]
 #[ignore = "needs the programs of the other packages"]
 fn a_restore_during_an_update_is_done_or_undone() {
-    let (home, saved) = updated(release(NEW));
+    let (mut home, saved) = updated(release(NEW));
     let backup = home.backup("full");
     let changed = home.change(2);
 
@@ -355,10 +479,10 @@ fn a_restore_during_an_update_is_done_or_undone() {
             home.update(NEW);
             restore.join().unwrap()
         });
-        home.settles_on(NEW, SOON);
+        home.runs(NEW, SOON);
         let library = home.library();
         println!("round {round}: {:?}", restored.as_ref().map(|_| ()));
         assert!(library == saved || restored.is_err() && library == changed);
-        rolls_back(&home, OLD);
+        home.put_back(OLD);
     }
 }

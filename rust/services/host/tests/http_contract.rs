@@ -151,8 +151,9 @@ async fn api_config_post_writes_atomically_and_publishes_config_changed() {
     assert_eq!(events[0].envelope.source, "host@1");
 }
 
+/// DIFF-131: Python answered 500.
 #[tokio::test]
-async fn api_config_post_refuses_a_bad_number_like_python() {
+async fn api_config_post_names_a_bad_number() {
     let harness = Harness::new().await;
     let (status, body) = harness
         .public(
@@ -162,10 +163,21 @@ async fn api_config_post_refuses_a_bad_number_like_python() {
             Some(serde_json::json!({ "scrape_global_concurrency": "many" })),
         )
         .await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    let detail = body["detail"].as_str().expect("detail");
-    assert!(detail.contains("scrape_global_concurrency"), "{detail}");
-    assert!(detail.contains("不是有效数字"), "{detail}");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        body["detail"],
+        "字段 scrape_global_concurrency 不是有效数字"
+    );
+}
+
+/// DIFF-133: Python answers with FastAPI's list of errors.
+#[tokio::test]
+async fn api_config_post_explains_a_bad_body_in_one_sentence() {
+    let harness = Harness::new().await;
+    let body = Some(serde_json::json!(["x"]));
+    let (status, body) = harness.public(POST, "/api/config", Some("app"), body).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["detail"], "请求体必须是 JSON 对象");
 }
 
 /// DIFF-006: a corrupt `config.json` refuses to start the host.

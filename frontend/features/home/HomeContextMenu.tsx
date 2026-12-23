@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { moveInMenu, useFocusScope } from '../../sdk/useFocusScope'
 
 export interface HomeContextMenuItem {
   label: string
@@ -58,6 +59,7 @@ export default function HomeContextMenu({ x, y, items, onClose }: HomeContextMen
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
   const [hoverIdx, setHoverIdx] = useState(-1)
+  useFocusScope(ref, onClose)
 
   useLayoutEffect(() => {
     if (ref.current) {
@@ -85,11 +87,12 @@ export default function HomeContextMenu({ x, y, items, onClose }: HomeContextMen
   }, [onClose])
 
   return (
-    <div ref={ref} role="menu" style={{ ...containerStyle, left: pos.x, top: pos.y }}>
+    <div ref={ref} role="menu" tabIndex={-1} onKeyDown={moveInMenu} style={{ ...containerStyle, left: pos.x, top: pos.y }}>
       {items.map((item, i) => (
         <button
           key={i}
           role="menuitem"
+          data-autofocus={i === 0 || undefined}
           onClick={e => {
             e.stopPropagation()
             item.onClick()

@@ -230,7 +230,7 @@ async fn vary_and_validators_describe_each_get_head_and_revalidation() {
             for field in ["repr-digest", "digest"] {
                 assert_eq!(headers.get(field), get.get(field));
             }
-            assert_eq!(headers.get("content-encoding"), get.get("content-encoding"));
+            assert!(!headers.contains_key("content-encoding"));
             if let Some(length) = headers.get("content-length") {
                 assert_eq!(Some(length), get.get("content-length"));
             }
@@ -251,8 +251,9 @@ async fn vary_and_validators_describe_each_get_head_and_revalidation() {
         assert!(!head.contains_key("content-digest"));
         assert!(!head.contains_key("content-md5"));
     }
-    // The source would return a sparse 304. The wire metadata describes the selected
-    // gzip representation, which is weakly equivalent to the identity representation.
+    // The source would return a sparse 304. The tag of the gzip representation is weakly
+    // equivalent to the source's. The coding stays open: with no encoder free, the client
+    // got the identity bytes.
     let (status, headers, body) = request(
         &h,
         "GET",
@@ -264,9 +265,10 @@ async fn vary_and_validators_describe_each_get_head_and_revalidation() {
     .await;
     assert_eq!(status, StatusCode::NOT_MODIFIED);
     assert!(body.is_empty());
-    assert_eq!(headers["content-encoding"], "gzip");
     assert_eq!(headers["etag"], format!("W/{SOURCE_TAG}"));
-    assert!(!headers.contains_key("content-length"));
+    for field in ["content-encoding", "content-length"] {
+        assert!(!headers.contains_key(field), "{field}");
+    }
 }
 
 const DATE: &str = "Wed, 21 Oct 2015 07:28:00 GMT";
@@ -302,7 +304,8 @@ async fn tag_precedence_and_wildcard_apply_to_existing_representations_only() {
             )
             .await;
             assert_eq!(status, expected);
-            assert_eq!(headers["content-encoding"], "gzip");
+            let coding = headers.get("content-encoding");
+            assert_eq!(coding.is_some(), status == StatusCode::OK);
             assert_eq!(headers["etag"], format!("W/{SOURCE_TAG}"));
             if method == "GET" && status == StatusCode::OK {
                 assert_eq!(decode(&bytes), LARGE);
@@ -399,7 +402,7 @@ async fn strong_preconditions_are_checked_against_the_original_representation() 
 }
 
 #[tokio::test]
-async fn unknown_length_conditionals_select_the_same_coding_as_the_full_get() {
+async fn unknown_length_conditionals_select_the_same_tag_as_the_full_get() {
     for bytes in [SMALL, LARGE] {
         let h = module(move |req| {
             let mut reply = source(req);
@@ -424,7 +427,7 @@ async fn unknown_length_conditionals_select_the_same_coding_as_the_full_get() {
         )
         .await;
         assert_eq!(status, StatusCode::NOT_MODIFIED);
-        assert_eq!(cached.get("content-encoding"), full.get("content-encoding"));
+        assert!(!cached.contains_key("content-encoding"));
         assert_eq!(cached["etag"], full["etag"]);
         assert!(!cached.contains_key("content-length"));
         assert!(body.is_empty());
@@ -602,11 +605,11 @@ async fn date_validation_requiring_an_encoding_uses_one_origin_selection() {
             assert_eq!(vary(&headers), ["origin", "accept-encoding"]);
             if expected == 406 {
                 assert!(!headers.contains_key("etag"));
-                assert!(!headers.contains_key("content-encoding"));
             } else {
-                assert_eq!(headers["content-encoding"], "gzip");
                 assert_eq!(headers["etag"], format!("W/{SOURCE_TAG}"));
             }
+            let coding = headers.get("content-encoding");
+            assert_eq!(coding.is_some(), expected == 200);
             if expected == 304 {
                 assert_eq!(headers["last-modified"], DATE);
                 assert!(!headers.contains_key("content-length"));

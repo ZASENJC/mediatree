@@ -9,17 +9,22 @@ type Action = 'enable' | 'disable' | 'restart'
 
 const REFRESH_MS = 10_000
 
+/** `stopped` 是用户主动停用；`disabled` 是反复失败后自动停下，等人处理。 */
 function describeState(module: ServiceModule): { label: string; tone: string } {
-  if (module.needs_operator || module.state === 'crashloop') return { label: '反复出错，需要处理', tone: 'text-red-400' }
   switch (module.state) {
     case 'ready': return module.healthy ? { label: '正常', tone: 'text-apple-mint' } : { label: '响应异常', tone: 'text-apple-yellow' }
     case 'starting': return { label: '启动中', tone: 'text-apple-yellow' }
     case 'degraded': return { label: '部分功能受限', tone: 'text-apple-yellow' }
     case 'draining': return { label: '正在停止', tone: 'text-apple-yellow' }
-    case 'disabled': return { label: '已停用', tone: 'text-gray-400' }
+    case 'stopped': return { label: '已停用', tone: 'text-gray-400' }
+    case 'crashloop': return { label: '反复出错，正在重试', tone: 'text-red-400' }
+    case 'disabled': return { label: '反复出错，已停下', tone: 'text-red-400' }
     default: return { label: '未运行', tone: 'text-red-400' }
   }
 }
+
+const needsAttention = (module: ServiceModule) =>
+  module.state !== 'stopped' && !(module.state === 'ready' && module.healthy)
 
 function ServiceRow({ module, busy, onAction }: {
   module: ServiceModule
@@ -28,7 +33,7 @@ function ServiceRow({ module, busy, onAction }: {
 }) {
   const { label, description } = moduleInfo(module.id)
   const state = describeState(module)
-  const disabled = module.state === 'disabled'
+  const halted = module.state === 'stopped' || module.state === 'disabled'
   const isCore = module.kind === 'core-service'
   return (
     <li className="rounded-2xl bg-white/[0.06] p-3" data-service={module.id}>
@@ -40,7 +45,7 @@ function ServiceRow({ module, busy, onAction }: {
           </p>
           {description && <p className="mt-0.5 text-xs text-gray-500">{description}</p>}
         </div>
-        {disabled ? (
+        {halted ? (
           <button type="button" disabled={busy} onClick={() => onAction('enable')} className={btnDark}>启用</button>
         ) : (
           <>
@@ -51,7 +56,7 @@ function ServiceRow({ module, busy, onAction }: {
           </>
         )}
       </div>
-      {module.last_error && !disabled && !(module.state === 'ready' && module.healthy) && (
+      {module.last_error && needsAttention(module) && (
         <p className="mt-1.5 break-words text-xs text-red-400">{module.last_error}</p>
       )}
     </li>
@@ -91,7 +96,7 @@ export function ServicesPanel({ initial }: { initial: ServiceModule[] }) {
     setBusy(null)
   }
 
-  const troubled = modules.filter(module => module.state !== 'disabled' && !(module.state === 'ready' && module.healthy))
+  const troubled = modules.filter(needsAttention)
   return (
     <div className={cardClass}>
       <h2 className={sectionTitle}>服务状态</h2>

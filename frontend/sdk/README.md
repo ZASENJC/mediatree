@@ -24,11 +24,14 @@
 
 新增的接口（任务、服务状态、健康检查、自动备份、下载令牌）在 Python 后端上返回 404。相关模块：
 
-- `api/platform.ts`：新增接口。只用来探测功能是否存在的请求带 `keepSession`，401 不会清掉登录。
+- `api/platform.ts`：新增接口。
 - `api/errors.ts`：两套客户端共用的 `ApiError`。`isUnsupported` 为真时隐藏入口，`isUnavailable`
   为真表示服务暂停，会自己恢复。
+- `libraryLocks.ts`：哪些上锁的媒体库已经输过密码。显示某个媒体库内容的页面用 `components/LibraryGate.tsx` 包住。
 - `live.ts` / `tasks.ts`：`/api/events` 事件流，断开时改为轮询 `/api/tasks`。页面在后台时关闭连接，
   因为 HTTP/1.1 下浏览器对同一服务器只有 6 个连接，不能一直占着影响播放。
+- `fetchRead.ts`：读取请求断网时隔 1 秒自动重试一次，两套客户端共用。写入、已有回应的（401、4xx）和
+  已取消的请求都不重试。
 - `progressOutbox.ts`：没存上的播放进度放在本机（`mediatree:player:progress_outbox`），恢复后补传；
   服务器上已有更新的进度时放弃本机的。
 
@@ -51,12 +54,13 @@
 | `api/mediaUrls.ts` | `src/api/mediaUrls.ts` | 媒体 token、`resolveApiUrl` / `resolveMediaUrl`（含 single-flight） |
 | `api/session.ts` | `src/api/session.ts` | token / 媒体库 / 服务器地址（S1、S2） |
 | `api/types.ts` | `src/api/types.ts` | 共享响应类型（含 DIFF-061 的 `MovieListItem` / `MovieDetail`） |
-| `cache.ts` | `src/cache.ts` | 进程内 API 缓存（S4 / K-05） |
+| `cache.ts` | `src/cache.ts` | 进程内 API 缓存（S4 / K-05）。写请求结束后自动清掉，`ctx.api` 的缓存同时失效；没有改数据的非 GET 请求加 `keepCache: true` |
 | `store.ts` | `src/store.ts` | `mediatree_excluded`、`mediatree_ui_prefs` |
 | `scroll.ts` | `src/scroll.ts` | `scroll_*` sessionStorage 族 |
 | `theme.ts` | `src/theme.ts` | 主题包系统（S7） |
 | `movieTitle.ts` | `src/movieTitle.ts` | 标题格式化纯函数 |
 | `scrapers.ts` | `src/scrapers.ts` | 刮削器显示元数据与归一化纯函数 |
+| `useFocusScope.ts` | （新增） | 弹窗和菜单的焦点：打开时进入、Tab 不出去、Esc 关最上面一层、关闭后回到原处。弹窗直接用 `components/ModalPanel.tsx` |
 | `sortOptions.ts` | `src/constants/sortOptions.ts` | 三组排序选项。**不是死文件**（B11 §8.3）：`Favorites` / `FolderPage` / `Browse` 都在用 |
 
 ## 明确不在本包

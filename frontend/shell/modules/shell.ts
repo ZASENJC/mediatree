@@ -21,6 +21,7 @@ import { createShellHistory, type ShellHistory } from './history'
 import { createFeatureLoader } from './loaders'
 import { FeatureRuntime, PlaybackLock, PLAYBACK_FEATURE_IDS } from './runtime'
 import { SafePointGate } from './safePoint'
+import { signOutOnExpiry } from './sessionExpiry'
 import { ManifestManager, type ShellManifestStatus } from './manifestState'
 import { builtinDescriptors, createBuiltinRegistry, BUILTIN_BUNDLE_VERSION } from './builtinBundle'
 import { createPlaybackMonitor, type PlaybackMonitor } from './playbackMonitor'
@@ -184,6 +185,7 @@ export function createShell(options: CreateShellOptions = {}): Shell {
       }),
   })
 
+  const keyring = shellKeyring()
   const manifest = new ManifestManager(
     {
       // The server can change at runtime (the login screen accepts a URL, and the
@@ -191,7 +193,7 @@ export function createShell(options: CreateShellOptions = {}): Shell {
       serverUrl: () => getServerUrl(),
       shellVersion,
       contractVersion,
-      keyring: shellKeyring(),
+      keyring,
       fetchImpl: options.fetchImpl,
       timeoutMs: options.manifestTimeoutMs,
     },
@@ -266,7 +268,8 @@ export function createShell(options: CreateShellOptions = {}): Shell {
     playbackMonitor,
     manifest,
     manifestStatus: () => manifest.current(),
-    refreshManifest: () => manifest.refresh(),
+    // 没有可信的公钥时，取回来的清单一定会被拒绝，不必请求。
+    refreshManifest: async () => (keyring.size > 0 ? manifest.refresh() : manifest.current()),
     onManifestChange(cb) {
       statusListeners.add(cb)
       return () => {
@@ -392,6 +395,8 @@ export function createShell(options: CreateShellOptions = {}): Shell {
       importMap: () => shellImportMap({ BASE_URL: '/' }).imports,
     },
   }
+
+  signOutOnExpiry(shell)
 
   const host = globalThis as { __MT_SHELL__?: ShellDiagnostics }
   host.__MT_SHELL__ = shell.diagnostics

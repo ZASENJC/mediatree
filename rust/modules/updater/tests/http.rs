@@ -59,6 +59,13 @@ async fn recorded_requests_get_the_same_answers() {
             assert_eq!(reply.status, 502);
             continue;
         }
+        // DIFF-142：录制时的上一版本比镜像旧，Python 报告回滚成功，重启后仍运行镜像。
+        // 真能回滚时的响应由 app_package.rs 核对。
+        if name == "updater.rollback.success" {
+            assert_eq!(expected["status"], 200);
+            assert_eq!(reply.status, 400);
+            continue;
+        }
         assert_eq!(expected["status"], reply.status.as_u16(), "{name}");
         // DIFF-123：断网时多出 `error`，其余逐字节相同。
         if ["updater.check.normal", "updater.check.registry-sync"].contains(&name) {
@@ -80,6 +87,15 @@ async fn recorded_requests_get_the_same_answers() {
                 let end = text.find("\"updated_at\":").unwrap() + "\"updated_at\":".len();
                 text.truncate(end);
             }
+            // DIFF-142：同上，Python 仍然说可以回滚。
+            let offered = "\"can_rollback\":true,\"rollback_version\":\"1.1.00\"";
+            assert!(body.contains(offered), "{body}");
+            let note = &reply.json()["rollback_note"];
+            assert!(text(note).starts_with("1.1.00 比镜像内置的 1.1.01 旧"));
+            let refused = format!(
+                "\"can_rollback\":false,\"rollback_version\":\"\",\"rollback_note\":{note}"
+            );
+            body = body.replace(offered, &refused);
         }
         assert_eq!(actual, body, "{name}");
     }

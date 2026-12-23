@@ -496,7 +496,7 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
       expect(home.requests()).toHaveLength(3)
 
       const navigate = vi.spyOn(home.context, 'navigate')
-      await act(async () => { section.querySelector<HTMLElement>('.media-grid-card')!.click() })
+      await act(async () => { section.querySelector<HTMLElement>('.media-grid-card a')!.click() })
       expect(navigate).toHaveBeenCalledWith('/detail/1')
     })
 
@@ -526,7 +526,16 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
       expect(home.element.querySelector('[role=menu]')).toBeNull()
 
       const navigate = vi.spyOn(home.context, 'navigate')
-      await act(async () => { card.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      const link = card.querySelector('a')!
+      expect(link.getAttribute('href')).toBe('/folder?path=.&media_root=%2Fmedia')
+      const click = async (init: MouseEventInit) => {
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...init })
+        await act(async () => { link.dispatchEvent(event) })
+        return event
+      }
+      await click({ ctrlKey: true })
+      expect(navigate).not.toHaveBeenCalled()
+      expect((await click({})).defaultPrevented).toBe(true)
       expect(navigate).toHaveBeenCalledWith('/folder?path=.&media_root=%2Fmedia')
     })
 
@@ -631,6 +640,29 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
 // ─── browse ─────────────────────────────────────────────────────────────────
 
 describe('browse feature package — FeatureModule contract (03 §9)', () => {
+  it('浏览页的目录树：子目录很多时先画一批，滚到时再补', async () => {
+    let reachEnd = () => {}
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        reachEnd = () => callback([{ isIntersecting: true }])
+      }
+      observe() {}
+      disconnect() {}
+    })
+    const children = Array.from({ length: 450 }, (_, index) => ({ name: `目录${index}`, path: `甲/目录${index}`, movie_count: 1, children: [] }))
+    const fetchImpl = createFetch(url => url.includes('/folders')
+      ? Promise.resolve(jsonResponse({ tree: [{ name: '甲', path: '甲', movie_count: 450, children }] }))
+      : null)
+    const browse = await mountThroughRuntime({ featureId: 'browse', module: createBrowseFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl })
+    const rows = () => [...browse.element.querySelectorAll('input[type=checkbox] + span')].map(name => name.textContent)
+    expect(rows()).toHaveLength(201)
+    for (const length of [401, 451]) {
+      await act(async () => reachEnd())
+      expect(rows()).toHaveLength(length)
+    }
+    expect(rows()[450]).toBe('目录449')
+  })
+
   it('declares id / version / sdk / routes', () => {
     const browse = createBrowseFeature('1.1.01')
     expect(browse.id).toBe('browse')
@@ -653,6 +685,20 @@ describe('browse feature package — FeatureModule contract (03 §9)', () => {
     const trigger = handle.element.querySelector('[aria-label^="排序方式"]')
     expect(trigger).not.toBeNull()
     expect(handle.element.querySelector('.glass-card.media-grid-card')).not.toBeNull()
+  })
+
+  it('lists only the folders of the library in use', async () => {
+    const asked: string[] = []
+    const fetchImpl = createFetch(url => {
+      if (url.includes('/folders')) asked.push(new URL(url).search)
+      return null
+    })
+    await mountThroughRuntime({
+      featureId: 'browse',
+      module: createBrowseFeature('1.1.01') as unknown as RawFeatureModule,
+      fetchImpl,
+    })
+    expect(new Set(asked)).toEqual(new Set(['?media_root=%2Fmedia']))
   })
 
   it('returns every §6.3 counter to zero after dispose, from a NON-ZERO mount', async () => {

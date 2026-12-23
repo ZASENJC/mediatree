@@ -251,7 +251,7 @@ fn pages_are_checked_against_the_code() {
 }
 
 /// 每次搜索都有卡片、打开后却是别的番号，这时请求最多。即使每个都拖到超时前才回应，
-/// 加上等上一次查找的间隔，也在调用时限之内。
+/// 加上等上一次查找的间隔，也在调用时限之内。每个请求按默认的 10 秒算。
 #[test]
 fn the_longest_lookup_fits_the_call_timeout() {
     let card = search_page(&[("/movies/x/", "ABP-123")]);
@@ -265,14 +265,14 @@ fn the_longest_lookup_fits_the_call_timeout() {
     assert_eq!(host.requests.len(), 8);
 
     let manifest: Value = serde_json::from_str(include_str!("../plugin.json")).expect("清单");
-    let waiting: u32 = host.requests.iter().map(|request| request.timeout_ms).sum();
+    let waiting = 10_000 * host.requests.len() as u64;
     let interval = manifest["net"]["min_interval_ms"].as_u64().expect("间隔");
     let recorded = support::golden("bangumi_javdb/rate_limit.json");
     assert_eq!(recorded["value"], interval as f64 / 1000.0);
     let limit = manifest["resources"]["call_timeout_ms"]
         .as_u64()
         .expect("时限");
-    assert!(interval + u64::from(waiting) < limit);
+    assert!(interval + waiting < limit);
     assert_eq!(manifest["resources"]["max_concurrency"], 1);
 }
 

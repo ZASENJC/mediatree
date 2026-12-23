@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::dockerhub::Baseline;
 use crate::handlers::Overview;
-use crate::packages::{is_name, Packages};
+use crate::packages::{is_name, is_usable, Packages};
 use crate::releases::{describe, VersionEntry, PLATFORM};
 use crate::status::{Board, Change};
 use crate::version::{Installed, Source, Weight};
@@ -350,6 +350,95 @@ fn only_packages_this_image_can_start_are_usable() {
     }
 }
 
+/// 重装 1.1.02：旧目录里有删不掉的内容，先删后换的话，目录会残缺。
+fn reinstalling(packages: &Packages) -> PathBuf {
+    let target = packages.releases.join("1.1.02");
+    install(&target, "1.1.02");
+    fs::create_dir(target.join("locked")).unwrap();
+    fs::write(target.join("locked/old"), "").unwrap();
+    set_mode(&target.join("locked"), 0o555);
+    packages.point("current", "1.1.02").unwrap();
+    install(&packages.staging("1.1.02"), "1.1.02");
+    fs::write(packages.staging("1.1.02").join("new"), "").unwrap();
+    target
+}
+
+fn set_mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt as _;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+#[test]
+fn a_reinstalled_version_is_replaced_before_the_old_copy_is_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = packages(dir.path());
+    let target = reinstalling(&packages);
+    packages.activate("1.1.02", false).unwrap();
+    assert!(is_usable(&target) && target.join("new").exists());
+    assert_eq!(packages.pointer("current"), "1.1.02");
+    set_mode(&packages.staging("1.1.02").join("locked"), 0o755);
+}
+
+#[test]
+fn a_disk_without_exchange_never_has_a_partial_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = packages(dir.path());
+    let target = reinstalling(&packages);
+    let replaced = packages.move_in_twice("1.1.02").unwrap();
+    assert!(is_usable(&target) && target.join("new").exists());
+    assert!(is_usable(&replaced) && replaced.join("locked/old").exists());
+    set_mode(&replaced.join("locked"), 0o755);
+    packages.discard_staging();
+    assert!(!replaced.exists());
+
+    // 第二次改名失败时，原来的放回去。
+    packages.move_in_twice("1.1.02").unwrap_err();
+    assert!(is_usable(&target) && !replaced.exists());
+}
+
+#[test]
+fn a_package_is_on_disk_before_it_is_used() {
+    let dir = tempfile::tempdir().unwrap();
+    let packages = packages(dir.path());
+    install(&packages.releases.join("1.1.01"), "1.1.01");
+    packages.point("current", "1.1.01").unwrap();
+    let (staging, target) = (packages.staging("1.1.02"), packages.releases.join("1.1.02"));
+    for failing in [Some(0), Some(1), None] {
+        let _ = fs::remove_dir_all(&target);
+        let _ = fs::remove_dir_all(&staging);
+        install(&staging, "1.1.02");
+        let synced = std::cell::RefCell::new(Vec::new());
+        let done = packages.activate_with("1.1.02", false, &|directory| {
+            let mut synced = synced.borrow_mut();
+            synced.push((directory.to_owned(), target.exists()));
+            assert_eq!(packages.pointer("current"), "1.1.01");
+            if failing == Some(synced.len() - 1) {
+                return Err(std::io::ErrorKind::StorageFull.into());
+            }
+            Ok(())
+        });
+        // 先是解包出的文件，再是它的新名字，最后才改 `current`。
+        let expected = [(staging.clone(), false), (packages.releases.clone(), true)];
+        let reached = failing.map_or(2, |failing| failing + 1);
+        assert_eq!(synced.into_inner(), expected[..reached]);
+        assert_eq!(done.is_ok(), failing.is_none());
+        let current = if failing.is_none() {
+            "1.1.02"
+        } else {
+            "1.1.01"
+        };
+        assert_eq!(packages.pointer("current"), current);
+    }
+
+    // 重装时，换下的那份要等改名落盘后才能删。
+    install(&staging, "1.1.02");
+    let done = packages.activate_with("1.1.02", false, &|_| {
+        assert!(is_usable(&staging) && is_usable(&target));
+        Ok(())
+    });
+    assert!(done.is_ok() && !staging.exists());
+}
+
 #[test]
 fn old_packages_are_cleaned_like_python() {
     for case in list(&golden("updater.status_contract.json")["cleanup"]) {
@@ -383,8 +472,10 @@ fn old_packages_are_cleaned_like_python() {
             .collect();
         remaining.sort();
         assert_eq!(remaining, strings(&case["remaining_release_dirs"]));
-        assert_eq!(packages.rollback_target().is_some(), case["can_rollback"]);
-        assert_eq!(packages.rollback_version(), text(&case["rollback_version"]));
+        let target = packages.rollback_target();
+        assert_eq!(target.is_some(), case["can_rollback"]);
+        let version = target.map(|(_, version)| version).unwrap_or_default();
+        assert_eq!(version, text(&case["rollback_version"]));
     }
 }
 

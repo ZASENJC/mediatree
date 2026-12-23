@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::body::Bytes;
-use mt_net::{fetch_image, Image, NetError, Transport, IMAGE_TIMEOUT};
+use mt_net::{fetch_image, Hosts, Image, NetError, Transport, IMAGE_TIMEOUT};
 use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
@@ -43,7 +43,9 @@ impl std::error::Error for FetchError {}
 impl From<NetError> for FetchError {
     fn from(error: NetError) -> Self {
         match error {
-            NetError::InvalidUrl | NetError::HostNotAllowed(_) => Self::Refused(error.to_string()),
+            NetError::InvalidUrl
+            | NetError::HostNotAllowed(_)
+            | NetError::AddressNotAllowed { .. } => Self::Refused(error.to_string()),
             NetError::NotAnImage => Self::Picture(error.to_string()),
             error => Self::Download(error.to_string()),
         }
@@ -72,6 +74,8 @@ struct Terms<'a> {
 #[derive(Debug)]
 pub struct Downloads {
     transport: Arc<dyn Transport>,
+    /// 启用中的上传插件声明的网站。
+    plugin_hosts: Mutex<Hosts>,
     files: Files,
     renderer: Renderer,
     slots: Semaphore,
@@ -84,11 +88,24 @@ impl Downloads {
     pub fn new(transport: Arc<dyn Transport>, files: Files, renderer: Renderer) -> Self {
         Self {
             transport,
+            plugin_hosts: Mutex::default(),
             files,
             renderer,
             slots: Semaphore::new(CONCURRENT),
             flights: Flights::default(),
             failures: Failures::default(),
+        }
+    }
+
+    /// 换掉上传插件的网站名单。刚才因名单被拒绝的地址可以立即重试。
+    pub fn allow<'a>(&self, hosts: impl Iterator<Item = &'a str>) {
+        // 一个插件写错了，不影响其他插件。
+        let hosts = hosts.filter(|host| Hosts::new([host]).is_ok());
+        let hosts = Hosts::new(hosts).unwrap_or_default();
+        let mut current = sdk::lock(&self.plugin_hosts);
+        if *current != hosts {
+            *current = hosts;
+            self.failures.forget();
         }
     }
 
@@ -180,7 +197,9 @@ impl Downloads {
         headers: &[(String, String)],
         silence: Duration,
     ) -> Result<Image, NetError> {
-        let image = fetch_image(self.transport.as_ref(), url, headers, silence).await;
+        let plugin_hosts = sdk::lock(&self.plugin_hosts).clone();
+        let transport = self.transport.as_ref();
+        let image = fetch_image(transport, &plugin_hosts, url, headers, silence).await;
         self.failures.record(url, image.as_ref().err());
         image
     }
@@ -192,6 +211,10 @@ struct Failures(Mutex<HashMap<String, Instant>>);
 
 impl Failures {
     const REMEMBERED: Duration = Duration::from_secs(60);
+
+    fn forget(&self) {
+        sdk::lock(&self.0).clear();
+    }
 
     fn check(&self, url: &str) -> Result<(), NetError> {
         let failures = sdk::lock(&self.0);

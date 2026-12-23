@@ -15,6 +15,7 @@ mod loose;
 mod same;
 mod same_pairs;
 mod series;
+mod year;
 
 const APPROVED: &str = include_str!("tests/approved.txt");
 

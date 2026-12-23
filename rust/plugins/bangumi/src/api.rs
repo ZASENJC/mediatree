@@ -41,8 +41,6 @@ pub const SEARCH_HOSTS: &[&str] = &["api.bgm.tv"];
 pub const USER_AGENT: &str = "MediaTree/1.5 (https://github.com/mediatree)";
 /// `Accept` header (`bangumi.py:21`).
 pub const ACCEPT: &str = "application/json";
-/// `scraper_http_timeout` = 10 s (`constants.json.effective`).
-pub const HTTP_TIMEOUT_MS: u32 = 10_000;
 /// `bangumi_cache_hours` = 168 h, i.e. 604 800 s (`constants.json.effective`).
 pub const CACHE_TTL_SECS: u32 = 604_800;
 

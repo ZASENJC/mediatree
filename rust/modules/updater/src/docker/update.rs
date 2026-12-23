@@ -6,11 +6,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use mt_proc::{Pool, ProcError, Running, Spec};
+use serde_json::Value;
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 
-use super::{
-    compose, connects, create_command, image, manual_command, swap, Container, Options, LOG_MOUNT,
-};
+use super::{connects, create_command, image, manual_advice, swap, Container, Options, LOG_MOUNT};
 use crate::redact;
 use crate::refusal::Refusal;
 use crate::status::{Board, Change, DOCKER_IMAGE};
@@ -88,6 +87,7 @@ impl Docker {
         let container = self.own_container().await?;
         let new_image = image(progress.version);
         refuse_unsupported(&container, &new_image)?;
+        self.refuse_shared_network(&container, &new_image).await?;
         self.pull(
             progress,
             &new_image,
@@ -135,6 +135,38 @@ impl Docker {
             }
         }
         Err(Refusal::new(500, "Cannot inspect running container. Ensure docker.sock is mounted and the container is running."))
+    }
+
+    /// 共用本容器网络的容器记的是它的 ID，换容器后就断网了，只有重建它们才能恢复。
+    pub(super) async fn refuse_shared_network(
+        &self,
+        container: &Container,
+        new_image: &str,
+    ) -> Result<(), Refusal> {
+        let listed = self.run(&["ps", "-q"].map(str::to_owned), SHORT).await;
+        let listed = listed.map(|output| String::from_utf8_lossy(&output.stdout).into_owned());
+        let format = "{{.HostConfig.NetworkMode}} {{.Name}}";
+        let mut arguments = ["inspect", "-f", format].map(str::to_owned).to_vec();
+        arguments.extend(
+            listed
+                .iter()
+                .flat_map(|ids| ids.split_whitespace())
+                .map(str::to_owned),
+        );
+        // 其中有的可能刚好被删掉，不看是否成功。
+        let modes = self.run(&arguments, SHORT).await;
+        let modes = modes.map(|output| String::from_utf8_lossy(&output.stdout).into_owned());
+        let own = format!("container:{} /", container.id);
+        let sharing = modes.iter().flat_map(|modes| modes.lines());
+        let sharing: Vec<_> = sharing.filter_map(|line| line.strip_prefix(&own)).collect();
+        if sharing.is_empty() {
+            return Ok(());
+        }
+        let advice = manual_advice(container, new_image, "再重建这些容器");
+        Err(Refusal::new(
+            409,
+            format!("这些容器共用 MediaTree 的网络，自动更新后它们会断网：{}。所以没有开始更新。{advice}", sharing.join("、")),
+        ))
     }
 
     async fn with_defaults(&self, container: Container) -> Result<Container, Refusal> {
@@ -189,28 +221,17 @@ impl Docker {
         new_image: &str,
     ) -> Result<(), Refusal> {
         let next = format!("{}{NEXT}", container.name);
-        let (script, step, message) = match container.compose_project() {
-            Some(project) => (
-                compose(container, project, new_image),
-                "正在通过 docker compose 启动新版本容器。",
-                "正在执行 Docker Compose 更新，服务将短暂重启...",
-            ),
-            None => {
-                progress.logs.push("正在创建新版本容器。".to_owned());
-                self.create(progress, container, &next, new_image).await?;
-                (
-                    swap(container, &next),
-                    "正在换上新版本容器。",
-                    "正在执行 Docker 容器替换，服务将短暂重启...",
-                )
-            }
-        };
-        let command = helper_command(log_mount(container, &self.data), script);
-        progress.logs.push(step.to_owned());
+        progress.logs.push("正在创建新版本容器。".to_owned());
+        self.create(progress, container, &next, new_image).await?;
+        let command = helper_command(
+            log_mount(container, &self.data),
+            swap(container, &next, new_image),
+        );
+        progress.logs.push("正在换上新版本容器。".to_owned());
         let shown = redact::helper_command(&command);
         progress.logs.push(format!("$ {shown}"));
         // 助手容器一启动就可能停掉本进程，状态必须先写好。
-        progress.write("restarting", message);
+        progress.write("restarting", "正在执行 Docker 容器替换，服务将短暂重启...");
         let failed = |detail: String| {
             let detail = redact::text(&detail);
             Refusal::new(
@@ -223,9 +244,7 @@ impl Docker {
             Ok(output) => failed(output.stderr.to_string()),
             Err(error) => failed(error.to_string()),
         };
-        if container.compose_project().is_none() {
-            self.discard(&next).await;
-        }
+        self.discard(&next).await;
         Err(refusal)
     }
 
@@ -257,6 +276,39 @@ impl Docker {
         Ok(())
     }
 
+    /// 断电会留下建好却没有启动的新容器。它的标签与本容器相同，下一次 `docker compose up`
+    /// 可能留下它，而删掉正在使用的本容器。
+    pub async fn discard_leftover(&self) {
+        if !self.socket.exists() {
+            return;
+        }
+        let Ok(own) = self.own_container().await else {
+            return;
+        };
+        let inspect = ["inspect".to_owned(), format!("{}{NEXT}", own.name)];
+        let Ok(found) = self.run(&inspect, SHORT).await else {
+            return;
+        };
+        let state: Value = serde_json::from_slice(&found.stdout).unwrap_or_default();
+        let Ok(leftover) = Container::parse(&found.stdout) else {
+            return;
+        };
+        // 启动过的容器状态是 `exited`。
+        let never_started = state[0]["State"]["Status"] == "created";
+        let mut labels = own.labels();
+        if never_started && labels.all(|(name, value)| leftover.has_label(name, value)) {
+            tracing::info!(
+                name = leftover.name,
+                "removing what an interrupted update left"
+            );
+            // 不加 `-f`：这时被人启动了的话，就不删。
+            let remove = ["rm".to_owned(), leftover.name];
+            if let Err(error) = self.run(&remove, SHORT).await {
+                tracing::warn!(%error, "cannot remove the unused container");
+            }
+        }
+    }
+
     async fn discard(&self, next: &str) {
         let arguments = ["rm", "-f", next].map(str::to_owned);
         if let Err(error) = self.run(&arguments, SHORT).await {
@@ -271,15 +323,13 @@ fn refuse_unsupported(container: &Container, new_image: &str) -> Result<(), Refu
     if unsupported.is_empty() {
         return Ok(());
     }
-    let (names, command) = (unsupported.join("、"), manual_command(container, new_image));
-    let advice = if container.compose_project().is_some() {
-        "请先把 Compose 文件里的镜像改成要更新的版本，再在宿主机执行"
-    } else {
-        "请在宿主机执行下面的命令，并给 docker run 补上这几项设置"
-    };
+    let names = unsupported.join("、");
+    let advice = manual_advice(container, new_image, "并给 docker run 补上这几项设置");
     Err(Refusal::new(
         409,
-        format!("当前容器有自动更新保留不了的设置：{names}。为了不丢掉它们，没有开始更新。{advice}：{command}"),
+        format!(
+            "当前容器有自动更新保留不了的设置：{names}。为了不丢掉它们，没有开始更新。{advice}"
+        ),
     ))
 }
 

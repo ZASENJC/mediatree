@@ -1,6 +1,5 @@
-import { authHeaders, clearCache, request } from './client'
+import { clearCache, request, requestRaw } from './client'
 import { downloadFile } from './download'
-import { apiErrorFrom } from './errors'
 import type { RestoreResult } from './platform'
 import { appendMediaToken, ensureMediaToken, resolveApiUrl, resolveMediaUrl } from './mediaUrls'
 import { clearActiveLibrary, getActiveLibrary, getApiBase, setToken } from './session'
@@ -17,6 +16,7 @@ import type {
   ScrapeSearchResponse,
   ScraperInfo,
   ScraperPlugin,
+  SubtitleFont,
   SubtitleTrack,
   UpdateCheckResult,
   UpdateInfo,
@@ -113,6 +113,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ position, duration, stopped, snapshot }),
       keepalive: !!snapshot,
+      keepCache: true,
     }),
 
   ensureMediaToken,
@@ -180,9 +181,6 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ folder, media_root: mediaRoot || getActiveLibrary(), show_specials: showSpecials }),
-    }).then(result => {
-      clearCache()
-      return result
     }),
 
   deleteMovie: (movieId: number) =>
@@ -195,9 +193,6 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
-    }).then(result => {
-      clearCache('config')
-      return result
     }),
 
   mediaRoots: () => request<{ items: MediaRoot[] }>('/media-roots', undefined, 'media_roots'),
@@ -240,54 +235,39 @@ export const api = {
 
   scraperPlugins: () => request<{ items: ScraperPlugin[] }>('/scraper-plugins'),
 
-  installScraperPlugin: async (file: File) => {
+  installScraperPlugin: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
-    const res = await request<{ ok: boolean; plugin: ScraperPlugin }>('/scraper-plugins/install', {
+    return request<{ ok: boolean; plugin: ScraperPlugin }>('/scraper-plugins/install', {
       method: 'POST',
       body: formData,
     })
-    clearCache('scrapers')
-    return res
   },
 
   enableScraperPlugin: (name: string) =>
-    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/enable`, { method: 'POST' })
-      .then(result => {
-        clearCache('scrapers')
-        return result
-      }),
+    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/enable`, { method: 'POST' }),
 
   disableScraperPlugin: (name: string) =>
-    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/disable`, { method: 'POST' })
-      .then(result => {
-        clearCache('scrapers')
-        return result
-      }),
+    request<{ ok: boolean; plugin: ScraperPlugin }>(`/scraper-plugins/${encodeURIComponent(name)}/disable`, { method: 'POST' }),
 
   deleteScraperPlugin: (name: string) =>
-    request<{ ok: boolean }>(`/scraper-plugins/${encodeURIComponent(name)}`, { method: 'DELETE' })
-      .then(result => {
-        clearCache('scrapers')
-        return result
-      }),
+    request<{ ok: boolean }>(`/scraper-plugins/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 
   subtitleTracks: (movieId: number, signal?: AbortSignal) => request<SubtitleTrack[]>(`/subtitle-tracks/${movieId}`, signal ? { signal } : undefined),
 
   subtitleUrl: (movieId: number, trackIndex: number) => appendMediaToken(`${getApiBase()}/subtitle/${movieId}/${trackIndex}`),
 
   subtitleContent: async (movieId: number, trackIndex: number) => {
-    const res = await fetch(`${getApiBase()}/subtitle-content/${movieId}/${trackIndex}`, { headers: authHeaders() })
-    if (!res.ok) throw await apiErrorFrom(res)
+    const res = await requestRaw(`/subtitle-content/${movieId}/${trackIndex}`, { cache: 'default' })
     return res.text()
   },
 
-  subtitleFonts: () => request<{ fonts: { name: string; size: number; family: string }[] }>('/subtitle-fonts'),
+  subtitleFonts: () => request<{ fonts: SubtitleFont[] }>('/subtitle-fonts'),
 
   uploadFont: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
-    return request<{ ok: boolean }>('/subtitle-fonts/upload', { method: 'POST', body: formData })
+    return request<{ ok: boolean; name: string; family: string | null }>('/subtitle-fonts/upload', { method: 'POST', body: formData })
   },
 
   deleteFont: (name: string) => request<{ ok: boolean }>(`/subtitle-fonts/${encodeURIComponent(name)}`, { method: 'DELETE' }),
@@ -350,6 +330,7 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, scraper: scraper || 'tmdb_movie', media_root: mediaRoot || getActiveLibrary() }),
+      keepCache: true,
     }),
 
   rescrapeFolderManual: (folder: string, mediaRoot: string, query: string, scraper?: string) =>
@@ -371,6 +352,7 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ results }),
+      keepCache: true,
     }),
 
   changeFolderBackdrop: (folder: string, mediaRoot: string, url: string) =>

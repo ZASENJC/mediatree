@@ -50,6 +50,12 @@ The MediaTree backend moved from Python to Rust. If your settings have a **Servi
 
 This step needs a new image. An app package cannot do it. Libraries, playback progress, continue watching, favorites, tags, categories, library passwords, the administrator account, sign-ins, settings and covers are all kept.
 
+::: danger Do not upgrade with the full image update in the old version's settings
+The old version loses some container settings when it replaces the image. For containers made with `docker run`, the sign-in name and password become `***`. If your data is in a named volume, the library looks empty afterwards. Follow the steps below on the host instead.
+
+If you already updated that way, create the container again with its original options. The data is still in the original folder or volume.
+:::
+
 Work in the folder with your `docker-compose.yml`:
 
 **1. Note down the current image.** Old versions have no separate tags, so this digest is the only way back:
@@ -87,7 +93,7 @@ docker compose up -d
 
 ### After the upgrade
 
-- Python scraper plugins that you uploaded no longer work. Ask the author for a new version, or choose another scraper for the library. Built-in scrapers are not affected.
+- Python scraper plugins that you uploaded no longer work. The author has to rewrite them in the new format. A library that used one switches to the default scraper, and both the library settings and the scrape task say so. Your videos, the information already scraped and playback are not affected. Ask the author for a new version, or choose another scraper for the library. Built-in scrapers are not affected.
 - The first scan after the upgrade records what each file looks like. Renames and moves are recognized from the second scan on. Wait for the first scan to finish before you reorganize files.
 - The first scrape after the update adds cast, ratings and summaries to videos that have an NFO file and a poster. This can take a long time for a large library. You can follow or cancel it under **Tasks** (任务中心) in the settings.
 - If you use a reverse proxy, set [`TRUSTED_PROXIES`](/en/guide/configuration#behind-a-reverse-proxy).
@@ -110,6 +116,7 @@ You do not need to change the data or restore a backup. Progress, favorites, tag
 
 - **Switch to X** (切换到 X) and **Roll back to this version** (回滚此版本) on the update page cannot return to the Python version. Only the image can.
 - If the version is now lower than before the upgrade, update to the earlier one with an app package in the settings.
+- Do not rename or move videos while you use the Python version. It treats them as new videos, so their progress and favorites are lost, and moving to the Rust version again does not bring them back.
 - The update page will offer the new version again. To stay on Python, do not start a full image update and do not set `image` back to `latest`.
 
 To move to the Rust version again, set `image` back to `zasenjc/mediatree:latest`, then run `docker compose pull` and `docker compose up -d`.

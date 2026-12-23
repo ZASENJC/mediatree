@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.02-blue?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.03-blue?style=flat-square" alt="Version"></a>
   <a href="https://github.com/ZASENJC/mediatree/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License"></a>
   <img src="https://img.shields.io/badge/rust-stable-B7410E?style=flat-square&logo=rust" alt="Rust">
   <img src="https://img.shields.io/badge/react-18-61DAFB?style=flat-square&logo=react" alt="React">
@@ -138,6 +138,7 @@ The image includes WenQuanYi Micro Hei and Source Han Sans. If ASS/SSA subtitles
 |---|---|
 | `AUTH_USER` / `AUTH_PASS` | Presets the admin login; leave empty to create it on first launch |
 | `PUID` / `PGID` | UID/GID used to run the container; on Linux/macOS check them with `id -u` and `id -g` |
+| `TZ` | Time zone, for example `Europe/London`; UTC when unset |
 | Media mounts | Configure in `docker-compose.yml` `volumes`, for example `/host/movies:/media/movies:ro` |
 | Data mount | Configure in `docker-compose.yml` `volumes`, for example `./data:/app/data` |
 | Web port | Configure in `docker-compose.yml` `ports`, for example `27580:80` |

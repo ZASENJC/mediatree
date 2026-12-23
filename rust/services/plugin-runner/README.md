@@ -20,6 +20,8 @@
 
 组件与宿主接口不符、或在限额内无法实例化时，进程以非零状态退出，不会就绪。
 
+组件只用一个线程编译：多线程编译后每个线程的堆都留在进程里，一个插件常驻约 70 MB，单线程约 40 MB（发布构建，8 核，PSS）。代价是 4 核时晚约 0.6 秒就绪。
+
 ## 调用
 
 `POST /internal/scraper/call`，`Content-Type: application/json`。命令行的每一行格式相同，另有 `{"op":"shutdown"}`。
@@ -58,8 +60,10 @@
 | `resources.call_timeout_ms` | 30 秒 | 120 秒 |
 | `resources.max_concurrency` | 4 | 16 |
 | `net.max_response_bytes` | 8 MiB | 8 MiB |
-| `net.timeout_ms` / `net.min_interval_ms` / `net.max_redirects` | 30 秒 / 0 / 5 | 60 秒 / 60 秒 / 20 |
+| `net.timeout_ms` / `net.min_interval_ms` / `net.max_redirects` | 60 秒 / 0 / 5 | 60 秒 / 60 秒 / 20 |
 | `cache.max_ttl_secs` | 7 天 | 30 天 |
+
+单次请求最多等用户设置的 `scraper_http_timeout`（默认 10 秒，限制在 1–60 秒），清单的 `net.timeout_ms` 和请求的 `timeout-ms` 只能更短，后者为 0 表示不另设。这项设置每个插件进程都会读，插件自己要读仍须列在 `config_keys` 里。
 
 调用时限从拿到并发名额开始计算，包含等待请求间隔的时间。超时的提示会带上最近一次失败请求的原因。设了较长间隔的插件应把 `max_concurrency` 设为 1，否则并行的调用会耗掉彼此的时限。
 

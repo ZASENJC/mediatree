@@ -1420,10 +1420,10 @@ diff_rules:
       when: {request: accepted-scan, response_contract: approved-E4-CCR}
       then:
         mode: right-authoritative
-        require: {status: 200, body: "严格按 E4 通过 CCR 补齐的成功响应比较，每个受理媒体库对应可查询的任务 id"}
+        require: {status: 200, body: "每个受理的媒体库多一个可查询的 task_id；在等待时间内扫描完的，其余字段与旧版相同"}
       else: {mode: identical}
-    verify: "E4：用受控扫描任务验证扫描尚未完成时已返回，按每库任务 id 查询 /api/tasks/{id} 和 /api/scan/status 直至完成；非法参数保持同步错误。CCR 定稿前不放行任意成功响应。"
-    reason: "ADR-017 允许受理后先返回；A10 现阶段对新增字段严格拒绝，E4 的响应 CCR 与时序测试就绪后再接入比较。回退 Python 后客户端仍可轮询 /api/scan/status。"
+    verify: "scan 具名测试；新旧版逐接口对比（tools/parity）。非法参数保持同步错误。"
+    reason: "ADR-017 允许受理后先返回。旧客户端读返回的数字，所以默认等文件扫描，最多 5 秒。回退 Python 后客户端仍可轮询 /api/scan/status。"
 
   - id: R-091
     diff: DIFF-091
@@ -1943,7 +1943,7 @@ diff_rules:
     compare:
       mode: conditional
       when: {current_pointer: absent, previous_pointer: usable}
-      then: {mode: right-authoritative, require: {result: "运行镜像版本"}}
+      then: {mode: right-authoritative, require: {result: "运行镜像版本；previous 为 __base__ 时代表镜像版本，状态接口据此给出 rollback_version"}}
       else: {mode: identical}
     verify: "host 具名测试；更新器的真实更新演练。"
     reason: "Python 回滚到镜像版本后，入口脚本又选中刚离开的应用包。"
@@ -2044,7 +2044,7 @@ diff_rules:
     compare:
       mode: conditional
       when: {folder_images: any}
-      then: {mode: right-authoritative, require: {result: "用户选的、约定名、来源、其他图片，依次优先"}}
+      then: {mode: right-authoritative, require: {result: "用户选的、约定名或与电影同名的、来源、其他图片，依次优先"}}
       else: {mode: identical}
     verify: "scan 与 storaged 具名测试。"
     reason: "旧版会盖掉用户上传的封面和来源封面。"
@@ -2099,11 +2099,126 @@ diff_rules:
     scope: {kind: process}
     compare:
       mode: conditional
-      when: {new_container: cannot-be-created}
-      then: {mode: right-authoritative, require: {result: "旧容器没有动过"}}
+      when: {new_container: cannot-be-created-or-does-not-work}
+      then: {mode: right-authoritative, require: {result: "旧容器没有动过，或者换回旧容器并写明原因"}}
       else: {mode: identical}
     verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
-    reason: "旧版先停旧容器再新建。"
+    reason: "旧版先停旧容器再新建，新容器没有立即退出就算成功。"
+
+  - id: R-139
+    diff: DIFF-139
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {name_has_year: true, same_title_results: many}
+      then: {mode: right-authoritative, require: {result: "优先选年份相同的，都不符时按原规则"}}
+      else: {mode: identical}
+    verify: "插件与 metadata 具名测试。"
+    reason: "旧版搜索时不看年份。"
+
+  - id: R-140
+    diff: DIFF-140
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {image_host: declared-by-enabled-plugin}
+      then: {mode: right-authoritative, require: {result: "可以下载；停用或删除后立即收回"}}
+      else: {mode: identical}
+    verify: "host、mt-net 与 artwork 具名测试。"
+    reason: "旧版只认内置来源的网站。"
+
+  - id: R-141
+    diff: DIFF-141
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {downloaded_backup: core}
+      then: {mode: right-authoritative, require: {result: "传完或中断后服务器上没有副本"}}
+      else: {mode: identical}
+    verify: "backup 具名测试。"
+    reason: "旧版从不清理下载过的核心备份。"
+
+  - id: R-142
+    diff: DIFF-142
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.perform, updater.rollback, updater.status, updater.check]}
+    compare:
+      mode: conditional
+      when: {target_version: older-than-image}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {result: "安装和回滚返回 400；其余两个接口只有 can_rollback、rollback_version、rollback_note 和版本条目的 requires_image_update、update_type、reason 可以不同"}
+      else: {mode: identical}
+    verify: "updater 具名测试。"
+    reason: "旧版报告成功，重启后仍运行镜像里的版本。"
+
+  - id: R-143
+    diff: DIFF-143
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {scraper_http_timeout: outside-1-to-60-seconds}
+      then: {mode: right-authoritative, require: {result: "按 1 或 60 秒；无效时按 10 秒"}}
+      else: {mode: identical}
+    verify: "plugin-runner 具名测试。"
+    reason: "旧版照填的值用，时限写错时刮削一直失败或卡住。"
+
+  - id: R-144
+    diff: DIFF-144
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {title: too-short-or-in-another-script, bracketed_year: present}
+      then: {mode: right-authoritative, require: {result: "搜索，只接受片名完全相同且年份相同或差一年的结果"}}
+      else: {mode: identical}
+    verify: "mt-naming、插件与 metadata 具名测试。"
+    reason: "旧版不搜索很短的片名。"
+
+  - id: R-145
+    diff: DIFF-145
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-gateway], surface: damaged-database}
+    compare:
+      mode: conditional
+      when: {database: damaged}
+      then: {mode: right-authoritative, require: {status: 503, body_has: [detail, code]}}
+      else: {mode: identical}
+    verify: "网关具名测试与真实进程测试。"
+    reason: "旧版返回 500 和内部错误，用户不知道怎么办。"
+
+  - id: R-146
+    diff: DIFF-146
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-host]}
+    compare:
+      mode: conditional
+      when: {start: after-repeated-failures-or-with-damaged-package-files}
+      then: {mode: right-authoritative, require: {result: "模块再试一次；文件损坏的应用包退回上一个能用的版本并写明原因"}}
+      else: {mode: identical}
+    verify: "host 具名测试。"
+    reason: "旧版没有模块与校验值；应用包损坏时一直重启。"
 
   - id: R-095
     diff: DIFF-095

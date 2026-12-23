@@ -366,6 +366,22 @@ async fn diff_122_episodes_in_the_root_belong_to_one_show() {
     assert_eq!(movies[&format!("{ROOT}/./{}", names[3])]["tmdb_id"], 1);
 }
 
+// DIFF-139：片名里的年份不加括号，插件才分得出 `Wonder Woman 1984` 不是 1984 年的《神奇女侠》。
+#[tokio::test(flavor = "multi_thread")]
+async fn only_years_in_brackets_are_passed_on_in_brackets() {
+    let cases = [
+        ("沙丘 (1984).mkv", "沙丘 (1984)"),
+        ("Wonder.Woman.1984.1080p.mkv", "Wonder.Woman 1984"),
+        ("2001 A Space Odyssey.mkv", "2001 A Space Odyssey"),
+    ];
+    let names = cases.map(|(file, _)| file);
+    let rig = rig(files(library("auto"), ".", &names)).await;
+    let _app = rig.app().await;
+    scan(&rig, 1).await;
+    let wanted = cases.map(|(_, name)| name.to_owned());
+    assert_eq!(searches(&rig), BTreeSet::from(wanted));
+}
+
 // 没有标记的 `某部剧 - 01` 连着几集时也是剧集。
 #[tokio::test(flavor = "multi_thread")]
 async fn diff_122_files_that_only_count_are_episodes() {

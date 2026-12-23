@@ -87,11 +87,11 @@ test('服务状态：中文名称，核心服务不能停用，停用要确认',
   const modules = [
     { id: 'catalog', kind: 'core-service', version: '1', generation: 1, state: 'ready', healthy: true, needs_operator: false, last_error: null },
     { id: 'metadata', kind: 'service', version: '1', generation: 1, state: 'ready', healthy: true, needs_operator: false, last_error: null },
-    { id: 'subtitles', kind: 'service', version: '1', generation: 3, state: 'crashloop', healthy: false, needs_operator: true, last_error: '进程启动后立即退出' },
+    { id: 'subtitles', kind: 'service', version: '1', generation: 3, state: 'disabled', healthy: false, needs_operator: true, last_error: '进程启动后立即退出' },
   ]
   await page.route('**/api/modules', route => json(route, { modules }))
   await page.route('**/api/modules/metadata/disable', route => {
-    modules[1] = { ...modules[1], state: 'disabled', healthy: false }
+    modules[1] = { ...modules[1], state: 'stopped', healthy: false }
     return json(route, { ok: true, id: 'metadata', generation: 2 })
   })
   await page.goto('/')
@@ -99,7 +99,7 @@ test('服务状态：中文名称，核心服务不能停用，停用要确认',
   const row = (id: string) => page.locator(`[data-service="${id}"]`)
   await expect(row('catalog')).toContainText('媒体库浏览')
   await expect(row('catalog').getByRole('button', { name: '停用' })).toHaveCount(0)
-  await expect(row('subtitles')).toContainText('反复出错')
+  await expect(row('subtitles')).toContainText('反复出错，已停下')
   await expect(row('subtitles')).toContainText('进程启动后立即退出')
 
   page.once('dialog', dialog => dialog.accept())
@@ -224,6 +224,19 @@ test('恢复后有孤立记录时先说明，再由用户刷新', async ({ page 
   await page.getByRole('list', { name: '服务器上的备份' }).getByRole('button', { name: '恢复' }).click()
   await expect(page.getByText('4 条标签、观看记录或分类找不到对应的影片')).toBeVisible()
   await expect(page.getByRole('button', { name: '立即备份' })).toBeDisabled()
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: '知道了，刷新页面' }).click()])
+})
+
+test('上传恢复后有说明时照原文显示，由用户刷新', async ({ page }) => {
+  const notice = '原来的数据库已损坏，原文件留在数据目录的 damaged-1 文件夹里，占用 3.0 MB。它不会自动清理'
+  await mockBackups(page)
+  await page.route('**/api/restore/upload', route => json(route, { ok: true, message: 'Database restored successfully', orphan_count: 4, notice }))
+  await page.goto('/')
+  await openSettings(page, '数据与更新')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByLabel('上传备份恢复').setInputFiles({ name: 'old.db', mimeType: 'application/octet-stream', buffer: Buffer.from('x') })
+  await expect(page.getByText(`恢复成功。${notice}。`, { exact: true })).toBeVisible()
+  await expect(page.getByLabel('上传备份恢复')).toBeDisabled()
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: '知道了，刷新页面' }).click()])
 })
 

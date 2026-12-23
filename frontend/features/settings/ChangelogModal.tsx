@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ModalPanel } from '../../components/ModalPanel'
 import { api } from '../../sdk/api'
 import { errorText } from '../../sdk/api/errors'
+import { safeHtml } from './safeHtml'
 
 export function ChangelogModal({ version, onClose }: { version: string; onClose: () => void }) {
   const [html, setHtml] = useState<string | null>(null)
@@ -12,7 +14,7 @@ export function ChangelogModal({ version, onClose }: { version: string; onClose:
     Promise.all([api.getChangelog(version), import('marked')])
       .then(([changelog, { marked }]) => marked.parse(changelog.body || '没有读到这个版本的更新日志，请稍后再试'))
       .then(
-        text => { if (!cancelled) setHtml(text) },
+        text => { if (!cancelled) setHtml(safeHtml(text)) },
         failure => { if (!cancelled) setError(errorText(failure, '无法获取更新日志')) },
       )
     return () => { cancelled = true }
@@ -23,11 +25,10 @@ export function ChangelogModal({ version, onClose }: { version: string; onClose:
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl"
       onClick={onClose}
     >
-      <div
+      <ModalPanel
         className="glass-modal flex max-h-[80vh] w-full max-w-2xl flex-col rounded-3xl"
-        role="dialog"
-        aria-modal="true"
         aria-label="更新日志"
+        onClose={onClose}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-white/10 p-5">
@@ -55,7 +56,7 @@ export function ChangelogModal({ version, onClose }: { version: string; onClose:
             />
           )}
         </div>
-      </div>
+      </ModalPanel>
     </div>,
     document.body,
   )

@@ -2,7 +2,10 @@ const apiCache = new Map<string, { data: unknown; timestamp: number }>()
 const CACHE_TTL = 120000
 let generation = 0
 
-/** 每次清缓存都会变；清除之前发出的请求不能再把旧数据写回来。 */
+/**
+ * 每次清缓存都会变。功能包的 `ctx.api` 缓存也按它判断是否过期，所以清一次两边都失效；
+ * 清除之前发出的请求不能再把旧数据写回来。
+ */
 export function cacheGeneration(): number {
   return generation
 }
@@ -17,17 +20,12 @@ export function getCached<T>(key: string): T | null {
   return entry.data as T
 }
 
-export function setCache(key: string, data: unknown) {
-  apiCache.set(key, { data, timestamp: Date.now() })
+/** `since` 是发出请求之前的 `cacheGeneration()`。 */
+export function setCache(key: string, data: unknown, since: number) {
+  if (since === generation) apiCache.set(key, { data, timestamp: Date.now() })
 }
 
-export function clearCache(prefix?: string) {
+export function clearCache() {
   generation += 1
-  if (prefix) {
-    for (const k of apiCache.keys()) {
-      if (k.startsWith(prefix)) apiCache.delete(k)
-    }
-  } else {
-    apiCache.clear()
-  }
+  apiCache.clear()
 }

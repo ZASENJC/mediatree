@@ -17,6 +17,7 @@ mod same;
 mod series;
 #[cfg(test)]
 mod tests;
+mod year;
 
 pub use anime::{
     clean_anime_title, episode_label, extract_episode_number, extract_episode_number_loose,
@@ -37,7 +38,8 @@ pub use infer::{
     MediaTypeHints, MediaTypeInference, ScrapedColumns, VIDEO_EXTS,
 };
 pub use loose::{is_loose_folder, is_same_film, title_and_year};
-pub use matching::{candidate_title_matches, title_matches};
+pub use matching::{candidate_title_matches, is_exact_title, title_matches};
 pub use query::{build_search_queries, clean_search_title, is_specific_search_query};
 pub use same::is_same_work;
 pub use series::{episode_names, library_title, EpisodeName};
+pub use year::{release_year, short_title, ReleaseYear, YearFit, YearOf};

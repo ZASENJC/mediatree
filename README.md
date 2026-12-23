@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG_zh-CN.md"><img src="https://img.shields.io/badge/版本-1.1.02-blue?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/ZASENJC/mediatree/blob/main/CHANGELOG_zh-CN.md"><img src="https://img.shields.io/badge/版本-1.1.03-blue?style=flat-square" alt="Version"></a>
   <a href="https://github.com/ZASENJC/mediatree/blob/main/LICENSE"><img src="https://img.shields.io/badge/许可证-MIT-green?style=flat-square" alt="License"></a>
   <img src="https://img.shields.io/badge/rust-stable-B7410E?style=flat-square&logo=rust" alt="Rust">
   <img src="https://img.shields.io/badge/react-18-61DAFB?style=flat-square&logo=react" alt="React">
@@ -136,6 +136,7 @@ Docker Hub 镜像：`zasenjc/mediatree:latest`
 |---|---|
 | `AUTH_USER` / `AUTH_PASS` | 预置管理员登录账号；留空时首次打开网页创建账号 |
 | `PUID` / `PGID` | 容器运行用户 UID/GID；Linux/macOS 可用 `id -u` 和 `id -g` 查看 |
+| `TZ` | 时区，例如 `Asia/Shanghai`；不填按 UTC |
 | 媒体目录挂载 | 在 `docker-compose.yml` 的 `volumes` 中配置，例如 `/host/movies:/media/movies:ro` |
 | 数据目录挂载 | 在 `docker-compose.yml` 的 `volumes` 中配置，例如 `./data:/app/data` |
 | 访问端口 | 在 `docker-compose.yml` 的 `ports` 中配置，例如 `27580:80` |

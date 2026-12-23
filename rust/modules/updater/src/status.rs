@@ -8,7 +8,7 @@ use mt_fs::Root;
 use serde::{Deserialize, Serialize};
 
 use crate::packages::Packages;
-use crate::version::Weight;
+use crate::version::{bare, Weight};
 
 pub const APP_PACKAGE: &str = "app-package";
 pub const DOCKER_IMAGE: &str = "docker-image";
@@ -25,9 +25,12 @@ pub struct Status {
     pub logs: Vec<String>,
     pub can_rollback: bool,
     pub rollback_version: String,
+    /// 有上一个版本却不能换回去的原因，直接给用户看（DIFF-142）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rollback_note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<u64>,
-    /// 失败时正在运行的版本，只在它比所选版本新时记录。只要它没有变，就不能凭
+    /// 失败时正在运行的版本，只在它不低于所选版本时记录。只要它没有变，就不能凭
     /// “当前版本不低于所选版本”认为更新已经完成。不发给页面。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub still_running: Option<String>,
@@ -60,26 +63,38 @@ impl Board {
     /// 没有记录或记录损坏时为 `None`。
     pub fn read(&self) -> Option<Status> {
         let mut status: Status = serde_json::from_slice(&std::fs::read(self.file()).ok()?).ok()?;
-        (status.can_rollback, status.rollback_version) = self.rollback();
+        (status.can_rollback, status.rollback_version) = self.rollback(&status.status);
+        status.rollback_note = self.packages.rollback_note();
         Some(status)
     }
 
-    fn rollback(&self) -> (bool, String) {
+    /// 回滚目标和它的版本号。host 退回镜像版本之后，`previous` 指的可能就是正在运行的版本。
+    pub fn rollback_target(&self) -> Option<(String, String)> {
         let target = self.packages.rollback_target();
-        (target.is_some(), self.packages.rollback_version())
+        target.filter(|(_, version)| bare(version) != self.running)
+    }
+
+    /// 准备重启时，报告的是重启之后能换回的版本，也就是现在运行的这个。
+    fn rollback(&self, status: &str) -> (bool, String) {
+        let target = match status {
+            "restarting" => self.packages.rollback_target(),
+            _ => self.rollback_target(),
+        };
+        let version = target.map(|(_, version)| version);
+        (version.is_some(), version.unwrap_or_default())
     }
 
     /// 状态写不进去不影响更新本身，只记日志。
     pub fn write(&self, change: Change<'_>) -> Status {
         let existing = self.read().unwrap_or_default();
-        let (can_rollback, rollback_version) = self.rollback();
+        let (can_rollback, rollback_version) = self.rollback(change.status);
         let update_type = if change.update_type.is_empty() {
             existing.update_type
         } else {
             change.update_type.to_owned()
         };
-        let is_newer = Weight::of(&self.running) > Weight::of(change.version);
-        let still_running = change.status == "error" && !change.version.is_empty() && is_newer;
+        let not_older = Weight::of(&self.running) >= Weight::of(change.version);
+        let still_running = change.status == "error" && !change.version.is_empty() && not_older;
         let status = Status {
             status: change.status.to_owned(),
             version: change.version.to_owned(),
@@ -94,6 +109,7 @@ impl Board {
             },
             can_rollback,
             rollback_version,
+            rollback_note: self.packages.rollback_note(),
             updated_at: SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .map(|elapsed| elapsed.as_secs())

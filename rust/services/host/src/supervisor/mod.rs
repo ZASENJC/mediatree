@@ -11,7 +11,7 @@ mod spec;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -26,7 +26,6 @@ use crate::lifecycle::{
     FAILURE_WINDOW,
 };
 use process::{Exit, Process};
-use record::Off;
 use spec::SpawnPlan;
 
 pub use record::{Recorder, StateChange};
@@ -68,6 +67,8 @@ pub struct ModuleStatus {
     pub last_error: Option<String>,
     /// Whether it failed so often that somebody has to enable it.
     pub needs_operator: bool,
+    /// Whether it failed that often in the last minute. Core services are still retried.
+    pub keeps_failing: bool,
     /// Ids of its routes.
     pub routes: Vec<String>,
 }
@@ -178,6 +179,7 @@ impl Slot {
             generation: self.generation,
             last_error: self.last_error.clone(),
             needs_operator: self.state.needs_operator(),
+            keeps_failing: self.state != ModuleState::Ready && self.failures.tripped(),
             routes: manifest.routes.iter().map(|r| r.id.clone()).collect(),
         }
     }
@@ -314,7 +316,7 @@ impl Supervisor {
             };
             this.halt(&module, DRAIN_KILL_GRACE).await;
             this.inner.slots.lock().await.remove(&module);
-            this.set_off(&module, None).await;
+            this.set_off(&module, false).await;
             this.inner.revision.send_modify(|revision| *revision += 1);
         })
         .await;
@@ -337,42 +339,23 @@ impl Supervisor {
         let _ = tokio::time::timeout(limit, settled).await;
     }
 
-    /// Starts a module when the host starts, unless it was switched off or this version of
-    /// it failed too often.
+    /// Starts a module when the host starts, unless somebody switched it off.
     ///
     /// # Errors
     ///
     /// As [`Supervisor::apply_command`].
     pub async fn resume(&self, module: &str) -> Result<(), SupervisorError> {
-        let off = self.inner.recorder.lock().await.off(module);
-        let mut slots = self.inner.slots.lock().await;
-        let Some(slot) = slots.get_mut(module) else {
-            return Err(SupervisorError::Unknown(module.to_string()));
-        };
-        if slot.spec.policy == Policy::Supervised {
-            match off {
-                Some(Off::Operator) => return Ok(()),
-                Some(Off::Breaker(version)) if version == slot.spec.manifest.version => {
-                    let reason = "上次运行时反复失败，已停用".to_string();
-                    slot.last_error = Some(reason.clone());
-                    self.change(slot, ModuleState::Disabled, Some(reason)).await;
-                    return Ok(());
-                }
-                _ => {}
-            }
+        let policy = self.look(module, |slot| slot.spec.policy).await;
+        let policy = policy.ok_or_else(|| SupervisorError::Unknown(module.to_string()))?;
+        if policy == Policy::Supervised && self.switched_off().await.contains(module) {
+            return Ok(());
         }
-        drop(slots);
         self.start(module).await.map(drop)
     }
 
     /// The modules somebody switched off.
-    pub(crate) async fn switched_off(&self) -> Vec<String> {
+    pub(crate) async fn switched_off(&self) -> BTreeSet<String> {
         self.inner.recorder.lock().await.switched_off()
-    }
-
-    /// Lets modules that failed too often in an earlier run start again.
-    pub(crate) async fn forget_failures(&self) {
-        self.inner.recorder.lock().await.forget_failures();
     }
 
     /// Short for [`Command::Enable`].
@@ -404,7 +387,7 @@ impl Supervisor {
 
     async fn enable(&self, module: &str) -> Result<u64, SupervisorError> {
         let _turn = self.turn(module).await?;
-        self.set_off(module, None).await;
+        self.set_off(module, false).await;
         if let Some(slot) = self.inner.slots.lock().await.get_mut(module) {
             if slot.state.is_running() {
                 return Ok(slot.generation);
@@ -422,7 +405,7 @@ impl Supervisor {
         if self.look(module, |slot| slot.spec.policy).await == Some(Policy::CoreService) {
             return Err(SupervisorError::Core(module.to_string()));
         }
-        self.set_off(module, Some(Off::Operator)).await;
+        self.set_off(module, true).await;
         self.halt(module, DRAIN_KILL_GRACE).await;
         Ok(self.generation_of(module).await.unwrap_or_default())
     }
@@ -432,7 +415,7 @@ impl Supervisor {
         if self.look(module, |slot| slot.state).await == Some(ModuleState::Disabled) {
             return Err(SupervisorError::Disabled(module.to_string()));
         }
-        self.set_off(module, None).await;
+        self.set_off(module, false).await;
         self.halt(module, grace_of(module)).await;
         self.launch(module).await
     }
@@ -640,10 +623,7 @@ impl Supervisor {
         let change = self.change(slot, next, Some(reason)).await;
         let recorder = self.inner.recorder.lock().await;
         recorder.ended(&change, code);
-        if give_up {
-            let version = slot.spec.manifest.version.clone();
-            recorder.set_off(slot.spec.id(), Some(Off::Breaker(version)));
-        } else {
+        if !give_up {
             let pause = backoff_for(slot.consecutive_failures);
             self.retry_after(slot.spec.id(), slot.generation, pause);
         }
@@ -753,7 +733,7 @@ impl Supervisor {
         change
     }
 
-    async fn set_off(&self, module: &str, off: Option<Off>) {
+    async fn set_off(&self, module: &str, off: bool) {
         self.inner.recorder.lock().await.set_off(module, off);
     }
 

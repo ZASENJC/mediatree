@@ -7,22 +7,29 @@ import {
   formatPackageSize,
   getDockerUpdateGuide,
   getDockerUpdateShortError,
+  isRunning,
   normalizeVersion,
   sourceLabel,
   statusLabel,
+  statusNotice,
 } from './updateText'
 import type { Updates } from './useUpdates'
 
 const VISIBLE_VERSIONS = 3
-const RUNNING = ['downloading', 'verifying', 'installing', 'restarting']
 
 function askSwitch(updates: Updates, { version, name }: NonNullable<Updates['switchTo']>) {
   if (confirm(`切换到${name}？服务会自动重启，媒体库、观看记录和设置都不会变。`)) void updates.rollback(version)
 }
 
+/** 与正在运行的版本相比，正数表示更新。 */
+const positionOf = (v: VersionEntry, { result }: Updates) =>
+  compareVersions(v.version, result?.effective_version || result?.current_version)
+
 /** 正在进行的更新若属于这个版本，返回它的进度。 */
-function progressFor(progress: UpdateStatus | null, v: VersionEntry): UpdateStatus | null {
+function progressFor(updates: Updates, v: VersionEntry): UpdateStatus | null {
+  const { progress } = updates
   if (!progress || progress.status === 'idle' || progress.status === 'success') return null
+  if (positionOf(v, updates) === 0) return null
   const target = normalizeVersion(progress.version)
   const matches = target === normalizeVersion(v.version)
     || (v.requires_image_update && target === normalizeVersion(v.required_image_version || v.version))
@@ -35,14 +42,13 @@ function VersionCard({ v, isLatest, updates, onShowChangelog }: {
   updates: Updates
   onShowChangelog: () => void
 }) {
-  const { result, progress } = updates
   const name = v.display_version || v.version
   const versionKey = normalizeVersion(v.version)
   const dockerTargetVersion = v.required_image_version || v.version
-  const versionPosition = compareVersions(versionKey, result?.effective_version || result?.current_version)
+  const versionPosition = positionOf(v, updates)
   const isCurrent = versionPosition === 0
   const isOlderVersion = versionPosition < 0
-  const activeUpdate = isCurrent ? null : progressFor(progress, v)
+  const activeUpdate = progressFor(updates, v)
   const isDockerUpdate = Boolean(activeUpdate && (activeUpdate.update_type === 'docker-image' || v.requires_image_update))
   const isAppUpdate = Boolean(activeUpdate && !isDockerUpdate)
   const progressPercent = activeUpdate?.total
@@ -192,6 +198,10 @@ export function UpdatePanel({ updates }: { updates: Updates }) {
   const dockerUpdateGuide = imageUpdateFailed
     ? ''
     : getDockerUpdateGuide((progress?.status === 'error' && progress.message) || message)
+  const notice = statusNotice(progress)
+  // 版本卡片或上面的消息已经写着的不再重复。
+  const showNotice = notice && !dockerUpdateGuide && !message.includes(notice)
+    && !versions.some(v => progressFor(updates, v))
 
   return (
     <div className={cardClass}>
@@ -208,7 +218,7 @@ export function UpdatePanel({ updates }: { updates: Updates }) {
       </div>
 
       <div className="mb-3 grid grid-cols-1 gap-2 text-xs text-gray-500 sm:grid-cols-3">
-        <div className={"flex flex-wrap items-center gap-x-3 gap-y-1.5" + (switchTo ? " sm:col-span-3" : "")}>
+        <div className={"flex flex-wrap items-center gap-x-3 gap-y-1.5" + (switchTo || progress?.rollback_note ? " sm:col-span-3" : "")}>
           <p>
             当前版本：
             <span className="font-medium text-white">
@@ -219,12 +229,13 @@ export function UpdatePanel({ updates }: { updates: Updates }) {
             <button
               type="button"
               onClick={() => askSwitch(updates, switchTo)}
-              disabled={updates.performing !== null || RUNNING.includes(progress?.status || '')}
+              disabled={updates.performing !== null || isRunning(progress?.status)}
               className={btnDark + " px-2 py-1 text-xs disabled:opacity-50"}
             >
               {updates.performing === switchTo.version || progress?.status === 'restarting' ? '切换中...' : `切换到${switchTo.name}`}
             </button>
           )}
+          {!switchTo && progress?.rollback_note && <p>{progress.rollback_note}</p>}
         </div>
         <p>
           运行来源：
@@ -255,6 +266,12 @@ export function UpdatePanel({ updates }: { updates: Updates }) {
       {message && !dockerUpdateGuide && (
         <p className={"mb-3 text-xs " + (message.includes('失败') ? 'text-red-400' : message.includes('最新') ? 'text-apple-mint' : 'text-apple-yellow')}>
           {message}
+        </p>
+      )}
+
+      {showNotice && (
+        <p className={"mb-3 break-words text-xs " + (progress?.status === 'error' ? 'text-red-400' : 'text-apple-yellow')}>
+          {notice}
         </p>
       )}
 
