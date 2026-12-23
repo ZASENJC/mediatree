@@ -19,6 +19,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - **Service status**: see whether each service is running and restart one from Settings
 - **New episodes fill themselves in**: episodes added to a matched series get their details automatically. If a title or still is not available on air day, it is checked again daily
 - **Unmark as watched**
+- **Subtitle fonts**: upload and delete subtitle fonts in Settings instead of copying files by hand
 
 ### Data safety
 
