@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use mt_naming::py::{lower_suffix, path_stem};
-use mt_naming::{parse_anime_filename, VIDEO_EXTS};
+use mt_naming::{has_episode_in_words, parse_anime_filename, VIDEO_EXTS};
 
 use crate::artwork::{exists, find_own_cover, own_cover_names, COVER_NAMES};
 use crate::fs::{join, split_path, DirCache};
@@ -184,6 +184,7 @@ fn other(folders: &[Rc<Pictures>], video_path: &str) -> Option<String> {
 pub fn is_named_cover(picture: &str, video_path: &str) -> bool {
     let (name, video) = (split_path(picture).1, split_path(video_path).1);
     let is_own = || own_cover_names(path_stem(video)).any(|own| own == name);
-    let is_film = || parse_anime_filename(video).episode_label.is_empty();
+    let is_film =
+        || parse_anime_filename(video).episode_label.is_empty() && !has_episode_in_words(video);
     COVER_NAMES.contains(&name) || is_own() && is_film()
 }
