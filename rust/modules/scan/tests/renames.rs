@@ -226,7 +226,9 @@ const WITH_OLD_DATA: &str = "SELECT path FROM movies WHERE tmdb_id=7 OR title='æ
 async fn diff_111_a_scan_killed_between_renames_is_finished_by_the_next_process() {
     let rig = Rig::new().await;
     let (root, mut module, expected) = renamed_show(&rig).await;
-    module.get(&format!("/api/scan?media_root={root}")).await;
+    module
+        .get(&format!("/api/scan?wait=0&media_root={root}"))
+        .await;
     eventually("the first renames arrive", || moved(&rig) > 0).await;
     module.kill();
     rig.world.host().interrupt_tasks();
@@ -248,7 +250,9 @@ async fn diff_111_a_scan_killed_between_renames_is_finished_by_the_next_process(
 async fn diff_111_renames_outlive_a_storaged_restart() {
     let rig = Rig::new().await;
     let (root, module, expected) = renamed_show(&rig).await;
-    module.get(&format!("/api/scan?media_root={root}")).await;
+    module
+        .get(&format!("/api/scan?wait=0&media_root={root}"))
+        .await;
     eventually("the first renames arrive", || moved(&rig) > 0).await;
     rig.kill_storaged();
     tokio::time::sleep(Duration::from_millis(300)).await;

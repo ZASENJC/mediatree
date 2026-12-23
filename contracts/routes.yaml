@@ -107,6 +107,11 @@ routes:
           required: false
           default: ""
           source: declared
+        wait:
+          type: int
+          required: false
+          default: 5
+          source: new
       body: none
       body_fields: []
     responses:
@@ -114,7 +119,7 @@ routes:
       400: "{detail: 'media_root disabled'}"
       404: "{detail: 'media_root not found'}"
     diffs: [DIFF-090]
-    notes: "Blocks until scan+scrape finishes (F-10); timeout 0 per 02-architecture.md section 7. Per-root result keys: media_root, queued, trigger, runs, total, removed, cleanup_skipped."
+    notes: "Waits up to `wait` seconds (0..5) for the files to be scanned, not for scraping; then the totals are real. Otherwise they are 0 and the scan goes on. Timeout 0 per 02-architecture.md section 7. Per-root result keys: media_root, queued, trigger, runs, total, removed, cleanup_skipped, task_id; a queued root that is not done yet has only media_root, queued, trigger, task_id."
   - id: scan.status
     method: GET
     path: /api/scan/status

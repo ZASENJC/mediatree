@@ -47,7 +47,7 @@ export const api = {
   scan: (mediaRoot?: string) => {
     clearCache()
     const lib = mediaRoot || getActiveLibrary()
-    const url = lib ? `/scan?media_root=${encodeURIComponent(lib)}` : '/scan'
+    const url = lib ? `/scan?wait=0&media_root=${encodeURIComponent(lib)}` : '/scan?wait=0'
     return request<{ total: number; codes: string[] }>(url)
   },
 

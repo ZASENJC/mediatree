@@ -1,6 +1,7 @@
 //! The module: its routes and what starts with it.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::State;
 use axum::response::Response;
@@ -11,10 +12,15 @@ use sdk::{
     ClientError, Database, DatabaseError, Libraries, Module, ModuleManifest, ModuleRoutes,
     Platform, Routes,
 };
-use serde_json::json;
+use serde_json::{json, Value};
+use tokio::time::{timeout_at, Instant};
 
-use crate::jobs::Jobs;
+use crate::jobs::{Accepted, Jobs};
 use crate::{log, status};
+
+const TRIGGER: &str = "manual";
+/// How many seconds a request may wait for its scans.
+const MAX_WAIT: i64 = 5;
 
 pub struct Scan {
     manifest: ModuleManifest,
@@ -96,41 +102,63 @@ impl Module for Scan {
     }
 }
 
-/// Starts scans and answers at once; progress is in the task list and `/api/scan/status`.
-async fn run(State(scan): State<Arc<Scan>>, params: Params) -> Result<Response, Failure> {
-    const TRIGGER: &str = "manual";
+/// Starts scans and answers when they are done, but after `wait` seconds at the latest. They
+/// go on in any case; progress is in the task list and `/api/scan/status`.
+async fn run(State(scan): State<Arc<Scan>>, mut params: Params) -> Result<Response, Failure> {
     let requested = params.string("media_root", "");
+    let wait = params.int("wait", MAX_WAIT);
+    let wait = params.finish(wait)?.clamp(0, MAX_WAIT);
+    let deadline = Instant::now() + Duration::from_secs(wait.unsigned_abs());
     let media_roots = if requested.is_empty() {
         scan.library_roots().await
     } else {
         vec![sdk::enabled_library(&scan.platform, &scan.database, &requested).await?]
     };
+    let start = {
+        let scan = Arc::clone(&scan);
+        async move {
+            let mut accepted = Vec::new();
+            for media_root in media_roots {
+                let request = scan.request_scan(&media_root, TRIGGER).await?;
+                accepted.push((media_root, request));
+            }
+            Ok::<_, ClientError>(accepted)
+        }
+    };
+    // Not dropped halfway if the client goes away: nobody would run the task.
+    let accepted = tokio::spawn(start)
+        .await
+        .map_err(|_| Failure::internal())??;
     let mut roots = Vec::new();
-    for media_root in media_roots {
-        let request = scan.request_scan(&media_root, TRIGGER).await?;
-        roots.push(if request.queued {
-            json!({
-                "media_root": media_root,
-                "queued": true,
-                "trigger": TRIGGER,
-                "task_id": request.task_id,
-            })
-        } else {
-            json!({
-                "media_root": media_root,
-                "queued": false,
-                "trigger": TRIGGER,
-                "runs": 0,
-                "total": 0,
-                "removed": 0,
-                "cleanup_skipped": null,
-                "task_id": request.task_id,
-            })
-        });
+    for (media_root, request) in accepted {
+        let result = scan.result_of(&media_root, &request.task_id);
+        let result = timeout_at(deadline, result).await.ok().flatten();
+        roots.push(answer(&media_root, request, result));
     }
+    let totals = roots.iter().filter_map(|root| root["total"].as_u64());
+    let total: u64 = totals.sum();
     Ok(web::json(
-        &json!({ "total": 0, "roots": roots, "all_codes_count": 0 }),
+        &json!({ "total": total, "roots": roots, "all_codes_count": total }),
     ))
+}
+
+/// For one library; `result` is that of the finished scan.
+fn answer(media_root: &str, request: Accepted, result: Option<Value>) -> Value {
+    let mut answer = match result {
+        Some(result) => result,
+        None if request.queued => json!({ "media_root": media_root, "trigger": TRIGGER }),
+        None => json!({
+            "media_root": media_root,
+            "trigger": TRIGGER,
+            "runs": 0,
+            "total": 0,
+            "removed": 0,
+            "cleanup_skipped": null,
+        }),
+    };
+    answer["queued"] = request.queued.into();
+    answer["task_id"] = request.task_id.into();
+    answer
 }
 
 async fn scan_status(State(scan): State<Arc<Scan>>, params: Params) -> Result<Response, Failure> {

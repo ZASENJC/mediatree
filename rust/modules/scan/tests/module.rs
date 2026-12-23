@@ -3,9 +3,11 @@
 mod support;
 
 use std::fs;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use sdk::testkit::eventually;
+use axum::body::{to_bytes, Body};
+use axum::extract::Request;
+use sdk::testkit::{eventually, ModuleProcess};
 use sdk::{EventType, TaskState};
 use serde_json::{json, Value};
 use support::Rig;
@@ -26,7 +28,8 @@ async fn a_manual_scan_answers_at_once_and_reports_through_its_task() {
     assert_eq!(status.json(), unknown);
 
     // Another spelling of the same library.
-    let answer = module.get(&format!("/api/scan?media_root={root}/")).await;
+    let uri = format!("/api/scan?wait=0&media_root={root}/");
+    let answer = module.get(&uri).await;
     assert_eq!(answer.status, 200, "{}", answer.text());
     let task = rig.settled().await;
     let expected = json!({
@@ -119,7 +122,7 @@ async fn requests_during_a_scan_become_one_more_scan() {
         rig.touch(&format!("anime/{index:04}/movie.mkv"));
     }
     let module = rig.spawn(1).await;
-    let uri = format!("/api/scan?media_root={root}");
+    let uri = format!("/api/scan?wait=0&media_root={root}");
     let first = module.get(&uri).await.json()["roots"][0].clone();
     for _ in 0..3 {
         let answer = module.get(&uri).await.json()["roots"][0].clone();
@@ -136,6 +139,104 @@ async fn requests_during_a_scan_become_one_more_scan() {
     assert_eq!(rig.movies().len(), 1500);
 }
 
+/// Two files, and the address that has them scanned.
+async fn two_files(rig: &Rig) -> (String, String) {
+    let root = rig.library("anime").await;
+    rig.touch("anime/Show/01.mkv");
+    rig.touch("anime/Show/02.mkv");
+    let uri = format!("/api/scan?media_root={root}");
+    (root, uri)
+}
+
+/// The module answers after 5 seconds, which is when other requests give up here.
+async fn patient_get(module: &ModuleProcess, uri: &str) -> Value {
+    let client = module
+        .client()
+        .clone()
+        .with_timeout(Duration::from_secs(20));
+    let request = Request::get(uri).header("x-mt-auth", "app");
+    let answer = client.send(request.body(Body::empty()).unwrap()).await;
+    let body = to_bytes(answer.unwrap().into_body(), usize::MAX).await;
+    serde_json::from_slice(&body.unwrap()).unwrap()
+}
+
+/// Scans have to wait for this long.
+async fn delay(rig: &Rig, root: &str, duration: Duration) {
+    let args = json!({ "scope": format!("library:{root}"), "ttl_ms": duration.as_millis() as u64 });
+    rig.command("metadata", "lease.acquire", args).await;
+}
+
+// DIFF-090
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_waits_for_a_short_scan() {
+    let rig = Rig::new().await;
+    let (root, uri) = two_files(&rig).await;
+    rig.library("movies").await;
+    let module = rig.spawn(1).await;
+    let answer = patient_get(&module, &uri).await;
+    let tasks = rig.world.host().tasks();
+    assert_eq!((tasks.len(), tasks[0].state), (1, TaskState::Done));
+    let result = json!({
+        "media_root": root, "queued": false, "trigger": "manual", "runs": 1, "total": 2,
+        "removed": 0, "cleanup_skipped": null, "task_id": tasks[0].id,
+    });
+    let expected = json!({ "total": 2, "roots": [result], "all_codes_count": 2 });
+    assert_eq!(answer, expected);
+    assert_eq!(rig.movies().len(), 2);
+
+    let answer = patient_get(&module, "/api/scan").await;
+    assert_eq!(
+        (&answer["total"], &answer["roots"][1]["runs"]),
+        (&json!(2), &json!(1))
+    );
+}
+
+// DIFF-090
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_scan_goes_on_after_the_answer() {
+    let rig = Rig::new().await;
+    let (root, uri) = two_files(&rig).await;
+    let module = rig.spawn(1).await;
+    delay(&rig, &root, Duration::from_secs(7)).await;
+    let start = Instant::now();
+    let answer = patient_get(&module, &uri).await;
+    let waited = start.elapsed().as_secs();
+    assert!((4..7).contains(&waited), "{waited}");
+    assert_eq!(
+        (&answer["total"], &answer["roots"][0]["runs"]),
+        (&json!(0), &json!(0))
+    );
+    assert!(rig.movies().is_empty());
+
+    // Other requests are answered meanwhile, and nobody has to stay for the scan.
+    let left = tokio::time::timeout(Duration::from_millis(500), module.get(&uri)).await;
+    assert!(left.is_err());
+    let status = module.get("/api/scan/status").await.json();
+    assert_eq!(status["roots"][&root]["status"], "scanning");
+    assert_eq!(rig.settled().await.result["total"], 2);
+}
+
+// DIFF-090
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_waits_for_the_scan_that_is_under_way() {
+    let rig = Rig::new().await;
+    let (root, uri) = two_files(&rig).await;
+    let module = rig.spawn(1).await;
+    delay(&rig, &root, Duration::from_secs(1)).await;
+    let first = module.get(&format!("{uri}&wait=0")).await.json();
+    let second = patient_get(&module, &uri).await;
+    let (first, second) = (&first["roots"][0], &second["roots"][0]);
+    assert_eq!(
+        (&first["queued"], &first["total"]),
+        (&json!(false), &json!(0))
+    );
+    assert_eq!(
+        (&second["queued"], &second["total"]),
+        (&json!(true), &json!(2))
+    );
+    assert_eq!(first["task_id"], second["task_id"]);
+}
+
 // DIFF-005
 #[tokio::test(flavor = "multi_thread")]
 async fn changes_wait_while_three_scans_are_running() {
@@ -150,7 +251,8 @@ async fn changes_wait_while_three_scans_are_running() {
     }
     let module = rig.spawn(1).await;
     for root in &roots {
-        module.get(&format!("/api/scan?media_root={root}")).await;
+        let uri = format!("/api/scan?wait=0&media_root={root}");
+        module.get(&uri).await;
     }
     for (name, root) in names.iter().zip(&roots) {
         rig.touch(&format!("{name}/new.mkv"));
@@ -250,7 +352,9 @@ async fn cancelling_stops_a_scan_without_removing_rows() {
         rig.touch(&format!("anime/{index:04}/movie.mkv"));
     }
     let module = rig.spawn(1).await;
-    module.get(&format!("/api/scan?media_root={root}")).await;
+    module
+        .get(&format!("/api/scan?wait=0&media_root={root}"))
+        .await;
     eventually("rows arrive", || !rig.movies().is_empty()).await;
     fs::remove_file(rig.media.join("anime/gone.mkv")).unwrap();
     let id = rig.world.host().tasks()[0].id.clone();
@@ -262,7 +366,9 @@ async fn cancelling_stops_a_scan_without_removing_rows() {
     assert!(rig.world.host().published().is_empty());
 
     // The lease is free again.
-    module.get(&format!("/api/scan?media_root={root}")).await;
+    module
+        .get(&format!("/api/scan?wait=0&media_root={root}"))
+        .await;
     let task = rig.settled_within(Duration::from_secs(20)).await;
     assert_eq!(task.state, TaskState::Done);
     assert_eq!(rig.movies().len(), 3000);

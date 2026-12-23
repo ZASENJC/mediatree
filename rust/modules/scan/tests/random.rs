@@ -197,7 +197,7 @@ impl World {
 
     /// Starts a scan, kills one of the two programs and waits until the scan is done.
     async fn interrupt(&mut self) {
-        let request = format!("/api/scan?media_root={}", self.root);
+        let request = format!("/api/scan?wait=0&media_root={}", self.root);
         self.module.get(&request).await;
         let wait = self.random.below(120) as u64;
         tokio::time::sleep(Duration::from_millis(wait)).await;
