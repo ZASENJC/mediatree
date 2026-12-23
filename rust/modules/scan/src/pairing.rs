@@ -13,7 +13,7 @@ use storage_api::MAX_MOVES;
 
 use crate::identity::Identity;
 use crate::offline::is_not_found;
-use crate::record::{fingerprint, Seen, Snapshot};
+use crate::record::{fingerprint, Snapshot};
 use crate::walk::Library;
 
 /// Videos by path.
@@ -48,61 +48,27 @@ pub(crate) fn find_changes(
     files: &Files,
     removed: &[RemovedMovie],
 ) -> (Vec<KnownFile>, Changes) {
+    let state = State::of(fs, rows, recorded, files);
     let mut pool = Pool::new(files, rows);
-    let mut found = Vec::new();
-    let mut missing = Vec::new();
-    let (mut lost, mut changed, mut unlisted) = (Vec::new(), Vec::new(), Vec::new());
-    for (index, row) in rows.iter().enumerate() {
-        let seen = recorded.movies.get(&row.id);
-        let as_lost = |seen: &Seen| Lost {
-            index,
-            id: Some(row.id),
-            path: &row.path,
-            file: seen.file,
-        };
-        if let Some(now) = files.get(&row.path) {
-            if let Some(seen) = seen.filter(|seen| content(&seen.file) != content(now)) {
-                pool.changed.insert(&row.path);
-                changed.push((as_lost(seen), content(now)));
-            }
-            continue;
-        }
-        match fs.stat(&row.path) {
-            Ok(stat) => unlisted.push((index, fingerprint(&stat).inode)),
-            Err(error) if is_not_found(&error) => {
-                missing.push(index);
-                lost.extend(seen.map(as_lost));
-            }
-            Err(_) => {}
-        }
-    }
-    found.extend(pool.respelled(rows, &unlisted));
-
-    // A row whose path has another file now belongs to a better version of the same movie,
-    // unless files have swapped or shifted their names.
-    let had: HashSet<Content> = rows
-        .iter()
-        .filter_map(|row| Some(content(&recorded.movies.get(&row.id)?.file)))
-        .collect();
-    let taken_over: HashSet<Content> = changed.iter().map(|(_, now)| *now).collect();
-    let shifted = changed
-        .into_iter()
-        .filter(|(lost, now)| had.contains(now) || taken_over.contains(&content(&lost.file)));
-    lost.extend(shifted.map(|(lost, _)| lost));
-
+    pool.changed = state.changed.iter().map(|(lost, _)| lost.path).collect();
+    let mut found = pool.respelled(rows, &state.unlisted);
+    let mut lost = state.lost;
+    lost.extend(shifted(state.changed, rows, recorded));
     let lost = pool.same_files(lost, &mut found);
     let lost = pool.copies(lost, &mut found);
-    let displaced: Vec<_> = lost
+    let displaced = lost
         .iter()
         .filter(|lost| pool.claimed.contains(lost.path))
-        .map(|lost| rows[lost.index].clone())
-        .collect();
+        .map(|lost| rows[lost.index].clone());
+    let displaced = displaced.collect();
 
     let gone: HashSet<usize> = found.iter().map(|(index, _)| *index).collect();
-    missing.retain(|index| !gone.contains(index));
-    for path in gone.iter().map(|index| &rows[*index].path) {
-        pool.owners.remove(path.as_str());
+    for index in &gone {
+        pool.owners.remove(rows[*index].path.as_str());
     }
+    let missing = state.missing.into_iter();
+    let missing = missing.filter(|index| !gone.contains(index));
+    let missing = missing.map(|index| rows[index].clone()).collect();
     let moves = found.into_iter().map(|(index, to)| MovieMove {
         id: rows[index].id,
         from: rows[index].path.clone(),
@@ -114,8 +80,65 @@ pub(crate) fn find_changes(
         moves: moves.collect(),
         restores: find_removed(library, &mut pool, removed),
     };
-    let missing = missing.into_iter().map(|index| rows[index].clone());
-    (missing.collect(), changes)
+    (missing, changes)
+}
+
+/// What has become of the files that rows had. Numbers are places in the list of rows.
+#[derive(Default)]
+struct State<'a> {
+    missing: Vec<usize>,
+    /// Those of the missing ones that the last scan has seen.
+    lost: Vec<Lost<'a>>,
+    /// Movies whose path has another file now, and its content.
+    changed: Vec<(Lost<'a>, Content)>,
+    /// Files that are not listed under this name, and their inode.
+    unlisted: Vec<(usize, u64)>,
+}
+
+impl<'a> State<'a> {
+    fn of(fs: &dyn MediaFs, rows: &'a [KnownFile], recorded: &Snapshot, files: &Files) -> Self {
+        let mut state = Self::default();
+        for (index, row) in rows.iter().enumerate() {
+            let seen = recorded.movies.get(&row.id).map(|seen| Lost {
+                index,
+                id: Some(row.id),
+                path: &row.path,
+                file: seen.file,
+            });
+            if let Some(now) = files.get(&row.path) {
+                let changed = seen.filter(|seen| content(&seen.file) != content(now));
+                state
+                    .changed
+                    .extend(changed.map(|seen| (seen, content(now))));
+                continue;
+            }
+            match fs.stat(&row.path) {
+                Ok(stat) => state.unlisted.push((index, fingerprint(&stat).inode)),
+                Err(error) if is_not_found(&error) => {
+                    state.missing.push(index);
+                    state.lost.extend(seen);
+                }
+                Err(_) => {}
+            }
+        }
+        state
+    }
+}
+
+/// A row whose path has another file now belongs to a better version of the same movie, unless
+/// files have swapped or shifted their names. Returns the movies of the latter.
+fn shifted<'a>(
+    changed: Vec<(Lost<'a>, Content)>,
+    rows: &[KnownFile],
+    recorded: &Snapshot,
+) -> impl Iterator<Item = Lost<'a>> {
+    let seen = rows.iter().filter_map(|row| recorded.movies.get(&row.id));
+    let had: HashSet<Content> = seen.map(|seen| content(&seen.file)).collect();
+    let taken_over: HashSet<Content> = changed.iter().map(|(_, now)| *now).collect();
+    let changed = changed.into_iter();
+    changed
+        .filter(move |(lost, now)| had.contains(now) || taken_over.contains(&content(&lost.file)))
+        .map(|(lost, _)| lost)
 }
 
 /// Movies that were removed because their file was gone, and that have one again.
