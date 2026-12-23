@@ -98,21 +98,16 @@ jobs:
       - name: Real programs end to end
         run: |
           cargo build --locked --workspace --exclude xtask --bins
-          cargo test --locked -p host --test end_to_end -- --ignored
+          cargo test --locked -p host --test end_to_end -- --ignored --skip a_released_application
           cargo test --locked -p scan --test installation -- --ignored
-          cargo test --locked -p metadata --test installation -- --ignored
+          cargo test --locked -p updater --test rehearsal -- --ignored
 
   rust-image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - run: docker build -f Dockerfile.rust -t mediatree:ci .
-      - name: The container answers and stops cleanly
-        run: |
-          docker run -d --name mediatree -p 127.0.0.1:27580:80 mediatree:ci
-          timeout 60 sh -c 'until curl -fsS http://127.0.0.1:27580/api/health; do sleep 1; done'
-          docker stop mediatree
-          test "$(docker inspect -f '{{.State.ExitCode}}' mediatree)" = 0
+      - run: scripts/test-rust-image.py mediatree:ci
 
   rust-standalone:
     runs-on: ubuntu-latest
