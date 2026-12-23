@@ -9,7 +9,8 @@
 
 1. 核对清单签名（公钥在镜像的 `/opt/mediatree/keys`，没有公钥时跳过并记警告），清单的版本必须是要装的版本。
 2. 分段下载到 `data/updates/`，断线只重试当前一段；核对 sha256。
-3. 解包到 `releases/<版本>.staging`，检查内容、版本和平台，落盘后改名。重装同一版本时与旧目录原子互换。
+3. 解包到 `releases/<版本>.staging`，检查内容、版本和平台，落盘后改名。重装同一版本时与旧目录原子互换；
+   不支持互换的磁盘分两次改名，断在中间时这个版本暂时不存在，host 用上一个版本，但绝不会留下残缺的目录。
 4. 先写 `previous`，再写 `current`，然后请 host 重启（`POST /internal/restart`）。
    `previous` 记的是正在运行的版本；运行的是镜像时写 `__base__`，不管 `current` 里留着什么。
 5. 新进程启动时核对运行的确实是目标版本，才报告成功并清理旧包。
@@ -21,6 +22,10 @@
 状态存在 `data/updates/status.json`，写不进去只记日志。启动时把上次没做完的状态改成 `error` 并删除暂存目录。
 失败的版本后来装上了，读状态时会改报成功。选的版本比当时运行的旧时，“当前版本不低于它”一开始就成立，
 所以 `status.json` 里另记 `still_running`：只要运行的还是那个版本，就一直是失败（DIFF-127）。
+
+host 总是运行镜像和应用包中较新的一个，所以比镜像旧的版本不能安装，也不能回滚过去（DIFF-142）。
+原因由接口给出：`/api/update/status` 的 `rollback_note`，以及 `/api/update/check` 里那个版本的 `reason`。
+旧的 Python 应用包没有 `bin/mt-host`，同样不能作为回滚目标（DIFF-128）。
 
 不提供热替换（DIFF-057 的 A 档，ROADMAP R-2）。
 

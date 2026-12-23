@@ -315,3 +315,78 @@ async fn the_registry_is_asked_only_on_request() {
     assert_eq!(reply.status, 200);
     assert_eq!(reply.json()["versions"][0]["version"], "1.1.01");
 }
+
+/// DIFF-142：镜像比应用包新时 host 只会运行镜像。Python 照样报告安装或回滚成功。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_142_a_package_older_than_the_image_is_refused() {
+    let rig = Rig::new("1.3.00").await;
+    rig.site.publish(&Package::new("1.2.00"));
+    rig.site.publish(&Package::new("1.3.01"));
+    for version in ["1.2.00", "1.3.00"] {
+        Package::new(version).unpack(&rig.releases().join(version));
+    }
+    rig.point("previous", "1.2.00");
+    let app = rig.app().await;
+    let before = listing(&rig.releases());
+    let explained = "1.2.00 比镜像内置的 1.3.00 旧，换过去之后运行的仍是 1.3.00。\
+         要使用 1.2.00，请把 Docker 镜像换成 1.2.00 或更早的版本。";
+    let refused = [
+        perform(&app, "1.2.00").await,
+        app.post("/api/update/rollback", json!({})).await,
+    ];
+    for reply in refused {
+        assert_eq!(reply.status, 400);
+        assert_eq!(detail(&reply), explained);
+    }
+    let status = app.get("/api/update/status").await.json();
+    assert_eq!(status["can_rollback"], false);
+    assert_eq!(status["rollback_version"], "");
+    // 页面照着显示这两处的原因。
+    assert_eq!(status["rollback_note"], explained);
+    let check = app.get("/api/update/check").await.json();
+    let entry = |version: &str| {
+        let mut entries = check["versions"].as_array().unwrap().iter();
+        entries.find(|it| it["version"] == version).unwrap().clone()
+    };
+    let (old, new) = (entry("1.2.00"), entry("1.3.01"));
+    assert_eq!(old["reason"], explained);
+    assert_eq!(old["requires_image_update"], true);
+    assert_eq!(new["requires_image_update"], false);
+    assert_eq!(rig.restarts(), 0);
+    assert_eq!(rig.pointer("current"), "");
+    assert_eq!(listing(&rig.releases()), before);
+
+    // 与镜像相同或更新的不受影响。
+    rig.point("previous", "1.3.00");
+    let status = app.get("/api/update/status").await.json();
+    assert_eq!(status["rollback_version"], "1.3.00");
+    assert_eq!(status.get("rollback_note"), None);
+    assert_eq!(perform(&app, "1.3.01").await.status, 200);
+    assert_eq!(rig.pointer("current"), "1.3.01");
+}
+
+/// DIFF-128：旧的 Python 应用包在这个镜像里启动不了，Python 会照样切换过去。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_128_a_python_package_is_no_rollback_target() {
+    let python = || {
+        let package = Package::new("1.1.01").without("bin/mt-host");
+        package.with(file("app/main.py", "app = None\n"))
+    };
+    let bare = python().without("manifest.json");
+    for previous in [python(), bare.with(file("manifest.json", "{}"))] {
+        let mut rig = Rig::new("1.0.00").await;
+        rig.run_package("1.1.02");
+        previous.unpack(&rig.releases().join("1.1.01"));
+        rig.point("previous", "1.1.01");
+        let app = rig.app().await;
+        let status = app.get("/api/update/status").await.json();
+        assert_eq!(status["can_rollback"], false);
+        assert_eq!(status["rollback_version"], "");
+        let reply = app.post("/api/update/rollback", json!({})).await;
+        assert_eq!(reply.status, 400);
+        assert_eq!(detail(&reply), "没有可回滚的上一版本。");
+        assert_eq!(rig.pointer("current"), "1.1.02");
+        assert_eq!(rig.pointer("previous"), "1.1.01");
+        assert_eq!(rig.restarts(), 0);
+    }
+}
