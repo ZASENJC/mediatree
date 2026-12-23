@@ -111,6 +111,10 @@ docker logs --tail 200 mediatree
 
 No. Mounting `/var/run/docker.sock` gives the container full control over Docker on your machine, so it is not recommended. See [Updates & Rollback](/en/guide/updates).
 
+## What does a library password protect?
+
+It keeps people from casually opening a library in the web interface. It is not a separate account. Anyone who can sign in can still read that library through other clients or the API, so do not share the account with people who should not see it.
+
 ## Can I run it without a password?
 
 No. Without an administrator, only the page that creates one is available. Use HTTPS and a strong password when MediaTree is reachable from the internet.
