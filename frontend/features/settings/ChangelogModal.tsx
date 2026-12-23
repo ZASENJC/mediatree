@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../sdk/api'
+import { errorText } from '../../sdk/api/errors'
 
 export function ChangelogModal({ version, onClose }: { version: string; onClose: () => void }) {
   const [html, setHtml] = useState<string | null>(null)
@@ -9,10 +10,10 @@ export function ChangelogModal({ version, onClose }: { version: string; onClose:
   useEffect(() => {
     let cancelled = false
     Promise.all([api.getChangelog(version), import('marked')])
-      .then(([changelog, { marked }]) => marked.parse(changelog.body || '暂无更新日志'))
+      .then(([changelog, { marked }]) => marked.parse(changelog.body || '没有读到这个版本的更新日志，请稍后再试'))
       .then(
         text => { if (!cancelled) setHtml(text) },
-        () => { if (!cancelled) setError('无法获取更新日志') },
+        failure => { if (!cancelled) setError(errorText(failure, '无法获取更新日志')) },
       )
     return () => { cancelled = true }
   }, [version])

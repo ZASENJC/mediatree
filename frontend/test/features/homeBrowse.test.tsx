@@ -418,6 +418,27 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
     }
   })
 
+  it('右键菜单用过一次后还能再打开，开着时可以换到另一张卡片', async () => {
+    const folder = (name: string) => ({ name, path: name, media_root: '/media', is_leaf: true, movie_count: 1 })
+    const fetchImpl = createFetch(url => (url.includes('/folders') ? Promise.resolve(jsonResponse({ tree: [folder('甲'), folder('乙')] })) : null))
+    const handle = await mountThroughRuntime({ featureId: 'home', module: createHomeFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl })
+    const cards = handle.element.querySelectorAll('.home-poster-card')
+    const menu = () => handle.element.querySelector<HTMLElement>('[role=menu]')
+    const rightClick = async (card: Element, clientX: number) => {
+      await act(async () => { card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX })) })
+      await nextFrame()
+    }
+    await rightClick(cards[0], 10)
+    expect(menu()).not.toBeNull()
+    await act(async () => { document.body.click() })
+    expect(menu()).toBeNull()
+
+    await rightClick(cards[0], 10)
+    expect(menu()?.style.left).toBe('10px')
+    await rightClick(cards[1], 30)
+    expect(menu()?.style.left).toBe('30px')
+  })
+
   it('cancels in-flight requests on dispose instead of writing into a dead tree', async () => {
     const pending = deferred<Response>()
     const signals: AbortSignal[] = []
