@@ -45,7 +45,7 @@ const SHUTDOWN_LIMIT: Duration = Duration::from_millis(8_800);
 const COLLECT: Duration = Duration::from_millis(200);
 /// The gateway finishes the responses it is sending, for five seconds at most.
 const GATEWAY_GRACE: Duration = Duration::from_secs(6);
-/// `storaged` finishes the writes it has accepted.
+/// `storaged` finishes the writes it has accepted, for seven seconds at most (`DRAIN`).
 const STORAGED_GRACE: Duration = Duration::from_secs(8);
 
 /// Shown while `storaged` brings back the library an unfinished restore was replacing.

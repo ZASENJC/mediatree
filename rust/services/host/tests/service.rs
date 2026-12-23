@@ -105,6 +105,7 @@ impl Host {
             .env("MEDIATREE_BASE_DIR", dir.join("app"))
             .env("DATA_DIR", &data)
             .env("MT_LISTEN", "127.0.0.1:39160")
+            .env("TZ", "XXX-13:45")
             .env("TMDB_ACCESS_TOKEN", "do-not-pass-on")
             .stdin(Stdio::null())
             .stderr(errors)
@@ -300,6 +301,19 @@ fn the_host_runs_an_application_from_start_to_stop() {
     let log = std::fs::read_to_string(host.data.join("logs/mediatree.log")).expect("log");
     assert!(log.contains("模块 broken 不启动"), "{log}");
     assert!(!sockets.exists());
+
+    // In the user's time zone, and the same for `docker logs`.
+    let zone = jiff::tz::TimeZone::posix("XXX-13:45").expect("zone");
+    let printed = std::fs::read_to_string(dir.path().join("stderr")).expect("stderr");
+    for line in log.lines() {
+        let time = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M:%S", &line[..19]);
+        let time = zone.to_timestamp(time.expect("time")).expect("time");
+        let age = jiff::Timestamp::now().duration_since(time).as_secs();
+        assert!((0..60).contains(&age), "{line}");
+        assert!(printed.contains(line), "{line}");
+    }
+    let first = printed.lines().next().expect("the launcher's line");
+    assert!(first.contains(" [INFO] host: 启动 "), "{first}");
 }
 
 #[test]
