@@ -100,9 +100,7 @@ pub(crate) async fn run(
         match trial.look(&statuses, missing, Instant::now()) {
             Verdict::Wait => {}
             // The launcher takes any change of the record as a sign of progress.
-            Verdict::Busy => {
-                releases.record(&package, releases.progress(&package));
-            }
+            Verdict::Busy => releases.touch(),
             Verdict::Works if releases.record(&package, Progress::Works) => {
                 return std::future::pending().await;
             }
