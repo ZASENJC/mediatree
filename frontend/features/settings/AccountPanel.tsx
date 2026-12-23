@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, setToken } from '../../sdk/api'
 import { ApiError, errorText } from '../../sdk/api/errors'
+import { renewingSession } from '../../sdk/api/session'
 import { useRetryCountdown } from '../../sdk/useRetryCountdown'
 import { btnPrimary, cardClass, inputClass, labelClass, messageClass, sectionTitle } from './settingsUi'
 
@@ -36,8 +37,10 @@ export function AccountPanel() {
     setSaving(true)
     setMessage('')
     try {
-      await api.changePassword(form.oldUser, form.oldPass, form.newUser, form.newPass)
-      setMessage(await renewSession(form.newUser.trim(), form.newPass))
+      setMessage(await renewingSession(async () => {
+        await api.changePassword(form.oldUser, form.oldPass, form.newUser, form.newPass)
+        return renewSession(form.newUser.trim(), form.newPass)
+      }))
       setForm(EMPTY)
     } catch (error) {
       const wrongPassword = error instanceof ApiError && error.status === 401
