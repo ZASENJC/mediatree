@@ -269,8 +269,7 @@ fn a_version_that_hangs_is_left() {
 #[ignore = "needs the programs of the other packages"]
 fn a_version_that_crashes_before_it_is_confirmed_is_left() {
     let real = runs("mt-host");
-    let killer = "(sleep 15; kill -KILL $$) >/dev/null 2>&1 &\nexec ";
-    let crashes = real.replacen("exec ", killer, 1);
+    let crashes = real.replacen("exec ", "exec /usr/bin/timeout -s KILL 15 ", 1);
     let (home, library) = updated(release(NEW).with(script("bin/mt-host", &crashes)));
     home.update(NEW);
     until(SOON, "the update is being confirmed", || {
@@ -283,8 +282,10 @@ fn a_version_that_crashes_before_it_is_confirmed_is_left() {
     });
     let status = home.settles_on(OLD, SOON);
     assert_eq!(status["status"], "error", "{status}");
+    // GNU 的 `timeout` 自己也被信号终止，Ubuntu 26.04 的返回 124。
+    let message = text(&status["message"]);
     assert!(
-        text(&status["message"]).contains("被信号 9 终止"),
+        message.contains("被信号 9 终止") || message.contains("状态码 124"),
         "{status}"
     );
     home.assert_library(&library, "after the fallback");
