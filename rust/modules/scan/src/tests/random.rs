@@ -246,15 +246,25 @@ impl World {
         let (Some(one), Some(other), Some(looked_at)) = (pick(), pick(), pick()) else {
             return;
         };
-        let (is_shift, is_listed) = (self.random.below(2) == 0, self.random.below(2) == 0);
+        let free = self.all.into_iter().filter(|name| !files.contains(name));
+        let free = self.random.pick(&free.collect::<Vec<_>>()).copied();
+        let (kind, is_listed) = (self.random.below(3), self.random.below(2) == 0);
         self.log.push(format!(
-            "{one} {other} during the scan, shifted {is_shift}, listed {is_listed}, {looked_at}"
+            "{one} {other} {free:?} during the scan, kind {kind}, listed {is_listed}, {looked_at}"
         ));
         let media = self.home.media.clone();
         let (one, other) = (self.path(one), self.path(other));
+        let free = free.map(|name| self.path(name));
         let rename = move || {
-            if is_shift {
+            if kind == 0 {
                 shift(&media, &files);
+                return;
+            }
+            // Another file gets the name of the one that leaves.
+            if let Some(free) = free.filter(|_| kind == 1) {
+                fs::create_dir_all(free.parent().unwrap()).unwrap();
+                fs::rename(&one, free).unwrap();
+                let _ = fs::rename(other, one);
                 return;
             }
             let aside = one.with_extension("aside");
@@ -473,8 +483,9 @@ impl World {
         self.home.movie(&format!("{name}.mkv")).tags
     }
 
-    /// Tags stay with the content as well. Another version of the movie may get them, too.
-    fn check_new_tags(&mut self) -> Result<(), String> {
+    /// Tags stay with the content as well. Another version of the movie may get them, too, but
+    /// after an interrupted scan nobody knows that it has.
+    fn check_new_tags(&mut self, is_done: bool) -> Result<(), String> {
         let files = self.instances();
         for (name, file) in &files {
             for tag in self.tags(name) {
@@ -485,6 +496,9 @@ impl World {
                 let owner = self.known.tags.entry(tag).or_insert(file.0);
                 if files.values().all(|other| other.0 != *owner) {
                     *owner = file.0;
+                    if !is_done {
+                        self.known.tags.remove(&tag);
+                    }
                 }
             }
         }
@@ -492,7 +506,7 @@ impl World {
     }
 
     fn check_tags(&mut self) -> Result<(), String> {
-        self.check_new_tags()?;
+        self.check_new_tags(true)?;
         let files = self.instances();
         for (tag, content) in &self.known.tags {
             let instances = self.seen.iter().filter(|seen| seen.0 == *content);
@@ -590,7 +604,7 @@ impl World {
                 self.scan(Some(fuse)).await;
                 self.home.change_nothing();
                 self.note_replaced();
-                self.check_new_tags()?;
+                self.check_new_tags(false)?;
                 if self.random.below(2) == 0 {
                     self.change();
                 }

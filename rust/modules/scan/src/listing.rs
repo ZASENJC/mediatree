@@ -26,6 +26,9 @@ const PAUSES: [Duration; 4] = [
     Duration::from_secs(1),
 ];
 
+/// Changes that follow each other faster than this may leave a folder with the same time.
+const TICK: Duration = Duration::from_millis(20);
+
 /// Empty when the media root is not available.
 #[derive(Default)]
 pub(crate) struct Videos {
@@ -72,6 +75,8 @@ struct Look<'fs> {
 struct Folder {
     /// When it was changed last. This is asked before the listing is read.
     modified: Option<SystemTime>,
+    /// That was so recently that the time says nothing about later changes.
+    is_fresh: bool,
     listing: Option<Arc<Listing>>,
     /// By path; `None` for one that was gone again.
     videos: BTreeMap<String, Option<Video>>,
@@ -87,10 +92,14 @@ struct Video {
 impl Folders for Look<'_> {
     fn list(&mut self, path: &str) -> Option<Arc<Listing>> {
         let known = self.before.remove(path);
-        let folder = known.unwrap_or_else(|| Folder {
-            modified: modified(self.fs, path),
-            listing: Listing::read(self.fs, path).map(Arc::new),
-            videos: BTreeMap::new(),
+        let folder = known.unwrap_or_else(|| {
+            let modified = modified(self.fs, path);
+            Folder {
+                modified,
+                is_fresh: modified.is_some_and(is_fresh),
+                listing: Listing::read(self.fs, path).map(Arc::new),
+                videos: BTreeMap::new(),
+            }
         });
         let listing = folder.listing.clone();
         self.folders.insert(path.to_owned(), folder);
@@ -121,7 +130,8 @@ impl Look<'_> {
         let mut seen: HashMap<_, &str> = HashMap::new();
         for (path, folder) in &self.folders {
             let mut videos = folder.videos.values();
-            if modified(self.fs, path) != folder.modified || videos.any(Option::is_none) {
+            let has_changed = folder.is_fresh || modified(self.fs, path) != folder.modified;
+            if has_changed || videos.any(Option::is_none) {
                 doubtful.insert(path.clone());
             }
             for video in folder
@@ -176,6 +186,10 @@ impl Look<'_> {
 
 fn modified(fs: &dyn MediaFs, folder: &str) -> Option<SystemTime> {
     Some(fs.stat(folder).ok()?.modified)
+}
+
+fn is_fresh(modified: SystemTime) -> bool {
+    SystemTime::now() < modified + TICK
 }
 
 fn is_same_file(fs: &dyn MediaFs, path: &str, now: Option<Video>, before: Option<Video>) -> bool {
