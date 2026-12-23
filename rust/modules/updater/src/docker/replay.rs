@@ -11,6 +11,13 @@ pub fn image(tag: &str) -> String {
     format!("{REPOSITORY}:{tag}")
 }
 
+/// 能否确定用户写的是 `latest`。
+pub fn uses_latest(container: &Container) -> bool {
+    let written = container.settings.rest.get("Image");
+    let written = written.and_then(|image| image.as_str());
+    written.is_some_and(|written| written == REPOSITORY || written == image("latest"))
+}
+
 struct Arguments(Vec<String>);
 
 impl Arguments {

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use super::container::Container;
 use super::outcome::Outcome;
-use super::script::swap;
+use super::script::{swap, RECOVERY};
 use crate::tests::{golden, list, text};
 
 /// 假的 `docker`：每个容器是 `containers/` 下的一个文件，内容是版本和状态。
@@ -148,8 +148,6 @@ impl Stage {
         found
     }
 }
-
-const RECOVERY: &str = "如果更新中断后服务没有恢复，请在宿主机执行：\n";
 
 /// 把开头的时间换成金标里的占位符，去掉金标里没有的恢复说明。
 fn undated(text: &str) -> String {
@@ -457,15 +455,23 @@ fn diff_138_the_only_container_is_never_removed() {
 #[test]
 fn diff_125_rebuilding_later_does_not_bring_the_old_version_back() {
     let note = "请把 Compose 文件里 MediaTree 的镜像改成 new；如果写的是 latest，请先执行一次 docker compose pull。否则以后重建容器可能会换回旧版本。";
-    for (latest, compose, expected) in [
-        ("sha256:old", true, ("new\n", "")),
-        ("sha256:old", false, ("new\n", "")),
-        ("sha256:other", true, ("sha256:other\n", note)),
-        ("sha256:other", false, ("sha256:other\n", "")),
-        ("", true, ("\n", note)),
+    // 固定版本和 `latest` 可能是同一个镜像。
+    let unsure = "如果 Compose 文件里 MediaTree 的镜像写的是固定版本，请改成 new，否则以后重建容器可能会换回旧版本。";
+    let repository = "zasenjc/mediatree";
+    for (latest, compose, written, expected) in [
+        ("sha256:old", true, ":latest", ("new\n", "")),
+        ("sha256:old", true, "", ("new\n", "")),
+        ("sha256:old", true, ":1.2.00", ("new\n", unsure)),
+        ("sha256:old", false, ":1.2.00", ("new\n", "")),
+        ("sha256:other", true, ":latest", ("sha256:other\n", note)),
+        ("sha256:other", false, ":latest", ("sha256:other\n", "")),
+        ("", true, ":1.2.00", ("\n", note)),
     ] {
         let mut stage = Stage::new("");
         std::fs::write(stage.path().join("latest"), format!("{latest}\n")).unwrap();
+        let written = format!("{repository}{written}").into();
+        let settings = &mut stage.container.settings;
+        settings.rest.insert("Image".to_owned(), written);
         if compose {
             stage.container.settings.labels = labels(&[]);
         }
