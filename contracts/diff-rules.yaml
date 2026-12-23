@@ -2164,6 +2164,34 @@ diff_rules:
     verify: "updater 具名测试。"
     reason: "旧版报告成功，重启后仍运行镜像里的版本。"
 
+  - id: R-143
+    diff: DIFF-143
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {scraper_http_timeout: outside-1-to-60-seconds}
+      then: {mode: right-authoritative, require: {result: "按 1 或 60 秒；无效时按 10 秒"}}
+      else: {mode: identical}
+    verify: "plugin-runner 具名测试。"
+    reason: "旧版照填的值用，时限写错时刮削一直失败或卡住。"
+
+  - id: R-144
+    diff: DIFF-144
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {title: too-short-to-search, bracketed_year: present}
+      then: {mode: right-authoritative, require: {result: "搜索，只接受片名完全相同且年份相同或差一年的结果"}}
+      else: {mode: identical}
+    verify: "mt-naming、插件与 metadata 具名测试。"
+    reason: "旧版不搜索很短的片名。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
