@@ -4636,7 +4636,7 @@ components:
 
     ScraperPlugin:
       type: object
-      description: "Row of /api/scraper-plugins. All ten keys are always present: Python normalises missing DB values to empty strings and false instead of omitting them."
+      description: "Row of /api/scraper-plugins. The ten required keys are always present: Python normalises missing DB values to empty strings and false instead of omitting them."
       required: [name, version, label, description, supported_media_types, enabled, builtin, installed_at, updated_at, error]
       additionalProperties: false
       properties:
@@ -4662,6 +4662,11 @@ components:
           type: string
         error:
           type: string
+        net_hosts:
+          type: array
+          description: "Rust only. The sites an uploaded plugin states in permissions.net, for the user to see before enabling it. Absent for built-in and Python plugins."
+          items:
+            type: string
 
     ScrapeSearchResult:
       type: object

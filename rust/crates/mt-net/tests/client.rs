@@ -271,7 +271,8 @@ async fn images_come_only_from_the_artwork_hosts() {
     let image = || reply(200, &[("content-type", "image/webp")], "RIFF");
     let fetch = |script: Arc<Script>, url: &'static str| async move {
         let headers = [("Referer".to_string(), "https://x.example".to_string())];
-        let result = fetch_image(script.as_ref(), url, &headers, IMAGE_TIMEOUT).await;
+        let none = Hosts::default();
+        let result = fetch_image(script.as_ref(), &none, url, &headers, IMAGE_TIMEOUT).await;
         (result, script)
     };
 
@@ -320,6 +321,64 @@ async fn images_come_only_from_the_artwork_hosts() {
         let (result, script) = fetch(script, url).await;
         assert_eq!(result.unwrap_err(), refusal, "{url}");
         assert!(script.urls().len() <= 5);
+    }
+}
+
+// DIFF-140
+#[tokio::test(start_paused = true)]
+async fn images_of_uploaded_plugins_keep_every_other_rule() {
+    let image = || reply(200, &[("content-type", "image/png")], "PNG");
+    let fetch = |script: Arc<Script>, url: &'static str| async move {
+        let headers = [("Referer".to_string(), "https://x.example".to_string())];
+        let plugins = Hosts::new(["covers.example", "10.0.0.9"]).unwrap();
+        let result = fetch_image(script.as_ref(), &plugins, url, &headers, IMAGE_TIMEOUT).await;
+        (result, script)
+    };
+
+    // Each hop is judged by its own host, whichever kind of host the first one was.
+    let script = Script::new([
+        to("https://image.tmdb.org/b.png"),
+        to("https://cdn.covers.example/c.png"),
+        image(),
+    ]);
+    let (result, script) = fetch(script, "https://covers.example/a.png").await;
+    assert_eq!(result.unwrap().bytes, "PNG");
+    let sources: Vec<_> = {
+        let hops = script.hops.lock().unwrap();
+        hops.iter().map(|(_, hop)| hop.source).collect()
+    };
+    let (third_party, builtin) = (Source::ThirdParty, Source::Builtin);
+    assert_eq!(sources, [third_party, builtin, third_party]);
+    assert_eq!(script.header_names(0), ["User-Agent"]);
+    assert_eq!(script.header_names(1), ["Referer"]);
+
+    // An address may be listed, but whether it is local is still up to the transport.
+    let (_, script) = fetch(Script::new([image()]), "http://10.0.0.9/a.png").await;
+    assert_eq!(script.hops.lock().unwrap()[0].1.source, third_party);
+
+    let url = "https://covers.example/a.png";
+    for (script, refusal) in [
+        (
+            Script::new([to("https://evil.example/a.png")]),
+            NetError::HostNotAllowed("evil.example".into()),
+        ),
+        (
+            Script::new([to("http://127.0.0.1/a.png")]),
+            NetError::HostNotAllowed("127.0.0.1".into()),
+        ),
+        (
+            Script::new([reply(200, &[("content-type", "text/html")], "")]),
+            NetError::NotAnImage,
+        ),
+        (
+            Script::new((0..9).map(|_| to("/again.png"))),
+            NetError::TooManyRedirects(4),
+        ),
+    ] {
+        let (result, script) = fetch(script, url).await;
+        assert_eq!(result.unwrap_err(), refusal);
+        let hops = script.hops.lock().unwrap();
+        assert!(hops.iter().all(|(_, hop)| hop.max_body == MAX_BODY));
     }
 }
 

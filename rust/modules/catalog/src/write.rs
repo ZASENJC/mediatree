@@ -150,7 +150,9 @@ pub async fn folder_edit(State(module): Module, body: JsonObject) -> Answer {
         let wanted = given
             .iter()
             .filter(|(name, value)| editable(name) && is_truthy(value));
-        fields.extend(wanted.map(|(name, value)| (name.clone(), to_json(value))));
+        for (name, value) in wanted {
+            fields.insert(name.clone(), edited(name, value)?);
+        }
     }
     if fields.is_empty() {
         return Err(Failure::text(400, "No fields to update"));
@@ -211,16 +213,55 @@ pub async fn folder_specials(State(module): Module, body: JsonObject) -> Answer 
     specials(&module, folder, media_root, false).await
 }
 
+/// 可以存进 `name` 列的值，`null` 清空。时长里的文字在 Python 版里会让详情页报 500，
+/// 所以数字列只收数字和写成数字的字符串（DIFF-132）。
+fn edited(name: &str, value: &Value) -> Result<Json, Failure> {
+    if name == "duration" {
+        let number = match value {
+            Value::Null => return Ok(Json::Null),
+            Value::Int(_) | Value::Float(_) => to_json(value),
+            Value::String(text) => number(text.trim()),
+            _ => Json::Null,
+        };
+        return if number.is_number() {
+            Ok(number)
+        } else {
+            Err(Failure::text(400, "时长必须是数字，修改没有保存"))
+        };
+    }
+    if matches!(value, Value::Array(_) | Value::Object(_)) {
+        let label = match name {
+            "title" => "标题",
+            "code" => "番号",
+            "actress" => "演员",
+            _ => "发行日",
+        };
+        let detail = format!("{label}必须是文字，修改没有保存");
+        return Err(Failure::text(400, detail));
+    }
+    Ok(to_json(value))
+}
+
+/// 不是有限的数字时为 `null`。
+fn number(text: &str) -> Json {
+    match text.parse::<i64>() {
+        Ok(integer) => json!(integer),
+        Err(_) => json!(text.parse::<f64>().unwrap_or(f64::NAN)),
+    }
+}
+
 pub async fn movie_edit(
     State(module): Module,
     Path(movie_id): Path<String>,
     body: JsonObject,
 ) -> Answer {
     let movie_id = path_int("movie_id", &movie_id)?;
-    let fields: Map<String, Json> = ["title", "code", "actress", "release_date", "duration"]
-        .into_iter()
-        .filter_map(|name| Some((name.to_owned(), to_json(body.get(name)?))))
-        .collect();
+    let mut fields = Map::new();
+    for name in ["title", "code", "actress", "release_date", "duration"] {
+        if let Some(value) = body.get(name) {
+            fields.insert(name.to_owned(), edited(name, value)?);
+        }
+    }
     if fields.is_empty() {
         return Err(Failure::text(400, "No fields to update"));
     }
@@ -317,7 +358,16 @@ pub async fn tag_add(
         return Err(Failure::bad_request());
     }
     let args = json!({ "movie_id": movie_id, "tag": tag });
-    module.run(CommandName::CatalogTagsAdd, args).await?;
+    let storage = module.platform.storage();
+    let name = CommandName::CatalogTagsAdd.as_str();
+    let saved = storage.command(name, args).await;
+    saved.map_err(|error| {
+        if error.code() == ErrorCode::NotFound.as_str() {
+            Failure::movie_not_found()
+        } else {
+            error.into()
+        }
+    })?;
     done()
 }
 

@@ -44,6 +44,7 @@ WIT 契约是冻结的（`rust/plugins/wit/` 属契约负责人），所以测�
 | 任意普通字符串 | 返回 `limit` 个候选 | 基本调用路径 |
 | `err:not-found` / `err:rate-limited` / `err:unauthorized` / `err:invalid` / `err:<msg>` | 对应的 `scrape-error` 变体 | 错误映射 |
 | `http:<url>` | 发起一次 `http-fetch`，把结果编码进错误消息 | 网络白名单 / 重定向 / 响应体上限 |
+| `wait:<ms>:<url>` | 同上，但请求的 `timeout-ms` 是 `<ms>`；`http:` 填 0，即用户设置的时限 | 请求时限 |
 | `io:<key>` | `cache-get` → `cache-put` → `cache-get`，附带 `config-get` | 缓存命中/未命中 / bypass |
 | `get:<key>` | 只 `cache-get` | 过期判定 |
 | `put:<key>=<value>` | 只 `cache-put` | 空结果 DELETE / `""` `0` `false` 落库 |

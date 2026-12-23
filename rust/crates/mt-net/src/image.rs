@@ -25,22 +25,25 @@ pub struct Image {
     pub content_type: String,
 }
 
-/// Downloads an image from the known artwork hosts, as Python's `fetch_safe_image` does.
+/// Downloads an image from the known artwork hosts, as Python's `fetch_safe_image` does, or
+/// from `plugin_hosts`, the ones uploaded plugins name. The latter count as
+/// [`Source::ThirdParty`] on every hop.
 ///
 /// `silence` bounds each wait for the upstream, not the whole download.
 ///
 /// # Errors
 ///
-/// When a hop leaves the artwork hosts, or the final response is not a `200` image of at
+/// When a hop leaves these hosts, or the final response is not a `200` image of at
 /// most 8 MiB. Python callers treat every failure as "no image".
 pub async fn fetch_image(
     transport: &dyn Transport,
+    plugin_hosts: &Hosts,
     url: &str,
     headers: &[(String, String)],
     silence: Duration,
 ) -> Result<Image, NetError> {
     let deadline = Instant::now() + TOTAL_TIMEOUT;
-    let image = follow(transport, url, headers, silence, deadline);
+    let image = follow(transport, plugin_hosts, url, headers, silence, deadline);
     timeout_at(deadline, image)
         .await
         .unwrap_or(Err(NetError::Timeout))
@@ -48,6 +51,7 @@ pub async fn fetch_image(
 
 async fn follow(
     transport: &dyn Transport,
+    plugin_hosts: &Hosts,
     url: &str,
     headers: &[(String, String)],
     silence: Duration,
@@ -56,15 +60,22 @@ async fn follow(
     let hosts = Hosts::new(IMAGE_HOSTS)?;
     let mut url = parse_url(url)?;
     for _ in 0..MAX_REQUESTS {
-        if !hosts.allows(&url) {
+        let (source, headers) = if hosts.allows(&url) {
+            (Source::Builtin, headers.to_vec())
+        } else if plugin_hosts.allows(&url) {
+            // The caller's `Referer` names another site, and many sites refuse a request
+            // without a `User-Agent`.
+            let agent = ("User-Agent".to_string(), "Mozilla/5.0".to_string());
+            (Source::ThirdParty, vec![agent])
+        } else {
             return Err(NetError::HostNotAllowed(host_of(&url)));
-        }
+        };
         let hop = Hop {
             method: "GET".to_string(),
             url: url.clone(),
-            headers: headers.to_vec(),
+            headers,
             body: None,
-            source: Source::Builtin,
+            source,
             timeout: silence,
             deadline,
             max_body: MAX_BODY,

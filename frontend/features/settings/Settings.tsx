@@ -11,8 +11,9 @@ import { TaskList } from '../../components/TaskList'
 import { AccountPanel } from './AccountPanel'
 import { AutoBackupPanel } from './AutoBackupPanel'
 import { BackupPanel } from './BackupPanel'
+import { FontsPanel } from './FontsPanel'
 import { ServicesPanel } from './ServicesPanel'
-import { btnDark, btnPrimary, cardClass, inputClass, labelClass, messageClass, OptionRow, sectionTitle, Switch } from './settingsUi'
+import { btnDark, btnPrimary, cardClass, inputClass, labelClass, messageClass, OptionRow, PluginSites, sectionTitle, Switch } from './settingsUi'
 import { ThemePanel } from './ThemePanel'
 import { UpdatePanel } from './UpdatePanel'
 import { useLibraryScan, type LibraryScan } from './useLibraryScan'
@@ -362,6 +363,8 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
 
         <ThemePanel />
       </div>
+
+      <FontsPanel />
     </div>
   )
 
@@ -553,6 +556,7 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
                 </div>
                 <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] text-gray-400">
                   {plugin.builtin ? '内置' : '插件'}
+                  <PluginSites hosts={plugin.net_hosts} />
                 </span>
                 <button
                   type="button"

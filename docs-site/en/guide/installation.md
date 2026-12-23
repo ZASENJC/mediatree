@@ -118,4 +118,4 @@ The usual causes are a wrong value in an environment variable or a damaged `data
 
 ASS and SSA subtitles ask for specific fonts. The image includes WenQuanYi Micro Hei and Source Han Sans, which cover Chinese text.
 
-If characters are still missing, put the font file in `data/fonts/` and open the player page again. `.ttf`, `.otf`, `.ttc`, `.woff` and `.woff2` files work.
+If characters are still missing, open the settings, go to **General** (通用) and click **Upload font** (上传字体) under **Subtitle fonts** (字幕字体). The font works right away, without a refresh. `.ttf`, `.otf`, `.ttc`, `.woff` and `.woff2` files up to 128 MB work.

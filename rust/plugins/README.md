@@ -65,11 +65,11 @@
 | `supported_media_types` | 是 | 至少一个：`movie`、`tv`、`anime`、`collection`、`jav` |
 | `wit` | 是 | 固定为 `mediatree:scraper@1` |
 | `entry` | 是 | 组件文件，`.wasm` 结尾 |
-| `permissions.net` | 否 | 能访问的主机，默认不能联网。包含子域名；写了端口就只放行那个端口。本机和内网地址一律不行 |
+| `permissions.net` | 否 | 能访问的主机，默认不能联网。包含子域名；写了端口就只放行那个端口。本机和内网地址一律不行。封面和剧照所在的网站也写在这里，插件启用时才能下载。设置页会列出这份名单 |
 | `config_keys` | 否 | 要读取的设置。令牌、密码等敏感设置读不到 |
 | `cache.max_ttl_secs` | 否 | 缓存最长保留多久，默认 7 天，最多 30 天 |
 | `net.min_interval_ms` | 否 | 两次请求的最小间隔，默认 0，最多 60000 |
-| `net.timeout_ms` | 否 | 单次请求的时限，默认 30000，最多 60000 |
+| `net.timeout_ms` | 否 | 单次请求的时限。用户设置的 `scraper_http_timeout`（默认 10 秒，1–60 秒）始终是上限，这里和请求里的 `timeout-ms` 只能更短；请求填 0 表示按这个上限 |
 | `net.max_response_bytes` | 否 | 单个响应的上限，默认也是最多 8 MiB |
 | `net.max_redirects` | 否 | 默认 5，最多 20 |
 | `resources.memory_bytes` | 否 | 默认 64 MiB，最多 256 MiB |

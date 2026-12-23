@@ -229,7 +229,7 @@ async fn a_scan_event_starts_one_task_that_can_be_cancelled() {
 - 不要用 `contracts::pyjson`，它的浮点写法只是近似。
 
 错误返回 `Result<Response, Failure>`：`Failure::text(400, "…")` 对应 `HTTPException`；`Params`、`path_int`、`JsonObject`
-给出与 FastAPI 相同的 422；平台客户端的错误可以直接 `?`，不可用是 503，其余记日志后是 500。
+给出与 FastAPI 相同的 422，正文没有标明是 JSON 时也一样；平台客户端的错误可以直接 `?`，不可用是 503，其余记日志后是 500。
 
 ## 返回磁盘上的文件
 

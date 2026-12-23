@@ -26,7 +26,9 @@ use mt_net::Transport;
 use mt_proc::Pool;
 use mt_store::queries::artwork::{artwork_source, ArtworkSource};
 use sdk::web::Failure;
-use sdk::{Database, EventType, Module, ModuleManifest, ModuleRoutes, Platform, Routes};
+use sdk::{
+    ConfigSnapshot, Database, EventType, Module, ModuleManifest, ModuleRoutes, Platform, Routes,
+};
 
 use cleanup::Cleanup;
 use download::Downloads;
@@ -113,6 +115,13 @@ impl Module for Artwork {
                 post(internal::folder_cover),
             )
             .finish()
+    }
+
+    fn on_config_changed(&self, config: &ConfigSnapshot) {
+        let hosts = config.values.get("plugin_image_hosts");
+        let hosts = hosts.and_then(|hosts| hosts.as_array());
+        let hosts = hosts.into_iter().flatten().filter_map(|host| host.as_str());
+        self.downloads.allow(hosts);
     }
 
     fn start(self: Arc<Self>) {

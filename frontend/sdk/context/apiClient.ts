@@ -1,3 +1,4 @@
+import { cacheGeneration, clearCache } from '../cache'
 import { ScopedApiCache } from './apiCache'
 import { buildCacheKey } from './cacheKey'
 import { apiErrorFrom } from '../api/errors'
@@ -162,6 +163,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         requestOptions?.body !== undefined ? hashBody(requestOptions.body) : undefined,
     })
 
+  const clearAll = () => {
+    clearCache()
+    cache.clear()
+  }
+
   const performFetch = async (url: string, requestOptions: ApiRequestOptions = {}): Promise<Response> => {
     const method = methodOf(requestOptions)
     const headers: Record<string, string> = { ...(requestOptions.headers || {}) }
@@ -191,6 +197,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       })
     } finally {
       cleanup()
+      if (!BODYLESS_METHODS.has(method) && !requestOptions.cache && !requestOptions.keepCache) clearAll()
     }
   }
 
@@ -223,12 +230,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return Promise.resolve(cached.value)
     }
 
-    return cache.singleFlight(key, async () => {
+    // 清过缓存之后不能再搭清除之前那次请求的车。
+    const since = cacheGeneration()
+    return cache.singleFlight(`${since}|${key}`, async () => {
       const sentToken = options.session.token()
       const res = await performFetch(url, requestOptions)
       if (!res.ok) await handleError(res, sentToken)
       const data = (await res.json()) as T
-      cache.set(key, data, requestOptions.tags ?? [])
+      cache.set(key, data, requestOptions.tags ?? [], since)
       return data
     })
   }
@@ -236,7 +245,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   // §9: a session change (different account, different server, logout) must
   // never serve the previous scope's data. Clearing everything is the correct
   // hammer here — the cache is per feature and small by construction.
-  const unsubscribeSession = options.session.onChange(() => cache.clear())
+  const unsubscribeSession = options.session.onChange(clearAll)
   if (options.onDispose) options.onDispose(unsubscribeSession)
 
   return {
@@ -253,9 +262,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     invalidate(tags) {
       cache.invalidate(tags)
     },
-    clear() {
-      cache.clear()
-    },
+    clear: clearAll,
     stats() {
       const stats = cache.stats()
       return { cached: stats.cached, inflight: stats.inflight }

@@ -68,6 +68,7 @@ docker compose up -d
 | `scrape_concurrency_per_library` | `SCRAPE_CONCURRENCY_PER_LIBRARY` | `8` | 一个媒体库同时刮削几个文件夹。 |
 | `scrape_global_concurrency` | `SCRAPE_GLOBAL_CONCURRENCY` | `16` | 所有媒体库合计同时刮削几个。 |
 | `scraper_api_concurrency` | `SCRAPER_API_CONCURRENCY` | `8` | 同时向一个来源发多少个请求。 |
+| `scraper_http_timeout` | `SCRAPER_HTTP_TIMEOUT` | `10` | 每次请求最多等几秒，可以填 1 到 60。网络较慢、经常提示“没有及时响应”时调大。 |
 
 默认值适合大多数情况。经常提示请求过多时可以调小。
 
@@ -111,7 +112,7 @@ docker logs mediatree 2>&1 | grep TRUSTED_PROXIES
 
 自动备份包含影片资料、观看记录、收藏和标签，不包含封面。要连封面一起备份，点“下载完整备份 (含封面图)”。
 
-所有备份都不包含设置和你放进去的字体。换机器时，请另外保存 `data/config.json` 和 `data/fonts/`。`config.json` 里有 TMDB 令牌和密码校验信息，不要发给别人。
+所有备份都不包含设置和你上传的字体。换机器时，请另外保存 `data/config.json` 和 `data/fonts/`。`config.json` 里有 TMDB 令牌和密码校验信息，不要发给别人。
 
 ::: tip 数据目录所在的硬盘坏了，里面的备份也会一起丢
 重要的备份请下载一份，存到别的地方。

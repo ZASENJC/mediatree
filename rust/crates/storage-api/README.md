@@ -48,7 +48,7 @@
 | `catalog.folder.set_watched` | `folder_levels, media_root="", tag="watched", add=true` | `updated` | 否 |
 | `catalog.folder_specials.set` | `media_root, folder_levels, show_specials` | `show_specials` | 否 |
 | `catalog.movie.edit` / `movie.delete` | `movie_id, fields` / `movie_id` | `updated` / `deleted` | 否 |
-| `catalog.tags.add` / `tags.remove` | `movie_id, tag` | `added` / `removed` | 否 |
+| `catalog.tags.add` / `tags.remove` | `movie_id, tag`（`add` 要求影片存在） | `added` / `removed` | 否 |
 | `catalog.categories.create` / `.update` | `id?, name, movie_ids` | `id, updated?` | 否 |
 | `catalog.categories.delete` | `id` | `deleted` | 否 |
 | `catalog.review.approve` / `.clear` | `movie_id` / 空 | `updated` | 否 |

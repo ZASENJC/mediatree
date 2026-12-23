@@ -213,6 +213,64 @@ async fn refused_requests_write_nothing() {
     assert!(world.storaged().commands().is_empty());
 }
 
+/// DIFF-131
+#[tokio::test]
+async fn a_tag_needs_an_existing_movie() {
+    let (world, app) = golden().await;
+    let storaged = world.storaged();
+    storaged.reject("catalog.tags.add", 404, "not_found");
+    let uri = "/api/movies/999999/tags";
+    let reply = app.post(uri, json!({ "tag": "favorite" })).await;
+    assert_answer(&reply, 404, r#"{"detail":"Movie not found"}"#);
+}
+
+/// DIFF-132：一项不对就都不写；写成数字的字符串按数字存。
+#[tokio::test]
+async fn edits_keep_text_out_of_the_duration() {
+    let module = golden().await;
+    let edits = |fields: Value| {
+        let folder = json!({ "folder": "Show", "media_root": ROOT, "fields": fields });
+        [("/api/movies/1", fields), ("/api/folder/edit", folder)]
+    };
+    for (given, stored) in [
+        (json!(120), json!(120)),
+        (json!(12.5), json!(12.5)),
+        (json!("120"), json!(120)),
+        (json!(" 12.5 "), json!(12.5)),
+    ] {
+        for (uri, body) in edits(json!({ "duration": given })) {
+            let (_, args) = written(&module, Method::PUT, uri, Some(body)).await;
+            assert_eq!(args["fields"], json!({ "duration": stored }), "{uri}");
+        }
+    }
+
+    let (world, app) = module;
+    let before = world.storaged().commands().len();
+    let number = "时长必须是数字，修改没有保存";
+    for (field, value, detail) in [
+        ("duration", json!("abc"), number),
+        ("duration", json!("1h"), number),
+        ("duration", json!("inf"), number),
+        ("duration", json!("1e999"), number),
+        ("duration", json!(true), number),
+        ("duration", json!([1]), number),
+        (
+            "release_date",
+            json!({ "y": 1 }),
+            "发行日必须是文字，修改没有保存",
+        ),
+    ] {
+        for (uri, body) in edits(json!({ "title": "新", field: value })) {
+            let reply = app.request(Method::PUT, uri, Some(body)).await;
+            assert_answer(&reply, 400, &json!({ "detail": detail }).to_string());
+        }
+    }
+    let empty = json!({ "duration": "" });
+    let reply = app.request(Method::PUT, "/api/movies/1", Some(empty)).await;
+    assert_answer(&reply, 400, &json!({ "detail": number }).to_string());
+    assert_eq!(world.storaged().commands().len(), before);
+}
+
 /// 创建时 `id` 为真值就按更新处理；回显保留请求体的键顺序和多余的键。
 #[tokio::test]
 async fn categories_echo_the_request() {

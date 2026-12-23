@@ -22,6 +22,8 @@ export interface ScraperPlugin {
   installed_at?: string
   updated_at?: string
   error?: string
+  /** Sites an uploaded plugin may contact; absent for built-in ones and unknown lists. */
+  net_hosts?: string[]
 }
 
 export interface ScrapeSearchResult {
@@ -61,6 +63,13 @@ export interface MediaRoot {
   movie_count: number
   locked?: boolean
   scraper?: string
+}
+
+/** 系统自带的字体名以 `system/` 开头。 */
+export interface SubtitleFont {
+  name: string
+  size: number
+  family: string
 }
 
 export interface SubtitleTrack {

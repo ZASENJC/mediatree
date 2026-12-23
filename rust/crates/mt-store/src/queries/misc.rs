@@ -11,8 +11,7 @@ use crate::sql::REVIEW_QUEUE_COLUMNS;
 
 /// `database.py:1126-1138` — `get_categories`.
 ///
-/// `movie_ids` is decoded into an array; invalid JSON becomes `[]` **here**
-/// (unlike the same column's use as a filter, where Python lets it raise).
+/// `movie_ids` is decoded into an array; invalid JSON becomes `[]`.
 /// Ordered `created_at DESC` with no secondary key (DIFF-029 territory: two
 /// categories created in the same second come back in table order).
 ///

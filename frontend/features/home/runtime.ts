@@ -98,7 +98,7 @@ export interface HomeRuntime {
   excluded(): Set<string>
   /** `mediatree_ui_prefs` (`05 §5`). */
   uiPrefs(): UiPrefsLike
-  /** Drops this feature's cached reads (the old `clearCache()` after a mutation). */
+  /** 数据在后台变了时用；自己发的写请求结束后会自动清。 */
   clearCache(): void
   /** Home's own folder ordering (name / created / release date / random). */
   sortFolders(nodes: FolderNode[], sort: HomeSort): FolderNode[]
@@ -224,8 +224,6 @@ export function createHomeRuntime(
       return raw && typeof raw === 'object' ? raw : {}
     },
     clearCache() {
-      // Scoped to this feature and this scope: `ctx.api.clear()` cannot touch
-      // another package's cache (K-05 fixed by construction).
       ctx.api.clear()
     },
     sortFolders(nodes, sort) {

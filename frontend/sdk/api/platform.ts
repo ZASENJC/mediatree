@@ -74,6 +74,8 @@ export interface RestoreResult {
   ok: boolean
   /** 找不到对应影片的标签、观看记录和分类数；旧后端不统计。 */
   orphan_count?: number
+  /** 要给用户看的说明，例如损坏的原数据库留在哪里；旧后端没有。 */
+  notice?: string
 }
 
 export interface HealthItem {
@@ -114,7 +116,7 @@ export const platformApi = {
     request<{ ok: boolean }>(`/modules/${encodeURIComponent(id)}/${action}`, post()),
 
   downloadToken: (path: string) =>
-    request<{ token: string; expires_at: number }>('/download-token', { ...post({ method: 'GET', path }), ...probe }),
+    request<{ token: string; expires_at: number }>('/download-token', { ...post({ method: 'GET', path }), ...probe, keepCache: true }),
 
   backupSchedule: () => request<BackupSchedule>('/backup/schedule', probe),
 

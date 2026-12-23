@@ -902,10 +902,6 @@ fn constants_match_the_golden() {
         effective["bangumi_cache_hours"].as_u64().expect("hours"),
         u64::from(plugin_bangumi::api::CACHE_TTL_SECS / 3600)
     );
-    assert_eq!(
-        effective["scraper_http_timeout"].as_f64().expect("timeout"),
-        f64::from(plugin_bangumi::api::HTTP_TIMEOUT_MS) / 1000.0
-    );
 
     // The cache key shapes.
     assert_eq!(

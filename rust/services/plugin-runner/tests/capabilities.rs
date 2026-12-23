@@ -5,7 +5,7 @@ mod support;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use plugin_runner::{PluginRunner, RunnerConfig, ScrapeContext, Source};
+use plugin_runner::{PluginRunner, RunnerConfig, ScrapeContext, Source, TIMEOUT_KEY};
 use support::{config, report, report_with, strings, FakeClock, Upstream};
 
 #[tokio::test]
@@ -66,6 +66,42 @@ async fn requests_start_at_least_the_interval_apart() {
     runner.set_config(strings([("hello.api_key", "k")]));
     report(&runner, "http:http://api.example.test/2").await;
     assert!(started.elapsed() >= Duration::from_millis(400));
+}
+
+#[tokio::test]
+async fn each_request_waits_only_as_long_as_the_user_allows() {
+    let upstream = Arc::new(Upstream::default());
+    let mut config = config(upstream.clone());
+    config.manifest.net.timeout_ms = 45_000;
+    let runner = PluginRunner::load(config).await.unwrap();
+    let waited = |query: &'static str| {
+        let (runner, upstream) = (&runner, &upstream);
+        async move {
+            report(runner, query).await;
+            let hops = upstream.hops.lock().unwrap();
+            hops.last().unwrap().timeout.as_secs_f64()
+        }
+    };
+    let whole = "http:http://api.example.test/";
+    assert_eq!(waited(whole).await, 10.0);
+    for (setting, seconds) in [
+        ("30", 30.0),
+        ("2.5", 2.5),
+        ("0", 1.0),
+        ("-3", 1.0),
+        ("600", 45.0), // what the manifest allows
+        ("inf", 10.0),
+        ("soon", 10.0),
+        ("20.0", 20.0),
+    ] {
+        runner.set_config(strings([(TIMEOUT_KEY, setting)]));
+        assert_eq!(waited(whole).await, seconds, "{setting}");
+    }
+    assert_eq!(waited("wait:3000:http://api.example.test/").await, 3.0);
+    assert_eq!(waited("wait:40000:http://api.example.test/").await, 20.0);
+    // The plugin did not ask to read it.
+    let read = report(&runner, "cfg:scraper_http_timeout").await;
+    assert_eq!(read, "cfg: scraper_http_timeout -> None");
 }
 
 #[tokio::test]

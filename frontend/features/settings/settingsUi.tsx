@@ -59,3 +59,13 @@ export function OptionRow({ title, description, children }: {
     </div>
   )
 }
+
+/** 上传的插件要访问的网站，启用之前就能看到。 */
+export function PluginSites({ hosts }: { hosts?: string[] }) {
+  if (!hosts) return null
+  return (
+    <p className="mt-1 break-words text-xs text-gray-400">
+      {hosts.length > 0 ? `可以访问：${hosts.join('、')}（包括子域名）` : '不访问任何网站'}
+    </p>
+  )
+}

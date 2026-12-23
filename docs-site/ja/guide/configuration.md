@@ -68,6 +68,7 @@ TMDB への接続にプロキシが必要なときは、`.env` に `HTTP_PROXY` 
 | `scrape_concurrency_per_library` | `SCRAPE_CONCURRENCY_PER_LIBRARY` | `8` | 1 つのライブラリで同時に処理するフォルダ数。 |
 | `scrape_global_concurrency` | `SCRAPE_GLOBAL_CONCURRENCY` | `16` | 全ライブラリの合計で同時に処理するフォルダ数。 |
 | `scraper_api_concurrency` | `SCRAPER_API_CONCURRENCY` | `8` | 1 つの取得元へ同時に送るリクエスト数。 |
+| `scraper_http_timeout` | `SCRAPER_HTTP_TIMEOUT` | `10` | 1 回のリクエストを待つ秒数。1～60 で指定します。回線が遅く、時間切れが何度も起きるときは大きくします。 |
 
 ふつうは初期値のままで大丈夫です。リクエストが多すぎると何度も表示されるときは、小さくします。
 
@@ -111,7 +112,7 @@ docker logs mediatree 2>&1 | grep TRUSTED_PROXIES
 
 自動バックアップには、作品情報、視聴履歴、お気に入り、タグが入ります。カバーは入りません。カバーも残したいときは **完全バックアップをダウンロード**（下载完整备份 (含封面图)）を使います。
 
-どのバックアップにも、設定と自分で追加したフォントは入りません。別のマシンに移るときは、`data/config.json` と `data/fonts/` も保存してください。`config.json` には TMDB トークンとパスワードの照合用データが入っているので、人に渡さないでください。
+どのバックアップにも、設定とアップロードしたフォントは入りません。別のマシンに移るときは、`data/config.json` と `data/fonts/` も保存してください。`config.json` には TMDB トークンとパスワードの照合用データが入っているので、人に渡さないでください。
 
 ::: tip データフォルダのあるディスクが壊れると、中のバックアップも失われます
 大切なバックアップはダウンロードして、別の場所に保存してください。

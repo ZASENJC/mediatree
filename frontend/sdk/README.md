@@ -51,7 +51,7 @@
 | `api/mediaUrls.ts` | `src/api/mediaUrls.ts` | 媒体 token、`resolveApiUrl` / `resolveMediaUrl`（含 single-flight） |
 | `api/session.ts` | `src/api/session.ts` | token / 媒体库 / 服务器地址（S1、S2） |
 | `api/types.ts` | `src/api/types.ts` | 共享响应类型（含 DIFF-061 的 `MovieListItem` / `MovieDetail`） |
-| `cache.ts` | `src/cache.ts` | 进程内 API 缓存（S4 / K-05） |
+| `cache.ts` | `src/cache.ts` | 进程内 API 缓存（S4 / K-05）。写请求结束后自动清掉，`ctx.api` 的缓存同时失效；没有改数据的非 GET 请求加 `keepCache: true` |
 | `store.ts` | `src/store.ts` | `mediatree_excluded`、`mediatree_ui_prefs` |
 | `scroll.ts` | `src/scroll.ts` | `scroll_*` sessionStorage 族 |
 | `theme.ts` | `src/theme.ts` | 主题包系统（S7） |

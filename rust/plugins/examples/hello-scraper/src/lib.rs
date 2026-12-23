@@ -56,7 +56,13 @@ impl Guest for Component {
             return Err(generate_error(rest));
         }
         if let Some(url) = query.strip_prefix("http:") {
-            return Err(fetch_and_describe(url));
+            return Err(fetch_and_describe(url, 0));
+        }
+        if let Some((ms, url)) = query
+            .strip_prefix("wait:")
+            .and_then(|it| it.split_once(':'))
+        {
+            return Err(fetch_and_describe(url, ms.parse().unwrap_or(0)));
         }
         if let Some(key) = query.strip_prefix("io:") {
             return Err(exercise_cache_and_config(&ctx, key));
@@ -315,13 +321,13 @@ fn generate_error(rest: &str) -> ScrapeError {
 /// One `http-fetch`, then report the outcome as a `scrape-error` so the test can
 /// read it back through the ordinary error path (the WIT `search` signature has
 /// no other channel).
-fn fetch_and_describe(url: &str) -> ScrapeError {
+fn fetch_and_describe(url: &str, timeout_ms: u32) -> ScrapeError {
     let request = host::HttpRequest {
         method: "GET".to_string(),
         url: url.to_string(),
         headers: Vec::new(),
         body: None,
-        timeout_ms: 5_000,
+        timeout_ms,
     };
     match host::http_fetch(&request) {
         Ok(response) => {

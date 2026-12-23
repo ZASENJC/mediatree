@@ -7,7 +7,6 @@ import { finishTaskProgress, showTaskProgress, hideTaskProgress } from '../shell
 import { WatchedBadge } from './WatchedBadge'
 import ContextMenu, { ContextMenuItem } from './ContextMenu'
 import EditModal from './EditModal'
-import { clearCache } from '../sdk/cache'
 import CoverPickerModal from './CoverPickerModal'
 import { ScrapeErrors } from './ScrapeErrors'
 import { specialMovieTitle } from '../sdk/movieTitle'
@@ -81,7 +80,6 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
       } else {
         await api.addTag(movie.id, 'watched')
       }
-      clearCache()
     } catch (error) {
       setLocalWatched(null)
       showToast(errorText(error))
@@ -135,7 +133,6 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
       const libraryScraper = librarySettings.find(item => item.media_root === movie.media_root)?.scraper || 'auto'
       await checkTmdbConfig(libraryScraper)
       await api.rescrapeMovie(movie.id)
-      clearCache()
       setCoverVersion(String(Date.now()))
       onUpdated?.()
     } catch (err) {
@@ -170,7 +167,6 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
     showTaskProgress({ status: '正在刮削媒体信息...' })
     try {
       await api.manualScrapeMovie(movie.id, result.title, result.source_id, result.media_type, result.scraper || manualScraper || result.source)
-      clearCache()
       setCoverVersion(String(Date.now()))
       setShowManualSearch(false)
       setSearch({ results: [] })
@@ -199,7 +195,6 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
   const handleSelectCover = useCallback(async (url: string) => {
     try {
       await api.changeCover(movie.id, url)
-      clearCache()
       setCoverVersion(String(Date.now()))
       setShowCoverPicker(false)
       onUpdated?.()
@@ -217,7 +212,6 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
       if (!file) return
       try {
         await api.changeCover(movie.id, file)
-        clearCache()
         setCoverVersion(String(Date.now()))
         setShowCoverPicker(false)
         onUpdated?.()
@@ -232,7 +226,6 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
     if (!confirm(`确定要删除 "${movie.title || movie.code}"？\n此操作不可撤销。`)) return
     try {
       await api.deleteMovie(movie.id)
-      clearCache()
       onUpdated?.()
     } catch (error) {
       showToast(errorText(error, '删除失败，请检查权限'))

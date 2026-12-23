@@ -1,9 +1,11 @@
+import { cacheGeneration } from '../cache'
 import type { ApiScope } from './types'
 import { buildScopePrefix } from './cacheKey'
 
 export interface CacheEntry<T = unknown> {
   data: T
   timestamp: number
+  generation: number
   tags: string[]
 }
 
@@ -46,16 +48,18 @@ export class ScopedApiCache {
   get<T>(key: string): CacheLookup<T> {
     const entry = this.entries.get(key)
     if (!entry) return { hit: false }
-    if (this.now() - entry.timestamp > this.ttlMs) {
+    if (entry.generation !== cacheGeneration() || this.now() - entry.timestamp > this.ttlMs) {
       this.delete(key)
       return { hit: false }
     }
     return { hit: true, value: entry.data as T }
   }
 
-  set<T>(key: string, data: T, tags: string[] = []): void {
+  /** `since` 是发出请求之前的 `cacheGeneration()`；之后清过缓存就不再写入。 */
+  set<T>(key: string, data: T, tags: string[] = [], since = cacheGeneration()): void {
+    if (since !== cacheGeneration()) return
     this.delete(key)
-    this.entries.set(key, { data, timestamp: this.now(), tags: [...tags] })
+    this.entries.set(key, { data, timestamp: this.now(), generation: since, tags: [...tags] })
     for (const tag of tags) {
       let keys = this.byTag.get(tag)
       if (!keys) {

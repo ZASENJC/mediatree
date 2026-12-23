@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use axum::body::{Body, Bytes};
 use axum::extract::{FromRequest, Request};
-use axum::http::{header, request::Parts, StatusCode};
+use axum::http::{header, request::Parts, HeaderValue, StatusCode};
 use axum::response::Response;
+use contracts::body::is_json;
 use serde_json::{json, Value};
 
 use super::json_error;
@@ -34,7 +35,7 @@ pub(super) async fn read_object(parts: &Parts, body: Body) -> Result<Value, Box<
         return Err(missing());
     }
     let content_type = parts.headers.get(header::CONTENT_TYPE);
-    if content_type.is_some_and(|value| !is_json(value.as_bytes())) {
+    if !is_json(content_type.map(HeaderValue::as_bytes)) {
         return Err(not_an_object(&String::from_utf8_lossy(&bytes).into()));
     }
     let text = std::str::from_utf8(&bytes).map_err(|_| unreadable())?;
@@ -55,18 +56,6 @@ pub(super) async fn read_object(parts: &Parts, body: Body) -> Result<Value, Box<
             }),
         ),
     }
-}
-
-/// `application/json` or `application/*+json`. An empty value counts as absent.
-fn is_json(content_type: &[u8]) -> bool {
-    let essence = content_type.split(|byte| *byte == b';').next();
-    let essence = String::from_utf8_lossy(essence.unwrap_or_default())
-        .trim()
-        .to_ascii_lowercase();
-    essence.is_empty()
-        || essence
-            .strip_prefix("application/")
-            .is_some_and(|subtype| subtype == "json" || subtype.ends_with("+json"))
 }
 
 fn missing() -> Box<Response> {
