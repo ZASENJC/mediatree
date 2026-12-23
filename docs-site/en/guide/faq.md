@@ -103,7 +103,7 @@ A folder named `sp` inside a movie folder holds extras. They do not appear on th
 
 ## One feature stopped working
 
-Open **Service status** (服务状态) in the settings and click **Restart** (重启) next to the one with a problem. The others keep running. If it happens again and again, look at the log:
+Open **Service status** (服务状态) in the settings and click **Restart** (重启) next to the one with a problem. The others keep running. A service that keeps failing is stopped. Click **Enable** (启用) or restart the container to try it again. If that does not help, look at the log:
 
 ```bash
 docker logs --tail 200 mediatree
