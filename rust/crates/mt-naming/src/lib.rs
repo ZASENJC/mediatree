@@ -31,10 +31,9 @@ pub use ids::{
     remove_tmdb_id_token, MediaType, TmdbIdToken,
 };
 pub use infer::{
-    dir_videos, folder_season_sort_key, has_complete_scraped_data, has_local_data,
-    has_meaningful_local_metadata, infer_season_number, infer_tmdb_media_type, is_season_folder,
-    nfo_type, season_from_folder, DirVideos, MediaTypeHints, MediaTypeInference, ScrapedColumns,
-    VIDEO_EXTS,
+    dir_videos, folder_season_sort_key, has_complete_scraped_data, infer_season_number,
+    infer_tmdb_media_type, is_season_folder, nfo_type, season_from_folder, DirVideos,
+    MediaTypeHints, MediaTypeInference, ScrapedColumns, VIDEO_EXTS,
 };
 pub use loose::{is_loose_folder, is_same_film, title_and_year};
 pub use matching::{candidate_title_matches, title_matches};

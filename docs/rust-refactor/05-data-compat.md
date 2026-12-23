@@ -91,7 +91,8 @@
 | `releases/{current,previous,<ver>/}` | 应用包 | 布局不变；Rust 应用包的目录结构见第 7 节。新增 `failed`（启动失败的版本和原因）与 `starting`（正在试启动的版本），由 host 写 |
 | `updates/{status.json,docker-update.log,mediatree-app-*.tar.gz}` | 更新器 | 不变 |
 | `removed/` | — | **新增**：扫描移除的影片存档，保留 180 天，文件回来时恢复（DIFF-121）；完整备份包含它。恢复完整备份时换下的一份留在 `removed.pre-restore/` |
-| `runtime.db` | — | **新增**：模块、代次、任务、事件、更新记录 |
+| `runtime.db` | — | **新增**：模块、代次、任务、事件、更新记录。损坏时改名为 `runtime.db.damaged` 并重建，模块开关恢复默认；这个文件在，就按“曾有管理员”处理 |
+| `browser.db.damaged-<时间>/` | — | **新增**：恢复备份时原库已损坏，原来的文件原样留在这里，不自动清理 |
 | `modules/<id>/<sha>/` | — | **新增**：热替换暂存区 |
 | `plugins/<name>/<ver>/plugin.wasm`、`plugins/cache/<name>.db` | — | **新增**：Wasm 插件及其缓存 |
 
@@ -135,5 +136,6 @@ GitHub Release 附带的文件：
 2. `config.json` 的字段集合不变。
 3. `runtime.db`、`modules/`、`plugins/` 这些新增文件 Python 完全不认识，也不会去读，所以不影响回退。
 4. `releases/current` 指向的 Rust 应用包里没有 `app/main.py`，Python entrypoint 会判定它无效，回退到镜像内置的 Python 版本。
+   导出的备份和 `browser.db.pre-restore` 保留 WAL 文件头，旧版可以直接恢复。
 5. 会话 token 和媒体 token 格式不变，回退后用户不需要重新登录。
 6. G6 任务卡必须实际演练“Python → Rust → Python”的往返，并核对 `movies` / `user_data` / `tags` 三张表的内容哈希。

@@ -261,16 +261,26 @@ async fn only_a_manual_scan_bypasses_the_cache() {
             .script(rig.world.host(), name, |_| Some(nothing()));
     }
     let _app = rig.app().await;
-    for (count, trigger) in ["startup", "manual", "watcher"].iter().enumerate() {
-        rig.scanned(ROOT, trigger);
+    let golden = golden("metadata_orchestration/entry_points.json");
+    let entries = golden["entry_points"].as_array().unwrap().iter();
+    // 其余几行是用户的单次操作，见 `manual.rs`。
+    let scans = entries.filter(|entry| {
+        let scrape = entry["scrape_entry"].as_str().unwrap();
+        scrape.starts_with("scanner.scrape_for_library")
+    });
+    let mut expected = Vec::new();
+    for (count, entry) in scans.enumerate() {
+        rig.scanned(ROOT, entry["trigger"].as_str().unwrap());
         rig.finished(count + 1).await;
+        expected.push(&entry["bypass_cache"]);
     }
+    assert_eq!(expected.len(), 3);
     let calls = rig.plugins.calls_of("tmdb", "resolve");
     let bypassed: Vec<_> = calls
         .iter()
         .map(|call| &call["ctx"]["bypass_cache"])
         .collect();
-    assert_eq!(bypassed, [false, true, false]);
+    assert_eq!(bypassed, expected);
 }
 
 /// 本地第二季在 TMDB 上并在第一季里：接着第一季的集数往后对。
