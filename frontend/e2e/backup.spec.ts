@@ -43,8 +43,9 @@ test.describe('备份与恢复', { tag: '@backup' }, () => {
     await page.goto('/')
     if (!await supports(page, '/backups')) return
     // 下载过的数据库备份在服务器上也留有一份。
-    const { backups: before } = await callApi<{ backups: unknown[] }>(page, '/backups')
+    const { backups: before, note } = await callApi<{ backups: unknown[]; note: string }>(page, '/backups')
     await openSettings(page, '数据与更新')
+    await expect(page.getByText(note)).toBeVisible()
     await page.getByRole('button', { name: '立即备份' }).click()
     await expect(page.getByText('备份完成', { exact: true })).toBeVisible({ timeout: 30_000 })
     const rows = page.getByRole('list', { name: '服务器上的备份' }).getByRole('listitem')
