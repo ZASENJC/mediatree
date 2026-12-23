@@ -82,11 +82,14 @@ impl Updater {
         let manifest = ModuleManifest::from_json(include_str!("../module.json"))
             .map_err(|error| error.to_string())?;
         let transport = Arc::clone(&environment.transport);
+        let packages = Packages::new(&environment.data, environment.locations.base.clone());
+        let installed = environment.locations.installed(&packages.releases);
         Ok(Self {
             manifest,
             remote: Remote::new(transport).map_err(|error| error.to_string())?,
             board: Board {
-                packages: Packages::new(&environment.data, environment.locations.base.clone()),
+                packages,
+                running: installed.effective().to_owned(),
             },
             docker: Docker {
                 program: environment.docker.clone(),
@@ -207,19 +210,13 @@ impl Updater {
     fn confirm(&self, status: &Status) {
         let installed = self.installed();
         let by_image = status.update_type == DOCKER_IMAGE;
-        let running = if by_image {
-            installed.effective()
+        let (running, replaced) = if by_image {
+            (installed.effective(), &installed.base)
         } else {
-            &installed.runtime
+            (installed.runtime.as_str(), &installed.runtime)
         };
-        let (landed, target) = (Weight::of(running), Weight::of(&status.version));
-        let missed = !landed.is_unknown()
-            && if by_image {
-                landed < target
-            } else {
-                landed != target && !target.is_unknown()
-            };
-        if missed {
+        let (landed, target) = (Weight::of(replaced), Weight::of(&status.version));
+        if landed != target && !landed.is_unknown() && !target.is_unknown() {
             tracing::warn!(
                 running,
                 target = status.version,
@@ -228,7 +225,7 @@ impl Updater {
             let message = if by_image {
                 format!("完整镜像更新未生效，服务仍运行 {running}。容器已回滚到旧版本，详情见 data/updates/docker-update.log。")
             } else {
-                format!("应用包 {} 已装好，但服务仍运行 {running}。请重启容器；如果重启后还是这样，请使用完整镜像更新。", status.version)
+                format!("没有切换到 {0}，重启后运行的是 {running}。可以重新安装 {0}；如果还是这样，请使用完整镜像更新。", status.version)
             };
             return self.finish(status, "error", &status.version, &message);
         }
@@ -257,9 +254,9 @@ impl Updater {
                 ..Change::default()
             });
         };
-        let installed = self.installed();
-        let current = installed.effective();
-        let caught_up = Weight::of(current) >= Weight::of(&status.version);
+        let current = self.board.running.as_str();
+        let unchanged = status.still_running.as_deref() == Some(current);
+        let caught_up = !unchanged && Weight::of(current) >= Weight::of(&status.version);
         if status.status == "error" && !status.version.is_empty() && caught_up {
             return self.board.write(Change {
                 status: "success",
