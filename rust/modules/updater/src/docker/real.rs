@@ -54,12 +54,17 @@ const CURL: &str = "#!/bin/sh\nfor address; do :; done\n\
 /// 三个镜像、两个网络和一个卷，默认设置各不相同。
 struct Lab {
     directory: tempfile::TempDir,
+    /// 名字是固定的，本机另一个工作树同时跑这些测试的话，会互相删掉容器。
+    _turn: fs::File,
 }
 
 impl Lab {
     fn new() -> Self {
+        let turn = fs::File::create(std::env::temp_dir().join("mt-replay.lock")).unwrap();
+        turn.lock().unwrap();
         let lab = Self {
             directory: tempfile::tempdir().unwrap(),
+            _turn: turn,
         };
         lab.clear();
         for (name, text) in [("page", PAGE), ("curl", CURL)] {
@@ -523,19 +528,22 @@ fn diff_125_compose_may_run_during_an_update() {
             "--format",
             "{{.Names}} {{.Image}} {{.State}}",
         ]);
+        println!("{tag}: {left}\n{log}");
         assert_eq!(left.lines().count(), 1, "{tag}: {left}\n{log}");
         assert!(
             left.starts_with(&format!("{TREE} ")) && left.ends_with(" running"),
             "{tag}: {left}\n{log}"
         );
-        if tag == BROKEN {
-            // 旧容器已经被 Compose 删掉，照日志最后写的做。
+        // Compose 先做完时旧容器已经不在，照日志最后写的做；助手容器先做完时旧容器已经换回来。
+        if left.contains(&image(BROKEN)) {
             let (_, command) = log
                 .trim()
                 .rsplit_once("只能留下新容器。请在宿主机执行：")
-                .unwrap();
+                .unwrap_or_else(|| panic!("{left}\n{log}"));
             let (succeeded, output) = run("dash", &["-c", command]);
             assert!(succeeded, "{command}: {output}");
+        }
+        if tag == BROKEN {
             assert_eq!(settings(TREE)["Config"]["Labels"]["version"], "old");
         }
         project.assert_reachable();

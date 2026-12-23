@@ -6,12 +6,28 @@ revive() {
   docker start "$name"
 }
 
+# 例如用户这时执行了 `docker compose up`，它只留下一个容器。
+stay() {
+  echo "旧容器已经不在，只能留下新容器。$rebuild"
+  tell stuck "原因：${why%。}。$rebuild"
+}
+
+# 旧容器随时可能被 `docker compose up` 删掉，所以等它确实回来了，才删新容器。
 rollback() {
   tell 'rolled back' "$why"
   # 先停下，让它把刚收到的内容存好。
   docker stop "$name" >/dev/null 2>&1
-  docker rm -f "$name" >/dev/null 2>&1
-  docker rename "$parked" "$name" && revive && echo 'rollback finished'
+  docker rename "$name" "$next" >/dev/null 2>&1 || docker rm -f "$name" >/dev/null 2>&1
+  finished=''
+  docker rename "$parked" "$name" && revive && finished='rollback finished'
+  sleep 1
+  if docker container inspect "$name" >/dev/null 2>&1; then
+    docker rm -f "$next" >/dev/null 2>&1
+    echo "$finished"
+  else
+    stay
+    docker rename "$next" "$name" && docker start "$name" >/dev/null
+  fi
 }
 
 take_back() {
@@ -19,9 +35,7 @@ take_back() {
     echo "$1; rolling back"
     rollback
   else
-    # 例如用户这时执行了 `docker compose up`，它只留下一个容器。
-    echo "旧容器已经不在，只能留下新容器。$rebuild"
-    tell stuck "原因：${why%。}。$rebuild"
+    stay
   fi
 }
 
