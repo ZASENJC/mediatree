@@ -21,9 +21,9 @@ mod year;
 
 pub use anime::{
     clean_anime_title, episode_label, extract_episode_number, extract_episode_number_loose,
-    is_language_tag, is_technical_tag, is_year_token, normalize_title_key, parse_anime_filename,
-    strip_known_extension, strip_language_suffix, strip_release_group, AnimeNameInfo,
-    LANGUAGE_TAGS,
+    has_episode_in_words, is_language_tag, is_technical_tag, is_year_token, normalize_title_key,
+    parse_anime_filename, strip_known_extension, strip_language_suffix, strip_release_group,
+    AnimeNameInfo, LANGUAGE_TAGS,
 };
 pub use clean::{
     clean_folder_name, extract_alpha, extract_cjk, extract_romaji, generate_folder_identifier,
