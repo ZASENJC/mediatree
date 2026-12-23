@@ -20,6 +20,7 @@ use crate::library::{Request, KIND};
 use crate::outage::PAUSE;
 use crate::plugin::Plugins;
 use crate::plugin_host::PluginHost;
+use crate::recheck::Schedule;
 use crate::scrapers::{Library, Scrapers, NONE};
 use crate::write::library_scope;
 use crate::{manual, manual_folder, passthrough, plugins_admin, search};
@@ -44,6 +45,7 @@ pub struct Metadata {
     restores: watch::Sender<u64>,
     /// 连不上的来源暂停多久。
     pub(crate) outage_pause: Duration,
+    pub(crate) recheck: Schedule,
 }
 
 impl Metadata {
@@ -65,6 +67,7 @@ impl Metadata {
             queued: Mutex::default(),
             restores: watch::Sender::new(0),
             outage_pause: PAUSE,
+            recheck: Schedule::default(),
             platform,
         })
     }
@@ -73,6 +76,13 @@ impl Metadata {
     #[must_use]
     pub fn with_outage_pause(mut self, pause: Duration) -> Self {
         self.outage_pause = pause;
+        self
+    }
+
+    /// 改变补查新集的时间，供测试用。
+    #[must_use]
+    pub fn with_recheck(mut self, first: Duration, interval: Duration) -> Self {
+        self.recheck = Schedule { first, interval };
         self
     }
 
@@ -276,6 +286,7 @@ impl Module for Metadata {
                 }
             });
         tokio::spawn(Arc::clone(&self).settle_plugins());
+        tokio::spawn(Arc::clone(&self).recheck_daily());
         // 放在同一条订阅里，才能按发生的先后处理。
         let types = [
             EventType::ScanCompleted,

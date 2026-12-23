@@ -3,8 +3,8 @@
 use mt_store::queries::artwork::{artwork_references, artwork_source, is_registered_image};
 use mt_store::queries::metadata::{
     episode_files, folder_movie_count, folder_representative, folders_below, matched_season,
-    movie_artwork, scrape_targets, scraper_plugin, scraper_plugins, stored_movie, FolderReach,
-    MatchedSeason,
+    movie_artwork, scrape_targets, scraper_plugin, scraper_plugins, stored_movie,
+    untitled_episodes, FolderReach, MatchedSeason,
 };
 use mt_store::queries::playback::playback_source;
 use mt_store::queries::scan::known_files;
@@ -104,6 +104,18 @@ fn a_scrape_sees_every_movie_of_a_library_page_by_page() {
         let row = &page(0, 1)[0];
         assert_eq!(row.fields().len(), 20);
         assert!(row.get("scraper_source").is_some());
+    });
+}
+
+// DIFF-119
+#[test]
+fn an_untitled_episode_knows_the_season_of_its_folder() {
+    with_store(|conn| {
+        // 4 is an extra; the others are not matched to a series.
+        let rows = untitled_episodes(conn, 30).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id(), Some(2));
+        assert_eq!(rows[0].integer("folder_season"), Some(1));
     });
 }
 

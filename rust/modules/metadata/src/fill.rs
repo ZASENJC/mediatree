@@ -270,7 +270,8 @@ impl Metadata {
             return Outcome::Write(Box::new(write));
         };
         let files: Vec<_> = missing.iter().map(|row| episode_file(row)).collect();
-        match self.match_season(job.source(), season, &files).await {
+        let matched = self.match_season(job.source(), season, &files, true);
+        match matched.await {
             Ok(Some(episodes)) => {
                 write.episodes = episodes;
                 Outcome::Write(Box::new(write))
