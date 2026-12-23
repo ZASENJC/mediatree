@@ -574,7 +574,7 @@ async fn javdatabase_needs_its_own_library() {
     assert_eq!(missing.json()["detail"][0]["loc"], json!(["query", "code"]));
 }
 
-// DIFF-065：某个来源搜索出错时，照常给出其他来源的结果。
+// DIFF-065：某个来源搜索出错时，照常给出其他来源的结果，并说明是谁、为什么。
 #[tokio::test(flavor = "multi_thread")]
 async fn a_broken_source_does_not_hide_the_others() {
     let rig = rig(library("auto").plugin("mysite", "plugin.wasm")).await;
@@ -617,6 +617,20 @@ async fn a_broken_source_does_not_hide_the_others() {
         ["mysite"]
     );
     assert_eq!(titles(json!({ "query": "片" })).await, ["tmdb_movie"]);
+
+    let errors = |path: &'static str, body: Value| {
+        let app = &app;
+        async move { app.post(path, body).await.json().get("errors").cloned() }
+    };
+    let reason = json!([{ "scraper": "tmdb_tv", "detail": "TMDB 插件运行出错" }]);
+    let search = |scraper| json!({ "query": "片", "scraper": scraper, "media_root": ROOT });
+    let failed = errors("/api/search-scrape", search("auto")).await;
+    assert_eq!(failed, Some(reason.clone()));
+    assert_eq!(errors("/api/search-scrape", search("bangumi")).await, None);
+    // 背景图逐个条目去取，同一个原因只说一次。
+    let item = |id, kind| json!({ "source": "tmdb", "source_id": id, "media_type": kind });
+    let shows = json!({ "results": [item(1, "tv"), item(2, "tv")] });
+    assert_eq!(errors("/api/search-backdrops", shows).await, Some(reason));
     let calls = rig.plugins.calls();
     assert!(calls
         .iter()

@@ -75,8 +75,10 @@ fn manifests_asking_for_the_wrong_things_are_refused() {
         let refusal = refused(json!({ "permissions": permissions }));
         assert_eq!(refusal, ManifestError::FsOrExec);
     }
-    let host = refused(json!({"permissions": {"net": ["https://a.example/"]}}));
-    assert_eq!(host, ManifestError::NetHost("https://a.example/".into()));
+    for host in ["https://a.example/", "com", "co.uk"] {
+        let refusal = refused(json!({ "permissions": { "net": [host] } }));
+        assert_eq!(refusal, ManifestError::NetHost(host.into()));
+    }
     let undeclared = json!({ "permissions": { "net_from_config": ["k"] }, "config_keys": ["j"] });
     assert_eq!(
         refused(undeclared),

@@ -4,16 +4,19 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use contracts::manifest::is_sensitive;
-use mt_net::{Client, Hosts, Source, Transport};
+use mt_net::{without_credentials, Client, Hosts, Source, Transport};
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use serde_json::Value;
 use tokio::sync::Semaphore;
-use tokio::time::Instant;
+use tokio::time::{timeout_at, Instant};
 
+use crate::budget::{Budget, Reservation};
 use crate::cache::{Cache, Clock, Quota};
 use crate::engine::{sandbox, Engine};
 use crate::host::{Settings, Shared, State};
 use crate::limits::Limits;
+use crate::log::CallLog;
 use crate::single_flight::SingleFlight;
 use crate::{Manifest, PluginError, WIT_PACKAGE, WIT_WORLD};
 
@@ -24,7 +27,8 @@ pub struct RunnerConfig {
     pub wasm: Vec<u8>,
     /// From the host's installation record, never from the plugin itself.
     pub source: Source,
-    /// Shared by all plugins; each gets its own directory below it. `None` disables caching.
+    /// Shared by the processes of all plugins: each caches in a directory of its own below it,
+    /// and uploaded ones share their memory limit through it. `None` disables both.
     pub cache_dir: Option<PathBuf>,
     pub transport: Arc<dyn Transport>,
     pub clock: Arc<dyn Clock>,
@@ -147,7 +151,9 @@ pub struct PluginRunner {
     shared: Arc<Shared>,
     settings: Mutex<Arc<Settings>>,
     slots: Arc<Semaphore>,
-    calls: SingleFlight<CallKey, Result<Value, PluginError>>,
+    /// Uploaded plugins only, so that they cannot hold up the built-in ones.
+    budget: Option<Arc<Budget>>,
+    calls: SingleFlight<CallKey, Result<Arc<RawValue>, PluginError>>,
 }
 
 impl std::fmt::Debug for PluginRunner {
@@ -174,6 +180,11 @@ impl PluginRunner {
         }
         let hosts = Hosts::new(&manifest.permissions.net)
             .map_err(|error| PluginError::Manifest(error.to_string()))?;
+        let budget = (config.source != Source::Builtin).then(|| {
+            // No plugin id starts with a dot.
+            let directory = config.cache_dir.as_ref().map(|root| root.join(".memory"));
+            Arc::new(Budget::new(directory))
+        });
         let cache = config
             .cache_dir
             .map(|root| {
@@ -188,7 +199,6 @@ impl PluginRunner {
         let runner = Self {
             engine: Arc::new(Engine::compile(&config.wasm)?),
             shared: Arc::new(Shared {
-                id: manifest.id.clone(),
                 cache,
                 max_ttl_secs: manifest.cache.max_ttl_secs,
                 clock: config.clock,
@@ -199,38 +209,62 @@ impl PluginRunner {
                 client: Client::new(config.transport, manifest.policy(config.source, hosts)),
             })),
             slots: Arc::new(Semaphore::new(manifest.resources.max_concurrency as usize)),
+            budget,
             calls: SingleFlight::new(),
             source: config.source,
             manifest,
         };
-        let state = new_state(&runner.manifest, &runner.shared, runner.settings(), true);
+        let deadline = deadline(&runner.manifest);
+        let _memory = reserve(runner.budget.as_deref(), &runner.manifest, deadline).await?;
+        let (shared, settings) = (&runner.shared, runner.settings());
+        let state = new_state(&runner.manifest, shared, settings, true, deadline);
         runner.engine.check(state).await?;
         Ok(runner)
     }
 
-    /// Runs one call, merged with an identical one already running.
+    /// [`Self::call_json`], parsed.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::call_json`].
+    pub async fn call(
+        &self,
+        context: &ScrapeContext,
+        operation: Operation,
+    ) -> Result<Value, PluginError> {
+        let json = self.call_json(context, operation).await?;
+        serde_json::from_str(json.get())
+            .map_err(|error| PluginError::Trapped(format!("无法转换插件返回值：{error}")))
+    }
+
+    /// Runs one call, merged with an identical one already running, and returns its answer
+    /// as text: parsed, an answer can take many times the memory.
     ///
     /// Dropping the future stops the call unless another caller still waits for it.
     ///
     /// # Errors
     ///
     /// When the plugin reports an error, breaks a limit or traps.
-    pub async fn call(
+    pub async fn call_json(
         &self,
         context: &ScrapeContext,
         operation: Operation,
-    ) -> Result<Value, PluginError> {
+    ) -> Result<Arc<RawValue>, PluginError> {
         let settings = self.settings();
         let key =
             (!context.bypass_cache).then(|| (settings.version, context.clone(), operation.clone()));
         let work = || {
             let (engine, shared) = (Arc::clone(&self.engine), Arc::clone(&self.shared));
             let (slots, manifest) = (Arc::clone(&self.slots), self.manifest.clone());
-            let context = context.clone();
+            let (budget, context) = (self.budget.clone(), context.clone());
             async move {
                 let _slot = slots.acquire_owned().await;
-                let state = new_state(&manifest, &shared, settings, context.bypass_cache);
-                engine.call(state, &context, operation).await
+                let deadline = deadline(&manifest);
+                let _memory = reserve(budget.as_deref(), &manifest, deadline).await?;
+                let bypass_cache = context.bypass_cache;
+                let state = new_state(&manifest, &shared, settings, bypass_cache, deadline);
+                let answer = engine.call(state, &context, operation).await?;
+                Ok(Arc::from(answer))
             }
         };
         self.calls
@@ -247,6 +281,10 @@ impl PluginRunner {
             .filter(|(key, _)| self.manifest.config_keys.contains(key))
             // The user's own credentials belong to the plugins that ship with the application.
             .filter(|(key, _)| self.source == Source::Builtin || !is_sensitive(key))
+            .map(|(key, value)| match without_credentials(&value) {
+                Some(stripped) if self.source != Source::Builtin => (key, stripped),
+                _ => (key, value),
+            })
             .collect();
         let mut settings = self.settings.lock().unwrap_or_else(PoisonError::into_inner);
         if settings.config == config {
@@ -310,12 +348,37 @@ impl PluginRunner {
     }
 }
 
-/// A fresh store's data; the call's time budget starts now.
+fn deadline(manifest: &Manifest) -> Instant {
+    Instant::now() + Duration::from_millis(manifest.resources.call_timeout_ms)
+}
+
+/// Waits for the memory an uploaded plugin's call may use.
+async fn reserve(
+    budget: Option<&Budget>,
+    manifest: &Manifest,
+    deadline: Instant,
+) -> Result<Option<Reservation>, PluginError> {
+    let Some(budget) = budget else {
+        return Ok(None);
+    };
+    match timeout_at(deadline, budget.reserve(manifest.resources.memory_bytes)).await {
+        Ok(Ok(reservation)) => Ok(Some(reservation)),
+        Ok(Err(error)) => Err(PluginError::ResourceExhausted(format!(
+            "无法登记插件占用的内存：{error}"
+        ))),
+        Err(_) => Err(PluginError::ResourceExhausted(
+            "上传的插件占用内存过多，等待超过了时限，请稍后重试".to_string(),
+        )),
+    }
+}
+
+/// A fresh store's data.
 fn new_state(
     manifest: &Manifest,
     shared: &Arc<Shared>,
     settings: Arc<Settings>,
     bypass_cache: bool,
+    deadline: Instant,
 ) -> State {
     let (wasi, table) = sandbox();
     State {
@@ -325,7 +388,8 @@ fn new_state(
         shared: Arc::clone(shared),
         settings,
         bypass_cache,
-        deadline: Instant::now() + Duration::from_millis(manifest.resources.call_timeout_ms),
+        deadline,
+        log: CallLog::new(manifest.id.clone()),
         failure: None,
     }
 }

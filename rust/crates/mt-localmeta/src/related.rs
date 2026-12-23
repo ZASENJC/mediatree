@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use mt_naming::py::{is_space, parse_int, split_whitespace, strip};
 use mt_naming::{
-    extract_episode_number, is_language_tag, normalize_title_key, py_regex, strip_language_suffix,
+    is_language_tag, normalize_title_key, parse_anime_filename, py_regex, strip_language_suffix,
 };
 
 py_regex! {
@@ -151,8 +151,10 @@ fn series_key(name: &str) -> String {
 }
 
 fn episode_number(name: &str) -> Option<i64> {
-    if let Some(episode) = extract_episode_number(name) {
-        return Some(i64::from(episode));
+    let info = parse_anime_filename(name);
+    if !info.episode_label.is_empty() {
+        // `None` for 12.5, which must not get the files of episode 12.
+        return info.episode.map(i64::from);
     }
     [
         &TAGGED_NUMBER,

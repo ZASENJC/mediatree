@@ -57,6 +57,21 @@ impl Fixture {
         std::fs::write(dir.join("plugin.wasm"), "").expect("write");
     }
 
+    /// Lets every trial start run `script`, which finds the program's arguments in `$@`.
+    fn checker(&self, script: &str) {
+        let checker = self.dir.path().join("app/bin/plugin-runner");
+        std::fs::write(&checker, format!("#!/bin/sh\n{script}\n")).expect("write");
+        std::fs::set_permissions(&checker, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+
+    fn staged(&self, dir: &str) -> PathBuf {
+        self.dir.path().join("data/plugins/.staging").join(dir)
+    }
+
+    fn upload(&self, dir: &str, name: &str) {
+        self.write(&format!("data/plugins/.staging/{dir}"), name, &[]);
+    }
+
     async fn wasm_of(&self, name: &str) -> String {
         let spec = self.supervisor.spec(&module_id(name)).await.expect("spec");
         let wasm = spec.env.iter().find(|(key, _)| key == "MT_PLUGIN_WASM");
@@ -133,15 +148,127 @@ async fn an_installed_plugin_follows_its_versions() {
 #[tokio::test]
 async fn unusable_plugins_are_refused_with_a_reason() {
     let fixture = Fixture::new();
-    fixture.write("data/plugins/nosy/1.0.0", "nosy", &["auth_password_hash"]);
+    fixture.installed("empty", "1.0.0");
+    std::fs::remove_file(
+        fixture
+            .dir
+            .path()
+            .join("data/plugins/empty/1.0.0/plugin.wasm"),
+    )
+    .expect("remove");
     fixture.write("data/plugins/liar/1.0.0", "tmdb", &[]);
     fixture.installed("cache", "1.0.0");
     let plugins = fixture.plugins();
     let names: Vec<String> = plugins.list().await.into_iter().map(|p| p.name).collect();
-    assert_eq!(names, ["liar", "nosy"]);
-    for name in ["liar", "nosy"] {
+    assert_eq!(names, ["empty", "liar"]);
+    for name in ["empty", "liar"] {
         let refused = plugins.enable(name, None).await;
         assert!(matches!(refused, Err(PluginError::Invalid(_))), "{name}");
     }
     assert!(plugins.list().await.iter().all(|plugin| !plugin.enabled));
+}
+
+#[tokio::test]
+async fn an_upload_is_tried_out_before_it_is_installed() {
+    let fixture = Fixture::new();
+    let seen = fixture.dir.path().join("seen");
+    fixture.checker(&format!("env > {0}; echo \"$@\" >> {0}", seen.display()));
+    fixture.installed("extra", "1.0.0");
+    let plugins = fixture.plugins();
+    plugins.enable("extra", None).await.expect("enable");
+
+    fixture.upload("u1", "extra");
+    let status = plugins.install("extra", "u1").await.expect("install");
+    assert_eq!(status.version, "9.9.9");
+    assert_eq!(status.versions, ["9.9.9", "1.0.0"]);
+    assert!(!status.enabled && status.state.is_none(), "{status:?}");
+    plugins.enable("extra", None).await.expect("enable");
+    assert!(fixture.wasm_of("extra").await.contains("/9.9.9/"));
+    assert!(!fixture.staged("u1").exists());
+    let seen = std::fs::read_to_string(seen).expect("seen");
+    assert!(seen.contains("--self-check --manifest "), "{seen}");
+    assert!(seen.contains("MT_NET_OFFLINE=1"), "{seen}");
+    assert!(!seen.contains("HOME="), "the host's environment: {seen}");
+
+    // The same version once more replaces the files.
+    fixture.upload("u2", "extra");
+    let installed = fixture.dir.path().join("data/plugins/extra/9.9.9");
+    std::fs::write(fixture.staged("u2/new"), "").expect("write");
+    plugins.install("extra", "u2").await.expect("again");
+    assert!(installed.join("new").is_file());
+    fixture.supervisor.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_refused_upload_leaves_the_installation_as_it_was() {
+    let fixture = Fixture::new();
+    fixture.builtin("tmdb");
+    fixture.installed("extra", "1.0.0");
+    fixture.upload("before-the-start", "extra");
+    let plugins = fixture.plugins();
+    assert!(!fixture.staged("before-the-start").exists());
+
+    fixture.upload("u", "extra");
+    let refused = plugins.install("extra", "u").await.expect_err("no checker");
+    assert!(refused.text().contains("缺少检查插件的程序"), "{refused:?}");
+
+    plugins.enable("extra", None).await.expect("enable");
+    let running = fixture.supervisor.process_pid("plugin-extra").await;
+    fixture.checker("echo \"plugin-runner: $5：组件与接口不符（load）\" >&2; exit 1");
+    fixture.upload("u", "extra");
+    let refused = plugins.install("extra", "u").await.expect_err("failed");
+    let expected = "插件 extra 无效：plugin.wasm：组件与接口不符（load）";
+    assert_eq!(refused, PluginError::Invalid(expected.to_string()));
+    assert!(!fixture.staged("u").exists());
+
+    fixture.checker("kill -9 $$");
+    fixture.upload("u", "extra");
+    let refused = plugins.install("extra", "u").await.expect_err("killed");
+    assert!(refused.text().contains("异常退出"), "{refused:?}");
+
+    fixture.checker("exit 0");
+    fixture.upload("u", "tmdb");
+    let refused = plugins.install("tmdb", "u").await.expect_err("built in");
+    assert!(refused.text().contains("重名"), "{refused:?}");
+    fixture.upload("u", "other");
+    let refused = plugins.install("extra", "u").await.expect_err("other id");
+    assert!(refused.text().contains("other"), "{refused:?}");
+    fixture.upload("u", "extra");
+    std::fs::remove_file(fixture.staged("u/plugin.wasm")).expect("remove");
+    std::os::unix::fs::symlink("/bin/sh", fixture.staged("u/plugin.wasm")).expect("link");
+    let refused = plugins.install("extra", "u").await.expect_err("outside");
+    assert!(refused.text().contains("入口"), "{refused:?}");
+    for staged in ["absent", "../extra", ""] {
+        assert!(plugins.install("extra", staged).await.is_err(), "{staged}");
+    }
+
+    let status = plugins.list().await;
+    let extra = status.iter().find(|plugin| plugin.name == "extra");
+    assert_eq!(extra.expect("extra").versions, ["1.0.0"]);
+    let same = fixture.supervisor.process_pid("plugin-extra").await;
+    assert_eq!(running, same);
+    fixture.supervisor.shutdown().await;
+}
+
+#[tokio::test]
+async fn an_uploaded_plugin_gets_neither_credentials_nor_the_built_in_origin() {
+    let fixture = Fixture::new();
+    let keys = ["tmdb_access_token", "tmdb_api_key", "auth_user", "proxy"];
+    fixture.write("data/plugins/extra/1.0.0", "extra", &keys);
+    fixture.write("app/plugins/tmdb", "tmdb", &keys[..1]);
+    let plugins = fixture.plugins();
+    for (name, readable, origin) in [
+        ("extra", "proxy", None),
+        ("tmdb", "tmdb_access_token", Some("builtin")),
+    ] {
+        plugins.enable(name, None).await.expect("enable");
+        let spec = fixture.supervisor.spec(&module_id(name)).await;
+        let spec = spec.expect("spec");
+        for key in keys {
+            assert_eq!(spec.manifest.may_read_config(key), key == readable, "{key}");
+        }
+        let found = spec.env.iter().find(|(key, _)| key == "MT_PLUGIN_ORIGIN");
+        assert_eq!(found.map(|(_, value)| value.as_str()), origin);
+    }
+    fixture.supervisor.shutdown().await;
 }

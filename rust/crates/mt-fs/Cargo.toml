@@ -13,6 +13,7 @@ flate2.workspace = true
 # `openat` and friends: `std` cannot open a file relative to a directory handle.
 rustix = { workspace = true, features = ["fs"] }
 tar.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
