@@ -25,8 +25,8 @@
 | artwork | `modules/artwork` | E11 | 完成 |
 | frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 独立评审完成；播放页换集等“只换参数的跳转”已修并有 e2e；键盘与读屏、大页面修改中 |
 | parity | `tools/parity/`、`rust/tools/contract-harness` | P2 门槛：新旧版逐接口对比、数据往返 | 完成：对比 1203 条请求无未登记差异，往返 174 项一致；之后合入的改名修改由完整检查重跑往返 |
-| win | 分支 `rr/win-client` | R-6 | 完成，待在 Windows 上编译和人工确认；含 workflow 改动，等推送权限 |
-| 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像通过整机验收（`scripts/test-rust-image.py`，默认部署与只读系统盘两种）；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |
+| win | 分支 `rr/win-client` | R-6 | 完成，已推送；GitHub 的 Windows 环境里编译、打包、签名成功，156 项测试通过、1 项跳过（要连真实服务器）；安装和播放待人工确认 |
+| 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像通过整机验收（`scripts/test-rust-image.py`，默认部署与只读系统盘两种）；CI 改动已合并，随下一次推送生效 |
 
 `rust/tools/demo-p1` 已删除，场景改为 `rust/services/host/tests/end_to_end.rs` 里对真实程序的测试。
 
