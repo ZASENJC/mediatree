@@ -137,8 +137,8 @@ async fn a_new_episode_gets_its_title_later() {
     assert!(rig.world.host().tasks().is_empty());
 }
 
-// DIFF-119：到了时间才再查。来源列出了这一集但还没有标题，也算没有；有了就补上，
-// 之后不再请求。
+// DIFF-119：到了时间才再查。来源列出了这一集但还没有标题时先补剧照，只写一次；
+// 有了标题就补上，之后不再请求。
 #[tokio::test(flavor = "multi_thread")]
 async fn an_episode_is_asked_for_until_it_appears() {
     let seed = Seed::default().movie(ROOT, "剧", "S01E05.mkv", &untitled(7));
@@ -153,23 +153,66 @@ async fn an_episode_is_asked_for_until_it_appears() {
             _ => tmdb(call, 0),
         })
     });
-    let before = rig.movies();
     let app = start(&rig, NEVER).await;
-    eventually("the first check", || !seasons(&rig).is_empty()).await;
+    eventually("the still", || !rig.applied().is_empty()).await;
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(seasons(&rig).len(), 1, "not again before the next day");
-    assert_eq!(rig.applied(), Vec::<Value>::new());
-    assert_eq!(delta(&before, &rig.movies()), BTreeMap::new());
+    let movie = rig.movies().into_values().next().unwrap();
+    assert_eq!(movie["episode_still"], "https://x/5.jpg");
+    assert_eq!(movie["episode_title"], Value::Null);
     drop(app);
 
     let _app = start(&rig, Duration::from_millis(100)).await;
-    eventually("more checks", || seasons(&rig).len() >= 3).await;
+    eventually("more checks", || seasons(&rig).len() >= 4).await;
+    assert_eq!(rig.applied().len(), 1, "nothing new to write");
     rig.plugins.withdraw(host, "tmdb");
     rig.plugins.script(host, "tmdb", |call| Some(tmdb(call, 5)));
     eventually("the title", || titles(&rig) == ["S1 之 5"]).await;
     let asked = seasons(&rig).len();
     tokio::time::sleep(Duration::from_millis(400)).await;
     assert!(seasons(&rig).len() <= asked + 1, "done with it");
+}
+
+// DIFF-119：TMDB 为没有标题的集起的“第 N 集”算没有标题。有了真标题才替换，仍是占位
+// 标题时只补剧照。应答是录制的《权力的游戏》第 0 季，第 313 集至今没有标题。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_119_a_placeholder_gives_way_to_the_real_title() {
+    const RECORDED: &str = "fixtures/media";
+    let placeholder = |number: i64| {
+        let name = format!("第 {number} 集");
+        let episode = json!({ "tmdb_season": 0, "tmdb_episode": number, "episode_title": name });
+        with(untitled(1399), episode)
+    };
+    let drawn = json!({ "episode_still": "https://x/old.jpg", "episode_overview": "旧简介",
+        "episode_still_local": "/s/old.jpg" });
+    let folder = "剧/Season 0";
+    let seed = Seed::default()
+        .library(RECORDED, "auto")
+        .movie(
+            RECORDED,
+            folder,
+            "S00E312.mkv",
+            &with(placeholder(312), drawn),
+        )
+        .movie(RECORDED, folder, "S00E313.mkv", &placeholder(313))
+        .movie(RECORDED, folder, "S00E314.mkv", &placeholder(314));
+    let rig = Rig::new(seed).await;
+    let host = rig.world.host();
+    host.set_config("tmdb_access_token", json!("a-token"));
+    rig.artwork();
+    rig.plugins.replay(host);
+    let before = rig.movies();
+    let _app = start(&rig, Duration::from_millis(100)).await;
+    eventually("more checks", || seasons(&rig).len() >= 4).await;
+
+    assert_eq!(rig.applied().len(), 1, "a placeholder is not written again");
+    let changes = delta(&before, &rig.movies());
+    let changed = |number: i64| &changes[&format!("{RECORDED}/{folder}/S00E{number}.mkv")];
+    assert_eq!(changes.len(), 2);
+    assert!(!changed(313).contains_key("episode_title"));
+    assert!(changed(313)["episode_still"].as_str().is_some());
+    assert_eq!(changed(314)["episode_title"], "权力的游戏：最后的守夜人");
+    assert!(changed(314)["episode_still"].as_str().is_some());
 }
 
 // DIFF-119：只管最近 30 天变动过的目录里、已匹配到 TMDB 剧集的正片。
