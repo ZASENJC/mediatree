@@ -27,6 +27,8 @@
       { "path": "$DATA_DIR/.restore", "mode": "rw" },
       { "path": "$DATA_DIR/covers", "mode": "rw" },
       { "path": "$DATA_DIR/stills", "mode": "rw" },
+      { "path": "$DATA_DIR/removed", "mode": "rw" },
+      { "path": "$DATA_DIR/removed.pre-restore", "mode": "rw" },
       { "path": "$DATA_DIR/browser.db*", "mode": "ro" },
       { "path": "$DATA_DIR/**/*.db", "mode": "ro" },
       { "path": "$DATA_DIR/**/*.gz", "mode": "ro" }
