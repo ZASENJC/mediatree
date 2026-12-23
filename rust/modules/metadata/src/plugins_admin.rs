@@ -25,7 +25,7 @@ use crate::builtin::{self, BUILTINS};
 use crate::manual::refused;
 use crate::module::Metadata;
 use crate::package::{self, Staged};
-use crate::plugin_host::Refused;
+use crate::plugin_host::HostError;
 use crate::scrapers::is_legacy;
 
 /// 插件包的上限，加上表单自己的分隔和头部。
@@ -105,10 +105,14 @@ impl Metadata {
         written.await.map_err(plugin_failure)
     }
 
-    async fn record_error(&self, name: &str, error: &str) {
+    /// 在插件列表里写明为什么没有运行。host 自己的故障不算插件的错。
+    async fn record_error(&self, name: &str, error: &HostError) {
+        if matches!(error, HostError::Unavailable) {
+            return;
+        }
         let args = PluginRecordError {
             name: name.to_owned(),
-            error: error.to_owned(),
+            error: reason(error).to_owned(),
         };
         let written = self.write_plugin(CommandName::MetadataPluginsRecordError, args);
         if let Err(error) = written.await {
@@ -130,62 +134,50 @@ impl Metadata {
         ))
     }
 
-    async fn install_plugin(&self, staged: Staged) -> Result<Response, Failure> {
+    async fn install_plugin(self: Arc<Self>, staged: Staged) -> Result<Response, Failure> {
         let _turn = self.plugin_changes.lock().await;
         let manifest = staged.manifest.clone();
         let (name, version) = (manifest.name.clone(), manifest.version.clone());
         let previous = self.plugin_rows().await?;
         let previous = previous.into_iter().find(|row| row.name == name);
+        let previous = previous
+            .filter(|row| !is_legacy(row))
+            .map(|row| row.version);
+        // host 试运行通过才换入，并让插件停着：新的内容要由用户自己启用，更新也一样。
         let installed = self.plugin_host.install(&name, &staged.name()).await;
-        installed.map_err(|error| refused(error.reason))?;
+        // 暂存目录没了，迟到的安装也就做不成。
+        drop(staged);
+        if let Err(error) = installed {
+            if matches!(error, HostError::Unavailable) {
+                self.withdraw(&name, &version, previous).await;
+            }
+            return Err(host_failure(&error, ""));
+        }
 
         let plugins = self.plugins_directory()?;
         let args = PluginUpsert {
             manifest,
             installed_path: plugins.join(&name).join(&version).display().to_string(),
-            // 新的内容要由用户自己启用，更新也一样。
             enabled: false,
             error: String::new(),
         };
         let written = self.write_plugin(CommandName::MetadataPluginsUpsert, args);
         if let Err(error) = written.await {
-            self.withdraw(&name, &version, previous.as_ref()).await;
+            self.withdraw(&name, &version, previous).await;
             return Err(error.into());
         }
-        if let Err(error) = self.plugin_host.disable(&name).await {
-            tracing::warn!(
-                reason = error.reason,
-                name,
-                "an updated plugin keeps running"
-            );
-        }
-        let kept = version.clone();
-        self.remove_files(&name, Some(kept)).await;
+        self.remove_files(&name, Some(version.clone())).await;
         tracing::info!(name, version, "a scraper plugin was installed");
         self.plugin_answer(&name).await
     }
 
-    /// 数据库没写成时撤下刚装的版本，让 host 回到数据库里记着的样子。
-    async fn withdraw(&self, name: &str, version: &str, previous: Option<&ScraperPlugin>) {
-        let previous = previous.filter(|row| !is_legacy(row));
-        match previous {
-            // 同一个版本的文件已经换掉，只能留着。
-            Some(row) if row.version == version => {}
-            Some(row) => self.remove_files(name, Some(row.version.clone())).await,
-            None => self.remove_files(name, None).await,
+    /// 撤下没有装成的版本，再让 host 回到数据库里记着的样子。`previous` 是原来的版本。
+    async fn withdraw(self: &Arc<Self>, name: &str, version: &str, previous: Option<String>) {
+        // 版本相同时文件已经换掉，只能留着。
+        if previous.as_deref() != Some(version) {
+            self.remove_files(name, previous).await;
         }
-        let settled = match previous {
-            Some(row) if row.enabled => self.plugin_host.enable(name, &row.version).await,
-            Some(_) => self.plugin_host.disable(name).await,
-            None => self.plugin_host.refresh(name).await,
-        };
-        if let Err(error) = settled {
-            tracing::warn!(
-                reason = error.reason,
-                name,
-                "an installation was not undone"
-            );
-        }
+        tokio::spawn(Arc::clone(self).settle_plugins());
     }
 
     async fn remove_files(&self, name: &str, keep: Option<String>) {
@@ -209,9 +201,8 @@ impl Metadata {
         }
         if !row.builtin {
             if let Err(error) = self.plugin_host.enable(name, &row.version).await {
-                let reason = missing_files(error);
-                self.record_error(name, &reason).await;
-                return Err(refused(format!("Plugin load failed: {reason}")));
+                self.record_error(name, &error).await;
+                return Err(host_failure(&error, "Plugin load failed: "));
             }
         }
         if let Err(error) = self.set_enabled(name, true).await {
@@ -231,7 +222,7 @@ impl Metadata {
             if let Err(error) = self.plugin_host.disable(name).await {
                 // 已经不会再被选用，进程多留一会儿没有影响。
                 tracing::warn!(
-                    reason = error.reason,
+                    reason = error.reason(),
                     name,
                     "a disabled plugin keeps running"
                 );
@@ -254,7 +245,7 @@ impl Metadata {
             let forgotten = self.plugin_host.refresh(name).await;
             if let Err(error) = stopped.and(forgotten) {
                 tracing::warn!(
-                    reason = error.reason,
+                    reason = error.reason(),
                     name,
                     "a deleted plugin keeps running"
                 );
@@ -285,7 +276,7 @@ impl Metadata {
             .plugin_host
             .list()
             .await
-            .map_err(|error| error.reason)?;
+            .map_err(|error| error.reason().to_owned())?;
         let is_running = |name: &str, version: &str| {
             let mut enabled = running.iter().filter(|plugin| plugin.enabled);
             enabled.any(|plugin| plugin.name == name && plugin.version == version)
@@ -294,15 +285,19 @@ impl Metadata {
         for plugin in running.iter().filter(|p| p.enabled && !p.builtin) {
             if !wanted.iter().any(|row| row.name == plugin.name) {
                 let stopped = self.plugin_host.disable(&plugin.name).await;
-                stopped.map_err(|error| error.reason)?;
+                stopped.map_err(|error| error.reason().to_owned())?;
             }
         }
         for row in wanted {
             if is_running(&row.name, &row.version) {
                 continue;
             }
-            if let Err(error) = self.plugin_host.enable(&row.name, &row.version).await {
-                self.record_error(&row.name, &missing_files(error)).await;
+            match self.plugin_host.enable(&row.name, &row.version).await {
+                Err(HostError::Unavailable) => {
+                    return Err(HostError::Unavailable.reason().to_owned())
+                }
+                Err(error) => self.record_error(&row.name, &error).await,
+                Ok(()) => {}
             }
         }
         Ok(())
@@ -310,11 +305,17 @@ impl Metadata {
 }
 
 /// 用户能照着做的原因。
-fn missing_files(error: Refused) -> String {
-    if error.not_found {
-        "插件文件不存在，请重新上传".to_owned()
-    } else {
-        error.reason
+fn reason(error: &HostError) -> &str {
+    match error {
+        HostError::NotFound(_) => "插件文件不存在，请重新上传",
+        error => error.reason(),
+    }
+}
+
+fn host_failure(error: &HostError, context: &str) -> Failure {
+    match error {
+        HostError::Unavailable => Failure::text(503, error.reason()),
+        error => refused(format!("{context}{}", reason(error))),
     }
 }
 

@@ -301,7 +301,6 @@ async fn an_installation_that_cannot_be_recorded_is_undone() {
     rig.storaged.refuse("metadata.plugins.upsert", true);
     assert_eq!(upload(&app, "a.zip", &package(&manifest())).await.0, 500);
     assert!(!versions.exists());
-    assert_eq!(host.remembered("mysite"), None);
 
     rig.storaged.refuse("metadata.plugins.upsert", false);
     install(&app, &manifest()).await;
@@ -310,8 +309,45 @@ async fn an_installation_that_cannot_be_recorded_is_undone() {
     let update = package(&manifest_with("version", json!("2.0.0")));
     assert_eq!(upload(&app, "a.zip", &update).await.0, 500);
     assert_eq!(names(&versions), ["1.0.0"]);
-    assert_eq!(host.remembered("mysite"), Some(("1.0.0".to_owned(), true)));
     assert_eq!(listed(&app, "mysite").await.unwrap()["version"], "1.0.0");
+    eventually("the old version runs again", || {
+        host.remembered("mysite") == Some(("1.0.0".to_owned(), true))
+    })
+    .await;
+}
+
+/// host 不答复时说明原因，不跳过试运行；它可能已经装好了，也要撤下来。
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_installed_while_the_host_does_not_answer() {
+    let (rig, host, app) = start(Seed::default()).await;
+    let plugins = rig.data().join("plugins");
+    let silent = (503, json!({ "detail": "插件服务没有响应，请稍后再试" }));
+    for carried_out in [false, true] {
+        host.lose_answers(carried_out);
+        host.refuse("install", (!carried_out).then_some((502, "", "")));
+        assert_eq!(upload(&app, "a.zip", &package(&manifest())).await, silent);
+        assert_eq!(names(&plugins), [".staging"]);
+        assert_eq!(names(&plugins.join(".staging")), Vec::<String>::new());
+        assert_eq!(listed(&app, "mysite").await, None);
+    }
+
+    host.lose_answers(false);
+    install(&app, &manifest()).await;
+    assert_eq!(change(&app, "mysite", "enable").await.0, 200);
+    host.lose_answers(true);
+    let update = package(&manifest_with("version", json!("2.0.0")));
+    assert_eq!(upload(&app, "a.zip", &update).await, silent);
+    assert_eq!(names(&plugins.join("mysite")), ["1.0.0"]);
+    host.lose_answers(false);
+    eventually("the old version runs again", || {
+        host.remembered("mysite") == Some(("1.0.0".to_owned(), true))
+    })
+    .await;
+
+    // 不是插件的错，不记到插件上。
+    host.refuse("enable", Some((502, "", "")));
+    assert_eq!(change(&app, "mysite", "enable").await, silent);
+    assert_eq!(listed(&app, "mysite").await.unwrap()["error"], "");
 }
 
 // DIFF-120：上限放宽，超过时返回 413；清单要写明接口版本。
@@ -556,7 +592,7 @@ async fn the_host_follows_the_database() {
         .plugin("current", "a.wasm")
         .plugin("oldsite", "plugin.py");
     let rig = Rig::new(seed).await;
-    for name in ["wanted", "current"] {
+    for name in ["wanted", "current", "leftover"] {
         let home = rig.data().join("plugins").join(name).join("1.0.0");
         fs::create_dir_all(&home).unwrap();
         fs::write(home.join("plugin.json"), "{}").unwrap();

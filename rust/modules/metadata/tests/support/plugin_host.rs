@@ -26,6 +26,7 @@ struct State {
     plugins: BTreeMap<String, (String, bool)>,
     calls: Vec<String>,
     refusals: BTreeMap<String, (u16, &'static str, String)>,
+    is_answer_lost: bool,
 }
 
 impl PluginHost {
@@ -92,13 +93,19 @@ impl PluginHost {
         });
     }
 
+    /// `true` 时命令照做，但答复送不到。
+    pub fn lose_answers(&self, lose: bool) {
+        self.state(|state| state.is_answer_lost = lose);
+    }
+
     /// 收到的命令，例如 `enable mysite 1.0.0`。
     pub fn calls(&self) -> Vec<String> {
         self.state(|state| std::mem::take(&mut state.calls))
     }
 
     fn list(&self) -> Json<Value> {
-        let plugins = self.state(|state| state.plugins.clone());
+        let mut plugins = self.state(|state| state.plugins.clone());
+        plugins.retain(|name, _| self.directory.join(name).exists());
         let plugins = plugins.into_iter().map(|(name, (version, enabled))| {
             json!({ "name": name, "module": format!("plugin-{name}"), "builtin": false,
                 "enabled": enabled, "version": version, "versions": [version],
@@ -137,8 +144,7 @@ impl PluginHost {
                 let _ = std::fs::remove_dir_all(home.join(version));
                 std::fs::create_dir_all(&home).unwrap();
                 std::fs::rename(staged, home.join(version)).unwrap();
-                let enabled = self.remembered(name).is_some_and(|(_, enabled)| enabled);
-                self.remember(name, version, enabled);
+                self.remember(name, version, false);
             }
             "enable" if home.join(version).join("plugin.json").is_file() => {
                 self.remember(name, version, true);
@@ -153,6 +159,9 @@ impl PluginHost {
                 }
             }
             _ => return refuse(404, "plugin_not_found", &format!("没有安装插件 {name}")),
+        }
+        if self.state(|state| state.is_answer_lost) {
+            return StatusCode::BAD_GATEWAY.into_response();
         }
         Json(json!({})).into_response()
     }
