@@ -171,6 +171,15 @@ impl Updater {
         let Some(status) = self.board.read() else {
             return;
         };
+        let (failed, running) = (self.packages().failed(), self.installed().runtime);
+        // 新版本可能先报告过成功，随后才被退回，所以不看原来的状态。
+        if !failed.is_empty() && failed == status.version && failed != running {
+            if status.status != "error" {
+                let message = format!("新版本 {failed} 启动失败，已自动退回 {running}。可以稍后重试，或等待下一个版本。");
+                self.finish(&status, "error", &failed, &message);
+            }
+            return;
+        }
         match status.status.as_str() {
             "restarting" => self.confirm(&status),
             "downloading" | "verifying" | "installing" => {

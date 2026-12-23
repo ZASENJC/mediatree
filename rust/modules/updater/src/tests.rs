@@ -248,12 +248,16 @@ fn packages(dir: &Path) -> Packages {
     packages
 }
 
+fn manifest() -> String {
+    json!({ "base_api": 2, "platform": PLATFORM }).to_string()
+}
+
 fn install(directory: &Path, version: &str) -> PathBuf {
     for (name, content) in [
         ("bin/mt-host", ""),
         ("frontend/dist/index.html", ""),
         ("VERSION", version),
-        ("manifest.json", r#"{"base_api":2}"#),
+        ("manifest.json", &manifest()),
     ] {
         let file = directory.join(name);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -307,7 +311,7 @@ fn incomplete_packages_are_recognised_like_python() {
             )
             .unwrap();
         }
-        fs::write(dir.path().join("manifest.json"), r#"{"base_api":2}"#).unwrap();
+        fs::write(dir.path().join("manifest.json"), manifest()).unwrap();
         assert_eq!(
             crate::packages::is_usable(dir.path()),
             case["valid"],
@@ -323,7 +327,13 @@ fn only_packages_this_image_can_start_are_usable() {
     let package = install(&dir.path().join("1.0.0"), "1.0.0");
     let usable = || crate::packages::is_usable(&package);
     assert!(usable());
-    for manifest in [r#"{"base_api":3}"#, "{}", "damaged"] {
+    for manifest in [
+        &manifest().replace('2', "3"),
+        r#"{"base_api":2}"#,
+        r#"{"base_api":2,"platform":"plan9-mips"}"#,
+        "{}",
+        "damaged",
+    ] {
         fs::write(package.join("manifest.json"), manifest).unwrap();
         assert!(!usable(), "{manifest}");
     }
