@@ -63,6 +63,11 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a:pt", "ln a b; ln a c; scan; rm a; rm b", "c=aaa"),
     ("a:p", "cp a b; scan; mv b a", "a=a-a"),
     ("a:pt", "cp a b; scan; watch b; mv b a", "a=*-b"),
+    // A copy goes as well, and only one of the two has anything of the user's.
+    ("a:p", "cp a b; scan; cp a c; rm a; rm b", "c=a-a"),
+    ("b:p", "cp b a; scan; cp b c; rm a; rm b", "c=b-b"),
+    ("a:p", "cp a b; scan; cp a c; rm a; scan; rm b", "c=a-a"),
+    ("a:p", "cp a b; scan; cp a c; scan; rm a; rm b", "c=a-a"),
     // Another episode is no other version, not even when it was away for a while.
     ("S1E6:p S1E7:p", "mv S1E6 S1E7", "S1E7=S1E6-6"),
     (
