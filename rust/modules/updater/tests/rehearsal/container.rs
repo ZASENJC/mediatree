@@ -149,6 +149,12 @@ impl Container {
             let left = |id: &u32| *id != self.process.id() && process(*id).is_some();
             (!stopped.iter().any(left)).then_some(())
         });
+        // 重新开机后系统的开机编号会变，host 靠它知道上次不是启动失败。
+        let record = self.pointer("starting");
+        if let [version, attempt, _] = record.split_whitespace().collect::<Vec<_>>()[..] {
+            let starting = self.dir.join("data/releases/starting");
+            fs::write(starting, format!("{version} {attempt} before\n")).unwrap();
+        }
     }
 
     pub fn start(&mut self) {
@@ -345,6 +351,21 @@ impl Container {
             .unwrap_or_default()
             .trim()
             .to_owned()
+    }
+
+    /// `status.json` 里的状态，不经过接口，更新途中也能马上读到。
+    pub fn recorded_status(&self) -> String {
+        let status = fs::read(self.dir.join("data/updates/status.json")).unwrap_or_default();
+        let status: Value = serde_json::from_slice(&status).unwrap_or_default();
+        status["status"].as_str().unwrap_or_default().to_owned()
+    }
+
+    /// 停住一个程序，好在它往下走之前断电。
+    pub fn freeze(&self, program: &str) {
+        let running = self.processes().into_iter();
+        let found = running.filter(|(_, name)| name == program);
+        let found: Vec<_> = found.map(|(id, _)| id).collect();
+        signal("-STOP", &found);
     }
 
     pub fn release_dir(&self, version: &str) -> PathBuf {

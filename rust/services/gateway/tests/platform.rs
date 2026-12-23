@@ -527,7 +527,8 @@ async fn pages_load_and_the_api_names_the_missing_host_before_it_answers() {
         ("POST", "/api/auth/login", Some(body)),
         ("POST", "/api/auth/setup", Some(body)),
     ] {
-        let (status, _, body) = harness.request(method, path, &[], body).await;
+        let headers = [("content-type", "application/json")];
+        let (status, _, body) = harness.request(method, path, &headers, body).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
         let body: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(body["code"], "module_unavailable");

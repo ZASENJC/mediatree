@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use host::application::Application;
+use host::events::EventLog;
 use host::plugins::{PluginError, PluginStatus, Plugins};
 use host::{HostPaths, Registry, RootKey, RuntimeDb, Supervisor};
 
@@ -43,7 +44,7 @@ impl Uploads {
             true,
             Supervisor::new(paths, RootKey::from_bytes([1; 32])),
             Arc::new(Mutex::new(Registry::new(run))),
-            Arc::new(Mutex::new(runtime)),
+            EventLog::new(Arc::new(Mutex::new(runtime))),
         );
         let target = built.ancestors().nth(2).expect("target directory");
         Self {

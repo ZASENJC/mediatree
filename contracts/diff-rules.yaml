@@ -1943,7 +1943,7 @@ diff_rules:
     compare:
       mode: conditional
       when: {current_pointer: absent, previous_pointer: usable}
-      then: {mode: right-authoritative, require: {result: "运行镜像版本"}}
+      then: {mode: right-authoritative, require: {result: "运行镜像版本；previous 为 __base__ 时代表镜像版本，状态接口据此给出 rollback_version"}}
       else: {mode: identical}
     verify: "host 具名测试；更新器的真实更新演练。"
     reason: "Python 回滚到镜像版本后，入口脚本又选中刚离开的应用包。"
@@ -2105,6 +2105,34 @@ diff_rules:
     verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
     reason: "旧版先停旧容器再新建。"
 
+  - id: R-139
+    diff: DIFF-139
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {name_has_year: true, same_title_results: many}
+      then: {mode: right-authoritative, require: {result: "优先选年份相同的，都不符时按原规则"}}
+      else: {mode: identical}
+    verify: "插件与 metadata 具名测试。"
+    reason: "旧版搜索时不看年份。"
+
+  - id: R-140
+    diff: DIFF-140
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {image_host: declared-by-enabled-plugin}
+      then: {mode: right-authoritative, require: {result: "可以下载；停用或删除后立即收回"}}
+      else: {mode: identical}
+    verify: "host、mt-net 与 artwork 具名测试。"
+    reason: "旧版只认内置来源的网站。"
+
   - id: R-141
     diff: DIFF-141
     registry_status: approved
@@ -2124,11 +2152,14 @@ diff_rules:
     registry_status: approved
     harness: applicable
     enforcement: waive
-    scope: {kind: route, routes: [updater.perform, updater.rollback]}
+    scope: {kind: route, routes: [updater.perform, updater.rollback, updater.status, updater.check]}
     compare:
       mode: conditional
       when: {target_version: older-than-image}
-      then: {mode: right-authoritative, left_status_ignored: true, require: {status: 400, body_has: [detail]}}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {result: "安装和回滚返回 400；其余两个接口只有 can_rollback、rollback_version、rollback_note 和版本条目的 requires_image_update、update_type、reason 可以不同"}
       else: {mode: identical}
     verify: "updater 具名测试。"
     reason: "旧版报告成功，重启后仍运行镜像里的版本。"

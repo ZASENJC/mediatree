@@ -25,7 +25,7 @@ pub fn title_and_year(stem: &str) -> Option<(&str, i64)> {
     ))
 }
 
-fn is_release_year(word: &str) -> bool {
+pub(crate) fn is_release_year(word: &str) -> bool {
     word.len() == 4 && parse_int(word).is_some_and(|year| (1888..=2030).contains(&year))
 }
 

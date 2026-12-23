@@ -15,6 +15,11 @@ TMDB 刮削插件，`mediatree:scraper@1` Wasm 组件。规格见
   另有 `season` 与 `episode`：返回整季或单集的原始字典，供写库时保留 `id` 的数字类型。
 - 季合并的集号偏移在 metadata 模块里算，插件只给出每一季的分集。
 - `imdb_id` 与 `seasons` 不在 `apply-fields` 里，从 `scraper-raw` 取。
+- 名字里的年份用来区分同名的作品（DIFF-139）：先选同一年的，再选前后差一年的，都没有就按
+  Python 的规则选。电影看目录名，再看文件名；剧集只认首播年份，季、集后面的年份不算。
+  年份写在括号里时，Python 的 `Dune 1984` 这次搜索（TMDB 上搜不到）改成 `query=Dune&year=1984`，
+  剧集用 `first_air_date_year`，请求数不变，缓存键末尾加 `:year=1984`。没有括号的年份可能是片名的
+  一部分（`Wonder Woman 1984`），只用来在搜索结果的前五条里挑选。
 - 404 与没有配置令牌返回空结果；其余失败返回错误（DIFF-108，Python 一律返回空）：401 与 403 是
   `unauthorized`，429 是 `rate-limited`，状态码异常、连不上、超时和数据无法识别是 `upstream`。
   一次调用有多个请求时，只要最后有结果就返回结果；被拒绝或限流后不再发请求。

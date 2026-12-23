@@ -541,6 +541,12 @@ fn every_golden_dataset_matches() {
             compared.push(case.name.clone());
             continue;
         }
+        if ["movies_category_empty_ids", "movies_category_missing"].contains(&&*case.name) {
+            // DIFF-025: Python listed every movie.
+            assert_eq!(py_json_dumps(&actual), r#"{"movies": [], "total": 0}"#);
+            compared.push(case.name.clone());
+            continue;
+        }
         // DIFF-012 (approved) makes `random_cover` a normalise-before-compare
         // field; `folder_tree_matches_except_random_cover` and
         // `random_cover_only_appears_on_parents_without_covers` cover it.

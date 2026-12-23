@@ -75,7 +75,10 @@ async fn sdk_download_link_retains_raw_binding_and_is_single_use() {
         .request(
             "POST",
             "/api/download-token",
-            &[("authorization", &basic_header("b8admin", "B8MatrixPass1"))],
+            &[
+                ("authorization", &basic_header("b8admin", "B8MatrixPass1")),
+                ("content-type", "application/json"),
+            ],
             Some(&serde_json::json!({"method":"GET","path":bound}).to_string()),
         )
         .await;
@@ -104,6 +107,7 @@ async fn local_json_enforces_the_budget_while_reading_frames() {
             Ok::<_, Infallible>(Bytes::from_static(text.as_bytes()))
         });
         let req = Request::post("/api/auth/setup")
+            .header("content-type", "application/json")
             .body(Body::from_stream(chunks))
             .unwrap();
         let response = router.clone().oneshot(req).await.unwrap();

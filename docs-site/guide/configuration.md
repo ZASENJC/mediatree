@@ -68,6 +68,7 @@ docker compose up -d
 | `scrape_concurrency_per_library` | `SCRAPE_CONCURRENCY_PER_LIBRARY` | `8` | 一个媒体库同时刮削几个文件夹。 |
 | `scrape_global_concurrency` | `SCRAPE_GLOBAL_CONCURRENCY` | `16` | 所有媒体库合计同时刮削几个。 |
 | `scraper_api_concurrency` | `SCRAPER_API_CONCURRENCY` | `8` | 同时向一个来源发多少个请求。 |
+| `scraper_http_timeout` | `SCRAPER_HTTP_TIMEOUT` | `10` | 每次请求最多等几秒，可以填 1 到 60。网络较慢、经常提示“没有及时响应”时调大。 |
 
 默认值适合大多数情况。经常提示请求过多时可以调小。
 

@@ -298,12 +298,13 @@ impl Selection {
         if content_type.is_some_and(|kind| kind.starts_with("multipart/form-data")) {
             return Self::read_form(request).await;
         }
+        let headers = request.headers().clone();
         let raw = Bytes::from_request(request, &()).await;
         let raw = raw.map_err(|error| unreadable(error.status(), error.body_text()))?;
         if raw.is_empty() {
             return Ok(Self::None);
         }
-        let url = text(&JsonObject::parse(&raw)?, "url");
+        let url = text(&JsonObject::read(&headers, &raw)?, "url");
         Ok(if url.is_empty() {
             Self::None
         } else {

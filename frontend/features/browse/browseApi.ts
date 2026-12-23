@@ -45,7 +45,12 @@ function toQuery(params: BrowseMovieParams, activeLibrary: string): string {
 
 export function createBrowseApi(ctx: FeatureContext) {
   return {
-    folders: () => ctx.api.get<{ tree: FolderNode[] }>('/folders'),
+    folders: () => {
+      const library = ctx.session.activeLibrary()
+      return ctx.api.get<{ tree: FolderNode[] }>(
+        `/folders${library ? `?media_root=${encodeURIComponent(library)}` : ''}`,
+      )
+    },
 
     /** 首页能不能单独列出根目录的影片；Python 后端没有这个接口。 */
     listsLooseMovies: () =>

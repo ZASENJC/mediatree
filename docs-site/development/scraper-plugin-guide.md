@@ -115,7 +115,7 @@ fn get(path: &str) -> Result<Option<Value>, ScrapeError> {
         url: url.clone(),
         headers: vec![("Accept".to_string(), "application/json".to_string())],
         body: None,
-        timeout_ms: 10_000,
+        timeout_ms: 0, // 按用户设置的时间，默认 10 秒
     })
     .map_err(ScrapeError::Upstream)?;
     match response.status {
@@ -291,7 +291,7 @@ docker run --rm -v "$PWD:/plugin:ro" \
 ## 第 5 步：上传并试用
 
 1. 在设置的“刮削器”里点“上传插件”，选择 `mysite.zip`。
-2. 新装的插件是停用的，点“启用”。
+2. 新装的插件是停用的。列表里会写明它可以访问哪些网站，核对后点“启用”。
 3. 在“媒体库”里，把一个媒体库的默认刮削器换成“我的网站”，然后重新扫描。
 
 也可以在影片上点右键，用“手动刮削”试搜索结果。
@@ -356,8 +356,10 @@ docker logs mediatree 2>&1 | grep mysite
 
 `tmdb_*`、`bangumi_id` 和 `javdb_*` 是内置刮削器用的，不要填。
 
-::: warning 图片只支持固定的几个网站
-MediaTree 只下载 `image.tmdb.org`、`www.themoviedb.org`、`javdatabase.com`、`bgm.tv` 和 `bangumi.tv` 上的图片。其他网址的封面不会显示。
+::: warning 图片所在的网站也要声明
+封面和剧照放在别的域名下时，把那个域名也写进 `permissions.net`，否则图片不会显示。插件启用时才会下载这些网站的图片，停用或删除后不再下载，已经保存的不受影响。
+
+图片必须能直接下载：最大 8 MiB，不能要求登录或特定的来源网页（`Referer`），也不能在内网。跳转到的网站同样要声明。
 :::
 
 ## 可以使用的功能
@@ -397,11 +399,11 @@ MediaTree 只下载 `image.tmdb.org`、`www.themoviedb.org`、`javdatabase.com`�
 | `supported_media_types` | 是 | 至少一个：`movie`、`tv`、`anime`、`collection`、`jav` |
 | `wit` | 是 | 固定为 `mediatree:scraper@1` |
 | `entry` | 是 | 压缩包里的 `.wasm` 文件名 |
-| `permissions.net` | 否 | 能访问的网站域名，包含子域名。不写就不能联网 |
+| `permissions.net` | 否 | 能访问的网站域名，包含子域名。封面所在的网站也写在这里。不写就不能联网。用户启用插件前会看到这份名单 |
 | `config_keys` | 否 | 要读取的设置 |
 | `cache.max_ttl_secs` | 否 | 缓存最长保留多久。默认 7 天，最多 30 天 |
 | `net.min_interval_ms` | 否 | 两次请求至少间隔多久。默认 `0`，最多 `60000` |
-| `net.timeout_ms` | 否 | 单次请求最长多久。默认 `30000`，最多 `60000` |
+| `net.timeout_ms` | 否 | 单次请求最长多久。不写时按用户的设置（默认 10 秒，见[配置参考](/guide/configuration)），写了也不会超过用户的设置 |
 | `net.max_response_bytes` | 否 | 单个响应最大多少。默认 8 MiB，也是上限 |
 | `net.max_redirects` | 否 | 最多跟随几次跳转。默认 `5`，最多 `20` |
 | `resources.memory_bytes` | 否 | 最多用多少内存。默认 64 MiB，最多 256 MiB |

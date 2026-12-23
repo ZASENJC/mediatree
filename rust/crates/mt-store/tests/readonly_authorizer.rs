@@ -188,16 +188,11 @@ fn a_query_that_needs_a_denied_column_fails_through_the_typed_layer() {
     let store = open_readonly(&database_path(), narrow_grant()).expect("open");
     let error = get_movies(store.connection(), &MovieQuery::default())
         .expect_err("the list query reads 35 columns, not 2");
-    match error {
-        QueryError::Sqlite(inner) => {
-            assert!(
-                inner.to_string().contains("prohibited")
-                    || inner.to_string().contains("not authorized"),
-                "{inner}"
-            );
-        }
-        other => panic!("expected an authorizer denial, got {other:?}"),
-    }
+    let QueryError::Sqlite(inner) = error;
+    assert!(
+        inner.to_string().contains("prohibited") || inner.to_string().contains("not authorized"),
+        "{inner}"
+    );
 }
 
 #[test]

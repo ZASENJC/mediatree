@@ -125,6 +125,8 @@ GitHub Release 附带的文件：
 
 - 应用包中**没有** `app/main.py`。旧 Python entrypoint 的 `valid_app_dir()` 会因此判定它无效（`docker/entrypoint.sh:19-22`），不会去启动它。
 - 新 entrypoint（由 `mt-host` 承担）的判定规则：目录中有 `bin/mt-host`、`VERSION` 和 `frontend/dist/index.html`，`manifest.platform` 与本机一致，且 `manifest.base_api` ≤ 镜像的 `BASE_API_VERSION`。遇到旧 Python 应用包（含 `app/main.py`）时视为无效，回退到镜像内置版本。版本比较沿用“镜像内置版本更高时优先使用镜像”的规则。
+- 选哪个版本由 `data/releases/` 里的指针决定：`current` 是正在用的应用包，没有它就用镜像内置版本；`previous` 是换回去的目标，`__base__` 代表镜像内置版本；`starting` 和 `failed` 只供启动层使用。
+- 选版本的是镜像里的 `mt-host`（常驻启动层），不随应用包更新。新版本第一次启动须让全部自带模块连续就绪 60 秒，否则自动退回（DIFF-135）；退回条件见 [host README](../../rust/services/host/README.md)。改动启动层或指针规则属于必须更换镜像的更新。
 - 镜像必须保持不变的约定：`/app/data` 数据卷、`PORT` 环境变量、uid/gid 1000、`HEALTHCHECK curl /api/health`、`MEDIA_ROOT` / `DATA_DIR` 环境变量、`INCLUDE_FULL_CJK_FONTS` / `INCLUDE_EMOJI_FONT` / `INCLUDE_DOCKER_CLI` 构建参数、`fonts-wqy-microhei`、`ffmpeg`。这样旧 Python 更新器回放容器配置时，能正确拉起 Rust 镜像。
 - `HEALTHCHECK` 固定访问 `127.0.0.1:$PORT`。改端口用 `PORT`；`MT_LISTEN` 只供测试和特殊部署使用，把它改成别的端口或非回环地址时要同时改健康检查。
 

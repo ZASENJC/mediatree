@@ -7,7 +7,7 @@
 //! rejects would make the plugin unloadable while every unit test stayed green, which is
 //! exactly the failure this file exists to prevent.
 
-use plugin_bangumi::api::{ACCEPT, CACHE_TTL_SECS, HTTP_TIMEOUT_MS, SEARCH_HOSTS, USER_AGENT};
+use plugin_bangumi::api::{ACCEPT, CACHE_TTL_SECS, SEARCH_HOSTS, USER_AGENT};
 use serde_json::Value;
 use std::path::Path;
 
@@ -117,11 +117,6 @@ fn cache_and_net_policies_match_the_internal_policy_values() {
     assert_eq!(
         manifest["cache"]["max_ttl_secs"].as_u64(),
         Some(u64::from(CACHE_TTL_SECS))
-    );
-    // `scraper_http_timeout` = 10 s; the host clamps the per-request budget to it.
-    assert_eq!(
-        manifest["net"]["timeout_ms"].as_u64(),
-        Some(u64::from(HTTP_TIMEOUT_MS))
     );
     // Bangumi has no request-interval policy (only Javdatabase does, at 3000 ms).
     assert_eq!(manifest["net"]["min_interval_ms"].as_u64(), Some(0));

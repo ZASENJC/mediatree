@@ -22,6 +22,8 @@ export interface ScraperPlugin {
   installed_at?: string
   updated_at?: string
   error?: string
+  /** Sites an uploaded plugin may contact; absent for built-in ones and unknown lists. */
+  net_hosts?: string[]
 }
 
 export interface ScrapeSearchResult {
@@ -53,6 +55,8 @@ export interface LibrarySetting {
   tmdb_key: string
   password_hash?: string
   enabled: number
+  /** 原来选的刮削器不能用了，`scraper` 是现在代替它的。 */
+  scraper_fallback_from?: string
 }
 
 export interface MediaRoot {

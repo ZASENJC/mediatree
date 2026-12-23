@@ -7,7 +7,6 @@ use plugin_support::types::{cache_read, Host, HttpRequest, Level};
 const SITE: &str = "TMDB";
 const TMDB_BASE: &str = "https://api.themoviedb.org/3";
 const IMAGE_BASE: &str = "https://image.tmdb.org/t/p";
-const TIMEOUT_MS: u32 = 10_000;
 pub const CACHE_TTL_SECS: u32 = 168 * 60 * 60;
 pub const LANGUAGE: &str = "zh-CN";
 
@@ -87,7 +86,6 @@ impl<'h, H: Host> Api<'h, H> {
             .http_get(HttpRequest {
                 url: request_url(path, &params),
                 headers,
-                timeout_ms: TIMEOUT_MS,
             })
             .map_err(|message| Failure::Upstream {
                 error: Error::unreachable(SITE),

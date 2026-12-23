@@ -204,6 +204,22 @@ pub fn media_types(value: &Value) -> Vec<String> {
     types.into_iter().collect()
 }
 
+/// 已安装的插件声明要访问的网站，按字母排序。读不了清单时是 `None`。
+pub fn net_hosts(plugins: &Path, name: &str, version: &str) -> Option<Vec<String>> {
+    // 数据库可能来自备份。
+    if !is_name(name) || !is_version(version) {
+        return None;
+    }
+    let root = Root::new(plugins.join(name).join(version)).ok()?;
+    let manifest = root.resolve_existing("plugin.json").ok()?;
+    let manifest: Value =
+        serde_json::from_slice(&read_capped(&manifest, MAX_MANIFEST).ok()?).ok()?;
+    let hosts = manifest["permissions"]["net"].as_array();
+    let hosts = hosts.into_iter().flatten().filter_map(Value::as_str);
+    let hosts: BTreeSet<String> = hosts.map(str::to_owned).collect();
+    Some(hosts.into_iter().collect())
+}
+
 /// 删掉插件的目录；`keep` 是要留下的版本。
 pub fn remove(plugins: &Path, name: &str, keep: Option<&str>) -> io::Result<()> {
     // 数据库可能来自备份。旧的 Python 插件也可能叫 `cache`。

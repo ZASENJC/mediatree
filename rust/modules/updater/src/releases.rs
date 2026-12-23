@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::packages::BASE_API;
 use crate::remote::Remote;
-use crate::version::{bare, Weight};
+use crate::version::{bare, older_than_image, Weight};
 
 pub const API: &str = "https://api.github.com/repos/ZASENJC/mediatree/releases";
 const ACCEPT: (&str, &str) = ("accept", "application/vnd.github.v3+json");
@@ -254,11 +254,26 @@ fn require_images(releases: &mut [Release], base_version: &str) {
         .map(|release| release.entry.clone())
         .collect();
     apply_image_gate(&mut entries, base_version);
+    refuse_older(&mut entries, base_version);
     for (release, entry) in releases.iter_mut().zip(entries) {
         if entry.requires_image_update {
             release.package = None;
         }
         release.entry = entry;
+    }
+}
+
+/// 比镜像旧的版本只能通过换镜像使用。
+fn refuse_older(entries: &mut [VersionEntry], base_version: &str) {
+    for entry in entries {
+        if entry.requires_image_update {
+            continue;
+        }
+        if let Some(reason) = older_than_image(&entry.version, base_version) {
+            entry.reason = reason;
+            entry.requires_image_update = true;
+            entry.update_type = Tier::DockerImageRequired;
+        }
     }
 }
 

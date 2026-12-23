@@ -8,11 +8,11 @@ use rusqlite::types::Value as SqlValue;
 use rusqlite::Transaction;
 use serde::Deserialize;
 use serde_json::{json, Map, Value as Json};
-use storage_api::StoragedError;
+use storage_api::{ErrorCode, StoragedError};
 
 use super::json::{falsy, sql_value, to_python};
 use super::user_state::clear_watched;
-use super::{invalid, main_subtree, run, subtree, Context, Outcome, MAIN_ONLY};
+use super::{invalid, main_subtree, optional, run, subtree, Context, Outcome, MAIN_ONLY};
 use crate::error::sqlite_error;
 
 const WATCHED: &str = "watched";
@@ -299,6 +299,10 @@ fn check_tag(tag: &str) -> Result<(), StoragedError> {
 /// `catalog.tags.add`.
 pub fn tags_add(tx: &Transaction<'_>, args: &MovieTag) -> Result<Outcome, StoragedError> {
     check_tag(&args.tag)?;
+    let sql = "SELECT 1 FROM movies WHERE id=?";
+    if optional(tx.query_row(sql, [args.movie_id], |_| Ok(())))?.is_none() {
+        return Err(StoragedError::new(ErrorCode::NotFound, "Movie not found"));
+    }
     let added = run(
         tx,
         "INSERT OR IGNORE INTO tags (movie_id, tag, created_at) VALUES (?,?,datetime('now'))",

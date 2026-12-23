@@ -46,6 +46,15 @@ export function taskError(task: Task): string {
   return String(detail?.message ?? detail?.detail ?? '')
 }
 
+/** 任务做完了，但有几件事要告诉用户，例如某个来源出过错。 */
+export function taskNotes(task: Task): string[] {
+  const errors = task.result?.errors
+  if (!Array.isArray(errors)) return []
+  return errors
+    .filter(item => typeof item?.message === 'string')
+    .map(item => (item.count > 1 ? `${item.message}（${item.count} 次）` : item.message))
+}
+
 function stateClass(state: Task['state']): string {
   if (state === 'done') return 'text-apple-mint'
   if (state === 'failed') return 'text-red-400'
@@ -118,6 +127,9 @@ function TaskRow({ task }: { task: Task }) {
       </p>
       {active && task.state !== 'queued' && <TaskProgressBar task={task} />}
       {message && <p className="mt-1.5 break-words text-xs text-red-400">{message}</p>}
+      {taskNotes(task).map(note => (
+        <p key={note} className="mt-1.5 break-words text-xs text-amber-200">{note}</p>
+      ))}
     </li>
   )
 }

@@ -10,8 +10,11 @@ version to this image and back.
 """
 
 import argparse
+import concurrent.futures
+import gzip
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -175,6 +178,25 @@ def use(app):
     return movie
 
 
+def loads_pages_at_once(app):
+    """Several browsers fetch the scripts and a list together, each over six connections."""
+    page = app.send("GET", "/")[2].decode()
+    paths = [*re.findall(r'(?:src|href)="(/assets/[^"]+)"', page), "/api/movies?limit=100"]
+    assert len(paths) > 1, page
+    whole = {path: app.send("GET", path)[2] for path in paths}
+
+    def fetch(path):
+        status, headers, body = app.send("GET", path, headers={"Accept-Encoding": "gzip"})
+        if headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+        return None if status == 200 and body == whole[path] else (path, status, len(body))
+
+    with concurrent.futures.ThreadPoolExecutor(12) as browsers:
+        failed = [answer for answer in browsers.map(fetch, paths * (120 // len(paths))) if answer]
+    assert not failed, f"{len(failed)} requests failed: {failed[:3]}"
+    print("  served 12 connections at once")
+
+
 def watch(app, movie):
     app.json("POST", f"/api/progress/{movie}", {"position": 12.0, "duration": 40.0})
     app.json("POST", f"/api/movies/{movie}/tags", {"tag": "favorite"})
@@ -210,6 +232,7 @@ def try_out(image, platform, title, options, patience=180):
         until("every service", app.is_serving, patience)
         movie = use(app)
         remembers(app, movie)
+        loads_pages_at_once(app)
         backs_up(app, movie)
         docker("restart", "--time", "20", app.name)
         app.find_port()
@@ -273,8 +296,8 @@ def main():
             if args.python:
                 switch(args.python, args.image, platform,
                        [*mount, "-v", f"{shared}:/app/data", "--user", f"{FOREIGN_UID}:{FOREIGN_UID}"])
-            try_out(args.image, platform, "As in docker-compose.example.yml, with a PUID the image does not know:",
-                    [*mount, "-v", f"{data}:/app/data", "--user", f"{FOREIGN_UID}:{FOREIGN_UID}"])
+            try_out(args.image, platform, "As in docker-compose.example.yml, with a PUID the image does not know, on two processors:",
+                    [*mount, "-v", f"{data}:/app/data", "--user", f"{FOREIGN_UID}:{FOREIGN_UID}", "--cpus", "2"])
             try_out(args.image, platform, "With a read-only file system and a named volume:",
                     [*mount, "-v", "/app/data", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL"])
         finally:

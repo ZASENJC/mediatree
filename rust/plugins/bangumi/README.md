@@ -56,7 +56,9 @@ cargo build --release --target wasm32-wasip2
 5. **空结果不缓存**：`[]` 通过 `cache-put` 写成删除（03 §8）。出错不动缓存。
 6. **`scraper-raw` 逐字节等于 `json.dumps(raw, ensure_ascii=False)`**，且 `raw` 是
    `fetch_bangumi_detail` 的那个 dict（不是里面嵌套的上游 payload）。
-7. **上游出错返回错误，不当成没有结果**（DIFF-108，Python 返回空）：404 仍是没有；429 是
+7. **名字里的年份用来区分同名的条目**（DIFF-139）：在搜索结果的前五条里先选同一年的，再选差一年的，
+   都没有就按 Python 的规则选。Bangumi 每一季是单独的条目，所以季的年份也算。
+8. **上游出错返回错误，不当成没有结果**（DIFF-108，Python 返回空）：404 仍是没有；429 是
    `rate-limited`；其余是 `upstream`。401 与 403 也是 `upstream`，因为 Bangumi 没有令牌。
    后面的搜索词找到结果就不算失败；被拒绝或限流后不再试。
    `resolve` 只搜标题，不看 `bangumi_id`（同 Python）；按编号查走 `detail`，出错不改用搜索。

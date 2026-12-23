@@ -25,7 +25,7 @@
 | artwork | `modules/artwork` | E11 | 完成 |
 | frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 两种后端的端到端测试全部通过；独立评审中，补字幕字体管理界面 |
 | parity | `tools/parity/`、`rust/tools/contract-harness` | P2 门槛：新旧版逐接口对比、数据往返 | 对比 1181 条请求，差异已全部归类；修复合入后做最后一轮 |
-| win | 分支 `rr/win-client` | R-6 | Windows 版改为远程客户端，进行中；本机只能检查 C#，不能编译 XAML |
+| win | 分支 `rr/win-client` | R-6 | 完成，待在 Windows 上编译和人工确认；含 workflow 改动，等推送权限 |
 | 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像通过整机验收（`scripts/test-rust-image.py`，默认部署与只读系统盘两种）；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |
 
 `rust/tools/demo-p1` 已删除，场景改为 `rust/services/host/tests/end_to_end.rs` 里对真实程序的测试。
