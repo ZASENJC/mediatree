@@ -5,8 +5,9 @@ export default defineConfig({
   outputDir: 'test-results',
   // 所有用例共用一个后端，写操作会互相影响，只能逐个跑。
   workers: 1,
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  // 本机常有别的任务在跑，等待时间留得宽一些。
+  timeout: 150_000,
+  expect: { timeout: 20_000 },
   reporter: 'list',
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:39100',

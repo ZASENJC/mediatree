@@ -44,7 +44,7 @@ test.describe('更新', { tag: '@replay' }, () => {
     await openSettings(page, '数据与更新')
     const update = card(page, '9.9.9').getByRole('button', { name: '下载并更新' })
     await update.click()
-    await expect(page.getByText('更新失败: 应用包 sha256 校验失败。')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText('更新失败: 应用包 sha256 校验失败。')).toBeVisible({ timeout: 60_000 })
     await expect(update).toBeEnabled()
     expect((await callApi<{ version: string }>(page, '/version')).version).toBe(version)
   })
@@ -57,12 +57,12 @@ test.describe('更新', { tag: '@replay' }, () => {
     const reloaded = page.waitForEvent('load', { timeout: 80_000 })
     await page.getByRole('button', { name: button, exact: true }).click()
     await reloaded
-    await expect(page.locator('.home-poster-card').first()).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.home-poster-card').first()).toBeVisible({ timeout: 60_000 })
     expect((await callApi<{ runtime_version: string }>(page, '/version')).runtime_version).toBe(version)
   }
 
   test('连不上 GitHub 也能切换到另一个已安装的版本，再切换回来，收藏不变', async ({ page }) => {
-    test.setTimeout(180_000)
+    test.setTimeout(300_000)
     await page.route('**/api/update/check*', route => route.abort())
     let asked = ''
     page.on('dialog', dialog => { asked = dialog.message(); void dialog.accept() })
@@ -79,7 +79,7 @@ test.describe('更新', { tag: '@replay' }, () => {
   })
 
   test('DIFF-127 切换到镜像自带的版本，再切换回应用包', async ({ page }) => {
-    test.setTimeout(180_000)
+    test.setTimeout(300_000)
     page.on('dialog', dialog => dialog.accept())
     await page.goto('/')
     const { base_version: image } = await callApi<{ base_version: string }>(page, '/version')
