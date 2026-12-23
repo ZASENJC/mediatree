@@ -8,7 +8,6 @@ from logging.handlers import RotatingFileHandler
 
 log_dir = None
 log_file = None
-_file_handler = None
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("mediatree")
@@ -23,39 +22,21 @@ _INTERNAL_SCRAPER_POLICY_KEYS = set(_INTERNAL_SCRAPER_POLICY_DEFAULTS)
 
 
 def setup_file_logging(data_dir: str):
-    global log_dir, log_file, _file_handler
+    global log_dir, log_file
     log_dir = Path(data_dir) / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     log_file = log_dir / "mediatree.log"
     try:
-        if _file_handler is not None:
-            current = Path(getattr(_file_handler, "baseFilename", ""))
-            if current == log_file:
-                return
-            close_file_logging()
         fh = RotatingFileHandler(str(log_file), maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8")
         fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
         logger.addHandler(fh)
-        _file_handler = fh
         logger.info("File logging initialized")
     except Exception as e:
         logger.warning(f"File logging setup failed: {e}")
 
 
-def close_file_logging():
-    global _file_handler
-    if _file_handler is None:
-        return
-    try:
-        logger.removeHandler(_file_handler)
-        _file_handler.close()
-    finally:
-        _file_handler = None
-
-
 class Settings(BaseSettings):
     media_root: str = "/media"
-    extra_media_roots: list[str] = []
     data_dir: str = str(Path(__file__).parent.parent.parent / "data")
 
     javdb_enabled: bool = True
@@ -117,32 +98,13 @@ class Settings(BaseSettings):
         return base64.b64encode(raw.encode()).decode()
 
     def get_all_media_roots(self) -> list[str]:
-        roots = []
-        seen = set()
-        for configured in self.extra_media_roots:
-            try:
-                p = Path(configured)
-                if not p.exists() or not p.is_dir():
-                    continue
-                resolved = str(p.resolve())
-                if resolved not in seen:
-                    roots.append(resolved)
-                    seen.add(resolved)
-            except (OSError, ValueError):
-                continue
-
         base = Path(self.media_root)
         if not base.exists() or not base.is_dir():
-            return roots
+            return []
+        roots = []
         for entry in sorted(base.iterdir()):
             if entry.is_dir() and not entry.name.startswith('.'):
-                try:
-                    resolved = str(entry.resolve())
-                except (OSError, ValueError):
-                    continue
-                if resolved not in seen:
-                    roots.append(resolved)
-                    seen.add(resolved)
+                roots.append(str(entry))
         return roots
 
     def canonical_media_root(self, media_root: str) -> str | None:
@@ -209,7 +171,6 @@ class Settings(BaseSettings):
                 "scraper_http_timeout": self.scraper_http_timeout,
                 "update_check_enabled": self.update_check_enabled,
                 "update_check_interval_hours": self.update_check_interval_hours,
-                "extra_media_roots": self.extra_media_roots,
                 "auth_user": self.auth_user,
                 "auth_password_hash": self.auth_password_hash,
             }

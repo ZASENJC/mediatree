@@ -11,9 +11,7 @@ ARCHIVE="$WORK_DIR/mediatree-app-$VERSION.tar.gz"
 MANIFEST="$WORK_DIR/mediatree-app-$VERSION.manifest.json"
 SHA_FILE="$WORK_DIR/mediatree-app-$VERSION.sha256"
 RELEASE_REQUIRES_IMAGE_UPDATE="${RELEASE_REQUIRES_IMAGE_UPDATE:-false}"
-RELEASE_REQUIRES_WINDOWS_BASE_UPDATE="${RELEASE_REQUIRES_WINDOWS_BASE_UPDATE:-false}"
 RELEASE_UPDATE_REASON="${RELEASE_UPDATE_REASON:-应用包级更新；不需要完整 Docker 镜像更新。}"
-RELEASE_WINDOWS_UPDATE_REASON="${RELEASE_WINDOWS_UPDATE_REASON:-应用包级更新；不需要更新 Windows 桌面版基础运行时。}"
 
 if [[ -z "$VERSION" ]]; then
   echo "VERSION is empty. Pass a version or update the VERSION file." >&2
@@ -38,9 +36,7 @@ write_manifest() {
   local size="$3"
   VERSION="$VERSION" \
   RELEASE_REQUIRES_IMAGE_UPDATE="$RELEASE_REQUIRES_IMAGE_UPDATE" \
-  RELEASE_REQUIRES_WINDOWS_BASE_UPDATE="$RELEASE_REQUIRES_WINDOWS_BASE_UPDATE" \
   RELEASE_UPDATE_REASON="$RELEASE_UPDATE_REASON" \
-  RELEASE_WINDOWS_UPDATE_REASON="$RELEASE_WINDOWS_UPDATE_REASON" \
   ARCHIVE_NAME="mediatree-app-$VERSION.tar.gz" \
   SHA="$sha" \
   SIZE="$size" \
@@ -52,9 +48,7 @@ manifest = {
     "version": os.environ["VERSION"],
     "base_api": 1,
     "requires_image_update": os.environ["RELEASE_REQUIRES_IMAGE_UPDATE"].lower() == "true",
-    "requires_windows_base_update": os.environ["RELEASE_REQUIRES_WINDOWS_BASE_UPDATE"].lower() == "true",
     "reason": os.environ["RELEASE_UPDATE_REASON"],
-    "windows_reason": os.environ["RELEASE_WINDOWS_UPDATE_REASON"],
     "archive": os.environ["ARCHIVE_NAME"],
     "sha256": os.environ["SHA"],
     "size": int(os.environ["SIZE"]),

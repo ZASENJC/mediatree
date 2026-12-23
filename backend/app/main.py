@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from .config import settings, logger, setup_file_logging, close_file_logging
+from .config import settings, logger, setup_file_logging
 from .updater import mark_update_success_after_restart
 from .database import (
     init_db, close_db_pool, upsert_movie, get_movies, get_movie_detail,
@@ -69,7 +69,6 @@ async def lifespan(app: FastAPI):
     if watch_task:
         watch_task.cancel()
     await close_db_pool()
-    close_file_logging()
 
 
 async def run_startup_scan():
@@ -357,7 +356,6 @@ async def api_get_config():
         "scraper_api_concurrency": settings.scraper_api_concurrency,
         "scraper_http_timeout": settings.scraper_http_timeout,
         "media_root": settings.media_root,
-        "extra_media_roots": settings.extra_media_roots,
         "update_check_enabled": getattr(settings, 'update_check_enabled', True),
         "update_check_interval_hours": getattr(settings, 'update_check_interval_hours', 24),
     }
@@ -389,20 +387,6 @@ async def api_update_config(data: dict):
         settings.update_check_enabled = bool(data["update_check_enabled"])
     if "update_check_interval_hours" in data:
         settings.update_check_interval_hours = int(data["update_check_interval_hours"])
-    if "extra_media_roots" in data:
-        roots = []
-        seen = set()
-        for item in data.get("extra_media_roots") or []:
-            try:
-                path = Path(str(item)).expanduser().resolve()
-            except (OSError, ValueError):
-                continue
-            if path.exists() and path.is_dir():
-                value = str(path)
-                if value not in seen:
-                    roots.append(value)
-                    seen.add(value)
-        settings.extra_media_roots = roots
     settings.save_config()
     return {"ok": True}
 
@@ -1097,15 +1081,9 @@ async def api_episode_images(series_id: int, season_num: int, ep_num: int):
 
 # ─── SPA ───
 
-_FRONTEND_ENV_DIR = Path(os.environ["MEDIATREE_FRONTEND_DIR"]) if os.environ.get("MEDIATREE_FRONTEND_DIR") else None
 _FRONTEND_PACKAGE_DIR = Path(__file__).parent.parent / "frontend" / "dist"
 _FRONTEND_DEV_DIR = Path(__file__).parent.parent.parent / "frontend" / "dist"
-_FRONTEND_CANDIDATES = [
-    candidate
-    for candidate in (_FRONTEND_ENV_DIR, _FRONTEND_PACKAGE_DIR, _FRONTEND_DEV_DIR)
-    if candidate is not None
-]
-FRONTEND_DIR = next((candidate for candidate in _FRONTEND_CANDIDATES if candidate.exists()), _FRONTEND_PACKAGE_DIR)
+FRONTEND_DIR = _FRONTEND_PACKAGE_DIR if _FRONTEND_PACKAGE_DIR.exists() else _FRONTEND_DEV_DIR
 INDEX_HTML = ""
 
 if FRONTEND_DIR.exists():
