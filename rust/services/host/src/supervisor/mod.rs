@@ -157,8 +157,11 @@ impl Slot {
         }
     }
 
+    /// Longer after each of the first failures in a row: a slow machine must not end up
+    /// without the module, as one that crashes does.
     fn ready_timeout(&self) -> Duration {
-        Duration::from_millis(u64::from(self.spec.manifest.health.ready_timeout_ms))
+        let limit = u64::from(self.spec.manifest.health.ready_timeout_ms);
+        Duration::from_millis(limit << self.consecutive_failures.min(2))
     }
 
     fn has_run_for(&self, time: Duration) -> bool {
@@ -360,6 +363,16 @@ impl Supervisor {
         }
         drop(slots);
         self.start(module).await.map(drop)
+    }
+
+    /// The modules somebody switched off.
+    pub(crate) async fn switched_off(&self) -> Vec<String> {
+        self.inner.recorder.lock().await.switched_off()
+    }
+
+    /// Lets modules that failed too often in an earlier run start again.
+    pub(crate) async fn forget_failures(&self) {
+        self.inner.recorder.lock().await.forget_failures();
     }
 
     /// Short for [`Command::Enable`].

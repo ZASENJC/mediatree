@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Uses a built MediaTree image the way its users do, and fails when anything is missing.
 
-usage: test-rust-image.py <image> [--platform linux/arm64]
+usage: test-rust-image.py <image> [--platform linux/arm64] [--python <image of the Python version>]
 
 Starts throwaway containers on 127.0.0.1 with generated videos: sign up, scan, play,
 transcode, read subtitles, save progress, back up, restore, restart, stop. Needs Docker
-and Python only, and no network.
+and Python only, and no network. With --python, one data directory also goes from that
+version to this image and back.
 """
 
 import argparse
@@ -85,11 +86,15 @@ class Container:
     def get(self, path):
         return self.json("GET", path)
 
-    def is_serving(self):
-        """Every service the image ships is ready, which the health check does not cover."""
+    def is_answering(self):
         assert self.send("GET", "/api/health")[0] == 200
         if not self.token:
             self.token = self.json("POST", "/api/auth/setup", ACCOUNT)["token"]
+        return True
+
+    def is_serving(self):
+        """Every service the image ships is ready, which the health check does not cover."""
+        self.is_answering()
         modules = self.get("/api/modules")["modules"]
         missing = {module["id"]: module["state"] for module in modules if module["state"] != "ready"}
         assert modules and not missing, f"not ready: {missing}"
@@ -128,19 +133,24 @@ def make_media(image, platform, media):
     (media / f"{MOVIE}.zh.srt").write_bytes(text.encode("gbk"))
 
 
-def use(app):
-    """The way from an empty data directory to a watched movie."""
-    print("  services:", ", ".join(app.is_serving()))
+def scan(app):
+    """Adds both libraries. Returns the number of the movie the rest is about."""
     libraries = [
         {"media_root": f"/media/{name}", "alias": name, "enabled": True, "scraper": "none"}
         for name in ("movies", "anime")
     ]
     app.json("POST", "/api/setup/save", {"libraries": libraries})
     movies = until("the scan", lambda: len(found := app.movies()) == len(VIDEOS) and found)
-    movie = next(movie["id"] for movie in movies if movie["path"].endswith(f"{MOVIE}.mkv"))
+    print("  scanned", len(movies), "videos")
+    return next(movie["id"] for movie in movies if movie["path"].endswith(f"{MOVIE}.mkv"))
+
+
+def use(app):
+    """The way from an empty data directory to a watched movie."""
+    print("  services:", ", ".join(app.is_serving()))
+    movie = scan(app)
     assert app.get("/api/folders") and app.get("/api/loose-movies")["movies"]
     assert app.get("/api/search?q=zangsong")["movies"], "pinyin search"
-    print("  scanned", len(movies), "videos")
 
     info = app.get(f"/api/media-info/{movie}")
     assert "h264" in json.dumps(info), info
@@ -159,9 +169,13 @@ def use(app):
     assert status == 200 and still[:2] == b"\xff\xd8", (status, headers)
     print("  played, transcoded, read both subtitles, took a still")
 
+    watch(app, movie)
+    return movie
+
+
+def watch(app, movie):
     app.json("POST", f"/api/progress/{movie}", {"position": 12.0, "duration": 40.0})
     app.json("POST", f"/api/movies/{movie}/tags", {"tag": "favorite"})
-    return movie
 
 
 def remembers(app, movie):
@@ -209,20 +223,54 @@ def try_out(image, platform, title, options, patience=180):
         app.remove()
 
 
+def switch(python, image, platform, options):
+    """The same data directory in the Python version, in this image and in Python again."""
+    print("From the Python version to this one and back:")
+    token, movie, before = "", None, None
+    for version, serving in ((python, "is_answering"), (image, "is_serving"), (python, "is_answering")):
+        app = Container(version, options, platform)
+        app.token = token
+        try:
+            until("the service", getattr(app, serving), 180)
+            token = app.token
+            if movie is None:
+                movie = scan(app)
+                watch(app, movie)
+            until("the data", lambda: remembers(app, movie))
+            now = {one["id"]: (one["path"], one["title"], one["tags"]) for one in app.movies()}
+            assert before in (None, now), (before, now)
+            before = now
+            assert app.json("POST", "/api/auth/login", ACCOUNT)["token"]
+            docker("stop", "--time", "20", app.name)
+        except BaseException:
+            print(docker("logs", "--tail", "60", app.name, check=False), file=sys.stderr)
+            raise
+        finally:
+            app.remove()
+    print("  kept the account, the sign-in, the movies, the progress and the favourites")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("image")
     parser.add_argument("--platform")
+    parser.add_argument("--python")
     args = parser.parse_args()
     platform = ["--platform", args.platform] if args.platform else []
     with tempfile.TemporaryDirectory(prefix="mediatree-image-test-") as folder:
-        media, data = pathlib.Path(folder, "media"), pathlib.Path(folder, "data")
-        media.mkdir(), data.mkdir()
         folder = pathlib.Path(folder)
-        folder.chmod(0o755), data.chmod(0o777)
+        folder.chmod(0o755)
+        media, data, shared = folder / "media", folder / "data", folder / "shared"
+        media.mkdir()
+        for writable in (data, shared):
+            writable.mkdir()
+            writable.chmod(0o777)
         make_media(args.image, platform, media)
         mount = ["-v", f"{media}:/media:ro"]
         try:
+            if args.python:
+                switch(args.python, args.image, platform,
+                       [*mount, "-v", f"{shared}:/app/data", "--user", f"{FOREIGN_UID}:{FOREIGN_UID}"])
             try_out(args.image, platform, "As in docker-compose.example.yml, with a PUID the image does not know:",
                     [*mount, "-v", f"{data}:/app/data", "--user", f"{FOREIGN_UID}:{FOREIGN_UID}"])
             try_out(args.image, platform, "With a read-only file system and a named volume:",
@@ -230,7 +278,7 @@ def main():
         finally:
             # The containers' files belong to other users.
             docker("run", "--rm", *platform, "--user", "0", "--network", "none", "-v", f"{folder}:/folder",
-                   "--entrypoint", "sh", args.image, "-c", "rm -rf /folder/media/* /folder/data/* /folder/data/.[!.]*", check=False)
+                   "--entrypoint", "sh", args.image, "-c", "rm -rf /folder/media/* /folder/data /folder/shared", check=False)
     print("The image works.")
 
 

@@ -10,6 +10,8 @@
 
 `lease_held`、`maintenance_in_progress`、`busy` 可以稍后重试；`stale_fence`、`lease_not_held`、`lease_expired` 要重新取租约。租约按批次短时间持有，不要拿着它等网络。恢复数据库后所有租约和手里的影片 ID 都作废。
 `archive_failed` 只来自 `scan.remove_movies` 和 `scan.restore_movies`：存档读写不了，什么都没有改。`message` 是给用户看的中文原因。
+`database_damaged`：SQLite 读不了 `browser.db`，写入和快照都做不了，`admin.restore` 仍然可用。
+`disk_full`：磁盘满，没有改动；来自 `admin.restore` 时 `message` 是给用户看的中文原因。
 
 ## 命令
 
@@ -52,5 +54,5 @@
 | `catalog.review.approve` / `.clear` | `movie_id` / 空 | `updated` | 否 |
 | `user_state.save_progress_with_watched` | `movie_id, position, duration` | 与 Python 响应相同 | 否 |
 | `admin.snapshot`（backup） | `dest`（`data/backups/` 内）, `overwrite=false` | `path, bytes, pages, page_size, integrity_check, counts` | 否 |
-| `admin.restore`（backup） | `src`（数据目录内）, `keep_backup=true` | `path, verify, bytes, backup_path?, orphan_count` | 否 |
+| `admin.restore`（backup） | `src`（数据目录内）, `keep_backup=true` | `path, verify, bytes, backup_path?, damaged_path?, orphan_count`；原来的库已损坏时只有 `damaged_path`，是原样留底的目录 | 否 |
 | `admin.migrate`（host） | 空 | `applied, tolerated, schema_script, media_root_cleanup{ran,removed}` | 否 |

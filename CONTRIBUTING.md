@@ -55,7 +55,7 @@ cargo test --locked -p updater --test rehearsal -- --ignored   # 更新、失败
 
 ```bash
 docker build -f Dockerfile.rust -t mediatree:local .
-scripts/test-rust-image.py mediatree:local
+scripts/test-rust-image.py mediatree:local   # 加 --python <旧版镜像> 时，再用同一个数据目录演练换过来和换回去
 ```
 
 主工作区的命令不覆盖下面这些独立 workspace，改到它们时单独跑。插件测试要用到

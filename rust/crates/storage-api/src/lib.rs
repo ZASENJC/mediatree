@@ -22,7 +22,7 @@ pub use error::{ErrorCode, StoragedError};
 pub use lease::{Fence, LeaseAcquire, LeaseGrant, LeaseRelease, LeaseRenew, Scope, SCOPE_MAX_LEN};
 pub use restore::{
     ArchiveMember, CountSummary, RestoreReport, RestoreRequest, SnapshotReport, SnapshotRequest,
-    UnpackLimits, VerifyReport,
+    UnpackLimits, VerifyReport, DAMAGED_SUFFIX,
 };
 
 /// The HTTP path prefix for single commands (`POST /cmd/<name>`).

@@ -25,6 +25,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - Renaming or moving a file keeps its progress, favorites and tags
 - A disconnected disk, a replaced disk or a failed mount no longer deletes movie records. Records removed by a scan are kept for 180 days and return when the file does
 - A failed restore is undone instead of leaving a damaged database
+- With a damaged database the app still starts and can restore a backup; the old files are kept
 - If a new version fails to start, the last working version is started again and the reason is shown
 - Folder actions no longer affect other folders with similar names
 - If a new cover fails to download, the old one is kept
@@ -33,7 +34,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 
 - Movies stored directly in a library's root folder are now scraped and listed on the home page
 - Downloading a backup from Settings works
-- Title, year and duration from NFO files are used
+- Title, year, duration and movie IDs from NFO files are used. Movies with an NFO and a poster also get cast, ratings and descriptions online, and what the NFO says is kept
 - External subtitles in GBK and Big5 are readable
 - Covers can be replaced from an image link
 - Episode numbers written as “Title - 01” or in full-width digits are recognized, and technical tags no longer stay in titles
@@ -51,7 +52,9 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 ### Before you upgrade
 
 - A full Docker image update is required; the app package cannot be used
+- Before upgrading, stop the container and copy the whole data directory, or make a "core" backup in the old version. A "full" backup made by the old version can miss recent data, so do not rely on it
 - Uploaded Python scraper plugins stop working and must be rewritten in the new format. Built-in sources are not affected
+- The first metadata run after upgrading completes movies that used to be skipped. In a large library this takes a while; the task center shows its progress and can cancel it
 - The first scan after upgrading records file identities. Renames and moves are recognized from the second scan on
 
 ---

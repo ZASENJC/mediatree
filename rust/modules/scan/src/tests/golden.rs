@@ -139,8 +139,9 @@ fn the_walk_finds_what_python_found() {
             .map(|entry| entry.name)
             .collect();
         found.sort_unstable();
-        // An empty folder came later, and what makes Git keep it.
-        found.retain(|name| name != ".gitkeep" && name != "空目录");
+        // An empty folder came later, and what makes Git keep it. The generator of the media
+        // also leaves a file that Git ignores.
+        found.retain(|name| ![".gitkeep", "空目录", ".DS_Store"].contains(&name.as_str()));
         assert_eq!(found, sorted(names.into_iter().flatten().collect()));
     }
 
