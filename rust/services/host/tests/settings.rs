@@ -2,6 +2,9 @@
 
 mod support;
 
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt;
+
 use axum::http::{Method, StatusCode};
 use host::config::{Config, ConfigFile};
 use serde_json::{json, Value};
@@ -12,6 +15,7 @@ const POST: Method = Method::POST;
 /// `mt_auth::password::hash_password_with("long-enough", &[7; 16])`.
 const HASH: &str = "pbkdf2:07070707070707070707070707070707:cdb5725de70a8475bdb616a873e3c100cd3d72e72b97bb8ff3f4aa285fd3854b";
 const CREDENTIALS: &str = "/internal/config/credentials";
+const IMAGE_HOSTS: &str = "plugin_image_hosts";
 
 async fn view(harness: &Harness) -> Value {
     let uri = "/internal/config";
@@ -130,4 +134,40 @@ async fn a_refused_settings_change_changes_nothing() {
     let default = Config::default().scraper_api_concurrency;
     assert_eq!(config.config().scraper_api_concurrency, default);
     assert_eq!(config.revision(), 1);
+}
+
+/// CCR-009 §3.3: computed, so neither the file nor the revision changes.
+#[tokio::test]
+async fn image_hosts_follow_the_plugins_in_use() {
+    let harness = Harness::new().await;
+    for (id, keys) in [("metadata", json!([])), ("artwork", json!([IMAGE_HOSTS]))] {
+        let edit = |document: &mut Value| document["config_keys"] = keys;
+        harness.run(manifest(id, "native-module", edit)).await;
+    }
+    let runner = harness.data_dir.join("app/bin/mt-plugin-runner");
+    let plugin = harness.data_dir.join("plugins/extra/1.0.0");
+    for directory in [runner.parent().expect("bin"), &plugin] {
+        std::fs::create_dir_all(directory).expect("mkdir");
+    }
+    std::fs::write(&runner, "#!/bin/sh\nexec sleep 300\n").expect("write");
+    std::fs::set_permissions(&runner, Permissions::from_mode(0o755)).expect("chmod");
+    let document = json!({ "id": "extra", "entry": "extra.wasm",
+                           "permissions": { "net": ["covers.example"] } });
+    std::fs::write(plugin.join("plugin.json"), document.to_string()).expect("write");
+    std::fs::write(plugin.join("extra.wasm"), "").expect("write");
+
+    for (verb, hosts) in [
+        ("refresh", json!([])),
+        ("enable", json!(["covers.example"])),
+        ("disable", json!([])),
+    ] {
+        let uri = format!("/internal/plugins/extra/{verb}");
+        let (status, answer) = harness.internal("metadata", POST, &uri, None).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let read = harness.internal("artwork", GET, "/internal/config", None);
+        let seen = read.await.1;
+        assert_eq!(seen["config"], json!({ IMAGE_HOSTS: hosts }), "{verb}");
+        assert_eq!(seen["revision"], 1);
+    }
+    harness.state.supervisor.shutdown().await;
 }

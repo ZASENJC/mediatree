@@ -76,7 +76,7 @@ impl Default for NetPolicy {
     fn default() -> Self {
         Self {
             min_interval_ms: 0,
-            timeout_ms: 30_000,
+            timeout_ms: 60_000,
             max_response_bytes: MAX_BODY,
             max_redirects: 5,
         }

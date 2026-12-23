@@ -204,20 +204,21 @@ pub fn bootstrap(config: &BootstrapConfig) -> Result<Bootstrapped, StartupError>
     registry.pin_socket("storaged", &paths.storaged_socket);
     let capabilities = Arc::new(std::sync::Mutex::new(registry));
     let supervisor = Supervisor::new(paths, root);
+    let events = EventLog::new(Arc::clone(&runtime));
     let plugins = Plugins::new(
         Application::new(&config.app_dir),
         &config.data_dir,
         config.environment.enable_builtin_scraper_plugins,
         supervisor.clone(),
         Arc::clone(&capabilities),
-        Arc::clone(&runtime),
+        events.clone(),
     );
     let state = Arc::new(AppState {
         config: std::sync::Mutex::new(config_file),
         version,
         capabilities,
         plugins,
-        events: EventLog::new(Arc::clone(&runtime)),
+        events,
         runtime,
         tasks,
         supervisor: supervisor.clone(),

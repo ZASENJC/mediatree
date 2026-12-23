@@ -20,6 +20,9 @@ use crate::log::CallLog;
 use crate::single_flight::SingleFlight;
 use crate::{Manifest, PluginError, WIT_PACKAGE, WIT_WORLD};
 
+/// The user's limit on each request, in seconds. The runner reads it for every plugin.
+pub const TIMEOUT_KEY: &str = "scraper_http_timeout";
+
 /// What a plugin process is given at startup.
 #[derive(Debug)]
 pub struct RunnerConfig {
@@ -206,6 +209,7 @@ impl PluginRunner {
             settings: Mutex::new(Arc::new(Settings {
                 version: 0,
                 config: BTreeMap::new(),
+                timeout: request_timeout(None),
                 client: Client::new(config.transport, manifest.policy(config.source, hosts)),
             })),
             slots: Arc::new(Semaphore::new(manifest.resources.max_concurrency as usize)),
@@ -276,6 +280,7 @@ impl PluginRunner {
     /// Replaces the configuration, keeping only the keys this plugin may read. Calls already
     /// running keep the configuration they started with.
     pub fn set_config(&self, values: BTreeMap<String, String>) {
+        let timeout = request_timeout(values.get(TIMEOUT_KEY));
         let config: BTreeMap<_, _> = values
             .into_iter()
             .filter(|(key, _)| self.manifest.config_keys.contains(key))
@@ -287,13 +292,14 @@ impl PluginRunner {
             })
             .collect();
         let mut settings = self.settings.lock().unwrap_or_else(PoisonError::into_inner);
-        if settings.config == config {
+        if settings.config == config && settings.timeout == timeout {
             return;
         }
         *settings = Arc::new(Settings {
             version: settings.version + 1,
             client: settings.client.with_hosts(self.hosts(&config)),
             config,
+            timeout,
         });
     }
 
@@ -346,6 +352,14 @@ impl PluginRunner {
             config_keys: self.manifest.config_keys.clone(),
         }
     }
+}
+
+/// 10 seconds unless set, and kept between 1 and 60: Python takes any number, but at 0 every
+/// request fails, and beyond a minute a call runs out of time first.
+fn request_timeout(setting: Option<&String>) -> Duration {
+    let seconds = setting.and_then(|text| text.parse::<f64>().ok());
+    let seconds = seconds.filter(|it| it.is_finite()).unwrap_or(10.0);
+    Duration::from_secs_f64(seconds.clamp(1.0, 60.0))
 }
 
 fn deadline(manifest: &Manifest) -> Instant {

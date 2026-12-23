@@ -8,7 +8,6 @@ use plugin_support::types::{cache_read, Host, HttpRequest, HttpResponse, Level};
 
 const SITE: &str = "Javdatabase";
 const DEFAULT_BASE: &str = "https://www.javdatabase.com";
-const TIMEOUT_MS: u32 = 10_000;
 const CACHE_TTL_SECS: u32 = 24 * 60 * 60;
 /// 不存在的番号有时返回很短的 200 页面。
 const MIN_MOVIE_PAGE_CHARS: usize = 5000;
@@ -140,7 +139,6 @@ impl<'h, H: Host> Site<'h, H> {
         let response = self.host.http_get(HttpRequest {
             url: url.to_string(),
             headers: headers.to_vec(),
-            timeout_ms: TIMEOUT_MS,
         });
         let page = match response {
             Ok(response) => {

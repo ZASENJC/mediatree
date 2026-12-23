@@ -334,3 +334,66 @@ async fn a_lost_cover_is_shown_even_when_it_cannot_be_saved() {
     assert_eq!(size(&reply.body), (500, 750));
     assert_eq!(reply.headers["content-type"], "image/jpeg");
 }
+
+// DIFF-140：启用中的插件声明的网站可以取图，停用后不再联网。
+#[tokio::test]
+async fn a_plugins_site_supplies_pictures_while_the_plugin_is_enabled() {
+    let fixture = Fixture::new().await;
+    let site = "https://covers.example";
+    let (cover, still) = (format!("{site}/cover.jpg"), format!("{site}/still.jpg"));
+    let (connection, _) = mt_store::open_and_migrate(&fixture.database()).unwrap();
+    let sql = "UPDATE movies SET cover_remote = ?1, episode_still = ?2,
+                                 javdb_thumbnails = json_array(?2) WHERE id = 5";
+    connection.execute(sql, [&cover, &still]).unwrap();
+    for url in [&cover, &still] {
+        let picture = picture(60, 90, ImageFormat::Jpeg);
+        fixture.upstream.image(url, picture);
+    }
+    let app = fixture.mount().await;
+    let pages = ["cover/5", "episode-still/5", "thumbnail/5/0"].map(|it| format!("/api/{it}"));
+    let statuses = || async {
+        let mut statuses = Vec::new();
+        for page in &pages {
+            statuses.push(app.get(page).await.status.as_u16());
+        }
+        let wanted = json!({ "kind": "cover", "url": format!("{site}/new.jpg") });
+        let stored = app.post("/internal/artwork/fetch", wanted).await;
+        statuses.push(stored.status.as_u16());
+        statuses
+    };
+    let settle = |expected: [u16; 4]| {
+        let statuses = &statuses;
+        async move {
+            for _ in 0..500 {
+                if statuses().await == expected {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            panic!("{:?}, not {expected:?}", statuses().await);
+        }
+    };
+    settle([404, 404, 404, 403]).await;
+    assert_eq!(fixture.upstream.hits(), 0);
+
+    // 刚才被拒绝过的地址不用等一分钟；写错的条目不影响其他插件。
+    fixture.upstream.image(
+        &format!("{site}/new.jpg"),
+        picture(60, 90, ImageFormat::Png),
+    );
+    let host = fixture.world.host();
+    let allow = |hosts: serde_json::Value| host.set_config("plugin_image_hosts", hosts);
+    allow(json!(["https://wrong", "covers.example"]));
+    settle([200, 200, 200, 200]).await;
+    for hop in fixture.upstream.requests.lock().unwrap().iter() {
+        assert_eq!(hop.source, mt_net::Source::ThirdParty);
+        assert!(hop.headers.iter().all(|(name, _)| name != "Referer"));
+    }
+
+    // 停用之后不再联网，已经下载的封面还在。
+    allow(json!([]));
+    settle([404, 404, 404, 200]).await;
+    let hits = fixture.upstream.hits();
+    settle([404, 404, 404, 200]).await;
+    assert_eq!(fixture.upstream.hits(), hits);
+}

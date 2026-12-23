@@ -353,6 +353,22 @@ mod tests {
         assert!(heads.try_recv().is_err());
     }
 
+    // DIFF-140
+    #[tokio::test]
+    async fn an_image_host_of_an_uploaded_plugin_never_leads_to_a_local_address() {
+        let (port, mut heads) = serve(OK).await;
+        let online = online("127.0.0.1", false);
+        let plugins = crate::Hosts::new([format!("covers.example:{port}")]).unwrap();
+        let url = format!("http://covers.example:{port}/a.jpg");
+        let wait = Duration::from_secs(5);
+        let refused = crate::fetch_image(&online, &plugins, &url, &[], wait).await;
+        assert!(
+            matches!(refused, Err(NetError::AddressNotAllowed { .. })),
+            "{refused:?}"
+        );
+        assert!(heads.try_recv().is_err());
+    }
+
     // DIFF-091
     #[tokio::test]
     async fn every_lookup_is_checked_and_only_checked_addresses_are_returned() {

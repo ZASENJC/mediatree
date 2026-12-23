@@ -9,7 +9,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::{repository, Movies, Seed};
 
@@ -49,15 +49,31 @@ impl Drop for Installation {
 impl Installation {
     /// 带三个内置插件，数据库的初始内容是 `seed`。返回时可以请求本模块的接口。
     pub fn start(seed: &Seed) -> Self {
-        Self::build(false, |_| seed.clone())
+        Self::build(None, |_| seed.clone())
     }
 
     /// 另外带上扫描模块。`prepare` 在媒体目录里放好文件，返回数据库的初始内容。
     pub fn with_scans(prepare: impl FnOnce(&Path) -> Seed) -> Self {
-        Self::build(true, prepare)
+        Self::build(Some("scan"), prepare)
     }
 
-    fn build(has_scans: bool, prepare: impl FnOnce(&Path) -> Seed) -> Self {
+    /// 另外带上图片模块。上游只有一张图片，地址是 `url`。
+    pub fn with_picture(seed: &Seed, url: &str) -> Self {
+        Self::build(Some("artwork"), |media| {
+            let upstream = media.with_file_name("upstream");
+            fs::create_dir(&upstream).unwrap();
+            fs::write(upstream.join("picture"), "picture").unwrap();
+            let tape = json!({
+                "replay_key": format!("GET {url}"), "status": 200, "content_type": "image/png",
+                "body_path": "picture",
+                "body_sha256": "2cea274d0bedc39ec4ab6ba9e59ec889e3ed6fb56a1cf088a64d9b383378dc97",
+            });
+            fs::write(upstream.join("tape.jsonl"), tape.to_string()).unwrap();
+            seed.clone()
+        })
+    }
+
+    fn build(extra: Option<&str>, prepare: impl FnOnce(&Path) -> Seed) -> Self {
         let alone = ONE_AT_A_TIME.lock();
         let alone = alone.unwrap_or_else(PoisonError::into_inner);
         let temporary = tempfile::Builder::new()
@@ -65,12 +81,16 @@ impl Installation {
             .tempdir_in("/tmp")
             .unwrap();
         let directory = temporary.path().to_owned();
-        lay_out(&directory.join("app"), has_scans);
+        lay_out(&directory.join("app"), extra);
         for name in ["data", "media"] {
             fs::create_dir(directory.join(name)).unwrap();
         }
         let seed = prepare(&directory.join("media"));
         seed.write(&directory.join("data/browser.db"));
+        let mut upstream = directory.join("upstream");
+        if !upstream.exists() {
+            upstream = repository().join("fixtures/upstream");
+        }
         let free = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = free.local_addr().unwrap().port();
         drop(free);
@@ -87,7 +107,7 @@ impl Installation {
             .env("AUTH_PASS", "a-test-password")
             .env("TMDB_ACCESS_TOKEN", TOKEN)
             .env("MT_NET_OFFLINE", "1")
-            .env("MT_NET_REPLAY_DIR", repository().join("fixtures/upstream"))
+            .env("MT_NET_REPLAY_DIR", upstream)
             .stdin(Stdio::null())
             .stderr(fs::File::create(directory.join("output")).unwrap())
             .spawn()
@@ -169,10 +189,10 @@ impl Installation {
 }
 
 /// 按发布包的布局摆放程序和插件。
-fn lay_out(app: &Path, has_scans: bool) {
+fn lay_out(app: &Path, extra: Option<&str>) {
     let programs = ["mt-host", "mt-storaged", "mt-gateway", "mt-plugin-runner"];
     let mut packages = vec!["host", "storaged", "gateway", "plugin-runner"];
-    packages.extend(has_scans.then_some("scan"));
+    packages.extend(extra);
     let packages: Vec<_> = packages
         .iter()
         .flat_map(|package| ["-p", package])
@@ -196,12 +216,13 @@ fn lay_out(app: &Path, has_scans: bool) {
         Path::new(env!("CARGO_BIN_EXE_mod-metadata")),
         home.join("bin/mod-metadata"),
     );
-    if has_scans {
-        let home = app.join("modules/scan");
-        let program = built.iter().find(|file| file.ends_with("mod-scan"));
-        copy(program.unwrap(), home.join("bin/mod-scan"));
+    if let Some(extra) = extra {
+        let home = app.join("modules").join(extra);
+        let name = format!("mod-{extra}");
+        let program = built.iter().find(|file| file.ends_with(&name));
+        copy(program.unwrap(), home.join("bin").join(name));
         copy(
-            &module.join("../scan/module.json"),
+            &module.join("..").join(extra).join("module.json"),
             home.join("module.json"),
         );
     }

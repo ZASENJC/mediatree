@@ -48,9 +48,11 @@ pub(super) async fn get_internal(State(state): State<Arc<AppState>>, caller: Cal
     let Some(manifest) = state.supervisor.manifest(&caller.module).await else {
         return Err(ApiError::unauthorized());
     };
+    let image_hosts = json!(state.plugins.image_hosts());
     let config = lock(&state.config);
     let auth_state = AuthState::of(&config, state.had_admin);
     let mut settings = config.internal_settings();
+    settings.insert("plugin_image_hosts".to_string(), image_hosts);
     settings.retain(|key, _| manifest.may_read_config(key));
     Ok(Json(json!({
         "version": config.revision(),
