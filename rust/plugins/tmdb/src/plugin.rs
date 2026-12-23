@@ -34,7 +34,7 @@ impl Scraper for Tmdb {
         limit: u32,
     ) -> Result<Vec<Candidate>, Error> {
         let mut api = Api::new(host, ctx.bypass_cache);
-        let rows = detail::search(&mut api, target_kind(ctx, media_type), query);
+        let rows = detail::search(&mut api, target_kind(ctx, media_type), query, None);
         let rows = api.failures.finish((!rows.is_empty()).then_some(rows))?;
         let rows = rows.unwrap_or_default();
         Ok(rows.iter().take(limit as usize).map(candidate).collect())
@@ -106,7 +106,7 @@ fn resolve_collection<H: Host>(api: &mut Api<'_, H>, input: &ResolveInput) -> Op
         names.extend(input.candidate_names.iter().map(String::as_str));
     }
     for query in build_search_queries(&names) {
-        let rows = detail::search(api, Kind::Collection, &query);
+        let rows = detail::search(api, Kind::Collection, &query, None);
         let id = rows.first().and_then(|row| row.non_empty_str("source_id"));
         let found = id.and_then(|id| detail::fetch(api, Kind::Collection, id));
         if let Some(fields) = found.as_ref().and_then(apply_fields) {

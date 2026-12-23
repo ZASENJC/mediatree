@@ -273,6 +273,57 @@ async fn an_unusable_scraper_falls_back_to_the_default() {
     }
 }
 
+// DIFF-014：升级前用旧插件刮削好的影片原样保留，也不再联网。每次任务只说明一次原因。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_library_that_used_a_python_plugin_says_so() {
+    let kept = json!({ "title": "旧资料", "cover_remote": "https://old.example/1.jpg",
+        "scraper_source": "old_one", "source_id": "7" });
+    let seed = Seed::default()
+        .library(ROOT, "old_one")
+        .plugin("old_one", "plugin.py")
+        .movie(ROOT, "Kept", "movie.mkv", &kept)
+        .movie(ROOT, "Lost", "movie.mkv", &json!({}))
+        .movie(ROOT, "New", "movie.mkv", &json!({}));
+    let rig = Rig::new(seed).await;
+    let host = rig.world.host();
+    rig.plugins.script(host, "bangumi", |_| Some(nothing()));
+    rig.plugins.script(host, "tmdb", |call| {
+        let fields = json!({ "title": "New", "cover-remote": "u", "source-id": "1",
+            "scraper-source": "tmdb" });
+        Some(match call["input"]["search_name"].as_str() {
+            Some("New") => resolved(fields, true, false),
+            _ => nothing(),
+        })
+    });
+    let before = row(&rig.movies(), "Kept").clone();
+    let app = rig.app().await;
+    let notice = "“old_one”是旧的 Python 插件，需要按新格式重写后才能使用，\
+                  这个媒体库已改用默认的刮削器";
+    for (index, results) in [(1, (1, 1)), (2, (0, 1))] {
+        rig.scanned(ROOT, "startup");
+        let task = rig.finished(index).await;
+        assert_eq!(task.state, TaskState::Done);
+        let expected = json!([{ "message": notice, "count": 1 }]);
+        assert_eq!(task.result["errors"], expected, "{index}");
+        assert_eq!(task.result["scrape_errors"], 0);
+        let (success, failed) = results;
+        assert_eq!(task.result["success"], success, "{index}");
+        assert_eq!(task.result["failed"], failed, "{index}");
+    }
+    assert_eq!(*row(&rig.movies(), "Kept"), before);
+    let calls = rig.plugins.calls_of("tmdb", "resolve");
+    assert!(calls
+        .iter()
+        .all(|call| call["input"]["search_name"] != "Kept"));
+    assert!(rig.plugins.calls_of("old_one", "resolve").is_empty());
+
+    let lost = row(&rig.movies(), "Lost")["id"].as_i64().unwrap();
+    let uri = format!("/api/movies/{lost}/rescrape");
+    let answer = app.post(&uri, json!({})).await;
+    let detail = answer.json()["detail"].as_str().unwrap().to_owned();
+    assert!(detail.ends_with(notice), "{detail}");
+}
+
 // DIFF-065：刮削出错不中断整库，但要记日志并累计 `scrape_errors`。
 #[tokio::test(flavor = "multi_thread")]
 async fn scrape_errors_are_counted_and_logged() {

@@ -11,7 +11,8 @@ use mt_store::queries::scan::known_files;
 use mt_store::queries::subtitles::subtitle_source;
 use mt_store::queries::watcher::registered_libraries;
 use mt_store::queries::{
-    find_folder_backdrop, get_folder_specials, get_movies, get_recent_watched, MovieQuery,
+    find_folder_backdrop, get_folder_specials, get_movies, get_recent_watched, valid_scraper,
+    MovieQuery, ScraperAvailability,
 };
 use mt_store::{open_readonly, ReadGrant};
 use rusqlite::Connection;
@@ -212,6 +213,21 @@ fn hidden_builtins_stay_visible_to_the_plugin_service() {
         assert_eq!(scraper_plugin(conn, "mine").unwrap().unwrap(), plugins[1]);
         assert!(scraper_plugin(conn, "gone").unwrap().is_none());
     });
+}
+
+// DIFF-014: a Python plugin that was switched on before the upgrade cannot be chosen.
+#[test]
+fn python_plugins_are_not_available() {
+    let wasm = "UPDATE scraper_plugins SET entrypoint='mine.wasm' WHERE name='mine'";
+    for (change, enabled) in [("", &[][..]), (wasm, &["mine"])] {
+        with_changed_store(change, |conn| {
+            let available = ScraperAvailability::load(conn, true).unwrap();
+            assert_eq!(available.enabled_plugins, enabled);
+            assert_eq!(available.disabled_builtins, ["auto"]);
+            let scraper = valid_scraper(Some("mine"), &available);
+            assert_eq!(scraper == "mine", !enabled.is_empty());
+        });
+    }
 }
 
 #[test]

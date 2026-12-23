@@ -55,7 +55,7 @@
       "library_settings": ["*"],
       "library_passwords": ["*"],
       "folder_special_settings": ["*"],
-      "scraper_plugins": ["name", "builtin", "enabled", "deleted"],
+      "scraper_plugins": ["name", "entrypoint", "builtin", "enabled", "deleted"],
       "javdb_cache": ["*"]
     },
     "commands": ["catalog.*", "lease.*"]

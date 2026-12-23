@@ -1,5 +1,6 @@
 //! 媒体库用哪个刮削器，以及它失败之后依次试谁。
 
+use mt_store::queries::library::stored_library_scrapers;
 use mt_store::queries::metadata::{scraper_plugins, ScraperPlugin};
 use mt_store::queries::{get_library_settings, valid_scraper, QueryError, ScraperAvailability};
 use mt_store::ReadOnlyStore;
@@ -13,7 +14,11 @@ pub const MOVIE_SEARCH: &str = "tmdb_movie_search";
 
 /// 当前可用的刮削器。
 #[derive(Debug, Clone)]
-pub struct Scrapers(ScraperAvailability);
+pub struct Scrapers {
+    available: ScraperAvailability,
+    /// 启用着却不能运行的旧 Python 插件：名字和显示名。
+    retired: Vec<(String, String)>,
+}
 
 /// 媒体库的刮削设置。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +27,8 @@ pub struct Library {
     pub enabled: bool,
     /// 没有保存过设置的库按 `auto` 处理，但不算启用了 javdatabase。
     pub configured: bool,
+    /// 原来选的旧 Python 插件的显示名。它不能用了，`scraper` 是代替它的默认刮削器。
+    pub retired: Option<String>,
 }
 
 /// 旧的 Python 插件不能运行（DIFF-014）。
@@ -33,42 +40,77 @@ pub fn is_legacy(plugin: &ScraperPlugin) -> bool {
 impl Scrapers {
     pub fn load(store: &ReadOnlyStore, builtin_enabled: bool) -> Result<Self, QueryError> {
         let connection = store.connection();
-        let mut found = ScraperAvailability::load(connection, builtin_enabled)?;
-        for plugin in scraper_plugins(connection)?.iter().filter(|p| is_legacy(p)) {
-            found.enabled_plugins.retain(|name| *name != plugin.name);
-        }
-        found.default_scraper = found.default_excluding(None);
-        Ok(Self(found))
+        let plugins = scraper_plugins(connection)?.into_iter();
+        let retired = plugins.filter(|plugin| is_legacy(plugin) && plugin.enabled);
+        Ok(Self {
+            available: ScraperAvailability::load(connection, builtin_enabled)?,
+            retired: retired
+                .map(|plugin| match plugin.label.is_empty() {
+                    true => (plugin.name.clone(), plugin.name),
+                    false => (plugin.name, plugin.label),
+                })
+                .collect(),
+        })
     }
 
     pub fn library(&self, store: &ReadOnlyStore, media_root: &str) -> Result<Library, QueryError> {
-        let row = get_library_settings(store.connection(), media_root, &self.0)?;
+        let row = get_library_settings(store.connection(), media_root, &self.available)?;
+        let retired = self.retired_in(store, media_root)?;
         Ok(match row {
             Some(row) => Library {
                 scraper: row.text("scraper").unwrap_or("auto").to_owned(),
                 enabled: row.integer("enabled").unwrap_or(1) != 0,
                 configured: true,
+                retired,
             },
             None => Library {
                 scraper: "auto".to_owned(),
                 enabled: true,
                 configured: false,
+                retired: None,
             },
         })
+    }
+
+    fn retired_in(
+        &self,
+        store: &ReadOnlyStore,
+        media_root: &str,
+    ) -> Result<Option<String>, QueryError> {
+        if self.retired.is_empty() {
+            return Ok(None);
+        }
+        let stored = stored_library_scrapers(store.connection())?.into_iter();
+        let mut stored = stored.filter(|(root, _)| root == media_root);
+        let stored = stored.find_map(|(_, name)| Some(name?.trim().to_lowercase()));
+        let mut retired = self.retired.iter();
+        let retired = retired.find(|(name, _)| stored.as_ref() == Some(name));
+        Ok(retired.map(|(_, label)| label.clone()))
     }
 
     /// 可用的内置刮削器。
     #[must_use]
     pub fn has_builtin(&self, name: &str) -> bool {
-        self.0.builtin_enabled
-            && self.0.builtin_names.iter().any(|known| known == name)
-            && !self.0.disabled_builtins.iter().any(|off| off == name)
+        self.available.builtin_enabled
+            && self
+                .available
+                .builtin_names
+                .iter()
+                .any(|known| known == name)
+            && !self
+                .available
+                .disabled_builtins
+                .iter()
+                .any(|off| off == name)
     }
 
     /// 已启用的上传插件。
     #[must_use]
     pub fn has_plugin(&self, name: &str) -> bool {
-        self.0.enabled_plugins.iter().any(|known| known == name)
+        self.available
+            .enabled_plugins
+            .iter()
+            .any(|known| known == name)
     }
 
     /// 按番号刮削的库。
@@ -80,7 +122,7 @@ impl Scrapers {
     /// 不可用的名字换成默认刮削器。
     #[must_use]
     pub fn normalize(&self, name: Option<&str>) -> String {
-        valid_scraper(name, &self.0)
+        valid_scraper(name, &self.available)
     }
 
     /// 自动刮削依次尝试的步骤。
@@ -136,7 +178,7 @@ impl Scrapers {
     }
 
     fn known_or_auto(&self, name: String) -> String {
-        let builtin = self.0.builtin_names.contains(&name);
+        let builtin = self.available.builtin_names.contains(&name);
         if builtin || self.has_plugin(&name) {
             name
         } else {
@@ -151,6 +193,15 @@ impl Library {
     pub fn allows_javdatabase(&self) -> bool {
         self.configured && self.enabled && self.scraper == JAVDATABASE
     }
+
+    /// 刮削时告诉用户，他选的插件没有用上。
+    #[must_use]
+    pub fn notice(&self) -> Option<String> {
+        let label = self.retired.as_ref()?;
+        Some(format!(
+            "“{label}”是旧的 Python 插件，需要按新格式重写后才能使用，这个媒体库已改用默认的刮削器"
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -162,12 +213,19 @@ mod tests {
         serde_json::from_str(text).unwrap()
     }
 
+    fn scrapers(available: ScraperAvailability) -> Scrapers {
+        Scrapers {
+            available,
+            retired: Vec::new(),
+        }
+    }
+
     #[test]
     fn chains_match_python() {
         let golden = golden(include_str!(
             "../../../../fixtures/golden/metadata_orchestration/chain_structure.json"
         ));
-        let scrapers = Scrapers(ScraperAvailability::default());
+        let scrapers = scrapers(ScraperAvailability::default());
         for row in golden["rows"].as_array().unwrap() {
             let input = row["input"].as_str();
             assert_eq!(row["normalized"], scrapers.normalize(input), "{row}");
@@ -190,7 +248,7 @@ mod tests {
                 }
             }
             found.default_scraper = found.default_excluding(None);
-            let scrapers = Scrapers(found);
+            let scrapers = scrapers(found);
             let label = &state["state"];
             for (name, available) in state["available"].as_object().unwrap() {
                 assert_eq!(*available, scrapers.has_builtin(name), "{label}: {name}");

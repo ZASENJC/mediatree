@@ -46,7 +46,8 @@ use crate::convert::{apply_fields_from_detail, ApplyFields};
 use crate::json;
 use crate::pyjson::Json;
 use mt_naming::{
-    build_search_queries, candidate_title_matches, clean_search_title, is_specific_search_query,
+    build_search_queries, candidate_title_matches, clean_search_title, is_exact_title,
+    is_specific_search_query, release_year, YearFit, YearOf,
 };
 use plugin_support::error::{Error, Failures};
 
@@ -529,6 +530,10 @@ fn resolve_with(
         return Ok(None);
     }
 
+    // Each season is an entry of its own here, so the year of a season counts, and the year
+    // of the series in the name of a season does not.
+    let year = release_year(raw_title).filter(|year| year.of != YearOf::Series);
+    let year = year.map(|year| year.year);
     let mut names = vec![clean_title.as_str(), raw_title, code];
     let queries = build_search_queries(&names);
     let primary_query = queries
@@ -567,13 +572,11 @@ fn resolve_with(
             {
                 seen_original_titles.push(candidate.original_title.clone());
             }
-            let matched = candidate_matches(candidate, &clean_title, query, code)
-                || relaxed_accept(query, &primary_query, results.len(), query);
-            if matched {
-                best = Some(candidate.clone());
-                break;
-            }
         }
+        best = choose(&results, year, &clean_title, |candidate| {
+            candidate_matches(candidate, &clean_title, query, code)
+                || relaxed_accept(query, &primary_query, results.len(), query)
+        });
         if best.is_some() {
             break;
         }
@@ -603,14 +606,10 @@ fn resolve_with(
             if results.is_empty() {
                 continue;
             }
-            for candidate in results.iter().take(MATCH_WINDOW) {
-                let matched = candidate_matches(candidate, &clean_title, query, code)
-                    || relaxed_accept(query, &primary_query, results.len(), query);
-                if matched {
-                    best = Some(candidate.clone());
-                    break;
-                }
-            }
+            best = choose(&results, year, &clean_title, |candidate| {
+                candidate_matches(candidate, &clean_title, query, code)
+                    || relaxed_accept(query, &primary_query, results.len(), query)
+            });
             if best.is_some() {
                 break;
             }
@@ -664,14 +663,10 @@ fn resolve_with(
                 if results.is_empty() {
                     continue;
                 }
-                for candidate in results.iter().take(MATCH_WINDOW) {
-                    let matched = candidate_matches(candidate, &clean_title, query, code)
-                        || relaxed_accept(query, &anchor, results.len(), query);
-                    if matched {
-                        best = Some(candidate.clone());
-                        break;
-                    }
-                }
+                best = choose(&results, year, &clean_title, |candidate| {
+                    candidate_matches(candidate, &clean_title, query, code)
+                        || relaxed_accept(query, &anchor, results.len(), query)
+                });
                 if best.is_some() {
                     break;
                 }
@@ -700,6 +695,27 @@ fn resolve_with(
         // `data["_search_match_passed"] = True` (`:208`).
         search_match_passed: true,
     }))
+}
+
+/// The first match among the leading rows, unless a match further down fits the year in the
+/// name better (DIFF-139). Within a year the exact title goes first.
+fn choose(
+    rows: &[SearchRow],
+    year: Option<i64>,
+    clean_title: &str,
+    is_match: impl Fn(&SearchRow) -> bool,
+) -> Option<SearchRow> {
+    let ranked = rows.iter().enumerate().filter_map(|(index, row)| {
+        let fit = YearFit::of(year, row.release_date.as_deref().unwrap_or(""));
+        let is_named = || {
+            is_exact_title(&row.title, clean_title)
+                || is_exact_title(&row.original_title, clean_title)
+        };
+        let is_considered = fit != YearFit::Other || index < MATCH_WINDOW;
+        (is_considered && is_match(row)).then(|| ((fit, fit != YearFit::Other && !is_named()), row))
+    });
+    let best = ranked.min_by_key(|(rank, _)| *rank);
+    best.map(|(_, row)| row.clone())
 }
 
 /// `candidate_title_matches(candidate, clean_title, query, code)`.

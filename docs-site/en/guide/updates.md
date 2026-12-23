@@ -87,7 +87,7 @@ docker compose up -d
 
 ### After the upgrade
 
-- Python scraper plugins that you uploaded no longer work. Ask the author for a new version, or choose another scraper for the library. Built-in scrapers are not affected.
+- Python scraper plugins that you uploaded no longer work. The author has to rewrite them in the new format. A library that used one switches to the default scraper, and both the library settings and the scrape task say so. Your videos, the information already scraped and playback are not affected. Ask the author for a new version, or choose another scraper for the library. Built-in scrapers are not affected.
 - The first scan after the upgrade records what each file looks like. Renames and moves are recognized from the second scan on. Wait for the first scan to finish before you reorganize files.
 - The first scrape after the update adds cast, ratings and summaries to videos that have an NFO file and a poster. This can take a long time for a large library. You can follow or cancel it under **Tasks** (任务中心) in the settings.
 - If you use a reverse proxy, set [`TRUSTED_PROXIES`](/en/guide/configuration#behind-a-reverse-proxy).

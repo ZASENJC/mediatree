@@ -165,7 +165,8 @@ pub struct ScraperAvailability {
     /// Names of built-in plugins the operator disabled or hid
     /// (`scraper_plugins` rows with `builtin=1`).
     pub disabled_builtins: Vec<String>,
-    /// Names of enabled uploaded plugins (`builtin=0, enabled=1, deleted!=1`).
+    /// Names of enabled uploaded plugins (`builtin=0, enabled=1, deleted!=1`), without the
+    /// Python ones: they cannot run any more (DIFF-014).
     pub enabled_plugins: Vec<String>,
     /// `default_scraper_name_sync()`'s result, used as the last resort.
     pub default_scraper: String,
@@ -203,6 +204,7 @@ impl ScraperAvailability {
             conn,
             "SELECT name, COALESCE(builtin, 0)!=0, \
              COALESCE(enabled, 0)!=0 AND COALESCE(deleted, 0)=0 \
+             AND (COALESCE(builtin, 0)!=0 OR COALESCE(entrypoint, '') NOT LIKE '%.py') \
              FROM scraper_plugins ORDER BY name",
             &[],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),

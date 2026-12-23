@@ -6,7 +6,7 @@ use mt_localmeta::{split_path, DirCache, DiskFs};
 use mt_naming::py::{path_name, path_stem, strip};
 use mt_naming::{
     clean_search_title, dir_videos, extract_imdb_id, extract_jav_code, first_tmdb_token,
-    is_season_folder, parse_anime_filename, title_and_year, title_matches,
+    is_season_folder, parse_anime_filename, release_year, title_and_year, title_matches,
 };
 use mt_store::pyjson::{py_json_dumps, Value as PyValue};
 use mt_store::Row;
@@ -103,6 +103,17 @@ pub fn search_name(folder: &str) -> &str {
     }
 }
 
+/// 平铺存放的影片用来搜索的名字：片名和年份。没有括号的年份可能是片名的一部分，
+/// 插件要分得出来，所以不给它加括号。
+fn film_name(stem: &str) -> String {
+    let stated = release_year(stem).zip(title_and_year(stem));
+    match stated.filter(|(stated, (_, year))| stated.year == *year) {
+        Some((stated, (title, year))) if stated.is_bracketed => format!("{title} ({year})"),
+        Some((_, (title, year))) => format!("{title} {year}"),
+        None => stem.to_owned(),
+    }
+}
+
 /// 影片行里插件会用到的列。
 #[must_use]
 pub fn movie_columns(row: &Row) -> Map<String, Value> {
@@ -186,12 +197,8 @@ impl Subject {
         let (search_name, names) = match clues {
             Clues::Folder => return Self::of_folder(row).await,
             Clues::File { .. } => {
-                let name = title_and_year(stem).map(|(title, year)| format!("{title} ({year})"));
                 let title = parse_anime_filename(path_name(path)).clean_title;
-                (
-                    name.unwrap_or_else(|| stem.to_owned()),
-                    vec![title, stem.to_owned()],
-                )
+                (film_name(stem), vec![title, stem.to_owned()])
             }
             Clues::Show { title, .. } => {
                 // 文件名里还有集标题，只在写了来源 ID 时才有用。

@@ -4716,6 +4716,9 @@ components:
         enabled:
           type: integer
           description: "0 or 1: the SQLite INTEGER column serialised unchanged."
+        scraper_fallback_from:
+          type: string
+          description: "The stored scraper when it cannot be used; `scraper` is what runs instead (DIFF-064, DIFF-014)."
 
     MediaRootItem:
       type: object
