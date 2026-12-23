@@ -3,7 +3,7 @@
 mod support;
 
 use serde_json::{json, Value as Json};
-use storage_api::MAX_UPSERT_ITEMS;
+use storage_api::MAX_MOVES;
 use storaged::{ErrorCode, Service};
 use support::{acquire, rows, seed, service, Lease, Scratch};
 
@@ -21,8 +21,12 @@ INSERT INTO user_data (user_id, item_id, playback_position_ticks, is_favorite)
 INSERT INTO tags (movie_id, tag) VALUES (1, 'favorite'), (2, 'watched');
 INSERT INTO categories (name, movie_ids) VALUES ('mine', '[1, 2]');";
 
-fn change(from: &str, to: &str, forget_scraped: bool) -> Json {
-    json!({ "from": from, "to": to, "forget_scraped": forget_scraped })
+fn change(id: i64, from: &str, to: &str, forget_scraped: bool) -> Json {
+    json!({ "id": id, "from": from, "to": to, "forget_scraped": forget_scraped })
+}
+
+fn skipped(id: i64, reason: &str) -> Json {
+    json!({ "id": id, "reason": reason })
 }
 
 fn args(moves: impl Into<Json>) -> Json {
@@ -52,17 +56,17 @@ fn diff_111_a_renamed_movie_keeps_its_id_and_what_users_did() {
     let (service, lease) = started(&scratch);
     let before = history(&service);
     let moves = json!([
-        change("/a/x/1.mkv", "/a/x/01.mkv", false),
-        change("/a/x/2.mkv", "/a/y/2.mkv", false),
-        change("/a/unknown.mkv", "/a/new.mkv", false),
+        change(1, "/a/x/1.mkv", "/a/x/01.mkv", false),
+        change(2, "/a/x/2.mkv", "/a/y/2.mkv", false),
+        change(2, "/a/unknown.mkv", "/a/new.mkv", false),
     ]);
     let done = lease.run(&service, NAME, args(moves.clone()));
-    assert_eq!(done, json!({ "moved": 2 }));
+    let unknown = skipped(2, "changed");
+    assert_eq!(done, json!({ "moved": 2, "skipped": [unknown] }));
     // A scan that was killed after this command may send it again.
-    assert_eq!(
-        lease.run(&service, NAME, args(moves)),
-        json!({ "moved": 0 })
-    );
+    let again = lease.run(&service, NAME, args(moves));
+    let changed = [1, 2, 2].map(|id| skipped(id, "changed"));
+    assert_eq!(again, json!({ "moved": 0, "skipped": changed }));
     assert_eq!(history(&service), before);
 
     let sql = "SELECT id, path, title, tmdb_id, overview, cover_local, cover_remote, \
@@ -109,7 +113,7 @@ fn diff_111_forgetting_clears_what_clear_scraped_clears() {
     );
     let clear = json!({ "media_root": "/c", "reason": "scraper_disabled" });
     acquire(&service, "/c", "metadata@1").run(&service, "metadata.clear_scraped", clear);
-    let moves = json!([change("/a/x/1.mkv", "/a/x/01.mkv", true)]);
+    let moves = json!([change(1, "/a/x/1.mkv", "/a/x/01.mkv", true)]);
     lease.run(&service, NAME, args(moves));
 
     let from_the_name = ["clean_title", "display_title", "episode_number"];
@@ -136,8 +140,8 @@ fn diff_111_pictures_the_user_chose_outlive_a_new_identity() {
          fanart_local='00112233445566ff' WHERE id=2",
     );
     let moves = json!([
-        change("/a/x/1.mkv", "/a/y/1.mkv", true),
-        change("/a/x/2.mkv", "/a/y/2.mkv", true),
+        change(1, "/a/x/1.mkv", "/a/y/1.mkv", true),
+        change(2, "/a/x/2.mkv", "/a/y/2.mkv", true),
     ]);
     lease.run(&service, NAME, args(moves));
     let sql = "SELECT cover_local, cover_remote, fanart_local FROM movies \
@@ -146,26 +150,145 @@ fn diff_111_pictures_the_user_chose_outlive_a_new_identity() {
         rows(&service, sql),
         [
             json!([null, null, null]),
-            json!(["fedcba9876543210", null, "00112233445566ff"]),
+            json!(["fedcba9876543210", "", "00112233445566ff"]),
         ]
     );
 }
 
 #[test]
-fn diff_111_a_taken_target_keeps_both_rows() {
+fn diff_111_what_the_user_entered_stays_without_a_source() {
+    let scratch = Scratch::new("entered");
+    let (service, lease) = started(&scratch);
+    seed(
+        &service,
+        r#"UPDATE movies SET title='Mine', actress='Somebody', release_date='2020-01-01',
+             tmdb_type='tv', tmdb_season=1, tmdb_episode=2, episode_number=2 WHERE id=2;
+           INSERT INTO movies (id, path, code, media_root, clean_title, title, local_metadata)
+             VALUES (4, '/a/x/4.mkv', '4', '/a', 'Four', 'From NFO', '{"nfo":{"title":"From NFO"}}');"#,
+    );
+    let moves = json!([
+        change(2, "/a/x/2.mkv", "/a/x/3.mkv", true),
+        change(4, "/a/x/4.mkv", "/a/x/5.mkv", true),
+    ]);
+    lease.run(&service, NAME, args(moves));
+    let sql = "SELECT title, actress, release_date, clean_title, tmdb_type, tmdb_season, \
+               tmdb_episode, episode_number FROM movies WHERE id IN (2, 4) ORDER BY id";
+    let nothing = json!(null);
+    assert_eq!(
+        rows(&service, sql),
+        [
+            json!([
+                "Mine",
+                "Somebody",
+                "2020-01-01",
+                nothing,
+                nothing,
+                nothing,
+                nothing,
+                nothing
+            ]),
+            json!([nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing]),
+        ]
+    );
+}
+
+/// The ids by path.
+fn paths(service: &Service) -> Vec<Json> {
+    rows(service, "SELECT path, id FROM movies ORDER BY path")
+}
+
+#[test]
+fn diff_111_files_may_swap_and_shift_their_names() {
+    let scratch = Scratch::new("shift");
+    let (service, lease) = started(&scratch);
+    seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root) VALUES
+           (4, '/a/s/1.mkv', '1', '/a'), (5, '/a/s/2.mkv', '2', '/a'), (6, '/a/s/3.mkv', '3', '/a')",
+    );
+    let before = history(&service);
+    let moves = json!([
+        change(1, "/a/x/1.mkv", "/a/x/2.mkv", false),
+        change(2, "/a/x/2.mkv", "/a/x/1.mkv", false),
+        change(4, "/a/s/1.mkv", "/a/s/2.mkv", false),
+        change(5, "/a/s/2.mkv", "/a/s/3.mkv", false),
+        change(6, "/a/s/3.mkv", "/a/s/4.mkv", false),
+    ]);
+    let done = lease.run(&service, NAME, args(moves.clone()));
+    assert_eq!(done, json!({ "moved": 5, "skipped": [] }));
+    let after = [
+        json!(["/a/s/2.mkv", 4]),
+        json!(["/a/s/3.mkv", 5]),
+        json!(["/a/s/4.mkv", 6]),
+        json!(["/a/x/1.mkv", 2]),
+        json!(["/a/x/2.mkv", 1]),
+        json!(["/b/1.mkv", 3]),
+    ];
+    assert_eq!(paths(&service), after);
+    // Not shifted once more.
+    let again = lease.run(&service, NAME, args(moves));
+    assert_eq!(again["moved"], 0);
+    assert_eq!(paths(&service), after);
+    assert_eq!(history(&service), before);
+}
+
+#[test]
+fn diff_111_a_row_without_user_data_makes_room() {
+    let scratch = Scratch::new("room");
+    let (service, lease) = started(&scratch);
+    seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root, scraper_source, title) VALUES
+           (4, '/a/y/1.mkv', '1', '/a', 'tmdb', 'Scraped too')",
+    );
+    let before = history(&service);
+    let moves = json!([change(1, "/a/x/1.mkv", "/a/y/1.mkv", false)]);
+    let done = lease.run(&service, NAME, args(moves));
+    assert_eq!(done, json!({ "moved": 1, "skipped": [] }));
+    let after = [
+        json!(["/a/x/2.mkv", 2]),
+        json!(["/a/y/1.mkv", 1]),
+        json!(["/b/1.mkv", 3]),
+    ];
+    assert_eq!(paths(&service), after);
+    assert_eq!(history(&service), before);
+}
+
+#[test]
+fn diff_111_a_taken_target_stops_everything_behind_it() {
     let scratch = Scratch::new("taken");
     let (service, lease) = started(&scratch);
-    let (movies, before) = (
-        rows(&service, "SELECT * FROM movies ORDER BY id"),
-        history(&service),
+    seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root) VALUES
+           (4, '/a/s/1.mkv', '1', '/a'), (5, '/a/s/2.mkv', '2', '/a'), (6, '/a/s/3.mkv', '3', '/a/'),
+           (7, '/a/s/7.mkv', '7', '/a');
+         INSERT INTO tags (movie_id, tag) VALUES (5, 'favorite');",
     );
-    let moves = json!([change("/a/x/1.mkv", "/a/x/2.mkv", true)]);
-    assert_eq!(
-        lease.run(&service, NAME, args(moves)),
-        json!({ "moved": 0 })
-    );
-    assert_eq!(rows(&service, "SELECT * FROM movies ORDER BY id"), movies);
-    assert_eq!(history(&service), before);
+    let (before, users) = (paths(&service), history(&service));
+    let moves = json!([
+        change(1, "/a/x/1.mkv", "/a/x/2.mkv", true),
+        change(4, "/a/s/1.mkv", "/a/s/2.mkv", true),
+        // The same folder, stored as another library.
+        change(5, "/a/s/2.mkv", "/a/s/3.mkv", true),
+        change(7, "/a/s/7.mkv", "/a/s/1.mkv", true),
+    ]);
+    let done = lease.run(&service, NAME, args(moves));
+    assert_eq!(done["moved"], 1);
+    let mut reasons = done["skipped"].as_array().unwrap().clone();
+    reasons.sort_by_key(|skipped| skipped["id"].as_i64());
+    let expected = [
+        skipped(1, "in_use"),
+        skipped(4, "in_use"),
+        skipped(5, "taken"),
+    ];
+    assert_eq!(reasons, expected);
+    // The row of 4 could not move, but nobody will miss it.
+    let mut after = before;
+    after.retain(|row| row[1] != 4 && row[1] != 7);
+    after.insert(0, json!(["/a/s/1.mkv", 7]));
+    assert_eq!(paths(&service), after);
+    assert_eq!(history(&service), users);
 }
 
 #[test]
@@ -178,21 +301,21 @@ fn diff_111_a_move_stays_inside_its_library() {
     };
     for to in ["/b/2.mkv", "/ab/1.mkv", "/a/", "/a", "/a/../b/2.mkv", ""] {
         let moves = json!([
-            change("/a/x/2.mkv", "/a/ok.mkv", false),
-            change("/a/x/1.mkv", to, false),
+            change(2, "/a/x/2.mkv", "/a/ok.mkv", false),
+            change(1, "/a/x/1.mkv", to, false),
         ]);
         assert_eq!(rejected(args(moves)), ErrorCode::ScopeMismatch, "{to}");
     }
     let other = json!({ "media_root": "/b", "moves": [] });
     assert_eq!(rejected(other), ErrorCode::ScopeMismatch);
-    let many = vec![change("/a/x/1.mkv", "/a/x/1.mkv", false); MAX_UPSERT_ITEMS + 1];
+    let many = vec![change(1, "/a/x/1.mkv", "/a/x/1.mkv", false); MAX_MOVES + 1];
     assert_eq!(rejected(args(many)), ErrorCode::InvalidArguments);
 
     // Another library's movie is not found under this one.
-    let moves = json!([change("/b/1.mkv", "/a/1.mkv", false)]);
+    let moves = json!([change(3, "/b/1.mkv", "/a/1.mkv", false)]);
     assert_eq!(
         lease.run(&service, NAME, args(moves)),
-        json!({ "moved": 0 })
+        json!({ "moved": 0, "skipped": [skipped(3, "changed")] })
     );
     let paths = rows(&service, "SELECT path FROM movies ORDER BY id");
     assert_eq!(

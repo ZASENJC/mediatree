@@ -6,6 +6,7 @@
 
 mod anime;
 mod clean;
+mod dashed;
 mod ids;
 mod infer;
 mod matching;

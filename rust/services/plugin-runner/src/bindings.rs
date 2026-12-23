@@ -5,7 +5,6 @@ wasmtime::component::bindgen!({
     world: "scraper-plugin",
     imports: { default: async },
     exports: { default: async },
-    additional_derives: [serde::Serialize],
 });
 
 pub use mediatree::scraper::{host, types};

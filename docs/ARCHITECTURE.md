@@ -73,7 +73,7 @@ flowchart TB
 | `services/host` | 可用 | 插件安装前自检、退出时清理遗留子进程、应用包选择 |
 | `services/gateway` | 可用，已评审 | 评审发现的登录限速、连接超时和改密后断开事件流 |
 | `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | — |
-| `services/plugin-runner` | 可用，已评审 | 上传插件的总内存、日志和返回值上限 |
+| `services/plugin-runner` | 可用，已评审 | — |
 | `crates/sdk`、`mt-ipc`、`mt-fs`、`mt-net`、`mt-proc`、`mt-auth` | 可用 | — |
 
 ### 业务模块与插件

@@ -256,11 +256,11 @@ pub struct Gateway {
     /// Held while the stored credentials are read or written, so an older answer from the
     /// host can never replace a newer one.
     pub(crate) auth_turn: Mutex<()>,
-    pub(crate) throttle: Throttle,
+    pub(crate) throttle: Arc<Throttle>,
     /// Whether the missing `TRUSTED_PROXIES` was reported.
     pub(crate) proxy_notice: Once,
     /// PBKDF2 is deliberately slow; this keeps guesses from occupying every core.
-    pub(crate) password_checks: Semaphore,
+    pub(crate) password_checks: Arc<Semaphore>,
     pub(crate) downloads: Mutex<DownloadStore>,
     /// Admissions include codecs awaiting blocking-pool cleanup.
     pub(crate) gzip_slots: GzipSlots,
@@ -303,9 +303,9 @@ impl Gateway {
                 0,
             ))),
             auth_turn: Mutex::default(),
-            throttle: Throttle::new(throttle),
+            throttle: Arc::new(Throttle::new(throttle)),
             proxy_notice: Once::new(),
-            password_checks: Semaphore::new((parallelism / 2).clamp(1, 4)),
+            password_checks: Arc::new(Semaphore::new((parallelism / 2).clamp(1, 4))),
             downloads: Mutex::default(),
             gzip_slots: GzipSlots::new(parallelism),
             index_html: files.index(),

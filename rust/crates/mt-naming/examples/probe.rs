@@ -30,6 +30,7 @@ fn probe(name: &str, other: &str) -> Value {
     let media = infer_tmdb_media_type(&hints, &[name]);
     json!({
         "anime": [info.clean_title, info.episode, info.episode_label, info.display_title],
+        "season_in_name": info.season,
         "title_key": normalize_title_key(name),
         "extension": strip_known_extension(name),
         "language_suffix": strip_language_suffix(name),

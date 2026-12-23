@@ -45,8 +45,15 @@ DDP5.1 TrueHD7.1 10bit Ma10p_1080p WEB-DL WEBRip BluRay BDRip HDTV Baha CR NF AM
 .eng.srt .ass .mkv .mp4 .AVI .tar.gz tmdbid=603 [tmdbid=tv:1399] tmdb-movie-27205 {tmdb-680} TMDB: tmdb.tv.95479
 [tmdbid=] [imdbid-tt0133093] tt1375666 ABP-123 SSIS_001 abc456 FC2-PPV-1234567 hhd800.com@SSNI-456 x@y CD1
 Disc.2 Part 3 Pt02 Specials SP Season 3 Cour 2 葬送的芙莉莲 進撃の巨人 銀魂 が ー ｶﾞ 한국어 Ｆｕｌｌ１２ Été naïve
-İstanbul ırmak ſs K Ⅳ ① ² ½ ٣ ٠٥ १२ 𝟙𝟚 😀 数字修复 内封 简繁 双语 字幕组 It it's “Quoted” ‘x’ … — – _ . , : ! ？
+İstanbul ırmak ſs K Ⅳ ① ² ½ ٣ ٠٥ १२ 𝟙𝟚 😀 数字修复 内封 简繁 双语 字幕组 (1080p) [F02B9CEE] END It it's “Quoted” ‘x’ … — – _ . , : ! ？
 """.split()
+DASHED = """
+[SubsPlease] Sousou no Frieren - 01 (1080p) [F02B9CEE].mkv|[Erai-raws] Show S2 - 03v2 [1080p][Multiple Subtitle].mkv
+[LoliHouse] Show - 12.5 [WebRip 1080p HEVC-10bit AAC SRTx2].mkv|[ANi] 葬送的芙莉蓮 第二季 - 01 [1080P][Baha][CHT].mp4
+[SubsPlease] One Piece - 1100 (1080p) [ABC12345].mkv|[G] Show 2nd Season - 05 - 100 Percent [1080p].mkv
+[Commie]_Show_-_05v2_[BD_720p_AAC]_[AB12CD34].mkv|[Eclipse] CLANNAD - 01-02 (848x480 h264) [AB12CD34].mkv
+Blade Runner - 2049 [1080p].mkv|Apollo - 13 (1995) [1080p].mkv|Show Season 3 - 05 1080p WEB-DL.mkv|Apollo - 13.mkv
+""".strip().replace("\n", "|").split("|")
 CHARS = list(" .-_[](){}【】（）@#&+'\"0123456789aAzZiIsS\n\t\r\u3000\u00a0\u001c\u001f\u0085\u200b\u0301\u3099")
 
 
@@ -55,7 +62,9 @@ def seeds() -> list[str]:
     names = [case["name"] for case in inputs["filename_cases"]]
     names += [text for pair in inputs["title_match_pairs"] for text in (pair["scraped"], pair["folder"])]
     names += [case["raw_title"] for case in inputs["search_query_cases"]]
-    return [name for name in names if name]
+    # A twentieth of all names, however many the golden input has.
+    names = [name for name in names if name]
+    return names + DASHED * (len(names) // (20 * len(DASHED)) + 1)
 
 
 def is_known(char: str) -> bool:
@@ -106,7 +115,7 @@ LOOSE_EPISODE = re.compile(
 
 def loose_episode(name: str) -> int | None:
     episode = an.extract_episode_number(name)
-    if episode is None and (match := LOOSE_EPISODE.search(name)):
+    if episode is None and not an.parse_anime_filename(name).episode_label and (match := LOOSE_EPISODE.search(name)):
         episode = int(next(group for group in match.groups() if group is not None))
     return episode
 
@@ -118,6 +127,7 @@ def probe(name: str, other: str) -> dict:
     number = re.search(r"\d+", name)
     return {
         "anime": [info.clean_title, info.episode, info.episode_label, info.display_title],
+        "season_in_name": an.season_in_name(name),
         "title_key": an.normalize_title_key(name),
         "extension": an.strip_known_extension(name),
         "language_suffix": an.strip_language_suffix(name),

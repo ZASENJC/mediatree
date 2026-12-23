@@ -7,12 +7,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use contracts::manifest::ConfigKey;
 use contracts::ModuleManifest;
+use mt_fs::{read_capped, Contained, Root};
+use mt_proc::Pool;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::Mutex;
 
-use crate::application::{program_in, subdirectories, Application};
+use crate::application::{subdirectories, Application};
 use crate::capabilities::Registry;
 use crate::http::lock;
 use crate::lifecycle::Policy;
@@ -20,10 +23,17 @@ use crate::runtime_db::RuntimeDb;
 use crate::supervisor::{Command, ModuleSpec, Supervisor};
 use crate::version::version_weight;
 
+mod install;
+
 /// The `host_facts` entry holding the last decision for every plugin.
 const REMEMBERED: &str = "plugins";
 /// `data/plugins/cache/` belongs to the runners.
 const RESERVED: &str = "cache";
+/// Below `data/plugins/`: where the metadata module unpacks uploads.
+const STAGING: &str = ".staging";
+/// Below a plugin's directory: the version being replaced.
+const REPLACED: &str = ".replaced";
+const MAX_DOCUMENT: usize = 1024 * 1024;
 
 /// Why a plugin command failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -100,6 +110,8 @@ pub struct Plugins {
     runtime: Arc<std::sync::Mutex<RuntimeDb>>,
     /// Held for the whole of a command, so two never interleave.
     choices: Mutex<Choices>,
+    /// Trial starts of uploaded plugins, one at a time.
+    checks: Pool,
 }
 
 impl Plugins {
@@ -117,7 +129,7 @@ impl Plugins {
         let choices = remembered
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        Self {
+        let plugins = Self {
             application,
             installed: data_dir.join("plugins"),
             builtin_by_default,
@@ -125,7 +137,10 @@ impl Plugins {
             registry,
             runtime,
             choices: Mutex::new(choices),
-        }
+            checks: Pool::new(1),
+        };
+        plugins.clear_staging();
+        plugins
     }
 
     /// Every installed plugin, by name.
@@ -217,7 +232,12 @@ impl Plugins {
         let mut choice = self.choice(&package, &choices);
         if choice.enabled {
             self.end(name).await;
-            self.run(&package, version).await?;
+            if let Err(error) = self.run(&package, version).await {
+                // Back to the version that worked, if it is still there.
+                self.end(name).await;
+                let _ = self.resume(&package, choice.version.as_deref()).await;
+                return Err(error);
+            }
             choice.version = package
                 .version(version)
                 .filter(|_| !package.builtin)
@@ -343,7 +363,7 @@ impl Plugins {
             let shipped = builtin.join(&name);
             let is_builtin = shipped.join("plugin.json").is_file();
             let versions = if is_builtin {
-                let version = document(&shipped).map(|found| found.version);
+                let version = document(&name, &shipped).map(|found| found.version);
                 vec![(version.unwrap_or_default(), shipped)]
             } else {
                 let dir = self.installed.join(&name);
@@ -375,35 +395,25 @@ impl Plugins {
                 version.unwrap_or("")
             ))
         })?;
-        let document = document(dir).map_err(invalid)?;
-        if document.id != *name {
-            return Err(invalid(format!("清单里的 id 是 {}", document.id)));
+        let mut document = document(name, dir).map_err(invalid)?;
+        if !package.builtin {
+            document.config_keys.retain(|key| !is_credential(key));
         }
-        if let Some(kind) = document.kind.filter(|kind| kind != "wasm-plugin") {
-            return Err(invalid(format!("不支持的类型 {kind}")));
-        }
-        if document
-            .config_keys
-            .iter()
-            .any(|key| key.starts_with("auth_"))
-        {
-            return Err(invalid("插件不能读取账号设置".to_string()));
-        }
-        let wasm = program_in(dir, &document.entry).map_err(invalid)?;
+        let wasm = program(dir, &document.entry).map_err(invalid)?;
         let manifest = runner_manifest(name, version, &document.config_keys).map_err(invalid)?;
-        let origin = if package.builtin { "builtin" } else { "user" };
-        Ok(ModuleSpec::new(
-            manifest,
-            self.application.plugin_runner(),
-            Policy::Supervised,
-        )
-        .with_env("MT_PLUGIN_ID", name)
-        .with_env(
-            "MT_PLUGIN_MANIFEST",
-            dir.join("plugin.json").to_string_lossy(),
-        )
-        .with_env("MT_PLUGIN_WASM", wasm.to_string_lossy())
-        .with_env("MT_PLUGIN_ORIGIN", origin))
+        let runner = self.application.plugin_runner();
+        let spec = ModuleSpec::new(manifest, runner, Policy::Supervised)
+            .with_env("MT_PLUGIN_ID", name)
+            .with_env(
+                "MT_PLUGIN_MANIFEST",
+                dir.join("plugin.json").to_string_lossy(),
+            )
+            .with_env("MT_PLUGIN_WASM", wasm.as_path().to_string_lossy());
+        Ok(if package.builtin {
+            spec.with_env("MT_PLUGIN_ORIGIN", "builtin")
+        } else {
+            spec
+        })
     }
 }
 
@@ -442,11 +452,36 @@ fn is_plugin_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
-fn document(dir: &Path) -> Result<Document, String> {
-    let path = dir.join("plugin.json");
-    let text = std::fs::read_to_string(&path)
-        .map_err(|error| format!("无法读取 {}：{error}", path.display()))?;
-    serde_json::from_str(&text).map_err(|error| format!("{} 格式不对：{error}", path.display()))
+/// Reads and checks the `plugin.json` of the plugin `name`.
+fn document(name: &str, dir: &Path) -> Result<Document, String> {
+    let unreadable = |error: &dyn std::fmt::Display| format!("无法读取 plugin.json：{error}");
+    let file = Root::new(dir)
+        .and_then(|root| root.resolve_existing("plugin.json"))
+        .map_err(|error| unreadable(&error))?;
+    let bytes = read_capped(&file, MAX_DOCUMENT).map_err(|error| unreadable(&error))?;
+    let document: Document =
+        serde_json::from_slice(&bytes).map_err(|error| format!("plugin.json 格式不对：{error}"))?;
+    if document.id != name {
+        return Err(format!("清单里的 id 是 {}", document.id));
+    }
+    match document.kind.as_deref() {
+        None | Some("wasm-plugin") => Ok(document),
+        Some(kind) => Err(format!("不支持的类型 {kind}")),
+    }
+}
+
+/// The component, which must not lie outside `dir`.
+fn program(dir: &Path, entry: &str) -> Result<Contained, String> {
+    Root::new(dir)
+        .and_then(|root| root.resolve_existing(entry))
+        .ok()
+        .filter(|program| program.open().is_ok())
+        .ok_or_else(|| format!("入口文件 {entry} 不存在，或不在插件目录里"))
+}
+
+/// What an uploaded plugin never gets, even if it asks for it.
+fn is_credential(key: &str) -> bool {
+    ConfigKey::new(key).is_sensitive() || key == "tmdb_api_key"
 }
 
 /// The module manifest of the runner process that hosts one plugin.

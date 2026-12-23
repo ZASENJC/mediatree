@@ -312,3 +312,40 @@ fn a_rescan_through_the_command_keeps_the_id_and_the_title() {
         [json!(["CMD-002", "Command Title"])]
     );
 }
+
+#[test]
+fn diff_116_a_title_from_the_file_name_follows_it() {
+    let scratch = Scratch::new("upsert-derived-title");
+    let service = support::service(&scratch);
+    let lease = support::acquire(&service, "/media/upsert", "scan@1");
+    let upsert = |file: &str, name: &str| {
+        let item = json!({
+            "path": format!("/media/upsert/Show/{file}.mkv"), "media_root": "/media/upsert",
+            "code": name, "title": name, "clean_title": name, "folder_levels": "Show",
+        });
+        lease.run(&service, "scan.upsert_movies", json!({ "items": [item] }));
+    };
+    let files = ["derived", "edited", "scraped"];
+    for file in files {
+        upsert(file, "Show - 01 F02B9CEE");
+    }
+    support::seed(
+        &service,
+        "UPDATE movies SET title='Mine' WHERE path LIKE '%/edited.mkv';
+         UPDATE movies SET scraper_source='tmdb' WHERE path LIKE '%/scraped.mkv';",
+    );
+    for file in files {
+        upsert(file, "Show");
+    }
+    assert_eq!(
+        support::rows(
+            &service,
+            "SELECT title, clean_title FROM movies ORDER BY path"
+        ),
+        [
+            json!(["Show", "Show"]),
+            json!(["Mine", "Show"]),
+            json!(["Show - 01 F02B9CEE", "Show"]),
+        ]
+    );
+}

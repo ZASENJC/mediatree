@@ -106,7 +106,7 @@ fn has_journal(path: &Path) -> bool {
 }
 
 /// Makes the renames and removals in the directory of `path` durable.
-fn sync_directory(path: &Path) -> Result<(), StoragedError> {
+pub(crate) fn sync_directory(path: &Path) -> Result<(), StoragedError> {
     let directory = path.parent().unwrap_or(Path::new("."));
     match File::open(directory).and_then(|directory| directory.sync_all()) {
         // Some network and desktop mounts cannot sync a directory at all.

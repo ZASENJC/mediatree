@@ -11,6 +11,7 @@ pub mod library;
 pub mod metadata;
 pub mod moves;
 pub mod plugins;
+pub mod removed;
 pub mod scan;
 pub mod user_state;
 
@@ -21,6 +22,7 @@ use serde_json::{json, Value as Json};
 use storage_api::{args, CommandName, ErrorCode, Scope, StoragedError};
 
 use crate::log::Field;
+use crate::removed::Archive;
 
 /// The main-content predicate; a NULL role is a main row.
 pub(crate) const MAIN_ONLY: &str = "COALESCE(content_role, 'main') != 'special'";
@@ -50,6 +52,8 @@ pub struct Outcome {
     pub rows: u64,
     /// An audit line to write once the transaction has committed.
     pub audit: Option<Audit>,
+    /// Movies to take out of the archive once the transaction has committed.
+    pub restored: Vec<String>,
 }
 
 impl Outcome {
@@ -60,6 +64,7 @@ impl Outcome {
             result,
             rows,
             audit: None,
+            restored: Vec::new(),
         }
     }
 
@@ -86,6 +91,8 @@ pub struct Context<'a> {
     pub scope: Option<&'a Scope>,
     /// `ENABLE_BUILTIN_SCRAPER_PLUGINS`.
     pub builtin_scrapers: bool,
+    /// The removed movies.
+    pub archive: &'a Archive,
 }
 
 impl Context<'_> {
@@ -124,7 +131,8 @@ pub fn execute(
     use CommandName as C;
     match command {
         C::ScanUpsertMovies => scan::upsert_movies(tx, &parse(command, args)?, ctx),
-        C::ScanCleanupMissing => scan::cleanup_missing(tx, &parse(command, args)?, ctx),
+        C::ScanRemoveMovies => removed::remove_movies(tx, &parse(command, args)?, ctx),
+        C::ScanRestoreMovies => removed::restore_movies(tx, &parse(command, args)?, ctx),
         C::ScanMoveMovies => moves::move_movies(tx, &parse(command, args)?, ctx),
         C::ScanRegisterLibraries => library::register(tx, &parse(command, args)?, ctx),
         C::UserStateSaveProgressWithWatched => {

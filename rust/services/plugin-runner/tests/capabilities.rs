@@ -172,6 +172,30 @@ async fn configuration_is_limited_to_declared_keys_and_can_change() {
     );
 }
 
+#[tokio::test]
+async fn an_uploaded_plugin_does_not_see_credentials_in_an_address() {
+    let load = |source| {
+        let mut config = config(Arc::new(Upstream::default()));
+        config.source = source;
+        PluginRunner::load(config)
+    };
+    let (builtin, third_party) = (load(Source::Builtin), load(Source::ThirdParty));
+    let (builtin, third_party) = (builtin.await.unwrap(), third_party.await.unwrap());
+    for (value, visible) in [
+        ("https://me:pw@a.example/x?y=1", "https://a.example/x?y=1"),
+        ("http://token@a.example:81/", "http://a.example:81/"),
+        ("https://a.example", "https://a.example"),
+        ("me@example", "me@example"),
+    ] {
+        let read = |visible| format!("cfg: hello.api_key -> Some({visible:?})");
+        builtin.set_config(strings([("hello.api_key", value)]));
+        assert_eq!(report(&builtin, "cfg:hello.api_key").await, read(value));
+        third_party.set_config(strings([("hello.api_key", value)]));
+        let seen = report(&third_party, "cfg:hello.api_key").await;
+        assert_eq!(seen, read(visible));
+    }
+}
+
 /// The example plugin as a built-in one that also follows the address in its config key.
 fn mirrored(upstream: Arc<Upstream>) -> RunnerConfig {
     let mut config = config(upstream);

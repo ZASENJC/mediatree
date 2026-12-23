@@ -84,6 +84,74 @@ async fn diff_111_scraped_data_stays_unless_the_name_means_something_else() {
     assert_eq!(published.len(), 3, "scraping starts after every scan");
 }
 
+/// What Python has stored for these names: no episode, and a code from the checksum.
+const PYTHON_ERA: &str = "
+UPDATE movies SET code='F-02', episode_number=NULL, tmdb_type=NULL, tmdb_season=NULL, tmdb_episode=NULL,
+  clean_title='Sousou no Frieren - 0' || id || ' F02B9CEE',
+  title='Sousou no Frieren - 0' || id || ' F02B9CEE', display_title='Sousou no Frieren - 0' || id || ' F02B9CEE';
+UPDATE movies SET title='葬送的芙莉莲', bangumi_id='400602', overview='简介', scraper_source='bangumi',
+  cover_remote='https://img/7.jpg', cover_local='0123456789abcdef' WHERE id < 3;
+UPDATE user_data SET is_favorite=1;";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_116_the_first_scan_after_the_upgrade_keeps_scraped_data() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    let file = |name: &str| format!("anime/Frieren/{name}.mkv");
+    let old = |episode| {
+        file(&format!(
+            "[SubsPlease] Sousou no Frieren - 0{episode} (1080p) [F02B9CEE]"
+        ))
+    };
+    for episode in 1..=3 {
+        rig.write(&old(episode), episode);
+    }
+    let module = rig.spawn(1).await;
+    rig.scan(&module, &root).await;
+    for movie in rig.movies() {
+        rig.watch(&movie, 60.0).await;
+    }
+    rig.edit(PYTHON_ERA);
+    rig.remove_record();
+    let users = rig.column(USER_STATE);
+    let movies = rig.movies();
+
+    let details =
+        "SELECT concat_ws('|', id, title, bangumi_id, overview, cover_remote, cover_local, \
+                   code, display_title, episode_number) FROM movies ORDER BY id";
+    let scraped = "葬送的芙莉莲|400602|简介|https://img/7.jpg|0123456789abcdef";
+    let named = |episode| format!("Sousou no Frieren|Sousou no Frieren - EP0{episode}|{episode}");
+    rig.scan(&module, &root).await;
+    let expected = [
+        format!("1|{scraped}|{}", named(1)),
+        format!("2|{scraped}|{}", named(2)),
+        format!("3|Sousou no Frieren|{}", named(3)),
+    ];
+    assert_eq!(rig.column(details), expected);
+    assert_eq!(rig.movies(), movies);
+
+    // From now on renames count, by what the new rules read in both names.
+    let rename = |from: String, to: String| {
+        fs::rename(rig.media.join(from), rig.media.join(to)).unwrap();
+    };
+    rename(
+        old(1),
+        file("[Erai-raws] Sousou no Frieren - 01 [1080p][Multiple Subtitle]"),
+    );
+    rename(
+        old(2),
+        file("[SubsPlease] Sousou no Frieren - 05 (1080p) [0A1B2C3D]"),
+    );
+    rig.scan(&module, &root).await;
+    let expected = [
+        format!("1|{scraped}|{}", named(1)),
+        format!("2|Sousou no Frieren|{}", named(5)),
+        format!("3|Sousou no Frieren|{}", named(3)),
+    ];
+    assert_eq!(rig.column(details), expected);
+    assert_eq!(rig.column(USER_STATE), users);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn diff_111_local_pictures_are_looked_up_at_the_new_place() {
     let rig = Rig::new().await;
