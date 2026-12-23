@@ -2063,6 +2063,48 @@ diff_rules:
     verify: "updater 的 rehearsal 与 host 具名测试。"
     reason: "旧版会让容器一直重启。"
 
+  - id: R-136
+    diff: DIFF-136
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {container_setting: contains-dollar-or-newline}
+      then: {mode: right-authoritative, require: {result: "值逐字保留"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版写 Compose 文件时不转义。"
+
+  - id: R-137
+    diff: DIFF-137
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {container_setting: not-in-python-list}
+      then: {mode: right-authoritative, require: {result: "保留，或返回 409 并给出手动命令"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版丢掉没有列出的设置并报告成功。"
+
+  - id: R-138
+    diff: DIFF-138
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {new_container: cannot-be-created}
+      then: {mode: right-authoritative, require: {result: "旧容器没有动过"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版先停旧容器再新建。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
