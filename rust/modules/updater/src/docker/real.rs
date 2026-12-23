@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
 
@@ -18,6 +19,8 @@ use super::script::{compose, swap};
 
 const OLD: &str = "0.0.01-replay-old";
 const NEW: &str = "0.0.01-replay-new";
+/// 一直在运行，但没有网页。
+const BROKEN: &str = "0.0.01-replay-broken";
 const PROJECT: &str = "mt-replay-project";
 
 fn run(program: &str, arguments: &[&str]) -> (bool, String) {
@@ -40,7 +43,14 @@ fn docker(arguments: &[&str]) -> String {
     output
 }
 
-/// 两个镜像、两个网络和一个卷，默认设置各不相同。
+/// 镜像里的网页，每个连接执行一次。请求没有读完就结束的话，对方会收到连接重置。
+const PAGE: &str = "#!/bin/sh\nwhile read -r line && [ ${#line} -gt 1 ]; do :; done\n\
+    printf 'HTTP/1.0 200 OK\\r\\n\\r\\n{\"status\":\"ok\"}'\n";
+/// `alpine` 里没有 `curl`。
+const CURL: &str = "#!/bin/sh\nfor address; do :; done\n\
+    wget -q -T 3 -O - \"$address\" && printf 200 || { printf 000; exit 7; }\n";
+
+/// 三个镜像、两个网络和一个卷，默认设置各不相同。
 struct Lab {
     directory: tempfile::TempDir,
 }
@@ -51,10 +61,20 @@ impl Lab {
             directory: tempfile::tempdir().unwrap(),
         };
         lab.clear();
-        for (tag, value) in [(OLD, "old"), (NEW, "new")] {
+        for (name, text) in [("page", PAGE), ("curl", CURL)] {
+            let path = lab.directory.path().join(name);
+            fs::write(&path, text).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        for (tag, value) in [(OLD, "old"), (NEW, "new"), (BROKEN, "new")] {
+            let serve = match tag {
+                BROKEN => "sleep 600",
+                _ => "nc -lk -p $PORT -e page",
+            };
             let file = format!(
-                "FROM alpine:latest\nENV BUILT_IN={value} PORT=80\nLABEL version={value}\n\
-                 EXPOSE 80\nHEALTHCHECK --interval=9s CMD true\nCMD [\"sleep\", \"600\"]\n"
+                "FROM alpine:latest\nCOPY page curl /usr/local/bin/\n\
+                 ENV BUILT_IN={value} PORT=80\nLABEL version={value}\nEXPOSE 80\n\
+                 HEALTHCHECK --interval=9s CMD true\nCMD exec {serve}\n"
             );
             let path = lab.directory.path().join("Dockerfile");
             fs::write(&path, file).unwrap();
@@ -112,7 +132,14 @@ impl Lab {
         );
         run(
             "docker",
-            &["image", "rm", &image(OLD), &image(NEW), &image("rollback")],
+            &[
+                "image",
+                "rm",
+                &image(OLD),
+                &image(NEW),
+                &image(BROKEN),
+                &image("rollback"),
+            ],
         );
     }
 
@@ -129,7 +156,8 @@ impl Lab {
             .replace("/out/updates", &format!("{here}/updates"))
             .replace("/tmp/c.yml", &format!("{here}/c.yml"))
             .replace("/tmp/previous.yml", &format!("{here}/previous.yml"))
-            .replace("-lt 15 ]", "-lt 3 ]");
+            .replace("settle=15\n", "settle=3\n")
+            .replace("patience=300\n", "patience=5\n");
         run("dash", &["-c", &script]);
         fs::read_to_string(Path::new(here).join("updates/docker-update.log")).unwrap()
     }
@@ -272,8 +300,8 @@ fn create(name: &str, options: &str) {
     docker(&command);
 }
 
-fn create_next(container: &Container) {
-    let mut commands = vec![create_command(container, "mt-replay-next", &image(NEW))];
+fn create_next(container: &Container, tag: &str) {
+    let mut commands = vec![create_command(container, "mt-replay-next", &image(tag))];
     commands.extend(connects(container, "mt-replay-next"));
     for command in &commands {
         docker(&command[1..].iter().map(String::as_str).collect::<Vec<_>>());
@@ -310,7 +338,7 @@ fn diff_137_a_real_container_keeps_every_setting() {
     let container = lab.container("mt-replay");
     assert_eq!(Options::of(&container).unsupported, [""; 0]);
 
-    create_next(&container);
+    create_next(&container, NEW);
     let log = lab.helper(&swap(&container, "mt-replay-next"));
     assert!(log.contains("new container stayed up"), "{log}");
     assert_eq!(
@@ -405,6 +433,49 @@ fn diff_137_a_real_compose_project_keeps_every_setting() {
     assert_same(&before, &without_mac(settings(name)));
 }
 
+/// DIFF-138：新镜像能运行、网页打不开时，旧容器回来，设置不变，日志写明原因。
+#[test]
+#[ignore = "needs a real Docker daemon"]
+fn diff_138_a_real_image_without_a_web_page_is_taken_back() {
+    let lab = Lab::new();
+    create("mt-replay", EVERY_SETTING);
+    docker(&["start", "mt-replay"]);
+    let id = || docker(&["inspect", "-f", "{{.Id}} {{.State.Status}}", "mt-replay"]);
+    let (before, old) = (settings("mt-replay"), id());
+    let container = lab.container("mt-replay");
+    create_next(&container, BROKEN);
+    let log = lab.helper(&swap(&container, "mt-replay-next"));
+    assert!(log.contains("仍然不正常。网页打不开"), "{log}");
+    assert!(log.ends_with("rollback finished\n"), "{log}");
+    assert_eq!(id(), old);
+    assert_same(&before, &settings("mt-replay"));
+    assert_eq!(
+        docker(&["ps", "-aq", "--filter", "name=mt-replay"])
+            .lines()
+            .count(),
+        1
+    );
+
+    docker(&["rm", "-f", "-v", "mt-replay"]);
+    let file = lab.directory.path().join("compose.yaml");
+    fs::write(&file, COMPOSE.replace("IMAGE", &image(OLD))).unwrap();
+    docker(&[
+        "compose",
+        "-p",
+        PROJECT,
+        "-f",
+        file.to_str().unwrap(),
+        "up",
+        "-d",
+    ]);
+    let name = "mt-replay-project-tree-1";
+    let before = without_mac(settings(name));
+    let log = lab.helper(&compose(&lab.container(name), PROJECT, &image(BROKEN)));
+    assert!(log.contains("网页打不开"), "{log}");
+    assert!(log.ends_with("rollback finished\n"), "{log}");
+    assert_same(&before, &without_mac(settings(name)));
+}
+
 fn without_mac(mut settings: Value) -> Value {
     for endpoint in settings["Networks"].as_object_mut().unwrap().values_mut() {
         endpoint.as_object_mut().unwrap().remove("MacAddress");
@@ -427,7 +498,7 @@ fn diff_137_graphics_and_shared_namespaces_are_kept() {
         let before = settings("mt-replay");
         let container = lab.container("mt-replay");
         assert_eq!(Options::of(&container).unsupported, [""; 0], "{options}");
-        create_next(&container);
+        create_next(&container, NEW);
         assert_same(&before, &with_old_defaults(settings("mt-replay-next")));
         docker(&["rm", "-f", "-v", "mt-replay", "mt-replay-next"]);
 

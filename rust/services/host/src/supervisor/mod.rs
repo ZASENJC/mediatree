@@ -68,6 +68,8 @@ pub struct ModuleStatus {
     pub last_error: Option<String>,
     /// Whether it failed so often that somebody has to enable it.
     pub needs_operator: bool,
+    /// Whether it failed that often in the last minute. Core services are still retried.
+    pub keeps_failing: bool,
     /// Ids of its routes.
     pub routes: Vec<String>,
 }
@@ -178,6 +180,7 @@ impl Slot {
             generation: self.generation,
             last_error: self.last_error.clone(),
             needs_operator: self.state.needs_operator(),
+            keeps_failing: self.state != ModuleState::Ready && self.failures.tripped(),
             routes: manifest.routes.iter().map(|r| r.id.clone()).collect(),
         }
     }

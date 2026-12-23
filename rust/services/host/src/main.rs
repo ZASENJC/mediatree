@@ -1,7 +1,8 @@
 //! `mt-host`: the container's PID 1.
 //!
 //! Alone it is the launcher, which chooses a version and starts that version's
-//! `mt-host supervise`; `mt-host reset-admin [用户名]` replaces the administrator account.
+//! `mt-host supervise`; `mt-host reset-admin [用户名]` replaces the administrator account,
+//! and `mt-host ready` tells whether every module works.
 
 #![forbid(unsafe_code)]
 
@@ -20,7 +21,10 @@ fn main() -> ExitCode {
         [SUPERVISE] => supervise(),
         ["reset-admin"] => reset_admin(None),
         ["reset-admin", name] => reset_admin(Some(name)),
-        _ => refuse("用法：mt-host [reset-admin [用户名]]（密码从标准输入读取）"),
+        ["ready", ref ignored @ ..] => ready(ignored),
+        _ => refuse(
+            "用法：mt-host [reset-admin [用户名]]（密码从标准输入读取）；mt-host ready 查看各模块是否就绪",
+        ),
     }
 }
 
@@ -53,6 +57,22 @@ fn supervise() -> ExitCode {
             ExitCode::from(UNUSABLE)
         }
         Err(error) => no_runtime(&error),
+    }
+}
+
+fn ready(ignored: &[&str]) -> ExitCode {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
+    let run_root = std::env::var_os("MT_RUN_ROOT").filter(|root| !root.is_empty());
+    let run_root = run_root.as_deref().map(std::path::Path::new);
+    match runtime.map(|runtime| runtime.block_on(host::ready::run(run_root, ignored))) {
+        Ok(Ok((status, text))) => {
+            print!("{text}");
+            ExitCode::from(status)
+        }
+        Ok(Err(reason)) => refuse(&reason),
+        Err(error) => refuse(&error.to_string()),
     }
 }
 

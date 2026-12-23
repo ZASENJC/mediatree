@@ -30,7 +30,7 @@ pub struct Status {
     pub rollback_note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<u64>,
-    /// 失败时正在运行的版本，只在它比所选版本新时记录。只要它没有变，就不能凭
+    /// 失败时正在运行的版本，只在它不低于所选版本时记录。只要它没有变，就不能凭
     /// “当前版本不低于所选版本”认为更新已经完成。不发给页面。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub still_running: Option<String>,
@@ -82,8 +82,8 @@ impl Board {
         } else {
             change.update_type.to_owned()
         };
-        let is_newer = Weight::of(&self.running) > Weight::of(change.version);
-        let still_running = change.status == "error" && !change.version.is_empty() && is_newer;
+        let not_older = Weight::of(&self.running) >= Weight::of(change.version);
+        let still_running = change.status == "error" && !change.version.is_empty() && not_older;
         let status = Status {
             status: change.status.to_owned(),
             version: change.version.to_owned(),

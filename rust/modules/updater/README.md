@@ -42,9 +42,20 @@ host 总是运行镜像和应用包中较新的一个，所以比镜像旧的版
 - 网卡地址分不清是用户指定的还是自动生成的，第一个网络的照抄，其余网络的不保留。
 - 只有挂着同一个 Docker socket 的容器才会被当作自己；共用别的容器的网络时，主机名是别人的。
 - 真实的值只出现在执行的命令里，日志一律先经过 `src/redact.rs`。
-- 助手容器用 `docker run -d` 启动，因此启动失败能立即报告。Compose 方式也会盯住新容器，站不稳就用
-  旧镜像（标签 `zasenjc/mediatree:rollback`）换回来。
+- 助手容器用 `docker run -d` 启动，因此启动失败能立即报告。Compose 会自己删掉旧容器，换回时用
+  旧镜像（标签 `zasenjc/mediatree:rollback`）重建。
 - 替换的输出在 `data/updates/docker-update.log`，每次开头都有断电后手动恢复的命令。
+
+新容器连续正常 15 秒才算换成，最多等 5 分钟，否则换回旧容器（DIFF-138，`src/docker/helper.sh`）：
+
+- 正常 = `/api/health` 正常，并且 `mt-host ready` 说自带的模块全部就绪。都用 `docker exec` 问，
+  不看 Docker 的健康检查：用户可以关掉它。镜像没有这个命令（Python 版、早期的 Rust 版）时只看网页。
+- 不算新镜像的错：数据库损坏；更新前就不正常的模块和检查项（换之前先问一遍旧容器，旧容器是 Python 版时
+  问不出模块）；正在撤销没有完成的恢复，这时一直等，做完再重新计时。
+- 一放弃就换回，不等到时限：容器退出、反复重启，或 host 报告某个模块反复启动失败。
+- `data/updates/docker-update.result` 告诉新旧容器里的更新器结果，格式见 `src/docker/outcome.rs`。
+  写它的是旧版本，读它的可能是新版本，所以它和 `mt-host ready` 的退出码、输出都不能再改。
+  新容器在结果出来之前报告 `verifying`，也不接受别的更新；助手容器意外消失时，新容器就是结果。
 
 ## 测试
 

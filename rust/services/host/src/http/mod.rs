@@ -20,6 +20,7 @@ use crate::plugins::Plugins;
 use crate::runtime_db::RuntimeDb;
 use crate::supervisor::Supervisor;
 use crate::tasks::Tasks;
+use crate::trial;
 use crate::version::VersionState;
 
 mod events;
@@ -104,6 +105,21 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/internal/events/commit", post(events::commit))
         .route("/api/events", get(events::public))
         .with_state(state)
+}
+
+/// `/internal/ready`, for `mt-host ready`, which has no identity: only this user can open
+/// the socket.
+pub(crate) fn ready(supervisor: Supervisor, parts: trial::Parts) -> Router {
+    let answer = async move || {
+        let readiness = trial::readiness(&supervisor, &parts).await;
+        let status = if readiness.restoring || !readiness.missing.is_empty() {
+            StatusCode::SERVICE_UNAVAILABLE
+        } else {
+            StatusCode::OK
+        };
+        (status, Json(readiness))
+    };
+    Router::new().route("/internal/ready", get(answer))
 }
 
 /// Runs work that waits for the disk without holding up the async threads.

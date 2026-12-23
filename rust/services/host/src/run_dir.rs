@@ -38,6 +38,13 @@ impl Drop for RunDir {
     }
 }
 
+/// The directories that others can write to as well, for [`prepare`]. A container always has
+/// the last one, even with a read-only file system.
+#[must_use]
+pub fn shared() -> [PathBuf; 3] {
+    [std::env::temp_dir(), "/tmp".into(), "/dev/shm".into()]
+}
+
 /// Finds a directory in which every module can open its socket, and clears those a previous
 /// run left there.
 ///
@@ -63,6 +70,18 @@ pub fn prepare(configured: Option<&Path>, shared: &[PathBuf]) -> Result<RunDir, 
         }
     }
     Err(format!("无法准备套接字目录：{reason}"))
+}
+
+/// The directories [`prepare`] may have chosen for a host of this user that runs now.
+#[must_use]
+pub fn candidates(configured: Option<&Path>, shared: &[PathBuf]) -> Vec<PathBuf> {
+    let preferred = configured.unwrap_or(Path::new(DEFAULT));
+    let parents = std::iter::once(preferred).chain(shared.iter().map(PathBuf::as_path));
+    let within = parents.flat_map(|parent| (1..=NAMES).map(|number| name(parent, number)));
+    std::iter::once(preferred.to_path_buf())
+        .chain(within)
+        .filter(|path| std::fs::symlink_metadata(path).is_ok_and(|found| is_private(&found)))
+        .collect()
 }
 
 /// Creates `path` as mode 0700, or checks that an existing one belongs to this user.
@@ -102,10 +121,7 @@ fn whole(path: &Path) -> Result<RunDir, String> {
 
 fn within(parent: &Path) -> Result<RunDir, String> {
     for number in 1..=NAMES {
-        let path = parent.join(match number {
-            1 => format!("mt-{}", uid()),
-            _ => format!("mt-{}-{number}", uid()),
-        });
+        let path = name(parent, number);
         create(&path)?;
         if let Some(lock) = claim(&path) {
             let lock = Some(lock);
@@ -113,6 +129,13 @@ fn within(parent: &Path) -> Result<RunDir, String> {
         }
     }
     Err(format!("{} 里的名字都被占用了", parent.display()))
+}
+
+fn name(parent: &Path, number: u32) -> PathBuf {
+    parent.join(match number {
+        1 => format!("mt-{}", uid()),
+        _ => format!("mt-{}-{number}", uid()),
+    })
 }
 
 /// Locks `path`, unless it is somebody else's, open to others or in use.
@@ -229,6 +252,8 @@ mod tests {
             assert_eq!(mode(host.path()), 0o700);
         }
         assert_eq!(mode(dir.path()), 0o1777);
+        let found = candidates(Some(dir.path()), &[]);
+        assert_eq!(found, [first.path(), second.path()]);
         let path = first.path().to_path_buf();
         drop(first);
         assert!(!path.exists());
@@ -254,6 +279,7 @@ mod tests {
         std::fs::set_permissions(name("-3"), open).expect("chmod");
         let prepared = prepare(Some(dir.path()), &[]).expect("prepared");
         assert_eq!(prepared.path(), name("-4"));
+        assert_eq!(candidates(Some(dir.path()), &[]), [prepared.path()]);
         let mut planted = std::fs::read_dir(elsewhere.path()).expect("read");
         assert!(planted.next().is_none());
     }

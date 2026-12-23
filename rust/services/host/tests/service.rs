@@ -527,6 +527,47 @@ fn a_version_with_a_module_that_keeps_failing_is_undone_with_its_reason() {
     is_undone(module, Some("exit 9\n"), "catalog 反复启动失败：");
 }
 
+#[test]
+fn whether_everything_works_can_be_asked_from_outside() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    // A directory that others can write to is refused.
+    let private = std::fs::Permissions::from_mode(0o700);
+    std::fs::set_permissions(dir.path(), private).expect("chmod");
+    let sockets = dir.path().join("run");
+    let ready = |ignored: &[&str]| {
+        let answer = Command::new(env!("CARGO_BIN_EXE_mt-host"))
+            .arg("ready")
+            .args(ignored)
+            .env("MT_RUN_ROOT", &sockets)
+            .output()
+            .expect("mt-host");
+        let text = String::from_utf8(answer.stdout).expect("text");
+        (answer.status.code(), text)
+    };
+    // The sockets of another host on this machine must not answer.
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mt-host"));
+    let host = Host::spawn(dir.path(), command.env("MT_RUN_ROOT", &sockets));
+    host.wait_until_ready();
+    let (status, text) = ready(&[]);
+    assert_eq!(status, Some(4));
+    assert!(text.starts_with("broken\nbroken 无法启动："), "{text}");
+    assert_eq!(ready(&["broken"]), (Some(0), "\n\n".to_string()));
+
+    // It cannot be started again.
+    let program = dir.path().join("app/modules/catalog/bin/mod-catalog");
+    script(&program, "exit 9\n");
+    let killed = Command::new("kill")
+        .arg(host.wait_for("catalog", 1))
+        .status();
+    assert!(killed.expect("kill").success());
+    let text = wait("the module to be missed", Duration::from_secs(10), || {
+        let (status, text) = ready(&["broken"]);
+        (status == Some(3)).then_some(text)
+    });
+    assert!(text.starts_with("catalog\ncatalog 没有就绪："), "{text}");
+}
+
 /// Installs a version in which `program` is missing, or runs `commands`. The version before
 /// comes back complete.
 fn is_undone(program: &str, commands: Option<&str>, reason: &str) {

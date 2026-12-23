@@ -25,6 +25,7 @@ pub mod logs;
 pub mod migration;
 pub mod modules;
 pub mod plugins;
+pub mod ready;
 #[cfg(target_os = "linux")]
 pub mod reset_admin;
 pub mod run_dir;
