@@ -11,6 +11,7 @@ use crate::py::PyRegex;
 use crate::*;
 
 mod diffs;
+mod loose;
 
 const APPROVED: &str = include_str!("tests/approved.txt");
 
