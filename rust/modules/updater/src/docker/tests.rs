@@ -37,8 +37,8 @@ fn results(file: &str) -> Vec<Value> {
     list(&golden(file)["results"]).clone()
 }
 
-/// Python 写错的三处：`$` 被 Compose 当作变量（DIFF-131）；UDP 端口丢了协议，
-/// IPv6 主机地址少了方括号（DIFF-132）。
+/// Python 写错的三处：`$` 被 Compose 当作变量（DIFF-136）；UDP 端口丢了协议，
+/// IPv6 主机地址少了方括号（DIFF-137）。
 fn corrected(name: &str, recorded: &str) -> String {
     let (wrong, right) = match name {
         "S14_ports_multi_binding" => ("9000:9000", "9000:9000/udp"),
@@ -51,7 +51,7 @@ fn corrected(name: &str, recorded: &str) -> String {
 
 /// 从 `docker inspect` 的原始输出开始比较，因此也覆盖“有没有读漏一项”。
 #[test]
-fn rebuilt_containers_match_except_diff_131_and_diff_132() {
+fn rebuilt_containers_match_except_diff_136_and_diff_137() {
     let scenarios = scenarios();
     assert_eq!(scenarios.len(), 21);
     let files = [
@@ -74,7 +74,7 @@ fn rebuilt_containers_match_except_diff_131_and_diff_132() {
             corrected(name, text(&expected[0]["text"])),
             "{name}"
         );
-        // DIFF-133：先 `create` 再换，而不是停下旧容器之后才 `run -d`。
+        // DIFF-138：先 `create` 再换，而不是停下旧容器之后才 `run -d`。
         let recorded = strings(&expected[1]["argv"]);
         let created: Vec<_> = ["docker", "create"]
             .into_iter()
@@ -157,7 +157,7 @@ fn real_values_reach_the_script_and_never_the_logs() {
         assert_eq!(secrets.len() as u64, case["secret_count"]);
         let command = create_command(&container, "next", "i");
         let composed = compose(&container, "project", "i");
-        // DIFF-133：换容器的脚本里不再有环境变量。
+        // DIFF-138：换容器的脚本里不再有环境变量。
         let script = swap(&container, "next");
         assert!(secrets
             .iter()
@@ -308,9 +308,9 @@ fn undated(text: &str) -> String {
     format!("[<UTC-TIMESTAMP>]{before}{after}")
 }
 
-/// DIFF-133：步骤与 Python 不同，提示相同；旧容器改不了名时留着旧容器，而不是让服务停在那里。
+/// DIFF-138：步骤与 Python 不同，提示相同；旧容器改不了名时留着旧容器，而不是让服务停在那里。
 #[test]
-fn diff_133_the_swap_ends_like_the_recorded_runs() {
+fn diff_138_the_swap_ends_like_the_recorded_runs() {
     let recorded = golden("docker.shell_behaviour.json");
     for case in list(&recorded["scenarios"]) {
         let name = text(&case["case"]);
@@ -349,9 +349,9 @@ fn an_unwritable_log_does_not_stop_the_swap() {
     }
 }
 
-/// DIFF-133：在任何一步断电，照日志开头的命令执行一次，服务就恢复了。
+/// DIFF-138：在任何一步断电，照日志开头的命令执行一次，服务就恢复了。
 #[test]
-fn diff_133_a_power_cut_at_any_step_can_be_undone_from_the_log() {
+fn diff_138_a_power_cut_at_any_step_can_be_undone_from_the_log() {
     for case in ["healthy", "container_dies_after_start"] {
         let steps = Stage::new().swap(case, 3, true, 0).calls.len();
         assert!(steps > 8);
@@ -408,9 +408,9 @@ fn unusual_values_survive_the_shell() {
     assert_eq!(printed, command[1..]);
 }
 
-/// DIFF-131：Compose 读回来的值与容器里的一字不差。
+/// DIFF-136：Compose 读回来的值与容器里的一字不差。
 #[test]
-fn diff_131_unusual_values_survive_compose() {
+fn diff_136_unusual_values_survive_compose() {
     let values = [
         "AUTH_PASS=pa$word",
         "A=a${b}c$(d)$$e",
@@ -436,9 +436,9 @@ fn diff_131_unusual_values_survive_compose() {
     assert!(file.contains(r#""rule": "Host(`x`) && $$y""#), "{file}");
 }
 
-/// DIFF-132：不认识的设置要拒绝，并给出能照抄的命令，命令里没有密码。
+/// DIFF-137：不认识的设置要拒绝，并给出能照抄的命令，命令里没有密码。
 #[test]
-fn diff_132_settings_that_cannot_be_kept_are_named() {
+fn diff_137_settings_that_cannot_be_kept_are_named() {
     let build = |config: Value, host: Value| {
         let mut inspected = json!([{ "Name": "/tree", "Config": config, "HostConfig": host }]);
         inspected[0]["Config"]["Env"] = json!(["AUTH_PASS=hunter2"]);

@@ -150,7 +150,7 @@ async fn a_container_is_replaced_with_all_its_settings() {
     );
     let log = docker.read("out/updates/docker-update.log");
     assert!(log.contains("new container stayed up"));
-    // DIFF-133：换容器的脚本里没有密码，`docker inspect` 助手容器也看不到。
+    // DIFF-138：换容器的脚本里没有密码，`docker inspect` 助手容器也看不到。
     assert!(!docker.read("script").contains("s3cr3t"));
     assert_secret_is_hidden(&rig, &reply);
     let logs = status["logs"].to_string();
@@ -304,9 +304,9 @@ async fn nothing_is_replaced_when_a_step_before_fails() {
     }
 }
 
-/// DIFF-132：有保留不了的设置就不更新，镜像也不拉取，并告诉用户手动更新的命令。
+/// DIFF-137：有保留不了的设置就不更新，镜像也不拉取，并告诉用户手动更新的命令。
 #[tokio::test(flavor = "multi_thread")]
-async fn diff_132_a_container_with_unknown_settings_is_left_alone() {
+async fn diff_137_a_container_with_unknown_settings_is_left_alone() {
     for compose in [false, true] {
         let (rig, docker) = prepared(|rig| {
             let mut settings = if compose {
@@ -341,9 +341,9 @@ async fn diff_132_a_container_with_unknown_settings_is_left_alone() {
     }
 }
 
-/// DIFF-132：共用别的容器的网络时，主机名会指向那个容器，不能把它换成 MediaTree。
+/// DIFF-137：共用别的容器的网络时，主机名会指向那个容器，不能把它换成 MediaTree。
 #[tokio::test(flavor = "multi_thread")]
-async fn diff_132_another_container_is_never_replaced() {
+async fn diff_137_another_container_is_never_replaced() {
     let (rig, docker) = prepared(|rig| {
         let mut other = container(rig);
         other["Mounts"] = json!([]);
