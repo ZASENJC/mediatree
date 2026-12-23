@@ -166,6 +166,16 @@ impl HealthChecks {
             &self.body(),
         )
     }
+
+    /// `503` whatever the checks say: the host has not told the gateway yet who may sign in,
+    /// so every other route would refuse.
+    #[must_use]
+    pub fn not_ready(self) -> Response {
+        let mut body = self.body();
+        body["status"] = "error".into();
+        body["detail"] = "服务尚未就绪".into();
+        json_response(StatusCode::SERVICE_UNAVAILABLE, &body)
+    }
 }
 
 /// Probe whether `data_dir` is writable, the way `main.py:141-146` does.

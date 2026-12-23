@@ -394,6 +394,7 @@ fn the_status_file_matches() {
     let dir = tempfile::tempdir().unwrap();
     let board = Board {
         packages: packages(dir.path()),
+        running: String::new(),
     };
     for case in list(&recorded["status_payload"]) {
         let expected = &case["payload"];

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, clearCache, type UpdateCheckResult, type UpdateStatus } from '../../sdk/api'
 import { ApiError, errorText } from '../../sdk/api/errors'
 import { dismissUpdate } from '../../sdk/store'
-import { isDockerSetupError, normalizeVersion } from './updateText'
+import { isDockerSetupError, normalizeVersion, switchTarget, type InstalledVersion } from './updateText'
 
 const POLL_MS = 1500
 
@@ -25,6 +25,8 @@ export function useUpdates() {
   const [performing, setPerforming] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [progress, setProgress] = useState<UpdateStatus | null>(null)
+  const [local, setLocal] = useState<InstalledVersion | null>(null)
+  const [rollbackVersion, setRollbackVersion] = useState('')
   const timer = useRef(0)
 
   const stopPolling = useCallback(() => {
@@ -32,21 +34,33 @@ export function useUpdates() {
     timer.current = 0
   }, [])
 
+  const applyStatus = useCallback((status: UpdateStatus) => {
+    setProgress(status)
+    // 重启期间后端已经指向下一次的目标，等重启完再更新按钮。
+    if (status.status !== 'restarting') setRollbackVersion((status.can_rollback && status.rollback_version) || '')
+  }, [])
+
   const startPolling = (targetVersion: string) => {
     stopPolling()
     const target = normalizeVersion(targetVersion)
     let attempts = 0
+    let restarted = false
     const poll = async () => {
       attempts++
       try {
         const status = await api.updateStatus()
-        setProgress(status)
+        applyStatus(status)
         if (status.status === 'error') {
           setMessage(isDockerSetupError(status.message) ? '' : `更新失败: ${status.message || '未知错误'}`)
           stopPolling()
         } else if (status.status === 'success') {
           if (!target || normalizeVersion(status.version) === target) reloadPage()
+          else if (restarted) {
+            setMessage(`切换失败: 服务重启后仍在运行 ${status.version}`)
+            stopPolling()
+          }
         } else if (status.status === 'restarting') {
+          restarted = true
           const version = await api.getVersion()
           if (normalizeVersion(version.version) === target) reloadPage()
         }
@@ -64,23 +78,22 @@ export function useUpdates() {
   const check = useCallback(async () => {
     setChecking(true)
     setMessage('正在检查更新...')
+    // 这两项不用联网，不等 GitHub。
+    api.getVersion().then(info => setLocal({ ...info, current_version: info.version })).catch(() => {})
+    api.updateStatus().then(applyStatus).catch(() => {})
     try {
-      const [checked, status] = await Promise.all([
-        api.checkForUpdates(),
-        api.updateStatus().catch(() => null),
-      ])
+      const checked = await api.checkForUpdates()
       setResult(checked)
       // 读不到版本列表时后端照样返回成功，只是列表为空，这时不能说已是最新。
       setMessage(checked.has_update ? `发现新版本 ${checked.versions[0]?.display_version || ''}`
         : checked.versions.length > 0 && !checked.error ? '已是最新版本'
         : `检查更新失败：${checked.error || '没有读到版本列表，请检查服务器能否访问 GitHub'}`)
-      if (status) setProgress(status)
     } catch (error) {
       setMessage(`检查更新失败：${errorText(error, '请稍后再试')}`)
       setResult(null)
     }
     setChecking(false)
-  }, [])
+  }, [applyStatus])
 
   useEffect(() => {
     void check()
@@ -100,14 +113,14 @@ export function useUpdates() {
   }
 
   const rollback = async (version: string) => {
-    begin(version, 'restarting', version, '正在回滚到此版本...', 'app-package')
+    begin(version, 'restarting', version, '正在切换版本...', 'app-package')
     try {
       const res = await api.rollbackUpdate()
-      if (res.ok === false) throw new Error((res as { error?: string }).error || '回滚失败')
-      setMessage(res.message || '已触发回滚')
+      if (res.ok === false) throw new Error((res as { error?: string }).error || '没有可切换的版本')
+      setMessage(res.message || '正在切换版本，服务会自动重启')
       startPolling(res.version || version)
     } catch (error) {
-      setMessage('回滚失败: ' + errorText(error))
+      setMessage('切换失败: ' + errorText(error))
       abandon()
     }
     setPerforming(null)
@@ -150,7 +163,12 @@ export function useUpdates() {
     setPerforming(null)
   }
 
-  return { checking, result, performing, message, progress, check, rollback, installPackage, installImage }
+  const installed: InstalledVersion | null = result ?? local
+  return {
+    checking, result, installed, performing, message, progress,
+    switchTo: switchTarget(rollbackVersion, installed),
+    check, rollback, installPackage, installImage,
+  }
 }
 
 export type Updates = ReturnType<typeof useUpdates>

@@ -52,7 +52,7 @@ export interface CreateFeatureContextOptions {
   /** Overridable so tests do not need `window`. */
   apiBase?(): string
   /** Called on 401; the shell clears the session so every feature reacts. */
-  onUnauthorized?(): void
+  onUnauthorized?(sentToken: string): void
 }
 
 /**

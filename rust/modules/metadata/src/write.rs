@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use mt_store::queries::metadata::stored_movie;
 use mt_store::Row;
-use sdk::{DatabaseError, Lease, StorageError};
+use sdk::{DatabaseError, Lease, StorageClient, StorageError};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use storage_api::args::{
@@ -72,7 +72,7 @@ impl FolderWrite {
     fn entries(&self, lease: &Lease, library: &str) -> Result<Vec<BatchEntry>, StorageError> {
         if !self.movies.is_empty() {
             let movies = self.movies.iter();
-            let entries = movies.map(|(id, fields)| self.movie_entry(lease, library, *id, fields));
+            let entries = movies.map(|(id, fields)| self.movie_entry(library, *id, fields));
             return entries.collect();
         }
         let (media_root, folder_levels) = (library.to_owned(), self.folder.clone());
@@ -106,7 +106,6 @@ impl FolderWrite {
 
     fn movie_entry(
         &self,
-        lease: &Lease,
         library: &str,
         movie_id: i64,
         fields: &Map<String, Value>,
@@ -124,7 +123,8 @@ impl FolderWrite {
             review: None,
             javdb_cache: None,
         };
-        lease.entry(CommandName::MetadataApplyMovie.as_str(), apply)
+        // 按影片 ID 写的命令不接受租约。
+        StorageClient::entry(CommandName::MetadataApplyMovie.as_str(), apply)
     }
 
     /// 写进去的影片各用哪张封面。空字符串表示不换。

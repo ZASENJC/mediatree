@@ -1,6 +1,6 @@
 import { cacheGeneration, getCached, setCache, clearCache } from '../cache'
 import { apiErrorFrom } from './errors'
-import { clearActiveLibrary, getApiBase, getToken, setToken } from './session'
+import { clearActiveLibrary, getApiBase, getToken, sessionExpired, setToken } from './session'
 
 export interface RequestOptions extends RequestInit {
   /** 401 不当作登录过期：用于登录本身，以及旧后端可能没有的接口。 */
@@ -35,13 +35,14 @@ function cachedRequest<T>(url: string, options: RequestOptions, cacheKey: string
 export async function request<T>(url: string, options: RequestOptions = {}, cacheKey?: string): Promise<T> {
   if (cacheKey) return cachedRequest<T>(url, options, cacheKey)
   const { keepSession, headers, ...init } = options
+  const sent = getToken()
   const res = await fetch(`${getApiBase()}${url}`, {
     ...init,
     headers: { ...(headers as Record<string, string> | undefined), ...authHeaders() },
     cache: 'no-store',
   })
   if (!res.ok) {
-    if (res.status === 401 && !keepSession) {
+    if (res.status === 401 && !keepSession && sessionExpired(sent)) {
       setToken('')
       clearActiveLibrary()
       if (window.location.pathname !== '/login') {
