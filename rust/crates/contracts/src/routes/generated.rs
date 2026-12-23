@@ -2045,7 +2045,7 @@ pub const ROUTES: &[Route] = &[
         }],
         body_fields: &[],
         frontend_callers: &["checkForUpdates"],
-        diffs: &[],
+        diffs: &["DIFF-123"],
     },
     Route {
         id: "updater.perform",

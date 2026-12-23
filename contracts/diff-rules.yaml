@@ -1873,6 +1873,23 @@ diff_rules:
     verify: "metadata、catalog 与前端的具名测试。"
     reason: "Python 跳过根目录的影片，并把一个文件夹里的不同电影写成同一部。"
 
+  - id: R-123
+    diff: DIFF-123
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.check]}
+    compare:
+      mode: conditional
+      when: {right_extra_field: [error]}
+      then:
+        mode: right-authoritative
+        left_ignored_fields: ["error"]
+        require: {error: "只在查询来源失败时出现，中文说明，不含凭据", other_fields_identical: true}
+      else: {mode: identical}
+    verify: "updater 与前端的具名测试。"
+    reason: "Python 查询失败时返回空的版本列表，页面显示已是最新版本。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
