@@ -1,9 +1,7 @@
 //! What the rest of the host learns about the modules.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
-
-use serde::{Deserialize, Serialize};
 
 use super::output::SharedLog;
 use super::spec::ModuleSpec;
@@ -15,7 +13,8 @@ use crate::logs::{say, write_child, ChildStream, LogLevel};
 use crate::runtime_db::{ModuleRecord, RuntimeDb};
 use crate::tasks::Tasks;
 
-/// The `host_facts` entry with the modules that stay off when the host restarts.
+/// The `host_facts` entry with the modules somebody switched off. They stay off when the host
+/// restarts. One that failed too often does not: its cause may be gone (DIFF-146).
 const REMEMBERED: &str = "modules_off";
 
 /// One state transition.
@@ -31,16 +30,6 @@ pub struct StateChange {
     pub generation: u64,
     /// Why, for the user, when something went wrong.
     pub error: Option<String>,
-}
-
-/// Why a module stays off across restarts of the host.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Off {
-    /// Somebody switched it off.
-    Operator,
-    /// This version failed too often. Another one gets a new chance.
-    Breaker(String),
 }
 
 /// Where transitions go. Everything is optional, so that a test can do without.
@@ -154,43 +143,22 @@ impl Recorder {
         );
     }
 
-    pub(super) fn off(&self, module: &str) -> Option<Off> {
-        self.remembered().remove(module)
-    }
-
-    pub(super) fn switched_off(&self) -> Vec<String> {
-        let remembered = self.remembered().into_iter();
-        let by_operator = remembered.filter(|(_, off)| *off == Off::Operator);
-        by_operator.map(|(module, _)| module).collect()
-    }
-
-    pub(super) fn forget_failures(&self) {
-        let mut remembered = self.remembered();
-        remembered.retain(|_, off| *off == Off::Operator);
-        self.remember(&remembered);
-    }
-
-    pub(super) fn set_off(&self, module: &str, off: Option<Off>) {
-        let mut remembered = self.remembered();
-        let before = match off {
-            Some(off) => remembered.insert(module.to_string(), off.clone()) == Some(off),
-            None => remembered.remove(module).is_none(),
+    pub(super) fn set_off(&self, module: &str, off: bool) {
+        let mut remembered = self.switched_off();
+        let changed = if off {
+            remembered.insert(module.to_string())
+        } else {
+            remembered.remove(module)
         };
-        if !before {
-            self.remember(&remembered);
-        }
-    }
-
-    fn remember(&self, off: &BTreeMap<String, Off>) {
-        if let Some(runtime) = self.runtime() {
-            let text = serde_json::to_string(off).unwrap_or_default();
+        if let (true, Some(runtime)) = (changed, self.runtime()) {
+            let text = serde_json::to_string(&remembered).unwrap_or_default();
             if let Err(error) = lock(runtime).set_fact(REMEMBERED, &text) {
                 say(LogLevel::Error, &format!("无法记住停用了哪些模块：{error}"));
             }
         }
     }
 
-    fn remembered(&self) -> BTreeMap<String, Off> {
+    pub(super) fn switched_off(&self) -> BTreeSet<String> {
         self.runtime()
             .and_then(|runtime| lock(runtime).fact(REMEMBERED).ok().flatten())
             .and_then(|text| serde_json::from_str(&text).ok())

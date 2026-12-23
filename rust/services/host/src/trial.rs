@@ -1,6 +1,6 @@
 //! Whether a version works: decides it for one that is new, and reports it for the others.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use tokio::time::Instant;
@@ -31,7 +31,7 @@ pub(crate) struct Parts {
 
 impl Parts {
     /// Id and reason of everything that is not ready.
-    fn missing(&self, statuses: &[ModuleStatus], switched_off: &[String]) -> Vec<Missing> {
+    fn missing(&self, statuses: &[ModuleStatus], switched_off: &BTreeSet<String>) -> Vec<Missing> {
         let unusable = self.unusable.iter().map(|(id, reason)| Missing {
             id: id.clone(),
             trouble: Trouble::Unusable,
@@ -234,7 +234,7 @@ mod tests {
     struct Watched {
         trial: Trial,
         parts: Parts,
-        switched_off: Vec<String>,
+        switched_off: BTreeSet<String>,
         start: Instant,
     }
 
@@ -248,7 +248,7 @@ mod tests {
                     started: started.to_vec(),
                     unusable: Vec::new(),
                 },
-                switched_off: Vec::new(),
+                switched_off: BTreeSet::new(),
                 start,
             }
         }
@@ -312,13 +312,13 @@ mod tests {
         let given_up = [Ready, Disabled, Starting];
         let reason = "catalog 反复启动失败：disabled".to_string();
         assert_eq!(watched.states(given_up, 40), Verdict::Useless(reason));
-        watched.switched_off = vec!["catalog".to_string()];
+        watched.switched_off = BTreeSet::from(["catalog".to_string()]);
         assert_eq!(watched.states([Ready, Disabled, Ready], 41), Verdict::Busy);
 
         watched.parts.unusable = vec![("scan".to_string(), "入口文件不存在".to_string())];
         let reason = "scan 无法启动：入口文件不存在".to_string();
         assert_eq!(watched.states([Ready; 3], 42), Verdict::Useless(reason));
-        watched.switched_off.push("scan".to_string());
+        watched.switched_off.insert("scan".to_string());
         assert_eq!(watched.states([Ready; 3], 43), Verdict::Busy);
     }
 

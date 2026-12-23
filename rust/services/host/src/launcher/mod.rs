@@ -15,7 +15,7 @@ use tokio::time::Instant;
 use crate::children;
 use crate::logs::{say, LogLevel};
 use crate::signals::Stopping;
-use releases::{Choice, Progress, Releases, ATTEMPTS};
+use releases::{damaged_file, Choice, Progress, Releases, ATTEMPTS};
 
 pub(crate) mod releases;
 
@@ -33,6 +33,10 @@ const STOP_LIMIT: Duration = Duration::from_millis(9200);
 const LEFTOVERS: Duration = Duration::from_secs(3);
 const PAUSE: Duration = Duration::from_secs(1);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
+/// From this pause on, a version that used to work has failed several times in a row.
+const HINT_AFTER: Duration = Duration::from_secs(8);
+const HINT: &str = "应用包的文件完好，但程序反复退出，请先看上面的原因。\
+                    要改用镜像自带的版本，删除数据目录里的 releases/current，再重启容器";
 
 /// Where to look for applications.
 #[derive(Debug, Clone)]
@@ -94,18 +98,30 @@ pub async fn run(places: Places) -> Result<u8, String> {
                 if let Some((package, earlier)) = still_on_trial {
                     releases.record(package, Progress::Attempts(earlier + 1));
                 }
-                match (&choice.package, still_on_trial) {
-                    (None, _) => return Ok(status),
-                    (_, Some((package, _))) if status == UNUSABLE => {
-                        give_up(&mut releases, package, &reason);
-                    }
-                    _ => {}
-                }
                 pause = if still_on_trial.is_some() || started.elapsed() > LONGEST_PAUSE {
                     PAUSE
                 } else {
                     LONGEST_PAUSE.min(pause * 2)
                 };
+                match (&choice.package, still_on_trial) {
+                    (None, _) => return Ok(status),
+                    (_, Some((package, _))) if status == UNUSABLE => {
+                        give_up(&mut releases, package, &reason);
+                    }
+                    (Some(package), None) => {
+                        // It has worked. Only its files can have become worse.
+                        let dir = choice.dir.clone();
+                        let looked = tokio::task::spawn_blocking(move || damaged_file(&dir));
+                        if let Some(file) = looked.await.ok().flatten() {
+                            let reason = format!("程序文件已损坏：{file}");
+                            give_up(&mut releases, package, &reason);
+                            pause = PAUSE;
+                        } else if pause >= HINT_AFTER {
+                            say(LogLevel::Error, HINT);
+                        }
+                    }
+                    _ => {}
+                }
                 last_reason = reason;
             }
         }

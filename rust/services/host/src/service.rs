@@ -93,10 +93,6 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
     let plan = Plan::new(&config, &host);
     let parts = plan.parts.clone();
     let new = new_package(&config);
-    if new.is_some() {
-        // It may have been tried before.
-        supervisor.forget_failures().await;
-    }
     background.spawn(start(host.clone(), plan, config.listen));
 
     let outcome = tokio::select! {
