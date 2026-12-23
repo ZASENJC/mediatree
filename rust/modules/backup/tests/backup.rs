@@ -65,9 +65,9 @@ async fn a_core_backup_contains_uncheckpointed_writes() {
     assert_eq!(count(&copy, "categories"), 1);
 }
 
-/// DIFF-139：Python 每次下载核心备份都在服务器上留一份，从不清理。
+/// DIFF-141：Python 每次下载核心备份都在服务器上留一份，从不清理。
 #[tokio::test(flavor = "multi_thread")]
-async fn diff_139_a_downloaded_core_backup_leaves_nothing_on_the_server() {
+async fn diff_141_a_downloaded_core_backup_leaves_nothing_on_the_server() {
     let rig = Rig::new().await;
     let app = rig.app().await;
     for _ in 0..3 {
