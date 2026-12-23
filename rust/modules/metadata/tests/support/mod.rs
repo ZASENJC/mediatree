@@ -22,6 +22,7 @@ use sdk::context::ModulePaths;
 use sdk::testkit::{TestApp, TestWorld};
 use sdk::{Task, TaskState};
 use serde_json::{json, Map, Value};
+use storage_api::CommandName;
 
 #[allow(unused_imports)]
 pub use installation::{component, Installation, TOKEN};
@@ -126,6 +127,19 @@ pub struct Rig {
 }
 
 pub type Movies = BTreeMap<String, Map<String, Value>>;
+
+/// storaged 拒绝多带或少带租约的命令，替身不检查。
+impl Drop for Rig {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            return;
+        }
+        for command in self.world.storaged().commands() {
+            let needs_lease = CommandName::parse(&command.name).unwrap().requires_lease();
+            assert_eq!(command.scope.is_some(), needs_lease, "{}", command.name);
+        }
+    }
+}
 
 impl Rig {
     /// 空数据库加上 `seed`。
