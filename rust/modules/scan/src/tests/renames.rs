@@ -3,13 +3,14 @@
 use std::collections::{BTreeMap, HashSet};
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::{array, fs};
 
 use mt_localmeta::{DiskFs, Entry, MediaFs, Stat};
 use storage_api::args::MovieMove;
 
-use super::home::Home;
+use super::home::{copy, Home};
 use super::run::{data_dir, library};
 use super::text;
 use crate::identity::Identity;
@@ -104,16 +105,6 @@ fn write_large(home: &Home, name: &str) {
     file.set_modified(modified).unwrap();
 }
 
-/// Moves a file to another disk, or what looks like that: it gets another inode.
-fn copy(home: &Home, from: &str, to: &str) {
-    let (from, to) = (home.media.join(from), home.media.join(to));
-    let modified = fs::metadata(&from).unwrap().modified().unwrap();
-    fs::create_dir_all(to.parent().unwrap()).unwrap();
-    fs::copy(from, &to).unwrap();
-    let file = fs::File::options().write(true).open(to).unwrap();
-    file.set_modified(modified).unwrap();
-}
-
 #[tokio::test]
 async fn diff_111_a_file_moved_to_another_disk_keeps_its_row() {
     // With a scan while both files are there, and without.
@@ -165,6 +156,19 @@ async fn diff_111_a_copy_with_user_data_of_its_own_is_not_replaced() {
     }
     home.wait(30);
     assert_eq!(home.scan().await.removed, 1);
+}
+
+/// The original is still there.
+#[tokio::test]
+async fn diff_111_a_deleted_copy_does_not_replace_the_original() {
+    let home = Home::with(&["disk1/1.mkv", "disk1/2.mkv"]);
+    home.scan().await;
+    let before = home.rows();
+    copy(&home, "disk1/1.mkv", "disk2/1.mkv");
+    home.scan().await;
+    fs::remove_file(home.media.join("disk2/1.mkv")).unwrap();
+    assert_eq!(home.scan().await.removed, 1);
+    assert_eq!((home.rows(), home.moves()), (before, 0));
 }
 
 #[tokio::test]
@@ -302,6 +306,61 @@ async fn diff_111_shifted_and_swapped_names_do_not_hand_progress_to_other_episod
         home.scan().await;
         assert_eq!(home.moves(), moves);
     }
+}
+
+/// Whatever stops the rows from getting their files back must not mix them up.
+#[tokio::test]
+async fn diff_111_a_shift_that_cannot_be_finished_loses_nothing() {
+    for obstacle in ["archive", "record", "copy"] {
+        let home = Home::with(&["1.mkv", "2.mkv", "3.mkv", "4.mkv"]);
+        home.scan().await;
+        let mut before = home.rows();
+        if obstacle == "copy" {
+            copy(&home, "2.mkv", "copy/2.mkv");
+            home.scan().await;
+            before = home.rows();
+        }
+        before.keys().for_each(|name| home.watch(name));
+        home.park("2.mkv");
+        renumber(&home, &[(3, 2), (4, 3)]);
+        let is_refused = &home.store.refuses_removals;
+        match obstacle {
+            "archive" => is_refused.store(true, Ordering::Relaxed),
+            "record" => fs::write(&home.records()[0], "").unwrap(),
+            _ => {}
+        }
+        let summary = home.scan().await;
+        assert_eq!(summary.removed, 0, "{obstacle}");
+        assert!(summary.cleanup_skipped.is_some(), "{obstacle}");
+        assert_eq!(home.rows(), before, "{obstacle}");
+        if obstacle == "copy" {
+            home.scan().await;
+            assert_eq!(home.rows(), before);
+            continue;
+        }
+        is_refused.store(false, Ordering::Relaxed);
+        assert_eq!(home.scan().await.removed, 1, "{obstacle}");
+        assert_eq!(
+            home.rows(),
+            rows(&[("1.mkv", 1), ("2.mkv", 3), ("3.mkv", 4)])
+        );
+    }
+}
+
+/// The rows are as they were before the shift, and so the files have other names again.
+#[tokio::test]
+async fn diff_111_an_older_database_gets_the_new_names_as_well() {
+    let home = Home::with(&["1.mkv", "2.mkv", "3.mkv"]);
+    home.scan().await;
+    let old = home.store.rows.lock().unwrap().clone();
+    home.rows().keys().for_each(|name| home.watch(name));
+    renumber(&home, &[(1, 2), (2, 1)]);
+    home.scan().await;
+    let expected = rows(&[("1.mkv", 2), ("2.mkv", 1), ("3.mkv", 3)]);
+    assert_eq!(home.rows(), expected);
+    *home.store.rows.lock().unwrap() = old;
+    home.scan().await;
+    assert_eq!(home.rows(), expected);
 }
 
 /// A better version of a movie takes over what the user did, even if the old one is kept.
@@ -455,6 +514,16 @@ async fn diff_111_a_new_spelling_keeps_the_row_on_a_disk_that_ignores_case() {
     }
 }
 
+/// A row Python has added for a folder that is left out now (DIFF-047).
+#[tokio::test]
+async fn diff_111_nearly_the_same_name_is_another_file_on_other_disks() {
+    let home = Home::with(&["__MACOSX/1.mkv", "__macosx/1.mkv", "2.mkv"]);
+    let skipped = text(&home.media.join("__MACOSX/1.mkv")).to_owned();
+    home.store.rows.lock().unwrap().insert(skipped, 99);
+    home.scan().await;
+    assert_eq!((home.rows()["__MACOSX/1.mkv"], home.moves()), (99, 0));
+}
+
 #[tokio::test]
 async fn diff_121_a_movie_whose_file_comes_back_gets_its_row_back() {
     let home = Home::with(&["a/1.mkv", "a/2.mkv", "a/3.mkv", "stays.mkv"]);
@@ -482,6 +551,33 @@ async fn diff_121_a_movie_whose_file_comes_back_gets_its_row_back() {
     assert_eq!(home.rows(), expected);
 }
 
+/// Which happens when an older database was restored in between.
+#[tokio::test]
+async fn diff_121_the_latest_of_several_removals_counts() {
+    for is_moved in [false, true] {
+        let home = Home::with(&["a/1.mkv", "2.mkv"]);
+        home.scan().await;
+        home.park("a/1.mkv");
+        home.scan().await;
+        let path = text(&home.media.join("a/1.mkv")).to_owned();
+        home.store.rows.lock().unwrap().insert(path, 71);
+        home.unpark("a/1.mkv");
+        home.watch("a/1.mkv");
+        home.scan().await;
+        home.park("a/1.mkv");
+        assert_eq!(home.scan().await.removed, 1);
+        home.store.used.lock().unwrap().clear();
+        home.unpark("a/1.mkv");
+        let place = if is_moved { "b/1.mkv" } else { "a/1.mkv" };
+        if is_moved {
+            copy(&home, "a/1.mkv", place);
+            home.park("a/1.mkv");
+        }
+        home.scan().await;
+        assert_eq!(home.rows()[place], 71);
+    }
+}
+
 /// A row may be there already after an older database was restored.
 #[tokio::test]
 async fn diff_121_the_archive_replaces_a_row_without_user_data() {
@@ -503,6 +599,13 @@ async fn diff_121_the_archive_replaces_a_row_without_user_data() {
     let after = home.rows();
     assert_eq!([after["1.mkv"], after["2.mkv"]], [before["1.mkv"], 72]);
     assert!(after["copy/2.mkv"] > 3 && after["copy/2.mkv"] != 72);
+
+    // The name alone is not enough to replace a row.
+    home.store.used.lock().unwrap().clear();
+    home.write("2.mkv", 200, 0);
+    fs::remove_file(home.media.join("copy/2.mkv")).unwrap();
+    home.scan().await;
+    assert_eq!(home.rows()["2.mkv"], 72);
 }
 
 #[tokio::test]

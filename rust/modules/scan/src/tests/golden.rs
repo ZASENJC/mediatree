@@ -5,13 +5,13 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use jiff::tz::TimeZone;
-use mt_localmeta::DiskFs;
+use mt_localmeta::{DiskFs, MediaFs};
 use serde_json::{json, Value};
 use storage_api::args::UpsertItem;
 
 use super::{golden_file, repo, text, touch};
 use crate::time::{folder_time, local_zone};
-use crate::walk::{walk_library, Library};
+use crate::walk::{list_videos, walk_library, Library};
 
 fn scan(root: &str, uses_javdatabase: bool) -> Vec<UpsertItem> {
     let library = Library {
@@ -117,6 +117,43 @@ fn without_nulls(mut item: Value) -> Value {
         .unwrap()
         .retain(|_, value| !value.is_null());
     item
+}
+
+/// Python went through folders in the order of the disk, which here is by name.
+#[test]
+fn the_walk_finds_what_python_found() {
+    let media = repo().join("fixtures/media");
+    let media = text(&media);
+    let sorted = |names: Vec<&Value>| {
+        let mut names: Vec<_> = names.iter().map(|name| name.as_str().unwrap()).collect();
+        names.sort_unstable();
+        names.into_iter().map(str::to_owned).collect::<Vec<_>>()
+    };
+    let raw = golden_file("raw_readdir_order.json");
+    for folder in raw["entries"].as_array().unwrap() {
+        let names = ["dirnames", "filenames"].map(|key| folder[key].as_array().unwrap());
+        let entries = DiskFs.read_dir(&format!("{media}/{}", folder["dir"].as_str().unwrap()));
+        let mut found: Vec<_> = entries
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect();
+        found.sort_unstable();
+        // An empty folder came later, and what makes Git keep it.
+        found.retain(|name| name != ".gitkeep" && name != "空目录");
+        assert_eq!(found, sorted(names.into_iter().flatten().collect()));
+    }
+
+    let walk = golden_file("walk_order.json");
+    let mut expected = sorted(walk["item_order"].as_array().unwrap().iter().collect());
+    expected.retain(|path| !is_in_skipped_folder(path));
+    let mut found = list_videos(&DiskFs, media);
+    found.sort_unstable();
+    let found: Vec<_> = found
+        .iter()
+        .map(|path| path.replace(media, "fixtures/media"))
+        .collect();
+    assert_eq!(found, expected);
 }
 
 #[test]

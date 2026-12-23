@@ -63,22 +63,61 @@ impl Home {
         scan_library(&self.store, fs, library, data_dir).await
     }
 
+    /// The media folder itself has no name.
+    fn folder(&self, name: &str) -> String {
+        let folder = self.media.join(name);
+        text(&folder).trim_end_matches('/').to_owned()
+    }
+
     /// Makes a folder look like a mount of the file system `id`; 0 stands for one that does
     /// not say which it is, and 1 is the one everything else is on.
     pub fn mount(&self, name: &str, id: u64) {
         let mut disks = self.disks.mounts.lock().unwrap();
-        disks.insert(text(&self.media.join(name)).to_owned(), id);
+        disks.insert(self.folder(name), id);
     }
 
     pub fn unmount(&self, name: &str) {
         let mut disks = self.disks.mounts.lock().unwrap();
-        disks.remove(text(&self.media.join(name))).unwrap();
+        disks.remove(&self.folder(name)).unwrap();
+    }
+
+    /// Has a folder replaced by another one with `files` when the walk of the next scan reads
+    /// the folder `when`. It was a mount, and `next` is what is mounted there now.
+    pub fn swap_when_read(
+        &self,
+        when: &str,
+        name: &str,
+        files: &'static [&str],
+        next: Option<u64>,
+    ) {
+        let folder = PathBuf::from(self.folder(name));
+        let parked = self.media.with_file_name("parked").join(name);
+        fs::create_dir_all(parked.parent().unwrap()).unwrap();
+        let disks = Arc::clone(&self.disks);
+        self.when_read(when, move || {
+            let mut mounts = disks.mounts.lock().unwrap();
+            mounts.remove(text(&folder)).unwrap();
+            mounts.extend(next.map(|id| (text(&folder).to_owned(), id)));
+            fs::rename(&folder, parked).unwrap();
+            fs::create_dir(&folder).unwrap();
+            for file in files {
+                fs::write(folder.join(file), file).unwrap();
+            }
+        });
+    }
+
+    pub fn mount_when_read(&self, name: &str, id: u64) {
+        let folder = self.folder(name);
+        let disks = Arc::clone(&self.disks);
+        self.when_read(name, move || {
+            disks.mounts.lock().unwrap().insert(folder, id);
+        });
     }
 
     /// Runs `change` when the walk of the next scan reads a folder, which it has already
     /// listed before.
     pub fn when_read(&self, name: &str, change: impl FnOnce() + Send + 'static) {
-        let folder = text(&self.media.join(name)).to_owned();
+        let folder = self.folder(name);
         *self.disks.change.lock().unwrap() = Some((folder, 1, Box::new(change)));
     }
 
@@ -139,6 +178,16 @@ impl Home {
     }
 }
 
+/// Moves a file to another disk, or what looks like that: it gets another inode.
+pub(super) fn copy(home: &Home, from: &str, to: &str) {
+    let (from, to) = (home.media.join(from), home.media.join(to));
+    let modified = fs::metadata(&from).unwrap().modified().unwrap();
+    fs::create_dir_all(to.parent().unwrap()).unwrap();
+    fs::copy(from, &to).unwrap();
+    let file = fs::File::options().write(true).open(to).unwrap();
+    file.set_modified(modified).unwrap();
+}
+
 type Change = Box<dyn FnOnce() + Send>;
 
 /// The real disk, except that some folders look like mounts.
@@ -180,8 +229,8 @@ impl MediaFs for Disks {
 
     fn stat(&self, path: &str) -> io::Result<Stat> {
         let mut stat = DiskFs.stat(path)?;
-        if let Some((index, _)) = self.mount_of(path) {
-            stat.id.0 = u64::MAX - index as u64;
+        if let Some((index, id)) = self.mount_of(path).filter(|(_, id)| *id != 1) {
+            stat.id.0 = id << 32 | index as u64;
         }
         Ok(stat)
     }
@@ -195,6 +244,7 @@ impl MediaFs for Disks {
     }
 
     fn file_system(&self, path: &str) -> Option<u64> {
+        fs::metadata(path).ok()?;
         let mount = self.mount_of(path);
         mount.map_or(Some(1), |(_, id)| (id != 0).then_some(id))
     }

@@ -1,6 +1,6 @@
 //! Which disk a file is on.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use mt_localmeta::{split_path, MediaFs};
 
@@ -44,6 +44,43 @@ impl<'a> Mounts<'a> {
             }
         }
         mounts
+    }
+}
+
+/// The disks that files are on.
+#[derive(Clone)]
+pub(crate) struct Volumes {
+    pub mounts: BTreeSet<String>,
+    /// See [`MediaFs::file_system`]. By mount, and that of the media root.
+    file_systems: HashMap<String, Option<u64>>,
+}
+
+impl Volumes {
+    pub(crate) fn of<'p>(
+        fs: &dyn MediaFs,
+        root: &str,
+        files: impl Iterator<Item = &'p String>,
+    ) -> Self {
+        let mounts = Mounts::read(fs, root).of(root, files);
+        let folders = mounts.iter().map(String::as_str).chain([root]);
+        let file_systems = folders.map(|folder| (folder.to_owned(), fs.file_system(folder)));
+        Self {
+            file_systems: file_systems.collect(),
+            mounts,
+        }
+    }
+
+    /// Adds what was there `before`, which wins.
+    pub(crate) fn add(&mut self, before: &Self) {
+        self.mounts.extend(before.mounts.iter().cloned());
+        let before = before.file_systems.iter();
+        self.file_systems
+            .extend(before.map(|(folder, id)| (folder.clone(), *id)));
+    }
+
+    pub(crate) fn file_system(&self, root: &str, path: &str) -> Option<u64> {
+        let volume = volume_of(root, path, |folder| self.mounts.contains(folder));
+        *self.file_systems.get(volume)?
     }
 }
 

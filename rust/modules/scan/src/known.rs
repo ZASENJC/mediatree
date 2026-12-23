@@ -13,14 +13,12 @@ use crate::cleanup::probe_media_root;
 use crate::offline::{is_missing, judge, Verdict};
 use crate::pairing::{content, find_changes, Changes, Files};
 use crate::record::{fingerprint, Record, Seen, Snapshot};
-use crate::volumes::{volume_of, Mounts};
+use crate::volumes::{volume_of, Volumes};
 use crate::walk::{list_videos, normalize, Library};
 
 #[derive(Clone)]
 pub(crate) struct Known {
     pub root: String,
-    /// Device and inode of the media root.
-    pub root_id: Option<(u64, u64)>,
     /// The paths by id, with the changes before the walk applied.
     pub rows: BTreeMap<i64, String>,
     /// Rows whose file is missing.
@@ -34,6 +32,8 @@ pub(crate) struct Known {
     record: Record,
     /// The files there were when the scan started.
     files: Files,
+    /// Where they were.
+    volumes: Volumes,
     removed: Vec<RemovedMovie>,
 }
 
@@ -54,9 +54,10 @@ impl Known {
         let record = Record::new(data_dir, &library.media_root);
         let loaded = record.load();
         let root = normalize(&library.media_root);
+        let files = files(fs, &root);
         let mut known = Self {
-            root_id: fs.stat(&root).ok().map(|stat| stat.id),
-            files: files(fs, &root),
+            volumes: Volumes::of(fs, &root, files.keys()),
+            files,
             root,
             rows: rows.iter().map(|row| (row.id, row.path.clone())).collect(),
             missing: Vec::new(),
@@ -87,14 +88,8 @@ impl Known {
         .collect()
     }
 
-    /// Leaves out rows that were removed.
-    pub(crate) fn forget(&mut self, rows: &[KnownFile]) {
-        for row in rows {
-            self.rows.remove(&row.id);
-        }
-    }
-
-    /// Notes which rows have moved; `stuck` holds the ids of those that did not.
+    /// Notes which rows have moved; `stuck` holds the ids of those that should have moved or
+    /// made room.
     pub(crate) fn note_moves(
         &mut self,
         fs: &dyn MediaFs,
@@ -113,12 +108,9 @@ impl Known {
                 continue;
             }
             movers.insert(change.to.as_str(), change.id);
-            if let Some(seen) = self.recorded.movies.get_mut(&change.id) {
-                seen.path.clone_from(&change.to);
-            }
             self.rows.insert(change.id, change.to.clone());
         }
-        // storaged has replaced the rows that were there.
+        // The rows that were there have been removed or replaced.
         self.rows
             .retain(|id, path| movers.get(path.as_str()).is_none_or(|mover| mover == id));
         self.stuck = stuck;
@@ -126,14 +118,14 @@ impl Known {
 
     /// Notes which rows are missing, and since when. This has to be on disk before the scan
     /// adds rows, because later scans could not tell those from the old ones.
-    pub(crate) fn note_missing(&mut self, fs: &dyn MediaFs, has_moved: bool) {
+    pub(crate) fn note_missing(&mut self, fs: &dyn MediaFs) {
         if self.files.is_empty() {
             return;
         }
         let verdict = judge(fs, self, self.missing.iter(), now());
         let (missing_since, losses) = (verdict.missing_since, verdict.losses);
         let recorded = &mut self.recorded;
-        if has_moved || recorded.missing_since != missing_since || recorded.losses != losses {
+        if recorded.missing_since != missing_since || recorded.losses != losses {
             recorded.missing_since = missing_since;
             recorded.losses = losses;
             self.save(None);
@@ -148,7 +140,7 @@ impl Known {
         path: &str,
         file: &Fingerprint,
     ) -> bool {
-        if self.files.contains_key(path) || self.rows.values().any(|known| known == path) {
+        if self.files.contains_key(path) {
             return false;
         }
         let is_same = |other: &Fingerprint| content(other) == content(file);
@@ -189,9 +181,10 @@ impl Known {
         verdict: Option<&Verdict>,
     ) {
         let recorded = &self.recorded;
-        let mounts = Mounts::read(fs, &self.root);
+        // A disk that came or went during the walk counts as well.
+        let mut volumes = Volumes::of(fs, &self.root, walked.keys());
+        volumes.add(&self.volumes);
         let mut next = Snapshot {
-            mounts: mounts.of(&self.root, walked.keys()),
             missing_since: verdict.map_or_else(
                 || recorded.missing_since.clone(),
                 |verdict| verdict.missing_since.clone(),
@@ -200,20 +193,17 @@ impl Known {
                 .map_or_else(|| recorded.losses.clone(), |verdict| verdict.losses.clone()),
             ..Snapshot::default()
         };
-        let mut file_systems = HashMap::new();
         for (id, path) in written {
             let Some(file) = walked.get(path).filter(|_| !self.stuck.contains(id)) else {
                 continue;
             };
-            let volume = volume_of(&self.root, path, |folder| next.mounts.contains(folder));
-            let file_system = file_systems.entry(volume.to_owned());
             let seen = Seen {
-                path: path.clone(),
                 file: *file,
-                file_system: *file_system.or_insert_with(|| fs.file_system(volume)),
+                file_system: volumes.file_system(&self.root, path),
             };
             next.movies.insert(*id, seen);
         }
+        next.mounts = volumes.mounts;
         for (id, path) in &self.rows {
             if next.movies.contains_key(id) {
                 continue;

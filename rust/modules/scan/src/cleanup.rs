@@ -36,14 +36,9 @@ fn why_unavailable(fs: &dyn MediaFs, known: &Known, scanned: usize) -> Option<St
         return None;
     }
     let reason = probe_media_root(fs, &known.root).or_else(|| {
-        if scanned == 0 {
-            let reason =
-                "media root is reachable but no media files were found while the database \
-                          still has records";
-            return Some(reason.to_owned());
-        }
-        let root_id = fs.stat(&known.root).ok().map(|stat| stat.id);
-        (root_id != known.root_id).then(|| "扫描期间媒体库所在的磁盘断开过，请重新扫描".to_owned())
+        let reason = "media root is reachable but no media files were found while the database \
+                      still has records";
+        (scanned == 0).then(|| reason.to_owned())
     })?;
     tracing::warn!(
         "Scan cleanup skipped for {}: {reason}. {} existing records were \

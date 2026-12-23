@@ -6,7 +6,7 @@ use std::os::unix::fs::{symlink, PermissionsExt};
 use std::process::Command;
 use std::sync::atomic::Ordering;
 
-use super::home::Home;
+use super::home::{copy, Home};
 use super::run::{data_dir, scan, Memory};
 use super::text;
 
@@ -196,6 +196,62 @@ async fn diff_110_a_disk_mounted_over_files_keeps_their_rows() {
     keeps_rows(&home, &before, &about(&home, "Show", REPLACED, 10)).await;
 }
 
+/// The scan has seen the files, but the disk is gone before the scan is over.
+#[tokio::test]
+async fn diff_110_a_disk_lost_during_a_scan_is_known_to_the_next_one() {
+    for (disk, next, notice) in [
+        ("nas", None, UNMOUNTED),
+        ("nas", Some(8), REPLACED),
+        ("", Some(8), REPLACED),
+    ] {
+        let home = Home::with(&["nas/1.mkv", "nas/2.mkv", "nas/3.mkv", "z/4.mkv"]);
+        home.mount(disk, 7);
+        home.swap_when_read("z", disk, &["other.mkv"], next);
+        home.scan().await;
+        let before = home.rows();
+        assert!(before.len() >= 3, "{before:?}");
+        let mut rows = before.clone();
+        rows.retain(|name, _| disk.is_empty() || name.starts_with("nas/"));
+        rows.remove("nas/other.mkv");
+        keeps_rows(&home, &before, &about(&home, disk, notice, rows.len())).await;
+    }
+}
+
+/// The other way round: at first the disk is not there yet.
+#[tokio::test]
+async fn diff_110_a_disk_mounted_during_a_scan_is_known_to_the_next_one() {
+    let home = Home::with(&["nas/1.mkv", "z/2.mkv"]);
+    home.scan().await;
+    home.mount("nas", 7);
+    home.unmount("nas");
+    home.mount_when_read("nas", 7);
+    home.write("z/3.mkv", 3, 0);
+    home.scan().await;
+    let before = home.rows();
+    home.unmount("nas");
+    home.park("nas");
+    keeps_rows(&home, &before, &about(&home, "nas", UNMOUNTED, 1)).await;
+}
+
+/// Too much can change meanwhile, so the next scan decides.
+#[tokio::test]
+async fn diff_110_a_library_that_was_offline_when_the_scan_started_is_not_judged() {
+    let home = home(&[("Show", 30)]);
+    home.scan().await;
+    let away = home.media.with_file_name("away");
+    fs::rename(&home.media, &away).unwrap();
+    fs::create_dir(&home.media).unwrap();
+    fs::remove_file(away.join("Show/1.mkv")).unwrap();
+    let media = home.media.clone();
+    home.when_read("", move || {
+        fs::remove_dir(&media).unwrap();
+        fs::rename(away, media).unwrap();
+    });
+    let summary = home.scan().await;
+    assert_eq!((summary.total, summary.removed), (29, 0));
+    assert_eq!(home.scan().await.removed, 1);
+}
+
 #[tokio::test]
 async fn diff_110_after_30_days_rows_are_removed_all_the_same() {
     let home = home(&[("Local", 30), ("disk2", 4), ("Old", 60), ("Link", 1)]);
@@ -223,6 +279,11 @@ async fn diff_110_after_30_days_rows_are_removed_all_the_same() {
     home.scan().await;
     home.park("Old");
     assert_eq!(home.scan().await.removed, 0);
+    // The whole library was away for a while.
+    let away = home.media.with_file_name("away");
+    fs::rename(&home.media, &away).unwrap();
+    home.scan().await;
+    fs::rename(away, &home.media).unwrap();
     home.wait(1);
     let summary = home.scan().await;
     assert_eq!(summary.removed, 2, "{summary:?}");
@@ -305,6 +366,65 @@ async fn diff_110_only_the_folder_that_lost_its_files_waits() {
 }
 
 #[tokio::test]
+async fn diff_110_new_files_do_not_hide_a_loss() {
+    let home = home(&[("Old/S1", 60), ("Local", 40)]);
+    home.scan().await;
+    let before = home.rows();
+    home.park("Old/S1");
+    add(&home, "Old/S2", 410);
+    // The first scan dies after it has added rows.
+    *home.store.fail_after.lock().unwrap() = Some(1 + home.store.batches());
+    assert!(home.try_scan().await.is_err());
+    *home.store.fail_after.lock().unwrap() = None;
+    assert_eq!(home.rows().len(), 260);
+    keeps_rows(&home, &before, &about(&home, "Old", LOSS, 60)).await;
+}
+
+/// Files that were copied to another disk and then deleted have two rows for a while.
+#[tokio::test]
+async fn diff_110_merged_rows_do_not_hide_a_loss() {
+    let home = home(&[("disk1", 30), ("Old", 32)]);
+    home.scan().await;
+    let mut expected = home.rows();
+    for index in 0..30 {
+        let (from, to) = (format!("disk1/{index}.mkv"), format!("disk2/{index}.mkv"));
+        copy(&home, &from, &to);
+        let id = expected.remove(&from).unwrap();
+        expected.insert(to, id);
+    }
+    home.scan().await;
+    home.park("disk1");
+    home.park("Old");
+    keeps_rows(&home, &expected, &about(&home, "Old", LOSS, 32)).await;
+    assert_eq!(home.rows(), expected);
+}
+
+/// What an offline disk has lost must not keep deleted files of the other folders.
+#[tokio::test]
+async fn diff_110_an_offline_disk_does_not_count_as_a_loss_of_the_rest() {
+    let home = home(&[("nas", 40), ("Local", 30)]);
+    home.mount("nas", 7);
+    home.scan().await;
+    home.unmount("nas");
+    home.park("nas");
+    for index in 0..10 {
+        fs::remove_file(home.media.join(format!("Local/{index}.mkv"))).unwrap();
+    }
+    assert_eq!(home.scan().await.removed, 10);
+    assert_eq!(home.rows().len(), 60);
+}
+
+/// Without a list of mounts, a folder that is missing must not be taken for one.
+#[tokio::test]
+async fn diff_110_a_deleted_folder_is_no_mount_without_a_list_of_mounts() {
+    let home = home(&[("Show", 5), ("Local", 30)]);
+    home.hide_mounts();
+    home.scan().await;
+    home.park("Show");
+    assert_eq!(home.scan().await.removed, 5);
+}
+
+#[tokio::test]
 async fn diff_110_a_second_loss_is_measured_from_its_own_start() {
     let home = home(&[("A", 60), ("Local", 40)]);
     home.scan().await;
@@ -328,6 +448,16 @@ async fn diff_110_two_losses_at_the_same_time_are_both_kept() {
     let before = home.rows();
     home.park("A");
     home.scan().await;
+    // The rest is measured without the first loss.
+    for index in 0..10 {
+        home.park(&format!("Local/{index}.mkv"));
+    }
+    assert_eq!(home.scan().await.removed, 10);
+    for index in 0..10 {
+        home.unpark(&format!("Local/{index}.mkv"));
+    }
+    home.scan().await;
+    assert_eq!(home.rows(), before);
     home.park("B");
     for (folder, rows) in [("A", 60), ("B", 25)] {
         keeps_rows(&home, &before, &about(&home, folder, LOSS, rows)).await;

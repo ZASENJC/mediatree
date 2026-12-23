@@ -30,7 +30,7 @@ fn known(fs: &dyn MediaFs, root: &str, rows: &[KnownFile], data_dir: &Path) -> K
     };
     let (mut known, changes) = Known::new(fs, &library, rows.to_vec(), data_dir);
     assert!(changes.moves.is_empty() && changes.displaced.is_empty());
-    known.note_missing(fs, false);
+    known.note_missing(fs);
     known
 }
 

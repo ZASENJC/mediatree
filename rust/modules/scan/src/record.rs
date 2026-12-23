@@ -36,7 +36,6 @@ fn nanoseconds(time: SystemTime) -> i64 {
 /// The file of a movie as a scan has found it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Seen {
-    pub path: String,
     pub file: Fingerprint,
     /// See [`mt_localmeta::MediaFs::file_system`].
     pub file_system: Option<u64>,

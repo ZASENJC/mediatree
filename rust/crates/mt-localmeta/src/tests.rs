@@ -36,6 +36,32 @@ fn relative(root: &str, path: Option<String>) -> Value {
     })
 }
 
+#[test]
+fn constants() {
+    let file = golden("scan/constants.json");
+    let sorted = |items: &[&str]| {
+        let mut items = items.to_vec();
+        items.sort_unstable();
+        json!(items)
+    };
+    let folders = &file["folders"];
+    assert_eq!(sorted(&COVER_NAMES), folders["COVER_NAMES_sorted"]);
+    assert_eq!(sorted(&artwork::NFO_NAMES), folders["NFO_NAMES_sorted"]);
+    assert_eq!(sorted(&folders::SKIP_DIRS), folders["SKIP_DIRS_sorted"]);
+    assert_eq!(
+        sorted(&folders::SPECIAL_DIR_NAMES),
+        folders["SPECIAL_DIR_NAMES_sorted"]
+    );
+    let covers = &file["covers"];
+    assert_eq!(sorted(&artwork::IMAGE_EXTS), covers["IMAGE_EXTS_sorted"]);
+    assert_eq!(
+        sorted(&artwork::EPISODE_IMAGE_MARKERS),
+        covers["EPISODE_IMAGE_MARKERS"]
+    );
+    let videos = &file["scanner"]["VIDEO_EXTS_sorted"];
+    assert_eq!(sorted(&mt_naming::VIDEO_EXTS), *videos);
+}
+
 /// Git does not keep empty directories.
 fn exists(path: &str) -> bool {
     Path::new(path).exists()

@@ -61,9 +61,6 @@ pub(crate) fn find_changes(
             file: seen.file,
         };
         if let Some(now) = files.get(&row.path) {
-            // With another path the entry is from before a database was restored or a scan
-            // was killed, and may even be about another movie.
-            let seen = seen.filter(|seen| seen.path == row.path);
             if let Some(seen) = seen.filter(|seen| content(&seen.file) != content(now)) {
                 pool.changed.insert(&row.path);
                 changed.push((as_lost(seen), content(now)));
@@ -131,7 +128,7 @@ fn find_removed(
     let mut lost = Vec::new();
     let mut by_path: Vec<(usize, &str)> = Vec::new();
     // The latest removal comes first.
-    let (mut paths, mut files) = (HashSet::new(), HashSet::new());
+    let mut files = HashSet::new();
     for (index, movie) in removed.iter().enumerate() {
         let now = pool.files.get_key_value(&movie.path);
         if let (Some((path, now)), Some(file)) = (now, &movie.file) {
@@ -144,9 +141,7 @@ fn find_removed(
                 continue;
             }
         }
-        if paths.insert(&movie.path) {
-            by_path.extend(now.map(|(path, _)| (index, path.as_str())));
-        }
+        by_path.extend(now.map(|(path, _)| (index, path.as_str())));
         if let Some(file) = movie
             .file
             .filter(|file| files.insert((&movie.path, content(file))))
@@ -162,7 +157,9 @@ fn find_removed(
     let mut lost = pool.same_files(lost, &mut found);
     for (index, path) in by_path {
         let is_found = found.iter().any(|(found, _)| *found == index);
-        if !is_found && pool.is_open(path, None) {
+        // Whatever row there is belongs to this file more than the name does.
+        let is_free = !pool.owners.contains_key(path) && !pool.claimed.contains(path);
+        if !is_found && is_free {
             pool.claimed.insert(path);
             found.push((index, path));
             lost.retain(|lost| lost.index != index);
@@ -285,8 +282,7 @@ impl<'a> Pool<'a> {
                 .filter(|path| self.is_open(path, lost.id))
                 .collect();
             let inodes: HashSet<u64> = open.iter().map(|path| self.files[*path].inode).collect();
-            let path = open.into_iter().min_by_key(|path| self.is_merge(path));
-            let path = path.filter(|path| {
+            let path = open.first().copied().filter(|path| {
                 let has_same_name = split_path(path).1 == split_path(lost.path).1;
                 counts[&key] == 1 && inodes.len() == 1 && (key.0 >= LARGE || has_same_name)
             });

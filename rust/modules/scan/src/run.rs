@@ -189,7 +189,8 @@ async fn prepare<S: LibraryStore>(
         moves,
         restores,
     } = changes;
-    if known.distrust.is_none() && !displaced.is_empty() {
+    let mut has_room = displaced.is_empty();
+    if known.distrust.is_none() && !has_room {
         let plan = CleanupPlan {
             movies: known.to_remove(&displaced),
             report: CleanupReport {
@@ -199,9 +200,7 @@ async fn prepare<S: LibraryStore>(
             },
             notice: None,
         };
-        if remove(store, media_root, plan, summary).await? {
-            known.forget(&displaced);
-        }
+        has_room = remove(store, media_root, plan, summary).await?;
     }
     let mut stuck: HashSet<i64> = moves.iter().map(|change| change.id).collect();
     for request in requests(&moves) {
@@ -217,6 +216,9 @@ async fn prepare<S: LibraryStore>(
             "Scan: {count} renamed files keep their records in {media_root}, {left} could not"
         );
     }
+    if !has_room {
+        stuck.extend(displaced.iter().map(|row| row.id));
+    }
     for movies in restores.chunks(MAX_UPSERT_ITEMS) {
         let restored = store.restore_movies(media_root, movies.to_vec()).await?;
         tracing::info!("Scan: brought back {restored} removed records in {media_root}");
@@ -224,7 +226,7 @@ async fn prepare<S: LibraryStore>(
     let fs = Arc::clone(fs);
     let noted = spawn_blocking(move || {
         known.note_moves(fs.as_ref(), &moves, stuck);
-        known.note_missing(fs.as_ref(), !moves.is_empty());
+        known.note_missing(fs.as_ref());
         known
     });
     Ok(Arc::new(noted.await?))

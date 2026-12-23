@@ -171,12 +171,9 @@ impl<'a> Disks<'a> {
         }
         let Some(seen) = known.recorded.movies.get(&row.id) else {
             // Only the record could tell that this is no mount.
-            let is_empty = level.len() > root.len()
-                && *self
-                    .empty
-                    .entry(level)
-                    .or_insert_with(|| is_empty(fs, level).unwrap_or(false));
-            return is_empty.then_some((level, Cause::Empty));
+            let state = self.empty.entry(level);
+            let state = state.or_insert_with(|| is_empty(fs, level).unwrap_or(false));
+            return state.then_some((level, Cause::Empty));
         };
         let volume = volume_of(root, path, |folder| self.mounts.contains(folder));
         (seen.file_system != fs.file_system(volume)).then_some((volume, Cause::Replaced))
