@@ -1,3 +1,4 @@
+import { cacheGeneration, clearCache } from '../cache'
 import { ScopedApiCache } from './apiCache'
 import { buildCacheKey } from './cacheKey'
 import { apiErrorFrom } from '../api/errors'
@@ -22,7 +23,7 @@ export interface ApiClientOptions {
   /** `getApiBase()` equivalent: where the API lives, trailing slash trimmed. */
   apiBase(): string
   cache?: ScopedApiCache
-  /** Called on 401 before the error is thrown (clears token + library). */
+  /** Called on 401 before the error is thrown. */
   onUnauthorized?(sentToken: string): void
 }
 
@@ -162,13 +163,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         requestOptions?.body !== undefined ? hashBody(requestOptions.body) : undefined,
     })
 
+  const clearAll = () => {
+    clearCache()
+    cache.clear()
+  }
+
   const performFetch = async (url: string, requestOptions: ApiRequestOptions = {}): Promise<Response> => {
     const method = methodOf(requestOptions)
     const headers: Record<string, string> = { ...(requestOptions.headers || {}) }
-    if (!requestOptions.skipAuth) {
-      const token = options.session.token()
-      if (token) headers['Authorization'] = `Bearer ${token}`
-    }
+    const token = requestOptions.skipAuth ? '' : options.session.token()
+    if (token) headers['Authorization'] = `Bearer ${token}`
 
     let body: BodyInit | undefined
     if (!BODYLESS_METHODS.has(method) && requestOptions.body !== undefined) {
@@ -182,21 +186,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     const { signal, cleanup } = combineSignals([options.signal, requestOptions.signal])
     try {
-      return await fetchImpl(`${options.apiBase()}${url}`, {
+      const res = await fetchImpl(`${options.apiBase()}${url}`, {
         method,
         headers,
         body,
         signal,
         cache: 'no-store',
       })
+      if (res.status === 401 && !requestOptions.skipAuth) options.onUnauthorized?.(token)
+      return res
     } finally {
       cleanup()
+      if (!BODYLESS_METHODS.has(method) && !requestOptions.cache && !requestOptions.keepCache) clearAll()
     }
-  }
-
-  const handleError = async (res: Response, sentToken: string): Promise<never> => {
-    if (res.status === 401) options.onUnauthorized?.(sentToken)
-    throw await apiErrorFrom(res)
   }
 
   const request = <T>(url: string, requestOptions: ApiRequestOptions = {}): Promise<T> => {
@@ -208,9 +210,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     const cacheable = cachingEnabled(method, requestOptions) && requestOptions.cache !== false
     if (!cacheable) {
-      const sentToken = options.session.token()
       return performFetch(url, requestOptions).then(async res => {
-        if (!res.ok) await handleError(res, sentToken)
+        if (!res.ok) throw await apiErrorFrom(res)
         return (await res.json()) as T
       })
     }
@@ -223,12 +224,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return Promise.resolve(cached.value)
     }
 
-    return cache.singleFlight(key, async () => {
-      const sentToken = options.session.token()
+    // 清过缓存之后不能再搭清除之前那次请求的车。
+    const since = cacheGeneration()
+    return cache.singleFlight(`${since}|${key}`, async () => {
       const res = await performFetch(url, requestOptions)
-      if (!res.ok) await handleError(res, sentToken)
+      if (!res.ok) throw await apiErrorFrom(res)
       const data = (await res.json()) as T
-      cache.set(key, data, requestOptions.tags ?? [])
+      cache.set(key, data, requestOptions.tags ?? [], since)
       return data
     })
   }
@@ -236,7 +238,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   // §9: a session change (different account, different server, logout) must
   // never serve the previous scope's data. Clearing everything is the correct
   // hammer here — the cache is per feature and small by construction.
-  const unsubscribeSession = options.session.onChange(() => cache.clear())
+  const unsubscribeSession = options.session.onChange(clearAll)
   if (options.onDispose) options.onDispose(unsubscribeSession)
 
   return {
@@ -253,9 +255,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     invalidate(tags) {
       cache.invalidate(tags)
     },
-    clear() {
-      cache.clear()
-    },
+    clear: clearAll,
     stats() {
       const stats = cache.stats()
       return { cached: stats.cached, inflight: stats.inflight }

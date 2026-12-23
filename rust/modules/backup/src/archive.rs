@@ -3,6 +3,8 @@
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use bytes::Bytes;
 use flate2::write::GzEncoder;
@@ -19,17 +21,67 @@ const CHUNK: usize = 64 * 1024;
 /// 排队等待发送的块数。客户端读得慢时打包会停下来等它。
 const QUEUE: usize = 4;
 
+/// 完整备份的内容。快照和存档是副本，发完即删；封面直接从 `data` 读。
+#[derive(Debug)]
+pub struct Contents {
+    pub snapshot: Snapshot,
+    pub removed: Staging,
+    pub data: PathBuf,
+    pub unchanged: Unchanged,
+}
+
+/// 恢复换过几次文件。
+#[derive(Debug, Default)]
+pub struct Swaps(Arc<AtomicU64>);
+
+impl Swaps {
+    /// 马上要换文件。
+    pub fn begin(&self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn watch(&self) -> Unchanged {
+        let swaps = Arc::clone(&self.0);
+        Unchanged {
+            seen: swaps.load(Ordering::SeqCst),
+            swaps,
+        }
+    }
+}
+
+/// 从 [`Swaps::watch`] 起还没有换过文件。
+#[derive(Debug)]
+pub struct Unchanged {
+    swaps: Arc<AtomicU64>,
+    seen: u64,
+}
+
+impl Unchanged {
+    fn check(&self) -> io::Result<()> {
+        if self.swaps.load(Ordering::SeqCst) == self.seen {
+            return Ok(());
+        }
+        Err(io::Error::other(
+            "a restore began while the backup was being made",
+        ))
+    }
+}
+
 /// 边打包边输出。打包失败时流以错误结束，客户端看到的是中断而不是残缺的归档。
-///
-/// `removed` 里是清理存档的副本，发完即删。
-pub fn stream(
-    snapshot: Snapshot,
-    removed: Staging,
-    data: PathBuf,
-) -> impl Stream<Item = io::Result<Bytes>> {
+pub fn stream(contents: Contents) -> impl Stream<Item = io::Result<Bytes>> {
     let (sender, receiver) = mpsc::channel(QUEUE);
     tokio::task::spawn_blocking(move || {
-        let output = BufWriter::with_capacity(CHUNK, Chunks(sender.clone()));
+        let Contents {
+            snapshot,
+            removed,
+            data,
+            unchanged,
+        } = contents;
+        let chunks = Chunks {
+            sender: sender.clone(),
+            unchanged,
+        };
+        let output = BufWriter::with_capacity(CHUNK, chunks);
         if let Err(error) = write(output, snapshot.path(), &data, &removed.contents()) {
             if error.kind() == io::ErrorKind::BrokenPipe {
                 tracing::info!("the client stopped downloading a full backup");
@@ -44,11 +96,17 @@ pub fn stream(
     })
 }
 
-struct Chunks(mpsc::Sender<io::Result<Bytes>>);
+struct Chunks {
+    sender: mpsc::Sender<io::Result<Bytes>>,
+    unchanged: Unchanged,
+}
 
 impl Write for Chunks {
+    /// 归档的结尾在读完所有文件之后才写，所以每次写之前检查就够了：
+    /// 只要读到过换掉的文件，结尾就发不出去。
     fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        self.0
+        self.unchanged.check()?;
+        self.sender
             .blocking_send(Ok(Bytes::copy_from_slice(data)))
             .map_err(|_| io::Error::from(io::ErrorKind::BrokenPipe))?;
         Ok(data.len())

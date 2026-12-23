@@ -307,3 +307,35 @@ async fn diff_121_nothing_is_removed_while_the_archive_cannot_be_written() {
     assert_eq!(library.scan().await["removed"], 1);
     assert_eq!(library.watched(), 9);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_121_an_archive_that_became_read_only_does_not_stop_scans() {
+    let library = library(&[("Show", 1..11)]).await;
+    let media = &library.rig.media;
+    let (movie, parked) = (media.join("anime/Show/1.mkv"), media.join("parked"));
+    fs::rename(&movie, &parked).unwrap();
+    assert_eq!(library.scan().await["removed"], 1);
+    fs::rename(&parked, &movie).unwrap();
+    fs::remove_file(media.join("anime/Show/2.mkv")).unwrap();
+    let folders = library.rig.world.dir().join("data/removed");
+    let folder = fs::read_dir(folders).unwrap().next().unwrap().unwrap();
+    let folder = format!("removed/{}", folder.file_name().to_str().unwrap());
+    let during = async || {
+        for size in 100..103 {
+            // New files are added all the same.
+            library.write("New", size..size + 1);
+            let result = library.scan().await;
+            assert_eq!(result["total"], size - 90, "{result}");
+            assert_eq!((&result["removed"], library.watched()), (&0.into(), 10));
+            let reason = result["cleanup_skipped"].as_str().unwrap();
+            assert!(reason.contains("没有写入权限"), "{reason}");
+        }
+    };
+    library.with_read_only(&folder, during).await;
+    let result = library.scan().await;
+    assert_eq!(
+        (&result["removed"], &result["cleanup_skipped"]),
+        (&1.into(), &Value::Null)
+    );
+    assert_eq!(library.watched(), 9);
+}

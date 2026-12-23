@@ -178,7 +178,7 @@ impl Metadata {
         scrapers: &Scrapers,
         settings: &Library,
     ) -> Result<Found, Failure> {
-        if subject.search_name.is_empty() {
+        if subject.is_unnamed() {
             return Err(refused(NO_TITLE));
         }
         if settings.scraper == NONE {
@@ -192,10 +192,13 @@ impl Metadata {
             outages: None,
         };
         let attempt = self.run_chain(scrapers, &chain, subject, options).await;
-        let failures = match attempt.failures.as_slice() {
+        let mut failures = match attempt.failures.as_slice() {
             [] => "no handlers tried".to_owned(),
             failures => failures.join("; "),
         };
+        if let Some(notice) = settings.notice() {
+            failures = format!("{failures}; {notice}");
+        }
         attempt
             .found
             .ok_or_else(|| refused(format!("All scrapers failed: {failures}")))

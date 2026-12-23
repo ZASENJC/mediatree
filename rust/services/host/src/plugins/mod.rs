@@ -7,19 +7,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use contracts::events::EventType;
 use contracts::manifest::is_sensitive;
 use contracts::ModuleManifest;
 use mt_fs::{read_capped, Contained, Root};
 use mt_proc::Pool;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{json, Map};
 use tokio::sync::Mutex;
 
 use crate::application::{subdirectories, Application};
 use crate::capabilities::Registry;
+use crate::events::EventLog;
 use crate::http::lock;
 use crate::lifecycle::Policy;
-use crate::runtime_db::RuntimeDb;
 use crate::supervisor::{Command, ModuleSpec, Supervisor};
 use crate::version::weight;
 
@@ -34,6 +35,8 @@ const STAGING: &str = ".staging";
 /// Below a plugin's directory: the version being replaced.
 const REPLACED: &str = ".replaced";
 const MAX_DOCUMENT: usize = 1024 * 1024;
+/// The configuration key every runner reads for itself.
+const REQUEST_TIMEOUT: &str = "scraper_http_timeout";
 
 /// Why a plugin command failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -87,6 +90,14 @@ struct Document {
     version: String,
     #[serde(default)]
     config_keys: Vec<String>,
+    #[serde(default)]
+    permissions: Permissions,
+}
+
+#[derive(Default, Deserialize)]
+struct Permissions {
+    #[serde(default)]
+    net: Vec<String>,
 }
 
 /// A plugin's files.
@@ -107,7 +118,10 @@ pub struct Plugins {
     builtin_by_default: bool,
     supervisor: Supervisor,
     registry: Arc<std::sync::Mutex<Registry>>,
-    runtime: Arc<std::sync::Mutex<RuntimeDb>>,
+    events: EventLog,
+    /// Where covers may come from besides the fixed sites. Apart from `choices`, because a
+    /// starting runner asks for its configuration while the command that started it goes on.
+    image_hosts: std::sync::Mutex<BTreeSet<String>>,
     /// Held for the whole of a command, so two never interleave.
     choices: Mutex<Choices>,
     /// Trial starts of uploaded plugins, one at a time.
@@ -123,9 +137,9 @@ impl Plugins {
         builtin_by_default: bool,
         supervisor: Supervisor,
         registry: Arc<std::sync::Mutex<Registry>>,
-        runtime: Arc<std::sync::Mutex<RuntimeDb>>,
+        events: EventLog,
     ) -> Self {
-        let remembered = lock(&runtime).fact(REMEMBERED).ok().flatten();
+        let remembered = lock(events.runtime()).fact(REMEMBERED).ok().flatten();
         let choices = remembered
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
@@ -135,11 +149,12 @@ impl Plugins {
             builtin_by_default,
             supervisor,
             registry,
-            runtime,
+            events,
+            image_hosts: std::sync::Mutex::default(),
             choices: Mutex::new(choices),
             checks: Pool::new(1),
         };
-        plugins.clear_staging();
+        plugins.recover();
         plugins
     }
 
@@ -156,6 +171,7 @@ impl Plugins {
     /// Starts everything that is switched on. Returns the module ids and what went wrong.
     pub async fn start_enabled(&self) -> (Vec<String>, Vec<String>) {
         let choices = self.choices.lock().await;
+        self.allow_image_hosts(&choices);
         let mut started = Vec::new();
         let mut problems = Vec::new();
         for package in self.packages() {
@@ -262,10 +278,37 @@ impl Plugins {
     }
 
     fn remember(&self, choices: &Choices) -> Result<(), PluginError> {
+        self.allow_image_hosts(choices);
         let text = serde_json::to_string(choices).unwrap_or_default();
-        lock(&self.runtime)
+        lock(self.events.runtime())
             .set_fact(REMEMBERED, &text)
             .map_err(|error| PluginError::Failed(format!("无法保存插件状态：{error}")))
+    }
+
+    /// The sites that the uploaded plugins in use state in `permissions.net`.
+    #[must_use]
+    pub fn image_hosts(&self) -> BTreeSet<String> {
+        lock(&self.image_hosts).clone()
+    }
+
+    fn allow_image_hosts(&self, choices: &Choices) {
+        let packages = self.packages().into_iter();
+        let hosts = packages.filter(|package| !package.builtin).map(|package| {
+            let choice = self.choice(&package, choices);
+            let chosen = package.version(choice.version.as_deref());
+            let document = chosen
+                .filter(|_| choice.enabled)
+                .and_then(|(_, dir)| document(&package.name, dir).ok());
+            document.map_or_else(Vec::new, |document| document.permissions.net)
+        });
+        let hosts: BTreeSet<String> = hosts.flatten().collect();
+        let earlier = std::mem::replace(&mut *lock(&self.image_hosts), hosts.clone());
+        if earlier != hosts {
+            // Where this fails, saving the choice does too, and the user is told.
+            let _ = self
+                .events
+                .publish_own(EventType::ConfigChanged, "", Map::new());
+        }
     }
 
     /// Tells the supervisor about the plugin's runner. Returns the module id and whether a
@@ -399,6 +442,13 @@ impl Plugins {
         if !package.builtin {
             // It never gets a credential, even if it asks for one.
             document.config_keys.retain(|key| !is_sensitive(key));
+        }
+        if !document
+            .config_keys
+            .iter()
+            .any(|key| key == REQUEST_TIMEOUT)
+        {
+            document.config_keys.push(REQUEST_TIMEOUT.to_string());
         }
         let wasm = program(dir, &document.entry).map_err(invalid)?;
         let manifest = runner_manifest(name, version, &document.config_keys).map_err(invalid)?;

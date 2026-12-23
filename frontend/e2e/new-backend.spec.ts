@@ -116,7 +116,7 @@ test('服务暂停时说明原因，恢复后自动刷新', async ({ page }) => 
   await page.goto('/')
   await expect(page.getByText('“媒体库浏览”服务暂时不可用，请稍后再试')).toBeVisible()
   down = false
-  await expect(page.locator('.home-poster-card').first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.home-poster-card').first()).toBeVisible({ timeout: 60_000 })
 })
 
 test('播放进度存不上时暂存本机，恢复后补传', async ({ page }) => {
@@ -132,7 +132,7 @@ test('播放进度存不上时暂存本机，恢复后补传', async ({ page }) 
   const movie = await findMovie(page, 'ABP123.mp4')
   await page.goto(`/detail/${movie.id}`)
   const video = page.locator('video.art-video')
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
   await page.waitForTimeout(700)
   await page.getByRole('button', { name: '返回' }).click()
   await expect.poll(() => page.evaluate(() => localStorage.getItem('mediatree:player:progress_outbox'))).toContain(`"movie_id":${movie.id}`)
@@ -227,6 +227,19 @@ test('恢复后有孤立记录时先说明，再由用户刷新', async ({ page 
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: '知道了，刷新页面' }).click()])
 })
 
+test('上传恢复后有说明时照原文显示，由用户刷新', async ({ page }) => {
+  const notice = '原来的数据库已损坏，原文件留在数据目录的 damaged-1 文件夹里，占用 3.0 MB。它不会自动清理'
+  await mockBackups(page)
+  await page.route('**/api/restore/upload', route => json(route, { ok: true, message: 'Database restored successfully', orphan_count: 4, notice }))
+  await page.goto('/')
+  await openSettings(page, '数据与更新')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByLabel('上传备份恢复').setInputFiles({ name: 'old.db', mimeType: 'application/octet-stream', buffer: Buffer.from('x') })
+  await expect(page.getByText(`恢复成功。${notice}。`, { exact: true })).toBeVisible()
+  await expect(page.getByLabel('上传备份恢复')).toBeDisabled()
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: '知道了，刷新页面' }).click()])
+})
+
 test('别处恢复了数据库：提示并重新取当前页的数据', async ({ page }) => {
   await mockTasks(page)
   await page.unroute('**/api/events')
@@ -241,7 +254,7 @@ test('别处恢复了数据库：提示并重新取当前页的数据', async ({
   await page.route('**/api/folders*', route => json(route, { tree: [], total: 0 }))
   await page.route('**/api/movies?*', route => json(route, { movies: [], total: 0 }))
   restored = true
-  await expect(page.getByText('数据库已恢复')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('数据库已恢复')).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('.home-poster-card')).toHaveCount(0)
 })
 
@@ -359,7 +372,7 @@ test.describe('手机宽度', () => {
 
   test('各页面不出现横向滚动', async ({ page }) => {
     // 要逐页打开。
-    test.setTimeout(150_000)
+    test.setTimeout(240_000)
     await mockTasks(page)
     await page.route('**/api/modules', route => json(route, {
       modules: [{ id: 'user-state', kind: 'service', version: '1', state: 'degraded', healthy: false, last_error: 'connection refused: /run/mediatree/very/long/socket/path/user-state.sock' }],

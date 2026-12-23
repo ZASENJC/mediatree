@@ -19,6 +19,9 @@ responses:
     status: [null, 416]
     body: <any>
     headers: {content-range: bytes */16124}
+  - diff: DIFF-002  # 流式输出，不支持断点续传
+    cases: [backup.create.core.normal]
+    headers: {accept-ranges: <absent>}
   - diff: DIFF-014  # 旧的 Python 插件装不上，后面几步自然找不到它
     cases: [metadata.scraper_plugins.install.normal]
     status: [200, 400]
@@ -95,6 +98,25 @@ responses:
     fields: {$.error: GitHub 没有正常回答}
 
 # since 是第一个出现这处差异的写请求；row 是影片路径的结尾。
+  - diff: DIFF-090
+    cases: [scan.status.empty.normal]
+    fields:
+      $.roots[*].global_concurrency: 16
+      $.roots[*].per_library_concurrency: 8
+  - diff: DIFF-128  # 数据目录里的 1.1.00 是 Python 应用包
+    cases: [updater.status.normal]
+    fields: {$.can_rollback: false, $.rollback_version: ""}
+  - diff: DIFF-128
+    cases: [updater.rollback.success]
+    status: [200, 400]
+    body: {detail: 没有可回滚的上一版本。}
+  - diff: DIFF-129
+    cases: [metadata.javdb_fetch.normal]
+    fields: {$.source_id: SSIS-001}
+  - diff: DIFF-129
+    cases: [metadata.search_scrape.unknown-scraper]
+    fields: {"$.results[14].score": 7.0, "$.results[17].score": 8.0}
+
 database:
   - diff: DIFF-049
     since: artwork.movie_cover.json-branch
@@ -134,19 +156,36 @@ database:
     table: movies
     row: .1080p.WEB-DL.x264-AAC.mkv
     columns: [code, review_candidates]
-  - diff: DIFF-045  # NFO 和海报都有，按原规则不再联网刮削
+  - diff: DIFF-045  # NFO 里的标题和时长优先
     since: catalog.setup_save.normal
     table: movies
     row: /The.Matrix.1999.1080p.BluRay.x264.mkv
-    columns: [title, original_title, overview, release_date, duration, cover_local, cover_remote,
-              fanart_local, javdb_score, javdb_likes, javdb_thumbnails, local_metadata, tmdb_id,
-              tmdb_type, cast, crew, scraper_source, source_id, scraper_raw, genre, studios,
-              tagline, status, content_rating, code]
+    columns: [title, duration, local_metadata]
   - diff: DIFF-047
     since: catalog.setup_save.normal
     table: movies
     row: /__MACOSX/资源分支视频.mkv
     columns: [title]
+  - diff: DIFF-031
+    since: catalog.setup_save.normal
+    table: movies
+    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
+    columns: [code]
+  - diff: DIFF-060
+    since: metadata.movie_rescrape.normal
+    table: movies
+    row: "/Movie [tmdbid=603].mkv"
+    columns: [cast, crew]
+  - diff: DIFF-060
+    since: catalog.setup_save.normal
+    table: movies
+    row: /Game.of.Thrones.S01E01.mkv
+    columns: [duration]
+  - {diff: DIFF-129, table: scraper_cache, kind: missing-row}
+  - {diff: DIFF-129, table: scraper_cache, kind: timestamp, columns: [fetched_at]}
+  - {diff: DIFF-129, table: sqlite_sequence, row: scraper_cache, columns: [seq]}
+  - {diff: DIFF-129, table: javdb_cache, row: SSIS-001, kind: missing-row}
+  - {diff: DIFF-129, table: sqlite_sequence, row: javdb_cache, kind: missing-row}
 
 # 与实现无关、每次运行都不同的内容。
 environment:

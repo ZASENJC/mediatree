@@ -9,7 +9,8 @@
 
 1. 核对清单签名（公钥在镜像的 `/opt/mediatree/keys`，没有公钥时跳过并记警告），清单的版本必须是要装的版本。
 2. 分段下载到 `data/updates/`，断线只重试当前一段；核对 sha256。
-3. 解包到 `releases/<版本>.staging`，检查内容、版本和平台，落盘后改名。重装同一版本时与旧目录原子互换。
+3. 解包到 `releases/<版本>.staging`，检查内容、版本和平台，落盘后改名。重装同一版本时与旧目录原子互换；
+   不支持互换的磁盘分两次改名，断在中间时这个版本暂时不存在，host 用上一个版本，但绝不会留下残缺的目录。
 4. 先写 `previous`，再写 `current`，然后请 host 重启（`POST /internal/restart`）。
    `previous` 记的是正在运行的版本；运行的是镜像时写 `__base__`，不管 `current` 里留着什么。
 5. 新进程启动时核对运行的确实是目标版本，才报告成功并清理旧包。
@@ -22,23 +23,35 @@
 失败的版本后来装上了，读状态时会改报成功。选的版本比当时运行的旧时，“当前版本不低于它”一开始就成立，
 所以 `status.json` 里另记 `still_running`：只要运行的还是那个版本，就一直是失败（DIFF-127）。
 
+host 总是运行镜像和应用包中较新的一个，所以比镜像旧的版本不能安装，也不能回滚过去（DIFF-142）。
+原因由接口给出：`/api/update/status` 的 `rollback_note`，以及 `/api/update/check` 里那个版本的 `reason`。
+旧的 Python 应用包没有 `bin/mt-host`，同样不能作为回滚目标（DIFF-128）。
+
 不提供热替换（DIFF-057 的 A 档，ROADMAP R-2）。
 
 ## 完整镜像更新
 
-容器会被删掉重建，`src/docker/container.rs` 没有读到的设置就会丢失。改动前先看 `CLAUDE.md`
-“Full-image rebuild fidelity”，那里的每一条都是以前丢过数据的教训。
+容器会被删掉重建，没有写进新容器的设置就会丢失（DIFF-137）：
 
-- `src/docker/replay.rs` 生成的命令和 Compose 文件、`src/docker/script.rs` 的替换脚本与 Python 逐字节相同。
-- 执行的脚本带真实的环境变量；写进状态和日志的一律先经过 `src/redact.rs`。两者不能混用。
-- 与 Python 的两处不同：助手容器用 `docker run -d` 启动，因此启动失败能立即报告；
-  Compose 方式也会盯住新容器，站不稳就用旧镜像（标签 `zasenjc/mediatree:rollback`）换回来。
-- 替换的输出在 `data/updates/docker-update.log`。
+- 用户的设置 = `docker inspect` 的内容减去旧镜像的默认值。`src/docker/options.rs` 里的表同时给出
+  `docker create` 参数和 Compose 字段；不在表里又不是默认值的设置一律拒绝更新，并给出手动命令。
+  加一项支持就是给表加一行，再给 `src/docker/real.rs` 的比较加上它。
+- 写进 Compose 文件的字符串都要经过 `yaml()`：`$` 写成 `$$`，否则密码会变（DIFF-136）。
+- `docker run` 建的容器：更新器先建好新容器 `<名字>_mediatree_next`，再由助手容器停旧、改名、启动
+  （DIFF-138）。新容器建不出来时，旧容器没有动过。
+- 网卡地址分不清是用户指定的还是自动生成的，第一个网络的照抄，其余网络的不保留。
+- 只有挂着同一个 Docker socket 的容器才会被当作自己；共用别的容器的网络时，主机名是别人的。
+- 真实的值只出现在执行的命令里，日志一律先经过 `src/redact.rs`。
+- 助手容器用 `docker run -d` 启动，因此启动失败能立即报告。Compose 方式也会盯住新容器，站不稳就用
+  旧镜像（标签 `zasenjc/mediatree:rollback`）换回来。
+- 替换的输出在 `data/updates/docker-update.log`，每次开头都有断电后手动恢复的命令。
 
 ## 测试
 
 - `src/tests.rs`、`src/docker/tests.rs`、`tests/app_package.rs`、`tests/http.rs` 对照金标。
 - `tests/approved.rs` 按编号测已批准的差异改后的行为。
+- `src/docker/real.rs` 用真实的 Docker 重建一次性容器并逐项比较，改动镜像更新后要手动跑：
+  `cargo test -p updater --lib real -- --ignored --test-threads 1`（约 1 分钟，不拉取镜像）。
 - `tests/docker.rs` 用假的 `docker`（`tests/support/docker.sh`），替换脚本由 `dash` 真的执行。
 - `tests/faults.rs`、`tests/interrupted.rs` 覆盖断网、磁盘写满和各时刻的 `kill -9`。
   写满磁盘用 `unshare` 挂一个小的 tmpfs，系统不允许用户命名空间时跳过。

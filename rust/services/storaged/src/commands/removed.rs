@@ -6,18 +6,20 @@ use std::collections::HashSet;
 use rusqlite::types::{Value as SqlValue, ValueRef};
 use rusqlite::{Connection, Transaction};
 use serde_json::{json, Value as Json};
-use storage_api::args::{RemoveMovies, RestoreMovies, RestoredFile};
+use storage_api::args::{RemoveMovies, RemovedFile, RestoreMovies, RestoredFile};
 use storage_api::{ErrorCode, StoragedError, MAX_UPSERT_ITEMS};
 
 use super::memberships::Memberships;
 use super::moves::after_rename;
 use super::scan::check_path;
-use super::user_state::has_user_data;
+use super::user_state::{has_user_data, is_in_use};
 use super::{invalid, optional, run, Audit, Context, Outcome};
 use crate::error::sqlite_error;
 use crate::removed::{Archive, Columns, SavedMovie};
 
-/// `scan.remove_movies`. The movies are saved first; if that fails, none is removed.
+/// `scan.remove_movies`. The movies are saved first; if that fails, none is removed. One whose
+/// progress goes to its heir is not saved, or a restore would bring the same progress back
+/// for another file.
 pub fn remove_movies(
     tx: &Transaction<'_>,
     args: &RemoveMovies,
@@ -25,8 +27,9 @@ pub fn remove_movies(
 ) -> Result<Outcome, StoragedError> {
     ctx.check_root(&args.media_root)?;
     check_count(args.movies.len())?;
-    let categories = Memberships::read(tx)?;
+    let mut categories = Memberships::read(tx)?;
     let (mut ids, mut movies) = (HashSet::new(), Vec::new());
+    let mut inherited = 0;
     for removed in &args.movies {
         let row = read_rows(tx, "SELECT * FROM movies WHERE id=?", [removed.id])?.pop();
         let Some(row) = row else { continue };
@@ -39,14 +42,21 @@ pub fn remove_movies(
                 ),
             ));
         }
-        if row["path"] == json!(removed.path) && ids.insert(removed.id) {
-            movies.push(SavedMovie {
-                file: removed.file,
-                movie: row,
-                user_data: user_data(tx, removed.id)?,
-                tags: tags(tx, removed.id)?,
-                categories: categories.of(removed.id),
-            });
+        if row["path"] != json!(removed.path) || !ids.insert(removed.id) {
+            continue;
+        }
+        let movie = SavedMovie {
+            file: removed.file,
+            movie: row,
+            user_data: user_data(tx, removed.id)?,
+            tags: tags(tx, removed.id)?,
+            categories: categories.of(removed.id),
+        };
+        if let Some(heir) = heir(tx, args, removed, &categories)? {
+            give(tx, heir, movie, &mut categories, false)?;
+            inherited += 1;
+        } else {
+            movies.push(movie);
         }
     }
     if !movies.is_empty() {
@@ -56,6 +66,7 @@ pub fn remove_movies(
     for id in &ids {
         removed += run(tx, "DELETE FROM movies WHERE id=?", [id])?;
     }
+    categories.write(tx)?;
     let mut outcome = Outcome::new(json!({ "removed": removed }), removed);
     outcome.audit = Some(Audit {
         message: "scan.remove_movies executed",
@@ -63,10 +74,29 @@ pub fn remove_movies(
             ("media_root", json!(args.media_root)),
             ("requested", json!(args.movies.len())),
             ("removed", json!(removed)),
+            ("inherited", json!(inherited)),
             ("guard_report", json!(args.guard_report)),
         ],
     });
     Ok(outcome)
+}
+
+/// The row that gets the progress of a removed one: it has none, and it stays.
+fn heir(
+    tx: &Transaction<'_>,
+    args: &RemoveMovies,
+    removed: &RemovedFile,
+    categories: &Memberships,
+) -> Result<Option<i64>, StoragedError> {
+    let sql = "SELECT id FROM movies WHERE path=? AND media_root=?";
+    let heir = [removed.heir.as_deref(), Some(&args.media_root)];
+    let heir = optional(tx.query_row(sql, heir, |row| row.get(0)))?;
+    let Some(heir) = heir.filter(|id| args.movies.iter().all(|movie| movie.id != *id)) else {
+        return Ok(None);
+    };
+    // Categories that were given to it a moment ago are not in the database yet.
+    let is_free = !is_in_use(tx, heir)? && categories.of(heir).is_empty();
+    Ok((is_free && is_in_use(tx, removed.id)?).then_some(heir))
 }
 
 /// `scan.restore_movies`. Whatever cannot be restored stays in the archive.
@@ -156,11 +186,11 @@ fn make_room(tx: &Transaction<'_>, path: &str, media_root: &str) -> Result<bool,
 
 fn restore_movie(
     tx: &Transaction<'_>,
-    saved: SavedMovie,
+    mut saved: SavedMovie,
     file: &RestoredFile,
     categories: &mut Memberships,
 ) -> Result<(), StoragedError> {
-    let mut movie = saved.movie;
+    let mut movie = std::mem::take(&mut saved.movie);
     let (old_id, old_path) = (movie["id"].clone(), movie["path"].clone());
     let media_root = movie["media_root"].as_str().unwrap_or_default();
     let library = format!("{}/", media_root.trim_end_matches('/'));
@@ -172,6 +202,18 @@ fn restore_movie(
     }
     // Rows under a free id are those of the removed movie, or of another one if the database
     // was replaced by a backup.
+    let is_new_id = old_id != json!(id);
+    give(tx, id, saved, categories, is_new_id)
+}
+
+/// Gives a movie the progress, tags and categories of a removed one, instead of its own.
+fn give(
+    tx: &Transaction<'_>,
+    id: i64,
+    saved: SavedMovie,
+    categories: &mut Memberships,
+    is_new_id: bool,
+) -> Result<(), StoragedError> {
     let forget = "DELETE FROM user_data WHERE item_id=CAST(? AS TEXT)";
     run(tx, forget, [id])?;
     run(tx, "DELETE FROM tags WHERE movie_id=?", [id])?;
@@ -183,7 +225,7 @@ fn restore_movie(
         row.insert("movie_id".to_owned(), json!(id));
         insert(tx, "tags", row)?;
     }
-    categories.assign(tx, id, &saved.categories, old_id != json!(id))
+    categories.assign(tx, id, &saved.categories, is_new_id)
 }
 
 /// Whether the database has this movie exactly as it was saved.

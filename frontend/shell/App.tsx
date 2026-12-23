@@ -29,12 +29,14 @@ import {
   getMediaTokenSync,
 } from '../sdk/api'
 import { errorText } from '../sdk/api/errors'
+import { clearActiveLibrary, registerSessionResetHandler } from '../sdk/api/session'
 import { getUiPrefs, setUiPrefs, getUpdateNotification } from '../sdk/store'
 import { isActiveTask, watchTasks } from '../sdk/tasks'
 import { useTasks } from '../sdk/useTasks'
 import { startProgressOutbox } from '../sdk/progressOutbox'
 import { onLiveEvent } from '../sdk/live'
 import { isRestoringHere } from '../sdk/restore'
+import { LibraryPasswordModal } from '../components/LibraryPasswordModal'
 import { TaskIndicator } from './TaskIndicator'
 import { useLibrarySearch } from './useLibrarySearch'
 import { useScanToast } from './useScanToast'
@@ -129,6 +131,8 @@ export default function App({ shell }: { shell: Shell }) {
   const [topbarHovering, setTopbarHovering] = useState(false)
   const [topbarFocused, setTopbarFocused] = useState(false)
   const [, setMediaTokenVersion] = useState(0)
+  // 登录成功后整页刷新，所以退出后不用再改回来。
+  const [signedOut, setSignedOut] = useState(() => !getToken())
   const [checkingMediaToken, setCheckingMediaToken] = useState(() => Boolean(getToken()) && !getMediaTokenSync())
   const { theaterMode, setTheaterMode } = useTheater()
   const toasts = useToastController()
@@ -374,6 +378,12 @@ export default function App({ shell }: { shell: Shell }) {
   }, [])
 
   useEffect(() => { loadLibraries() }, [loadLibraries])
+  useEffect(() => registerSessionResetHandler(() => {
+    if (getToken()) return
+    // 上锁的媒体库，重新登录后要再输一次密码。
+    if (libraries.some(lib => lib.locked && lib.path === getActiveLibrary())) clearActiveLibrary()
+    setSignedOut(true)
+  }), [libraries])
   useEffect(() => {
     if (!getToken()) {
       setCheckingMediaToken(false)
@@ -403,7 +413,7 @@ export default function App({ shell }: { shell: Shell }) {
 
   // Version update check (every 15 minutes)
   useEffect(() => {
-    if (!getToken()) return
+    if (signedOut) return
     const check = async () => {
       try {
         const result = await api.checkForUpdates()
@@ -420,14 +430,14 @@ export default function App({ shell }: { shell: Shell }) {
     check()
     const t = setInterval(check, 15 * 60 * 1000)
     return () => clearInterval(t)
-  }, [])
+  }, [signedOut])
 
   useEffect(() => {
     if (!searchQuery.trim()) setSearchOpen(false)
   }, [searchQuery])
 
   useEffect(() => {
-    if (!getToken()) return
+    if (signedOut) return
     const stopTasks = watchTasks()
     const stopOutbox = startProgressOutbox()
     prefetchBuiltinPages()
@@ -435,7 +445,7 @@ export default function App({ shell }: { shell: Shell }) {
       stopTasks()
       stopOutbox()
     }
-  }, [])
+  }, [signedOut])
 
   useEffect(() => {
     if (!getToken()) return
@@ -688,7 +698,7 @@ export default function App({ shell }: { shell: Shell }) {
     return <div className="min-h-screen bg-aurora" />
   }
 
-  if (!getToken()) {
+  if (signedOut) {
     return mountPoint('login', {}, location.search, { onLogin: loadLibraries })
   }
 
@@ -982,7 +992,7 @@ export default function App({ shell }: { shell: Shell }) {
       )}
 
       {passwordTarget && (
-        <PasswordModal
+        <LibraryPasswordModal
           target={passwordTarget}
           onOk={onPasswordOk}
           onCancel={() => setPasswordTarget(null)}
@@ -1082,72 +1092,6 @@ function LibraryModal({ libraries, activeLib, onSelect, onClose }: {
         >
           取消
         </button>
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
-function PasswordModal({ target, onOk, onCancel }: {
-  target: MediaRoot
-  onOk: (path: string) => void
-  onCancel: () => void
-}) {
-  const [pwd, setPwd] = useState('')
-  const [error, setError] = useState('')
-  const [checking, setChecking] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!pwd) return
-    setChecking(true)
-    setError('')
-    try {
-      const res = await api.verifyLibrary(target.path, pwd)
-      if (res.ok) {
-        onOk(target.path)
-      } else {
-        setError('密码错误')
-      }
-    } catch (error) {
-      setError(errorText(error, '验证失败'))
-    }
-    setChecking(false)
-  }
-
-  return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl">
-      <div className="glass-modal w-full max-w-xs p-6">
-        <div className="mb-4 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-apple-yellow/10">
-            <svg className="h-6 w-6 text-apple-yellow" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-            </svg>
-          </div>
-          <h2 className="text-lg font-bold">{target.label}</h2>
-          <p className="mt-1 text-xs text-gray-500">此媒体库已加密，请输入密码</p>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            type="password"
-            value={pwd}
-            onChange={e => setPwd(e.target.value)}
-            placeholder="输入密码"
-            autoFocus
-            className="glass-input w-full px-3 py-2 text-sm"
-          />
-          {error && <p className="text-xs text-red-400">{error}</p>}
-          <button
-            type="submit"
-            disabled={checking}
-            className="glass-button-primary w-full"
-          >
-            {checking ? '验证中...' : '确认'}
-          </button>
-          <button type="button" onClick={onCancel} className="w-full rounded-full py-2 text-sm text-gray-400 transition-colors hover:bg-white/10 hover:text-white">
-            取消
-          </button>
-        </form>
       </div>
     </div>,
     document.body,

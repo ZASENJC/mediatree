@@ -5,6 +5,9 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
+
 const FILE: &str = "mediatree.log";
 /// Before the file is rotated.
 const MAX_BYTES: u64 = 2 * 1024 * 1024;
@@ -49,28 +52,17 @@ impl LogLevel {
     }
 }
 
-/// `2026-10-21 08:00:00,123`, in UTC: the standard library does not know the time zone.
-pub(crate) fn format_asctime(unix_seconds: i64, millis: u32) -> String {
-    let (year, month, day) = civil_from_days(unix_seconds.div_euclid(86_400));
-    let second = unix_seconds.rem_euclid(86_400);
-    let (hour, minute, second) = (second / 3600, second / 60 % 60, second % 60);
-    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02},{millis:03}")
+/// The zone of `TZ` or else of `/etc/localtime`, which is also the one of folder times.
+/// `None` when neither names one that the system knows; times are in UTC then.
+pub(crate) fn local_zone() -> Option<TimeZone> {
+    TimeZone::try_system().ok()
 }
 
-/// Year, month and day of a day since 1970-01-01, by Howard Hinnant's `civil_from_days`.
-fn civil_from_days(days: i64) -> (i64, i64, i64) {
-    // Years start on 1 March, so that a leap day is the last day of its year.
-    let days = days + 719_468;
-    let era = days.div_euclid(146_097);
-    let day_of_era = days.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month + 2) / 5 + 1;
-    let month = if month < 10 { month + 3 } else { month - 9 };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (year, month, day)
+/// Python's `%(asctime)s`: `2026-10-21 08:00:00,123`.
+fn format_asctime(unix_ms: i64, zone: &TimeZone) -> String {
+    let time = Timestamp::from_millisecond(unix_ms).unwrap_or_default();
+    let time = zone.to_datetime(time);
+    time.strftime("%Y-%m-%d %H:%M:%S,%3f").to_string()
 }
 
 /// The rotating file.
@@ -151,9 +143,9 @@ fn rename(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
-/// Writes a line to the container's log. A closed stderr must not stop the host.
-pub(crate) fn say(text: &str) {
-    let _ = writeln!(std::io::stderr().lock(), "{text}");
+/// Writes a message of the host itself where there is no file to write to.
+pub fn say(level: LogLevel, message: &str) {
+    write_child(None, "host", ChildStream::Stdout, level, message);
 }
 
 /// Writes a message of the host itself, to the file and to the container's log.
@@ -161,7 +153,8 @@ pub fn note(log: &std::sync::Mutex<LogFile>, level: LogLevel, message: &str) {
     write_child(Some(log), "host", ChildStream::Stdout, level, message);
 }
 
-/// Writes a line of `source`, which is `<module>@<generation>` for a child.
+/// Writes a line of `source`, which is `<module>@<generation>` for a child, to `log` and to
+/// the container's log.
 pub(crate) fn write_child(
     log: Option<&std::sync::Mutex<LogFile>>,
     source: &str,
@@ -170,13 +163,14 @@ pub(crate) fn write_child(
     message: &str,
 ) {
     let message = &one_line(message);
-    say(&format!("{source}: {message}"));
-    let Some(log) = log else { return };
-    let now = crate::ids::now_ms();
-    let millis = u32::try_from(now.rem_euclid(1000)).unwrap_or_default();
-    let asctime = format_asctime(now.div_euclid(1000), millis);
+    let zone = local_zone().unwrap_or(TimeZone::UTC);
+    let asctime = format_asctime(crate::ids::now_ms(), &zone);
     let line = format_child_line(&asctime, source, stream, level, message);
-    let _ = crate::http::lock(log).write_line(&line);
+    // A closed stderr must not stop the host.
+    let _ = writeln!(io::stderr().lock(), "{line}");
+    if let Some(log) = log {
+        let _ = crate::http::lock(log).write_line(&line);
+    }
 }
 
 /// Escapes what would end the line or steer a terminal, and cuts the result: a plugin
@@ -247,14 +241,18 @@ mod tests {
 
     #[test]
     fn times_look_like_pythons() {
-        for (second, millis, expected) in [
-            (0, 0, "1970-01-01 00:00:00,000"),
-            (1_000_000_000, 7, "2001-09-09 01:46:40,007"),
-            (1_709_164_800, 0, "2024-02-29 00:00:00,000"),
-            (1_792_569_600, 123, "2026-10-21 08:00:00,123"),
-            (1_798_761_599, 999, "2026-12-31 23:59:59,999"),
+        let paris = "CET-1CEST,M3.5.0,M10.5.0/3";
+        for (zone, unix_ms, expected) in [
+            ("UTC0", 0, "1970-01-01 00:00:00,000"),
+            ("UTC0", 1_000_000_000_007, "2001-09-09 01:46:40,007"),
+            ("UTC0", 1_798_761_599_999, "2026-12-31 23:59:59,999"),
+            ("CST-8", 1_798_761_599_999, "2027-01-01 07:59:59,999"),
+            // The clock goes back at 01:00 UTC.
+            (paris, 1_792_889_999_120, "2026-10-25 02:59:59,120"),
+            (paris, 1_792_890_000_000, "2026-10-25 02:00:00,000"),
         ] {
-            assert_eq!(format_asctime(second, millis), expected);
+            let zone = TimeZone::posix(zone).expect("zone");
+            assert_eq!(format_asctime(unix_ms, &zone), expected);
         }
     }
 

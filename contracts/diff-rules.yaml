@@ -967,15 +967,14 @@ diff_rules:
     registry_status: approved
     harness: not_applicable
     enforcement: waive
-    scope: {kind: pure-function, crate: mt-naming, function: has_local_data}
+    scope: {kind: db, tables: [movies], columns: [tmdb_id, cast, crew, genre, overview]}
     compare:
       mode: conditional
-      when: {meaningful_local_metadata: true, cover_local: nonempty, stored_length: "<= 64", resolved_file: missing}
-      resolve: "裸缓存键指向配置的 covers_dir/<key>.jpg；本地文件路径指向其实际文件。检查解析目标是否为现有文件。"
-      then: {mode: right-authoritative, require: {result: false}}
+      when: {movie_has: [nfo, cover_local], cover_file: missing}
+      then: {mode: right-authoritative, require: {result: "照常联网刮削"}}
       else: {mode: identical}
-    verify: "E3：同一 16 字符裸键在 covers_dir 中有 JPG / 移走 JPG 时分别为真 / 假；另测普通长短本地路径存在 / 缺失、空路径，以及有文件但无有效元数据（假）。"
-    reason: "仅取消短路径自动算作已有封面的判断。有效的本地元数据仍是必要条件。"
+    verify: "metadata 的 tests/nfo.rs（diff_042）：封面文件在或丢失，都会刮削。"
+    reason: "Python 只看封面路径的长度。判断已由 DIFF-130 取代，封面不再影响要不要刮削。"
 
   - id: R-043
     diff: DIFF-043
@@ -1944,7 +1943,7 @@ diff_rules:
     compare:
       mode: conditional
       when: {current_pointer: absent, previous_pointer: usable}
-      then: {mode: right-authoritative, require: {result: "运行镜像版本"}}
+      then: {mode: right-authoritative, require: {result: "运行镜像版本；previous 为 __base__ 时代表镜像版本，状态接口据此给出 rollback_version"}}
       else: {mode: identical}
     verify: "host 具名测试；更新器的真实更新演练。"
     reason: "Python 回滚到镜像版本后，入口脚本又选中刚离开的应用包。"
@@ -1993,6 +1992,177 @@ diff_rules:
       else: {mode: identical}
     verify: "metadata 具名测试，用真实扫描的数据。"
     reason: "修好 NFO 后，原规则会让这类影片跳过联网刮削。"
+
+  - id: R-131
+    diff: DIFF-131
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: global}
+    compare:
+      mode: conditional
+      when: {request: [invalid-input-python-500, nan-in-body]}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "编号超界按不存在或空列表处理；其余为 400、404 或 422，附中文说明，不写库"}}
+      else: {mode: identical}
+    verify: "具名测试；tools/parity。"
+    reason: "旧版没有处理这些输入，多数直接报 500；含 NaN 的正文在登录、改密、重复建号和配置接口上当作普通请求处理。"
+
+  - id: R-132
+    diff: DIFF-132
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [catalog.movie_edit]}
+    compare:
+      mode: conditional
+      when: {numeric_field: not-a-number}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "400，中文说明是哪一项，不写库"}}
+      else: {mode: identical}
+    verify: "catalog 具名测试。"
+    reason: "旧版存进去以后打不开这部影片。"
+
+  - id: R-133
+    diff: DIFF-133
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: global}
+    compare:
+      mode: conditional
+      when: {request: [empty-id-in-path, wrong-method-external-play, two-invalid-ids, invalid-config-body]}
+      then: {mode: right-authoritative, left_status_ignored: true, require: {result: "405、307 或 422；detail 可以是一句中文"}}
+      else: {mode: identical}
+    verify: "tools/parity。"
+    reason: "路由由网关匹配，正常使用碰不到。"
+
+  - id: R-134
+    diff: DIFF-134
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: db, tables: [movies], columns: [cover_local]}
+    compare:
+      mode: conditional
+      when: {folder_images: any}
+      then: {mode: right-authoritative, require: {result: "用户选的、约定名、来源、其他图片，依次优先"}}
+      else: {mode: identical}
+    verify: "scan 与 storaged 具名测试。"
+    reason: "旧版会盖掉用户上传的封面和来源封面。"
+
+  - id: R-135
+    diff: DIFF-135
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {new_version: fails-to-start}
+      then: {mode: right-authoritative, require: {result: "退回上一个能用的版本，更新页写明原因"}}
+      else: {mode: identical}
+    verify: "updater 的 rehearsal 与 host 具名测试。"
+    reason: "旧版会让容器一直重启。"
+
+  - id: R-136
+    diff: DIFF-136
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {container_setting: contains-dollar-or-newline}
+      then: {mode: right-authoritative, require: {result: "值逐字保留"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版写 Compose 文件时不转义。"
+
+  - id: R-137
+    diff: DIFF-137
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {container_setting: not-in-python-list}
+      then: {mode: right-authoritative, require: {result: "保留，或返回 409 并给出手动命令"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版丢掉没有列出的设置并报告成功。"
+
+  - id: R-138
+    diff: DIFF-138
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {new_container: cannot-be-created}
+      then: {mode: right-authoritative, require: {result: "旧容器没有动过"}}
+      else: {mode: identical}
+    verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
+    reason: "旧版先停旧容器再新建。"
+
+  - id: R-139
+    diff: DIFF-139
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {name_has_year: true, same_title_results: many}
+      then: {mode: right-authoritative, require: {result: "优先选年份相同的，都不符时按原规则"}}
+      else: {mode: identical}
+    verify: "插件与 metadata 具名测试。"
+    reason: "旧版搜索时不看年份。"
+
+  - id: R-140
+    diff: DIFF-140
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {image_host: declared-by-enabled-plugin}
+      then: {mode: right-authoritative, require: {result: "可以下载；停用或删除后立即收回"}}
+      else: {mode: identical}
+    verify: "host、mt-net 与 artwork 具名测试。"
+    reason: "旧版只认内置来源的网站。"
+
+  - id: R-141
+    diff: DIFF-141
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {downloaded_backup: core}
+      then: {mode: right-authoritative, require: {result: "传完或中断后服务器上没有副本"}}
+      else: {mode: identical}
+    verify: "backup 具名测试。"
+    reason: "旧版从不清理下载过的核心备份。"
+
+  - id: R-142
+    diff: DIFF-142
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.perform, updater.rollback, updater.status, updater.check]}
+    compare:
+      mode: conditional
+      when: {target_version: older-than-image}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {result: "安装和回滚返回 400；其余两个接口只有 can_rollback、rollback_version、rollback_note 和版本条目的 requires_image_update、update_type、reason 可以不同"}
+      else: {mode: identical}
+    verify: "updater 具名测试。"
+    reason: "旧版报告成功，重启后仍运行镜像里的版本。"
 
   - id: R-095
     diff: DIFF-095

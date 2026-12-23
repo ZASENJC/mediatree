@@ -50,6 +50,12 @@ fn history(service: &Service) -> Vec<Vec<Json>> {
     .to_vec()
 }
 
+fn everything(service: &Service) -> Vec<Vec<Json>> {
+    let mut tables = history(service);
+    tables.push(rows(service, "SELECT * FROM movies ORDER BY id"));
+    tables
+}
+
 #[test]
 fn diff_111_a_renamed_movie_keeps_its_id_and_what_users_did() {
     let scratch = Scratch::new("move");
@@ -109,7 +115,8 @@ fn diff_111_forgetting_clears_what_clear_scraped_clears() {
     );
     seed(
         &service,
-        "UPDATE movies SET media_root='/c', path='/c/2.mkv' WHERE id=2",
+        r#"UPDATE movies SET scraper_raw='["7", 7]';
+           UPDATE movies SET media_root='/c', path='/c/2.mkv' WHERE id=2"#,
     );
     let clear = json!({ "media_root": "/c", "reason": "scraper_disabled" });
     acquire(&service, "/c", "metadata@1").run(&service, "metadata.clear_scraped", clear);
@@ -192,6 +199,42 @@ fn diff_111_what_the_user_entered_stays_without_a_source() {
     );
 }
 
+/// An edit and a value from the source look the same, except that the source has not supplied
+/// the edit.
+#[test]
+fn diff_111_what_the_user_changed_on_a_scraped_movie_outlives_a_new_name() {
+    let scratch = Scratch::new("edited");
+    let (service, lease) = started(&scratch);
+    let raw = r#"{"title":"Scraped","tagline":null,"runtime":90,"date":"2020-01-01","cast":["Somebody"]}"#;
+    seed(
+        &service,
+        &format!(
+            "INSERT INTO movies (id, path, code, media_root) VALUES (4, '/a/x/4.mkv', '4', '/a');
+             UPDATE movies SET scraper_source='tmdb', tmdb_id=7, overview='Text', title='Scraped',
+               actress='Somebody', release_date='2020-01-01', duration=90 WHERE media_root='/a';
+             UPDATE movies SET scraper_raw='{raw}' WHERE id IN (1, 4);
+             UPDATE movies SET title='Mine', release_date='2021-01-01', duration=91 WHERE id=4;"
+        ),
+    );
+    let moves = [1, 2, 4].map(|id| {
+        let path = |folder: &str| format!("/a/{folder}/{id}.mkv");
+        change(id, &path("x"), &path("y"), true)
+    });
+    lease.run(&service, NAME, args(moves.to_vec()));
+    let sql = "SELECT title, actress, release_date, duration, overview, tmdb_id, scraper_raw \
+               FROM movies WHERE media_root='/a' ORDER BY id";
+    assert_eq!(
+        rows(&service, sql),
+        [
+            // The source has a list of names, which is not what the column has.
+            json!([null, "Somebody", null, null, null, null, null]),
+            // Nobody knows what the source has supplied.
+            json!(["Scraped", "Somebody", "2020-01-01", 90, null, null, null]),
+            json!(["Mine", "Somebody", "2021-01-01", 91, null, null, null]),
+        ]
+    );
+}
+
 /// The ids by path.
 fn paths(service: &Service) -> Vec<Json> {
     rows(service, "SELECT path, id FROM movies ORDER BY path")
@@ -233,13 +276,15 @@ fn diff_111_files_may_swap_and_shift_their_names() {
 }
 
 #[test]
-fn diff_111_a_row_without_user_data_makes_room() {
+fn diff_111_a_row_that_only_scans_have_written_makes_room() {
     let scratch = Scratch::new("room");
     let (service, lease) = started(&scratch);
     seed(
         &service,
-        "INSERT INTO movies (id, path, code, media_root, scraper_source, title) VALUES
-           (4, '/a/y/1.mkv', '1', '/a', 'tmdb', 'Scraped too')",
+        r#"INSERT INTO movies (id, path, code, media_root, clean_title, title, release_date,
+             cover_local, "cast", crew, updated_at, local_metadata)
+           VALUES (4, '/a/y/1.mkv', '1', '/a', 'One', 'From NFO', '', '/a/y/poster.jpg', '[]', '[]',
+             datetime('now'), '{"nfo":{"title":"From NFO"}}')"#,
     );
     let before = history(&service);
     let moves = json!([change(1, "/a/x/1.mkv", "/a/y/1.mkv", false)]);
@@ -255,6 +300,62 @@ fn diff_111_a_row_without_user_data_makes_room() {
 }
 
 #[test]
+fn diff_111_a_row_with_anything_else_stays_and_so_does_the_mover() {
+    let scratch = Scratch::new("stays");
+    let (service, lease) = started(&scratch);
+    seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root, clean_title) VALUES
+           (4, '/a/y/1.mkv', '1', '/a', 'One')",
+    );
+    let clean = everything(&service);
+    let moves = json!([change(1, "/a/x/1.mkv", "/a/y/1.mkv", false)]);
+    for has in [
+        "UPDATE movies SET scraper_source='tmdb' WHERE id=4",
+        "UPDATE movies SET tmdb_id=5 WHERE id=4",
+        "UPDATE movies SET title='Mine' WHERE id=4",
+        "UPDATE movies SET actress='Somebody' WHERE id=4",
+        "UPDATE movies SET release_date='2020-01-01' WHERE id=4",
+        "UPDATE movies SET duration=90 WHERE id=4",
+        "UPDATE movies SET cover_local='0123456789abcdef' WHERE id=4",
+        "UPDATE movies SET cover_remote='https://img/2.jpg' WHERE id=4",
+        "UPDATE movies SET fanart_local='0123456789abcdef' WHERE id=4",
+        "INSERT INTO tags (movie_id, tag) VALUES (4, 'favorite')",
+        "INSERT INTO user_data (user_id, item_id, playback_position_ticks) VALUES ('web', '4', 1)",
+        "INSERT INTO categories (name, movie_ids) VALUES ('other', '[4]')",
+    ] {
+        seed(&service, has);
+        let before = everything(&service);
+        let done = lease.run(&service, NAME, args(moves.clone()));
+        let expected = json!({ "moved": 0, "skipped": [skipped(1, "in_use")] });
+        assert_eq!(done, expected, "{has}");
+        assert_eq!(everything(&service), before, "{has}");
+        seed(
+            &service,
+            "UPDATE movies SET scraper_source=NULL, tmdb_id=NULL, title=NULL, actress=NULL,
+               release_date=NULL, duration=NULL, cover_local=NULL, cover_remote=NULL,
+               fanart_local=NULL WHERE id=4;
+             DELETE FROM tags WHERE movie_id=4;
+             DELETE FROM user_data WHERE item_id='4';
+             DELETE FROM categories WHERE name='other';",
+        );
+        assert_eq!(everything(&service), clean, "{has}");
+    }
+
+    // When both have nothing to lose, the one whose file is there keeps its id.
+    seed(
+        &service,
+        "INSERT INTO movies (id, path, code, media_root) VALUES (5, '/a/x/5.mkv', '5', '/a')",
+    );
+    let moves = json!([change(5, "/a/x/5.mkv", "/a/y/1.mkv", false)]);
+    let done = lease.run(&service, NAME, args(moves));
+    assert_eq!(
+        done,
+        json!({ "moved": 0, "skipped": [skipped(5, "in_use")] })
+    );
+}
+
+#[test]
 fn diff_111_a_taken_target_stops_everything_behind_it() {
     let scratch = Scratch::new("taken");
     let (service, lease) = started(&scratch);
@@ -263,7 +364,7 @@ fn diff_111_a_taken_target_stops_everything_behind_it() {
         "INSERT INTO movies (id, path, code, media_root) VALUES
            (4, '/a/s/1.mkv', '1', '/a'), (5, '/a/s/2.mkv', '2', '/a'), (6, '/a/s/3.mkv', '3', '/a/'),
            (7, '/a/s/7.mkv', '7', '/a');
-         INSERT INTO tags (movie_id, tag) VALUES (5, 'favorite');",
+         INSERT INTO tags (movie_id, tag) VALUES (5, 'favorite'), (7, 'favorite');",
     );
     let (before, users) = (paths(&service), history(&service));
     let moves = json!([

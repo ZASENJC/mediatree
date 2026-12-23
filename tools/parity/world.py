@@ -19,7 +19,9 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from base64 import b64encode
 from pathlib import Path
 
 import upstream
@@ -80,6 +82,8 @@ class World:
     def __init__(self) -> None:
         self._temporary = tempfile.TemporaryDirectory(prefix="mt-parity-")
         self.root = Path(self._temporary.name).resolve()
+        # 内部套接字要求上级目录都不可由同组写入，路径也有长度上限，所以固定放在 /tmp。
+        self._sockets = tempfile.TemporaryDirectory(prefix="mt-parity-", dir="/tmp")
         self.fixtures = self.root / "fixtures"
         self.sides: list[Side] = []
 
@@ -88,13 +92,14 @@ class World:
         try:
             self._prepare()
         except BaseException:
-            self._temporary.cleanup()
+            self.__exit__()
             raise
         return self
 
     def __exit__(self, *_exc) -> None:
         for side in self.sides:
             side.stop()
+        self._sockets.cleanup()
         self._temporary.cleanup()
 
     def _prepare(self) -> None:
@@ -133,16 +138,16 @@ class World:
         port = free_port()
         return self._start("python", port, data, [
             sys.executable, str(base / "tools/golden/http_corpus_server.py"), "--port", str(port),
+            "--log-level", "error",  # 日志里要有未处理的异常
         ], {"PYTHONPATH": f"{base}/backend:{base}/tools/golden", "PYTHONUNBUFFERED": "1",
             **environment})
 
     def rust(self, data: Path, **environment: str) -> "Side":
         port = free_port()
         app = self._rust_app(port)
-        # 内部套接字不接受组可写的上级目录，路径也有长度上限。
         return self._start("rust", port, data, [str(app / "bin/mt-host")], {
             "MEDIATREE_BASE_DIR": str(app),
-            "MT_RUN_ROOT": str(self.root / f"run-{port}"),
+            "MT_RUN_ROOT": f"{self._sockets.name}/{port}",
             "PORT": str(port),
             "MT_NET_REPLAY_DIR": str(self.fixtures / "upstream"),
             **environment,
@@ -207,6 +212,29 @@ class Side:
         # 没有账号时问不到 /api/modules，所以看 host 的日志。插件编译 Wasm 最慢。
         states = dict(re.findall(r"^host: (\S+)@\d+：\S+ → (\w+)", self.log.read_text(), re.M))
         return "plugin-tmdb" in states and set(states.values()) == {"ready"}
+
+    def call(self, method: str, path: str, body=None, *, auth: tuple[str, str] | None = None,
+             headers: dict[str, str] | None = None, query: dict[str, str] | None = None,
+             upload: tuple[str, bytes] | None = None) -> tuple[int, bytes]:
+        """发一个请求，返回状态码和正文。`upload` 是 (文件名, 内容)，按表单字段 file 上传。"""
+        headers = dict(headers or {})
+        payload = None
+        if auth:
+            headers["Authorization"] = "Basic " + b64encode(":".join(auth).encode()).decode()
+        if upload:
+            headers["Content-Type"] = "multipart/form-data; boundary=parity"
+            payload = (f'--parity\r\nContent-Disposition: form-data; name="file"; '
+                       f'filename="{upload[0]}"\r\n\r\n').encode() + upload[1] + b"\r\n--parity--\r\n"
+        elif body is not None:
+            headers["Content-Type"] = "application/json"
+            payload = json.dumps(body).encode()
+        url = self.url + path + ("?" + urllib.parse.urlencode(query) if query else "")
+        request = urllib.request.Request(url, payload, headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.read()
 
     def _status(self, path: str) -> int:
         try:

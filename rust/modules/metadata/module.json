@@ -53,8 +53,7 @@
   "permissions": {
     "fs": [
       { "path": "$MEDIA_ROOT", "mode": "ro" },
-      { "path": "$DATA_DIR/plugins", "mode": "rw" },
-      { "path": "$DATA_DIR/covers", "mode": "ro" }
+      { "path": "$DATA_DIR/plugins", "mode": "rw" }
     ],
     "net": [],
     "exec": []

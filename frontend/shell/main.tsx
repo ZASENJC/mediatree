@@ -22,22 +22,12 @@ import App from './App'
 import { TheaterProvider } from './theater'
 import { initializeTheme } from '../sdk/theme'
 import { createShell } from './modules/shell'
+import { reloadIfUpdated } from './modules/staleBundle'
 import './index.css'
 
 initializeTheme()
 
-// 服务器更新后，旧页面引用的分包已不存在：刷新一次拿到新版本。限制频率，避免一直刷新。
-const RELOADED_AT = 'mediatree:shell:chunk_reloaded_at'
-window.addEventListener('vite:preloadError', event => {
-  try {
-    if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < 60_000) return
-    sessionStorage.setItem(RELOADED_AT, String(Date.now()))
-  } catch {
-    return
-  }
-  event.preventDefault()
-  window.location.reload()
-})
+window.addEventListener('vite:preloadError', () => void reloadIfUpdated())
 
 const shell = createShell()
 

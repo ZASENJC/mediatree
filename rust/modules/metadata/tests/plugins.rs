@@ -25,6 +25,7 @@ fn manifest() -> Value {
         "schema": 1, "id": "mysite", "kind": "wasm-plugin", "version": "1.0.0",
         "label": "我的网站", "description": "第一行\n第二行\u{202e}", "entry": "mysite.wasm",
         "wit": "mediatree:scraper@1", "supported_media_types": ["TV", "movie", "tv"],
+        "permissions": { "net": ["b.example", "a.example"] },
     })
 }
 
@@ -204,7 +205,8 @@ async fn an_uploaded_plugin_from_install_to_delete() {
         plugin,
         json!({ "name": "mysite", "version": "1.0.0", "label": "我的网站",
             "description": "第一行 第二行", "supported_media_types": ["movie", "tv"],
-            "enabled": false, "builtin": false, "error": "" })
+            "enabled": false, "builtin": false, "error": "",
+            "net_hosts": ["a.example", "b.example"] })
     );
     assert_eq!(
         names(&plugins.join("mysite/1.0.0")),

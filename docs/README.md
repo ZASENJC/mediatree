@@ -1,6 +1,6 @@
 # 文档地图
 
-> 更新：2026-12-22。新增、移动或废弃文档时同步改本页。
+> 更新：2026-12-23。新增、移动或废弃文档时同步改本页。
 
 ## 1. 从哪里读起
 
@@ -23,8 +23,9 @@
 | 任务卡定义 | [07-workstreams](rust-refactor/07-workstreams.md) | 与 11 冲突时以 11 为准，顺序以 ROADMAP 为准 |
 | 接口 | `contracts/` 下的机器可读文件 | [03-contracts](rust-refactor/03-contracts.md) 是说明，改动须先有 CCR |
 | 与 Python 不同的行为 | [09-diff-registry](rust-refactor/09-diff-registry.md) + `contracts/diff-rules.yaml` | 未登记即视为缺陷 |
-| 生产版架构与发布规则 | [CLAUDE.md](../CLAUDE.md)、[AGENTS.md](../AGENTS.md) | 切换时由 G7 改写 |
-| 主题开发、插件开发 | `docs-site/development/` | 见 §4 |
+| 生产版架构与发布规则 | [CLAUDE.md](../CLAUDE.md)、[AGENTS.md](../AGENTS.md) | 切换时换成 [cutover/](rust-refactor/cutover/) 里的同名文件 |
+| 部署、配置、升级、API | `docs-site/guide/`、`docs-site/reference/` | 已按 Rust 版改写，切换时发布；中文为准，英文、日文随之更新 |
+| 主题开发、插件开发 | `docs-site/development/` | 只有中文 |
 
 ## 3. 重构文档 `docs/rust-refactor/`
 
@@ -36,6 +37,7 @@
 | 登记 | `09` 差异、`ccr/`（契约变更）、`blockers`、`python-drift` | 持续追加 |
 | 规格 | `specs/`（13 份） | 从冻结 Python 提取，实现与验收的依据 |
 | 证据 | `lanes/<车道>/<卡>.md` 与 `.review.md` | 每张卡的记录，只追加 |
+| 切换 | [cutover/CLAUDE.md](rust-refactor/cutover/CLAUDE.md)、[cutover/AGENTS.md](rust-refactor/cutover/AGENTS.md) | 切换时替换根目录两份的草稿，替换前的核对项写在文件开头 |
 | 门槛 | `lanes/_gates/` | P0、P1 已通过，P2–P6 待验 |
 | 日志 | `lanes/_orchestrator/` | 编排日志与产品决策单 |
 | 交接 | [HANDOFF-2026-11-28](rust-refactor/HANDOFF-2026-11-28.md)、[snapshots/2026-12-22](rust-refactor/snapshots/2026-12-22/README.md) | 时点记录；快照内含两份未合入的补丁，**勿删** |
@@ -57,8 +59,7 @@
 
 | 位置 | 内容 | 状态 |
 |---|---|---|
-| `docs-site/` | 用户与开发者文档，中 / 英 / 日 | 现行，由 `docs-pages.yml` 发布 |
-| `docs/theme-development.md` | 主题开发指南 | 与 `docs-site/development/theme-development.md` 除标题外完全相同，以文档站为准，建议删除 |
+| `docs-site/`、`README.md`、`README_en.md` | 用户与开发者文档，中 / 英 / 日（README 没有日文） | 写的是 Rust 版；文档站由 `docs-pages.yml` 发布，切换前不要发布 |
 | `docs/archive/` | 已完成或被取代的规划 | 历史，见[目录](archive/README.md) |
 | `backend/docs/tmdb-integration-plan.md` | TMDB 接入规划 | 历史；`backend/` 冻结，留在原处 |
 | `rust/README.md`、`frontend/README.md` 及各 crate / 包内 README | 就近说明 | 现行，随代码更新 |

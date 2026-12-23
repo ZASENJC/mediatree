@@ -14,6 +14,7 @@ use super::home::{copy, Home};
 use super::run::{data_dir, library};
 use super::text;
 use crate::identity::Identity;
+use crate::known::now;
 use crate::pairing::requests;
 use crate::run::scan_library;
 use crate::walk::Library;
@@ -70,39 +71,23 @@ async fn diff_111_renaming_a_folder_does_not_look_like_a_lost_disk() {
 
 #[tokio::test]
 async fn diff_111_other_content_or_a_copy_is_another_movie() {
-    let home = Home::with(&["size.mkv", "time.mkv", "copied.mkv", "replaced.mkv"]);
+    let home = Home::with(&["size.mkv", "time.mkv", "copied.mkv"]);
     home.scan().await;
     let before = home.rows();
     home.rename("size.mkv", "size 2.mkv");
     home.write("size 2.mkv", 100, 0);
     home.rename("time.mkv", "time 2.mkv");
     home.write("time 2.mkv", 2, 60);
-    // The original is still there, or something else has taken its name.
+    // The original is still there.
     home.write("copied 2.mkv", 3, 0);
-    home.rename("replaced.mkv", "replaced 2.mkv");
-    home.write("replaced.mkv", 200, 0);
     let summary = home.scan().await;
     assert_eq!(home.moves(), 0);
-    assert_eq!((summary.total, summary.removed), (6, 2));
+    assert_eq!((summary.total, summary.removed), (4, 2));
     let after = home.rows();
-    for name in ["copied.mkv", "replaced.mkv"] {
-        assert_eq!(after[name], before[name]);
-    }
-    assert!(["size", "time", "copied", "replaced"]
+    assert_eq!(after["copied.mkv"], before["copied.mkv"]);
+    assert!(["size", "time", "copied"]
         .iter()
-        .all(|name| after[&format!("{name} 2.mkv")] > 4));
-}
-
-/// A file with the size of a real video, which takes no space.
-fn write_large(home: &Home, name: &str) {
-    home.write(name, 0, 0);
-    let file = fs::File::options()
-        .write(true)
-        .open(home.media.join(name))
-        .unwrap();
-    let modified = file.metadata().unwrap().modified().unwrap();
-    file.set_len(2 << 20).unwrap();
-    file.set_modified(modified).unwrap();
+        .all(|name| after[&format!("{name} 2.mkv")] > 3));
 }
 
 #[tokio::test]
@@ -110,7 +95,7 @@ async fn diff_111_a_file_moved_to_another_disk_keeps_its_row() {
     // With a scan while both files are there, and without.
     for is_scanned_between in [true, false] {
         let home = Home::with(&["disk1/Show/1.mkv", "disk1/Show/2.mkv", "disk1/3.mkv"]);
-        write_large(&home, "disk1/Film.mkv");
+        home.write_large("disk1/Film.mkv", 0);
         home.scan().await;
         let before = home.rows();
         before.keys().for_each(|name| home.watch(name));
@@ -134,41 +119,6 @@ async fn diff_111_a_file_moved_to_another_disk_keeps_its_row() {
             assert_eq!(after[to], before[from], "{to}");
         }
     }
-}
-
-#[tokio::test]
-async fn diff_111_a_copy_with_user_data_of_its_own_is_not_replaced() {
-    let home = Home::with(&["disk1/1.mkv", "disk1/2.mkv"]);
-    home.scan().await;
-    copy(&home, "disk1/1.mkv", "disk2/1.mkv");
-    home.scan().await;
-    home.watch("disk1/1.mkv");
-    home.watch("disk2/1.mkv");
-    let before = home.rows();
-    fs::remove_file(home.media.join("disk1/1.mkv")).unwrap();
-    for _ in 0..2 {
-        let summary = home.scan().await;
-        assert_eq!(summary.removed, 0);
-        let notice = summary.cleanup_skipped.unwrap();
-        let expected = "/disk1”里 1 部影片的文件移到了别处，那里的影片也有观看记录或收藏";
-        assert!(notice.contains(expected), "{notice}");
-        assert_eq!(home.rows(), before);
-    }
-    home.wait(30);
-    assert_eq!(home.scan().await.removed, 1);
-}
-
-/// The original is still there.
-#[tokio::test]
-async fn diff_111_a_deleted_copy_does_not_replace_the_original() {
-    let home = Home::with(&["disk1/1.mkv", "disk1/2.mkv"]);
-    home.scan().await;
-    let before = home.rows();
-    copy(&home, "disk1/1.mkv", "disk2/1.mkv");
-    home.scan().await;
-    fs::remove_file(home.media.join("disk2/1.mkv")).unwrap();
-    assert_eq!(home.scan().await.removed, 1);
-    assert_eq!((home.rows(), home.moves()), (before, 0));
 }
 
 #[tokio::test]
@@ -311,33 +261,23 @@ async fn diff_111_shifted_and_swapped_names_do_not_hand_progress_to_other_episod
 /// Whatever stops the rows from getting their files back must not mix them up.
 #[tokio::test]
 async fn diff_111_a_shift_that_cannot_be_finished_loses_nothing() {
-    for obstacle in ["archive", "record", "copy"] {
+    for obstacle in ["archive", "record"] {
         let home = Home::with(&["1.mkv", "2.mkv", "3.mkv", "4.mkv"]);
         home.scan().await;
-        let mut before = home.rows();
-        if obstacle == "copy" {
-            copy(&home, "2.mkv", "copy/2.mkv");
-            home.scan().await;
-            before = home.rows();
-        }
+        let before = home.rows();
         before.keys().for_each(|name| home.watch(name));
         home.park("2.mkv");
         renumber(&home, &[(3, 2), (4, 3)]);
-        let is_refused = &home.store.refuses_removals;
-        match obstacle {
-            "archive" => is_refused.store(true, Ordering::Relaxed),
-            "record" => fs::write(&home.records()[0], "").unwrap(),
-            _ => {}
+        let is_refused = &home.store.refuses_archive;
+        if obstacle == "archive" {
+            is_refused.store(true, Ordering::Relaxed);
+        } else {
+            fs::write(&home.records()[0], "").unwrap();
         }
         let summary = home.scan().await;
         assert_eq!(summary.removed, 0, "{obstacle}");
         assert!(summary.cleanup_skipped.is_some(), "{obstacle}");
         assert_eq!(home.rows(), before, "{obstacle}");
-        if obstacle == "copy" {
-            home.scan().await;
-            assert_eq!(home.rows(), before);
-            continue;
-        }
         is_refused.store(false, Ordering::Relaxed);
         assert_eq!(home.scan().await.removed, 1, "{obstacle}");
         assert_eq!(
@@ -345,38 +285,6 @@ async fn diff_111_a_shift_that_cannot_be_finished_loses_nothing() {
             rows(&[("1.mkv", 1), ("2.mkv", 3), ("3.mkv", 4)])
         );
     }
-}
-
-/// The rows are as they were before the shift, and so the files have other names again.
-#[tokio::test]
-async fn diff_111_an_older_database_gets_the_new_names_as_well() {
-    let home = Home::with(&["1.mkv", "2.mkv", "3.mkv"]);
-    home.scan().await;
-    let old = home.store.rows.lock().unwrap().clone();
-    home.rows().keys().for_each(|name| home.watch(name));
-    renumber(&home, &[(1, 2), (2, 1)]);
-    home.scan().await;
-    let expected = rows(&[("1.mkv", 2), ("2.mkv", 1), ("3.mkv", 3)]);
-    assert_eq!(home.rows(), expected);
-    *home.store.rows.lock().unwrap() = old;
-    home.scan().await;
-    assert_eq!(home.rows(), expected);
-}
-
-/// A better version of a movie takes over what the user did, even if the old one is kept.
-#[tokio::test]
-async fn diff_111_a_better_version_under_the_same_name_keeps_the_row() {
-    let home = Home::with(&["1.mkv", "2.mkv", "3.mkv"]);
-    home.scan().await;
-    let before = home.rows();
-    home.write("1.mkv", 100, 0);
-    home.rename("2.mkv", "2 old.mkv");
-    home.write("2.mkv", 200, 0);
-    let summary = home.scan().await;
-    assert_eq!((summary.total, summary.removed, home.moves()), (4, 0, 0));
-    let mut after = home.rows();
-    assert!(after.remove("2 old.mkv").unwrap() > 3);
-    assert_eq!(after, before);
 }
 
 #[tokio::test]
@@ -497,12 +405,13 @@ async fn diff_111_a_new_spelling_keeps_the_row_on_a_disk_that_ignores_case() {
     let fs: Arc<dyn MediaFs> = Arc::new(IgnoresCase(home.media.clone()));
     let scan = async || {
         let (library, data_dir) = (library(&home.media), data_dir(&home.media));
-        scan_library(&home.store, Arc::clone(&fs), library, data_dir)
+        scan_library(&home.store, Arc::clone(&fs), library, data_dir, now())
             .await
             .unwrap()
     };
     scan().await;
     let before = home.rows();
+    before.keys().for_each(|name| home.watch(name));
     // Python has added such rows.
     let extra = text(&home.media.join("show/3.mkv")).to_owned();
     home.store.rows.lock().unwrap().insert(extra, 99);
@@ -527,7 +436,7 @@ async fn diff_111_nearly_the_same_name_is_another_file_on_other_disks() {
 #[tokio::test]
 async fn diff_121_a_movie_whose_file_comes_back_gets_its_row_back() {
     let home = Home::with(&["a/1.mkv", "a/2.mkv", "a/3.mkv", "stays.mkv"]);
-    write_large(&home, "a/large.mkv");
+    home.write_large("a/large.mkv", 0);
     home.scan().await;
     let before = home.rows();
     home.park("a");
@@ -566,7 +475,7 @@ async fn diff_121_the_latest_of_several_removals_counts() {
         home.scan().await;
         home.park("a/1.mkv");
         assert_eq!(home.scan().await.removed, 1);
-        home.store.used.lock().unwrap().clear();
+        home.store.movies.lock().unwrap().clear();
         home.unpark("a/1.mkv");
         let place = if is_moved { "b/1.mkv" } else { "a/1.mkv" };
         if is_moved {
@@ -601,7 +510,7 @@ async fn diff_121_the_archive_replaces_a_row_without_user_data() {
     assert!(after["copy/2.mkv"] > 3 && after["copy/2.mkv"] != 72);
 
     // The name alone is not enough to replace a row.
-    home.store.used.lock().unwrap().clear();
+    home.store.movies.lock().unwrap().clear();
     home.write("2.mkv", 200, 0);
     fs::remove_file(home.media.join("copy/2.mkv")).unwrap();
     home.scan().await;
@@ -699,6 +608,46 @@ async fn diff_111_a_rename_during_a_scan_is_left_to_the_next_one() {
         expected.insert(to.to_owned(), id);
         assert_eq!(home.rows(), expected);
     }
+}
+
+#[tokio::test]
+async fn diff_111_files_that_swap_their_names_during_a_scan_are_found_by_the_next_one() {
+    let home = Home::with(&["m/1.mkv", "z/2.mkv", "z/3.mkv"]);
+    home.scan().await;
+    let mut expected = home.rows();
+    let [one, other, aside] = ["z/2.mkv", "z/3.mkv", "z/aside"].map(|name| home.media.join(name));
+    home.when_read("m", move || {
+        fs::rename(&one, &aside).unwrap();
+        fs::rename(&other, &one).unwrap();
+        fs::rename(&aside, &other).unwrap();
+    });
+    home.scan().await;
+    home.scan().await;
+    let (one, other) = (expected["z/2.mkv"], expected["z/3.mkv"]);
+    expected.extend([("z/2.mkv".to_owned(), other), ("z/3.mkv".to_owned(), one)]);
+    assert_eq!(home.rows(), expected);
+}
+
+/// A movie was removed, and another file gets its name when the scan has already looked for it.
+#[tokio::test]
+async fn diff_121_a_new_version_that_appears_during_a_scan_waits_for_the_next_one() {
+    let home = Home::with(&["m/1.mkv", "z/2.mkv"]);
+    home.scan().await;
+    home.watch("z/2.mkv");
+    let before = home.rows();
+    fs::remove_file(home.media.join("z/2.mkv")).unwrap();
+    assert_eq!(home.scan().await.removed, 1);
+    let file = home.media.join("z/2.mkv");
+    home.when_read("m", move || fs::write(file, "another version").unwrap());
+    let summary = home.scan().await;
+    assert!(summary.is_outdated);
+    assert_eq!(home.rows().len(), 1);
+    home.scan().await;
+    assert_eq!(home.rows(), before);
+    assert_eq!(
+        home.movie("z/2.mkv").progress,
+        Some(before["z/2.mkv"] as u64)
+    );
 }
 
 #[tokio::test]

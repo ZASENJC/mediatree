@@ -8,8 +8,8 @@ use std::io;
 use mt_localmeta::{EntryKind, MediaFs};
 use storage_api::args::RemovedFile;
 
-use crate::known::{now, Distrust, Known};
-use crate::offline::{is_not_found, judge, Verdict};
+use crate::known::{Distrust, Known};
+use crate::offline::{is_not_found, judge, judge_empty, Verdict};
 use crate::pairing::Files;
 use crate::walk::normalize;
 
@@ -30,16 +30,11 @@ pub(crate) struct CleanupPlan {
 }
 
 /// Why nothing can be said about the library, which also means that nothing is removed.
-/// `scanned` is the number of videos the scan has just found.
-fn why_unavailable(fs: &dyn MediaFs, known: &Known, scanned: usize) -> Option<String> {
+fn why_unavailable(fs: &dyn MediaFs, known: &Known) -> Option<String> {
     if known.rows.is_empty() {
         return None;
     }
-    let reason = probe_media_root(fs, &known.root).or_else(|| {
-        let reason = "media root is reachable but no media files were found while the database \
-                      still has records";
-        (scanned == 0).then(|| reason.to_owned())
-    })?;
+    let reason = probe_media_root(fs, &known.root)?;
     tracing::warn!(
         "Scan cleanup skipped for {}: {reason}. {} existing records were \
          preserved — verify the mount, then rescan.",
@@ -58,27 +53,30 @@ pub(crate) fn conclude(
     written: &[(i64, String)],
 ) -> (CleanupPlan, bool) {
     let vanished = known.vanished(fs, walked);
-    let scanned = written.len();
-    let mut reason = why_unavailable(fs, known, scanned);
-    let mut verdict = Verdict::default();
-    if reason.is_none() {
-        let missing = known.missing.iter().chain(&vanished);
-        verdict = judge(fs, known, missing, now());
-        // Again, because the disk may have gone offline while the rows were checked.
-        reason = why_unavailable(fs, known, scanned);
-    }
     let is_outdated = !vanished.is_empty();
-    if reason.is_some() {
+    let mut verdict = Verdict::default();
+    let mut notice = why_unavailable(fs, known);
+    if notice.is_none() {
+        verdict = if written.is_empty() {
+            judge_empty(fs, known)
+        } else {
+            judge(fs, known, known.missing.iter().chain(&vanished))
+        };
+        // Again, because the disk may have gone offline while the rows were checked.
+        notice = why_unavailable(fs, known);
+    }
+    if notice.is_some() {
         known.note_walk(fs, walked, written, None);
         let plan = CleanupPlan {
-            notice: reason,
+            notice,
             ..CleanupPlan::default()
         };
         return (plan, is_outdated);
     }
     verdict.deleted.retain(|row| !vanished.contains(row));
     known.note_walk(fs, walked, written, Some(&verdict));
-    (plan_cleanup(known, &verdict, scanned), is_outdated)
+    let plan = plan_cleanup(known, &verdict, written.len());
+    (plan, is_outdated)
 }
 
 fn plan_cleanup(known: &Known, verdict: &Verdict, scanned: usize) -> CleanupPlan {
@@ -93,7 +91,10 @@ fn plan_cleanup(known: &Known, verdict: &Verdict, scanned: usize) -> CleanupPlan
         tracing::warn!("Scan cleanup for {}: {notice}", known.root);
     }
     CleanupPlan {
-        movies: known.to_remove(deleted),
+        movies: deleted
+            .iter()
+            .map(|row| known.to_remove(row, None))
+            .collect(),
         report: CleanupReport {
             rows: known.rows.len(),
             missing: deleted.len(),
@@ -113,6 +114,10 @@ impl Distrust {
             Self::NotSaved => format!(
                 "扫描的文件记录保存失败，{rows} 部找不到文件的影片这次先保留。\
                  请检查数据目录的剩余空间和写入权限，然后重新扫描。"
+            ),
+            Self::Clock => format!(
+                "这台机器的日期不对，{rows} 部找不到文件的影片这次先保留。\
+                 请把日期和时间调对，然后重新扫描。"
             ),
         }
     }

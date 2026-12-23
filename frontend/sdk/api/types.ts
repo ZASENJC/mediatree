@@ -22,6 +22,8 @@ export interface ScraperPlugin {
   installed_at?: string
   updated_at?: string
   error?: string
+  /** Sites an uploaded plugin may contact; absent for built-in ones and unknown lists. */
+  net_hosts?: string[]
 }
 
 export interface ScrapeSearchResult {
@@ -53,6 +55,8 @@ export interface LibrarySetting {
   tmdb_key: string
   password_hash?: string
   enabled: number
+  /** 原来选的刮削器不能用了，`scraper` 是现在代替它的。 */
+  scraper_fallback_from?: string
 }
 
 export interface MediaRoot {
@@ -61,6 +65,13 @@ export interface MediaRoot {
   movie_count: number
   locked?: boolean
   scraper?: string
+}
+
+/** 系统自带的字体名以 `system/` 开头。 */
+export interface SubtitleFont {
+  name: string
+  size: number
+  family: string
 }
 
 export interface SubtitleTrack {
@@ -338,5 +349,7 @@ export interface UpdateStatus {
   logs?: string[]
   can_rollback?: boolean
   rollback_version?: string
+  /** 上一个版本还在、但不能换回去的原因。 */
+  rollback_note?: string
   updated_at?: number
 }

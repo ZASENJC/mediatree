@@ -23,6 +23,10 @@ pub const FOLDER: &str = "removed";
 /// How long a removed movie is kept.
 pub const MAX_AGE_MS: u64 = 180 * 24 * 3600 * 1000;
 
+/// 2026-01-01 as Unix time in milliseconds. An earlier date comes from a clock that was not
+/// set yet, as after a start without a battery, and says nothing about how long ago it was.
+pub const CLOCK_SET_MS: u64 = 1_767_225_600_000;
+
 /// A movie that can be restored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemovedMovie {
@@ -70,7 +74,7 @@ impl Batch {
     /// Whether its time is up.
     #[must_use]
     pub fn is_expired(&self, now_ms: u64) -> bool {
-        now_ms.saturating_sub(self.removed_at_ms) > MAX_AGE_MS
+        self.removed_at_ms >= CLOCK_SET_MS && now_ms.saturating_sub(self.removed_at_ms) > MAX_AGE_MS
     }
 }
 

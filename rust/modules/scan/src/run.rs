@@ -13,7 +13,7 @@ use storage_api::MAX_UPSERT_ITEMS;
 use tokio::sync::mpsc;
 use tokio::task::{spawn_blocking, JoinError};
 
-use crate::cleanup::{conclude, CleanupPlan, CleanupReport};
+use crate::cleanup::{conclude, CleanupReport};
 use crate::known::Known;
 use crate::pairing::{requests, Changes, Files};
 use crate::record::fingerprint;
@@ -25,7 +25,7 @@ pub(crate) const BATCH_SIZE: usize = 200;
 /// Batches the walk may prepare ahead of the writer.
 const BATCHES_AHEAD: usize = 2;
 
-/// Why rows were not removed, in words for the user.
+/// Why rows were not removed or brought back, in words for the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Refused(pub String);
 
@@ -52,7 +52,7 @@ pub(crate) trait LibraryStore {
         &self,
         media_root: &str,
         movies: Vec<RestoredFile>,
-    ) -> impl Future<Output = Result<usize, Self::Error>> + Send;
+    ) -> impl Future<Output = Result<Result<usize, Refused>, Self::Error>> + Send;
 
     /// Writes one batch; it may be written again by a later scan. Returns the ids.
     fn upsert_movies(
@@ -93,16 +93,27 @@ struct Walked {
 ///
 /// Dropping the future cancels the scan: written batches stay, nothing is removed, and a new
 /// scan picks up from there because rows are matched by path. `data_dir` is where the files
-/// of each library are recorded.
+/// of each library are recorded, and `now` is in seconds since 1970.
 pub(crate) async fn scan_library<S: LibraryStore>(
     store: &S,
     fs: Arc<dyn MediaFs>,
     library: Library,
     data_dir: PathBuf,
+    now: i64,
 ) -> Result<ScanSummary, S::Error> {
     let media_root = library.media_root.clone();
     let mut summary = ScanSummary::default();
-    let known = prepare(store, &fs, &library, data_dir, &mut summary).await?;
+    let rows = store.known_files(&media_root).await?;
+    let found = spawn_blocking({
+        let (fs, library) = (Arc::clone(&fs), library.clone());
+        move || {
+            let (mut known, changes) = Known::new(fs.as_ref(), &library, rows, &data_dir, now);
+            known.note_plan(&changes);
+            (known, changes)
+        }
+    });
+    let (known, changes) = found.await?;
+    let known = prepare(store, &fs, &media_root, known, changes, &mut summary).await?;
 
     let (sender, mut batches) = mpsc::channel(BATCHES_AHEAD);
     let walk = spawn_blocking({
@@ -129,19 +140,21 @@ pub(crate) async fn scan_library<S: LibraryStore>(
     .await?;
     summary.is_outdated |= is_outdated;
     summary.add_notice(plan.notice.clone());
-    remove(store, &media_root, plan, &mut summary).await?;
+    remove(store, &media_root, &plan.movies, plan.report, &mut summary).await?;
     Ok(summary)
 }
 
 impl ScanSummary {
     fn add_notice(&mut self, notice: Option<String>) {
-        let notices: Vec<_> = self
-            .cleanup_skipped
-            .take()
-            .into_iter()
-            .chain(notice)
-            .collect();
-        self.cleanup_skipped = (!notices.is_empty()).then(|| notices.join(" "));
+        let Some(notice) = notice else { return };
+        let notices = self.cleanup_skipped.get_or_insert_default();
+        if notices.contains(&notice) {
+            return;
+        }
+        if !notices.is_empty() {
+            notices.push(' ');
+        }
+        notices.push_str(&notice);
     }
 }
 
@@ -149,11 +162,12 @@ impl ScanSummary {
 async fn remove<S: LibraryStore>(
     store: &S,
     media_root: &str,
-    plan: CleanupPlan,
+    movies: &[RemovedFile],
+    report: CleanupReport,
     summary: &mut ScanSummary,
 ) -> Result<bool, S::Error> {
-    for movies in plan.movies.chunks(MAX_UPSERT_ITEMS) {
-        let removed = store.remove_movies(media_root, movies.to_vec(), plan.report);
+    for movies in movies.chunks(MAX_UPSERT_ITEMS) {
+        let removed = store.remove_movies(media_root, movies.to_vec(), report);
         match removed.await? {
             Ok(removed) => {
                 summary.removed += removed;
@@ -169,67 +183,144 @@ async fn remove<S: LibraryStore>(
     Ok(true)
 }
 
-/// Reads the rows, gives those of renamed files their new path and brings back removed ones.
+/// Gives the rows of renamed files their new path and brings back removed ones.
 async fn prepare<S: LibraryStore>(
     store: &S,
     fs: &Arc<dyn MediaFs>,
-    library: &Library,
-    data_dir: PathBuf,
+    media_root: &str,
+    known: Known,
+    changes: Changes,
     summary: &mut ScanSummary,
 ) -> Result<Arc<Known>, S::Error> {
-    let media_root = &library.media_root;
-    let rows = store.known_files(media_root).await?;
-    let found = spawn_blocking({
-        let (fs, library) = (Arc::clone(fs), library.clone());
-        move || Known::new(fs.as_ref(), &library, rows, &data_dir)
-    });
-    let (mut known, changes) = found.await?;
-    let Changes {
-        displaced,
-        moves,
-        restores,
-    } = changes;
-    let mut has_room = displaced.is_empty();
-    if known.distrust.is_none() && !has_room {
-        let plan = CleanupPlan {
-            movies: known.to_remove(&displaced),
-            report: CleanupReport {
-                rows: known.rows.len(),
-                missing: displaced.len(),
-                scanned: 0,
-            },
-            notice: None,
-        };
-        has_room = remove(store, media_root, plan, summary).await?;
-    }
-    let mut stuck: HashSet<i64> = moves.iter().map(|change| change.id).collect();
-    for request in requests(&moves) {
-        let ids: Vec<_> = request.iter().map(|change| change.id).collect();
-        let refused = store.move_movies(media_root, request).await?;
-        for id in ids.iter().filter(|id| !refused.contains(id)) {
-            stuck.remove(id);
-        }
-    }
-    if !moves.is_empty() {
-        let (count, left) = (moves.len() - stuck.len(), stuck.len());
-        tracing::info!(
-            "Scan: {count} renamed files keep their records in {media_root}, {left} could not"
-        );
-    }
-    if !has_room {
-        stuck.extend(displaced.iter().map(|row| row.id));
-    }
-    for movies in restores.chunks(MAX_UPSERT_ITEMS) {
-        let restored = store.restore_movies(media_root, movies.to_vec()).await?;
-        tracing::info!("Scan: brought back {restored} removed records in {media_root}");
-    }
+    let mut rows = Rows {
+        store,
+        media_root,
+        known,
+        summary,
+        moved: Vec::new(),
+        removed: HashSet::new(),
+        stuck: Vec::new(),
+    };
+    rows.change(changes).await?;
+    let Rows {
+        mut known,
+        moved,
+        removed,
+        stuck,
+        ..
+    } = rows;
     let fs = Arc::clone(fs);
     let noted = spawn_blocking(move || {
-        known.note_moves(fs.as_ref(), &moves, stuck);
+        known.note_changes(fs.as_ref(), &moved, &removed, stuck);
         known.note_missing(fs.as_ref());
         known
     });
     Ok(Arc::new(noted.await?))
+}
+
+/// The rows of a library while they are changed.
+struct Rows<'a, S> {
+    store: &'a S,
+    media_root: &'a str,
+    known: Known,
+    summary: &'a mut ScanSummary,
+    moved: Vec<MovieMove>,
+    removed: HashSet<i64>,
+    /// Rows that should have moved or gone, and could not.
+    stuck: Vec<KnownFile>,
+}
+
+impl<S: LibraryStore> Rows<'_, S> {
+    async fn change(&mut self, changes: Changes) -> Result<(), S::Error> {
+        let refused = self.relocate(changes.merges).await?;
+        let spare = refused.into_iter().map(|(row, to)| (row, Some(to)));
+        let displaced = changes.displaced.into_iter().map(|row| (row, None));
+        self.remove(displaced.chain(spare).collect()).await?;
+
+        let refused = self.relocate(changes.moves).await?;
+        let mut spare = changes.spare;
+        for (row, to) in refused {
+            // The file has no row then that could get the progress.
+            let waiting = spare.extract_if(.., |(_, heir)| *heir == to);
+            self.stuck.extend(waiting.map(|(row, _)| row));
+            self.stuck.push(row);
+        }
+        let spare = spare.into_iter().map(|(row, heir)| (row, Some(heir)));
+        self.remove(spare.collect()).await?;
+        self.restore(&changes.restores).await
+    }
+
+    /// Returns the rows that could not move, and where they should have gone.
+    async fn relocate(
+        &mut self,
+        moves: Vec<MovieMove>,
+    ) -> Result<Vec<(KnownFile, String)>, S::Error> {
+        let mut skipped: HashSet<i64> = moves.iter().map(|change| change.id).collect();
+        for request in requests(&moves) {
+            let ids: Vec<_> = request.iter().map(|change| change.id).collect();
+            let refused = self.store.move_movies(self.media_root, request).await?;
+            for id in ids.iter().filter(|id| !refused.contains(id)) {
+                skipped.remove(id);
+            }
+        }
+        if !moves.is_empty() {
+            tracing::info!(
+                "Scan: {} renamed files keep their records in {}, {} could not",
+                moves.len() - skipped.len(),
+                self.media_root,
+                skipped.len()
+            );
+        }
+        let (refused, moved): (Vec<_>, Vec<_>) = moves
+            .into_iter()
+            .partition(|change| skipped.contains(&change.id));
+        self.moved.extend(moved);
+        let refused = refused.into_iter().map(|change| {
+            let (id, path) = (change.id, change.from);
+            (KnownFile { id, path }, change.to)
+        });
+        Ok(refused.collect())
+    }
+
+    /// Removes rows, each with the path of the row that gets its progress.
+    async fn remove(&mut self, rows: Vec<(KnownFile, Option<String>)>) -> Result<(), S::Error> {
+        let movies = rows.iter();
+        let movies: Vec<_> = movies
+            .map(|(row, heir)| self.known.to_remove(row, heir.as_deref()))
+            .collect();
+        let report = CleanupReport {
+            rows: self.known.rows.len(),
+            missing: rows.len(),
+            scanned: 0,
+        };
+        let is_done = self.known.distrust.is_none()
+            && remove(self.store, self.media_root, &movies, report, self.summary).await?;
+        if is_done {
+            self.removed.extend(rows.iter().map(|(row, _)| row.id));
+        } else {
+            self.stuck.extend(rows.into_iter().map(|(row, _)| row));
+        }
+        Ok(())
+    }
+
+    async fn restore(&mut self, movies: &[RestoredFile]) -> Result<(), S::Error> {
+        for movies in movies.chunks(MAX_UPSERT_ITEMS) {
+            let restored = self.store.restore_movies(self.media_root, movies.to_vec());
+            match restored.await? {
+                Ok(restored) => tracing::info!(
+                    "Scan: brought back {restored} removed records in {}",
+                    self.media_root
+                ),
+                Err(Refused(reason)) => {
+                    let media_root = self.media_root;
+                    tracing::warn!("Scan: no records brought back in {media_root}: {reason}");
+                    self.summary.add_notice(Some(reason));
+                    break;
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 fn send_batches(

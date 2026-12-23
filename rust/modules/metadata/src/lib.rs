@@ -13,7 +13,9 @@ mod library;
 mod loose;
 mod manual;
 mod manual_folder;
+mod missing;
 mod module;
+mod nfo;
 mod outage;
 mod package;
 mod passthrough;
@@ -24,7 +26,6 @@ mod recheck;
 mod resolve;
 mod scrapers;
 mod search;
-mod settled;
 mod targets;
 mod write;
 

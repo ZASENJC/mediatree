@@ -60,13 +60,26 @@ async fn started(rig: &Rig, generation: u64) -> ModuleProcess {
     process
 }
 
+/// 发出请求并等它做完。机器很忙时，解包可能超过测试客户端默认的 5 秒。
+async fn completed(process: &ModuleProcess, mut request: Request<Body>) -> (u16, String) {
+    let client = process.client().clone();
+    let client = client.with_timeout(Duration::from_secs(60));
+    let level = "app".parse().unwrap();
+    request.headers_mut().insert("x-mt-auth", level);
+    let answer = client.send(request).await.unwrap();
+    let status = answer.status().as_u16();
+    let body = Body::new(answer.into_body());
+    let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+    (status, String::from_utf8_lossy(&body).into_owned())
+}
+
 /// 不打断时请求要多久。
 async fn duration(rig: Rig, request: Request<Body>) -> Duration {
     let rig = rig.for_processes();
     let process = started(&rig, 1).await;
     let start = Instant::now();
-    let reply = process.send(request).await;
-    assert_eq!(reply.status, 200, "{}", reply.text());
+    let (status, body) = completed(&process, request).await;
+    assert_eq!(status, 200, "{body}");
     start.elapsed()
 }
 
@@ -83,10 +96,9 @@ async fn assert_recovers(mut rig: Rig) {
         !left.iter().any(|name| name.ends_with(".staging")),
         "{left:?}"
     );
-    let reply = process
-        .send(request("/api/update/perform", &json!({ "version": NEW })))
-        .await;
-    assert_eq!(reply.status, 200, "{}", reply.text());
+    let perform = request("/api/update/perform", &json!({ "version": NEW }));
+    let (status, body) = completed(&process, perform).await;
+    assert_eq!(status, 200, "{body}");
     assert_eq!(rig.pointer("current"), NEW);
 }
 

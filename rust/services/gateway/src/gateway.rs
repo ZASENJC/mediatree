@@ -177,43 +177,28 @@ impl std::fmt::Debug for GatewayConfig {
     }
 }
 
-/// Each busy encoder can have at most one response waiting to use its class.
+/// Encoders that may run at a time. A response that finds none free is sent uncompressed.
 #[derive(Debug)]
-pub(crate) struct GzipPool {
-    encoders: Arc<Semaphore>,
-    waiters: Semaphore,
-}
+pub(crate) struct GzipPool(Arc<Semaphore>);
 
 impl GzipPool {
     pub(crate) fn new(capacity: usize) -> Self {
-        Self {
-            encoders: Arc::new(Semaphore::new(capacity)),
-            waiters: Semaphore::new(capacity),
-        }
+        Self(Arc::new(Semaphore::new(capacity)))
     }
 
     pub(crate) fn try_acquire(&self) -> Option<OwnedSemaphorePermit> {
-        self.encoders.clone().try_acquire_owned().ok()
-    }
-
-    pub(crate) async fn acquire(&self) -> Option<OwnedSemaphorePermit> {
-        if let Some(encoder) = self.try_acquire() {
-            return Some(encoder);
-        }
-        let _waiter = self.waiters.try_acquire().ok()?;
-        // A waiter retains its source body. Give local admission the same 10 s budget as
-        // other gateway-local work, even for a route with no upstream transfer deadline.
-        let wait = std::time::Duration::from_millis(crate::timeouts::LOCAL_MS);
-        tokio::select! {
-            biased;
-            () = tokio::time::sleep(wait) => None,
-            encoder = self.encoders.clone().acquire_owned() => encoder.ok(),
-        }
+        Arc::clone(&self.0).try_acquire_owned().ok()
     }
 
     #[cfg(test)]
     pub(crate) fn available_permits(&self) -> usize {
-        self.encoders.available_permits()
+        self.0.available_permits()
+    }
+
+    /// Wait until an encoder has been given back.
+    #[cfg(test)]
+    pub(crate) async fn returned(&self) {
+        drop(self.0.acquire().await.unwrap());
     }
 }
 
@@ -262,7 +247,7 @@ pub struct Gateway {
     /// PBKDF2 is deliberately slow; this keeps guesses from occupying every core.
     pub(crate) password_checks: Arc<Semaphore>,
     pub(crate) downloads: Mutex<DownloadStore>,
-    /// Admissions include codecs awaiting blocking-pool cleanup.
+    /// The permits include codecs awaiting blocking-pool cleanup.
     pub(crate) gzip_slots: GzipSlots,
     pub(crate) files: StaticFiles,
     index_html: Option<String>,

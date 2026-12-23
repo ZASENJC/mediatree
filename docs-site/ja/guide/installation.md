@@ -1,27 +1,20 @@
 # インストール
 
-## 前提条件
+::: tip
+Web 画面は中国語です。このドキュメントでは、ボタンや設定の名前に中国語の表記を添えています。
+:::
 
-- Docker と Docker Compose。
-- 動画、字幕、カバー画像を置いたフォルダ。
-- データベース、カバーキャッシュ、フォント、アプリパッケージ更新用に 1 GB 以上の空き容量。
+## 用意するもの
 
-## クイックスタート
+- Docker と Docker Compose が使えるマシン（`linux/amd64` または `linux/arm64`）。
+- 動画を入れたフォルダ。字幕、カバー、NFO は動画と同じ場所に置きます。
+- 2 GB 以上の空き容量。イメージが約 1 GB、残りはデータベース、カバー、更新パッケージに使います。
 
-### 1. 設定ファイルを準備する
+## インストール手順
 
-公開済みイメージをそのまま使うか、リポジトリを clone してサンプル設定をコピーします。
+### 1. 設定ファイルを書く
 
-```bash
-git clone https://github.com/ZASENJC/mediatree.git
-cd mediatree
-cp .env.example .env
-cp docker-compose.example.yml docker-compose.yml
-```
-
-`.env` と `docker-compose.yml` を編集します。最低限、データディレクトリとメディアのマウントを設定してください。管理者アカウントは事前設定するか、初回起動時に作成できます。
-
-### 2. 最小構成の docker-compose.yml
+新しいフォルダを作り、`docker-compose.yml` を置きます。
 
 ```yaml
 services:
@@ -30,7 +23,10 @@ services:
     container_name: mediatree
     restart: unless-stopped
     init: true
+    stop_grace_period: 30s
     user: "${PUID:-1000}:${PGID:-1000}"
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "27580:80"
     volumes:
@@ -48,44 +44,78 @@ services:
       start_period: 20s
 ```
 
-メディアフォルダは読み取り専用でマウントします。例: `/host/movies:/media/movies:ro`。MediaTree はデータベース、カバー、設定、フォント、バックアップ、アプリパッケージ更新を `./data` に保存します。
+`/path/to/your/media` を自分の動画フォルダに書き換えます。ライブラリが複数あるときは、フォルダごとに 1 行ずつ書き、右側の名前を変えます。
 
-### 3. 起動する
+```yaml
+      - /path/to/movies:/media/movies:ro
+      - /path/to/anime:/media/anime:ro
+```
+
+末尾の `:ro` は読み取り専用という意味です。MediaTree が動画を書き換えることはありません。
+
+次に `.env` を作ります。中身は空でもかまいません。書ける項目は[設定](/ja/guide/configuration)を見てください。リポジトリのサンプルから始めることもできます。
 
 ```bash
+git clone https://github.com/ZASENJC/mediatree.git
+cd mediatree
+cp .env.example .env
+cp docker-compose.example.yml docker-compose.yml
+```
+
+### 2. 起動する
+
+```bash
+mkdir -p data
 docker compose up -d
 ```
 
-`http://localhost:27580` を開きます。`AUTH_USER` / `AUTH_PASS` を事前設定していない場合、初回起動時に管理者アカウントの作成を求められます。
+### 3. Web ページを開く
 
-## 対応プラットフォーム
+`http://localhost:27580` を開きます。ほかの端末から開くときは、`localhost` をこのマシンのアドレスに変えます。
 
-- `linux/amd64`
-- `linux/arm64`
+初めて開くと、管理者アカウントを作成します。パスワードは 8 文字以上です。続けてライブラリごとにスクレイパーを選びます。保存するとスキャンが始まります。
 
-## よくある起動トラブル
+## うまくいかないとき
 
-### データディレクトリの権限
+### データフォルダに書き込めない
 
-コンテナは既定で `.env` の `PUID=1000` / `PGID=1000` で動作します。Linux/macOS では `id -u` と `id -g` で現在の UID/GID を確認できます。`./data` に書き込めない場合は、ホスト側で権限を調整します。
+コンテナは初期設定で UID `1000`、GID `1000` として動きます。`id -u` と `id -g` で自分の番号を確認し、`1000` でなければ `.env` に書きます。
 
 ```bash
-mkdir -p ./data
-sudo chown -R "$(id -u):$(id -g)" ./data
-chmod 755 ./data
+PUID=1001
+PGID=1001
 ```
 
-### ポート競合
+データフォルダの所有者をそのユーザーに変えて、起動し直します。
 
-`27580` がすでに使われている場合は、ポートマッピングの左側を変更します。
+```bash
+sudo chown -R "$(id -u):$(id -g)" ./data
+docker compose up -d
+```
+
+### ポートが使われている
+
+`ports` の左側の数字を変えます。右側の `80` はそのままにします。
 
 ```yaml
-ports:
-  - "3000:80"
+    ports:
+      - "3000:80"
 ```
 
-その後、`http://localhost:3000` を開きます。
+そのあと `http://localhost:3000` を開きます。
 
-### 字幕フォント
+### コンテナが何度も再起動する
 
-標準の Docker イメージには WenQuanYi Micro Hei が含まれ、イメージサイズを抑えるためにフロントエンド側の Source Han Sans フォールバックフォントも同梱しています。完全な Noto CJK や emoji フォントが必要なカスタムビルドでは `INCLUDE_FULL_CJK_FONTS=true` または `INCLUDE_EMOJI_FONT=true` を指定してください。Settings からカスタム字幕フォントをアップロードすることもできます。
+ログを見ます。最後の数行に理由が書かれています。
+
+```bash
+docker logs --tail 50 mediatree
+```
+
+よくある原因は、環境変数の値の間違いか、`data/config.json` の破損です。`config.json` が壊れているとき、MediaTree は起動しません。ほかの人に管理者を作り直されないためです。バックアップからこのファイルを戻してください。
+
+### 字幕の文字が欠ける
+
+ASS / SSA 字幕は決まったフォントを使います。イメージには WenQuanYi Micro Hei と Source Han Sans が入っています。
+
+それでも欠けるときは、設定の **一般**（通用）にある **字幕フォント**（字幕字体）で **フォントをアップロード**（上传字体）を押します。ページを読み込み直さなくても、すぐに使われます。`.ttf`、`.otf`、`.ttc`、`.woff`、`.woff2` が使え、1 ファイル 128 MB までです。

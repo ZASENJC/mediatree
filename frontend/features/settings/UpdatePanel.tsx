@@ -208,7 +208,7 @@ export function UpdatePanel({ updates }: { updates: Updates }) {
       </div>
 
       <div className="mb-3 grid grid-cols-1 gap-2 text-xs text-gray-500 sm:grid-cols-3">
-        <div className={"flex flex-wrap items-center gap-x-3 gap-y-1.5" + (switchTo ? " sm:col-span-3" : "")}>
+        <div className={"flex flex-wrap items-center gap-x-3 gap-y-1.5" + (switchTo || progress?.rollback_note ? " sm:col-span-3" : "")}>
           <p>
             当前版本：
             <span className="font-medium text-white">
@@ -225,6 +225,7 @@ export function UpdatePanel({ updates }: { updates: Updates }) {
               {updates.performing === switchTo.version || progress?.status === 'restarting' ? '切换中...' : `切换到${switchTo.name}`}
             </button>
           )}
+          {!switchTo && progress?.rollback_note && <p>{progress.rollback_note}</p>}
         </div>
         <p>
           运行来源：

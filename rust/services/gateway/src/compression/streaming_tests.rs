@@ -479,7 +479,7 @@ async fn cache_control_no_transform_on_request_or_response_preserves_representat
 }
 
 #[test]
-fn encoder_permit_covers_queued_cleanup_and_waiters_release_their_source() {
+fn encoder_permit_covers_queued_cleanup() {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .max_blocking_threads(1)
         .enable_time()
@@ -528,25 +528,20 @@ fn encoder_permit_covers_queued_cleanup_and_waiters_release_their_source() {
             assert!(!short.headers().contains_key("content-encoding"));
             assert_eq!(short.into_body().collect().await.unwrap().to_bytes(), plain);
         }
-        let (waiting_source, body) = source();
-        waiting_source
+        let (other_source, body) = source();
+        other_source
             .try_send(Ok(Bytes::from(vec![b'y'; 256])))
             .unwrap();
-        let mut waiting = Box::pin(get(body));
-        assert!(
-            waiting.as_mut().now_or_never().is_none(),
-            "wait for the codec before returning headers"
-        );
-        drop(waiting);
-        assert!(waiting_source.is_closed());
+        let plain = get(body).now_or_never().expect("no wait for the codec");
+        assert!(!plain.headers().contains_key("content-encoding"));
+        drop(plain);
+        assert!(other_source.is_closed());
         assert_eq!(slots.available_permits(), 0);
         drop(release);
         blocker.await.unwrap();
-        let permit = timeout(WAIT, slots.acquire())
+        timeout(WAIT, slots.returned())
             .await
-            .expect("cleanup releases admission")
-            .unwrap();
-        drop(permit);
+            .expect("cleanup returns the encoder");
         let resumed = get(Body::from(vec![b'z'; 256])).await;
         assert!(resumed.into_body().collect().await.is_ok());
         assert_eq!(
@@ -625,11 +620,9 @@ async fn route_deadline_releases_a_stalled_gzip_codec_without_another_body_poll(
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(121)).await;
     tokio::time::resume();
-    let permit = timeout(WAIT, slots.acquire())
+    timeout(WAIT, slots.returned())
         .await
-        .expect("stalled response releases codec on deadline")
-        .unwrap();
-    drop(permit);
+        .expect("stalled response releases codec on deadline");
     assert!(resp.body_mut().frame().await.unwrap().is_err());
 }
 

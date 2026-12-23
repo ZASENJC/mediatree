@@ -480,3 +480,75 @@ fn mounts_are_found_in_the_table_of_the_kernel() {
         assert!(DiskFs.mounts("/").unwrap().contains(&"/".to_owned()));
     }
 }
+
+// DIFF-130
+#[test]
+fn diff_130_ids_in_nfo_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let ids = |root: &str, inside: &str| {
+        let content = format!("<{root}>{inside}</{root}>");
+        write(folder.path(), "movie.nfo", content.as_bytes());
+        let path = folder.path().join("movie.nfo");
+        let nfo = parse_nfo(&DiskFs, path.to_str().unwrap()).unwrap();
+        (nfo.tmdb_id, nfo.imdb_id)
+    };
+    let imdb = |id: &str| Some(id.to_owned());
+    for (inside, expected) in [
+        (
+            r#"<uniqueid type="imdb">tt0133093</uniqueid><uniqueid type="tmdb" default="true"> 603 </uniqueid>"#,
+            (Some(603), imdb("tt0133093")),
+        ),
+        (r#"<uniqueid type="TMDB">603</uniqueid>"#, (Some(603), None)),
+        (
+            "<tmdbid>603</tmdbid><imdbid>TT0133093</imdbid>",
+            (Some(603), imdb("tt0133093")),
+        ),
+        ("<imdb_id>tt0133093</imdb_id>", (None, imdb("tt0133093"))),
+        (
+            r#"<id TMDB="603">tt0133093</id>"#,
+            (Some(603), imdb("tt0133093")),
+        ),
+        (
+            r#"<id IMDB="tt0133093" TMDB="603">78874</id>"#,
+            (Some(603), imdb("tt0133093")),
+        ),
+        // The first one that is an id counts.
+        (
+            "<tmdbid></tmdbid><tmdbid>0</tmdbid><tmdbid>603</tmdbid>",
+            (Some(603), None),
+        ),
+        // Whose ids these are is not said, or it is another source.
+        ("<id>603</id>", (None, None)),
+        ("<uniqueid>603</uniqueid>", (None, None)),
+        (r#"<uniqueid type="unknown">603</uniqueid>"#, (None, None)),
+        (
+            r#"<uniqueid type="tvdb">78874</uniqueid><tvdbid>1</tvdbid>"#,
+            (None, None),
+        ),
+        (r#"<uniqueid type="tmdbSet">2344</uniqueid>"#, (None, None)),
+        ("<tmdbid>abc</tmdbid><imdbid>603</imdbid>", (None, None)),
+        // The ids of the actors.
+        (
+            "<actor><tmdbid>6384</tmdbid><id>tt0000206</id></actor>",
+            (None, None),
+        ),
+    ] {
+        assert_eq!(ids("movie", inside), expected, "{inside}");
+    }
+}
+
+// DIFF-130
+#[test]
+fn diff_130_the_nfo_of_one_video() {
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["a.nfo", "movie.nfo"] {
+        write(folder.path(), name, b"");
+    }
+    let find = |video: &str| {
+        let path = folder.path().join(video);
+        let found = find_video_nfo(&mut DirCache::new(&DiskFs), path.to_str().unwrap());
+        found.map(|nfo| split_path(&nfo).1.to_owned())
+    };
+    assert_eq!(find("a.mkv").as_deref(), Some("a.nfo"));
+    assert_eq!(find("b.mkv"), None);
+}

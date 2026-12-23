@@ -20,7 +20,8 @@ impl Host for WasmHost {
             url: request.url,
             headers: request.headers,
             body: None,
-            timeout_ms: request.timeout_ms,
+            // As long as the user allows.
+            timeout_ms: 0,
         })?;
         Ok(HttpResponse {
             status: response.status,

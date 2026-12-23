@@ -91,7 +91,8 @@
 | `releases/{current,previous,<ver>/}` | 应用包 | 布局不变；Rust 应用包的目录结构见第 7 节。新增 `failed`（启动失败的版本和原因）与 `starting`（正在试启动的版本），由 host 写 |
 | `updates/{status.json,docker-update.log,mediatree-app-*.tar.gz}` | 更新器 | 不变 |
 | `removed/` | — | **新增**：扫描移除的影片存档，保留 180 天，文件回来时恢复（DIFF-121）；完整备份包含它。恢复完整备份时换下的一份留在 `removed.pre-restore/` |
-| `runtime.db` | — | **新增**：模块、代次、任务、事件、更新记录 |
+| `runtime.db` | — | **新增**：模块、代次、任务、事件、更新记录。损坏时改名为 `runtime.db.damaged` 并重建，模块开关恢复默认；这个文件在，就按“曾有管理员”处理 |
+| `browser.db.damaged-<时间>/` | — | **新增**：恢复备份时原库已损坏，原来的文件原样留在这里，不自动清理 |
 | `modules/<id>/<sha>/` | — | **新增**：热替换暂存区 |
 | `plugins/<name>/<ver>/plugin.wasm`、`plugins/cache/<name>.db` | — | **新增**：Wasm 插件及其缓存 |
 
@@ -124,6 +125,8 @@ GitHub Release 附带的文件：
 
 - 应用包中**没有** `app/main.py`。旧 Python entrypoint 的 `valid_app_dir()` 会因此判定它无效（`docker/entrypoint.sh:19-22`），不会去启动它。
 - 新 entrypoint（由 `mt-host` 承担）的判定规则：目录中有 `bin/mt-host`、`VERSION` 和 `frontend/dist/index.html`，`manifest.platform` 与本机一致，且 `manifest.base_api` ≤ 镜像的 `BASE_API_VERSION`。遇到旧 Python 应用包（含 `app/main.py`）时视为无效，回退到镜像内置版本。版本比较沿用“镜像内置版本更高时优先使用镜像”的规则。
+- 选哪个版本由 `data/releases/` 里的指针决定：`current` 是正在用的应用包，没有它就用镜像内置版本；`previous` 是换回去的目标，`__base__` 代表镜像内置版本；`starting` 和 `failed` 只供启动层使用。
+- 选版本的是镜像里的 `mt-host`（常驻启动层），不随应用包更新。新版本第一次启动须让全部自带模块连续就绪 60 秒，否则自动退回（DIFF-135）；退回条件见 [host README](../../rust/services/host/README.md)。改动启动层或指针规则属于必须更换镜像的更新。
 - 镜像必须保持不变的约定：`/app/data` 数据卷、`PORT` 环境变量、uid/gid 1000、`HEALTHCHECK curl /api/health`、`MEDIA_ROOT` / `DATA_DIR` 环境变量、`INCLUDE_FULL_CJK_FONTS` / `INCLUDE_EMOJI_FONT` / `INCLUDE_DOCKER_CLI` 构建参数、`fonts-wqy-microhei`、`ffmpeg`。这样旧 Python 更新器回放容器配置时，能正确拉起 Rust 镜像。
 - `HEALTHCHECK` 固定访问 `127.0.0.1:$PORT`。改端口用 `PORT`；`MT_LISTEN` 只供测试和特殊部署使用，把它改成别的端口或非回环地址时要同时改健康检查。
 
@@ -135,5 +138,6 @@ GitHub Release 附带的文件：
 2. `config.json` 的字段集合不变。
 3. `runtime.db`、`modules/`、`plugins/` 这些新增文件 Python 完全不认识，也不会去读，所以不影响回退。
 4. `releases/current` 指向的 Rust 应用包里没有 `app/main.py`，Python entrypoint 会判定它无效，回退到镜像内置的 Python 版本。
+   导出的备份和 `browser.db.pre-restore` 保留 WAL 文件头，旧版可以直接恢复。
 5. 会话 token 和媒体 token 格式不变，回退后用户不需要重新登录。
 6. G6 任务卡必须实际演练“Python → Rust → Python”的往返，并核对 `movies` / `user_data` / `tags` 三张表的内容哈希。

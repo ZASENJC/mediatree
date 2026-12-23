@@ -655,6 +655,20 @@ describe('browse feature package — FeatureModule contract (03 §9)', () => {
     expect(handle.element.querySelector('.glass-card.media-grid-card')).not.toBeNull()
   })
 
+  it('lists only the folders of the library in use', async () => {
+    const asked: string[] = []
+    const fetchImpl = createFetch(url => {
+      if (url.includes('/folders')) asked.push(new URL(url).search)
+      return null
+    })
+    await mountThroughRuntime({
+      featureId: 'browse',
+      module: createBrowseFeature('1.1.01') as unknown as RawFeatureModule,
+      fetchImpl,
+    })
+    expect(new Set(asked)).toEqual(new Set(['?media_root=%2Fmedia']))
+  })
+
   it('returns every §6.3 counter to zero after dispose, from a NON-ZERO mount', async () => {
     const handle = await mountThroughRuntime({
       featureId: 'browse',

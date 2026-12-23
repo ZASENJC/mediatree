@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { SETTINGS_SOURCES, SRC } from './sourcePaths'
+import { HOME_SOURCES, SETTINGS_SOURCES, SRC } from './sourcePaths'
 import {
   applyTheme,
   BUILTIN_THEMES,
@@ -71,6 +71,10 @@ function assertCssRuleColor(css: string, selector: string, tokenName: string) {
 
 function readSettingsSource() {
   return SETTINGS_SOURCES.map(path => readFileSync(path, 'utf8')).join('\n')
+}
+
+function readHomeSource() {
+  return HOME_SOURCES.map(path => readFileSync(path, 'utf8')).join('\n')
 }
 
 function cssRuleBody(css: string, selector: string, occurrence = 0) {
@@ -1012,7 +1016,7 @@ test('project footer shows GitHub open source attribution inside the settings dr
 
 test('home page stacks continue watching above library grid with a conditional divider', () => {
   const css = readFileSync(SRC.indexCss, 'utf8')
-  const source = readFileSync(SRC.home, 'utf8')
+  const source = readHomeSource()
   const sortDropdownSource = readFileSync(SRC.sortDropdown, 'utf8')
   const scrollButton = cssRuleBody(css, '.home-scroll-button {')
   const scrollIcon = cssRuleBody(css, '.home-scroll-icon {')
@@ -1086,7 +1090,7 @@ test('browse and favorites keep the aligned page heading pattern while settings 
 
 test('home library uses poster grid cards with external title metadata', () => {
   const css = readFileSync(SRC.indexCss, 'utf8')
-  const source = readFileSync(SRC.home, 'utf8')
+  const source = readHomeSource()
   const libraryGrid = source.match(/<div className="home-poster-grid[\s\S]*?\{tree\.map/)?.[0] ?? ''
   const card = source.match(/className="home-poster-card media-grid-card group cursor-pointer"[\s\S]*?<\/div>\s*\)\s*\}\)/)?.[0] ?? ''
   const sharedPosterPageRule = cssRuleBody(css, '.home-page,')
@@ -1162,7 +1166,7 @@ test('home library uses poster grid cards with external title metadata', () => {
 
 test('home to folder navigation shares the clicked poster with the folder page entrance', () => {
   const css = readFileSync(SRC.indexCss, 'utf8')
-  const homeSource = readFileSync(SRC.home, 'utf8')
+  const homeSource = readHomeSource()
   const folderSource = readFileSync(SRC.folderPage, 'utf8')
   const transitionLayer = cssRuleBody(css, '.home-folder-transition {')
   const transitionImage = cssRuleBody(css, '.home-folder-transition-image {')
@@ -1388,7 +1392,7 @@ test('folder season selector keeps inactive tab labels white', () => {
 })
 
 test('continue watching cards use episode stills or cached movie snapshots', () => {
-  const homeSource = readFileSync(SRC.home, 'utf8')
+  const homeSource = readHomeSource()
   const css = readFileSync(SRC.indexCss, 'utf8')
   const cardSource = readFileSync(SRC.movieCard, 'utf8')
   const coverHelperSource = readFileSync(SRC.movieCardCover, 'utf8')
@@ -1592,7 +1596,7 @@ test('media grid layout motion compares page coordinates so scrolling is not ani
 
 test('home page plays a top-to-bottom opening drop animation without fighting grid motion', () => {
   const css = readFileSync(SRC.indexCss, 'utf8')
-  const homeSource = readFileSync(SRC.home, 'utf8')
+  const homeSource = readHomeSource()
   const hook = readFileSync(SRC.mediaGridMotion, 'utf8')
   const openingHeader = cssRuleBody(css, '.home-page.is-home-opening .home-section-header,', 1)
   const openingContinue = cssRuleBody(css, '.home-page.is-home-opening .home-continue-item {')

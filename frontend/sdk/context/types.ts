@@ -150,6 +150,11 @@ export interface ApiRequestOptions {
   /** Default: `true` for GET/HEAD, `false` for everything else. */
   cache?: boolean
   ttlMs?: number
+  /**
+   * 不是 GET 但没有改媒体库的内容（搜索、换令牌），不清缓存。其余的写请求结束后，
+   * 所有功能包和共用页面的缓存都会失效，调用处不用再 `clear()`。
+   */
+  keepCache?: boolean
   /** Tags this response can later be invalidated by. */
   tags?: string[]
   /** Skip the `Authorization` header (login / setup / public endpoints). */
@@ -173,7 +178,7 @@ export interface ApiClient {
   cacheKey(url: string, options?: ApiRequestOptions): string
   /** Drop cached entries carrying any of the tags. */
   invalidate(tags: string | string[]): void
-  /** Drop everything (also called on `session.onChange`). */
+  /** Drop everything, in every feature and in `sdk/cache.ts` (also called on `session.onChange`). */
   clear(): void
   /** Live statistics, used by tests and by the shell's diagnostics. */
   stats(): { cached: number; inflight: number }

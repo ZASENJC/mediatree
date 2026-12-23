@@ -496,7 +496,7 @@ pub const ROUTES: &[Route] = &[
             "update_check_interval_hours",
         ],
         frontend_callers: &["updateConfig"],
-        diffs: &["DIFF-006"],
+        diffs: &["DIFF-006", "DIFF-131", "DIFF-133"],
     },
     Route {
         id: "user_state.recent_watched",
@@ -849,7 +849,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["title", "code", "actress", "release_date", "duration"],
         frontend_callers: &["editMovie"],
-        diffs: &[],
+        diffs: &["DIFF-132"],
     },
     Route {
         id: "catalog.media_roots",
@@ -1024,7 +1024,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["tag"],
         frontend_callers: &["addTag"],
-        diffs: &[],
+        diffs: &["DIFF-131"],
     },
     Route {
         id: "catalog.movie_tags.remove",
@@ -1150,7 +1150,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &[],
-        diffs: &["DIFF-004", "DIFF-011"],
+        diffs: &["DIFF-004", "DIFF-011", "DIFF-131"],
     },
     Route {
         id: "metadata.folder_backdrops",
@@ -1410,7 +1410,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["username", "password"],
         frontend_callers: &["setupAuth"],
-        diffs: &["DIFF-006"],
+        diffs: &["DIFF-006", "DIFF-131"],
     },
     Route {
         id: "gateway.auth_status",
@@ -1473,7 +1473,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["downloadBackup"],
-        diffs: &["DIFF-002", "DIFF-003"],
+        diffs: &["DIFF-002", "DIFF-003", "DIFF-141"],
     },
     Route {
         id: "backup.restore",
@@ -1895,7 +1895,7 @@ pub const ROUTES: &[Route] = &[
         }],
         body_fields: &[],
         frontend_callers: &["externalPlaylistUrl"],
-        diffs: &["DIFF-004"],
+        diffs: &["DIFF-004", "DIFF-133"],
     },
     Route {
         id: "subtitles.fonts.list",
@@ -2045,7 +2045,7 @@ pub const ROUTES: &[Route] = &[
         }],
         body_fields: &[],
         frontend_callers: &["checkForUpdates"],
-        diffs: &["DIFF-123"],
+        diffs: &["DIFF-123", "DIFF-142"],
     },
     Route {
         id: "updater.perform",
@@ -2061,7 +2061,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["version", "mode"],
         frontend_callers: &["performUpdate"],
-        diffs: &["DIFF-053", "DIFF-126"],
+        diffs: &["DIFF-053", "DIFF-126", "DIFF-142"],
     },
     Route {
         id: "updater.status",
@@ -2077,7 +2077,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["updateStatus"],
-        diffs: &["DIFF-057", "DIFF-128"],
+        diffs: &["DIFF-057", "DIFF-128", "DIFF-142"],
     },
     Route {
         id: "updater.rollback",
@@ -2093,7 +2093,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["rollbackUpdate"],
-        diffs: &["DIFF-128"],
+        diffs: &["DIFF-128", "DIFF-142"],
     },
     Route {
         id: "updater.changelog",

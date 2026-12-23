@@ -3,7 +3,8 @@
 //! The candidate is verified on a private copy and then written into the live file as
 //! one SQLite transaction, so readers in other processes never have to let go of it. The
 //! old database waits in the undo image until the new one has proved usable; while that
-//! image exists, the next start puts the old database back.
+//! image exists, the next start puts the old database back. For a damaged database the
+//! image is a directory with its files as they were ([`damaged`]).
 
 use std::fs;
 use std::os::unix::fs::MetadataExt;
@@ -15,12 +16,12 @@ use storage_api::{ErrorCode, RestoreReport, RestoreRequest, StoragedError};
 
 use super::snapshot::write_image;
 use super::{
-    beside, candidate, copy_database, has_journal, integrity, open_read_only, remove_database,
+    beside, candidate, copy_database, damaged, has_journal, integrity, open_image, remove_database,
     remove_file, sync_directory,
 };
 use crate::error::{io_error, sqlite_error};
 use crate::log;
-use crate::writer::{contains, read_page_size, Writer};
+use crate::writer::{contains, Database, Writer};
 
 const SUFFIXES: [&str; 3] = ["db", "sqlite", "sqlite3"];
 const PAGES_PER_STEP: i32 = 256;
@@ -43,12 +44,19 @@ pub(crate) enum Step {
 /// Called at each step; an error there counts as a failure of the step.
 pub(crate) type Reached<'a> = &'a dyn Fn(Step) -> Result<(), StoragedError>;
 
-struct Files<'a> {
-    live: &'a Path,
-    candidate: PathBuf,
-    saving: PathBuf,
-    undo: PathBuf,
+pub(super) struct Files<'a> {
+    pub live: &'a Path,
+    pub candidate: PathBuf,
+    pub saving: PathBuf,
+    pub undo: PathBuf,
     kept: PathBuf,
+}
+
+/// Where the replaced database went.
+#[derive(Default)]
+struct Kept {
+    healthy: Option<PathBuf>,
+    damaged: Option<PathBuf>,
 }
 
 impl<'a> Files<'a> {
@@ -64,7 +72,24 @@ impl<'a> Files<'a> {
 
     fn clear_scratch(&self) -> Result<(), StoragedError> {
         remove_database(&self.candidate)?;
+        if self.saving.is_dir() {
+            return fs::remove_dir_all(&self.saving).map_err(io_error);
+        }
         remove_database(&self.saving)
+    }
+
+    /// For a full disk: how much to free, with room for the copies and for the log.
+    fn no_space(&self, source: &Path) -> StoragedError {
+        let size = |path: &Path| fs::metadata(path).map_or(0, |found| found.len());
+        let live = size(self.live) + size(&beside(self.live, "-wal"));
+        let needed = (live + 2 * size(source)).div_ceil(1024 * 1024);
+        StoragedError::new(
+            ErrorCode::DiskFull,
+            format!(
+                "磁盘空间不足，放不下恢复前给原数据库的留底，没有恢复，原数据未改动。\
+                 请清理出约 {needed} MB 空间后再试"
+            ),
+        )
     }
 
     /// Whether the undo image is gone for good. Later writes would be lost with the next
@@ -91,7 +116,10 @@ pub(crate) fn restore(
     files.clear_scratch()?;
     let result = replace(writer, &files, &source, request.keep_backup, reached);
     let _ = files.clear_scratch();
-    result
+    result.map_err(|error| match error.code {
+        ErrorCode::DiskFull => files.no_space(&source),
+        _ => error,
+    })
 }
 
 fn replace(
@@ -101,16 +129,18 @@ fn replace(
     keep_backup: bool,
     reached: Reached<'_>,
 ) -> Result<RestoreReport, StoragedError> {
-    let page_size = writer.inspect(read_page_size)?;
-    let checked = candidate::prepare(source, &files.candidate, page_size)?;
+    let checked = candidate::prepare(source, &files.candidate, writer.page_size()?)?;
     reached(Step::Verified)?;
-    writer.exclusively(|slot| {
-        let mut live = slot.take().ok_or_else(crate::writer::closed)?;
-        let outcome = swap(files, &mut live, keep_backup, reached);
+    let kept = writer.exclusively(|slot| {
+        // The writer stays closed if anything here panics.
+        let mut database = std::mem::replace(slot, Database::Closed);
+        let outcome = swap(files, &mut database, keep_backup, reached);
         if files.settled() {
-            // Frees the space of the log; a reader may hold it back until later.
-            let _ = live.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
-            *slot = Some(live);
+            if let Database::Open(live) = &database {
+                // Frees the space of the log; a reader may hold it back until later.
+                let _ = live.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+            }
+            *slot = database;
             return outcome;
         }
         let cause = outcome.err().map_or_else(String::new, |e| e.message);
@@ -119,22 +149,60 @@ fn replace(
             format!("the restore stopped halfway and is settled by the next start: {cause}"),
         ))
     })?;
+    let shown = |path: PathBuf| path.display().to_string();
     Ok(RestoreReport {
         path: files.live.display().to_string(),
         verify: checked.verify,
         bytes: checked.bytes,
-        backup_path: keep_backup.then(|| files.kept.display().to_string()),
+        backup_path: kept.healthy.map(shown),
+        damaged_path: kept.damaged.map(shown),
         orphan_count: Some(checked.orphans),
     })
 }
 
 fn swap(
     files: &Files<'_>,
+    database: &mut Database,
+    keep_backup: bool,
+    reached: Reached<'_>,
+) -> Result<Kept, StoragedError> {
+    if let Database::Open(live) = database {
+        match save(files) {
+            Err(error) if error.code == ErrorCode::DatabaseDamaged => {
+                log::warn(
+                    "the database to replace is damaged",
+                    &[("error", json!(error.message))],
+                );
+            }
+            saved => {
+                return saved.and_then(|()| swap_healthy(files, live, keep_backup, reached));
+            }
+        }
+    }
+    remove_database(&files.saving)?;
+    let kept = damaged::swap(files, database, reached)?;
+    Ok(Kept {
+        damaged: Some(kept),
+        ..Kept::default()
+    })
+}
+
+/// Copies the live database, unless it is damaged.
+fn save(files: &Files<'_>) -> Result<(), StoragedError> {
+    // For SQLite an empty file is a sound database without tables.
+    if fs::metadata(files.live).map_err(io_error)?.len() == 0 {
+        let message = "the database file is empty";
+        return Err(StoragedError::new(ErrorCode::DatabaseDamaged, message));
+    }
+    write_image(files.live, &files.saving).map(|_| ())
+}
+
+fn swap_healthy(
+    files: &Files<'_>,
     live: &mut Connection,
     keep_backup: bool,
     reached: Reached<'_>,
-) -> Result<(), StoragedError> {
-    write_image(files.live, &files.saving)?;
+) -> Result<Kept, StoragedError> {
     fs::rename(&files.saving, &files.undo).map_err(io_error)?;
     let installed = sync_directory(files.live)
         .and_then(|()| reached(Step::Saved))
@@ -157,7 +225,10 @@ fn swap(
     }
     // Nothing can be taken back any more; only a test looks at this step.
     let _ = reached(Step::Committed);
-    Ok(())
+    Ok(Kept {
+        healthy: keep_backup.then(|| files.kept.clone()),
+        ..Kept::default()
+    })
 }
 
 fn install(
@@ -165,10 +236,10 @@ fn install(
     live: &mut Connection,
     between: &dyn Fn() -> Result<(), StoragedError>,
 ) -> Result<(), StoragedError> {
-    copy_database(&open_read_only(image)?, live, PAGES_PER_STEP, between)
+    copy_database(&open_image(image)?, live, PAGES_PER_STEP, between)
 }
 
-fn usable(live: &Connection) -> Result<(), StoragedError> {
+pub(super) fn usable(live: &Connection) -> Result<(), StoragedError> {
     live.query_row("SELECT COUNT(*) FROM movies", [], |_| Ok(()))
         .and_then(|()| live.execute_batch("BEGIN IMMEDIATE; ROLLBACK"))
         .map_err(sqlite_error)
@@ -185,7 +256,10 @@ pub(crate) fn finish_interrupted(live: &Path) -> Result<(), StoragedError> {
     if !files.undo.try_exists().map_err(io_error)? {
         return Ok(());
     }
-    let found = integrity(&open_read_only(&files.undo)?)?;
+    if files.undo.is_dir() {
+        return damaged::put_back(&files);
+    }
+    let found = integrity(&open_image(&files.undo)?)?;
     if found != "ok" {
         return Err(StoragedError::new(
             ErrorCode::Io,

@@ -71,15 +71,16 @@ RUN if [ "$INCLUDE_DOCKER_CLI" = "true" ]; then \
       rm -rf /var/lib/apt/lists/*; \
     fi
 
-# /run/mediatree holds the sockets; compose may start the container as any PUID.
+# Compose may start the container as any PUID, so nothing here depends on the user.
 RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin mediatree \
     && mkdir -p /app/data /opt/mediatree/keys \
-    && chown mediatree:mediatree /app/data \
-    && install -d -m 1777 /run/mediatree
+    && chown mediatree:mediatree /app/data
 COPY --from=rust-build /out/base /opt/mediatree/base
 COPY docker/keys/ /opt/mediatree/keys/
 # Containers rebuilt by the Python updater, and custom compose files, start this path.
-RUN ln -s /opt/mediatree/base/bin/mt-host /usr/local/bin/mediatree-entrypoint
+# The sign-in page tells users to run `mt-host reset-admin`.
+RUN ln -s /opt/mediatree/base/bin/mt-host /usr/local/bin/mediatree-entrypoint \
+    && ln -s /opt/mediatree/base/bin/mt-host /usr/local/bin/mt-host
 
 ENV MEDIA_ROOT=/media \
     DATA_DIR=/app/data \

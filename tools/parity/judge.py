@@ -2,6 +2,7 @@
 
 expected.yaml 的每一条都要指向 09-diff-registry.md 里已批准的 DIFF，并写明是哪个请求、哪些字段、
 新版应该回答什么。没有写到的差异、写了却没有出现的差异，都算不通过。
+pending.yaml 格式相同，列的是已经决定要修、还没修好的差异：单独列出，但同样不算通过。
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from pathlib import Path
 
 import yaml
 
-REPO = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
 ANY = "<any>"
 
 
@@ -23,33 +25,41 @@ ANY = "<any>"
 class Verdict:
     same: int = 0
     explained: Counter = field(default_factory=Counter)  # DIFF → 差异数
+    pending: Counter = field(default_factory=Counter)
     unexplained: list[str] = field(default_factory=list)
     unused: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
-        return not self.unexplained and not self.unused
+        return not self.unexplained and not self.unused and not self.pending
 
     def text(self) -> str:
         lines = [f"相同的请求 {self.same} 条"]
         lines += [f"{diff}：{count} 处" for diff, count in sorted(self.explained.items())]
+        lines += [f"已知待修 {diff}：{count} 处" for diff, count in sorted(self.pending.items())]
         lines += [f"未登记：{line}" for line in self.unexplained]
         lines += [f"写在 expected.yaml 里但没有出现：{line}" for line in self.unused]
         return "\n".join(lines)
 
 
 def approved_diffs() -> set[str]:
+    """登记表里已批准、并且 contracts/diff-rules.yaml 里也有的编号。"""
     registry = (REPO / "docs/rust-refactor/09-diff-registry.md").read_text()
     rows = (line.split("|") for line in registry.splitlines() if line.startswith("| DIFF-"))
-    return {row[1].strip() for row in rows if row[-2].strip().startswith("已批准")}
+    approved = {row[1].strip() for row in rows if row[-2].strip().startswith("已批准")}
+    rules = (REPO / "contracts/diff-rules.yaml").read_text()
+    return approved & set(re.findall(r"^    diff: (DIFF-\d+)$", rules, re.M))
 
 
 def load(path: Path) -> dict[str, list[dict]]:
     expected = yaml.safe_load(path.read_text())
-    registered = expected["responses"] + expected["database"]
-    unknown = {entry["diff"] for entry in registered} - approved_diffs()
+    unknown = {entry["diff"] for part in ("responses", "database")
+               for entry in expected[part]} - approved_diffs()
     if unknown:
         raise SystemExit(f"{path.name} 引用了未批准的差异：{sorted(unknown)}")
+    pending = yaml.safe_load((HERE / "pending.yaml").read_text())
+    for part in ("responses", "database"):
+        expected[part] += [entry | {"pending": True} for entry in pending[part] or []]
     return expected
 
 
@@ -61,7 +71,7 @@ def judge(report: dict, expected: dict[str, list[dict]]) -> Verdict:
             verdict.same += 1
             continue
         entries = [entry for entry in expected["environment"] + expected["responses"]
-                   if case["case_id"] in entry["cases"]]
+                   if names(entry["cases"], case["case_id"])]
         for difference in case["differences"]:
             match = next((entry for entry in entries if explains(entry, case, difference)), None)
             record(verdict, used, match,
@@ -70,7 +80,8 @@ def judge(report: dict, expected: dict[str, list[dict]]) -> Verdict:
     judge_database(report["database"]["differences"], expected["database"], verdict, used)
     seen = {case["case_id"] for case in report["entries"]}
     for entry in expected["responses"] + expected["database"]:
-        if id(entry) not in used and seen.intersection(entry.get("cases") or [entry["since"]]):
+        wanted = entry.get("cases") or entry.get("since") or []
+        if id(entry) not in used and any(names(wanted, case_id) for case_id in seen):
             verdict.unused.append(json.dumps(entry, ensure_ascii=False))
     return verdict
 
@@ -101,7 +112,8 @@ def record(verdict: Verdict, used: set[int], match: dict | None, line: str) -> N
         verdict.unexplained.append(line)
     else:
         used.add(id(match))
-        verdict.explained[match.get("diff") or match["reason"]] += 1
+        counts = verdict.pending if match.get("pending") else verdict.explained
+        counts[match.get("diff") or match["reason"]] += 1
 
 
 def explains(entry: dict, case: dict, difference: dict) -> bool:
@@ -128,7 +140,13 @@ def explains_row(entry: dict, difference: dict, key: str, label: str) -> bool:
             and difference["kind"] == entry.get("kind", "value")
             and difference["column"] in entry.get("columns", ["*"])
             and key.endswith(entry.get("row", ""))
-            and label.partition("-")[2] == entry["since"])
+            and ("since" not in entry or names(entry["since"], label.partition("-")[2])))
+
+
+def names(wanted: list[str] | str, case_id: str) -> bool:
+    """`re:` 开头的是正则，其余要求全等。"""
+    wanted = [wanted] if isinstance(wanted, str) else wanted
+    return any(matches(name, case_id) for name in wanted)
 
 
 def body_of(case: dict):

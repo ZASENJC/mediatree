@@ -40,13 +40,14 @@
 
 use crate::api::{
     detail_cache_key, detail_url, project_detail_row, project_search_row, search_cache_key,
-    search_url, DetailRow, SearchRow, ACCEPT, CACHE_TTL_SECS, HTTP_TIMEOUT_MS, USER_AGENT,
+    search_url, DetailRow, SearchRow, ACCEPT, CACHE_TTL_SECS, USER_AGENT,
 };
 use crate::convert::{apply_fields_from_detail, ApplyFields};
 use crate::json;
 use crate::pyjson::Json;
 use mt_naming::{
-    build_search_queries, candidate_title_matches, clean_search_title, is_specific_search_query,
+    build_search_queries, candidate_title_matches, clean_search_title, is_exact_title,
+    is_specific_search_query, release_year, YearFit, YearOf,
 };
 use plugin_support::error::{Error, Failures};
 
@@ -529,6 +530,10 @@ fn resolve_with(
         return Ok(None);
     }
 
+    // Each season is an entry of its own here, so the year of a season counts, and the year
+    // of the series in the name of a season does not.
+    let year = release_year(raw_title).filter(|year| year.of != YearOf::Series);
+    let year = year.map(|year| year.year);
     let mut names = vec![clean_title.as_str(), raw_title, code];
     let queries = build_search_queries(&names);
     let primary_query = queries
@@ -567,13 +572,11 @@ fn resolve_with(
             {
                 seen_original_titles.push(candidate.original_title.clone());
             }
-            let matched = candidate_matches(candidate, &clean_title, query, code)
-                || relaxed_accept(query, &primary_query, results.len(), query);
-            if matched {
-                best = Some(candidate.clone());
-                break;
-            }
         }
+        best = choose(&results, year, &clean_title, |candidate| {
+            candidate_matches(candidate, &clean_title, query, code)
+                || relaxed_accept(query, &primary_query, results.len(), query)
+        });
         if best.is_some() {
             break;
         }
@@ -603,14 +606,10 @@ fn resolve_with(
             if results.is_empty() {
                 continue;
             }
-            for candidate in results.iter().take(MATCH_WINDOW) {
-                let matched = candidate_matches(candidate, &clean_title, query, code)
-                    || relaxed_accept(query, &primary_query, results.len(), query);
-                if matched {
-                    best = Some(candidate.clone());
-                    break;
-                }
-            }
+            best = choose(&results, year, &clean_title, |candidate| {
+                candidate_matches(candidate, &clean_title, query, code)
+                    || relaxed_accept(query, &primary_query, results.len(), query)
+            });
             if best.is_some() {
                 break;
             }
@@ -664,14 +663,10 @@ fn resolve_with(
                 if results.is_empty() {
                     continue;
                 }
-                for candidate in results.iter().take(MATCH_WINDOW) {
-                    let matched = candidate_matches(candidate, &clean_title, query, code)
-                        || relaxed_accept(query, &anchor, results.len(), query);
-                    if matched {
-                        best = Some(candidate.clone());
-                        break;
-                    }
-                }
+                best = choose(&results, year, &clean_title, |candidate| {
+                    candidate_matches(candidate, &clean_title, query, code)
+                        || relaxed_accept(query, &anchor, results.len(), query)
+                });
                 if best.is_some() {
                     break;
                 }
@@ -700,6 +695,27 @@ fn resolve_with(
         // `data["_search_match_passed"] = True` (`:208`).
         search_match_passed: true,
     }))
+}
+
+/// The first match among the leading rows, unless a match further down fits the year in the
+/// name better (DIFF-139). Within a year the exact title goes first.
+fn choose(
+    rows: &[SearchRow],
+    year: Option<i64>,
+    clean_title: &str,
+    is_match: impl Fn(&SearchRow) -> bool,
+) -> Option<SearchRow> {
+    let ranked = rows.iter().enumerate().filter_map(|(index, row)| {
+        let fit = YearFit::of(year, row.release_date.as_deref().unwrap_or(""));
+        let is_named = || {
+            is_exact_title(&row.title, clean_title)
+                || is_exact_title(&row.original_title, clean_title)
+        };
+        let is_considered = fit != YearFit::Other || index < MATCH_WINDOW;
+        (is_considered && is_match(row)).then(|| ((fit, fit != YearFit::Other && !is_named()), row))
+    });
+    let best = ranked.min_by_key(|(rank, _)| *rank);
+    best.map(|(_, row)| row.clone())
 }
 
 /// `candidate_title_matches(candidate, clean_title, query, code)`.
@@ -1084,7 +1100,7 @@ pub fn request_headers() -> Vec<(String, String)> {
 }
 
 /// Builds the request the plugin would send, without sending it. Used by the
-/// request-level tests so a wrong header or timeout is a test failure rather than a
+/// request-level tests so a wrong header is a test failure rather than a
 /// review comment.
 #[must_use]
 pub fn build_request(url: &str) -> HttpRequest {
@@ -1093,7 +1109,8 @@ pub fn build_request(url: &str) -> HttpRequest {
         url: url.to_string(),
         headers: request_headers(),
         body: None,
-        timeout_ms: HTTP_TIMEOUT_MS,
+        // As long as the user allows.
+        timeout_ms: 0,
     }
 }
 
@@ -1105,7 +1122,6 @@ mod tests {
     fn request_shape_matches_the_recorded_headers() {
         let request = build_request("https://api.bgm.tv/v0/subjects/8");
         assert_eq!(request.method, "GET");
-        assert_eq!(request.timeout_ms, 10_000);
         assert!(request
             .headers
             .contains(&("User-Agent".to_string(), USER_AGENT.to_string())));

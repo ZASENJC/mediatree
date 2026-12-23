@@ -51,7 +51,7 @@ export interface CreateFeatureContextOptions {
   fetchImpl?: typeof fetch
   /** Overridable so tests do not need `window`. */
   apiBase?(): string
-  /** Called on 401; the shell clears the session so every feature reacts. */
+  /** Called on 401; the shell signs out so every feature reacts. */
   onUnauthorized?(sentToken: string): void
 }
 
@@ -133,7 +133,7 @@ export function createFeatureContext(options: CreateFeatureContextOptions): Feat
     session,
     apiBase,
     post: (url, body, requestOptions) =>
-      api.post(url, body, { cache: false, signal: requestOptions?.signal }),
+      api.post(url, body, { cache: false, keepCache: true, signal: requestOptions?.signal }),
     onDispose: fn => lifetime.onDispose(fn),
   })
 

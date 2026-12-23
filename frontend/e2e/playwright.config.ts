@@ -1,15 +1,21 @@
 import { defineConfig } from '@playwright/test'
 
+const baseURL = process.env.E2E_BASE_URL
+if (!baseURL) {
+  throw new Error('没有设置 E2E_BASE_URL。先启动测试后端，再写明地址运行，例如 E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e')
+}
+
 export default defineConfig({
   testDir: '.',
   outputDir: 'test-results',
   // 所有用例共用一个后端，写操作会互相影响，只能逐个跑。
   workers: 1,
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  // 本机常有别的任务在跑，等待时间留得宽一些。
+  timeout: 150_000,
+  expect: { timeout: 20_000 },
   reporter: 'list',
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:39100',
+    baseURL,
     locale: 'zh-CN',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',

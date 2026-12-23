@@ -63,9 +63,8 @@ export function useLooseMovies(runtime: HomeRuntime, api: HomeApi, sort: HomeSor
   }, [runtime, api, sort])
 
   const reload = useCallback(() => {
-    runtime.clearCache()
     void fetchPage(0, shownRef.current)
-  }, [runtime, fetchPage])
+  }, [fetchPage])
 
   const isFirstSort = useRef(true)
   useEffect(() => {

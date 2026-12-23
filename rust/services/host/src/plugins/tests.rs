@@ -2,13 +2,14 @@ use std::os::unix::fs::PermissionsExt;
 
 use super::*;
 use crate::identity::RootKey;
+use crate::runtime_db::RuntimeDb;
 use crate::supervisor::HostPaths;
 
 struct Fixture {
     dir: tempfile::TempDir,
     supervisor: Supervisor,
     registry: Arc<std::sync::Mutex<Registry>>,
-    runtime: Arc<std::sync::Mutex<RuntimeDb>>,
+    events: EventLog,
 }
 
 impl Fixture {
@@ -24,7 +25,7 @@ impl Fixture {
         Self {
             supervisor: Supervisor::new(paths, RootKey::from_bytes([1; 32])),
             registry: Arc::new(std::sync::Mutex::new(Registry::new(run_root))),
-            runtime: Arc::new(std::sync::Mutex::new(runtime)),
+            events: EventLog::new(Arc::new(std::sync::Mutex::new(runtime))),
             dir,
         }
     }
@@ -36,7 +37,7 @@ impl Fixture {
             true,
             self.supervisor.clone(),
             Arc::clone(&self.registry),
-            Arc::clone(&self.runtime),
+            self.events.clone(),
         )
     }
 
@@ -273,8 +274,83 @@ async fn an_uploaded_plugin_gets_neither_credentials_nor_the_built_in_origin() {
         for key in keys {
             assert_eq!(spec.manifest.may_read_config(key), key == readable, "{key}");
         }
+        assert!(spec.manifest.may_read_config(REQUEST_TIMEOUT));
         let found = spec.env.iter().find(|(key, _)| key == "MT_PLUGIN_ORIGIN");
         assert_eq!(found.map(|(_, value)| value.as_str()), origin);
     }
     fixture.supervisor.shutdown().await;
+}
+
+#[tokio::test]
+async fn the_sites_of_uploaded_plugins_supply_images_while_they_are_in_use() {
+    let fixture = Fixture::new();
+    fixture.checker("exit 0");
+    let state_hosts = |dir: &str, id: &str, hosts: &[&str]| {
+        fixture.write(dir, id, &[]);
+        let document = json!({ "id": id, "entry": "plugin.wasm", "version": "2.0.0",
+                               "permissions": { "net": hosts } });
+        let file = fixture.dir.path().join(dir).join("plugin.json");
+        std::fs::write(file, document.to_string()).expect("write");
+    };
+    state_hosts("app/plugins/tmdb", "tmdb", &["api.example"]);
+    state_hosts("data/plugins/one/1.0.0", "one", &["b.example", "a.example"]);
+    state_hosts("data/plugins/two/1.0.0", "two", &["c.example", "a.example"]);
+    let plugins = fixture.plugins();
+    let (_, problems) = plugins.start_enabled().await;
+    assert!(problems.is_empty(), "{problems:?}");
+
+    let announced = || {
+        let all = [(EventType::ConfigChanged, 0)];
+        let events = lock(fixture.events.runtime()).events_after(&all, 100);
+        events.expect("events").len()
+    };
+    let check = |plugins: &Plugins, hosts: &[&str], events: usize| {
+        assert_eq!(Vec::from_iter(plugins.image_hosts()), hosts);
+        assert_eq!(announced(), events);
+    };
+    check(&plugins, &[], 0);
+    plugins.enable("one", None).await.expect("enable");
+    check(&plugins, &["a.example", "b.example"], 1);
+    plugins.enable("two", None).await.expect("enable");
+    let all = ["a.example", "b.example", "c.example"];
+    check(&plugins, &all, 2);
+    plugins.enable("two", None).await.expect("again");
+    check(&plugins, &all, 2);
+    plugins.disable("one").await.expect("disable");
+    check(&plugins, &["a.example", "c.example"], 3);
+
+    // The choice outlives a restart.
+    let next = fixture.plugins();
+    next.start_enabled().await;
+    check(&next, &["a.example", "c.example"], 4);
+
+    // An update is switched off until the user agrees to what it asks for.
+    let staged = "data/plugins/.staging/u";
+    state_hosts(staged, "two", &["d.example"]);
+    next.install("two", "u").await.expect("install");
+    check(&next, &[], 5);
+    next.enable("two", None).await.expect("enable");
+    check(&next, &["d.example"], 6);
+    std::fs::remove_dir_all(fixture.dir.path().join("data/plugins/two")).expect("remove");
+    assert_eq!(next.refresh("two", None).await, Ok(None));
+    check(&next, &[], 7);
+    fixture.supervisor.shutdown().await;
+}
+
+#[test]
+fn an_installation_that_was_interrupted_is_undone() {
+    let fixture = Fixture::new();
+    let demo = |version: &str| fixture.dir.path().join("data/plugins/demo").join(version);
+    fixture.write("data/plugins/demo/.replaced", "demo", &[]);
+    fixture.upload("abc", "demo");
+    drop(fixture.plugins());
+    assert!(demo("9.9.9").join("plugin.json").is_file());
+    assert!(!demo(REPLACED).exists() && !fixture.staged("").exists());
+
+    // The new one had already taken its place.
+    fixture.write("data/plugins/demo/.replaced", "demo", &[]);
+    std::fs::write(demo("9.9.9").join("new"), "").expect("write");
+    drop(fixture.plugins());
+    assert!(demo("9.9.9").join("new").is_file());
+    assert!(!demo(REPLACED).exists());
 }

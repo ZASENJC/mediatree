@@ -6,7 +6,7 @@ use mt_localmeta::{split_path, DirCache, DiskFs};
 use mt_naming::py::{path_name, path_stem, strip};
 use mt_naming::{
     clean_search_title, dir_videos, extract_imdb_id, extract_jav_code, first_tmdb_token,
-    is_season_folder, parse_anime_filename, title_and_year, title_matches,
+    is_season_folder, parse_anime_filename, release_year, title_and_year, title_matches,
 };
 use mt_store::pyjson::{py_json_dumps, Value as PyValue};
 use mt_store::Row;
@@ -14,6 +14,7 @@ use serde_json::{json, Map, Value};
 
 use crate::fields::Scraped;
 use crate::module::Metadata;
+use crate::nfo::Local;
 use crate::outage::Outages;
 use crate::plugin::{plugin_of, Context, PluginError, TMDB};
 use crate::scrapers::{Scrapers, JAVDATABASE, MOVIE_SEARCH, TV_SEARCH};
@@ -66,7 +67,11 @@ pub enum Clues {
         trusts_match: bool,
     },
     /// 直接放在媒体库根目录的一部剧，和它的集数。
-    Show { title: String, episodes: usize },
+    Show {
+        title: String,
+        episodes: usize,
+        fills_library: bool,
+    },
 }
 
 /// 要刮削的对象，以及认出它用的线索。
@@ -78,6 +83,7 @@ pub struct Subject {
     /// 其他候选名，顺序影响搜索词。
     pub names: Vec<String>,
     pub movie: Map<String, Value>,
+    pub local: Local,
 }
 
 /// 目录的上级，没有时为空字符串。
@@ -94,6 +100,17 @@ pub fn search_name(folder: &str) -> &str {
         parent
     } else {
         name
+    }
+}
+
+/// 平铺存放的影片用来搜索的名字：片名和年份。没有括号的年份可能是片名的一部分，
+/// 插件要分得出来，所以不给它加括号。
+fn film_name(stem: &str) -> String {
+    let stated = release_year(stem).zip(title_and_year(stem));
+    match stated.filter(|(stated, (_, year))| stated.year == *year) {
+        Some((stated, (title, year))) if stated.is_bracketed => format!("{title} ({year})"),
+        Some((_, (title, year))) => format!("{title} {year}"),
+        None => stem.to_owned(),
     }
 }
 
@@ -180,12 +197,8 @@ impl Subject {
         let (search_name, names) = match clues {
             Clues::Folder => return Self::of_folder(row).await,
             Clues::File { .. } => {
-                let name = title_and_year(stem).map(|(title, year)| format!("{title} ({year})"));
                 let title = parse_anime_filename(path_name(path)).clean_title;
-                (
-                    name.unwrap_or_else(|| stem.to_owned()),
-                    vec![title, stem.to_owned()],
-                )
+                (film_name(stem), vec![title, stem.to_owned()])
             }
             Clues::Show { title, .. } => {
                 // 文件名里还有集标题，只在写了来源 ID 时才有用。
@@ -200,6 +213,7 @@ impl Subject {
             names: names.into_iter().chain([code.clone()]).collect(),
             code,
             movie: clues.facts(row).await,
+            local: Local::read(row, clues).await,
         }
     }
 
@@ -223,6 +237,7 @@ impl Subject {
             code,
             names,
             movie: movie_facts(row).await,
+            local: Local::read(row, &Clues::Folder).await,
         }
     }
 
@@ -236,6 +251,7 @@ impl Subject {
             names: vec![query.to_owned(), title.to_owned(), code.clone()],
             code,
             movie,
+            local: Local::default(),
         }
     }
 
@@ -248,6 +264,7 @@ impl Subject {
             code: if code.is_empty() { query } else { code }.to_owned(),
             names: Vec::new(),
             movie: Map::new(),
+            local: Local::default(),
         };
         if scraper == JAVDATABASE {
             let local = row.get("local_metadata").map(sdk::web::to_json);
@@ -260,25 +277,39 @@ impl Subject {
         subject
     }
 
+    /// 既没有片名可搜，也没有编号可查。
+    #[must_use]
+    pub fn is_unnamed(&self) -> bool {
+        self.search_name.is_empty() && self.local.id.is_none()
+    }
+
     fn clean_title(&self) -> String {
         let mut names = vec![self.search_name.as_str()];
         names.extend(self.names.iter().map(String::as_str));
         clean_search_title(&names)
     }
 
-    /// 指定了它在这个来源的编号：写在名字里，或者以前匹配过。
-    fn has_id_of(&self, plugin: &str) -> bool {
+    fn is_named_with_id(&self) -> bool {
+        let mut names = self.names.iter();
+        names.any(|name| extract_imdb_id(name).is_some()) || first_tmdb_token(&self.names).is_some()
+    }
+
+    /// NFO 里能用于 `scraper` 的编号。名字里的编号优先。
+    fn listed_id(&self, scraper: &str) -> Option<&str> {
+        let id = self.local.id.as_ref()?.for_scraper(scraper)?;
+        (!self.is_named_with_id()).then_some(id)
+    }
+
+    /// 指定了它在这个来源的编号：写在名字或 NFO 里，或者以前匹配过。
+    fn has_id_of(&self, scraper: &str) -> bool {
         let stored = |name: &str| match self.movie.get(name) {
             Some(Value::Number(id)) => id.as_i64() != Some(0),
             Some(Value::String(id)) => !id.is_empty(),
             _ => false,
         };
-        match plugin {
+        match plugin_of(scraper) {
             TMDB => {
-                let mut names = self.names.iter();
-                stored("tmdb_id")
-                    || names.any(|name| extract_imdb_id(name).is_some())
-                    || first_tmdb_token(&self.names).is_some()
+                stored("tmdb_id") || self.is_named_with_id() || self.listed_id(scraper).is_some()
             }
             "bangumi" => stored("bangumi_id"),
             _ => false,
@@ -341,7 +372,7 @@ impl Metadata {
             let scraped = self
                 .run_step(scrapers, step, subject, options, &mut attempt)
                 .await;
-            let Some(scraped) = scraped else {
+            let Some(mut scraped) = scraped else {
                 let reasons: Vec<_> = attempt.errors[known..]
                     .iter()
                     .map(ToString::to_string)
@@ -374,8 +405,10 @@ impl Metadata {
                 continue;
             }
             let relaxed = options.check_title && !scraped.exact && scraped.matched && !titled;
+            let review = relaxed.then(|| review(step, subject, &scraped));
+            subject.local.prefer(&mut scraped.fields);
             attempt.found = Some(Found {
-                review: relaxed.then(|| review(step, subject, &scraped)),
+                review,
                 step: step.clone(),
                 scraped,
             });
@@ -425,6 +458,9 @@ impl Metadata {
         if title_only {
             input["clean_title"] = json!(clean_title);
             input["candidate_names"] = json!([]);
+        } else if let Some(id) = subject.listed_id(scraper) {
+            let names = subject.names.iter().map(String::as_str);
+            input["candidate_names"] = names.chain([id]).collect();
         }
         if scraper == "bangumi" && step != "auto" {
             return self
@@ -470,7 +506,7 @@ impl Metadata {
             .is_some_and(|outages| !outages.allows(plugin))
         {
             attempt.paused.insert(plugin.to_owned());
-            attempt.held |= subject.has_id_of(plugin);
+            attempt.held |= subject.has_id_of(scraper);
             return None;
         }
         let context = Context {
@@ -487,7 +523,7 @@ impl Metadata {
         }
         result.unwrap_or_else(|error| {
             attempt.errors.push(error);
-            attempt.held |= subject.has_id_of(plugin);
+            attempt.held |= subject.has_id_of(scraper);
             None
         })
     }

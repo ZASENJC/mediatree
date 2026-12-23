@@ -52,6 +52,16 @@ async fn a_url_becomes_the_cover_of_one_movie() {
     assert_eq!(cached.headers["content-type"], "image/jpeg");
 }
 
+#[tokio::test]
+async fn json_sent_as_text_changes_no_cover() {
+    let fixture = Fixture::new().await;
+    let app = fixture.mount().await;
+    let request = Request::post("/api/movies/1/cover").header(header::CONTENT_TYPE, "text/plain");
+    let body = Body::from(json!({ "url": NEW }).to_string());
+    assert_eq!(app.send(request.body(body).unwrap()).await.status, 422);
+    assert!(fixture.world.storaged().commands().is_empty());
+}
+
 // DIFF-080：下载失败时报错，不改数据库，也不留下文件。
 #[tokio::test]
 async fn a_failed_download_keeps_the_old_cover() {

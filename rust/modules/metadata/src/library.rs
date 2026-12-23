@@ -1,6 +1,6 @@
 //! 整个媒体库的刮削任务：扫描完成后启动，可以取消，中断后从检查点继续。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 use std::future::Future;
 use std::pin::Pin;
@@ -17,14 +17,16 @@ use tokio::sync::mpsc;
 
 use crate::checkpoint::{Checkpoint, Counts, Planned, Recovered};
 use crate::episodes::{season_of, Season, Source};
+use crate::fill::gaps;
 use crate::gate::bounded;
+use crate::missing::{Missing, Search};
 use crate::module::Metadata;
 use crate::outage::Outages;
 use crate::plugin::{display_name, plugin_of, PluginError, Reason, TMDB};
 use crate::resolve::{Attempt, Clues, Found, Options, Subject};
 use crate::scrapers::{Scrapers, NONE};
-use crate::targets::{targets, Target};
-use crate::write::{seen, FolderWrite, Identity};
+use crate::targets::{is_complete, targets, Target};
+use crate::write::{seen, FolderWrite};
 
 pub const KIND: &str = "scrape";
 /// 一次提交的目录数。中断时最多重做这么多。
@@ -94,6 +96,7 @@ struct BoardState {
     active: u64,
     counts: Counts,
     reasons: BTreeMap<String, u64>,
+    missing: Missing,
 }
 
 impl Board {
@@ -133,6 +136,13 @@ impl Board {
                 }
             });
         }
+    }
+
+    /// 最近找过，来源里没有。
+    pub fn is_missing(&self, (movie, search): (i64, Search)) -> bool {
+        let state = self.state();
+        let earlier = state.missing.get(&movie);
+        earlier.is_some_and(|earlier| search.repeats(earlier))
     }
 
     pub fn enter(&self) -> Active<'_> {
@@ -217,7 +227,11 @@ impl Metadata {
         let library = request.media_root.as_str();
         let (scrapers, settings) = self.library(library).await.map_err(internal)?;
         if !settings.enabled || settings.scraper == NONE {
-            return Ok(json!({ "total": 0, "scraper": settings.scraper }));
+            let mut result = json!({ "total": 0, "scraper": settings.scraper });
+            if let Some(notice) = settings.notice() {
+                result["errors"] = json!([reason(&notice, 1)]);
+            }
+            return Ok(result);
         }
         let config = self.platform.config().snapshot();
         let parallel = bounded(config.get("scrape_concurrency_per_library"), 4);
@@ -227,6 +241,12 @@ impl Metadata {
             .database
             .read(move |store| targets(store, &root, &scraper));
         let mut targets = read.await.map_err(internal)?;
+        if checkpoint.after == 0 {
+            checkpoint.missing = self.last_missing(library, task.id()).await;
+        }
+        let wanted = targets.iter().filter(|target| !target.is_complete);
+        let wanted: BTreeSet<_> = wanted.flat_map(|target| &target.movies).copied().collect();
+        checkpoint.missing.retain(|movie, _| wanted.contains(movie));
         targets.retain(|target| {
             target.id() > checkpoint.after || checkpoint.waiting.contains(&target.folder)
         });
@@ -253,6 +273,10 @@ impl Metadata {
             state.total = counts.success + counts.failed + counts.skipped + remaining;
             state.counts = counts;
             state.reasons.clone_from(&checkpoint.reasons);
+            state
+                .reasons
+                .extend(settings.notice().map(|text| (text, 1)));
+            state.missing.clone_from(&checkpoint.missing);
         });
 
         let (sender, mut receiver) = mpsc::channel(COMMIT_FOLDERS);
@@ -313,17 +337,17 @@ impl Metadata {
         if let Some(outcome) = self.fill(job, folder, rows).await {
             return outcome;
         }
-        if self.is_settled(job.library(), row).await {
+        if is_complete(row) {
             return Outcome::Skipped;
         }
         let subject = Subject::new(row, &Clues::Folder).await;
+        if subject.local.is_offline(row) || job.board.is_missing(job.search_of(&subject)) {
+            return Outcome::Skipped;
+        }
         let _permit = self.global.enter(job.board.limits.1).await;
         let _active = job.board.enter();
         match self.search(job, &subject).await {
-            Ok(found) => {
-                let seen = seen(rows);
-                self.prepare(job, row, folder, subject, found, seen).await
-            }
+            Ok(found) => self.prepare(job, folder, rows, subject, found).await,
             Err(outcome) => outcome,
         }
     }
@@ -346,7 +370,13 @@ impl Metadata {
             tracing::info!(search_name = subject.search_name, failures, "没有刮削到");
             match attempt.errors.first() {
                 Some(error) if attempt.fatal => Outcome::Fatal(error.to_string()),
-                None if attempt.paused.is_empty() => Outcome::NotFound,
+                None if attempt.paused.is_empty() => {
+                    if subject.local.nfo.is_some() {
+                        let (movie, search) = job.search_of(subject);
+                        job.board.state().missing.insert(movie, search);
+                    }
+                    Outcome::NotFound
+                }
                 _ => Outcome::Broken,
             }
         })
@@ -356,11 +386,10 @@ impl Metadata {
     async fn prepare(
         &self,
         job: &Job<'_>,
-        row: &Row,
         folder: &str,
+        rows: &[Row],
         subject: Subject,
         found: Found,
-        seen: Vec<(i64, Identity)>,
     ) -> Outcome {
         let library = &job.request.media_root;
         let source = job.source();
@@ -368,11 +397,14 @@ impl Metadata {
             folder: folder.to_owned(),
             javdb_cache: found.scraped.javdb_cache(&subject.code),
             review: found.review,
-            seen,
+            seen: seen(rows),
             ..FolderWrite::default()
         };
         let mut merge = None;
-        let stored = (row.integer("tmdb_season"), row.integer("tmdb_episode"));
+        let stored = (
+            rows[0].integer("tmdb_season"),
+            rows[0].integer("tmdb_episode"),
+        );
         let season = season_of(&found.scraped, folder, stored.0);
         let mut fields = found.scraped.fields.clone();
         if let (Some(series), (Some(number), Some(episode))) = (found.scraped.series(), stored) {
@@ -383,8 +415,14 @@ impl Metadata {
                 fields.insert("crew".to_owned(), people(&credits.crew));
             }
         }
+        if subject.local.nfo.is_some() {
+            // 以前从不刮削，用户可能自己写过资料，所以只补空缺（DIFF-130）。
+            let own = rows.iter();
+            let own = own.filter_map(|row| Some((row.id()?, gaps(&fields, row))));
+            write.movies = own.collect();
+        }
         if let Some(season) = season {
-            let files = self.files(library, folder).await;
+            let files = write.own(self.files(library, folder).await);
             match self.match_season(source, season, &files, true).await {
                 Ok(Some(episodes)) => write.episodes = episodes,
                 Ok(None) => merge = Some(season),
@@ -503,8 +541,7 @@ impl Metadata {
         let Some(merge) = target.map_err(internal)? else {
             return Ok(Ok(Vec::new()));
         };
-        let mut files = self.files(library, folder).await;
-        files.retain(|(id, _)| write.movies.is_empty() || write.movies.contains_key(id));
+        let files = write.own(self.files(library, folder).await);
         let matched = self.match_merged(job.source(), merge, &files);
         Ok(job.ask(TMDB, matched).await)
     }
@@ -576,6 +613,13 @@ impl Job<'_> {
         &self.request.media_root
     }
 
+    /// 今天这样找 `subject`，记在它代表的影片上。
+    pub fn search_of(&self, subject: &Subject) -> (i64, Search) {
+        let movie = subject.movie.get("id").and_then(Value::as_i64);
+        let search = Search::today(subject, &self.chain);
+        (movie.unwrap_or_default(), search)
+    }
+
     /// 请求一个来源。它连不上而暂停时不请求，直接返回错误。
     pub async fn ask<T>(
         &self,
@@ -635,6 +679,7 @@ impl Job<'_> {
         let saved = Checkpoint {
             counts: state.counts,
             reasons: state.reasons.clone(),
+            missing: state.missing.clone(),
             ..checkpoint.clone()
         };
         serde_json::to_value(saved).unwrap_or_default()
@@ -646,7 +691,7 @@ impl Job<'_> {
         let errors: Vec<_> = state
             .reasons
             .iter()
-            .map(|(message, count)| json!({ "message": message, "count": count }))
+            .map(|(message, count)| reason(message, *count))
             .collect();
         json!({
             "total": state.total,
@@ -657,6 +702,10 @@ impl Job<'_> {
             "errors": errors,
         })
     }
+}
+
+fn reason(message: &str, count: u64) -> Value {
+    json!({ "message": message, "count": count })
 }
 
 /// 任务失败时给用户看的话，细节进日志。
