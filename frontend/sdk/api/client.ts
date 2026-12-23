@@ -1,4 +1,5 @@
 import { cacheGeneration, getCached, setCache, clearCache } from '../cache'
+import { setDatabaseDamaged } from '../databaseDamage'
 import { apiErrorFrom } from './errors'
 import { clearActiveLibrary, getApiBase, getToken, sessionExpired, setToken } from './session'
 
@@ -54,7 +55,9 @@ export async function request<T>(url: string, options: RequestOptions = {}, cach
         window.location.href = '/login'
       }
     }
-    throw await apiErrorFrom(res)
+    const error = await apiErrorFrom(res)
+    if (error.code === 'database_damaged') setDatabaseDamaged(true)
+    throw error
   }
   return res.json()
 }

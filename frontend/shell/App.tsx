@@ -35,6 +35,7 @@ import { useTasks } from '../sdk/useTasks'
 import { startProgressOutbox } from '../sdk/progressOutbox'
 import { onLiveEvent } from '../sdk/live'
 import { isRestoringHere } from '../sdk/restore'
+import { DatabaseDamageBanner } from './DatabaseDamageBanner'
 import { TaskIndicator } from './TaskIndicator'
 import { useLibrarySearch } from './useLibrarySearch'
 import { useScanToast } from './useScanToast'
@@ -531,13 +532,14 @@ export default function App({ shell }: { shell: Shell }) {
     setMobileSearchOpen(false)
   }
 
-  const openSettingsDrawer = () => {
+  const openSettings = (path: string) => {
     setMobileNavOpen(false)
     closeSearch()
     if (settingsDrawerOpen) return
     settingsBackgroundScrollRef.current = readSettingsBackgroundScrollLock()
-    navigate('/settings', { state: { settingsBackgroundLocation: mainRouteLocation } })
+    navigate(path, { state: { settingsBackgroundLocation: mainRouteLocation } })
   }
+  const openSettingsDrawer = () => openSettings('/settings')
 
   const closeSettingsDrawer = () => {
     if (!settingsDrawerOpen) return
@@ -927,6 +929,7 @@ export default function App({ shell }: { shell: Shell }) {
             {renderSearchPanel('absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto p-1 liquid-glass')}
           </form>
         )}
+        <DatabaseDamageBanner onRestore={() => openSettings('/settings?tab=data')} />
       </header>
       )}
 
@@ -963,7 +966,7 @@ export default function App({ shell }: { shell: Shell }) {
             active
           />} />
         </Routes>
-        {settingsDrawerOpen && mountPoint('settings', {}, '', { onClose: closeSettingsDrawer })}
+        {settingsDrawerOpen && mountPoint('settings', {}, location.search, { onClose: closeSettingsDrawer })}
         {searchOpen && (
           <div className="fixed inset-0 z-40" onClick={closeSearch} />
         )}
