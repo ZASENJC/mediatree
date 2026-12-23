@@ -11,6 +11,7 @@
 2. 分段下载到 `data/updates/`，断线只重试当前一段；核对 sha256。
 3. 解包到 `releases/<版本>.staging`，检查内容、版本和平台，落盘后改名。重装同一版本时与旧目录原子互换。
 4. 先写 `previous`，再写 `current`，然后请 host 重启（`POST /internal/restart`）。
+   `previous` 记的是正在运行的版本；运行的是镜像时写 `__base__`，不管 `current` 里留着什么。
 5. 新进程启动时核对运行的确实是目标版本，才报告成功并清理旧包。
 
 选目录、启动和“新版本起不来就退回”由 host 负责。它退回时在 `releases/failed` 写两行：

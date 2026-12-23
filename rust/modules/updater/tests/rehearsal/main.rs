@@ -107,8 +107,25 @@ fn diff_127_a_rollback_to_the_image_works_and_can_be_undone() {
     home.settles_on(BASE, SOON);
 
     let library = home.change(2);
-    rolls_back(&home, OLD);
-    home.assert_library(&library, "back in the package");
+    for (version, offered) in [(OLD, BASE), (BASE, OLD), (OLD, BASE)] {
+        rolls_back(&home, version);
+        home.assert_library(&library, version);
+        assert_eq!(home.status().unwrap()["rollback_version"], offered);
+    }
+}
+
+/// DIFF-127：从镜像直接装上的版本起不来，就回到镜像。
+#[test]
+#[ignore = "needs the programs of the other packages"]
+fn diff_127_a_package_that_fails_after_the_image_leads_back_to_it() {
+    let broken = release(NEW).with(script("bin/mt-host", "exit 7\n"));
+    let home = Container::new(&[broken]);
+    let library = home.change(1);
+    home.update(NEW);
+    let status = home.settles_on(BASE, SOON);
+    let expected = format!("新版本 {NEW} 启动失败，已自动退回 {BASE}。");
+    assert!(text(&status["message"]).starts_with(&expected), "{status}");
+    home.assert_library(&library, "back in the image");
 }
 
 /// 装上有问题的 [`NEW`]，应当在 `within` 之内回到 [`OLD`]，并告诉用户 `reason`。

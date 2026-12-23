@@ -225,6 +225,48 @@ async fn rolling_back_matches_python() {
     }
 }
 
+/// DIFF-127：离开镜像版本时 `previous` 记下镜像，因此能来回切换。Python 只在 `current` 为空时
+/// 这样装新包，换回应用包时则不改 `previous`。金标没有从镜像版本出发的回滚。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_127_the_image_and_a_package_can_be_swapped_repeatedly() {
+    let mut rig = Rig::new("1.0.00").await;
+    rig.run_package("1.1.01");
+    rig.point("previous", "__base__");
+    for (current, previous, offered) in [
+        ("", "1.1.01", "1.1.01"),
+        ("1.1.01", "__base__", "1.0.00"),
+        ("", "1.1.01", "1.1.01"),
+        ("1.1.01", "__base__", "1.0.00"),
+    ] {
+        let app = rig.app().await;
+        let reply = app.post("/api/update/rollback", json!({})).await;
+        assert_eq!(reply.status, 200, "{}", reply.text());
+        assert_eq!(rig.pointer("current"), current);
+        assert_eq!(rig.pointer("previous"), previous);
+        drop(app);
+        rig.boot();
+        let status = rig.app().await.get("/api/update/status").await.json();
+        assert_eq!(status["status"], "success");
+        assert_eq!(status["rollback_version"], offered);
+    }
+}
+
+/// DIFF-127：Python 会记下留在 `current` 或 `previous` 里、并没有在运行的应用包。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_127_a_package_installed_from_the_image_leads_back_to_it() {
+    for pointer in ["current", "previous"] {
+        // 镜像比留下的应用包新，所以运行的是镜像。
+        let rig = Rig::new("1.1.00").await;
+        Package::new("1.0.09").unpack(&rig.releases().join("1.0.09"));
+        rig.point(pointer, "1.0.09");
+        rig.site.publish(&Package::new(TARGET));
+        assert_eq!(perform(&rig.app().await, TARGET).await.status, 200);
+        assert_eq!(rig.pointer("current"), TARGET);
+        assert_eq!(rig.pointer("previous"), "__base__", "{pointer}");
+        assert_eq!(rig.status()["rollback_version"], "1.1.00");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_restart_is_confirmed_like_python() {
     let recorded = golden("updater.status_contract.json");

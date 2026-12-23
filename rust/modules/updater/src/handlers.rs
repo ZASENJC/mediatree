@@ -190,7 +190,8 @@ pub async fn rollback(State(module): Shared) -> Result<Response, Failure> {
             .ok_or_else(|| Refusal::new(400, "没有可回滚的上一版本。"))?;
         let version = packages.rollback_version();
         let switched = target.clone();
-        blocking(move || packages.switch_back(&switched))
+        let from_base = module.installed().source == Source::Base;
+        blocking(move || packages.switch_back(&switched, from_base))
             .await
             .map_err(|error| Refusal::io("回滚", &error))?;
         Ok(if target == BASE {
