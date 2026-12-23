@@ -14,6 +14,7 @@ use storage_api::args::{
 use storage_api::{BatchEntry, CmdResponse, CommandName, Scope};
 
 use crate::artwork::publish_applied;
+use crate::episodes::Numbered;
 use crate::module::Metadata;
 
 /// 等扫描或其他写入让出媒体库的时间。
@@ -107,6 +108,12 @@ impl FolderWrite {
             entries.push(lease.entry(CommandName::MetadataMarkPendingReview.as_str(), mark)?);
         }
         Ok(entries)
+    }
+
+    /// 它要写的那些影片的集号。
+    pub fn own(&self, mut files: Vec<Numbered>) -> Vec<Numbered> {
+        files.retain(|(id, _)| self.movies.is_empty() || self.movies.contains_key(id));
+        files
     }
 
     fn movie_entry(

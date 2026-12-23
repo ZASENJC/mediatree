@@ -13,7 +13,9 @@ use crate::episodes::{episode_number, numbered, season_of};
 use crate::fields::Scraped;
 use crate::library::{internal, Job, Outcome};
 use crate::module::Metadata;
+use crate::nfo::Local;
 use crate::plugin::{plugin_of, Context};
+use crate::resolve::Clues;
 use crate::scrapers::{COLLECTION, JAVDATABASE};
 use crate::write::{seen, FolderWrite};
 
@@ -197,7 +199,7 @@ impl Metadata {
         let mut used: Option<&Matched<'_>> = None;
         let mut missing = Vec::new();
         for row in rows {
-            if Match::of(row).is_some() || self.is_settled(job.library(), row).await {
+            if Match::of(row).is_some() {
                 continue;
             }
             let source = if usual.1.covers(row) {
@@ -253,6 +255,10 @@ impl Metadata {
             scraped
                 .fields
                 .insert("cover_remote".to_owned(), json!(cover));
+        }
+        if let Some(first) = missing.first() {
+            let local = Local::read(first, &Clues::Folder).await;
+            local.prefer(&mut scraped.fields);
         }
         let movies = rows.iter().flatten();
         let movies = movies.filter_map(|row| Some((row.id()?, gaps(&scraped.fields, row))));

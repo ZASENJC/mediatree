@@ -82,9 +82,14 @@ impl Group<'_> {
                 has_codes,
                 trusts_match,
             },
-            Kind::Show { title, episodes } => Clues::Show {
+            Kind::Show {
+                title,
+                episodes,
+                fills_library,
+            } => Clues::Show {
                 title: title.clone(),
                 episodes: episodes.len(),
+                fills_library: *fills_library,
             },
         }
     }
@@ -161,24 +166,20 @@ impl Metadata {
         target: &Target,
         rows: &[Row],
     ) -> Outcome {
-        let mut group = Group {
+        // 匹配过的和用户改过片名的都不动。
+        let wanted = |row: &&Row| Match::of(row).is_none() && has_scanned_title(row);
+        let group = Group {
             target,
             rows: rows.iter().collect(),
-            wanted: Vec::new(),
+            wanted: rows.iter().filter(wanted).collect(),
         };
-        for row in rows {
-            // 匹配过的、用户改过片名的和本地资料齐全的都不动。
-            if Match::of(row).is_none()
-                && has_scanned_title(row)
-                && !self.is_settled(job.library(), row).await
-            {
-                group.wanted.push(row);
-            }
-        }
         let Some(first) = group.wanted.first() else {
             return Outcome::Skipped;
         };
         let subject = Subject::new(first, &group.clues(job.has_codes, true)).await;
+        if subject.local.is_offline(first) || job.board.is_missing(job.search_of(&subject)) {
+            return Outcome::Skipped;
+        }
         let _permit = self.global.enter(job.board.limits.1).await;
         let _active = job.board.enter();
         let found = match self.found_for(job, rows, &subject).await {
@@ -212,7 +213,7 @@ impl Metadata {
                 });
             }
         }
-        if subject.search_name.is_empty() {
+        if subject.is_unnamed() {
             tracing::info!(movie = %subject.movie["path"], "文件名里没有片名，没有刮削");
             return Err(Outcome::NotFound);
         }

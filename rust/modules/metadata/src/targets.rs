@@ -3,13 +3,14 @@
 use std::collections::{BTreeMap, HashMap};
 
 use mt_naming::py::path_name;
-use mt_naming::{episode_names, is_loose_folder, library_title, normalize_title_key, EpisodeName};
+use mt_naming::{
+    episode_names, has_complete_scraped_data, is_loose_folder, library_title, normalize_title_key,
+    EpisodeName, ScrapedColumns,
+};
 use mt_store::queries::metadata::{episode_files, scrape_targets, stored_movie, FolderReach};
 use mt_store::queries::QueryError;
 use mt_store::sql::is_library_root;
 use mt_store::{ReadOnlyStore, Row};
-
-use crate::settled::is_complete;
 
 /// 一次读入的影片数。几万部一起读会超出模块的内存限额，所以每页只留下按目录汇总的结果。
 const PAGE: i64 = 1000;
@@ -37,7 +38,24 @@ pub enum Kind {
     Show {
         title: String,
         episodes: BTreeMap<i64, EpisodeName>,
+        /// 根目录里只有这一部，媒体库就是这部剧的目录。
+        fills_library: bool,
     },
+}
+
+/// 标题、封面和来源编号都有了。
+#[must_use]
+pub fn is_complete(row: &Row) -> bool {
+    has_complete_scraped_data(&ScrapedColumns {
+        title: row.text("title"),
+        cover_local: row.text("cover_local"),
+        cover_remote: row.text("cover_remote"),
+        tmdb_id: row.integer("tmdb_id"),
+        source_id: row.text("source_id"),
+        bangumi_id: row.text("bangumi_id"),
+        javdb_id: row.text("javdb_id"),
+        javdb_url: row.text("javdb_url"),
+    })
 }
 
 impl Target {
@@ -135,9 +153,9 @@ fn split(library: &str, scraper: &str, folder: &str, files: Vec<File>) -> Vec<Ta
             None => targets.push(target(folder, &[file], Kind::Film)),
         }
     }
-    // 只有这一部剧时，媒体库的目录名才可能是它的片名。
-    let named_by_library =
-        library_title(library).filter(|_| targets.is_empty() && shows.len() == 1);
+    let fills_library = targets.is_empty() && shows.len() == 1;
+    // 这时媒体库的目录名才可能是它的片名。
+    let named_by_library = library_title(library).filter(|_| fills_library);
     for show in shows.into_values() {
         let (files, episodes): (Vec<_>, Vec<_>) = show.into_iter().unzip();
         let own = episodes[0].title.as_str();
@@ -148,6 +166,7 @@ fn split(library: &str, scraper: &str, folder: &str, files: Vec<File>) -> Vec<Ta
         };
         let kind = Kind::Show {
             title: title.to_owned(),
+            fills_library,
             episodes: files
                 .iter()
                 .map(|file| file.id)
