@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { findMovie, openSettings, supports } from './helpers'
+import { findMovie, keepUnwatched, openSettings, supports } from './helpers'
 
 const font = readFileSync(new URL('../../rust/modules/subtitles/tests/fixtures/chinese.ttf', import.meta.url))
 const file = (name: string, buffer: Buffer) => ({ name, mimeType: 'application/octet-stream', buffer })
 
 test('播放页开着时上传字体，不用刷新就会用上；可以删除', async ({ page }) => {
+  await keepUnwatched(page)
   await page.goto('/')
   await page.goto(`/detail/${(await findMovie(page, '单视频目录')).id}`)
   await expect(page.locator('.artplayer-plugin-ass')).toBeAttached({ timeout: 60_000 })

@@ -48,7 +48,7 @@ export const api = {
     clearCache()
     const lib = mediaRoot || getActiveLibrary()
     const url = lib ? `/scan?wait=0&media_root=${encodeURIComponent(lib)}` : '/scan?wait=0'
-    return request<{ total: number; codes: string[] }>(url)
+    return request<{ total: number; roots?: { media_root: string; cleanup_skipped?: string | null }[] }>(url)
   },
 
   folders: () => {
@@ -284,7 +284,7 @@ export const api = {
     ),
 
   scanStatusAll: () =>
-    request<{ roots: Record<string, { status: string; done: number; total: number }> }>('/scan/status'),
+    request<{ roots: Record<string, { status: string; done: number; total: number; cleanup_skipped?: string | null }> }>('/scan/status'),
 
   scanLog: (mediaRoot: string, lines: number = 100) =>
     request<{ lines: string[]; total: number }>(

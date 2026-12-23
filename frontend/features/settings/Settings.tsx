@@ -56,7 +56,12 @@ const SCAN_RESULTS: Record<string, string> = {
 function ScanProgress({ scan }: { scan: LibraryScan }) {
   if (scan.phase === 'failed') return <span className="text-red-400">{scan.message}</span>
   if (scan.phase === 'finished') {
-    return <span className="text-green-400">{SCAN_RESULTS[scan.status] ?? '扫描已结束'}</span>
+    return (
+      <div>
+        <p className="text-green-400">{SCAN_RESULTS[scan.status] ?? '扫描已结束'}</p>
+        {scan.notice && <p className="mt-1 leading-relaxed text-apple-yellow">{scan.notice}</p>}
+      </div>
+    )
   }
   const known = scan.phase === 'running' && scan.total > 0
   return (

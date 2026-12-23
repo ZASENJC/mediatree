@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, clearCache } from '../../sdk/api'
+import { scanNotice } from '../../sdk/scanNotice'
 import { ApiError, errorText, isUnavailable } from '../../sdk/api/errors'
 
 const POLL_MS = 2000
@@ -15,6 +16,8 @@ export interface LibraryScan {
   done: number
   total: number
   message: string
+  /** 找不到文件的影片没有清理时的说明。 */
+  notice: string
   lines: string[]
 }
 
@@ -38,7 +41,7 @@ export function useLibraryScan() {
     if (!alive.current) return
     setScans(prev => ({
       ...prev,
-      [root]: { ...(prev[root] ?? { phase: 'running', status: '', done: 0, total: 0, message: '', lines: [] }), ...next },
+      [root]: { ...(prev[root] ?? { phase: 'running', status: '', done: 0, total: 0, message: '', notice: '', lines: [] }), ...next },
     }))
   }, [])
 
@@ -65,6 +68,7 @@ export function useLibraryScan() {
           status: state?.status ?? '',
           ...(busy || finished ? { done: state?.done ?? 0, total: state?.total ?? 0 } : {}),
           ...(log ? { lines: log.lines } : {}),
+          ...(finished && state?.cleanup_skipped ? { notice: scanNotice(state.cleanup_skipped) } : {}),
         })
         if (finished) {
           tracked.current.delete(root)
@@ -97,7 +101,7 @@ export function useLibraryScan() {
       patch(root, { phase: 'failed', message: errorText(error, '扫描失败') })
     }
     clearCache()
-    patch(root, { phase: 'clearing', status: '', done: 0, total: 0, message: '', lines: [] })
+    patch(root, { phase: 'clearing', status: '', done: 0, total: 0, message: '', notice: '', lines: [] })
     try {
       await api.clearLibrary(root)
     } catch (error) {
@@ -108,7 +112,11 @@ export function useLibraryScan() {
     const tracking: Tracking = { seenBusy: false, settledAt: 0 }
     tracked.current.set(root, tracking)
     patch(root, { phase: 'running' })
-    api.scan(root).catch(error => {
+    api.scan(root).then(result => {
+      // 旧后端只在这里说明，状态接口里没有。
+      const notice = scanNotice(result.roots?.find(item => item.media_root === root)?.cleanup_skipped)
+      if (notice) patch(root, { notice })
+    }).catch(error => {
       if (scanRejected(error)) fail(error)
     }).finally(() => { tracking.settledAt = Date.now() })
     timer.current = window.setTimeout(poll, POLL_MS)

@@ -1050,7 +1050,7 @@ export default function App({ shell }: { shell: Shell }) {
   )
 }
 
-function ScanToast({ status, done, total, className = '' }: { status: string; done: number; total: number; className?: string }) {
+function ScanToast({ status, done, total, notice, className = '' }: { status: string; done: number; total: number; notice?: string; className?: string }) {
   const pct = total > 0 ? Math.max(4, Math.min(100, (done / total) * 100)) : 100
   const complete = status.includes('完成')
   const indeterminate = total <= 0 && !complete
@@ -1060,6 +1060,7 @@ function ScanToast({ status, done, total, className = '' }: { status: string; do
         <div>
           <p className={`text-sm font-medium ${complete ? 'text-green-300' : 'text-white'}`}>{status}</p>
           {!complete && total > 0 && <p className="mt-1 text-xs text-gray-500">{done}/{total}</p>}
+          {notice && <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-apple-yellow">{notice}</p>}
         </div>
         {!complete && <div className="h-4 w-4 animate-spin rounded-full border-2 border-apple-blue border-t-transparent" />}
       </div>
