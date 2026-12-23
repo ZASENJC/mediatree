@@ -291,6 +291,107 @@ responses:
             body-duplicate.catalog.categories.create]
     status: [500, 400]
     body: {detail: name required}
+  - diff: DIFF-131  # 编号超出 64 位整数，按“不存在的编号”处理
+    cases:
+      - 're:id-huge\.(playback\.stream|media_probe\.media_info|subtitles\..*|metadata\.alternative_covers)'
+      - 're:id-huge\.artwork\.(movie_cover|cover|continue_cover|episode_still|thumbnail)'
+      - name.media-directory
+    status: [500, 404]
+    body: {detail: Not Found}
+  - diff: DIFF-131
+    cases: ['re:id-huge\.(catalog\.(categories\.delete|movie_tags\.remove|movie_delete|review_queue\.approve)|artwork\.continue_cover_reset)']
+    status: [500, 200]
+    body: {ok: true}
+  - diff: DIFF-131
+    cases: [id-huge.catalog.detail]
+    status: [500, 404]
+    body: {detail: Movie not found}
+  - diff: DIFF-131
+    cases: [id-huge.metadata.movie_rescrape]
+    status: [500, 400]
+    body: {detail: Movie not found}
+  - diff: DIFF-131
+    cases: [id-huge.user_state.progress.get]
+    status: [500, 200]
+    body: {played: false, position: 0, progress_percent: 0}
+  - diff: DIFF-131
+    cases: [id-huge.user_state.progress.save]
+    status: [500, 200]
+    body: {error: Movie not found, ok: false}
+  - diff: DIFF-131  # 分页参数和分类编号超界
+    cases: ['re:query-(category_id|offset)=9{20}\.catalog\.movies', 're:query-(limit|offset)=9{20}\.catalog\.review_queue\.list',
+            query-offset=99999999999999999999.catalog.favorites]
+    status: [500, 200]
+    body: {movies: [], total: <any>}
+  - diff: DIFF-131
+    cases: ['re:query-limit=9{20}\.catalog\.(movies|favorites)']
+    status: [500, 200]
+    body: "re:\\{\"movies\":\\[\\{(.|\\n)*"
+  - diff: DIFF-131  # 正文里有 NaN
+    cases: ['re:body-duplicate\.gateway\.(change_password|auth_login)']
+    status: [401, 400]
+    body: &bad-json {detail: There was an error parsing the body}
+  - diff: DIFF-131
+    cases: [body-duplicate.gateway.auth_setup]
+    status: [409, 400]
+    body: *bad-json
+  - diff: DIFF-131
+    cases: [body-duplicate.host.config.save]
+    status: [200, 422]
+    body: &not-json {code: invalid_body, detail: 请求体不是有效的 JSON}
+  - diff: DIFF-131
+    cases: [first.setup-number-password]
+    status: [500, 400]
+    body: {detail: password must be at least 8 characters}
+  - diff: DIFF-133
+    cases: [body-malformed.host.config.save, body-empty.host.config.save]
+    status: [422, 422]
+    body: *not-json
+  - diff: DIFF-133
+    cases: ['re:body-(array|null|string|text)\.host\.config\.save']
+    status: [422, 422]
+    body: {code: invalid_body, detail: 请求体必须是 JSON 对象}
+  - diff: DIFF-133
+    cases: ['re:id-empty\.(metadata\.(movie_rescrape|movie_manual_scrape|alternative_covers)|artwork\.movie_cover|catalog\.movie_tags\.add)',
+            wrong-method.playback.external_playlist]
+    status: [404, 405]
+    body: {detail: Method Not Allowed}
+  - diff: DIFF-133
+    cases: [id-empty.catalog.movie_tags.remove]
+    status: [404, 307]
+    body: *empty
+  - diff: DIFF-133
+    cases: [id-empty.metadata.person_credits]
+    status: [404, 422]
+    body:
+      detail:
+        - &not-integer
+          input: ""
+          loc: [path, person_id]
+          msg: Input should be a valid integer, unable to parse string as an integer
+          type: int_parsing
+  - diff: DIFF-133
+    cases: ['re:id-fraction\.metadata\.(season|episode)_images']
+    status: [422, 422]
+    body: {detail: [{<<: *not-integer, input: "1.5", loc: [path, series_id]}]}
+  - diff: DIFF-133
+    cases: ['re:id-full-width\.metadata\.(season|episode)_images']
+    status: [422, 422]
+    body: {detail: [{<<: *not-integer, input: "１", loc: [path, series_id]}]}
+  - diff: DIFF-133
+    cases: [id-fraction.artwork.thumbnail]
+    status: [422, 422]
+    body: {detail: [{<<: *not-integer, input: "1.5", loc: [path, movie_id]}]}
+  - diff: DIFF-133
+    cases: [id-full-width.artwork.thumbnail]
+    status: [422, 422]
+    body: {detail: [{<<: *not-integer, input: "１", loc: [path, movie_id]}]}
+  - diff: DIFF-099
+    cases: [page.asset, page.font, page.logo]
+    headers: {accept-ranges: <absent>}
+  - diff: DIFF-099
+    cases: [page.font]
+    headers: {cache-control: "public, max-age=86400"}
 
 # since 是第一个出现这处差异的写请求；row 是影片路径的结尾。
 database:

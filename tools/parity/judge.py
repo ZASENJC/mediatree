@@ -132,7 +132,8 @@ def explains(entry: dict, case: dict, difference: dict) -> bool:
     if path in ("response.status", "response.error"):
         return "status" in entry
     if "body" in entry:
-        return matches(entry["body"], body_of(case))
+        text = case["right"]["excerpt"]  # 太长时是截断的，只能用正则比较
+        return matches(entry["body"], text if isinstance(entry["body"], str) else json.loads(text))
     return any(re.fullmatch(pattern(name), path) and matches(value, right)
                for name, value in entry.get("fields", {}).items())
 
@@ -149,11 +150,6 @@ def names(wanted: list[str] | str, case_id: str) -> bool:
     """`re:` 开头的是正则，其余要求全等。"""
     wanted = [wanted] if isinstance(wanted, str) else wanted
     return any(matches(name, case_id) for name in wanted)
-
-
-def body_of(case: dict):
-    text = case["right"]["excerpt"]
-    return json.loads(text) if case["right"]["body"] == "json" else text
 
 
 def pattern(name: str) -> str:

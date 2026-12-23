@@ -191,6 +191,8 @@ extra:
   - {id: write.category-text-ids, do: POST /api/categories, json: {name: 文字编号, movie_ids: ["1", "x"]}}
   - {id: write.category-list, do: GET /api/categories, unordered: true}  # 同一秒建的分类先后不定
   - {id: write.movie-null, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {title: null}}
+  - {id: write.movie-text-duration, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {duration: "120"}}
+  - {id: write.movie-text-duration-shown, do: "GET /api/detail/<id:SNIS-001.mkv>"}
   - {id: write.movie-unknown-field, do: "PUT /api/movies/<id:SNIS-001.mkv>", json: {path: /etc/passwd}}
   - {id: write.config-bad-number, do: POST /api/config, json: {scraper_http_timeout: abc}}
   - {id: write.config-negative, do: POST /api/config, json: {scrape_global_concurrency: -3}}
