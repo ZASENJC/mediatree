@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use host::bootstrap::{places, BootstrapConfig};
 use host::launcher::{SUPERVISE, UNUSABLE};
+use host::logs::{say, LogLevel};
 use host::service::Failure;
 
 fn main() -> ExitCode {
@@ -26,14 +27,14 @@ fn main() -> ExitCode {
 fn launch() -> ExitCode {
     let places = match places() {
         Ok(places) => places,
-        Err(error) => return refuse(&error.to_string()),
+        Err(error) => return fail(&error.to_string()),
     };
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build();
     match runtime.map(|runtime| runtime.block_on(host::launcher::run(places))) {
         Ok(Ok(status)) => ExitCode::from(status),
-        Ok(Err(reason)) => refuse(&reason),
+        Ok(Err(reason)) => fail(&reason),
         Err(error) => no_runtime(&error),
     }
 }
@@ -41,14 +42,14 @@ fn launch() -> ExitCode {
 fn supervise() -> ExitCode {
     let config = match BootstrapConfig::from_env() {
         Ok(config) => config,
-        Err(error) => return refuse(&error.to_string()),
+        Err(error) => return fail(&error.to_string()),
     };
     let runtime = tokio::runtime::Runtime::new();
     match runtime.map(|runtime| runtime.block_on(host::service::serve(config))) {
         Ok(Ok(())) => ExitCode::SUCCESS,
-        Ok(Err(Failure::Broken(reason))) => refuse(&reason),
+        Ok(Err(Failure::Broken(reason))) => fail(&reason),
         Ok(Err(Failure::Unusable(reason))) => {
-            let _ = refuse(&reason);
+            let _ = fail(&reason);
             ExitCode::from(UNUSABLE)
         }
         Err(error) => no_runtime(&error),
@@ -56,9 +57,16 @@ fn supervise() -> ExitCode {
 }
 
 fn no_runtime(error: &std::io::Error) -> ExitCode {
-    refuse(&format!("无法启动异步运行时：{error}"))
+    fail(&format!("无法启动异步运行时：{error}"))
 }
 
+/// For the container's log.
+fn fail(reason: &str) -> ExitCode {
+    say(LogLevel::Error, reason);
+    ExitCode::from(1)
+}
+
+/// For whoever typed the command.
 fn refuse(reason: &str) -> ExitCode {
     eprintln!("host: {reason}");
     ExitCode::from(1)
