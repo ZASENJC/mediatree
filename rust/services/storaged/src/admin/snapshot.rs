@@ -9,7 +9,8 @@ use rusqlite::Connection;
 use storage_api::{CountSummary, ErrorCode, SnapshotReport, SnapshotRequest, StoragedError};
 
 use super::{
-    beside, copy_database, integrity, open_read_only, remove_database, seal, sync_directory,
+    beside, copy_database, integrity, open_image, open_read_only, remove_database, seal,
+    sync_directory,
 };
 use crate::error::{io_error, sqlite_error};
 use crate::writer::{contains, Writer};
@@ -60,7 +61,7 @@ pub(super) fn write_image(live: &Path, image: &Path) -> Result<SnapshotReport, S
 }
 
 fn verify(image: &Path) -> Result<SnapshotReport, StoragedError> {
-    let conn = open_read_only(image)?;
+    let conn = open_image(image)?;
     let integrity_check = integrity(&conn)?;
     if integrity_check != "ok" {
         return Err(StoragedError::new(
