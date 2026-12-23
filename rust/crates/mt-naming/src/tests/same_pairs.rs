@@ -513,10 +513,10 @@ const PAIRS: &[(bool, &str, &str, &str)] = &[
         "千与千寻 Making.mkv",
         "auto",
     ),
+    (false, "[剧场版] 某番.mkv", "[TV] 某番.mkv", "bangumi"),
     // Other versions of the same, but the names do not make it certain.
     (false, "ABP-123.mkv", "ABP-123-C.mkv", "javdatabase"),
     (false, "ABP-123.mkv", "abp00123.mkv", "javdatabase"),
-    (false, "Show/S01E01.mkv", "Show/S01E01v2.mkv", "tmdb_tv"),
     (
         false,
         "千与千寻.mkv",
@@ -524,6 +524,13 @@ const PAIRS: &[(bool, &str, &str, &str)] = &[
         "auto",
     ),
     // Other versions of the same.
+    (true, "Show/S01E01.mkv", "Show/S01E01v2.mkv", "tmdb_tv"),
+    (
+        true,
+        "[ANi] 某番 - 05.mkv",
+        "[VCB-Studio] 某番 [05].mkv",
+        "bangumi",
+    ),
     (
         true,
         "Alien (1979).1080p.mkv",

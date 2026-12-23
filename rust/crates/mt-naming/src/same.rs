@@ -17,6 +17,8 @@ py_regex! {
     ANY_BRACKET = r"\[[^\]]*\]|【[^】]*】|\([^)]*\)|（[^）]*）|\{[^}]*\}";
     /// The second number of `S01E01-02`.
     LAST_EPISODE = r"\d[\s._-]+(\d{1,4})[\s._-]*\z";
+    /// A corrected release: `S01E01v2`.
+    CORRECTED = r"(?i)\bS\d{1,3}E\d{1,4}v\d\b";
 }
 
 /// What files of any film may be called, without digits and separators.
@@ -137,13 +139,15 @@ impl<'a> Work<'a> {
     fn of((folder, file): (&'a str, &str), scraper: &str) -> Self {
         let mut levels = folder.rsplit('/');
         let (name, parent) = (levels.next().unwrap_or(""), levels.next().unwrap_or(""));
+        let file = CORRECTED.sub_with(file, |span| file[span.start..span.end - 2].to_owned());
+        let file = file.as_str();
         let stem = path_stem(file);
         let info = parse_anime_filename(file);
         let named = episode_names(&[file], scraper).pop().flatten();
         let season = named.as_ref().and_then(|episode| episode.season);
         let season = season.or(info.season).or_else(|| season_from_folder(name));
 
-        let words = Words::of(stem);
+        let mut words = Words::of(stem);
         let part = DISC_HINT.find(stem);
         let part = part.map(|span| split(&stem[span]).collect::<String>().to_lowercase());
         let part = part.or_else(|| words.outside.last().filter(|word| is_part(word)).cloned());
@@ -153,9 +157,15 @@ impl<'a> Work<'a> {
             film(words.all(), year.as_ref())
         } else {
             let title = named.map_or(info.clean_title, |episode| episode.title);
-            let is_number = |word: &String| parse_episode_token(word) == info.episode;
+            let title = film(Words::of(&title).all(), None).0;
+            // Another group may have released the same episode.
+            if title.is_some() && info.episode.is_some() {
+                words.inside = Words::of(strip_release_group(stem)).inside;
+            }
+            let is_number =
+                |word: &String| info.episode.is_some() && parse_episode_token(word) == info.episode;
             let rest = words.inside.into_iter().filter(|word| !is_number(word));
-            (film(Words::of(&title).all(), None).0, rest.collect())
+            (title, rest.collect())
         };
         let show = Words::of(if is_season_folder(name) { parent } else { name });
         let show_year = show.year.clone();

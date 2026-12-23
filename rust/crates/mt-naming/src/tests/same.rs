@@ -54,6 +54,13 @@ fn diff_111_versions_of_the_same_work_are_recognised() {
         ("Lost/E01.mkv", "Lost/E01.1080p.mkv"),
         ("某剧/第01集.mkv", "下载/某剧 第1集.mkv"),
         ("S01E01.mkv", "S01E01.1080p.mkv"),
+        ("Lost/S01E01v2.mkv", "Lost/S01E01v3.1080p.mkv"),
+        // Another group has released it.
+        (
+            "某番/[ANi] 某番 - 05 [1080P].mkv",
+            "下载/[VCB-Studio] 某番 [05][1080p].mkv",
+        ),
+        ("[ANi] 某番 - 05.mkv", "[VCB-Studio] 某番 [05].mkv"),
         ("正在看/01.mkv", "正在看/01.1080p.mkv"),
         ("Lost 01.mkv", "Lost 01 [1080p].mkv"),
     ] {
@@ -78,8 +85,16 @@ fn diff_111_whatever_is_in_doubt_is_another_work() {
         ("狮子王 [1080p 动画].mkv", "狮子王 [1080p 真人].mkv"),
         ("狮子王/狮子王.mkv", "狮子王 (真人)/狮子王.mkv"),
         ("三体 (动画)/S01E01.mkv", "三体 (真人)/S01E01.mkv"),
-        ("三体/[动画] 三体 第1集.mkv", "三体/[真人] 三体 第1集.mkv"),
-        ("Lost/[G] Lost [01].mkv", "下载/[H] Lost [01].mkv"),
+        ("[剧场版] 某番.mkv", "[TV] 某番.mkv"),
+        ("[ANi] 某番 - 05.mkv", "[VCB-Studio] 某番 [06].mkv"),
+        ("[ANi] 某番 - 05.mkv", "[VCB-Studio] 别番 [05].mkv"),
+        ("[ANi] 某番 [05][动画].mkv", "[ANi] 某番 [05][真人].mkv"),
+        ("[某番][05].mkv", "[别番][05].mkv"),
+        (
+            "[ANi] 某番 - 12.5 [1080p].mkv",
+            "[VCB-Studio] 某番 - 12.5 [1080p].mkv",
+        ),
+        ("[ANi] 某番 - 05.mkv", "下载/[VCB-Studio] 某番 [05].mkv"),
         // Parts.
         ("赤壁 {tmdb-12289} 上.mkv", "赤壁 {tmdb-12289} 下.mkv"),
         ("Lost/S01E01-02.mkv", "Lost/S01E01.mkv"),
