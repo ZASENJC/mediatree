@@ -429,6 +429,14 @@ fn a_package_is_on_disk_before_it_is_used() {
         };
         assert_eq!(packages.pointer("current"), current);
     }
+
+    // 重装时，换下的那份要等改名落盘后才能删。
+    install(&staging, "1.1.02");
+    let done = packages.activate_with("1.1.02", false, &|_| {
+        assert!(is_usable(&staging) && is_usable(&target));
+        Ok(())
+    });
+    assert!(done.is_ok() && !staging.exists());
 }
 
 #[test]
