@@ -179,7 +179,7 @@ impl Gateway {
                 Ok(Saved::Yes(revision)) => {
                     let account = AuthConfig::with_hash(user, hash);
                     let next = Arc::new(AuthSnapshot::new(&account, revision));
-                    self.auth.store(Arc::clone(&next));
+                    self.put_in_force(Arc::clone(&next));
                     return Ok(next);
                 }
                 Ok(Saved::WriteFailed) => return Err(CommitError::NotSaved),

@@ -1,16 +1,19 @@
 //! Hand one accepted request to the module that owns the route.
 
+use std::sync::Arc;
+
 use axum::body::Body;
 use axum::http::{header, request::Parts, HeaderMap, Method, StatusCode, Uri};
 use axum::response::Response;
 use contracts::routes::Auth;
 use contracts::Route;
+use futures_util::future::select;
 use futures_util::StreamExt;
 
 use super::{DuplexUpload, OfflineModule};
 use crate::client::Client;
 use crate::connection::ConnectionClosed;
-use crate::gateway::Gateway;
+use crate::gateway::{AuthSnapshot, Gateway};
 use crate::headers::{self, Injection};
 use crate::proxy::{self, BodyStream, ProxyError, ResponseHead};
 use crate::routing::ModuleEndpoint;
@@ -22,6 +25,7 @@ pub(super) async fn forward(
     parts: Parts,
     body: Body,
     client: Client,
+    auth: Arc<AuthSnapshot>,
 ) -> Response {
     let endpoint = gateway.routes().endpoint_for(route).cloned();
     let Some(endpoint) = endpoint else {
@@ -54,7 +58,19 @@ pub(super) async fn forward(
         connection.keep();
     }
     match proxy::forward_wire(&endpoint.socket, &upstream, body, timeout, connection).await {
-        Ok((head, stream)) => respond(gateway, route, &parts.method, head, stream),
+        Ok((head, stream)) if route.id == "host.events" => {
+            // This stream has no end of its own. It must not outlive the session it was
+            // opened with, nor hold up a shutdown.
+            let over = select(
+                Box::pin(gateway.signed_out(auth)),
+                Box::pin(gateway.stopping()),
+            );
+            let mut response = respond(route, &parts.method, head, stream);
+            let events = std::mem::take(response.body_mut()).into_data_stream();
+            *response.body_mut() = Body::from_stream(events.take_until(over));
+            response
+        }
+        Ok((head, stream)) => respond(route, &parts.method, head, stream),
         Err(ProxyError::ClientGone) => local::request_timeout(),
         Err(error) => {
             tracing::warn!(
@@ -78,7 +94,6 @@ fn credentials(gateway: &Gateway, endpoint: &ModuleEndpoint) -> Vec<(String, Str
 }
 
 fn respond(
-    gateway: &Gateway,
     route: &'static Route,
     method: &Method,
     head: ResponseHead,
@@ -86,15 +101,7 @@ fn respond(
 ) -> Response {
     let duplex = stream.has_pending_upload();
     let deadline = stream.deadline();
-    let mut body = stream.into_body();
-    if route.id == "host.events" {
-        // This stream has no end of its own and would hold up a shutdown.
-        let events = body
-            .into_data_stream()
-            .take_until(Box::pin(gateway.stopping()));
-        body = Body::from_stream(events);
-    }
-    let mut response = Response::new(body);
+    let mut response = Response::new(stream.into_body());
     if duplex {
         response.extensions_mut().insert(DuplexUpload);
     }
