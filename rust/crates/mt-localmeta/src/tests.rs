@@ -238,6 +238,8 @@ fn diff_134_a_picture_is_the_cover_of_its_own_video() {
         ("scene.jpg", "Film.mkv", false),
         ("poster.jpg", "S S01E01.mkv", true),
         ("S S01E01-thumb.jpg", "S S01E01.mkv", false),
+        ("剧名 第一集.jpg", "剧名 第一集.mkv", false),
+        ("第一滴血.jpg", "第一滴血.mkv", true),
     ] {
         let [picture, video] = [picture, video].map(|name| join("/m/F", name));
         let found = is_named_cover(&picture, &video);
