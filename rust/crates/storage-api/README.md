@@ -9,6 +9,7 @@
 请求头 `X-MT-Module: <模块>@<代次>` 和 `X-MT-Internal-Token` 由 SDK 填写（CCR-009 第 1 节）。成功返回 `{"command","result","rows"?,"fence"?}`，失败返回 `{"code","message","detail","hint"?,"committed"?}`。
 
 `lease_held`、`maintenance_in_progress`、`busy` 可以稍后重试；`stale_fence`、`lease_not_held`、`lease_expired` 要重新取租约。租约按批次短时间持有，不要拿着它等网络。恢复数据库后所有租约和手里的影片 ID 都作废。
+`archive_failed` 只来自 `scan.remove_movies` 和 `scan.restore_movies`：存档读写不了，什么都没有改。`message` 是给用户看的中文原因。
 
 ## 命令
 
@@ -19,7 +20,8 @@
 | `lease.acquire` | `scope, ttl_ms=60000` | `scope, fence, expires_at_ms, took_over` | — |
 | `lease.renew` / `lease.release` | `scope, fence, ttl_ms` / `scope, fence` | `expires_at_ms` / 空 | — |
 | `scan.upsert_movies` | `items`（最多 1000 条） | `movie_ids, effects` | 是 |
-| `scan.cleanup_missing` | `media_root, ids, guard_report` | `removed` | 是 |
+| `scan.remove_movies` | `media_root, movies[{id,path,file?{size,mtime_ns,inode}}], guard_report`（最多 1000 部；先存档再删除，`id` 与 `path` 对不上的跳过） | `removed` | 是 |
+| `scan.restore_movies` | `media_root, movies[{entry,path,forget_scraped}]`（最多 1000 部；`entry` 来自 `mt_store::removed::list`） | `restored`，恢复了的 `entry`；其余的还在存档里 | 是 |
 | `scan.move_movies` | `media_root, moves[{id,from,to,forget_scraped}]`（最多 10000 条；同一次请求里可以互换或顺移） | `moved, skipped[{id,reason}]`；`reason` 是 `changed`（`id` 与 `from` 对不上）、`taken`（目标是别的库的影片）或 `in_use`（目标上的影片有用户数据） | 是 |
 | `scan.register_libraries` | `media_roots` | `registered` | 否 |
 | `metadata.apply_scraped` | `media_root, folder_levels, fields, replace, provided_only, javdb_cache?` | `updated, movie_ids` | 是 |

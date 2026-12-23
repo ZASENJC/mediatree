@@ -1,4 +1,4 @@
-//! Uploaded plugins and the real `plugin-runner`.
+//! Uploaded plugins and the real `mt-plugin-runner`.
 //!
 //! Ignored by default because both have to be built first: `cargo build -p plugin-runner
 //! --bins`, and `cargo build --release --target wasm32-wasip2` in
@@ -30,8 +30,8 @@ impl Uploads {
         let bin = dir.path().join("app/bin");
         std::fs::create_dir_all(&bin).expect("mkdir");
         std::fs::copy(
-            built.with_file_name("plugin-runner"),
-            bin.join("plugin-runner"),
+            built.with_file_name("mt-plugin-runner"),
+            bin.join("mt-plugin-runner"),
         )
         .expect("build plugin-runner first");
         let run = dir.path().join("run");
@@ -94,7 +94,7 @@ fn oversized(length: u32) -> Vec<u8> {
 }
 
 #[tokio::test]
-#[ignore = "needs plugin-runner and hello-scraper"]
+#[ignore = "needs mt-plugin-runner and hello-scraper"]
 async fn a_working_plugin_is_installed_and_others_are_refused() {
     let uploads = Uploads::new();
     let hello = std::fs::read(&uploads.built).expect("build hello-scraper first");

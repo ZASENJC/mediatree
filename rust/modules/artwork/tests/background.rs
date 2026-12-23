@@ -322,6 +322,49 @@ async fn an_uploaded_cover_is_kept_as_long_as_a_movie_uses_it() {
     assert_eq!(size(&reply.body), (50, 60));
 }
 
+/// 影片存档里的一批。
+fn archived_batch(fixture: &Fixture) -> std::path::PathBuf {
+    let folder = fixture.data(&mt_store::removed::library_folder("/media/Anime"));
+    std::fs::create_dir_all(&folder).unwrap();
+    folder.join("1700000000000-0.jsonl")
+}
+
+// DIFF-117、DIFF-121：移除的影片还能恢复，存档里提到的图片不能清理。
+#[tokio::test]
+async fn pictures_of_removed_movies_are_kept_while_they_can_be_restored() {
+    let fixture = Fixture::new().await;
+    Shelves::fill(&fixture);
+    let archived = ["covers/00000000000000a1.jpg", "stills/00000000000000a2.jpg"];
+    for name in archived {
+        fixture.put(name, b"picture", 400);
+    }
+    let movie = json!({ "movie": {
+        "id": 9,
+        "path": "/media/Anime/gone.mkv",
+        "cover_local": "00000000000000a1",
+        "episode_still_local": "00000000000000a2",
+    } });
+    let batch = mt_store::removed::sealed(&movie.to_string());
+    std::fs::write(archived_batch(&fixture), batch).unwrap();
+    let _app = fixture.mount().await;
+    fixture.scanned("Anime", Value::Null).await;
+    assert!(!fixture.data("covers/00000000000000ff.jpg").exists());
+    for name in archived {
+        assert!(fixture.data(name).exists(), "{name}");
+    }
+}
+
+// DIFF-117、DIFF-121
+#[tokio::test]
+async fn an_unreadable_archive_stops_the_cleanup() {
+    let fixture = Fixture::new().await;
+    let shelves = Shelves::fill(&fixture);
+    std::fs::create_dir(archived_batch(&fixture)).unwrap();
+    let _app = fixture.mount().await;
+    fixture.scanned("Anime", Value::Null).await;
+    shelves.check(&fixture, false);
+}
+
 // DIFF-117：目录或文件是链接时，链接指向的内容不动。
 #[tokio::test]
 async fn the_cleanup_never_follows_a_link_out_of_the_cache() {

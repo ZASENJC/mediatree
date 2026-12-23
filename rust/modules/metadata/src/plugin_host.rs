@@ -1,6 +1,6 @@
 //! host 的插件接口：安装、启停上传的插件，由它管理各插件的进程。
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::{header, Method, Request};
@@ -12,6 +12,9 @@ use crate::plugin::plain_text;
 
 /// 安装时 host 先试运行插件，最多 60 秒；别的上传要排队。比网关的 120 秒短。
 const TIMEOUT: Duration = Duration::from_secs(110);
+/// 启用后等插件就绪的时间，和两次查看的间隔。
+const START_LIMIT: Duration = Duration::from_secs(30);
+const START_POLL: Duration = Duration::from_millis(200);
 const MAX_ANSWER_BYTES: usize = 1024 * 1024;
 
 pub struct PluginHost(Option<InternalClient>);
@@ -23,6 +26,8 @@ pub struct Installed {
     pub builtin: bool,
     pub enabled: bool,
     pub version: String,
+    state: Option<String>,
+    error: Option<String>,
 }
 
 /// host 没有照做，附给用户看的原因。
@@ -63,15 +68,48 @@ impl PluginHost {
             .map_err(|error| unavailable(&error))
     }
 
+    /// 插件启用了，但进程还没有就绪。
+    pub async fn is_starting(&self, name: &str) -> bool {
+        let plugins = self.list().await.unwrap_or_default();
+        let mut enabled = plugins.iter().filter(|plugin| plugin.enabled);
+        let plugin = enabled.find(|plugin| plugin.name == name);
+        plugin.is_some_and(|plugin| {
+            let state = plugin.state.as_deref();
+            matches!(state, None | Some("stopped" | "starting"))
+        })
+    }
+
     /// 试运行 `data/plugins/.staging/<staged>` 里的插件，通过后换入正式目录。
     pub async fn install(&self, name: &str, staged: &str) -> Result<(), HostError> {
         self.command(name, "install", Some(json!({ "staged": staged })))
             .await
     }
 
+    /// 启用并等到插件就绪。host 启动进程后就答复，这时还不能刮削。
     pub async fn enable(&self, name: &str, version: &str) -> Result<(), HostError> {
-        self.command(name, "enable", Some(json!({ "version": version })))
-            .await
+        let body = json!({ "version": version });
+        self.command(name, "enable", Some(body)).await?;
+        let started = Instant::now();
+        loop {
+            let plugins = self.list().await?;
+            let plugin = plugins.into_iter().find(|plugin| plugin.name == name);
+            let (state, error) = plugin
+                .map(|plugin| (plugin.state, plugin.error))
+                .unwrap_or_default();
+            let is_over = started.elapsed() > START_LIMIT;
+            match state.as_deref() {
+                Some("ready") => return Ok(()),
+                Some("starting" | "draining" | "degraded") if !is_over => {
+                    tokio::time::sleep(START_POLL).await;
+                }
+                _ => {
+                    let reason = plain_text(&error.unwrap_or_default(), 200);
+                    let reason = Some(reason).filter(|reason| !reason.is_empty());
+                    let reason = reason.unwrap_or_else(|| "插件没有正常启动".to_owned());
+                    return Err(HostError::Refused(reason));
+                }
+            }
+        }
     }
 
     /// 没有安装的插件不用停。

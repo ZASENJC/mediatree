@@ -5,10 +5,9 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::Arc;
 
 use clap::Parser;
-use plugin_runner::{one_line, wire, Manifest, PluginRunner, RunnerConfig, Source, SystemClock};
+use plugin_runner::{refuse, wire, Installed, PluginRunner};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tracing_subscriber::EnvFilter;
 
@@ -40,46 +39,31 @@ struct Args {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    match run(Args::parse()).await {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("plugin-runner: {}", one_line(&error));
-            ExitCode::FAILURE
-        }
-    }
-}
-
-async fn run(args: Args) -> Result<(), String> {
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
-    let (mut manifest, wasm) =
-        Manifest::open(&args.manifest, args.wasm.as_deref()).map_err(|error| error.to_string())?;
-    if let Some(id) = args.id {
-        manifest.set_id(id).map_err(|error| error.to_string())?;
-    }
-    let runner = PluginRunner::load(RunnerConfig {
-        manifest,
-        wasm,
-        source: if args.builtin {
-            Source::Builtin
-        } else {
-            Source::ThirdParty
-        },
+    let args = Args::parse();
+    let plugin = Installed {
+        manifest: args.manifest,
+        wasm: args.wasm,
+        id: args.id,
+        builtin: args.builtin,
         cache_dir: args.cache_dir,
-        transport: mt_net::transport_from_env().map_err(|error| error.to_string())?,
-        clock: Arc::new(SystemClock),
-    })
-    .await
-    .map_err(|error| error.to_string())?;
-    if let Some(path) = &args.config_file {
-        runner.set_config(read_config(path)?);
-    }
+    };
     if args.self_check {
-        let description = serde_json::to_string(&runner.describe());
-        println!("{}", description.map_err(|error| error.to_string())?);
-        return Ok(());
+        return plugin.check().await;
+    }
+    match run(plugin, args.config_file.as_deref()).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => refuse(&error),
+    }
+}
+
+async fn run(plugin: Installed, config: Option<&Path>) -> Result<(), String> {
+    let runner = plugin.load().await?;
+    if let Some(path) = config {
+        runner.set_config(read_config(path)?);
     }
     serve(&runner).await.map_err(|error| error.to_string())
 }

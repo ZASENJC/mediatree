@@ -2305,7 +2305,7 @@ routes:
       body_fields: []
     responses:
       200: "{current_version, current_source, base_version, effective_version, overlay_active, overlay_is_outdated, status_note, has_update, dockerhub_latest, latest_sync_warning, versions: [VersionEntry]}"
-    diffs: []
+    diffs: [DIFF-123]
     notes: Outbound GitHub/DockerHub calls; a gateway timeout of 120s is the floor for slow networks.
   - id: updater.perform
     method: POST

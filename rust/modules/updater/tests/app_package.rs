@@ -316,6 +316,39 @@ async fn old_packages_are_removed_only_after_the_new_one_runs() {
     assert_eq!(check["has_update"], false);
 }
 
+/// 新版本起不来时 host 会写 `failed` 并改回 `current`，更新器负责告诉用户。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_that_was_taken_back_is_reported() {
+    let mut rig = Rig::new("1.0.00").await;
+    rig.run_package("1.1.01");
+    rig.site.publish(&Package::new(TARGET));
+    // 第二轮里新版本先报告过成功，之后才被退回。
+    for landed in [false, true] {
+        let app = rig.app().await;
+        assert_eq!(perform(&app, TARGET).await.status, 200);
+        for name in ["failed", "starting"] {
+            assert!(!rig.releases().join(name).exists(), "{name}");
+        }
+        assert_eq!(rig.status()["rollback_version"], "1.1.01");
+        drop(app);
+        if landed {
+            rig.boot();
+            drop(rig.app().await);
+            assert_eq!(rig.status()["status"], "success");
+        }
+        rig.point("failed", TARGET);
+        rig.point("starting", TARGET);
+        rig.point("current", "1.1.01");
+        rig.boot();
+        let app = rig.app().await;
+        let status = app.get("/api/update/status").await.json();
+        assert_eq!(status["status"], "error");
+        let message = text(&status["message"]);
+        assert!(message.contains(TARGET) && message.contains("已自动退回 1.1.01"));
+        assert!(rig.releases().join(TARGET).exists());
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn only_packages_signed_by_a_trusted_key_are_installed() {
     let forged = Signer::new("release-1", 2);

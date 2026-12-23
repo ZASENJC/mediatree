@@ -2,7 +2,8 @@
 //!
 //! A movie is on disk before its row goes, and stays there until its row is back. What a
 //! crash can leave behind is a saved movie that the database has as well; [`Archive::settle`]
-//! drops those before any other write can hide them.
+//! drops those before any other write can hide them. Nothing is kept in memory, because a
+//! restored backup replaces the files along with the database.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -12,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use mt_fs::{write_atomic, PathError, Root};
 use mt_store::removed::{
-    batches, library_folder, library_folders, lines, now_ms, sealed, Batch, Head, FOLDER,
+    batches, library_folder, library_folders, lines, now_ms, sealed, Batch, Head, HeadMovie, FOLDER,
 };
 use rusqlite::{Connection, Transaction};
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,7 @@ use storage_api::args::Fingerprint;
 use storage_api::{ErrorCode, StoragedError};
 
 use crate::admin::sync_directory;
+use crate::commands::removed::is_unchanged;
 use crate::error::sqlite_error;
 use crate::log;
 
@@ -44,7 +46,7 @@ pub struct SavedMovie {
     pub user_data: Vec<Columns>,
     /// Its rows.
     pub tags: Vec<Columns>,
-    /// `id` and `created_at` of the categories it is in.
+    /// `id`, `name` and `created_at` of the categories it is in.
     pub categories: Vec<Columns>,
 }
 
@@ -101,7 +103,8 @@ impl Archive {
         Ok(())
     }
 
-    fn doubt(&mut self) {
+    /// Makes the next write check the files.
+    pub(crate) fn doubt(&mut self) {
         self.is_unsettled = true;
         self.next_check = Instant::now();
     }
@@ -200,16 +203,14 @@ impl Archive {
     }
 
     /// Drops the movies that the database has: those of a removal that was not committed,
-    /// and those of the last restore.
+    /// and those of the last restore. One that differs from its row stays, because the
+    /// database may be an older backup.
     fn settle(&self, conn: &Connection) -> Result<(), StoragedError> {
         let folders = library_folders(&self.data_dir).map_err(unusable)?;
         if folders.is_empty() {
             return Ok(());
         }
         let mut settled = restored_last(conn)?;
-        let mut is_present = conn
-            .prepare("SELECT EXISTS(SELECT 1 FROM movies WHERE id=? AND path=? AND media_root=?)")
-            .map_err(sqlite_error)?;
         let mut damaged = 0;
         for folder in folders {
             remove_unfinished(&folder).map_err(unusable)?;
@@ -220,14 +221,12 @@ impl Archive {
                     Vec::new()
                 });
                 for (_, movie) in lines(&content) {
-                    let Some(Head { movie, .. }) = movie.and_then(head) else {
-                        damaged += 1;
-                        continue;
-                    };
-                    let row = rusqlite::params![movie.id, movie.path, movie.media_root];
-                    let is_present = is_present.query_row(row, |row| row.get(0));
-                    if is_present.map_err(sqlite_error)? {
-                        settled.push(format!("{FOLDER}/{library}/{}/{}", batch.name, movie.id));
+                    match movie.and_then(|movie| Some((movie, head(movie)?.movie))) {
+                        None => damaged += 1,
+                        Some((movie, row)) if is_present(conn, &row, movie)? => {
+                            settled.push(format!("{FOLDER}/{library}/{}/{}", batch.name, row.id));
+                        }
+                        Some(_) => {}
                     }
                 }
             }
@@ -320,6 +319,19 @@ fn warn(message: &str, error: &dyn std::fmt::Display) {
 fn split_entry(entry: &str) -> Option<(&str, i64)> {
     let (batch, id) = entry.rsplit_once('/')?;
     Some((batch, id.parse().ok()?))
+}
+
+fn is_present(conn: &Connection, row: &HeadMovie, movie: &[u8]) -> Result<bool, StoragedError> {
+    let has_row: bool = conn
+        .prepare_cached("SELECT EXISTS(SELECT 1 FROM movies WHERE id=? AND path=?)")
+        .and_then(|mut statement| {
+            statement.query_row(rusqlite::params![row.id, row.path], |row| row.get(0))
+        })
+        .map_err(sqlite_error)?;
+    match serde_json::from_slice(movie) {
+        Ok(saved) if has_row => is_unchanged(conn, &saved),
+        _ => Ok(false),
+    }
 }
 
 fn head(movie: &[u8]) -> Option<Head> {

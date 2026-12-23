@@ -16,6 +16,7 @@ use crate::install::Installer;
 use crate::packages::BASE;
 use crate::refusal::Refusal;
 use crate::releases::{self, Tier, VersionEntry};
+use crate::remote::explain;
 use crate::status::{APP_PACKAGE, DOCKER_IMAGE};
 use crate::version::{bare, Installed, Source, Weight};
 use crate::Updater;
@@ -39,6 +40,9 @@ pub struct Overview {
     dockerhub_latest: Option<Baseline>,
     latest_sync_warning: Option<SyncWarning>,
     versions: Vec<VersionEntry>,
+    /// 没能问到上游的原因，否则空的版本列表看起来像“已是最新版本”（DIFF-123）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
 }
 
 impl Overview {
@@ -70,6 +74,7 @@ impl Overview {
             dockerhub_latest: hub,
             latest_sync_warning: warning,
             versions: entries,
+            error: None,
         }
     }
 }
@@ -91,11 +96,12 @@ pub async fn check(
         return Ok(headers_only());
     }
     let installed = module.installed();
-    // 与 Python 相同：读不到版本列表时当作没有新版本。
+    let mut failure = None;
     let releases = releases::fetch(&module.remote, &installed.base)
         .await
         .unwrap_or_else(|error| {
             tracing::warn!(%error, "cannot fetch the GitHub releases");
+            failure = Some(explain("GitHub", &error));
             Vec::new()
         });
     let entries: Vec<_> = releases.into_iter().map(|release| release.entry).collect();
@@ -103,11 +109,15 @@ pub async fn check(
         .first()
         .is_some_and(|latest| latest.update_type == Tier::AppPackage);
     let hub = if with_registry && latest_is_package {
-        Some(dockerhub::fetch(&module.remote).await)
+        let (baseline, unanswered) = dockerhub::fetch(&module.remote).await;
+        failure = unanswered;
+        Some(baseline)
     } else {
         None
     };
-    Ok(web::json(&Overview::new(&installed, entries, hub)))
+    let mut overview = Overview::new(&installed, entries, hub);
+    overview.error = failure;
+    Ok(web::json(&overview))
 }
 
 pub async fn status(State(module): Shared, method: Method) -> Result<Response, Failure> {

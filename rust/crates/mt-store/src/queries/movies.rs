@@ -104,6 +104,8 @@ impl MoviePage {
 pub struct MovieQuery {
     /// `folder` — exact match **or** descendant prefix match.
     pub folder: String,
+    /// Only movies that lie directly in the root of their library (DIFF-122).
+    pub is_loose: bool,
     /// `tag` — a `tags.tag` value such as `"favorite"`.
     pub tag: String,
     /// `code` — `%LIKE%`.
@@ -132,6 +134,7 @@ impl Default for MovieQuery {
     fn default() -> Self {
         Self {
             folder: String::new(),
+            is_loose: false,
             tag: String::new(),
             code: String::new(),
             actress: String::new(),
@@ -195,6 +198,9 @@ fn build_where(conn: &Connection, query: &MovieQuery) -> Result<(String, Vec<Par
         where_sql.push_str(&format!(" AND {IN_FOLDER}"));
         params.push(Param::text(&query.folder));
         params.extend(below(&query.folder).map(Param::text));
+    }
+    if query.is_loose {
+        where_sql.push_str(" AND COALESCE(folder_levels, '') = ''");
     }
     if !query.code.is_empty() {
         where_sql.push_str(" AND code LIKE ? ESCAPE '\\'");

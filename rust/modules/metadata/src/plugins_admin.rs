@@ -149,7 +149,7 @@ impl Metadata {
         drop(staged);
         if let Err(error) = installed {
             if matches!(error, HostError::Unavailable) {
-                self.withdraw(&name, &version, previous).await;
+                self.withdraw(&name, previous).await;
             }
             return Err(host_failure(&error, ""));
         }
@@ -163,7 +163,7 @@ impl Metadata {
         };
         let written = self.write_plugin(CommandName::MetadataPluginsUpsert, args);
         if let Err(error) = written.await {
-            self.withdraw(&name, &version, previous).await;
+            self.withdraw(&name, previous).await;
             return Err(error.into());
         }
         self.remove_files(&name, Some(version.clone())).await;
@@ -172,11 +172,9 @@ impl Metadata {
     }
 
     /// 撤下没有装成的版本，再让 host 回到数据库里记着的样子。`previous` 是原来的版本。
-    async fn withdraw(self: &Arc<Self>, name: &str, version: &str, previous: Option<String>) {
-        // 版本相同时文件已经换掉，只能留着。
-        if previous.as_deref() != Some(version) {
-            self.remove_files(name, previous).await;
-        }
+    /// 新旧版本号相同时，旧文件已经被换掉，只能留着新的。
+    async fn withdraw(self: &Arc<Self>, name: &str, previous: Option<String>) {
+        self.remove_files(name, previous).await;
         tokio::spawn(Arc::clone(self).settle_plugins());
     }
 
@@ -201,6 +199,9 @@ impl Metadata {
         }
         if !row.builtin {
             if let Err(error) = self.plugin_host.enable(name, &row.version).await {
+                if !row.enabled {
+                    let _ = self.plugin_host.disable(name).await;
+                }
                 self.record_error(name, &error).await;
                 return Err(host_failure(&error, "Plugin load failed: "));
             }

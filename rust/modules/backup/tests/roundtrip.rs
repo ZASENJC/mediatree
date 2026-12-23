@@ -8,6 +8,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use mt_store::removed::now_ms;
 use serde_json::Value;
 use support::{download, repository, upload, Rig};
 
@@ -88,6 +89,7 @@ async fn rust_backups_are_restored_by_python() {
     for (kind, name) in [("core", "from-rust.db"), ("full", "from-rust.tar.gz")] {
         let (from, to) = (Rig::new().await, Rig::new().await);
         with_artwork(&from);
+        from.save_removed(&format!("{}-0.jsonl", now_ms()), 901);
         from.add_category("written by rust");
         other_library(&to);
         to.storaged.kill();
@@ -107,5 +109,7 @@ async fn rust_backups_are_restored_by_python() {
         if kind == "full" {
             assert_artwork(&to);
         }
+        // Python 不认识清理存档，恢复时直接跳过。
+        assert!(!to.data.join("removed").exists());
     }
 }

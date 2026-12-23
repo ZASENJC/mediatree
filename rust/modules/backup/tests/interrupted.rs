@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use axum::http::Request;
 use backup::Backup;
+use mt_store::removed::{library_folder, now_ms};
 use sdk::testkit::{eventually, ModuleProcess};
 use sdk::{EventType, InternalClient};
 use serde_json::json;
@@ -21,6 +22,8 @@ struct Library {
     rig: Rig,
     archive: Vec<u8>,
     saved_categories: u64,
+    /// 清理存档的文件名。
+    batches: [String; 3],
 }
 
 impl Library {
@@ -34,26 +37,40 @@ impl Library {
         for index in 0..COVERS {
             fs::write(rig.data.join(format!("covers/ab/{index}.jpg")), "saved").unwrap();
         }
+        let batches = [0, 1, 2].map(|number| format!("{}-{number}.jsonl", now_ms()));
+        rig.save_removed(&batches[0], 901);
+        rig.save_removed(&batches[1], 902);
         let archive = {
             let app = rig.app().await;
             download(&app, "/api/backup?backup_type=full").await.body
         };
         let saved_categories = count(&rig.database(), "categories");
 
-        rig.add_category("later");
+        let library = Self {
+            rig,
+            archive: archive.to_vec(),
+            saved_categories,
+            batches,
+        };
+        library.change();
+        library
+    }
+
+    /// 备份之后的修改：封面和清理存档各有一份改了、一份没了，存档还多出一份。
+    fn change(&self) {
+        self.rig.add_category("later");
         for index in 0..COVERS {
-            let cover = rig.data.join(format!("covers/ab/{index}.jpg"));
+            let cover = self.rig.data.join(format!("covers/ab/{index}.jpg"));
             if index % 2 == 0 {
                 fs::write(cover, "current").unwrap();
             } else {
                 fs::remove_file(cover).unwrap();
             }
         }
-        Self {
-            rig,
-            archive: archive.to_vec(),
-            saved_categories,
-        }
+        let folder = self.rig.data.join(library_folder("/gone"));
+        self.rig.save_removed(&self.batches[0], 903);
+        fs::remove_file(folder.join(&self.batches[1])).unwrap();
+        self.rig.save_removed(&self.batches[2], 904);
     }
 
     async fn spawn(&self, generation: u64) -> ModuleProcess {
@@ -86,7 +103,7 @@ impl Library {
         self.rig.data.join(format!("browser.db{suffix}"))
     }
 
-    /// 数据库换过没有。封面必须与它一致。
+    /// 数据库换过没有。封面和清理存档必须与它一致。
     fn was_restored(&self) -> bool {
         let categories = count(&self.rig.database(), "categories");
         let restored = categories == self.saved_categories;
@@ -101,6 +118,16 @@ impl Library {
             };
             let found = fs::read_to_string(cover).ok();
             assert_eq!(found.as_deref(), expected, "cover {index}");
+        }
+        let expected = if restored {
+            [(0, "901"), (1, "902")]
+        } else {
+            [(0, "903"), (2, "904")]
+        };
+        let found = self.rig.removed("removed");
+        assert_eq!(found.len(), 2, "{found:?}");
+        for (batch, movie) in expected {
+            assert!(found[&self.batches[batch]].contains(movie), "{found:?}");
         }
         restored
     }
@@ -229,15 +256,7 @@ async fn killed_during_the_swap_follows_what_storaged_did() {
         library.settled().await;
         assert!(library.was_restored());
         assert_eq!(library.announcements(), before + 1);
-        library.rig.add_category("later");
-        for index in 0..COVERS {
-            let cover = library.rig.data.join(format!("covers/ab/{index}.jpg"));
-            if index % 2 == 0 {
-                fs::write(cover, "current").unwrap();
-            } else {
-                fs::remove_file(cover).unwrap();
-            }
-        }
+        library.change();
     }
 
     // 两个进程一起被杀：都还原，没有通知。

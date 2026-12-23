@@ -26,8 +26,26 @@
   storaged 也不处理，外层的扫描会把内层的影片改到自己名下。
 - **排队有上限。** 同时最多接纳 `MAX_WAITING_REQUESTS` 个请求。名额由写任务自己持有，调用方断开也要等它做完才归还。
 - **审计在提交之后才写**，日志不含参数、令牌、密码和哈希。
-- **删影片行只有** `scan.cleanup_missing`、`catalog.folder.delete`、`catalog.movie.delete` 和 `admin.migrate` 的一次性清理。
+- **删影片行只有** `scan.remove_movies`、`scan.restore_movies`（为存档让位）、`catalog.folder.delete`、`catalog.movie.delete` 和 `admin.migrate` 的一次性清理。
   影片 ID 不复用，误删会让观看记录永久失联。
+
+## 清理掉的影片（DIFF-121）
+
+`scan.remove_movies` 删除之前，把影片存进 `data/removed/`，180 天内文件再出现时由 `scan.restore_movies` 连同原来的
+ID、进度、标签、分类和资料一起放回。用户自己删除的不存。格式见 `mt_store::removed`，读写在 `src/removed.rs`。
+
+- **影片任何时候都至少在一处。** 存档落盘之后才提交删除，插入提交之后才去掉存档；后者靠 `synchronous=FULL`，不能调低。
+  存不进去就不删，返回 `archive_failed`。
+- **两处都有时以数据库为准。** 启动后、失败后和每 24 小时，下一次写入之前先核对：库里有一模一样的，或者记在
+  `config` 表 `scan.restore_movies` 里的（与插入同一事务写入），就去掉存档。有差别的不去掉，那可能是恢复了更早的备份。
+- **存档可能不属于现在的数据库**，因为核心备份只换 `browser.db`。所以恢复时先清掉那个 ID 名下残留的进度和标签；
+  分类先按编号加创建时间认，再按名称认，都没有就新建；缺的列用默认值，多的列忽略。内容不放在内存里，每次重新读。
+- **路径上已经有记录时**，没有用户数据的让位，有的不动。判断在 `user_state::has_user_data`；
+  改过的刮削资料与刮削结果分不开，不算。
+- **上限** `ServiceConfig::max_removed_bytes`（512 MiB），超过先删最旧的一批，刚写的那批不删。
+
+1 万部（每部约 6 KB，三万部的库，release，ext4）：清理约 2.3 秒，恢复 3～6 秒，列出 0.2 秒，用 `tests/removed_speed.rs` 复测。
+`tests/removed_crash.rs` 反复杀掉真实进程后核对，也包括磁盘写满和只读。
 
 ## 快照与恢复
 
