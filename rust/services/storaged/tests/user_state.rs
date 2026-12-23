@@ -4,8 +4,8 @@ mod support;
 
 use serde_json::{json, Value as Json};
 use storaged::commands::user_state::has_user_data;
-use storaged::Service;
-use support::{rows, run, seed, service, Scratch};
+use storaged::{ErrorCode, Service};
+use support::{fails, rows, run, seed, service, Scratch};
 
 const SAVE: &str = "user_state.save_progress_with_watched";
 
@@ -170,6 +170,35 @@ fn removing_another_tag_keeps_the_progress() {
         json!({ "removed": 1 })
     );
     assert_eq!(state(&service), json!([0, 1, 1, 1, 1]));
+}
+
+/// DIFF-131: Python answered 500 to a tag for an unknown movie.
+#[test]
+fn nothing_is_written_for_an_unknown_movie() {
+    let (_scratch, service) = with_movie("unknown", "'main', 100");
+    let tag = |tag: &str| json!({ "movie_id": 9, "tag": tag });
+    fails(
+        &service,
+        "catalog.tags.add",
+        tag("favorite"),
+        ErrorCode::NotFound,
+    );
+    for (name, args) in [
+        ("catalog.tags.remove", tag("favorite")),
+        ("catalog.tags.remove", tag("watched")),
+        (
+            "catalog.movie.edit",
+            json!({ "movie_id": 9, "fields": { "title": "x" } }),
+        ),
+        ("catalog.movie.delete", json!({ "movie_id": 9 })),
+        ("catalog.review.approve", json!({ "movie_id": 9 })),
+        (SAVE, json!({ "movie_id": 9, "position": 99.0 })),
+    ] {
+        run(&service, name, args);
+    }
+    let left = "SELECT (SELECT COUNT(*) FROM movies), (SELECT COUNT(*) FROM tags), \
+                (SELECT COUNT(*) FROM user_data)";
+    assert_eq!(rows(&service, left), [json!([1, 0, 0])]);
 }
 
 /// DIFF-121: a row without user data gives way to one that has some.
