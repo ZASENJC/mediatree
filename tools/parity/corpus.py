@@ -17,7 +17,7 @@ from pathlib import Path
 
 import judge
 import supplement
-from world import HARNESS, World, build
+from world import HARNESS, World, build, check_built
 
 GROUPS = ("recorded", "first_run", "extra")
 
@@ -30,7 +30,9 @@ def main() -> int:
     parser.add_argument("--self", action="store_true", help="两边都用 Python，检查对比工具自身")
     parser.add_argument("--only", choices=GROUPS, action="append", help="只跑这一组，可以写多次")
     arguments = parser.parse_args()
-    if not arguments.no_build:
+    if arguments.no_build:
+        check_built()
+    else:
         build()
     codes = []
     for group in arguments.only or GROUPS:
