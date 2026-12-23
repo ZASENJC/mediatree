@@ -21,15 +21,17 @@ function ResultCard({ result, scrape }: { result: ScrapeSearchResult; scrape: Fo
   const backdrop = scrape.backdropOf(result)
   return (
     <div className="glass-card overflow-hidden transition-all hover:border-apple-blue/40 hover:shadow-glow">
-      <div className="aspect-[2/3] cursor-pointer bg-white/[0.04]" onClick={() => scrape.apply(result)}>
-        {result.poster_url ? (
-          <img src={result.poster_url} alt={result.title} className="h-full w-full object-cover" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center p-2 text-center text-xs text-gray-600">
-            {result.title}
-          </div>
-        )}
-      </div>
+      <button type="button" className="block w-full cursor-pointer" onClick={() => scrape.apply(result)}>
+        <div className="aspect-[2/3] bg-white/[0.04]">
+          {result.poster_url ? (
+            <img src={result.poster_url} alt={result.title} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center p-2 text-center text-xs text-gray-600">
+              {result.title}
+            </div>
+          )}
+        </div>
+      </button>
       <div className="p-2">
         <p className="truncate text-xs font-medium text-white">{result.title}</p>
         <p className="mt-0.5 text-[10px] text-gray-500">

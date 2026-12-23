@@ -39,6 +39,7 @@ import { isRestoringHere } from '../sdk/restore'
 import { LibraryGate } from '../components/LibraryGate'
 import { LibraryPasswordModal } from '../components/LibraryPasswordModal'
 import { LoadFailure } from '../components/LoadFailure'
+import { CardLink } from '../components/CardLink'
 import { ModalPanel } from '../components/ModalPanel'
 import { DatabaseDamageBanner } from './DatabaseDamageBanner'
 import { TaskIndicator } from './TaskIndicator'
@@ -589,9 +590,11 @@ export default function App({ shell }: { shell: Shell }) {
               找到 {searchTotal} 个结果
             </div>
             {searchResults.slice(0, 15).map(movie => (
-              <div
+              <CardLink
                 key={movie.id}
-                onClick={() => openMovieFromSearch(movie.id)}
+                href={`/detail/${movie.id}`}
+                aria-label={movie.title || movie.code}
+                onOpen={() => openMovieFromSearch(movie.id)}
                 className="flex cursor-pointer items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-white/10"
               >
                 <img
@@ -607,7 +610,7 @@ export default function App({ shell }: { shell: Shell }) {
                     <p className="truncate text-xs text-gray-600">{movie.actress}</p>
                   )}
                 </div>
-              </div>
+              </CardLink>
             ))}
             {searchTotal > 15 && (
               <button

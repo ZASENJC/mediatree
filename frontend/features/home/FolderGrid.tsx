@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react'
 import { errorText } from '../../sdk/api/errors'
+import { CardLink } from '../../components/CardLink'
 import type { FolderNode } from '../../sdk/api/types'
 import {
   folderParams,
@@ -79,16 +80,11 @@ export function FolderGrid({ tree, runtime, watched, coverVersion, hideTitle, sh
               { '--home-opening-index': Math.min(index, HOME_OPENING_MAX_ITEMS) } as CSSProperties
             }
           >
-            <a
+            <CardLink
               href={`/folder?${folderParams(node)}`}
-              className="home-poster-link"
+              className="home-poster-link has-menu"
               aria-label={`${titleText}，${statusText}`}
-              onClick={e => {
-                // 在新标签页打开交给浏览器。
-                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
-                e.preventDefault()
-                onOpen(e, node, coverSrc)
-              }}
+              onOpen={e => onOpen(e, node, coverSrc)}
             >
               <div className="home-poster-cover relative aspect-[2/3] bg-white/[0.04]">
                 {coverSrc ? (
@@ -127,7 +123,7 @@ export function FolderGrid({ tree, runtime, watched, coverVersion, hideTitle, sh
                   </p>
                 </div>
               )}
-            </a>
+            </CardLink>
             <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[2/3]">
               <button
                 onClick={e => watched.toggle(e, node)}

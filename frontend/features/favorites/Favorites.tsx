@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, Movie } from '../../sdk/api'
 import { saveScrollPos, useRestoreScroll } from '../../sdk/scroll'
+import { CardLink } from '../../components/CardLink'
 import { WatchedBadge } from '../../components/WatchedBadge'
 import SortDropdown from '../../components/SortDropdown'
 
@@ -87,10 +88,14 @@ export default function Favorites() {
           {movies.map((movie) => (
             <div
               key={movie.id}
-              onClick={() => { saveScrollPos(); navigate(`/detail/${movie.id}`) }}
               className="glass-card apple-focus home-poster-card media-grid-card group cursor-pointer overflow-hidden"
             >
-              <div className="relative aspect-[2/3] bg-white/[0.04]">
+              <CardLink
+                href={`/detail/${movie.id}`}
+                aria-label={movie.title || movie.code}
+                onOpen={() => { saveScrollPos(); navigate(`/detail/${movie.id}`) }}
+                className="relative aspect-[2/3] bg-white/[0.04]"
+              >
                 <img
                   src={api.coverUrl(movie.id)}
                   alt={movie.code}
@@ -118,16 +123,13 @@ export default function Favorites() {
                   <p className="truncate text-sm font-semibold text-white drop-shadow">{movie.title || movie.code}</p>
                   <p className="mt-0.5 text-xs text-gray-400">{movie.code}</p>
                 </div>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    void removeFavorite(movie.id)
-                  }}
-                  className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full border border-red-400/20 bg-red-500/15 px-2.5 py-1 text-[10px] text-red-200 opacity-0 backdrop-blur-xl transition-opacity hover:bg-red-500/25 group-hover:opacity-100"
-                >
-                  取消收藏
-                </button>
-              </div>
+              </CardLink>
+              <button
+                onClick={() => void removeFavorite(movie.id)}
+                className="absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full border border-red-400/20 bg-red-500/15 px-2.5 py-1 text-[10px] text-red-200 opacity-0 backdrop-blur-xl transition-opacity hover:bg-red-500/25 group-hover:opacity-100"
+              >
+                取消收藏
+              </button>
             </div>
           ))}
         </div>

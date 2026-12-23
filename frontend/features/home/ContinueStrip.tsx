@@ -1,5 +1,6 @@
 import { useRef, type CSSProperties } from 'react'
 import type { Movie } from '../../sdk/api/types'
+import { CardLink } from '../../components/CardLink'
 import type { HomeApi } from './homeApi'
 import {
   getHomeContinueCoverSrc,
@@ -52,35 +53,36 @@ export function ContinueStrip({ recentMovies, api, onOpen }: {
           <article
             key={movie.id}
             className="home-continue-item"
-            onClick={() => onOpen(movie.id)}
             style={
               { '--home-opening-index': Math.min(index, HOME_OPENING_MAX_ITEMS) } as CSSProperties
             }
           >
-            <div className="home-continue-cover">
-              <div className="home-continue-cover-placeholder">暂无继续观看封面</div>
-              <img
-                src={getHomeContinueCoverSrc(movie, api)}
-                alt={getHomeContinueTitle(movie)}
-                loading="lazy"
-                onError={e => {
-                  ;(e.currentTarget as HTMLImageElement).style.display = 'none'
-                }}
-              />
-              <div className="home-continue-cover-shade" />
-              <div className="home-continue-progress-track" aria-hidden="true">
-                <div
-                  className="home-continue-progress-bar"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, movie.progress_percent || 0))}%`,
+            <CardLink href={`/detail/${movie.id}`} aria-label={getHomeContinueTitle(movie)} onOpen={() => onOpen(movie.id)}>
+              <div className="home-continue-cover">
+                <div className="home-continue-cover-placeholder">暂无继续观看封面</div>
+                <img
+                  src={getHomeContinueCoverSrc(movie, api)}
+                  alt={getHomeContinueTitle(movie)}
+                  loading="lazy"
+                  onError={e => {
+                    ;(e.currentTarget as HTMLImageElement).style.display = 'none'
                   }}
                 />
+                <div className="home-continue-cover-shade" />
+                <div className="home-continue-progress-track" aria-hidden="true">
+                  <div
+                    className="home-continue-progress-bar"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, movie.progress_percent || 0))}%`,
+                    }}
+                  />
+                </div>
               </div>
-            </div>
-            <div className="home-continue-meta">
-              <p className="home-continue-title">{getHomeContinueTitle(movie)}</p>
-              <p className="home-continue-subtitle">{getHomeContinueSubtitle(movie)}</p>
-            </div>
+              <div className="home-continue-meta">
+                <p className="home-continue-title">{getHomeContinueTitle(movie)}</p>
+                <p className="home-continue-subtitle">{getHomeContinueSubtitle(movie)}</p>
+              </div>
+            </CardLink>
           </article>
         ))}
       </div>

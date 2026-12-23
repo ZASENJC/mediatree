@@ -258,22 +258,13 @@ export default function FolderPage() {
   }, [activeBackdrop, fadeKey, folderEntering])
 
   const seasonTabs = useMemo(() => {
-    const seen = new Set<string>()
-    const tabs: SeasonTab[] = []
+    const counts = new Map<string, number>()
     for (const m of allMovies) {
       const levels = m.folder_levels || ''
-      if (levels === folderPath) continue
-      const rel = levels.startsWith(folderPath + '/') ? levels.slice(folderPath.length + 1) : ''
-      const top = rel.split('/')[0]
-      if (!top || seen.has(top)) continue
-      seen.add(top)
-      const count = allMovies.filter(m2 => {
-        const l = m2.folder_levels || ''
-        return l === `${folderPath}/${top}` || l.startsWith(`${folderPath}/${top}/`)
-      }).length
-      tabs.push({ name: top, path: `${folderPath}/${top}`, count })
+      const top = levels.startsWith(folderPath + '/') ? levels.slice(folderPath.length + 1).split('/')[0] : ''
+      if (top) counts.set(top, (counts.get(top) ?? 0) + 1)
     }
-    return tabs
+    return [...counts].map(([name, count]): SeasonTab => ({ name, path: `${folderPath}/${name}`, count }))
   }, [allMovies, folderPath])
 
   const isCollection = useMemo(() => folderPath === ROOT_FOLDER || hasDifferentMovies(allMovies), [allMovies, folderPath])
