@@ -139,7 +139,7 @@ impl Plugins {
             choices: Mutex::new(choices),
             checks: Pool::new(1),
         };
-        plugins.clear_staging();
+        plugins.recover();
         plugins
     }
 

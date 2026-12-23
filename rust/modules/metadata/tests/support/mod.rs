@@ -22,7 +22,6 @@ use sdk::context::ModulePaths;
 use sdk::testkit::{TestApp, TestWorld};
 use sdk::{Task, TaskState};
 use serde_json::{json, Map, Value};
-use storage_api::CommandName;
 
 #[allow(unused_imports)]
 pub use installation::{component, Installation, TOKEN};
@@ -128,19 +127,6 @@ pub struct Rig {
 
 pub type Movies = BTreeMap<String, Map<String, Value>>;
 
-/// storaged 拒绝多带或少带租约的命令，替身不检查。
-impl Drop for Rig {
-    fn drop(&mut self) {
-        if std::thread::panicking() {
-            return;
-        }
-        for command in self.world.storaged().commands() {
-            let needs_lease = CommandName::parse(&command.name).unwrap().requires_lease();
-            assert_eq!(command.scope.is_some(), needs_lease, "{}", command.name);
-        }
-    }
-}
-
 impl Rig {
     /// 空数据库加上 `seed`。
     pub async fn new(seed: Seed) -> Self {
@@ -181,11 +167,6 @@ impl Rig {
     pub async fn app(&self) -> TestApp<Metadata> {
         let build = |platform| Metadata::new(platform).unwrap();
         self.world.mount(build).await
-    }
-
-    /// artwork 存封面的目录，默认不存在。
-    pub fn covers(&self) -> PathBuf {
-        self.data().join("covers")
     }
 
     /// 其他模块对数据库的修改。

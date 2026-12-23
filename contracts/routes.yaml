@@ -897,7 +897,7 @@ routes:
       body: multipart
       body_fields: [data, file]
     responses:
-      200: multipart upload -> "{ok: true, cover_local: str}"; URL source -> "{ok: true, cover_local: str|null, cover_remote: str}"
+      200: 'multipart upload -> "{ok: true, cover_local: str}"; URL source -> "{ok: true, cover_local: str|null, cover_remote: str}"'
       400: "{detail: 'No cover source provided'}"
       404: "{detail: 'Not Found'}"
     diffs: [DIFF-049, DIFF-080, DIFF-081]
@@ -1021,7 +1021,7 @@ routes:
       body: none
       body_fields: []
     responses:
-      200: JavdbResult on a hit; "{error: 'Not found'}" when the code is unknown (both are 200)
+      200: 'JavdbResult on a hit; "{error: ''Not found''}" when the code is unknown (both are 200)'
       400: "{detail: 'Javdatabase is only available for libraries using the javdatabase scraper'}"
     diffs: [DIFF-129]
     notes: "No frontend caller: kept for scripts. media_root is canonicalized through _require_enabled_media_root."
@@ -2158,7 +2158,7 @@ routes:
       200: "font headers only; Cache-Control: public, max-age=86400"
       404: "{detail: 'Not Found'}"
     diffs: []
-    notes: "HEAD half of api_default_subtitle_font (line 202). Same handler as the GET entry. frontend_callers is empty on purpose (A2, ADR-013): api.defaultSubtitleFontUrl only builds a URL string and the browser issues a GET, so nothing in the frontend ever sends a HEAD request. The route still exists because HEAD is legitimate from caches and external clients.
+    notes: "HEAD half of api_default_subtitle_font (line 202). Same handler as the GET entry. frontend_callers is empty on purpose (A2, ADR-013): api.defaultSubtitleFontUrl only builds a URL string and the browser issues a GET, so nothing in the frontend ever sends a HEAD request. The route still exists because HEAD is legitimate from caches and external clients."
   - id: subtitles.fonts.default.get
     method: GET
     path: /api/subtitle-fonts/default

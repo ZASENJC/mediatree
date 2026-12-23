@@ -1,7 +1,7 @@
 //! Kodi-style NFO files.
 
 use mt_naming::py::{parse_int, strip};
-use mt_naming::py_regex;
+use mt_naming::{extract_imdb_id, py_regex};
 use roxmltree::{Document, Node};
 
 use crate::fs::MediaFs;
@@ -31,6 +31,9 @@ pub struct Nfo {
     pub actors: Vec<String>,
     pub director: Option<String>,
     pub studio: Option<String>,
+    /// The entry at TMDB. Its kind follows from `nfo_type`.
+    pub tmdb_id: Option<i64>,
+    pub imdb_id: Option<String>,
 }
 
 /// Reads an NFO file; an unreadable or malformed one gives `None`.
@@ -56,6 +59,7 @@ fn parse_nfo_bytes(bytes: &[u8]) -> Result<Nfo, String> {
     let root = document.root_element();
     let field = |name: &str| children(root, name).next().and_then(text_of);
     let genres: Vec<_> = children(root, "genre").filter_map(text_of).collect();
+    let (tmdb_id, imdb_id) = source_ids(root);
     Ok(Nfo {
         nfo_type: root.tag_name().name().to_lowercase(),
         title: field("title"),
@@ -76,7 +80,39 @@ fn parse_nfo_bytes(bytes: &[u8]) -> Result<Nfo, String> {
             .collect(),
         director: field("director"),
         studio: field("studio"),
+        tmdb_id,
+        imdb_id,
     })
+}
+
+/// The ids as Kodi, Emby and Jellyfin write them: `<uniqueid type="tmdb">`, `<tmdbid>` or
+/// `<id TMDB="…">`. The text of `<id>` counts only when it is an IMDb id, because the
+/// number there is the one at TVDB for a series and may be anything for a film.
+fn source_ids(root: Node<'_, '_>) -> (Option<i64>, Option<String>) {
+    let unique = |source: &'static str| {
+        let ids = children(root, "uniqueid");
+        ids.filter(move |id| {
+            let kind = id.attribute("type").unwrap_or("");
+            strip(kind).eq_ignore_ascii_case(source)
+        })
+        .filter_map(text_of)
+    };
+    let attribute = |name: &'static str| {
+        children(root, "id").filter_map(move |id| id.attribute(name).map(str::to_owned))
+    };
+    let field = |name| children(root, name).filter_map(text_of);
+    let tmdb = unique("tmdb")
+        .chain(field("tmdbid"))
+        .chain(attribute("TMDB"));
+    let imdb = unique("imdb")
+        .chain(field("imdbid"))
+        .chain(field("imdb_id"))
+        .chain(attribute("IMDB"))
+        .chain(field("id"));
+    (
+        tmdb.filter_map(|id| parse_int(&id)).find(|id| *id > 0),
+        imdb.filter_map(|id| extract_imdb_id(&id)).next(),
+    )
 }
 
 fn children<'a, 'input>(

@@ -278,3 +278,21 @@ async fn an_uploaded_plugin_gets_neither_credentials_nor_the_built_in_origin() {
     }
     fixture.supervisor.shutdown().await;
 }
+
+#[test]
+fn an_installation_that_was_interrupted_is_undone() {
+    let fixture = Fixture::new();
+    let demo = |version: &str| fixture.dir.path().join("data/plugins/demo").join(version);
+    fixture.write("data/plugins/demo/.replaced", "demo", &[]);
+    fixture.upload("abc", "demo");
+    drop(fixture.plugins());
+    assert!(demo("9.9.9").join("plugin.json").is_file());
+    assert!(!demo(REPLACED).exists() && !fixture.staged("").exists());
+
+    // The new one had already taken its place.
+    fixture.write("data/plugins/demo/.replaced", "demo", &[]);
+    std::fs::write(demo("9.9.9").join("new"), "").expect("write");
+    drop(fixture.plugins());
+    assert!(demo("9.9.9").join("new").is_file());
+    assert!(!demo(REPLACED).exists());
+}

@@ -79,7 +79,9 @@ RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin mediatree \
 COPY --from=rust-build /out/base /opt/mediatree/base
 COPY docker/keys/ /opt/mediatree/keys/
 # Containers rebuilt by the Python updater, and custom compose files, start this path.
-RUN ln -s /opt/mediatree/base/bin/mt-host /usr/local/bin/mediatree-entrypoint
+# The sign-in page tells users to run `mt-host reset-admin`.
+RUN ln -s /opt/mediatree/base/bin/mt-host /usr/local/bin/mediatree-entrypoint \
+    && ln -s /opt/mediatree/base/bin/mt-host /usr/local/bin/mt-host
 
 ENV MEDIA_ROOT=/media \
     DATA_DIR=/app/data \

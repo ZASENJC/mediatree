@@ -91,6 +91,9 @@ pub async fn run(places: Places) -> Result<u8, String> {
             }
             Ending::Failed { reason, status } => {
                 say(&format!("host: {reason}"));
+                if let Some((package, earlier)) = still_on_trial {
+                    releases.record(package, Progress::Attempts(earlier + 1));
+                }
                 match (&choice.package, still_on_trial) {
                     (None, _) => return Ok(status),
                     (_, Some((package, _))) if status == UNUSABLE => {
@@ -120,7 +123,7 @@ fn begin_trial<'a>(releases: &mut Releases, choice: &'a Choice) -> Option<(&'a s
     let Progress::Attempts(earlier) = releases.progress(package) else {
         return None;
     };
-    releases.record(package, Progress::Attempts(earlier + 1));
+    releases.begin(package, earlier + 1);
     Some((package, earlier))
 }
 
