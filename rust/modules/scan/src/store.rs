@@ -1,19 +1,21 @@
 //! The rows of a library while its lease is held.
 
-use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mt_store::queries::scan::{known_files, KnownFile};
-use sdk::{CommandName, Database, Lease, TaskHandle};
-use serde_json::json;
+use sdk::{CommandName, Database, Lease, StorageError, TaskHandle};
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
+use serde_json::{json, Value};
 use storage_api::args::{
-    MoveMovies, MovieMove, RemoveMovies, RemovedFile, UpsertItem, UpsertMovies,
+    MoveMovies, MovieMove, RemoveMovies, RemovedFile, RestoreMovies, RestoredFile, UpsertItem,
+    UpsertMovies,
 };
-use storage_api::MAX_UPSERT_ITEMS;
+use storage_api::{ErrorCode, StoragedError};
 
 use crate::cleanup::CleanupReport;
 use crate::jobs::ScanError;
-use crate::run::LibraryStore;
+use crate::run::{LibraryStore, Refused};
 
 pub(crate) struct LeasedLibrary {
     lease: Lease,
@@ -44,59 +46,120 @@ impl LibraryStore for LeasedLibrary {
         Ok(files.await?)
     }
 
-    async fn move_movies(&self, media_root: &str, moves: Vec<MovieMove>) -> Result<(), ScanError> {
+    async fn move_movies(
+        &self,
+        media_root: &str,
+        moves: Vec<MovieMove>,
+    ) -> Result<Vec<i64>, ScanError> {
         let args = MoveMovies {
             media_root: media_root.to_owned(),
             moves,
         };
         let name = CommandName::ScanMoveMovies.as_str();
-        self.lease.command(name, args).await?;
-        Ok(())
+        let answer = self.lease.command(name, args).await?;
+        let Moved { skipped } = read(answer.result)?;
+        for skipped in &skipped {
+            tracing::info!(
+                "Scan: movie {} was not moved: {}",
+                skipped.id,
+                skipped.reason
+            );
+        }
+        Ok(skipped.into_iter().map(|skipped| skipped.id).collect())
     }
 
-    async fn upsert_movies(&self, items: Vec<UpsertItem>) -> Result<(), ScanError> {
+    async fn restore_movies(
+        &self,
+        media_root: &str,
+        movies: Vec<RestoredFile>,
+    ) -> Result<usize, ScanError> {
+        let args = RestoreMovies {
+            media_root: media_root.to_owned(),
+            movies,
+        };
+        let name = CommandName::ScanRestoreMovies.as_str();
+        let answer = self.lease.command(name, args).await?;
+        let Restored { restored } = read(answer.result)?;
+        Ok(restored.len())
+    }
+
+    async fn upsert_movies(&self, items: Vec<UpsertItem>) -> Result<Vec<i64>, ScanError> {
         let count = items.len();
         let name = CommandName::ScanUpsertMovies.as_str();
-        self.lease.command(name, UpsertMovies { items }).await?;
+        let answer = self.lease.command(name, UpsertMovies { items }).await?;
         let written = self.written.fetch_add(count, Ordering::Relaxed) + count;
         // How many there will be is only known at the end, and `total: 0` says so.
         self.task.progress(json!({ "done": written, "total": 0 }));
-        Ok(())
+        let Upserted { movie_ids } = read(answer.result)?;
+        Ok(movie_ids)
     }
 
     async fn remove_movies(
         &self,
         media_root: &str,
-        ids: Vec<i64>,
+        movies: Vec<RemovedFile>,
         report: CleanupReport,
-    ) -> Result<i64, ScanError> {
+    ) -> Result<Result<i64, Refused>, ScanError> {
         let mut guard_report = serde_json::Map::new();
         guard_report.insert("rows".to_owned(), report.rows.into());
         guard_report.insert("missing".to_owned(), report.missing.into());
         guard_report.insert("scanned".to_owned(), report.scanned.into());
-        let ids: HashSet<i64> = ids.into_iter().collect();
-        let movies: Vec<_> = self
-            .known_files(media_root)
-            .await?
-            .into_iter()
-            .filter(|file| ids.contains(&file.id))
-            .map(|KnownFile { id, path }| RemovedFile {
-                id,
-                path,
-                file: None,
-            })
-            .collect();
+        let args = RemoveMovies {
+            media_root: media_root.to_owned(),
+            movies,
+            guard_report,
+        };
         let name = CommandName::ScanRemoveMovies.as_str();
-        let mut removed = 0;
-        for movies in movies.chunks(MAX_UPSERT_ITEMS) {
-            let args = RemoveMovies {
-                media_root: media_root.to_owned(),
-                movies: movies.to_vec(),
-                guard_report: guard_report.clone(),
-            };
-            let answer = self.lease.command(name, args).await?;
-            removed += answer.result["removed"].as_i64().unwrap_or_default();
+        match self.lease.command(name, args).await {
+            Ok(answer) => {
+                let Removed { removed } = read(answer.result)?;
+                Ok(Ok(removed))
+            }
+            // The SDK passes on the whole answer as the message.
+            Err(StorageError::Rejected { code, message, .. })
+                if code == ErrorCode::ArchiveFailed.as_str() =>
+            {
+                let error = serde_json::from_str::<StoragedError>(&message);
+                Ok(Err(Refused(error.map_or(message, |error| error.message))))
+            }
+            Err(error) => Err(error.into()),
         }
-        Ok(removed)
     }
+}
+
+fn read<T: DeserializeOwned>(result: Value) -> Result<T, ScanError> {
+    let answer = serde_json::from_value(result);
+    answer.map_err(|error| {
+        ScanError::Storage(StorageError::Rejected {
+            status: 200,
+            code: "unexpected_answer".to_owned(),
+            message: error.to_string(),
+        })
+    })
+}
+
+#[derive(Deserialize)]
+struct Moved {
+    skipped: Vec<Skipped>,
+}
+
+#[derive(Deserialize)]
+struct Skipped {
+    id: i64,
+    reason: String,
+}
+
+#[derive(Deserialize)]
+struct Restored {
+    restored: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Upserted {
+    movie_ids: Vec<i64>,
+}
+
+#[derive(Deserialize)]
+struct Removed {
+    removed: i64,
 }

@@ -36,6 +36,32 @@ fn relative(root: &str, path: Option<String>) -> Value {
     })
 }
 
+#[test]
+fn constants() {
+    let file = golden("scan/constants.json");
+    let sorted = |items: &[&str]| {
+        let mut items = items.to_vec();
+        items.sort_unstable();
+        json!(items)
+    };
+    let folders = &file["folders"];
+    assert_eq!(sorted(&COVER_NAMES), folders["COVER_NAMES_sorted"]);
+    assert_eq!(sorted(&artwork::NFO_NAMES), folders["NFO_NAMES_sorted"]);
+    assert_eq!(sorted(&folders::SKIP_DIRS), folders["SKIP_DIRS_sorted"]);
+    assert_eq!(
+        sorted(&folders::SPECIAL_DIR_NAMES),
+        folders["SPECIAL_DIR_NAMES_sorted"]
+    );
+    let covers = &file["covers"];
+    assert_eq!(sorted(&artwork::IMAGE_EXTS), covers["IMAGE_EXTS_sorted"]);
+    assert_eq!(
+        sorted(&artwork::EPISODE_IMAGE_MARKERS),
+        covers["EPISODE_IMAGE_MARKERS"]
+    );
+    let videos = &file["scanner"]["VIDEO_EXTS_sorted"];
+    assert_eq!(sorted(&mt_naming::VIDEO_EXTS), *videos);
+}
+
 /// Git does not keep empty directories.
 fn exists(path: &str) -> bool {
     Path::new(path).exists()
@@ -394,5 +420,26 @@ fn subtitles_match_videos_without_an_ordinary_name() {
         assert_eq!(score(&format!("Show.{episode}.zh")), 116, "{episode}");
         assert!(score(&format!("Show.{episode}.1080p.zh")) > 0, "{episode}");
         assert_eq!(score("Show.S01E06.zh"), 0, "{episode}");
+    }
+}
+
+#[test]
+fn mounts_are_found_in_the_table_of_the_kernel() {
+    let table = "\
+22 1 0:20 / / rw,relatime - ext4 /dev/sda1 rw
+30 22 0:31 / /media rw shared:1 - ext4 /dev/sdb1 rw
+31 30 0:32 / /media/a\\040b\\134c rw master:2 - nfs nas:/x rw
+32 22 0:33 / /media2/disk rw - ext4 /dev/sdc1 rw
+33 30 0:34 / /media/anime/disk rw - tmpfs tmpfs rw
+";
+    let below = |real: &str, root: &str| fs::mounts_below(table, real, root);
+    let all = ["/media", "/media/a b\\c", "/media/anime/disk"];
+    assert_eq!(below("/media", "/media"), all);
+    // The library is reached through a link.
+    assert_eq!(below("/media/anime", "/links/tv/"), ["/links/tv/disk"]);
+    assert_eq!(below("/", "/").len(), 5);
+    assert_eq!(below("/other", "/other"), [""; 0]);
+    if cfg!(target_os = "linux") {
+        assert!(DiskFs.mounts("/").unwrap().contains(&"/".to_owned()));
     }
 }

@@ -100,6 +100,9 @@ corpus 层：A6 声明的 `volatile` 值（token、临时文件名、日志尾�
 `waive.rs` 再加一层：规则声明的 `require` 必须**在右侧成立**，否则拒绝。所以
 R-048（空字体名 500→404）只有右侧真的返回 404 才放行；右侧仍是 500 会失败。
 
+代码里能尝试放行的只有 DIFF-001、002、048，`diff-rules.yaml` 其余的 `require` 是写给人看的。
+新旧两版的完整对比由 `tools/parity/judge.py` 按 `expected.yaml` 逐条判定，本工具只负责如实报告。
+
 13 条 `pending` 的 DIFF 是 `refuse-pass`，一律不放行。8 条 `do-not-waive` 不授予放行。
 
 ### 1.4 数据库导出比较
@@ -113,6 +116,11 @@ R-048（空字体名 500→404）只有右侧真的返回 404 才放行；右侧
   比等于什么都没比。本机实测 113 个快照、7443 行、159715 个单元格，有数据的表 11 张。
 - 快照用 `VACUUM INTO`（SQLite 自己的序列化），不是文件拷贝：服务跑在 WAL 模式，
   直接拷 `browser.db` 会漏掉 WAL 里的新写入（实测漏过一次，导致注入用例漏检）。
+
+- 出现新差异时，等它连续 3 秒不变再记录：Rust 版先回答、后写封面。`/api/setup/save` 和 `/api/scan`
+  会启动后台扫描，先等两边都扫完。
+- Python 版恢复备份时不清理旧的 `-wal`，残页会混进恢复后的库，每次结果都不同（F-06，已由
+  DIFF-007 修正）。所以每条恢复请求之前，先把 Python 版的 WAL 写回主库，让结果可以重复。
 
 ### 1.5 报告
 
@@ -129,7 +137,8 @@ R-048（空字体名 500→404）只有右侧真的返回 404 才放行；右侧
 `backups/corpus-restore.db`、`covers/4bcf61ea241051a2.jpg`、按
 `md5("continue:"+path+":"+mtime_ns+":"+size)[:16]` 预置的续播截图、两个假字体、可回滚的
 `releases/1.1.00`、以及**不含管理员**的 `config.json`（语料第一条写请求就是
-`POST /api/auth/setup`）。
+`POST /api/auth/setup`）。Rust 版不接受“有媒体库、没有管理员”的数据目录，`tools/parity`
+会补上语料用的账号。`--repo-root` 指定从哪个目录读 `fixtures/`。
 
 它打印的是**解析后**的路径（macOS 的 `/tmp` → `/private/tmp`），必须用这个路径启动服务：
 `/api/restore` 会拿 `Path.resolve()` 结果比 `is_relative_to(data_dir)`，两种拼写不等价。
@@ -199,33 +208,12 @@ contract-harness selftest --left ... --right ... --baseline ...
 | `inject.rs` | 注入代理（七类 HTTP 注入） |
 | `cli.rs` | 参数解析、三个子命令、退出码 |
 
-## 6. 复现一次完整验收
+## 6. 跑一次完整对比
 
 ```bash
-cd rust/tools/contract-harness && cargo build --release
-cd ../../..                                   # 仓库根
-
-BIN=rust/tools/contract-harness/target/release/contract-harness
-WORK=/tmp/a10-demo && rm -rf "$WORK" && mkdir -p "$WORK"
-$BIN bootstrap --data-dir "$WORK/data-a"
-$BIN bootstrap --data-dir "$WORK/data-b"
-
-S=rust/tools/contract-harness/scripts/start-python-side.sh
-"$S" --data-dir "$WORK/data-a" --port 27581 --log "$WORK/left.log" &
-"$S" --data-dir "$WORK/data-b" --port 27582 --log "$WORK/right.log" &
-sleep 12
-
-$BIN run --left http://127.0.0.1:27581 --right http://127.0.0.1:27582 \
-  --left-data-dir "$WORK/data-a" --right-data-dir "$WORK/data-b" \
-  --db-left "$WORK/data-a/browser.db" --db-right "$WORK/data-b/browser.db" \
-  --report "$WORK/report"
-echo "exit=$?"        # 期望 0
-
-pkill -f http_corpus_server.py
-
-rust/tools/contract-harness/scripts/selftest.sh --skip-build --report "$WORK/selftest"
+<装好后端依赖的 python> tools/parity/corpus.py --report out/parity          # Python 对 Rust
+<装好后端依赖的 python> tools/parity/corpus.py --report out/self --self     # Python 对 Python，检查工具自身
+rust/tools/contract-harness/scripts/selftest.sh --report out/selftest       # 注入差异，检查能否发现
 ```
 
-`start-python-side.sh` 固定 A6 录制时的启动环境（`MT_NET_OFFLINE=1`、`TZ=UTC`、
-`MEDIA_ROOT=fixtures`、清空 `AUTH_*` / `MEDIATREE_*`），两侧必须一致，否则比较量到的是
-环境差异。
+脚本自己准备数据、启动两边、清理。用法和判定规则见 [tools/parity](../../../tools/parity/README.md)。

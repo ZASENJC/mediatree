@@ -30,6 +30,7 @@
     "fs": [
       { "path": "$MEDIA_ROOT", "mode": "ro" },
       { "path": "$DATA_DIR/logs", "mode": "ro" },
+      { "path": "$DATA_DIR/removed", "mode": "ro" },
       { "path": "$DATA_DIR/scan", "mode": "rw" }
     ],
     "net": [],

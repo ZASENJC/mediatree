@@ -252,6 +252,18 @@ pub struct Member {
     pub link: Option<(tar::EntryType, String)>,
 }
 
+impl Member {
+    fn mode(&self) -> u32 {
+        let directory = self.name.rsplit_once('/').unwrap_or_default().0;
+        let is_program = directory == "bin" || directory.ends_with("/bin");
+        if is_program {
+            0o755
+        } else {
+            0o644
+        }
+    }
+}
+
 pub fn file(name: &str, content: impl Into<Vec<u8>>) -> Member {
     Member {
         name: name.to_owned(),
@@ -311,11 +323,7 @@ impl Package {
         for member in &self.members {
             let mut header = tar::Header::new_gnu();
             header.set_size(member.content.len() as u64);
-            header.set_mode(if member.name.starts_with("bin/") {
-                0o755
-            } else {
-                0o644
-            });
+            header.set_mode(member.mode());
             if let Some((kind, target)) = &member.link {
                 header.set_entry_type(*kind);
                 if !target.is_empty() {
@@ -336,7 +344,8 @@ impl Package {
         for member in &self.members {
             let path = directory.join(&member.name);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, &member.content).unwrap();
+            fs::write(&path, &member.content).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(member.mode())).unwrap();
         }
     }
 }

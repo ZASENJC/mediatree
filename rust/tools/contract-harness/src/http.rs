@@ -51,8 +51,10 @@ impl Client {
     pub fn new(base_url: &str, data_dir: &str, corpus_dir: &std::path::Path) -> Self {
         // `http_status_as_error(false)`: a 4xx/5xx is a comparable response.
         // `max_redirects(0)`: matching httpx's `follow_redirects=False`, which is
-        // what recorded the corpus.
+        // what recorded the corpus. Without `accept_encoding` ureq asks for gzip, and
+        // DIFF-013 then removes Content-Length from every larger right-hand response.
         let config = ureq::Agent::config_builder()
+            .accept_encoding(ureq::config::AutoHeaderValue::None)
             .http_status_as_error(false)
             .max_redirects(0)
             .timeout_global(Some(Duration::from_secs(300)))

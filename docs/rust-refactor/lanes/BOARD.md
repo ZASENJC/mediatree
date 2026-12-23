@@ -15,7 +15,7 @@
 | host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 已合并，含应用包选择、容器内重启与遗留子进程清理；DIFF-127 进行中，启动层评审中 |
 | sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 完成 |
 | storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成 |
-| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；登录限速、响应截断、连接超时与改密后断开已修；启动顺序收尾中 |
+| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；登录限速、响应截断、连接超时、改密后断开与启动顺序已修 |
 | libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 完成 |
 | naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；DIFF-110、111、121 的扫描部分按复验结果修改中 |
 | plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 完成 |

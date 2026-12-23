@@ -1,0 +1,158 @@
+# 回放 fixtures/http-corpus 时允许出现的差异，由 judge.py 使用。
+# 每条对应 docs/rust-refactor/09-diff-registry.md 里一个已批准的 DIFF；新版的回答写死，变了就要重看。
+responses:
+  - diff: DIFF-001
+    cases: [playback.stream.range-out-of-bounds]
+    headers: {content-range: bytes */16124}
+  - diff: DIFF-001
+    cases: [playback.stream.range-suffix]
+    status: [500, 206]
+    body: <binary 4 bytes sha256=54593e3934215a923f6a7a9f7bbe17033365328f689824a67187b602f1e6dd87>
+    headers: &media
+      content-range: bytes 16120-16123/16124
+      accept-ranges: bytes
+      access-control-allow-origin: "*"
+      access-control-allow-headers: Range, Content-Type
+      access-control-expose-headers: Content-Range, Accept-Ranges, Content-Length
+  - diff: DIFF-001
+    cases: [playback.stream.range-inverted]
+    status: [null, 416]
+    body: <any>
+    headers: {content-range: bytes */16124}
+  - diff: DIFF-014  # 旧的 Python 插件装不上，后面几步自然找不到它
+    cases: [metadata.scraper_plugins.install.normal]
+    status: [200, 400]
+    body: {detail: 这是旧的 Python 插件，不能安装，请向插件作者索取 Wasm 新版本}
+  - diff: DIFF-014
+    cases:
+      - metadata.scraper_plugins.enable.normal
+      - metadata.scraper_plugins.disable.normal
+      - metadata.scraper_plugins.delete.normal
+    status: [200, 404]
+    body: {detail: Plugin not found}
+  - diff: DIFF-016  # 语料上传的是 25 字节的假字体
+    cases: [subtitles.fonts.upload.normal]
+    status: [200, 400]
+    body: {detail: 文件内容不是有效的字体}
+  - diff: DIFF-046
+    cases: [subtitles.subtitle.undecodable]
+    status: [404, 200]
+    body: "WEBVTT\n\n1\n00:00:00.100 --> 00:00:01.900\n简体中文 GBK 外挂字幕\n\n2\n00:00:02.000 --> 00:00:03.000\n第二行对白。\n"
+    headers: {access-control-allow-origin: "*"}
+  - diff: DIFF-048
+    cases: [subtitles.fonts.serve.get.empty-name]
+    status: [500, 404]
+    body: {detail: Not Found}
+  - diff: DIFF-049
+    cases: [artwork.movie_cover.json-branch]
+    status: [400, 200]
+    body: {ok: true, cover_local: 4bcf61ea241051a2,
+           cover_remote: "https://image.tmdb.org/t/p/w500/eMurN09rDC2qeEv3npkUbcJfIXN.jpg"}
+  - diff: DIFF-051
+    cases: [catalog.categories.create.missing-name]
+    status: [500, 400]
+    body: {detail: name required}
+  - diff: DIFF-052
+    cases: [user_state.progress.save.bad-position]
+    status: [500, 400]
+    body: {detail: 播放进度和时长必须是数字}
+  - diff: DIFF-053
+    cases: [updater.perform.no-release]
+    status: [500, 502]
+    body: {detail: <any>}
+  - diff: DIFF-054
+    cases: [subtitles.fonts.delete.empty-name]
+    status: [405, 404]
+    body: {detail: Not Found}
+  - diff: DIFF-065
+    cases: [scan.status.empty.normal]
+    fields: {"$.roots[*].scrape_errors": 0}
+  - diff: DIFF-068
+    cases: [artwork.cached_cover.directory-traversal]
+    status: [404, 401]
+    body: {detail: Unauthorized}
+  - diff: DIFF-090
+    cases: [scan.run.empty-root.normal]
+    fields: {"$.roots[*].runs": 0, "$.roots[*].task_id": <any>}
+  - diff: DIFF-110
+    cases: [scan.status.empty.normal]
+    fields: {"$.roots[*].cleanup_skipped": null}
+  - diff: DIFF-092
+    cases: [backup.restore.normal, backup.restore_upload.normal,
+            backup.restore_upload.corrupts-database]
+    fields: {$.orphan_count: 0}
+  - diff: DIFF-106
+    cases: [catalog.folders.normal]
+    fields:
+      "$.tree[0].children[1].display_title": Sousou no Frieren
+      "$.tree[0].children[2].display_title": Sousou no Frieren
+      "$.tree[0].display_title": Anime
+      "$.tree[2].display_title": JAV
+      "$.tree[4].children[0].display_title": "2019"
+      "$.tree[4].display_title": Movies
+  - diff: DIFF-123
+    cases: [updater.check.normal, updater.check.registry-sync]
+    fields: {$.error: GitHub 没有正常回答}
+
+# since 是第一个出现这处差异的写请求；row 是影片路径的结尾。
+database:
+  - diff: DIFF-049
+    since: artwork.movie_cover.json-branch
+    table: movies
+    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
+    columns: [cover_local, cover_remote]
+  - &complete-fields
+    diff: DIFF-060
+    since: metadata.movie_rescrape.normal
+    table: movies
+    row: "/Movie [tmdbid=603].mkv"
+    columns: [content_rating, genre, javdb_thumbnails, status, studios, tagline]
+  - <<: *complete-fields
+    since: catalog.setup_save.normal
+    row: /Game.of.Thrones.S01E01.mkv
+  - diff: DIFF-014
+    since: metadata.scraper_plugins.install.normal
+    table: scraper_plugins
+    row: corpus_probe
+    kind: missing-row
+  # 以下来自最后一次整库扫描和刮削。
+  - &episode-names
+    diff: DIFF-116
+    since: catalog.setup_save.normal
+    table: movies
+    row: "/[ANi] Sousou no Frieren - 01 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv"
+    columns: [code, clean_title, display_title, episode_number, local_metadata, review_candidates]
+  - <<: *episode-names
+    row: "/[ANi] Sousou no Frieren - 02 [1080P][Baha][WEB-DL][AAC AVC][CHT].mkv"
+  - diff: DIFF-031
+    since: catalog.setup_save.normal
+    table: movies
+    row: "/[VCB-Studio] Sword Art Online [01][Ma10p_1080p][x265_flac].mkv"
+    columns: [code, pending_review, review_candidates]
+  - diff: DIFF-031
+    since: catalog.setup_save.normal
+    table: movies
+    row: .1080p.WEB-DL.x264-AAC.mkv
+    columns: [code, review_candidates]
+  - diff: DIFF-045  # NFO 和海报都有，按原规则不再联网刮削
+    since: catalog.setup_save.normal
+    table: movies
+    row: /The.Matrix.1999.1080p.BluRay.x264.mkv
+    columns: [title, original_title, overview, release_date, duration, cover_local, cover_remote,
+              fanart_local, javdb_score, javdb_likes, javdb_thumbnails, local_metadata, tmdb_id,
+              tmdb_type, cast, crew, scraper_source, source_id, scraper_raw, genre, studios,
+              tagline, status, content_rating, code]
+  - diff: DIFF-047
+    since: catalog.setup_save.normal
+    table: movies
+    row: /__MACOSX/资源分支视频.mkv
+    columns: [title]
+
+# 与实现无关、每次运行都不同的内容。
+environment:
+  - reason: 日志内容两边本来就不同
+    cases: [scan.log.zero-lines]
+    fields: {$.lines: <any>}
+  - reason: 文件名里的时间差一秒
+    cases: [backup.create.core.normal]
+    headers: {content-disposition: 're:attachment; filename="mediatree_backup_\d{8}_\d{6}\.db"'}

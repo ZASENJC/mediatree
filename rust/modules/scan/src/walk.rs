@@ -1,6 +1,5 @@
 //! The walk over a media library (Python: `scanner.scan_media`).
 
-use std::collections::BTreeSet;
 use std::ops::ControlFlow;
 
 use mt_localmeta::{
@@ -13,7 +12,6 @@ use mt_naming::VIDEO_EXTS;
 use storage_api::args::UpsertItem;
 
 use crate::item::Folder;
-use crate::record::is_mount;
 use crate::time::local_zone;
 
 /// A media library to scan.
@@ -36,12 +34,11 @@ pub(crate) struct VideoFolder<'a> {
 }
 
 /// Visits every video until `emit` breaks: a folder's own files, then its subfolders, by name.
-/// Returns the mounts it has seen, which may include the media root.
 pub(crate) fn walk_library(
     fs: &dyn MediaFs,
     library: &Library,
     emit: &mut dyn FnMut(UpsertItem) -> ControlFlow<()>,
-) -> BTreeSet<String> {
+) {
     let root = normalize(&library.media_root);
     let zone = local_zone();
     walk_folders(&mut DirCache::new(fs), &root, &mut |dirs, found| {
@@ -55,7 +52,7 @@ pub(crate) fn walk_library(
             special_parent_levels: found.special_parent_levels,
         };
         folder.emit_items(dirs, found.listing, &found.videos, emit)
-    })
+    });
 }
 
 /// The path of every video [`walk_library`] would visit.
@@ -75,16 +72,12 @@ fn walk_folders<'fs>(
     dirs: &mut DirCache<'fs>,
     root: &str,
     visit: &mut dyn FnMut(&mut DirCache<'fs>, VideoFolder<'_>) -> ControlFlow<()>,
-) -> BTreeSet<String> {
-    let mut mounts = BTreeSet::new();
+) {
     let mut pending = vec![(root.to_owned(), String::from("."))];
     while let Some((path, levels)) = pending.pop() {
         let Some(listing) = dirs.list(&path) else {
             continue;
         };
-        if is_mount(dirs.fs(), &path) == Some(true) {
-            mounts.insert(path.clone());
-        }
         let videos = videos(&listing);
         let special_parent_levels = detect_special_parent_levels(&levels);
         if special_parent_levels.as_deref() == Some("") {
@@ -118,7 +111,6 @@ fn walk_folders<'fs>(
             break;
         }
     }
-    mounts
 }
 
 fn videos(listing: &Listing) -> Vec<&str> {

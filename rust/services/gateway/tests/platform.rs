@@ -57,7 +57,7 @@ impl Stack {
             dir,
             modules: Default::default(),
         };
-        eventually("ready", || async { harness.gateway.ready() }).await;
+        eventually("ready", || async { harness.gateway.informed() }).await;
         Self { host, harness }
     }
 
@@ -554,9 +554,10 @@ async fn internal_probes_need_the_token_and_are_not_public() {
     };
     let own = root_key().token("gateway", 1);
     let gateway = &stack.harness.gateway;
+    assert_eq!(internal(gateway, "/internal/ready", &own).await, 503);
+    gateway.set_ready();
     assert_eq!(internal(gateway, "/internal/ready", &own).await, 200);
     assert_eq!(internal(gateway, "/internal/ready", "guess").await, 401);
     let waiting = Arc::new(Gateway::starting(GatewayConfig::api_only("/tmp", "own")));
-    assert_eq!(internal(&waiting, "/internal/ready", "own").await, 503);
     assert_eq!(internal(&waiting, "/internal/health", "own").await, 200);
 }
