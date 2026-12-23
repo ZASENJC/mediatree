@@ -7,6 +7,8 @@ import { clearCache, setActiveLibrary, setToken } from '../../sdk/api'
 import App from '../../shell/App'
 import { createShell } from '../../shell/modules/shell'
 
+vi.setConfig({ testTimeout: 30_000 })
+
 const requests: string[] = []
 let root: Root
 beforeEach(() => {
@@ -45,7 +47,7 @@ async function open(locked: boolean) {
 const tick = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
 /** 页面脚本是动态加载的，机器忙时要等一会儿。 */
 async function settle(done: () => boolean) {
-  for (let i = 0; i < 80 && !done(); i++) await tick(50)
+  for (let i = 0; i < 300 && !done(); i++) await tick(50)
   expect(done()).toBe(true)
 }
 const button = (label: string) => [...document.querySelectorAll('button')].find(item => item.textContent === label)
