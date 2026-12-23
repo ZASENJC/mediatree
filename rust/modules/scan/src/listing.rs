@@ -14,7 +14,7 @@ use storage_api::args::Fingerprint;
 
 use crate::cleanup::probe_media_root;
 use crate::offline::is_not_found;
-use crate::pairing::{content, instance, Files};
+use crate::pairing::{instance, Files};
 use crate::record::fingerprint;
 use crate::walk::{subfolders, walk_folders, Folders};
 
@@ -182,9 +182,7 @@ fn is_same_file(fs: &dyn MediaFs, path: &str, now: Option<Video>, before: Option
     let (Some(now), Some(before)) = (now, before) else {
         return now.is_none() && before.is_none();
     };
-    now.file.inode == before.file.inode
-        || content(&now.file) == content(&before.file)
-        || !has_fixed_number(fs, path)
+    now.file.inode == before.file.inode || !has_fixed_number(fs, path)
 }
 
 /// Some file systems give a file another inode every time.

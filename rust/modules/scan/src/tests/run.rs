@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -51,6 +51,14 @@ pub(super) struct Movie {
     pub progress: Option<u64>,
     /// Scraped or edited.
     pub title: Option<String>,
+    /// Categories go the same ways.
+    pub tags: BTreeSet<u64>,
+}
+
+impl Movie {
+    fn is_in_use(&self) -> bool {
+        self.progress.is_some() || !self.tags.is_empty()
+    }
 }
 
 impl Memory {
@@ -127,14 +135,15 @@ impl Memory {
         let mut saved = self.movie(movie.id);
         self.movies.lock().unwrap().remove(&movie.id);
         let heir = movie.heir.as_ref().and_then(|path| rows.get(path));
-        let own = heir.map(|heir| (*heir, self.movie(*heir)));
-        let own = own.filter(|(_, own)| own.progress.is_none());
         let mut is_given = false;
-        if let Some(((heir, own), progress)) = own.zip(saved.progress) {
-            let progress = Some(progress);
-            self.give(heir, Movie { progress, ..own });
-            saved.progress = None;
-            is_given = true;
+        if let Some(heir) = heir {
+            let mut own = self.movie(*heir);
+            if own.progress.is_none() {
+                own.progress = saved.progress.take();
+                is_given = own.progress.is_some();
+            }
+            own.tags.extend(&saved.tags);
+            self.give(*heir, own);
         }
         for (batch, movies) in self.taken_back.lock().unwrap().iter() {
             if !is_given && movies.values().any(|now| *now == movie.id) {
@@ -143,7 +152,7 @@ impl Memory {
         }
         let line = json!({
             "file": movie.file,
-            "is_in_use": saved.progress.is_some(),
+            "is_in_use": saved.is_in_use(),
             "is_progress_given": is_given,
             "movie": { "id": movie.id, "path": movie.path, "media_root": media_root },
         });
@@ -179,9 +188,7 @@ impl LibraryStore for Memory {
         let in_use = rows.values().copied();
         Ok(Stored {
             rows: files.collect(),
-            in_use: in_use
-                .filter(|id| self.movie(*id).progress.is_some())
-                .collect(),
+            in_use: in_use.filter(|id| self.movie(*id).is_in_use()).collect(),
             taken_back: self.taken_back.lock().unwrap().clone(),
         })
     }

@@ -325,7 +325,9 @@ impl Case {
 
     fn rows(&self) -> String {
         let rows = self.home.rows().into_iter().map(|(path, id)| {
-            let Movie { progress, title } = self.home.movie(&path);
+            let Movie {
+                progress, title, ..
+            } = self.home.movie(&path);
             let id = self.ids.get(&id).map_or("*", String::as_str);
             let title = title.unwrap_or("-".to_owned());
             let progress = progress.map_or('-', |letter| char::from(letter as u8));
