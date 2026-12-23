@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { CardLink } from './CardLink'
 import { ModalPanel } from './ModalPanel'
 import { api, Movie, type ManualScraperName, type ScrapeSearchResponse, type ScrapeSearchResult, type ScraperInfo } from '../sdk/api'
 import { showToast } from '../shell/toast'
@@ -244,14 +245,13 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
   return (
     <>
       <div
-        onClick={() => onOpen(movie)}
         onContextMenu={handleContextMenu}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         // 屏幕外的卡片不渲染内容，外层也要有比例才有高度，否则滚动条会跳。
-        className={`glass-card apple-focus media-grid-card group cursor-pointer overflow-hidden ${coverShape}`}
+        className={`glass-card apple-focus media-grid-card group relative cursor-pointer overflow-hidden ${coverShape}`}
       >
-        <div className={`${coverShape || 'min-h-40 overflow-hidden'} relative bg-white/[0.04]`}>
+        <CardLink href={`/detail/${movie.id}`} aria-label={displayTitle} onOpen={() => onOpen(movie)} className={`has-menu ${coverShape || 'min-h-40 overflow-hidden'} relative bg-white/[0.04]`}>
           {coverState.kind === 'placeholder' || (coverStrategy !== 'auto' && coverLoadFailed) ? (
             <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-3 text-center text-xs font-medium text-white/30">
               {coverPlaceholder}
@@ -284,22 +284,6 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
             />
           )}
           <WatchedBadge watched={watched} />
-
-          {hovered && (
-            <button
-              onClick={handleToggleWatched}
-              className={`absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full shadow-lg backdrop-blur-xl transition-all ${
-                watched
-                  ? 'border border-apple-mint/40 bg-apple-mint/80 text-white'
-                  : 'border border-white/20 bg-black/50 text-white/70 hover:bg-apple-mint/80 hover:text-white hover:border-apple-mint/40'
-              }`}
-              title={watched ? '取消已看' : '标记已看'}
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </button>
-          )}
 
           {showBadges && (
           <div className="absolute right-2 top-2 z-10 flex flex-col items-end gap-1.5">
@@ -336,7 +320,22 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
           </div>
           </>
           )}
-        </div>
+        </CardLink>
+        {hovered && (
+          <button
+            onClick={handleToggleWatched}
+            className={`absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full shadow-lg backdrop-blur-xl transition-all ${
+              watched
+                ? 'border border-apple-mint/40 bg-apple-mint/80 text-white'
+                : 'border border-white/20 bg-black/50 text-white/70 hover:bg-apple-mint/80 hover:text-white hover:border-apple-mint/40'
+            }`}
+            title={watched ? '取消已看' : '标记已看'}
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </button>
+        )}
       </div>
 
       {contextMenu && (
@@ -386,9 +385,9 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
             {search.results.length > 0 && (
               <div className="grid max-h-[50vh] grid-cols-3 gap-3 overflow-y-auto">
                 {search.results.map((r, i) => (
-                  <div key={i}
+                  <button key={i} type="button"
                     onClick={() => handleSelectSearchResult(r)}
-                    className="glass-card cursor-pointer overflow-hidden transition-all hover:border-apple-blue/40 hover:shadow-glow"
+                    className="glass-card flex cursor-pointer flex-col text-left overflow-hidden transition-all hover:border-apple-blue/40 hover:shadow-glow"
                   >
                     <div className="aspect-[2/3] bg-white/[0.04]">
                       {r.poster_url ? (
@@ -401,7 +400,7 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
                       <p className="truncate text-xs font-medium text-white">{r.title}</p>
                       <p className="mt-0.5 text-[10px] text-gray-500">{r.year}{r.original_title ? ` · ${r.original_title}` : ''}</p>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}

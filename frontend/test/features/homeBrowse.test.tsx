@@ -496,7 +496,7 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
       expect(home.requests()).toHaveLength(3)
 
       const navigate = vi.spyOn(home.context, 'navigate')
-      await act(async () => { section.querySelector<HTMLElement>('.media-grid-card')!.click() })
+      await act(async () => { section.querySelector<HTMLElement>('.media-grid-card a')!.click() })
       expect(navigate).toHaveBeenCalledWith('/detail/1')
     })
 

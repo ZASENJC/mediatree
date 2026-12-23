@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSettings } from './helpers'
+import { callApi, findMovie, openSettings } from './helpers'
 
 const focusedIn = (page: Page, selector: string) =>
   expect.poll(() => page.evaluate(sel => document.activeElement?.closest(sel) !== null, selector), { message: `焦点应在 ${selector} 里` }).toBe(true)
@@ -100,6 +100,51 @@ test('手机上长按首页海报打开菜单，点别处关闭，轻点才进�
   await card.tap()
   await expect(page).toHaveURL(/\/folder\?path=.*Sword/)
   await context.close()
+})
+
+test('影片卡片、继续观看、收藏和搜索结果都是链接：键盘能进，按住 Ctrl 在新标签页打开', async ({ page, context }) => {
+  await page.goto('/')
+  const movie = await findMovie(page, 'Sword Art Online')
+  const detail = `/detail/${movie.id}`
+  await callApi(page, `/movies/${movie.id}/tags`, { method: 'POST', body: { tag: 'favorite' } })
+  await callApi(page, `/progress/${movie.id}`, { method: 'POST', body: { position: 300, duration: 1000 } })
+
+  const places: [string, string][] = [
+    ['/', '.home-continue-item'],
+    [`/folder?${new URLSearchParams({ path: movie.folder_levels, media_root: movie.media_root })}`, '.folder-episode-grid'],
+    ['/browse', '.browse-page .media-grid'],
+    ['/favorites', '.favorites-page .media-grid'],
+  ]
+  for (const [url, area] of places) {
+    await page.goto(url)
+    const link = page.locator(`${area} a[href="${detail}"]`)
+    await expect(link, url).toBeVisible()
+    const opened = context.waitForEvent('page')
+    await link.click({ modifiers: ['ControlOrMeta'] })
+    const tab = await opened
+    await expect(tab).toHaveURL(new RegExp(`${detail}$`))
+    await tab.close()
+    await expect(page).not.toHaveURL(/detail/)
+    await link.focus()
+    await page.keyboard.press('Enter')
+    await expect(page, url).toHaveURL(new RegExp(`${detail}$`))
+  }
+
+  await page.goto('/favorites')
+  const card = page.locator('.favorites-page .media-grid-card', { has: page.locator(`a[href="${detail}"]`) })
+  await card.hover()
+  await card.getByRole('button', { name: '取消收藏' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(page).toHaveURL(/favorites/)
+
+  await page.getByRole('button', { name: '展开搜索' }).click()
+  await page.getByRole('textbox', { name: '搜索' }).fill('Sword')
+  const result = page.locator(`header a[href="${detail}"]:visible`)
+  await expect(result).toBeVisible()
+  await result.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`${detail}$`))
+  await expect(result).toHaveCount(0)
 })
 
 test('弹窗里的控件都有名字', async ({ page }) => {

@@ -24,6 +24,7 @@ import type { FeatureContext, MountProps } from '../../sdk/context/types'
 import type { FolderNode, Movie } from '../../sdk/api/types'
 import { hasRootFolder, replaceRootFolder, ROOT_FOLDER } from '../../sdk/folders'
 import { WatchedBadge } from '../../components/WatchedBadge'
+import { CardLink } from '../../components/CardLink'
 import { ModalPanel } from '../../components/ModalPanel'
 import SortDropdown from '../../components/SortDropdown'
 import { useRestoreScroll } from '../../sdk/scroll'
@@ -372,10 +373,6 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
                 {movies.map((movie, index) => (
                   <div
                     key={movie.id}
-                    onClick={() => {
-                      runtime.saveScroll()
-                      ctx.navigate(`/detail/${movie.id}`)
-                    }}
                     className="glass-card apple-focus home-poster-card media-grid-card group cursor-pointer overflow-hidden"
                     style={
                       {
@@ -383,7 +380,15 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
                       } as CSSProperties
                     }
                   >
-                    <div className="relative aspect-[2/3] overflow-hidden bg-white/[0.04]">
+                    <CardLink
+                      href={`/detail/${movie.id}`}
+                      aria-label={getDisplayTitle(movie)}
+                      onOpen={() => {
+                        runtime.saveScroll()
+                        ctx.navigate(`/detail/${movie.id}`)
+                      }}
+                      className="relative aspect-[2/3] overflow-hidden bg-white/[0.04]"
+                    >
                       <img
                         src={runtime.api.coverUrl(movie.id)}
                         alt={movie.code}
@@ -420,7 +425,7 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
                           {movie.duration && <span className="shrink-0">{movie.duration}分</span>}
                         </div>
                       </div>
-                    </div>
+                    </CardLink>
                   </div>
                 ))}
               </div>

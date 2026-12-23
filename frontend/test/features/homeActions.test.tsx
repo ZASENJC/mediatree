@@ -86,7 +86,7 @@ it('继续观看在上、文件夹在下，点开进详情页', async () => {
   const [divider, grid] = ['.home-section-separator', '.home-poster-grid'].map(name => element.querySelector(name)!)
   expect(item.compareDocumentPosition(divider)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   expect(divider.compareDocumentPosition(grid)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-  await click(item)
+  await click(item.querySelector('a[href="/detail/5"]')!)
   expect(ctx.navigate).toHaveBeenCalledWith('/detail/5')
 })
 
