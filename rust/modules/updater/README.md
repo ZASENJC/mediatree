@@ -1,9 +1,38 @@
 # updater
 
-由任务卡 **E16** 实现。占位目录，**还没有 Cargo.toml**：本卡的提交里会同时加入
-`Cargo.toml` 和 `rust/Cargo.toml` 的 `members` 条目。
+检查更新、应用包更新、回滚和完整镜像更新。行为基准是 `docs/rust-refactor/specs/updater-delivery.md`，
+发布文件的格式见 `docs/rust-refactor/05-data-compat.md` §7，由 `cargo xtask` 生成。
 
-app-package and full-image updates, rollback.
+## 应用包更新
 
-所有者车道见 `docs/rust-refactor/07-workstreams.md` 第 1 节；成员列表见
-`rust/Cargo.toml` 的注释。`cargo xtask check-owners` 会检查本 README 仍然存在。
+`data/releases/current` 决定下次启动用哪个版本，**改写它是唯一的提交点**，之前的任何失败或中断都不影响正在使用的版本：
+
+1. 核对清单签名（公钥在镜像的 `/opt/mediatree/keys`，没有公钥时跳过并记警告），清单的版本必须是要装的版本。
+2. 分段下载到 `data/updates/`，断线只重试当前一段；核对 sha256。
+3. 解包到 `releases/<版本>.staging`，检查内容、版本和平台，落盘后改名。重装同一版本时与旧目录原子互换。
+4. 先写 `previous`，再写 `current`，然后请 host 重启（`POST /internal/restart`）。
+5. 新进程启动时核对运行的确实是目标版本，才报告成功并清理旧包。
+
+更新在独立任务里执行，浏览器断开也会做完；更新和回滚同一时间只做一个，另一个返回 409。
+状态存在 `data/updates/status.json`，写不进去只记日志。启动时把上次没做完的状态改成 `error` 并删除暂存目录。
+
+不提供热替换（DIFF-057 的 A 档，ROADMAP R-2）。
+
+## 完整镜像更新
+
+容器会被删掉重建，`src/docker/container.rs` 没有读到的设置就会丢失。改动前先看 `CLAUDE.md`
+“Full-image rebuild fidelity”，那里的每一条都是以前丢过数据的教训。
+
+- `src/docker/replay.rs` 生成的命令和 Compose 文件、`src/docker/script.rs` 的替换脚本与 Python 逐字节相同。
+- 执行的脚本带真实的环境变量；写进状态和日志的一律先经过 `src/redact.rs`。两者不能混用。
+- 与 Python 的两处不同：助手容器用 `docker run -d` 启动，因此启动失败能立即报告；
+  Compose 方式也会盯住新容器，站不稳就用旧镜像（标签 `zasenjc/mediatree:rollback`）换回来。
+- 替换的输出在 `data/updates/docker-update.log`。
+
+## 测试
+
+- `src/tests.rs`、`src/docker/tests.rs`、`tests/app_package.rs`、`tests/http.rs` 对照金标。
+- `tests/approved.rs` 按编号测已批准的差异改后的行为。
+- `tests/docker.rs` 用假的 `docker`（`tests/support/docker.sh`），替换脚本由 `dash` 真的执行。
+- `tests/faults.rs`、`tests/interrupted.rs` 覆盖断网、磁盘写满和各时刻的 `kill -9`。
+  写满磁盘用 `unshare` 挂一个小的 tmpfs，系统不允许用户命名空间时跳过。
