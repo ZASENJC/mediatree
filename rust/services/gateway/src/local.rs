@@ -208,6 +208,13 @@ pub(crate) fn media_token(state: &AuthState) -> Response {
     }
 }
 
+/// `408` for a client that stopped before the end of its request body.
+#[must_use]
+pub fn request_timeout() -> Response {
+    let body = json!({ "detail": "没有收到完整的请求内容，请检查网络后重试。" });
+    json_response(StatusCode::REQUEST_TIMEOUT, &body)
+}
+
 /// `503` for a module that takes no requests right now.
 #[must_use]
 pub fn module_unavailable(module: &str) -> Response {

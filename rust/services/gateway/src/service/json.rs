@@ -1,5 +1,7 @@
 //! Read a JSON object body and refuse anything else the way FastAPI does for `data: dict`.
 
+use std::time::Duration;
+
 use axum::body::{Body, Bytes};
 use axum::extract::{FromRequest, Request};
 use axum::http::{header, request::Parts, StatusCode};
@@ -9,12 +11,18 @@ use serde_json::{json, Value};
 use super::json_error;
 use crate::local;
 
+/// How long one of the gateway's own small bodies may take. Most of these routes answer
+/// strangers, so this limit covers the whole body.
+const BODY_LIMIT: Duration = Duration::from_secs(10);
+
 /// The body as an object, or the error response.
 pub(super) async fn read_object(parts: &Parts, body: Body) -> Result<Value, Box<Response>> {
     // The extractor stops at axum's 2 MiB default while frames arrive.
     let mut request = Request::new(body);
     *request.extensions_mut() = parts.extensions.clone();
-    let bytes = Bytes::from_request(request, &()).await.map_err(|error| {
+    let read = tokio::time::timeout(BODY_LIMIT, Bytes::from_request(request, &())).await;
+    let read = read.map_err(|_| Box::new(local::request_timeout()))?;
+    let bytes = read.map_err(|error| {
         if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
             let detail = json!({ "detail": "Payload Too Large" });
             Box::new(local::json_response(StatusCode::PAYLOAD_TOO_LARGE, &detail))
