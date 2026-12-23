@@ -57,7 +57,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 
 ### Before you upgrade
 
-- A full Docker image update is required; the app package cannot be used
+- A full Docker image update is required; the app package cannot be used. Replace the image on the host. Do not use the full image update in the old version's settings, which loses some container settings
 - Before upgrading, stop the container and copy the whole data directory. A "full" backup made by the old version can miss recent data, so do not rely on it
 - Uploaded Python scraper plugins stop working and must be rewritten in the new format. Libraries that used one switch to the default source, Settings says so, and existing details stay. Built-in sources are not affected
 - The first metadata run after upgrading completes movies that used to be skipped. In a large library this takes a while; the task center shows its progress and can cancel it
