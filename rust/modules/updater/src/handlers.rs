@@ -186,14 +186,14 @@ pub async fn perform(State(module): Shared, body: JsonObject) -> Result<Response
 pub async fn rollback(State(module): Shared) -> Result<Response, Failure> {
     let (message, version) = exclusive(&module, |module| async move {
         let packages = module.packages().clone();
-        let target = packages.rollback_target().ok_or_else(|| {
+        let target = module.board.rollback_target();
+        let (target, version) = target.ok_or_else(|| {
             let reason = packages.rollback_note();
             Refusal::new(
                 400,
                 reason.unwrap_or_else(|| "没有可回滚的上一版本。".to_owned()),
             )
         })?;
-        let version = packages.rollback_version();
         let switched = target.clone();
         let from_base = module.installed().source == Source::Base;
         blocking(move || packages.switch_back(&switched, from_base))

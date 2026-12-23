@@ -356,10 +356,11 @@ async fn diff_142_a_package_older_than_the_image_is_refused() {
     assert_eq!(rig.pointer("current"), "");
     assert_eq!(listing(&rig.releases()), before);
 
-    // 与镜像相同或更新的不受影响。
-    rig.point("previous", "1.3.00");
+    // 比镜像新的不受影响。
+    Package::new("1.3.02").unpack(&rig.releases().join("1.3.02"));
+    rig.point("previous", "1.3.02");
     let status = app.get("/api/update/status").await.json();
-    assert_eq!(status["rollback_version"], "1.3.00");
+    assert_eq!(status["rollback_version"], "1.3.02");
     assert_eq!(status.get("rollback_note"), None);
     assert_eq!(perform(&app, "1.3.01").await.status, 200);
     assert_eq!(rig.pointer("current"), "1.3.01");

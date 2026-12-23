@@ -91,23 +91,14 @@ impl Packages {
         note.filter(|_| self.installed(&previous))
     }
 
-    /// 能回滚到的版本：[`BASE`] 或一个已安装的、不比镜像旧的版本。
-    pub fn rollback_target(&self) -> Option<String> {
+    /// 能回滚到的版本：[`BASE`] 或一个已安装的、不比镜像旧的版本，以及它的版本号。
+    pub fn rollback_target(&self) -> Option<(String, String)> {
         let previous = self.pointer("previous");
-        let usable = if previous == BASE {
-            is_usable(&self.base)
-        } else {
-            self.installed(&previous) && self.rollback_note().is_none()
-        };
-        usable.then_some(previous)
-    }
-
-    /// 回滚目标的版本号，不能回滚时为空。
-    pub fn rollback_version(&self) -> String {
-        match self.rollback_target() {
-            Some(target) if target == BASE => self.base_version(),
-            target => target.unwrap_or_default(),
+        if previous == BASE {
+            return is_usable(&self.base).then(|| (previous, self.base_version()));
         }
+        let usable = self.installed(&previous) && self.rollback_note().is_none();
+        usable.then(|| (previous.clone(), previous))
     }
 
     pub fn base_version(&self) -> String {
