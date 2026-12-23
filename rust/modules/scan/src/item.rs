@@ -9,8 +9,8 @@ use mt_localmeta::{
 };
 use mt_naming::py::path_stem;
 use mt_naming::{
-    extract_code, extract_jav_code, generate_folder_identifier, is_loose_folder,
-    parse_anime_filename, season_from_folder, AnimeNameInfo,
+    extract_code, extract_jav_code, generate_folder_identifier, has_episode_in_words,
+    is_loose_folder, parse_anime_filename, season_from_folder, AnimeNameInfo,
 };
 use mt_store::{py_json_dumps, Value};
 use storage_api::args::UpsertItem;
@@ -65,7 +65,7 @@ impl Folder<'_> {
         for video in videos {
             let path = join(self.path, video);
             let info = parse_anime_filename(video);
-            let is_episode = !info.episode_label.is_empty();
+            let is_episode = !info.episode_label.is_empty() || has_episode_in_words(video);
             let covers = if is_loose {
                 shared.code = self.code_in([path_stem(video)]);
                 Covers::own(dirs, &path, is_episode)

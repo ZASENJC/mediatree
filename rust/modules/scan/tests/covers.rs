@@ -221,3 +221,17 @@ async fn diff_134_a_scraped_cover_only_gives_way_to_a_cover() {
     ];
     library.check(&named, "with covers in the folders");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_134_a_picture_of_an_episode_counted_in_words_is_no_cover() {
+    let (one, two) = (
+        "中文剧名/中文剧名 第一集.mkv",
+        "中文剧名/中文剧名 第二集.mkv",
+    );
+    let library = Library::new(&[one, two, "中文剧名/中文剧名 第一集.jpg"]).await;
+    library.scrape(false).await;
+    library.scan().await;
+    library.check(&[(one, SCRAPED), (two, SCRAPED)], "after a scan");
+    let numbers = "SELECT coalesce(episode_number, '-') FROM movies";
+    assert_eq!(library.rig.column(numbers), ["-", "-"]);
+}

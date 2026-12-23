@@ -66,6 +66,19 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - The first scan after upgrading records file identities. Renames and moves are recognized from the second scan on
 - Memory use is higher: about 180 MB, up from about 65 MB. Check that small devices have room
 
+### Known limits
+
+In these rare cases, progress may not follow a file that was renamed, moved or replaced, or may go to another title:
+
+- A file under 1 MB is renamed while it moves to another disk, or any file is renamed while it moves to a FAT or exFAT disk
+- Two movies have exactly the same size and modification time
+- The file of one movie record was replaced more than once, and an earlier file comes back
+- A watched file is deleted while the disk with its copy is not connected. Putting the original file back restores the progress
+- Two files with the same title and episode number but different words in the leading brackets count as the same episode, such as “[动画] 三体 第1集” and “[真人] 三体 第1集”
+- After you restore an older backup and clear a movie's progress, deleting its file and putting it back brings the old progress back
+
+The “show specials” setting of a folder does not follow when the folder is renamed. Set it again.
+
 ---
 
 ## 1.1.03 (2026-12-23)

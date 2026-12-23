@@ -75,7 +75,8 @@ pub(crate) fn find_changes(
     let missing = lots.missing;
     let mut found = pool.respelled(rows, &lots.unlisted);
     let lost = pool.same_files(lots.lost, &mut found);
-    let lost = pool.copies(lost, &mut found);
+    let is_in_use = |lost: &Lost<'_>| stored.in_use.contains(&rows[lost.index].id);
+    let lost = pool.copies(lost, is_in_use, &mut found);
 
     let owners = Owners::of(rows, recorded, files, removed);
     let displacing = pool.displacing(library, stored, &lost, &found, &owners);
@@ -291,6 +292,11 @@ fn find_removed<'a>(
         let own = own.filter(|(_, now)| now.inode == file.inode || is_copy(now));
         let path = &movie.path;
         let lost_movie = Lost { index, path, file };
+        // The scan that brought back the movie of another link has made this row.
+        let is_link = |other: &str| other != path && pool.settled.contains_key(other);
+        if row.is_some() && !movie.is_in_use && pool.same_file(&lost_movie, is_link).is_some() {
+            continue;
+        }
         // What another row has is only the same file under the same name. A movie whose
         // progress went to that row must not come back with every copy.
         let has_moved = own.is_none_or(|(_, now)| now.inode != file.inode)
@@ -310,7 +316,7 @@ fn find_removed<'a>(
         }
     }
     lost.retain(|lost| pool.alike(lost).all(|path| pool.is_open(path)));
-    pool.copies(lost, &mut found);
+    pool.copies(lost, |lost| removed[lost.index].is_in_use, &mut found);
     let mut is_found: HashSet<usize> = found.iter().map(|(index, _)| *index).collect();
     // The movie that had a path last gets the new version there.
     by_path.sort_unstable();
@@ -340,11 +346,18 @@ struct Lost<'a> {
 /// The lost files by content, without telling hard links apart.
 type Inodes = HashMap<Content, HashSet<u64>>;
 
-fn inodes(lost: &[Lost<'_>]) -> Inodes {
-    let mut inodes = Inodes::new();
-    for Lost { file, .. } in lost {
-        inodes.entry(content(file)).or_default().insert(file.inode);
+/// If only one of several copies has something of the user's, the others do not count.
+fn inodes(lost: &[Lost<'_>], is_in_use: impl Fn(&Lost<'_>) -> bool) -> Inodes {
+    let (mut inodes, mut in_use) = (Inodes::new(), Inodes::new());
+    for lost in lost {
+        let (content, inode) = instance(&lost.file);
+        inodes.entry(content).or_default().insert(inode);
+        if is_in_use(lost) {
+            in_use.entry(content).or_default().insert(inode);
+        }
     }
+    in_use.retain(|_, inodes| inodes.len() == 1);
+    inodes.extend(in_use);
     inodes
 }
 
@@ -464,7 +477,9 @@ impl<'a> Pool<'a> {
         displacing: &HashMap<&str, bool>,
     ) -> Changes {
         let mut changes = Changes::default();
-        let gone = inodes(lost);
+        let gone = inodes(lost, |lost| {
+            stored.in_use.contains(&stored.rows[lost.index].id)
+        });
         for lost in lost {
             // A scan that died has added a row for the file, but not yet noted it.
             let has_new_row = self
@@ -525,8 +540,13 @@ impl<'a> Pool<'a> {
     }
 
     /// Finds files that were moved to another disk.
-    fn copies<'l>(&mut self, lost: Vec<Lost<'l>>, found: &mut Found<'a>) -> Vec<Lost<'l>> {
-        let gone = inodes(&lost);
+    fn copies<'l>(
+        &mut self,
+        lost: Vec<Lost<'l>>,
+        is_in_use: impl Fn(&Lost<'_>) -> bool,
+        found: &mut Found<'a>,
+    ) -> Vec<Lost<'l>> {
+        let gone = inodes(&lost, is_in_use);
         self.claim(lost, found, |pool, lost| {
             pool.copy(lost, &gone, |path| pool.is_open(path))
         })
@@ -587,7 +607,8 @@ impl<'a> Pool<'a> {
     ) -> Option<&'a str> {
         let files: Vec<_> = self.alike(lost).filter(|path| is_wanted(path)).collect();
         let inodes: HashSet<u64> = files.iter().map(|path| self.files[*path].inode).collect();
-        let is_unique = gone[&content(&lost.file)].len() == 1 && inodes.len() == 1;
+        let gone = &gone[&content(&lost.file)];
+        let is_unique = gone.len() == 1 && gone.contains(&lost.file.inode) && inodes.len() == 1;
         let path = files.first().copied().filter(|_| is_unique)?;
         let has_same_name = split_path(path).1 == split_path(lost.path).1;
         (lost.file.size >= LARGE || has_same_name).then_some(path)

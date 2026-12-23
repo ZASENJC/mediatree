@@ -42,6 +42,10 @@ Note down the current image first, as in [step 1 below](#from-the-python-version
 The **Full image update** (完整镜像更新) button needs two things: `/var/run/docker.sock` mounted, and the Docker CLI in the image. The official image has no Docker CLI. You would have to build your own with `INCLUDE_DOCKER_CLI=true`.
 
 Mounting `docker.sock` gives the container full control over Docker on your machine. If you are not sure, use the two commands above.
+
+After you press the button, do not run `docker compose up` until the update page says the update is complete (更新已完成). It would remove the old container that is kept as a fallback, so a new version that does not work could no longer be undone automatically.
+
+**The power went out during an update and the service did not come back?** Open `updates/docker-update.log` in your data folder. Find the last line that reads “如果更新中断后服务没有恢复，请在宿主机执行” (if the service did not recover, run this on the host), then copy and run the command on the line below it. The old version starts again, your data is not affected, and you can repeat the update.
 :::
 
 ## From the Python version to the Rust version

@@ -5,12 +5,14 @@ mod support;
 use std::collections::BTreeMap;
 use std::fs;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
-use sdk::testkit::{eventually, ModuleProcess};
+use sdk::testkit::ModuleProcess;
 use sdk::{EventType, TaskState};
 use serde_json::json;
-use support::{Movie, Rig};
+use support::{eventually, Movie, Rig};
 
 /// The rows as they should be after `from` became `to`.
 fn renamed(movies: &[Movie], from: &str, to: &str) -> Vec<Movie> {
@@ -433,4 +435,47 @@ async fn diff_121_a_restored_backup_keeps_progress_of_files_renamed_or_deleted_s
         assert_eq!(rig.scan(&module, &root).await["removed"], 0);
         assert_eq!(rig.movies(), renamed(&before, "/Shwo/", "/Show/"));
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_111_a_library_that_never_comes_to_rest_is_not_scanned_all_the_time() {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for size in 1..=300 {
+        rig.write(&format!("anime/Show/{size:03}.mkv"), size);
+    }
+    let module = rig.spawn(1).await;
+    rig.scan(&module, &root).await;
+    let movies = rig.movies();
+    rig.watch(&movies[0], 60.0).await;
+
+    let show = rig.media.join("anime/Show");
+    let is_done = Arc::new(AtomicBool::new(false));
+    let swaps = std::thread::spawn({
+        let is_done = Arc::clone(&is_done);
+        move || {
+            let [one, other, aside] = ["001.mkv", "002.mkv", "aside"].map(|name| show.join(name));
+            let mut swaps = 0;
+            while !is_done.load(Ordering::Relaxed) {
+                fs::rename(&one, &aside).unwrap();
+                fs::rename(&other, &one).unwrap();
+                fs::rename(&aside, &other).unwrap();
+                swaps += 1;
+            }
+            swaps
+        }
+    });
+    let before = rig.world.host().tasks().len();
+    let uri = format!("/api/scan?wait=0&media_root={root}");
+    module.get(&uri).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let scans = rig.world.host().tasks().len() - before;
+    is_done.store(true, Ordering::Relaxed);
+    assert!((1..=2).contains(&scans), "{scans}");
+
+    let place = swaps.join().unwrap() % 2;
+    rig.scan(&module, &root).await;
+    let now = rig.movies();
+    assert_eq!((now.len(), now[place].id), (300, movies[0].id));
+    assert_eq!(watched(&rig), 1);
 }

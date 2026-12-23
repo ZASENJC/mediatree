@@ -7,10 +7,10 @@ use std::time::{Duration, Instant};
 
 use axum::body::{to_bytes, Body};
 use axum::extract::Request;
-use sdk::testkit::{eventually, ModuleProcess};
+use sdk::testkit::ModuleProcess;
 use sdk::{EventType, TaskState};
 use serde_json::{json, Value};
-use support::Rig;
+use support::{eventually, Rig};
 
 // DIFF-090
 #[tokio::test(flavor = "multi_thread")]

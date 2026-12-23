@@ -42,7 +42,7 @@ if docker rename "$name" "$parked" && docker rename "$next" "$name"; then
   if failure=$(docker start "$name" 2>&1); then
     if works; then
       echo 'new container stayed up; discarding rollback container'
-      if follow_latest; then note=''; fi
+      if follow_latest; then note=$note_if_latest_follows; fi
       docker rm -f "$parked" >/dev/null 2>&1
       tell done "$note"
     else

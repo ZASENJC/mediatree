@@ -3,7 +3,7 @@
 //! 默认不运行，因为要先编译其它包的程序：
 //! `cargo build -p host -p storaged -p gateway -p catalog -p user-state -p scan -p backup
 //! -p updater --bins`，然后 `cargo test -p updater --test rehearsal -- --ignored`。
-//! 全部约十五分钟：host 确认一个新版本要一分钟，`a_version_that_hangs_is_left` 要等满它的五分钟时限。
+//! 全部约二十分钟：host 确认一个新版本要一分钟，`a_version_that_hangs_is_left` 要等满它的五分钟时限。
 
 #[path = "../support/mod.rs"]
 mod support;

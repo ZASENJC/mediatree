@@ -103,6 +103,10 @@ jobs:
           cargo test --locked -p scan --test installation -- --ignored
           cargo test --locked -p updater --test rehearsal -- --ignored
           cargo test --locked -p updater --lib real -- --ignored --test-threads 1
+      - name: Disks that go away and come back
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          modules/scan/tests/real_mounts.sh
 
   rust-image:
     strategy:

@@ -447,7 +447,7 @@ impl<'a> Project<'a> {
     fn assert_reachable(&self) {
         let page = "sleep 1; curl http://tree/ && curl http://media/";
         let answer = docker(&["exec", "mt-replay-project-peer-1", "sh", "-c", page]);
-        assert_eq!(answer, r#"{"status":"ok"}200"#.repeat(2));
+        assert_eq!(answer, r#"{"status":"ok"}200 text/html"#.repeat(2));
     }
 }
 
@@ -623,7 +623,7 @@ fn diff_137_a_service_sharing_the_network_is_not_cut_off() {
     assert_eq!(settings(TREE)["Config"]["Labels"]["version"], "new");
     let page = "sleep 1; curl http://127.0.0.1/";
     let answer = docker(&["exec", "mt-replay-project-guest-1", "sh", "-c", page]);
-    assert_eq!(answer, r#"{"status":"ok"}200"#);
+    assert_eq!(answer, r#"{"status":"ok"}200 text/html"#);
     project.compose("down");
 }
 

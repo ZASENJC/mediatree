@@ -1,10 +1,11 @@
 //! Files that are renamed while the library is listed (DIFF-111).
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File};
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 
-use super::home::{Home, Numbers};
+use super::home::{age, Home, Numbers};
 
 fn episode(number: usize) -> String {
     format!("Show/S01E{number:02}.mkv")
@@ -165,4 +166,66 @@ async fn diff_111_a_folder_where_only_other_files_change_is_settled() {
     let before = progress(&home);
     assert!(!home.scan().await.is_outdated);
     assert_eq!(progress(&home), before);
+}
+
+/// The time of a folder shows nothing about changes that follow each other quickly.
+#[tokio::test]
+async fn diff_111_a_folder_that_has_just_changed_is_listed_twice() {
+    let home = home().await;
+    let mut expected = progress(&home);
+    let films = home.media.join("Films");
+    let soon = SystemTime::now() + Duration::from_secs(3600);
+    let set_time = move |folder: &Path| File::open(folder).unwrap().set_modified(soon).unwrap();
+    set_time(&films);
+    let media = home.media.clone();
+    home.when_looked_at("Films/Bambi.mkv", move || {
+        fs::rename(media.join(episode(6)), films.join("six.mkv")).unwrap();
+        set_time(&films);
+        false
+    });
+    assert!(!home.scan().await.is_outdated);
+    let six = expected.remove(&episode(6)).unwrap();
+    expected.insert("Films/six.mkv".to_owned(), six);
+    assert_eq!(progress(&home), expected);
+}
+
+/// The folder of a download client.
+#[tokio::test]
+async fn diff_111_a_folder_that_keeps_getting_new_videos_is_settled() {
+    let home = home().await;
+    let mut expected = progress(&home);
+    home.rename(&episode(6), &episode(20));
+    let six = expected.remove(&episode(6)).unwrap();
+    expected.insert(episode(20), six);
+    let show = home.media.join("Show");
+    let mut number = 100;
+    home.when_looked_at(&episode(12), move || {
+        number += 1;
+        fs::write(show.join(format!("{number}.mkv")), vec![0; number]).unwrap();
+        fs::create_dir(show.join(number.to_string())).unwrap();
+        true
+    });
+    assert!(!home.scan().await.is_outdated);
+    let mut now = progress(&home);
+    now.retain(|_, progress| progress.is_some());
+    assert_eq!(now, expected);
+}
+
+/// The file that is new in one folder has just left another one.
+#[tokio::test]
+async fn diff_111_a_new_video_from_another_folder_is_not_listed_twice() {
+    let home = home().await;
+    let mut expected = progress(&home);
+    age(&home.media);
+    let media = home.media.clone();
+    home.when_looked_at(&episode(1), move || {
+        fs::rename(media.join("Films/Alien.mkv"), media.join("Show/a.mkv")).unwrap();
+        // The time does not show that a file has left.
+        age(&media.join("Films"));
+        false
+    });
+    assert!(!home.scan().await.is_outdated);
+    let alien = expected.remove("Films/Alien.mkv").unwrap();
+    expected.insert("Show/a.mkv".to_owned(), alien);
+    assert_eq!(progress(&home), expected);
 }
