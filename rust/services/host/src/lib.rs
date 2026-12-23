@@ -63,25 +63,28 @@
 pub mod application;
 pub mod bootstrap;
 pub mod capabilities;
+mod children;
 pub mod config;
 pub mod events;
 pub mod hotswap;
 pub mod http;
 pub mod identity;
 pub mod ids;
+pub mod launcher;
 pub mod lifecycle;
 pub mod logs;
 pub mod migration;
 pub mod modules;
 pub mod plugins;
 #[cfg(target_os = "linux")]
-mod reaper;
 pub mod reset_admin;
 pub mod run_dir;
 pub mod runtime_db;
 pub mod service;
+mod signals;
 pub mod supervisor;
 pub mod tasks;
+mod trial;
 pub mod version;
 
 pub use capabilities::{Provider, Registration, Registry, Resolution};

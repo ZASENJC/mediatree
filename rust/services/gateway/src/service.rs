@@ -69,7 +69,7 @@ async fn handle(State(gateway): State<GatewayState>, request: Request) -> Respon
         Lookup::Found(route) if route.owner == "gateway" => {
             answer(&gateway, route, &parts, body, &client).await
         }
-        Lookup::Found(route) => forward::forward(&gateway, route, parts, body, client).await,
+        Lookup::Found(route) => forward::forward(&gateway, route, parts, body, client, auth).await,
         Lookup::WrongMethod(allow) => static_files::method_not_allowed(allow),
         Lookup::TrailingSlash => without_trailing_slash(&parts.uri),
         Lookup::Unknown => static_files::empty(StatusCode::NOT_FOUND),

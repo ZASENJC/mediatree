@@ -1,36 +1,62 @@
 //! `mt-host`: the container's PID 1.
 //!
-//! `mt-host` alone supervises the installation until SIGTERM or SIGINT;
-//! `mt-host reset-admin [用户名]` replaces the administrator account.
-//! It exits with 0 when it was asked to stop and with 1 when it could not start.
+//! Alone it is the launcher, which chooses a version and starts that version's
+//! `mt-host supervise`; `mt-host reset-admin [用户名]` replaces the administrator account.
 
 #![forbid(unsafe_code)]
 
 use std::process::ExitCode;
 
-use host::bootstrap::BootstrapConfig;
+use host::bootstrap::{places, BootstrapConfig};
+use host::launcher::{SUPERVISE, UNUSABLE};
+use host::service::Failure;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    match arguments[..] {
+        [] => launch(),
+        [SUPERVISE] => supervise(),
+        ["reset-admin"] => reset_admin(None),
+        ["reset-admin", name] => reset_admin(Some(name)),
+        _ => refuse("用法：mt-host [reset-admin [用户名]]（密码从标准输入读取）"),
+    }
+}
+
+fn launch() -> ExitCode {
+    let places = match places() {
+        Ok(places) => places,
+        Err(error) => return refuse(&error.to_string()),
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
+    match runtime.map(|runtime| runtime.block_on(host::launcher::run(places))) {
+        Ok(Ok(status)) => ExitCode::from(status),
+        Ok(Err(reason)) => refuse(&reason),
+        Err(error) => no_runtime(&error),
+    }
+}
+
+fn supervise() -> ExitCode {
     let config = match BootstrapConfig::from_env() {
         Ok(config) => config,
         Err(error) => return refuse(&error.to_string()),
     };
-    match arguments[..] {
-        [] => {}
-        ["reset-admin"] => return reset_admin(None, &config),
-        ["reset-admin", name] => return reset_admin(Some(name), &config),
-        _ => return refuse("用法：mt-host [reset-admin [用户名]]（密码从标准输入读取）"),
+    let runtime = tokio::runtime::Runtime::new();
+    match runtime.map(|runtime| runtime.block_on(host::service::serve(config))) {
+        Ok(Ok(())) => ExitCode::SUCCESS,
+        Ok(Err(Failure::Broken(reason))) => refuse(&reason),
+        Ok(Err(Failure::Unusable(reason))) => {
+            let _ = refuse(&reason);
+            ExitCode::from(UNUSABLE)
+        }
+        Err(error) => no_runtime(&error),
     }
-    let runtime = match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime,
-        Err(error) => return refuse(&format!("无法启动异步运行时：{error}")),
-    };
-    match runtime.block_on(host::service::serve(config)) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(reason) => refuse(&reason),
-    }
+}
+
+fn no_runtime(error: &std::io::Error) -> ExitCode {
+    refuse(&format!("无法启动异步运行时：{error}"))
 }
 
 fn refuse(reason: &str) -> ExitCode {
@@ -38,8 +64,11 @@ fn refuse(reason: &str) -> ExitCode {
     ExitCode::from(1)
 }
 
-fn reset_admin(name: Option<&str>, config: &BootstrapConfig) -> ExitCode {
-    match host::reset_admin::run(name, config) {
+fn reset_admin(name: Option<&str>) -> ExitCode {
+    let done = BootstrapConfig::from_env()
+        .map_err(|error| error.to_string())
+        .and_then(|config| host::reset_admin::run(name, &config));
+    match done {
         Ok(text) => {
             println!("{text}");
             ExitCode::SUCCESS

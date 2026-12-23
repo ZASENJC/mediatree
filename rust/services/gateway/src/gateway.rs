@@ -268,6 +268,7 @@ pub struct Gateway {
     index_html: Option<String>,
     pub(crate) host: Option<HostClient>,
     stopping: watch::Sender<bool>,
+    account_changed: watch::Sender<()>,
     /// Configuration fixed at startup.
     pub config: GatewayConfig,
 }
@@ -312,6 +313,7 @@ impl Gateway {
             files,
             host: HostClient::new(&config),
             stopping: watch::Sender::new(false),
+            account_changed: watch::Sender::new(()),
             config,
         };
         gateway.publish(RoutingTable::empty());
@@ -357,7 +359,22 @@ impl Gateway {
 
     /// Replace the credentials. Tokens signed with the old ones stop working.
     pub fn set_auth(&self, config: &AuthConfig) {
-        self.auth.store(Arc::new(AuthSnapshot::new(config, 0)));
+        self.put_in_force(Arc::new(AuthSnapshot::new(config, 0)));
+    }
+
+    pub(crate) fn put_in_force(&self, auth: Arc<AuthSnapshot>) {
+        self.auth.store(auth);
+        self.account_changed.send_replace(());
+    }
+
+    /// Resolves once sessions of `auth` are no longer accepted.
+    pub(crate) fn signed_out(
+        &self,
+        auth: Arc<AuthSnapshot>,
+    ) -> impl std::future::Future<Output = ()> + Send + 'static {
+        let mut changed = self.account_changed.subscribe();
+        let current = Arc::clone(&self.auth);
+        async move { while current.load().same_account(&auth) && changed.changed().await.is_ok() {} }
     }
 
     /// The current auth snapshot.

@@ -16,6 +16,17 @@ pub(super) async fn health() -> Json<Value> {
     Json(json!({ "ok": true }))
 }
 
+/// Ends everything and lets the launcher choose the version to start. Asking again while
+/// that goes on changes nothing.
+pub(super) async fn restart(
+    State(state): State<Arc<AppState>>,
+    caller: Caller,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    caller.only(&["updater"])?;
+    state.restart.notify_one();
+    Ok((StatusCode::ACCEPTED, Json(json!({ "ok": true }))))
+}
+
 pub(super) async fn modules(State(state): State<Arc<AppState>>, _caller: Caller) -> Json<Value> {
     let modules: Vec<Value> = state
         .supervisor

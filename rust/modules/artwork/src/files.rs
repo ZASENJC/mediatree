@@ -53,6 +53,11 @@ impl Files {
     }
 
     #[must_use]
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
+    }
+
+    #[must_use]
     pub fn directory(&self, shelf: Shelf) -> PathBuf {
         self.data_dir.join(shelf.directory())
     }

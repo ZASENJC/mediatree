@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use mt_store::queries::artwork::artwork_references;
+use mt_store::queries::artwork::{artwork_references, ArtworkReference};
 use mt_store::queries::QueryError;
 use mt_store::ReadOnlyStore;
 use sdk::Database;
@@ -106,20 +106,31 @@ impl Cleanup {
         let files = self.files.clone();
         let listed = sdk::web::blocking(move || {
             files.sweep();
-            Shelf::ALL.map(|shelf| files.entries(shelf))
+            let entries = Shelf::ALL.map(|shelf| files.entries(shelf));
+            (entries, archived_keys(&files))
         });
-        let [covers, stills, snapshots] = listed.await;
+        let ([covers, stills, snapshots], archived) = listed.await;
         let with_paths = stills.iter().chain(&snapshots).any(is_settled);
         let used = database
             .read(move |store| References::read(store, with_paths))
             .await;
-        let used = match used {
+        let mut used = match used {
             Ok(used) => used,
             Err(error) => {
                 tracing::warn!(%error, "读不到影片，没有清理图片");
                 return;
             }
         };
+        // 影片可能在读数据库的前后移进或移出存档，所以前后各读一次。
+        let files = self.files.clone();
+        let again = sdk::web::blocking(move || archived_keys(&files)).await;
+        match archived.and_then(|keys| Ok((keys, again?))) {
+            Ok((before, after)) => used.keys.extend(before.into_iter().chain(after)),
+            Err(error) => {
+                tracing::warn!(%error, "读不到已移除影片的存档，没有清理图片");
+                return;
+            }
+        }
         let cleanup = self.clone();
         let (count, bytes) = sdk::web::blocking(move || {
             let mut removed = (0, 0);
@@ -181,6 +192,29 @@ fn is_settled(entry: &Entry) -> bool {
     entry.age > GRACE
 }
 
+/// 存档里的影片随时可能恢复，它们的图片也算有人使用（DIFF-121）。
+fn archived_keys(files: &Files) -> io::Result<HashSet<String>> {
+    let mut keys = HashSet::new();
+    mt_store::removed::artwork_references(files.data_dir(), |movie| {
+        keys.extend(movie.cover_local.and_then(keys::stored).map(str::to_owned));
+        keys.extend(image_keys(&movie));
+    })?;
+    Ok(keys)
+}
+
+/// 封面以外的本地图片，以及远程封面的缓存。
+fn image_keys<'row>(movie: &ArtworkReference<'row>) -> impl Iterator<Item = String> + use<'row> {
+    let images = [
+        movie.fanart_local,
+        movie.episode_still,
+        movie.episode_still_local,
+    ];
+    let local = images.into_iter().flatten().filter_map(keys::stored);
+    local
+        .map(str::to_owned)
+        .chain(movie.cover_remote.map(keys::digest))
+}
+
 /// 数据库里引用的图片。
 #[derive(Debug, Default)]
 struct References {
@@ -195,19 +229,7 @@ impl References {
         artwork_references(store.connection(), |movie| {
             used.covers
                 .extend(movie.cover_local.and_then(keys::stored).map(str::to_owned));
-            let images = [
-                movie.fanart_local,
-                movie.episode_still,
-                movie.episode_still_local,
-            ];
-            used.keys.extend(
-                images
-                    .into_iter()
-                    .flatten()
-                    .filter_map(keys::stored)
-                    .map(str::to_owned),
-            );
-            used.keys.extend(movie.cover_remote.map(keys::digest));
+            used.keys.extend(image_keys(&movie));
             if with_paths {
                 used.paths.push(movie.path.to_owned());
             }
