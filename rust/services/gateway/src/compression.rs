@@ -290,6 +290,11 @@ pub(crate) async fn validator_response(
         // content, even when its selected representation is the unchanged identity.
         response.headers_mut().remove("content-digest");
         response.headers_mut().remove("content-md5");
+        if selection.policy == Policy::Compress {
+            // The client may hold either coding, depending on whether an encoder was free.
+            // A cache copies the fields of a 304 and would relabel the bytes it has.
+            response.headers_mut().remove(header::CONTENT_ENCODING);
+        }
         *response.status_mut() = StatusCode::NOT_MODIFIED;
     }
     metadata_only(response)

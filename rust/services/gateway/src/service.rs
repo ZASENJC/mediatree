@@ -306,10 +306,6 @@ pub(crate) async fn compress_layer(
     response
 }
 
-/// Routing has already determined that the owner cannot receive traffic (04 §7).
-#[derive(Clone, Copy)]
-pub(crate) struct OfflineModule;
-
 /// The module acknowledged a request whose body is still being transmitted.
 #[derive(Clone, Copy)]
 struct DuplexUpload;
