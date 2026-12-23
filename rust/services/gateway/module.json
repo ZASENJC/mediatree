@@ -23,7 +23,7 @@
   "config_keys": ["auth_user", "auth_password_hash"],
   "state_version": 1,
   "resources": { "rss_soft_mb": 64 },
-  "health": { "ready_timeout_ms": 10000 },
+  "health": { "ready_timeout_ms": 20000 },
   "drain": { "mode": "requests", "timeout_ms": 30000 },
   "hot_swap": "restart-only",
   "files": []

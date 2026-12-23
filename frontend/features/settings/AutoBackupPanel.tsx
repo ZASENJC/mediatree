@@ -63,7 +63,6 @@ function BackupRow({ file, disabled, onRestore, onDelete }: {
 export function AutoBackupPanel() {
   const [schedule, setSchedule] = useState<BackupSchedule | null>(null)
   const [files, setFiles] = useState<BackupFile[]>([])
-  const [note, setNote] = useState('')
   const [working, setWorking] = useState(false)
   const { restore: runRestore, waiting, reloadButton } = useRestore()
   const busy = working || waiting
@@ -73,10 +72,9 @@ export function AutoBackupPanel() {
   const [message, setMessage] = useState('')
 
   const reload = useCallback(async () => {
-    const [nextSchedule, stored] = await Promise.all([platformApi.backupSchedule(), platformApi.backups()])
+    const [nextSchedule, { backups }] = await Promise.all([platformApi.backupSchedule(), platformApi.backups()])
     setSchedule(nextSchedule)
-    setFiles(stored.backups)
-    setNote(stored.note || '')
+    setFiles(backups)
   }, [])
 
   useEffect(() => { reload().catch(() => {}) }, [reload])
@@ -147,7 +145,6 @@ export function AutoBackupPanel() {
           {backingUp ? '正在备份...' : '立即备份'}
         </button>
       </div>
-      {note && <p className="mt-2 text-xs leading-relaxed text-gray-500">{note}</p>}
       {schedule.last_error && <p className="mt-1 break-words text-xs text-red-400">上次自动备份失败：{schedule.last_error}</p>}
       {files.length > 0 && (
         <ul className="mt-3 space-y-2" aria-label="服务器上的备份">

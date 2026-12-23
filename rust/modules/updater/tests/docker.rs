@@ -216,9 +216,9 @@ async fn a_compose_project_is_updated_in_place() {
     assert_secret_is_hidden(&rig, &reply);
 }
 
-/// Python 在 Compose 方式下没有回滚：新镜像起不来，服务就停在那里。
+/// DIFF-125：Python 在 Compose 方式下没有回滚：新镜像起不来，服务就停在那里。
 #[tokio::test(flavor = "multi_thread")]
-async fn a_compose_project_returns_to_its_old_image() {
+async fn diff_125_a_compose_project_returns_to_its_old_image() {
     for (fault, value) in [
         ("compose_exit", "1"),
         ("running", "false"),
@@ -245,6 +245,21 @@ async fn a_compose_project_returns_to_its_old_image() {
             "{fault}: {calls:#?}"
         );
     }
+}
+
+/// DIFF-125：Python 等助手容器做完才回答，而助手容器会先停掉正在回答的容器。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_125_the_answer_does_not_wait_for_the_helper() {
+    let (rig, docker) = prepared(container).await;
+    let app = rig.app().await;
+    assert_eq!(update(&app).await.status, 200);
+    assert!(docker.calls().contains(&"helper".to_owned()));
+    // 助手容器还要观察新容器一段时间。
+    assert_eq!(docker.read("finished"), "");
+    eventually("the helper finishes", || {
+        !docker.read("finished").is_empty()
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -302,6 +317,28 @@ async fn success_is_reported_by_the_new_container() {
     let status = app.get("/api/update/status").await.json();
     assert_eq!(status["status"], "success");
     assert_eq!(status["version"], "1.2.00");
+}
+
+/// DIFF-127：换成旧镜像没有成功，或应用包比要换的镜像新时，Python 会报告成功。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_127_an_image_that_was_not_replaced_is_a_failure() {
+    for (image, package, chosen) in [("1.2.00", "", "1.1.09"), ("1.1.00", "1.1.12", "1.1.10")] {
+        let mut rig = Rig::new(image).await;
+        if !package.is_empty() {
+            rig.run_package(package);
+        }
+        let restarting = json!({
+            "status": "restarting", "version": chosen, "update_type": "docker-image",
+        });
+        fs::write(rig.updates().join("status.json"), restarting.to_string()).unwrap();
+        for _ in 0..2 {
+            let app = rig.app().await;
+            let status = app.get("/api/update/status").await.json();
+            assert_eq!(status["status"], "error", "{status}");
+            assert_eq!(status["version"], chosen);
+            assert!(text(&status["message"]).starts_with("完整镜像更新未生效"));
+        }
+    }
 }
 
 /// 拉取镜像时进程被杀，容器还没有动过，重启后可以重来。

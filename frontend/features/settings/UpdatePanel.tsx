@@ -14,6 +14,11 @@ import {
 import type { Updates } from './useUpdates'
 
 const VISIBLE_VERSIONS = 3
+const RUNNING = ['downloading', 'verifying', 'installing', 'restarting']
+
+function askSwitch(updates: Updates, { version, name }: NonNullable<Updates['switchTo']>) {
+  if (confirm(`切换到${name}？服务会自动重启，媒体库、观看记录和设置都不会变。`)) void updates.rollback(version)
+}
 
 /** 正在进行的更新若属于这个版本，返回它的进度。 */
 function progressFor(progress: UpdateStatus | null, v: VersionEntry): UpdateStatus | null {
@@ -43,14 +48,11 @@ function VersionCard({ v, isLatest, updates, onShowChangelog }: {
   const progressPercent = activeUpdate?.total
     ? Math.min(100, Math.round((activeUpdate.downloaded / activeUpdate.total) * 100))
     : 0
-  const canRollbackToThis = Boolean(progress?.can_rollback && !isCurrent && normalizeVersion(progress.rollback_version) === versionKey)
-  const performing = updates.performing === v.version
+  const switchTo = !isCurrent && updates.switchTo?.version === versionKey ? updates.switchTo : null
+  const performing = normalizeVersion(updates.performing || '') === versionKey
   const isBusy = performing || Boolean(activeUpdate && activeUpdate.status !== 'error')
   const dockerErrorGuide = activeUpdate?.status === 'error' ? getDockerUpdateGuide(activeUpdate.message) : ''
 
-  const askRollback = () => {
-    if (confirm('确定要回滚到 ' + name + ' 吗？服务将自动重启。')) void updates.rollback(v.version)
-  }
   const askPackage = () => {
     if (confirm('确定要' + (isOlderVersion ? '回滚到' : '切换到') + ' ' + name + ' 吗？容器将自动重启。')) {
       void updates.installPackage(v.version, isOlderVersion)
@@ -107,14 +109,14 @@ function VersionCard({ v, isLatest, updates, onShowChangelog }: {
         >
           更新日志
         </button>
-        {canRollbackToThis ? (
+        {switchTo ? (
           <button
             type="button"
-            onClick={askRollback}
+            onClick={() => askSwitch(updates, switchTo)}
             disabled={isBusy}
             className={btnDark + " px-2 py-1 text-xs disabled:opacity-50"}
           >
-            {performing ? '回滚中...' : '回滚此版本'}
+            {isOlderVersion ? (performing ? '回滚中...' : '回滚此版本') : (performing ? '切换中...' : '切换到此版本')}
           </button>
         ) : !isCurrent && !v.requires_image_update ? (
           <button
@@ -182,7 +184,7 @@ function VersionCard({ v, isLatest, updates, onShowChangelog }: {
 }
 
 export function UpdatePanel({ updates }: { updates: Updates }) {
-  const { checking, result, message, progress, check } = updates
+  const { checking, result, installed, message, progress, switchTo, check } = updates
   const [changelogVersion, setChangelogVersion] = useState<string | null>(null)
   const versions = (result?.versions || []).slice(0, VISIBLE_VERSIONS)
   const imageUpdateFailed = progress?.status === 'error' && progress.update_type === 'docker-image'
@@ -206,22 +208,34 @@ export function UpdatePanel({ updates }: { updates: Updates }) {
       </div>
 
       <div className="mb-3 grid grid-cols-1 gap-2 text-xs text-gray-500 sm:grid-cols-3">
-        <p>
-          当前版本：
-          <span className="font-medium text-white">
-            {result?.current_version || '...'}
-          </span>
-        </p>
+        <div className={"flex flex-wrap items-center gap-x-3 gap-y-1.5" + (switchTo ? " sm:col-span-3" : "")}>
+          <p>
+            当前版本：
+            <span className="font-medium text-white">
+              {installed?.current_version || '...'}
+            </span>
+          </p>
+          {switchTo && (
+            <button
+              type="button"
+              onClick={() => askSwitch(updates, switchTo)}
+              disabled={updates.performing !== null || RUNNING.includes(progress?.status || '')}
+              className={btnDark + " px-2 py-1 text-xs disabled:opacity-50"}
+            >
+              {updates.performing === switchTo.version || progress?.status === 'restarting' ? '切换中...' : `切换到${switchTo.name}`}
+            </button>
+          )}
+        </div>
         <p>
           运行来源：
           <span className="font-medium text-white">
-            {sourceLabel(result?.current_source)}
+            {sourceLabel(installed?.current_source)}
           </span>
         </p>
         <p>
           镜像内置版本：
           <span className="font-medium text-white">
-            {result?.base_version || '...'}
+            {installed?.base_version || '...'}
           </span>
         </p>
       </div>

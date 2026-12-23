@@ -364,6 +364,124 @@ async fn a_player_with_the_right_password_is_never_slowed_down() {
     assert_ne!(stack.get("/api/stream/5", &wrong).await.status, 200);
 }
 
+/// A free port, so that a test can knock before the gateway has announced it.
+fn free_port() -> u16 {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap().port()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_port_opens_when_the_host_has_answered() {
+    let dir = TempDir::new("late-host");
+    let host = StubHost::start(dir.path(), "configured");
+    host.configure(|stored| {
+        stored.user = "admin".into();
+        stored.hash = password_hash(PASSWORD);
+    });
+    host.stop();
+    let port = free_port();
+    let listen = format!("127.0.0.1:{port}");
+    let own = dir.path().join("gateway/1.sock");
+    let token = root_key().token("gateway", 1);
+    let waiting = async {
+        eventually("the process runs", || async {
+            support::probe(&own, "/internal/health", &token).await == Some(200)
+        })
+        .await;
+        for _ in 0..5 {
+            assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err());
+            let ready = support::probe(&own, "/internal/ready", &token).await;
+            assert_eq!(ready, Some(503));
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        host.listen();
+    };
+    let extra = [("MT_LISTEN", listen.as_str())];
+    let (binary, ()) = tokio::join!(Binary::start(dir.path(), &host, &extra), waiting);
+    // The very first request finds everything in place.
+    let signed_in = [("authorization", basic_header("admin", PASSWORD))];
+    let signed_in = signed_in
+        .each_ref()
+        .map(|(name, value)| (*name, value.as_str()));
+    let answer = call(binary.port, "GET", "/api/config", &signed_in, "").await;
+    assert_eq!(answer.status, 200);
+    let ready = support::probe(&own, "/internal/ready", &token).await;
+    assert_eq!(ready, Some(200));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn diff_124_without_the_host_the_port_opens_late_and_health_fails_until_it_answers() {
+    let dir = TempDir::new("no-host");
+    let storaged = MockModule::start(dir.path(), "storaged", Reply::json("{}")).await;
+    let host = StubHost::start(dir.path(), "setup");
+    host.stop();
+    let extra = [("MT_STORAGED_SOCKET", storaged.socket.to_str().unwrap())];
+    let started = Instant::now();
+    let binary = Binary::start(dir.path(), &host, &extra).await;
+    assert!(started.elapsed() > Duration::from_secs(9));
+    binary.ready(dir.path()).await;
+    let get = |path: &'static str| call(binary.port, "GET", path, &[], "");
+    assert_eq!(get("/api/auth/status").await.status, 503);
+    let health = get("/api/health").await;
+    assert_eq!(health.status, 503);
+    let checks = json!({ "database": true, "data_dir_writable": true });
+    assert_eq!(
+        health.json(),
+        json!({ "status": "error", "checks": checks, "detail": "服务尚未就绪" })
+    );
+    let log = binary.log.lock().unwrap().clone();
+    assert!(log.contains("先开放端口"), "{log}");
+
+    host.listen();
+    eventually("the gateway is healthy", || async {
+        get("/api/health").await.status == 200
+    })
+    .await;
+    assert_eq!(get("/api/auth/status").await.status, 200);
+
+    // What the host said once stays in force while it is away.
+    host.stop();
+    eventually("the gateway has noticed", || async {
+        let log = binary.log.lock().unwrap();
+        log.matches("no route updates from the host").count() == 2
+    })
+    .await;
+    let health = get("/api/health").await;
+    assert_eq!(health.status, 200);
+    assert_eq!(health.json(), json!({ "status": "ok", "checks": checks }));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn waiting_for_the_host_delays_neither_a_port_conflict_nor_a_stop() {
+    let dir = TempDir::new("waiting");
+    let host = StubHost::start(dir.path(), "setup");
+    host.stop();
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let taken = taken.local_addr().unwrap().to_string();
+    let mut conflict = Binary::command(dir.path(), &host, &[("MT_LISTEN", &taken)]);
+    let output = tokio::time::timeout(Duration::from_secs(5), conflict.output());
+    let output = output.await.expect("fails at once").unwrap();
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains(&format!("无法监听 {taken}")), "{error}");
+
+    let child = Binary::command(dir.path(), &host, &[]).spawn().unwrap();
+    let mut waiting = Binary {
+        child,
+        port: 0,
+        log: Default::default(),
+    };
+    let own = dir.path().join("gateway/1.sock");
+    let token = root_key().token("gateway", 1);
+    eventually("the process runs", || async {
+        support::probe(&own, "/internal/health", &token).await == Some(200)
+    })
+    .await;
+    waiting.terminate();
+    let exit = tokio::time::timeout(Duration::from_secs(4), waiting.child.wait());
+    assert!(exit.await.expect("stops at once").unwrap().success());
+}
+
 #[tokio::test]
 async fn without_an_identity_the_binary_refuses_to_start() {
     let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_mt-gateway"))

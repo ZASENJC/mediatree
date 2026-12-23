@@ -124,18 +124,19 @@ impl Packages {
         Ok(())
     }
 
-    /// 启用已经解包到暂存目录的版本。`runtime` 是正在运行的版本，`from_base` 表示它来自镜像。
-    pub fn activate(&self, version: &str, runtime: &str, from_base: bool) -> io::Result<()> {
+    /// 启用已经解包到暂存目录的版本。`from_base` 表示正在运行的是镜像内置版本，
+    /// 这时 `current` 可能还指向一个更旧的应用包。
+    pub fn activate(&self, version: &str, from_base: bool) -> io::Result<()> {
         let staging = self.staging(version);
         // 先落盘再改名和改指针，否则断电后指针可能指向空文件。
         rustix::fs::syncfs(fs::File::open(&staging)?)?;
         self.move_in(&staging, &self.releases.join(version))?;
         rustix::fs::syncfs(fs::File::open(&self.releases)?)?;
         let current = self.pointer("current");
-        if current != version && self.installed(&current) {
-            self.point("previous", &current)?;
-        } else if from_base && runtime != version {
+        if from_base {
             self.point("previous", BASE)?;
+        } else if current != version && self.installed(&current) {
+            self.point("previous", &current)?;
         }
         self.forget_attempts()?;
         self.point("current", version)
@@ -157,10 +158,12 @@ impl Packages {
         }
     }
 
-    /// 切回上一个版本，返回它的指针值。
-    pub fn switch_back(&self, target: &str) -> io::Result<()> {
+    /// 切换到 [`Self::rollback_target`]。`from_base` 同 [`Self::activate`]。
+    pub fn switch_back(&self, target: &str, from_base: bool) -> io::Result<()> {
         let current = self.pointer("current");
-        if !current.is_empty() {
+        if from_base {
+            self.point("previous", BASE)?;
+        } else if !current.is_empty() {
             self.point("previous", &current)?;
         }
         self.forget_attempts()?;

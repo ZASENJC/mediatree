@@ -1,5 +1,6 @@
 //! One scan of one library.
 
+use std::collections::HashSet;
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
@@ -7,14 +8,15 @@ use std::sync::Arc;
 
 use mt_localmeta::MediaFs;
 use mt_store::queries::scan::KnownFile;
-use storage_api::args::{MovieMove, UpsertItem};
+use storage_api::args::{MovieMove, RemovedFile, RestoredFile, UpsertItem};
 use storage_api::MAX_UPSERT_ITEMS;
 use tokio::sync::mpsc;
 use tokio::task::{spawn_blocking, JoinError};
 
-use crate::cleanup::{plan_cleanup, CleanupPlan, CleanupReport};
-use crate::record::{Fingerprint, Snapshot};
-use crate::renames::Known;
+use crate::cleanup::{conclude, CleanupPlan, CleanupReport};
+use crate::known::Known;
+use crate::pairing::{requests, Changes, Files};
+use crate::record::fingerprint;
 use crate::walk::{walk_library, Library};
 
 /// Rows per `scan.upsert_movies` command.
@@ -22,6 +24,10 @@ pub(crate) const BATCH_SIZE: usize = 200;
 
 /// Batches the walk may prepare ahead of the writer.
 const BATCHES_AHEAD: usize = 2;
+
+/// Why rows were not removed, in words for the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Refused(pub String);
 
 /// The rows of a library. Writes must run under its lease.
 pub(crate) trait LibraryStore {
@@ -33,26 +39,34 @@ pub(crate) trait LibraryStore {
         media_root: &str,
     ) -> impl Future<Output = Result<Vec<KnownFile>, Self::Error>> + Send;
 
-    /// Gives rows the new path of their renamed file.
+    /// Gives rows the new path of their renamed file. Returns the ids of those that stay
+    /// where they are.
     fn move_movies(
         &self,
         media_root: &str,
         moves: Vec<MovieMove>,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+    ) -> impl Future<Output = Result<Vec<i64>, Self::Error>> + Send;
 
-    /// Writes one batch; it may be written again by a later scan.
+    /// Brings back removed rows whose file is there again, and returns how many.
+    fn restore_movies(
+        &self,
+        media_root: &str,
+        movies: Vec<RestoredFile>,
+    ) -> impl Future<Output = Result<usize, Self::Error>> + Send;
+
+    /// Writes one batch; it may be written again by a later scan. Returns the ids.
     fn upsert_movies(
         &self,
         items: Vec<UpsertItem>,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+    ) -> impl Future<Output = Result<Vec<i64>, Self::Error>> + Send;
 
-    /// Removes rows and returns how many there were.
+    /// Puts rows away and returns how many there were.
     fn remove_movies(
         &self,
         media_root: &str,
-        ids: Vec<i64>,
+        movies: Vec<RemovedFile>,
         report: CleanupReport,
-    ) -> impl Future<Output = Result<i64, Self::Error>> + Send;
+    ) -> impl Future<Output = Result<Result<i64, Refused>, Self::Error>> + Send;
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -70,7 +84,7 @@ pub(crate) struct ScanSummary {
 /// What the walk found besides the rows it sent.
 #[derive(Default)]
 struct Walked {
-    snapshot: Snapshot,
+    files: Files,
     has_renamed_files: bool,
 }
 
@@ -87,81 +101,135 @@ pub(crate) async fn scan_library<S: LibraryStore>(
     data_dir: PathBuf,
 ) -> Result<ScanSummary, S::Error> {
     let media_root = library.media_root.clone();
-    let known = apply_renames(store, &fs, &library, data_dir).await?;
+    let mut summary = ScanSummary::default();
+    let known = prepare(store, &fs, &library, data_dir, &mut summary).await?;
 
     let (sender, mut batches) = mpsc::channel(BATCHES_AHEAD);
     let walk = spawn_blocking({
         let (fs, known) = (Arc::clone(&fs), Arc::clone(&known));
         move || send_batches(fs.as_ref(), &library, &known, &sender)
     });
-    let mut total = 0;
+    let mut written = Vec::new();
     while let Some(batch) = batches.recv().await {
         let batch: Vec<UpsertItem> = batch;
-        total += batch.len();
-        store.upsert_movies(batch).await?;
+        let paths: Vec<_> = batch.iter().map(|item| item.path.clone()).collect();
+        let ids = store.upsert_movies(batch).await?;
+        written.extend(ids.into_iter().zip(paths));
     }
     // A walk that panicked has seen only part of the library.
     let walked = walk.await?;
+    summary.total = written.len();
+    summary.is_outdated = walked.has_renamed_files;
 
-    let judged = spawn_blocking({
-        let known = Arc::clone(&known);
-        move || {
-            let fs = fs.as_ref();
-            let has_lost_files = known.has_lost_files(fs, &walked.snapshot);
-            let is_outdated = walked.has_renamed_files || has_lost_files;
-            (
-                plan_cleanup(fs, &known, total),
-                is_outdated,
-                walked.snapshot,
-            )
-        }
-    });
-    let (plan, is_outdated, walked) = judged.await?;
-    let mut summary = ScanSummary {
-        total,
-        is_outdated,
-        ..ScanSummary::default()
-    };
-    let mut removed = Vec::new();
-    match plan {
-        CleanupPlan::Nothing => {}
-        CleanupPlan::Skip { reason } => summary.cleanup_skipped = Some(reason),
-        CleanupPlan::Remove { ids, report, kept } => {
-            removed.clone_from(&ids);
-            summary.cleanup_skipped = kept;
-            summary.removed = store.remove_movies(&media_root, ids, report).await?;
-            tracing::info!(
-                "Scan cleanup: removed {} deleted files from {media_root}",
-                summary.removed
-            );
-        }
-    }
-    spawn_blocking(move || known.save(walked, &removed)).await?;
+    let (plan, is_outdated) = spawn_blocking(move || {
+        // The walk is over, so nobody else has it.
+        let mut known = Arc::unwrap_or_clone(known);
+        conclude(fs.as_ref(), &mut known, &walked.files, &written)
+    })
+    .await?;
+    summary.is_outdated |= is_outdated;
+    summary.add_notice(plan.notice.clone());
+    remove(store, &media_root, plan, &mut summary).await?;
     Ok(summary)
 }
 
-/// Reads the rows and gives those of renamed files their new path.
-async fn apply_renames<S: LibraryStore>(
+impl ScanSummary {
+    fn add_notice(&mut self, notice: Option<String>) {
+        let notices: Vec<_> = self
+            .cleanup_skipped
+            .take()
+            .into_iter()
+            .chain(notice)
+            .collect();
+        self.cleanup_skipped = (!notices.is_empty()).then(|| notices.join(" "));
+    }
+}
+
+/// Removes rows until the archive refuses some. Returns whether all of them are gone.
+async fn remove<S: LibraryStore>(
+    store: &S,
+    media_root: &str,
+    plan: CleanupPlan,
+    summary: &mut ScanSummary,
+) -> Result<bool, S::Error> {
+    for movies in plan.movies.chunks(MAX_UPSERT_ITEMS) {
+        let removed = store.remove_movies(media_root, movies.to_vec(), plan.report);
+        match removed.await? {
+            Ok(removed) => {
+                summary.removed += removed;
+                tracing::info!("Scan cleanup: removed {removed} deleted files from {media_root}");
+            }
+            Err(Refused(reason)) => {
+                tracing::warn!("Scan cleanup stopped for {media_root}: {reason}");
+                summary.add_notice(Some(reason));
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// Reads the rows, gives those of renamed files their new path and brings back removed ones.
+async fn prepare<S: LibraryStore>(
     store: &S,
     fs: &Arc<dyn MediaFs>,
     library: &Library,
     data_dir: PathBuf,
+    summary: &mut ScanSummary,
 ) -> Result<Arc<Known>, S::Error> {
     let media_root = &library.media_root;
     let rows = store.known_files(media_root).await?;
-    let known = spawn_blocking({
+    let found = spawn_blocking({
         let (fs, library) = (Arc::clone(fs), library.clone());
         move || Known::new(fs.as_ref(), &library, rows, &data_dir)
     });
-    let known = Arc::new(known.await?);
-    for moves in known.renames.chunks(MAX_UPSERT_ITEMS) {
-        store.move_movies(media_root, moves.to_vec()).await?;
+    let (mut known, changes) = found.await?;
+    let Changes {
+        displaced,
+        moves,
+        restores,
+    } = changes;
+    let mut has_room = displaced.is_empty();
+    if known.distrust.is_none() && !has_room {
+        let plan = CleanupPlan {
+            movies: known.to_remove(&displaced),
+            report: CleanupReport {
+                rows: known.rows.len(),
+                missing: displaced.len(),
+                scanned: 0,
+            },
+            notice: None,
+        };
+        has_room = remove(store, media_root, plan, summary).await?;
     }
-    if !known.renames.is_empty() {
-        let count = known.renames.len();
-        tracing::info!("Scan: {count} renamed files keep their records in {media_root}");
+    let mut stuck: HashSet<i64> = moves.iter().map(|change| change.id).collect();
+    for request in requests(&moves) {
+        let ids: Vec<_> = request.iter().map(|change| change.id).collect();
+        let refused = store.move_movies(media_root, request).await?;
+        for id in ids.iter().filter(|id| !refused.contains(id)) {
+            stuck.remove(id);
+        }
     }
-    Ok(known)
+    if !moves.is_empty() {
+        let (count, left) = (moves.len() - stuck.len(), stuck.len());
+        tracing::info!(
+            "Scan: {count} renamed files keep their records in {media_root}, {left} could not"
+        );
+    }
+    if !has_room {
+        stuck.extend(displaced.iter().map(|row| row.id));
+    }
+    for movies in restores.chunks(MAX_UPSERT_ITEMS) {
+        let restored = store.restore_movies(media_root, movies.to_vec()).await?;
+        tracing::info!("Scan: brought back {restored} removed records in {media_root}");
+    }
+    let fs = Arc::clone(fs);
+    let noted = spawn_blocking(move || {
+        known.note_moves(fs.as_ref(), &moves, stuck);
+        known.note_missing(fs.as_ref());
+        known
+    });
+    Ok(Arc::new(noted.await?))
 }
 
 fn send_batches(
@@ -172,14 +240,14 @@ fn send_batches(
 ) -> Walked {
     let mut walked = Walked::default();
     let mut batch = Vec::new();
-    let mounts = walk_library(fs, library, &mut |item| {
+    walk_library(fs, library, &mut |item| {
         if let Ok(stat) = fs.stat(&item.path) {
-            let file = Fingerprint::of(&stat);
-            if known.was_just_renamed(fs, &item.path, file) {
+            let file = fingerprint(&stat);
+            if known.is_for_next_scan(fs, &item.path, &file) {
                 walked.has_renamed_files = true;
                 return ControlFlow::Continue(());
             }
-            walked.snapshot.files.insert(item.path.clone(), file);
+            walked.files.insert(item.path.clone(), file);
         }
         batch.push(item);
         if batch.len() < BATCH_SIZE {
@@ -194,6 +262,5 @@ fn send_batches(
     if !batch.is_empty() {
         let _ = sender.blocking_send(batch);
     }
-    walked.snapshot.note_mounts(fs, &known.root, mounts);
     walked
 }

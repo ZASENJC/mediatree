@@ -11,7 +11,7 @@
 ## 启动层（`src/launcher`、`src/trial.rs`）
 
 - **只有换镜像才能更新它**，所以不放业务逻辑，也不依赖应用包里的任何东西。
-- 选择顺序：`data/releases/current` → `previous` → 镜像自带。镜像版本更高时用镜像。名字不合规、缺文件、`base_api` 或 `platform` 不符的包一律跳过，Python 版的旧包因此无效。
+- 没有 `data/releases/current` 就用镜像自带的版本；有但不能用时依次试 `previous` 和镜像。镜像版本更高时用镜像。名字不合规、缺文件、`base_api` 或 `platform` 不符的包一律跳过，Python 版的旧包因此无效。
 - 新版本第一次启动要证明自己能用：`storaged` 与 `gateway` 连续就绪 60 秒，记入 `releases/starting`。以下情况退回上一版：3 次异常退出、这两个服务反复启动失败、5 分钟没有结果（还原数据期间不计时）。版本与原因写入 `releases/failed`，不再自动尝试。证明过的版本以后崩溃只会重启，不会退回。
 - **旧版本必须能打开新版本留下的数据库**。改表结构前先看 `tests/databases.rs`。
 - 更新器请求 `POST /internal/restart` 后，监管进程以 0 退出，启动层重新选择版本；容器本身不重启。

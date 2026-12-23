@@ -71,7 +71,7 @@ flowchart TB
 | 单元 | 状态 | 还差什么 |
 |---|---|---|
 | `services/host` | 可用，启动层评审中 | 回滚到镜像版本（DIFF-127） |
-| `services/gateway` | 可用，已评审 | 启动时先取得账户状态再开放端口 |
+| `services/gateway` | 可用，已评审 | — |
 | `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | — |
 | `services/plugin-runner` | 可用，已评审 | — |
 | `crates/sdk`、`mt-ipc`、`mt-fs`、`mt-net`、`mt-proc`、`mt-auth` | 可用 | — |

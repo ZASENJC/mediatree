@@ -154,8 +154,6 @@ impl Installation {
 
     fn set_up(&mut self) {
         until("healthy", || self.get("/api/health") == 200);
-        // The gateway is healthy a moment before it knows whether there is an account.
-        until("the account state", || self.get("/api/auth/status") == 200);
         let account = r#"{"username":"admin","password":"a-test-password"}"#;
         let (status, body) = self.request("POST", "/api/auth/setup", account);
         assert_eq!(status, 200, "{body}");

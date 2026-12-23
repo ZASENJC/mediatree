@@ -1103,16 +1103,17 @@ canvas[data-mediatree-subtitle="ass"] {
   fill: currentColor;
 }
 
-/* 竖屏手机放不下全部按钮，先保证设置和全屏点得到；横屏时都会显示。 */
+/* 竖屏手机放不下全部按钮，先保证设置和全屏点得到；横屏时都会显示。
+   ArtPlayer 自己的样式后插入，选择器要比它更具体。 */
 @media (max-width: 480px) {
-  .mediatree-artplayer .art-controls .art-control {
+  .mediatree-artplayer .art-video-player .art-controls .art-control {
     min-width: 32px;
   }
 
-  .mediatree-artplayer .art-control-volume,
-  .mediatree-artplayer .art-control-theater,
-  .mediatree-artplayer .art-control-screenshot,
-  .mediatree-artplayer .art-control-pip {
+  .mediatree-artplayer .art-video-player .art-controls .art-control-volume,
+  .mediatree-artplayer .art-video-player .art-controls .art-control-theater,
+  .mediatree-artplayer .art-video-player .art-controls .art-control-screenshot,
+  .mediatree-artplayer .art-video-player .art-controls .art-control-pip {
     display: none;
   }
 }
@@ -1957,6 +1958,7 @@ textarea {
 
 .settings-library-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.68rem;
   border: 0;
   border-radius: 1.1rem;
@@ -2740,6 +2742,15 @@ textarea {
   transform: none;
 }
 
+.home-page .home-poster-grid > .media-grid-card:not(.home-poster-card) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
 @media (max-width: 380px) {
   .media-grid {
     --mt-media-grid-min: 8.75rem;
@@ -2781,10 +2792,6 @@ textarea {
 /* 几部不同电影的文件夹：竖版海报，手机上三列 */
 .folder-poster-grid {
   --mt-folder-episode-card-width: clamp(6rem, calc((100% - var(--mt-media-grid-column-gap, var(--mt-media-grid-gap)) * 2) / 3), 11rem);
-}
-
-.folder-poster-grid > .media-grid-card {
-  contain-intrinsic-size: var(--mt-folder-episode-card-width) calc(var(--mt-folder-episode-card-width) * 1.5);
 }
 
 /* ── Theater Mode (影院模式) ── */

@@ -630,7 +630,7 @@ diff_rules:
         - when: {request: {body_fields: [file]}, file_is: valid-font}
           require: {status: 200, name: sanitized-original-filename}
         - when: {request: {body_fields: [file]}, file_is: non-font-bytes}
-          require: {status: 400, detail: "Only font files allowed (.ttf, .otf, .ttc, .woff, .woff2)"}
+          require: {status: 400, detail: "文件内容不是有效的字体"}
     verify: "语料里有 POST /api/subtitle-fonts/upload 200 与 400 两条；B7 实测 Python 按 tmpXXXXXXXX.ttf 存、25 字节非字体也被接受"
     reason: "Rust 保留经过清理的原始文件名并校验 magic bytes；Python 存临时文件名且不校验内容。放行边界只有响应里的 name 字段与非法文件的 400，status 200 的其余字段（ok/family）仍按 identical 比较。"
 
@@ -1366,7 +1366,7 @@ diff_rules:
     scope: {kind: process, component: mt-gateway, middleware: auth, surface: public-allowlist}
     compare:
       mode: identical
-      note: "白名单判定必须改用规范化后的路径并给 /assets 加分隔符边界；/assets 与 /assets/<真实资源> 的公开性、以及所有 /api 路由的 401 基线必须完全不变"
+      note: "白名单判定必须改用规范化后的路径并给 /assets 加分隔符边界；/assets 与 /assets/<真实资源> 的公开性、以及所有 /api 路由的 401 基线必须完全不变；只有 /assetsfoo 这类误入白名单的路径从 404 变成 401"
     verify: "行为测试（C5）：GET /assetsfoo/api/folders 断言 401（Python 是 404）；GET /assets 与 /assets/<真实资源> 断言仍公开；GET /api/folders 断言仍 401。金标 fixtures/golden/auth_gateway/auth_gateway.policy.json 记录 Python 的前缀匹配，fixtures/golden/auth_gateway.middleware.json 记录中间件顺序"
     reason: "Python 用原始路径做 startswith('/assets') 前缀判断，/assetsfoo 也命中白名单，于是“跳过鉴权”的请求被静态层挡成 404 而不是 401。**不可利用**（总协调端到端实测：所有穿越路径最终都被静态层挡成 404，拿不到受保护数据），因此这不是放行、而是必须修对的判定顺序问题 → do-not-waive。A6 语料里没有任何非 /api 路径，harness 观察不到，故 harness: not_applicable。"
 
@@ -1949,6 +1949,51 @@ diff_rules:
     verify: "host 具名测试；更新器的真实更新演练。"
     reason: "Python 回滚到镜像版本后，入口脚本又选中刚离开的应用包。"
 
+  - id: R-128
+    diff: DIFF-128
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [updater.status, updater.rollback]}
+    compare:
+      mode: conditional
+      when: {previous_release: python-package}
+      then:
+        mode: right-authoritative
+        left_status_ignored: true
+        require: {result: "can_rollback 为 false；回滚返回 400"}
+      else: {mode: identical}
+    verify: "updater 具名测试；tools/parity。"
+    reason: "Rust 镜像里没有 Python 运行时。"
+
+  - id: R-129
+    diff: DIFF-129
+    registry_status: approved
+    harness: applicable
+    enforcement: waive
+    scope: {kind: route, routes: [metadata.javdb_fetch, metadata.search_scrape]}
+    compare:
+      mode: conditional
+      when: {response: {scrape_lookup: true}}
+      then: {mode: right-authoritative, require: {result: "可多出 source_id；整数评分可写成 7.0；不写 scraper_cache 和 javdb_cache"}}
+      else: {mode: identical}
+    verify: "metadata 具名测试；tools/parity。"
+    reason: "缓存归插件自己保存，查询不改数据库。"
+
+  - id: R-130
+    diff: DIFF-130
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: db, tables: [movies], columns: [tmdb_id, cast, crew, genre, overview]}
+    compare:
+      mode: conditional
+      when: {movie_has: [nfo, local_poster]}
+      then: {mode: right-authoritative, require: {result: "NFO 与本地海报优先，联网资料补空缺"}}
+      else: {mode: identical}
+    verify: "metadata 具名测试，用真实扫描的数据。"
+    reason: "修好 NFO 后，原规则会让这类影片跳过联网刮削。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
@@ -2172,18 +2217,20 @@ db_export:
       primary_key: [media_root, folder_levels]
       timestamps: [updated_at]
     - table: scraper_cache
-      align: [id]
+      align: [source, query]
       primary_key: [id]
+      ignored_columns: [id]
       timestamps: [fetched_at]
-      note: "uniqueness 是 (source, query)；按 08 的要求用主键，行号来自同一份副本因此一致"
+      note: "并发刮削时行号的先后每次不同，所以按唯一键 (source, query) 对齐"
     - table: scraper_plugins
       align: [name]
       primary_key: [name]
       timestamps: [installed_at, updated_at]
       note: "installed_path 含安装目录与版本号，若 Rust 安装路径不同则属于未登记差异（必须失败）"
     - table: javdb_cache
-      align: [id]
+      align: [code]
       primary_key: [id]
+      ignored_columns: [id]
       timestamps: [fetched_at]
       json_text_columns: [data]
     - table: sqlite_sequence

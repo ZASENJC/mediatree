@@ -176,7 +176,9 @@ export function createBrowseRuntime(
       saveScrollPosition(ctx)
     },
     restoreScroll() {
-      restoreScrollPosition(ctx, frames)
+      const y = restored?.scrollY ?? 0
+      if (y > 0) frames.request(() => window.scrollTo(0, y))
+      else restoreScrollPosition(ctx, frames, restored?.scrollKey || undefined)
     },
     get disposed() {
       return disposed
@@ -190,15 +192,6 @@ export function createBrowseRuntime(
       motion.dispose()
       frames.dispose()
     },
-  }
-
-  if (restored) {
-    const y = restored.scrollY
-    if (y > 0 && typeof window !== 'undefined') {
-      frames.request(() => window.scrollTo(0, y))
-    } else if (restored.scrollKey) {
-      restoreScrollPosition(ctx, frames, restored.scrollKey)
-    }
   }
 
   return runtime
