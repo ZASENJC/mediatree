@@ -5,61 +5,19 @@ mod support;
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::io::{Read, Write};
-use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::Command;
 use std::time::Duration;
 
 use mt_store::removed::{self, RemovedMovie};
 use serde_json::{json, Value as Json};
-use storaged::auth::RootKey;
 use storaged::{ErrorCode, Service};
+use support::process::{mounted, on_a_disk, Process};
 use support::{acquire, rows, run, seed, service, Scratch};
 
 const MOVIES: i64 = 90;
 const ROUNDS: usize = 48;
-
-struct Process {
-    child: Child,
-    socket: PathBuf,
-}
-
-impl Process {
-    fn start(scratch: &Scratch) -> Self {
-        let socket = scratch.join("s.sock");
-        let child = Command::new(env!("CARGO_BIN_EXE_mt-storaged"))
-            .env("MT_INTERNAL_ROOT", "07".repeat(32))
-            .env("MT_SOCKET", &socket)
-            .env("MT_DATA_DIR", scratch.path())
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
-        while UnixStream::connect(&socket).is_err() {
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        Self { child, socket }
-    }
-
-    /// Runs one command as the scan module. `None` when the process died first.
-    fn call(socket: &Path, name: &str, body: &Json) -> Option<Json> {
-        let token = RootKey::new([7; 32]).token("scan", 1);
-        let body = body.to_string();
-        let mut stream = UnixStream::connect(socket).ok()?;
-        let head = format!(
-            "POST /cmd/{name} HTTP/1.1\r\nHost: s\r\nConnection: close\r\n\
-             X-MT-Module: scan@1\r\nX-MT-Internal-Token: {token}\r\nContent-Length: {}\r\n\r\n",
-            body.len()
-        );
-        stream.write_all(head.as_bytes()).ok()?;
-        stream.write_all(body.as_bytes()).ok()?;
-        let mut reply = String::new();
-        stream.read_to_string(&mut reply).ok()?;
-        let (head, body) = reply.split_once("\r\n\r\n")?;
-        assert!(head.starts_with("HTTP/1.1 200"), "{reply}");
-        serde_json::from_str::<Json>(body).ok()
-    }
-}
 
 /// Everything about a movie except where it is.
 const CONTENT: &str = "SELECT m.id, m.code, m.title, m.overview, m.created_at, m.updated_at, \
@@ -170,16 +128,17 @@ fn no_movie_is_lost_or_doubled_whenever_the_process_is_killed() {
                 removal(&service(&scratch))
             }
         };
-        let mut process = Process::start(&scratch);
+        let mut process = Process::start(scratch.path());
         let socket = process.socket.clone();
         let is_done = std::thread::scope(|scope| {
             let requests = scope.spawn(|| {
                 let lease = json!({ "args": { "scope": "library:/a", "ttl_ms": 60_000 } });
-                let lease = Process::call(&socket, "lease.acquire", &lease)?;
+                let (_, lease) = Process::call(&socket, "scan", "lease.acquire", &lease)?;
                 for (name, args) in commands {
                     let fence = &lease["result"]["fence"];
                     let body = json!({ "scope": "library:/a", "fence": fence, "args": args });
-                    Process::call(&socket, name, &body)?;
+                    let (status, reply) = Process::call(&socket, "scan", name, &body)?;
+                    assert_eq!(status, 200, "{reply}");
                 }
                 Some(())
             });
@@ -238,43 +197,6 @@ fn no_movie_is_lost_or_doubled_whenever_the_process_is_killed() {
         both > 0,
         "no kill came between the archive and the database"
     );
-}
-
-/// Runs `inner` of this program again with a file system of its own at `$MOUNT`. Needs user
-/// namespaces; without them the test is skipped.
-fn on_a_disk(inner: &str, options: &str) {
-    let directory = Scratch::new("disk");
-    let script = r#"mount -t tmpfs -o "$1" tmpfs "$2" || exit 77
-        MOUNT="$2" exec "$3" --exact "$4" --ignored --nocapture"#;
-    let output = Command::new("unshare")
-        .args([
-            "--user",
-            "--map-current-user",
-            "--keep-caps",
-            "--mount",
-            "sh",
-            "-c",
-            script,
-            "sh",
-        ])
-        .arg(options)
-        .arg(directory.path())
-        .arg(std::env::current_exe().unwrap())
-        .arg(inner)
-        .output();
-    let Ok(output) = output else {
-        return eprintln!("skipped: unshare is not installed");
-    };
-    let text = String::from_utf8_lossy(&output.stdout) + String::from_utf8_lossy(&output.stderr);
-    if output.status.code() == Some(77) || text.contains("unshare failed") {
-        return eprintln!("skipped: user namespaces are not available");
-    }
-    assert!(output.status.success(), "{text}");
-    assert!(text.contains("1 passed"), "{text}");
-}
-
-fn mounted() -> PathBuf {
-    PathBuf::from(std::env::var_os("MOUNT").expect("run by on_a_disk"))
 }
 
 /// Removing every movie of `service` fails for `reason` and changes nothing.

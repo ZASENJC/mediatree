@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+pub mod process;
 pub mod removed;
 
 use std::path::{Path, PathBuf};

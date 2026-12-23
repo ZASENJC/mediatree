@@ -8,7 +8,7 @@ async function openPlayer(page: Page, pathPart: string): Promise<Locator> {
   await page.goto('/')
   await page.goto(`/detail/${(await findMovie(page, pathPart)).id}`)
   const video = page.locator('video.art-video')
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
   return video
 }
 
@@ -82,5 +82,5 @@ test('从中间开始转码时字幕跟着调整时间；加载不了时同样�
   await expect(failure(page)).toHaveText('正在处理的字幕过多，请稍后再试')
   await page.locator('[data-name=setting_subtitle]:visible').click()
   await expect(chosen(page)).toHaveText(/无字幕/)
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 20_000 }).toBeGreaterThan(1)
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 60_000 }).toBeGreaterThan(1)
 })

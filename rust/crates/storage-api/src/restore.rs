@@ -51,7 +51,8 @@ pub struct CountSummary {
 pub struct RestoreRequest {
     /// A database file inside the data directory, without a journal beside it.
     pub src: String,
-    /// Keep the replaced database as `browser.db.pre-restore`.
+    /// Keep the replaced database as `browser.db.pre-restore`. A damaged one is always
+    /// kept, elsewhere: see [`RestoreReport::damaged_path`].
     #[serde(default = "default_true")]
     pub keep_backup: bool,
 }
@@ -59,6 +60,10 @@ pub struct RestoreRequest {
 fn default_true() -> bool {
     true
 }
+
+/// What the name of a kept damaged database continues with after `browser.db`; a local time
+/// follows. The directory appears in one step, which is when that restore is complete.
+pub const DAMAGED_SUFFIX: &str = ".damaged-";
 
 /// The result of a successful `admin.restore`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +77,10 @@ pub struct RestoreReport {
     /// The replaced database, with `keep_backup`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backup_path: Option<String>,
+    /// Set when the replaced database was damaged: the new directory with its files as they
+    /// were, named after [`DAMAGED_SUFFIX`]. `browser.db.pre-restore` is untouched then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damaged_path: Option<String>,
     /// Rows that name a movie the restored database does not have; they are kept
     /// (CCR-007). `None` means that the sender did not count.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -241,10 +250,10 @@ mod tests {
     }
 
     #[test]
-    fn an_older_report_has_no_orphan_count() {
+    fn an_older_report_lacks_the_later_fields() {
         let report = r#"{"path":"/d/browser.db","bytes":1,
             "verify":{"integrity_check":"ok","tables":["movies"],"page_size":4096}}"#;
         let report: RestoreReport = serde_json::from_str(report).unwrap();
-        assert_eq!(report.orphan_count, None);
+        assert_eq!((report.orphan_count, report.damaged_path), (None, None));
     }
 }

@@ -59,6 +59,18 @@ ID、进度、标签、分类和资料一起放回。用户自己删除的不存
 3. 候选经 SQLite Backup API 写进原文件。目标在 WAL 模式下，这是一个事务：中途失败自动回滚，其他进程的读连接不用关闭。
 4. 确认可读写后，把 undo 改名为 `browser.db.pre-restore`（或删除）。这一步就是提交。
 
+**在役库损坏时**（副本通不过 `integrity_check`，或 SQLite 读不了它）第 2～4 步换成 `admin/damaged.rs`：
+
+- undo 是一个目录，里面是主文件、`-wal`、`-shm`、`-journal` 的原样副本。还原就是逐字节放回去，不要求它完好。
+- 新内容直接写进原来的文件，不改名、不删除、也不截短 `-shm`，因为各模块的读连接还开着这些文件。
+  写完清掉 `-shm` 的头并提交一次，它们才会丢掉记住的旧页。复制前必须先关掉自己的连接，否则会丢掉 SQLite 的文件锁。
+- 提交是把目录改名为 `browser.db.damaged-<本地时间>`，路径在结果的 `damaged_path` 里。
+  不管 `keep_backup` 都保留，不动 `.pre-restore`，也不自动清理。
+
+启动时库就读不了，进程照样就绪（`/internal/ready` 带 `"damaged": true`），只接受 `admin.restore`，其余命令返回 `database_damaged`。
+空的主文件没有 `-wal` 时按新库处理，与 Python 相同。磁盘放不下副本时返回 `disk_full`，什么都不改。
+
 还原本身也失败时写连接保持关闭，进程退出，由 host 重启后完成第 2 步的还原。
 
-`admin/restore_tests.rs` 在每一步各做一次“失败”和一次“按当时磁盘上的文件重启”。改动顺序时先改那里的 `Step`。
+`admin/restore_tests.rs` 和 `admin/damaged_tests.rs` 在每一步各做一次“失败”和一次“按当时磁盘上的文件重启”。
+改动顺序时先改 `Step`。`tests/restore_damaged.rs` 用真实进程测旁边的读连接、随时被杀和磁盘不够。

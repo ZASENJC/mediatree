@@ -7,28 +7,86 @@ use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError as MutexBusy};
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use storage_api::{ErrorCode, StoragedError};
 
-use crate::error::{io_error, sqlite_error};
+use crate::error::{condition, io_error, sqlite_error};
 use crate::log;
+
+/// SQLite's default, which every version of MediaTree has used.
+const PAGE_SIZE: u64 = 4096;
+
+/// What the writer has in its hands.
+#[derive(Debug)]
+pub(crate) enum Database {
+    Open(Connection),
+    /// SQLite cannot read the file. Only a restore can do something with it.
+    Damaged,
+    /// After a restore that only the next start can settle.
+    Closed,
+}
+
+impl Database {
+    /// Opens and migrates the file at `path`. Damage is a result and not an error: a
+    /// process that did not start could not take the restore either.
+    pub(crate) fn open(path: &Path) -> Result<Self, StoragedError> {
+        let opened = if lost_its_main_file(path) {
+            Err(StoragedError::new(
+                ErrorCode::DatabaseDamaged,
+                "the database file is empty, but its log is not",
+            ))
+        } else {
+            open_and_migrate(path)
+        };
+        match opened {
+            Err(error) if error.code == ErrorCode::DatabaseDamaged => {
+                log::warn(
+                    "the database is damaged; only a restore can be run",
+                    &[("error", serde_json::json!(error.message))],
+                );
+                Ok(Self::Damaged)
+            }
+            opened => opened.map(Self::Open),
+        }
+    }
+
+    fn connection(&mut self) -> Result<&mut Connection, StoragedError> {
+        match self {
+            Self::Open(conn) => Ok(conn),
+            Self::Damaged => Err(StoragedError::new(
+                ErrorCode::DatabaseDamaged,
+                "数据库已损坏，暂时无法使用，请在设置里用备份恢复",
+            )),
+            Self::Closed => Err(StoragedError::new(
+                ErrorCode::MaintenanceInProgress,
+                "an unfinished restore closed the database until the service restarts",
+            )),
+        }
+    }
+}
+
+/// SQLite would start a new library here, and delete the log first.
+fn lost_its_main_file(path: &Path) -> bool {
+    let size = |path: &Path| std::fs::metadata(path).map(|found| found.len()).ok();
+    size(path) == Some(0) && size(&crate::admin::beside(path, "-wal")).unwrap_or(0) > 0
+}
 
 /// The only writer of `data/browser.db`.
 #[derive(Debug)]
 pub struct Writer {
     path: PathBuf,
     data_dir: PathBuf,
-    /// `None` after a restore that only the next start can settle.
-    conn: Mutex<Option<Connection>>,
+    database: Mutex<Database>,
     /// Held for the life of the writer; the kernel drops it with the process.
     _lock: Option<File>,
 }
 
 impl Writer {
-    /// Opens and migrates the database at `path`, inside `data_dir`.
+    /// Opens and migrates the database at `path`, inside `data_dir`. With a damaged one
+    /// the writer still opens, for a restore ([`Self::is_damaged`]).
     ///
     /// # Errors
     ///
     /// [`ErrorCode::PathNotAllowed`] for a path outside `data_dir`, [`ErrorCode::Busy`]
-    /// while another process has the database, [`ErrorCode::Migration`] when it cannot be
-    /// opened.
+    /// while another process has the database, [`ErrorCode::Migration`] when the schema
+    /// cannot be brought up to date.
     pub fn open(
         path: impl Into<PathBuf>,
         data_dir: impl Into<PathBuf>,
@@ -50,11 +108,11 @@ impl Writer {
         }
         let lock = lock_database(&path)?;
         crate::admin::finish_interrupted(&path)?;
-        let conn = open_and_migrate(&path)?;
+        let database = Database::open(&path)?;
         Ok(Self {
             path,
             data_dir,
-            conn: Mutex::new(Some(conn)),
+            database: Mutex::new(database),
             _lock: lock,
         })
     }
@@ -71,19 +129,30 @@ impl Writer {
         &self.data_dir
     }
 
-    fn lock(&self) -> MutexGuard<'_, Option<Connection>> {
+    fn lock(&self) -> MutexGuard<'_, Database> {
         // A panic inside a command rolled its transaction back while unwinding, so the
         // connection is still usable.
-        self.conn.lock().unwrap_or_else(PoisonError::into_inner)
+        self.database.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether the database is open. Never waits: a running command means it is.
+    /// Whether only the next start can settle an unfinished restore.
     #[must_use]
-    pub fn is_open(&self) -> bool {
-        match self.conn.try_lock() {
-            Ok(conn) => conn.is_some(),
-            Err(MutexBusy::Poisoned(poisoned)) => poisoned.into_inner().is_some(),
-            Err(MutexBusy::WouldBlock) => true,
+    pub fn needs_restart(&self) -> bool {
+        self.now(|database| matches!(database, Database::Closed))
+    }
+
+    /// Whether the database cannot be read, so that only a restore can be run.
+    #[must_use]
+    pub fn is_damaged(&self) -> bool {
+        self.now(|database| matches!(database, Database::Damaged))
+    }
+
+    /// Never waits: a running command means that the database is in use, so neither holds.
+    fn now(&self, is: impl FnOnce(&Database) -> bool) -> bool {
+        match self.database.try_lock() {
+            Ok(database) => is(&database),
+            Err(MutexBusy::Poisoned(poisoned)) => is(&poisoned.into_inner()),
+            Err(MutexBusy::WouldBlock) => false,
         }
     }
 
@@ -100,8 +169,7 @@ impl Writer {
     ) -> Result<T, StoragedError> {
         let mut guard = self.lock();
         let transaction = guard
-            .as_mut()
-            .ok_or_else(closed)?
+            .connection()?
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(sqlite_error)?;
         let value = body(&transaction)?;
@@ -118,14 +186,21 @@ impl Writer {
         &self,
         body: impl FnOnce(&Connection) -> Result<T, StoragedError>,
     ) -> Result<T, StoragedError> {
-        body(self.lock().as_ref().ok_or_else(closed)?)
+        body(self.lock().connection()?)
     }
 
-    /// Hands the connection itself to a restore. Leaving the slot empty closes the
-    /// writer until the process restarts.
+    /// The page size a restored database must have.
+    pub(crate) fn page_size(&self) -> Result<u64, StoragedError> {
+        match self.inspect(read_page_size) {
+            Err(error) if error.code == ErrorCode::DatabaseDamaged => Ok(PAGE_SIZE),
+            size => size,
+        }
+    }
+
+    /// Hands the database itself to a restore.
     pub(crate) fn exclusively<T>(
         &self,
-        body: impl FnOnce(&mut Option<Connection>) -> Result<T, StoragedError>,
+        body: impl FnOnce(&mut Database) -> Result<T, StoragedError>,
     ) -> Result<T, StoragedError> {
         body(&mut self.lock())
     }
@@ -137,17 +212,14 @@ impl Writer {
     /// [`ErrorCode::Migration`].
     pub fn migrate(&self) -> Result<mt_store::MigrationReport, StoragedError> {
         self.inspect(|conn| {
-            mt_store::migrate(conn)
-                .map_err(|error| StoragedError::new(ErrorCode::Migration, error.to_string()))
+            mt_store::migrate(conn).map_err(|error| migration_error(&error, error.to_string()))
         })
     }
 }
 
-pub(crate) fn closed() -> StoragedError {
-    StoragedError::new(
-        ErrorCode::MaintenanceInProgress,
-        "an unfinished restore closed the database until the service restarts",
-    )
+fn migration_error(error: &mt_store::MigrationError, message: String) -> StoragedError {
+    let code = condition(&error.source).unwrap_or(ErrorCode::Migration);
+    StoragedError::new(code, message)
 }
 
 /// Two writers would each keep their own lease table, so the second one must not start.
@@ -192,15 +264,13 @@ pub fn read_page_size(conn: &Connection) -> Result<u64, StoragedError> {
 ///
 /// # Errors
 ///
-/// [`ErrorCode::Migration`].
+/// [`ErrorCode::DatabaseDamaged`] when SQLite cannot read it, else [`ErrorCode::Migration`].
 pub fn open_and_migrate(path: &Path) -> Result<Connection, StoragedError> {
     mt_store::open_and_migrate(path)
         .map(|(conn, _report)| conn)
         .map_err(|error| {
-            StoragedError::new(
-                ErrorCode::Migration,
-                format!("opening {} failed: {error}", path.display()),
-            )
+            let message = format!("opening {} failed: {error}", path.display());
+            migration_error(&error, message)
         })
 }
 

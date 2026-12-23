@@ -391,7 +391,11 @@ impl Service {
         self.gate().leases.revoke_all();
         log::info(
             "restore completed",
-            &[("path", json!(report.path)), ("bytes", json!(report.bytes))],
+            &[
+                ("path", json!(report.path)),
+                ("bytes", json!(report.bytes)),
+                ("damaged_path", json!(report.damaged_path)),
+            ],
         );
         Ok(report)
     }

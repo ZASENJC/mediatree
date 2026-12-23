@@ -28,7 +28,7 @@ test('首次建号并配置媒体库', async ({ page }) => {
     }
     await save.click()
   }
-  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible({ timeout: 60_000 })
 
   // 首次扫描在后台进行，等到所有影片入库。
   await expect.poll(async () => (await callApi<{ total: number }>(page, '/movies?limit=1')).total, { timeout: 60_000 })

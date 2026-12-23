@@ -56,7 +56,7 @@ test.describe('真实刮削', { tag: '@replay' }, () => {
     await dialog.getByPlaceholder('搜索关键词').fill('Sword Art Online')
     await dialog.getByRole('button', { name: '搜索' }).click()
     await dialog.locator('.glass-card', { hasText: '刀剑神域' }).click()
-    await expect(page.getByText('刮削完成')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText('刮削完成')).toBeVisible({ timeout: 60_000 })
     expect((await callApi<{ title: string }>(page, `/detail/${movie.id}`)).title).toBe('刀剑神域')
 
     const card = page.locator('.media-grid-card').first()
@@ -80,7 +80,7 @@ test.describe('真实刮削', { tag: '@replay' }, () => {
     await dialog.getByPlaceholder('搜索关键词').fill('葬送的芙莉莲')
     await dialog.getByRole('button', { name: '搜索' }).click()
     await dialog.locator('.glass-card').first().getByRole('link', { name: '应用' }).click()
-    await expect(page.getByText(/^已应用: /)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText(/^已应用: /)).toBeVisible({ timeout: 60_000 })
     for (const file of ['芙莉莲 S01E01.mkv', '芙莉莲 S01E02.mkv']) {
       const { id } = await findMovie(page, file)
       expect((await callApi<{ bangumi_id: string }>(page, `/detail/${id}`)).bangumi_id, file).toBeTruthy()

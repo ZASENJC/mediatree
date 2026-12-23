@@ -57,7 +57,7 @@ fn run() -> Result<(), String> {
         };
         // Only the next start can settle a restore that stopped halfway.
         let closed = async move {
-            while service.writer().is_open() {
+            while !service.writer().needs_restart() {
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }
         };
