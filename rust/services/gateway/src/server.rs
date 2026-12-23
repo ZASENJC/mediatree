@@ -226,9 +226,10 @@ async fn connection<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
         parts.extensions.insert(ConnectInfo(client.clone()));
         let body = Body::new(Upload {
             body,
-            _exchange: Arc::clone(&exchange),
+            exchange: Arc::clone(&exchange),
             pause: upload_pause,
             waiting: None,
+            ended: false,
         });
         let answer = router.call(Request::from_parts(parts, body));
         async move {
@@ -257,9 +258,18 @@ async fn connection<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
 /// somebody waits for more, so a slow module is not held against the client.
 struct Upload {
     body: Incoming,
-    _exchange: Arc<Exchange>,
+    exchange: Arc<Exchange>,
     pause: Duration,
     waiting: Option<Pin<Box<Sleep>>>,
+    ended: bool,
+}
+
+impl Drop for Upload {
+    fn drop(&mut self) {
+        if !self.ended && !self.body.is_end_stream() {
+            self.exchange.abandon_upload();
+        }
+    }
 }
 
 impl HttpBody for Upload {
@@ -272,6 +282,7 @@ impl HttpBody for Upload {
     ) -> Poll<Option<Result<Frame<Bytes>, io::Error>>> {
         if let Poll::Ready(frame) = Pin::new(&mut self.body).poll_frame(cx) {
             self.waiting = None;
+            self.ended = frame.is_none();
             return Poll::Ready(frame.map(|frame| frame.map_err(io::Error::other)));
         }
         let pause = self.pause;
