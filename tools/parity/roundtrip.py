@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 from supplement import PICTURE
-from world import FIXED_MTIME, PASSWORD, USER, World, build
+from world import FIXED_MTIME, PASSWORD, USER, World, build, check_built
 
 LIBRARY, HOME = "media", "家庭录像"
 # 两版扫描后封面不同的影片（DIFF-134）：旧版拿剧照和别的影片的图，也换掉用户选的。没有封面时显示截图。
@@ -358,7 +358,9 @@ def main() -> int:
                         help="自定路线，例如 python,python；可以写多次")
     parser.add_argument("--report", type=Path, help="把两边的日志和数据库存到这里")
     arguments = parser.parse_args()
-    if not arguments.no_build:
+    if arguments.no_build:
+        check_built()
+    else:
         build()
     checks = Checks()
     with World() as world:

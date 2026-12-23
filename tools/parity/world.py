@@ -30,6 +30,7 @@ REPO = Path(__file__).resolve().parents[2]
 PYTHON = Path(os.environ.get("MT_PARITY_PYTHON", REPO))  # 里面有 backend/ 的源码目录
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", REPO / "rust/target"))
 APP = TARGET / "parity-app"
+BUILT_FROM = TARGET / "parity-app.source"
 HARNESS = TARGET / "debug/contract-harness"
 FIXED_MTIME = 1577836800  # 夹具约定的 2020-01-01T00:00:00Z，movies.created_at 由它得出
 USER, PASSWORD = "admin", "CorpusPass123"  # 语料录制时的账号
@@ -46,6 +47,8 @@ def build() -> None:
     run(cargo + ["build", "--locked", "--workspace", "--bins"], rust)
     harness = rust / "tools/contract-harness"
     run(cargo + ["build", "--locked", "--manifest-path", str(harness / "Cargo.toml")], harness)
+    source = source_state()
+    BUILT_FROM.unlink(missing_ok=True)
     if APP.is_dir():
         shutil.rmtree(APP)
     with tempfile.TemporaryDirectory() as page:
@@ -54,6 +57,23 @@ def build() -> None:
              "--bin-dir", str(TARGET / "debug"),
              "--wasm-dir", str(TARGET / "wasm32-wasip2/release"),
              "--frontend", page, "--out", str(APP)], rust)
+    BUILT_FROM.write_text(source)
+
+
+def source_state() -> str:
+    """新版源码的内容，包括还没提交的改动。"""
+    def git(*command: str) -> bytes:
+        return subprocess.run(["git", *command], cwd=REPO, check=True, timeout=60,
+                              stdout=subprocess.PIPE).stdout
+    parts = ("rust", "contracts")
+    trees = git("rev-parse", *(f"HEAD:{part}" for part in parts))
+    return hashlib.sha256(trees + git("diff", "HEAD", "--", *parts)).hexdigest()
+
+
+def check_built() -> None:
+    """`--no-build` 时确认程序是用现在的源码组装的。只运行 cargo build 不会更新 parity-app。"""
+    if not BUILT_FROM.is_file() or BUILT_FROM.read_text() != source_state():
+        raise SystemExit(f"{APP} 不是用现在的源码构建的，请去掉 --no-build 重新运行")
 
 
 def run(command: list[str], cwd: Path) -> None:
