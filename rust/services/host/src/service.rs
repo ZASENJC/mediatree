@@ -1,21 +1,26 @@
 //! The running host: start order, background loops and shutdown.
 
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use contracts::events::EventType;
-use tokio::signal::unix::{signal, Signal, SignalKind};
+use rustix::process::{set_parent_process_death_signal, Signal};
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
 use crate::application::Application;
 use crate::bootstrap::{bootstrap, BootstrapConfig, Bootstrapped};
+use crate::children;
 use crate::http::{lock, router, AppState};
+use crate::launcher::releases::{Progress, Releases};
 use crate::logs::{note, LogFile, LogLevel};
 use crate::modules::{admit, Admission};
+use crate::signals::Stopping;
 use crate::supervisor::{ModuleSpec, Recorder, Supervisor};
-use crate::version::ProcDockerProbe;
+use crate::trial;
+use crate::version::CurrentSource;
 
 /// How long to wait for `storaged`, and for modules before the public port opens.
 const READY: Duration = Duration::from_secs(10);
@@ -25,17 +30,34 @@ const PRUNE_EVENTS: Duration = Duration::from_secs(3600);
 
 type Log = Arc<std::sync::Mutex<LogFile>>;
 
-/// Runs the installation until SIGTERM or SIGINT.
+/// Why the supervisor ended without having been asked to.
+#[derive(Debug)]
+pub enum Failure {
+    /// It could not start, or broke off.
+    Broken(String),
+    /// This version does not work here, and another attempt would not change that.
+    Unusable(String),
+}
+
+impl From<String> for Failure {
+    fn from(reason: String) -> Self {
+        Self::Broken(reason)
+    }
+}
+
+/// Runs the installation until SIGTERM or SIGINT, or until the updater asks for a restart.
 ///
 /// # Errors
 ///
-/// Why it could not start, for the operator.
-pub async fn serve(mut config: BootstrapConfig) -> Result<(), String> {
-    let stopping = Stopping::new()?;
+/// [`Failure`], for the operator.
+pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
+    // Ends with the launcher, which would otherwise start a second one beside this.
+    let _ = set_parent_process_death_signal(Some(Signal::TERM));
+    let mut stopping = Stopping::new()?;
     let temporary = [std::env::temp_dir(), PathBuf::from("/tmp")];
     let run_dir = crate::run_dir::prepare(config.run_root.as_deref(), &temporary)?;
     config.run_root = Some(run_dir.path().to_path_buf());
-    let host = bootstrap(&config, &ProcDockerProbe::default()).map_err(|e| e.to_string())?;
+    let host = bootstrap(&config).map_err(|e| e.to_string())?;
     let supervisor = host.supervisor.clone();
     let recorder = Recorder {
         events: Some(host.state.events.clone()),
@@ -55,20 +77,22 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), String> {
     });
 
     let mut background = JoinSet::new();
-    #[cfg(target_os = "linux")]
-    background.spawn(crate::reaper::run());
+    children::adopt_orphans();
+    background.spawn(children::collect());
     background.spawn(prune_events(Arc::clone(&host.state)));
-    let application = Application::new(&config.version_paths.app_dir);
+    let application = Application::new(&config.app_dir);
     let builtin_scrapers = config.environment.enable_builtin_scraper_plugins;
     let storaged = application.storaged(builtin_scrapers);
-    background.spawn(start(host.clone(), application, storaged, config.port));
+    background.spawn(start(host.clone(), application, storaged, config.listen));
 
     let outcome = tokio::select! {
         () = stopping.requested() => Ok(()),
-        ended = &mut server => Err(match ended {
+        () = host.state.restart.notified() => Ok(()),
+        reason = trial(&config, &supervisor) => Err(Failure::Unusable(reason)),
+        ended = &mut server => Err(Failure::Broken(match ended {
             Ok(Err(error)) => format!("内部接口异常退出：{error}"),
             _ => "内部接口异常退出".to_string(),
-        }),
+        })),
     };
     note(&host.log, LogLevel::Info, "正在停止");
     stop(&host.state, &supervisor, background).await;
@@ -79,6 +103,21 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), String> {
     }
     note(&host.log, LogLevel::Info, "已停止");
     outcome
+}
+
+/// Watches a package that has not worked before. Completes only if it does not work now.
+async fn trial(config: &BootstrapConfig, supervisor: &Supervisor) -> String {
+    let package = config.app_dir.file_name().and_then(|name| name.to_str());
+    let releases = Releases::new(&config.data_dir, &config.base_dir);
+    match package {
+        Some(package)
+            if config.app_source == CurrentSource::AppPackage
+                && releases.progress(package) != Progress::Works =>
+        {
+            trial::run(releases, package.to_string(), supervisor.clone()).await
+        }
+        _ => std::future::pending().await,
+    }
 }
 
 async fn stop(state: &AppState, supervisor: &Supervisor, mut background: JoinSet<()>) {
@@ -93,7 +132,7 @@ async fn start(
     host: Bootstrapped,
     application: Application,
     storaged: Result<ModuleSpec, String>,
-    port: u16,
+    listen: SocketAddr,
 ) {
     let Bootstrapped {
         state,
@@ -153,11 +192,11 @@ async fn start(
 
     // Not the plugins: compiling one can take seconds, and nothing on screen needs it.
     supervisor.settle(&modules, READY).await;
-    match application.gateway(port) {
+    match application.gateway(listen) {
         Ok(gateway) => {
             register(&state, &gateway, &log);
             begin(&supervisor, &log, gateway).await;
-            note(&log, LogLevel::Info, &format!("已启动，端口 {port}"));
+            note(&log, LogLevel::Info, &format!("已启动，监听 {listen}"));
         }
         Err(reason) => note(
             &log,
@@ -211,27 +250,4 @@ fn listen(socket: &Path) -> Result<tokio::net::UnixListener, String> {
     let listener = tokio::net::UnixListener::bind(socket).map_err(failed)?;
     std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600)).map_err(failed)?;
     Ok(listener)
-}
-
-struct Stopping {
-    terminate: Signal,
-    interrupt: Signal,
-}
-
-impl Stopping {
-    /// Installed first, so that a stop during start-up is not lost.
-    fn new() -> Result<Self, String> {
-        let failed = |error: std::io::Error| format!("无法接收停止信号：{error}");
-        Ok(Self {
-            terminate: signal(SignalKind::terminate()).map_err(failed)?,
-            interrupt: signal(SignalKind::interrupt()).map_err(failed)?,
-        })
-    }
-
-    async fn requested(mut self) {
-        tokio::select! {
-            _ = self.terminate.recv() => {}
-            _ = self.interrupt.recv() => {}
-        }
-    }
 }

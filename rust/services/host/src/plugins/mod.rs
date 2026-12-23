@@ -21,7 +21,7 @@ use crate::http::lock;
 use crate::lifecycle::Policy;
 use crate::runtime_db::RuntimeDb;
 use crate::supervisor::{Command, ModuleSpec, Supervisor};
-use crate::version::version_weight;
+use crate::version::weight;
 
 mod install;
 
@@ -372,7 +372,7 @@ impl Plugins {
                     .map(|version| (version.clone(), dir.join(version)))
                     .filter(|(_, dir)| dir.join("plugin.json").is_file())
                     .collect();
-                versions.sort_by_key(|(version, _)| std::cmp::Reverse(version_weight(version)));
+                versions.sort_by_key(|(version, _)| std::cmp::Reverse(weight(version)));
                 versions
             };
             if !versions.is_empty() {

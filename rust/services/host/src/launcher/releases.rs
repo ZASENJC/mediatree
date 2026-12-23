@@ -1,0 +1,234 @@
+//! `data/releases/`: the installed application packages, which one is to run, and how its
+//! first start went.
+
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use serde_json::Value;
+
+use crate::logs::say;
+use crate::version::weight;
+
+const CURRENT: &str = "current";
+const PREVIOUS: &str = "previous";
+/// The version that did not work, and on a second line why. The updater reports it to the
+/// user, and deletes the file when the user chooses a version.
+const FAILED: &str = "failed";
+/// `<version> <attempts>` while a version has yet to prove itself, then `<version> ok`.
+/// Deleted by the updater together with [`FAILED`].
+const STARTING: &str = "starting";
+const WORKS: &str = "ok";
+/// A version that has not worked after this many starts is given up.
+pub(crate) const ATTEMPTS: u32 = 3;
+
+/// The runtime environment this image offers. A package that needs a newer one is not started.
+const BASE_API: u64 = 2;
+const PLATFORM: &str = if cfg!(target_arch = "aarch64") {
+    "linux-arm64"
+} else {
+    "linux-amd64"
+};
+
+/// The application to run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Choice {
+    pub(crate) dir: PathBuf,
+    /// The name of the package; `None` for the application of the image.
+    pub(crate) package: Option<String>,
+}
+
+/// How the first start of a version is going.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Progress {
+    /// Started this many times, never successfully.
+    Attempts(u32),
+    /// It has worked before, so later trouble is not a reason to leave it.
+    Works,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Releases {
+    dir: PathBuf,
+    base: PathBuf,
+    /// What the disk refused to record, so that a full one cannot cause endless attempts.
+    unrecorded: Option<(String, Progress)>,
+    unrecorded_failures: Vec<String>,
+}
+
+impl Releases {
+    pub(crate) fn new(data_dir: &Path, base: &Path) -> Self {
+        Self {
+            dir: data_dir.join("releases"),
+            base: base.to_path_buf(),
+            unrecorded: None,
+            unrecorded_failures: Vec::new(),
+        }
+    }
+
+    /// The rules of `docker/entrypoint.sh`: `current`, else `previous`, which then becomes
+    /// `current`, else the image. A newer image is preferred to either.
+    pub(crate) fn choose(&self) -> Choice {
+        let base = Choice {
+            dir: self.base.clone(),
+            package: None,
+        };
+        let base_version = first_line(&self.base.join("VERSION"));
+        for pointer in [CURRENT, PREVIOUS] {
+            let name = self.read(pointer);
+            if !self.may_run(&name) {
+                continue;
+            }
+            let dir = self.dir.join(&name);
+            let version = first_line(&dir.join("VERSION"));
+            if !base_version.is_empty() && weight(&base_version) > weight(&version) {
+                return base;
+            }
+            if pointer == PREVIOUS {
+                self.write(CURRENT, &name);
+            }
+            return Choice {
+                dir,
+                package: Some(name),
+            };
+        }
+        base
+    }
+
+    /// Whether `name` is an installed package for this image that has not been given up.
+    fn may_run(&self, name: &str) -> bool {
+        is_version_name(name)
+            && !self.has_failed(name)
+            && !self.is_exhausted(name)
+            && is_application(&self.dir.join(name))
+    }
+
+    fn has_failed(&self, name: &str) -> bool {
+        self.read(FAILED) == name || self.unrecorded_failures.iter().any(|failed| failed == name)
+    }
+
+    fn is_exhausted(&self, name: &str) -> bool {
+        matches!(self.progress(name), Progress::Attempts(ATTEMPTS..))
+    }
+
+    /// The version in use, if it has had all its attempts and nothing followed from it yet.
+    pub(crate) fn exhausted(&self) -> Option<String> {
+        let current = self.read(CURRENT);
+        (self.is_exhausted(&current) && !self.has_failed(&current)).then_some(current)
+    }
+
+    pub(crate) fn progress(&self, package: &str) -> Progress {
+        let record = std::fs::read_to_string(self.dir.join(STARTING)).unwrap_or_default();
+        let recorded = match record.trim().split_once(' ') {
+            Some((name, WORKS)) if name == package => return Progress::Works,
+            Some((name, attempts)) if name == package => attempts.parse().unwrap_or_default(),
+            _ => 0,
+        };
+        match &self.unrecorded {
+            Some((name, progress)) if name == package => *progress,
+            _ => Progress::Attempts(recorded),
+        }
+    }
+
+    /// Whether it could be written down. It counts for this process either way.
+    pub(crate) fn record(&mut self, package: &str, progress: Progress) -> bool {
+        let text = match progress {
+            Progress::Attempts(attempts) => attempts.to_string(),
+            Progress::Works => WORKS.to_string(),
+        };
+        let written = self.write(STARTING, &format!("{package} {text}"));
+        self.unrecorded = (!written).then(|| (package.to_string(), progress));
+        written
+    }
+
+    pub(crate) fn is_writable(&self) -> bool {
+        // Not the record itself: the version may be writing that at this moment.
+        let probe = "starting.probe";
+        let writable = self.write(probe, "");
+        let _ = std::fs::remove_file(self.dir.join(probe));
+        writable
+    }
+
+    /// When the record last changed. A version that is busy for a good reason touches it.
+    pub(crate) fn last_sign(&self) -> Option<SystemTime> {
+        let record = std::fs::metadata(self.dir.join(STARTING)).ok()?;
+        record.modified().ok()
+    }
+
+    /// Leaves `package` for good. The next choice is `previous`, or the image.
+    pub(crate) fn give_up(&mut self, package: &str, reason: &str) {
+        self.record(package, Progress::Attempts(ATTEMPTS));
+        // Only the first failure is reported: that is the version the user asked for, and
+        // what is fallen back to may fail as well.
+        if self.read(FAILED).is_empty() && !self.write(FAILED, &format!("{package}\n{reason}")) {
+            self.unrecorded_failures.push(package.to_string());
+        }
+        let previous = self.read(PREVIOUS);
+        if self.may_run(&previous) {
+            self.write(CURRENT, &previous);
+        } else if let Err(error) = std::fs::remove_file(self.dir.join(CURRENT)) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                say(&format!("host: 无法删除 releases/{CURRENT}：{error}"));
+            }
+        }
+    }
+
+    fn read(&self, name: &str) -> String {
+        first_line(&self.dir.join(name))
+    }
+
+    /// Whether it worked. A lost record must not keep the application from starting.
+    fn write(&self, name: &str, text: &str) -> bool {
+        let written = mt_fs::Root::new(&self.dir)
+            .and_then(|root| root.resolve_for_create(name))
+            .map_err(|error| error.to_string())
+            .and_then(|file| {
+                let text = format!("{text}\n");
+                mt_fs::write_atomic(&file, text.as_bytes()).map_err(|error| error.to_string())
+            });
+        if let Err(error) = &written {
+            say(&format!("host: 无法写入 releases/{name}：{error}"));
+        }
+        written.is_ok()
+    }
+}
+
+/// The first line without any white space; empty when there is no such file.
+fn first_line(path: &Path) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let line = text.lines().next().unwrap_or_default();
+    line.split_whitespace().collect()
+}
+
+/// `v1.2`, `1.2.03`, `1.2.3-beta.1`: what the updater installs. Anything else could lead
+/// out of the directory.
+fn is_version_name(name: &str) -> bool {
+    let name = name.strip_prefix('v').unwrap_or(name);
+    let (numbers, suffix) = match name.find(['-', '_']) {
+        Some(at) => (&name[..at], Some(&name[at + 1..])),
+        None => (name, None),
+    };
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let allowed = |byte: u8| byte.is_ascii_alphanumeric() || b"._-".contains(&byte);
+    (2..=4).contains(&numbers.split('.').count())
+        && numbers.split('.').all(digits)
+        && suffix.is_none_or(|suffix| {
+            suffix.starts_with(|first: char| first.is_ascii_alphanumeric())
+                && suffix.bytes().all(allowed)
+        })
+}
+
+/// Whether `dir` holds an application this image can start. A Python package is none.
+fn is_application(dir: &Path) -> bool {
+    let manifest = std::fs::read(dir.join("manifest.json")).unwrap_or_default();
+    let manifest: Value = serde_json::from_slice(&manifest).unwrap_or_default();
+    ["bin/mt-host", "VERSION", "frontend/dist/index.html"]
+        .iter()
+        .all(|file| dir.join(file).is_file())
+        && manifest["platform"] == PLATFORM
+        && manifest["base_api"]
+            .as_u64()
+            .is_some_and(|needed| needed <= BASE_API)
+}
+
+#[cfg(test)]
+mod tests;

@@ -57,6 +57,8 @@ pub struct AppState {
     pub plugins: Plugins,
     /// Whether this installation had an administrator or a library when the host started.
     pub had_admin: bool,
+    /// Notified when the updater wants the application started again.
+    pub restart: tokio::sync::Notify,
 }
 
 /// Builds the router.
@@ -89,6 +91,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             post(settings::post_tmdb_token),
         )
         .route("/internal/capabilities/resolve", get(internal::resolve))
+        .route("/internal/restart", post(internal::restart))
         .route("/internal/modules", get(internal::modules))
         .route("/internal/routes", get(internal::routes))
         .route("/internal/plugins", get(plugins::list))

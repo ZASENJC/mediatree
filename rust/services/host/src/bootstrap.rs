@@ -1,6 +1,7 @@
 //! Builds the host's state from its environment and data directory.
 
-use std::path::{Path, PathBuf};
+use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::application::Application;
@@ -9,12 +10,13 @@ use crate::config::{browser_db_has_library, AuthState, ConfigError, ConfigFile, 
 use crate::events::EventLog;
 use crate::http::AppState;
 use crate::identity::RootKey;
+use crate::launcher::Places;
 use crate::logs::LogFile;
 use crate::plugins::Plugins;
 use crate::runtime_db::{RuntimeDb, ADMIN_CONFIGURED};
 use crate::supervisor::{HostPaths, Supervisor};
 use crate::tasks::Tasks;
-use crate::version::{CurrentSource, DockerProbe, VersionPaths, VersionState};
+use crate::version::{CurrentSource, VersionState};
 
 /// What the host learns from its environment.
 #[derive(Debug, Clone)]
@@ -25,18 +27,48 @@ pub struct BootstrapConfig {
     pub environment: Environment,
     /// The socket directory; [`crate::run_dir::DEFAULT`] unless `MT_RUN_ROOT` names one.
     pub run_root: Option<PathBuf>,
-    /// `PORT`, where the gateway listens.
-    pub port: u16,
-    /// Files whose first line is the version (see [`VersionPaths`]).
-    pub version_paths: VersionPaths,
-    /// `MEDIATREE_APP_SOURCE`, when the container's entrypoint set it.
-    pub app_source: Option<CurrentSource>,
+    /// `MT_LISTEN`, where the gateway listens; every address on `PORT` when it is not set.
+    pub listen: SocketAddr,
+    /// The application of the image.
+    pub base_dir: PathBuf,
+    /// The application to run.
+    pub app_dir: PathBuf,
+    /// Which of the two kinds that is.
+    pub app_source: CurrentSource,
+}
+
+/// Where the launcher finds the data directory and the application of the image. The names
+/// of the variables are those of the Python image, so existing compose files keep working.
+///
+/// # Errors
+///
+/// [`StartupError::Environment`] when a relative path cannot be resolved.
+pub fn places() -> Result<Places, StartupError> {
+    let data_dir = directory("MT_DATA_DIR")?
+        .or(directory("DATA_DIR")?)
+        .map_or_else(|| absolute(PathBuf::from("data")), Ok)?;
+    let base_dir = directory("MEDIATREE_BASE_DIR")?;
+    let base_dir = base_dir.unwrap_or_else(|| PathBuf::from("/opt/mediatree/base"));
+    Ok(Places { data_dir, base_dir })
+}
+
+fn listen(variable: impl Fn(&str) -> Option<String>) -> Result<SocketAddr, StartupError> {
+    // Compose files pass an unset variable on as an empty one.
+    let set = |name| variable(name).filter(|value| !value.trim().is_empty());
+    let invalid = |reason: &str| StartupError::Environment(reason.to_string());
+    if let Some(address) = set("MT_LISTEN") {
+        let address = address.trim().parse();
+        return address.map_err(|_| {
+            invalid("环境变量 MT_LISTEN 不是有效的监听地址，应为“IP:端口”，例如 127.0.0.1:27580。")
+        });
+    }
+    let port = set("PORT").map_or(Ok(80), |port| port.trim().parse::<u16>());
+    let port = port.map_err(|_| invalid("环境变量 PORT 不是有效的端口。"))?;
+    Ok(SocketAddr::from(([0, 0, 0, 0], port)))
 }
 
 impl BootstrapConfig {
     /// Reads the environment, applying the container's defaults.
-    ///
-    /// The names are those of the Python image, so existing compose files keep working.
     ///
     /// # Errors
     ///
@@ -47,40 +79,18 @@ impl BootstrapConfig {
         });
         let environment =
             Environment::from_variables(variables).map_err(StartupError::Environment)?;
-        let data_dir = directory("MT_DATA_DIR")?
-            .or(directory("DATA_DIR")?)
-            .map_or_else(|| absolute(PathBuf::from("data")), Ok)?;
-        let base_dir = directory("MEDIATREE_BASE_DIR")?
-            .unwrap_or_else(|| PathBuf::from("/opt/mediatree/base"));
+        let Places { data_dir, base_dir } = places()?;
         let app_dir = directory("MEDIATREE_APP_DIR")?.unwrap_or_else(|| base_dir.clone());
-        let port = match std::env::var("PORT") {
-            Ok(port) if !port.trim().is_empty() => port.trim().parse().map_err(|_| {
-                StartupError::Environment("环境变量 PORT 不是有效的端口。".to_string())
-            })?,
-            _ => 80,
+        let app_source = match std::env::var("MEDIATREE_APP_SOURCE").as_deref() {
+            Ok("app-package") => CurrentSource::AppPackage,
+            _ => CurrentSource::Base,
         };
-        let version_file = std::env::var("MT_VERSION_FILE")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| {
-                crate::version::default_version_file(
-                    &std::env::current_exe()
-                        .ok()
-                        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-                        .unwrap_or_else(|| PathBuf::from("/opt/mediatree/bin")),
-                )
-            });
         Ok(Self {
-            version_paths: VersionPaths::new(
-                version_file,
-                base_dir,
-                app_dir,
-                data_dir.join("releases"),
-            ),
             run_root: directory("MT_RUN_ROOT")?,
-            port,
-            app_source: std::env::var("MEDIATREE_APP_SOURCE")
-                .ok()
-                .and_then(|value| CurrentSource::parse(&value)),
+            listen: listen(|name| std::env::var(name).ok())?,
+            base_dir,
+            app_dir,
+            app_source,
             data_dir,
             environment,
         })
@@ -174,10 +184,7 @@ impl From<ConfigError> for StartupError {
 /// # Errors
 ///
 /// [`StartupError`]; every variant aborts start-up.
-pub fn bootstrap(
-    config: &BootstrapConfig,
-    probe: &dyn DockerProbe,
-) -> Result<Bootstrapped, StartupError> {
+pub fn bootstrap(config: &BootstrapConfig) -> Result<Bootstrapped, StartupError> {
     let config_file = ConfigFile::load_with(config.config_path(), config.environment.clone())?;
     let log =
         LogFile::open(&config.data_dir).map_err(|error| StartupError::Log(error.to_string()))?;
@@ -190,13 +197,7 @@ pub fn bootstrap(
     let tasks = Tasks::open(Arc::clone(&runtime))
         .map_err(|error| StartupError::RuntimeDb(error.to_string()))?;
 
-    let image_tag = probe.running_image_tag();
-    let version = VersionState::resolve(
-        &config.version_paths,
-        config.app_source,
-        image_tag.as_deref(),
-    );
-
+    let version = VersionState::read(&config.app_dir, &config.base_dir, config.app_source);
     let paths = config.host_paths();
     let mut registry = Registry::new(&paths.run_root);
     registry.register_host(&paths.host_socket);
@@ -204,7 +205,7 @@ pub fn bootstrap(
     let capabilities = Arc::new(std::sync::Mutex::new(registry));
     let supervisor = Supervisor::new(paths, root);
     let plugins = Plugins::new(
-        Application::new(&config.version_paths.app_dir),
+        Application::new(&config.app_dir),
         &config.data_dir,
         config.environment.enable_builtin_scraper_plugins,
         supervisor.clone(),
@@ -221,6 +222,7 @@ pub fn bootstrap(
         tasks,
         supervisor: supervisor.clone(),
         had_admin,
+        restart: tokio::sync::Notify::new(),
     });
     Ok(Bootstrapped {
         state,
@@ -251,23 +253,40 @@ fn had_admin(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::version::NoDockerProbe;
     use tempfile::TempDir;
 
     fn config(dir: &TempDir) -> BootstrapConfig {
         let data_dir = dir.path().to_path_buf();
         BootstrapConfig {
-            version_paths: VersionPaths::new(
-                dir.path().join("VERSION"),
-                dir.path().join("base"),
-                dir.path().join("app"),
-                data_dir.join("releases"),
-            ),
+            base_dir: dir.path().join("base"),
+            app_dir: dir.path().join("app"),
             run_root: Some(dir.path().join("run")),
-            port: 0,
-            app_source: Some(CurrentSource::Base),
+            listen: SocketAddr::from(([127, 0, 0, 1], 0)),
+            app_source: CurrentSource::Base,
             data_dir: data_dir.clone(),
             environment: Environment::default(),
+        }
+    }
+
+    #[test]
+    fn listens_on_every_address_unless_told_otherwise() {
+        let listen = |set: &[(&str, &str)]| {
+            let value = |name: &str| set.iter().find(|(key, _)| *key == name);
+            let address = listen(|name| value(name).map(|(_, value)| (*value).to_string()));
+            address.map(|address| address.to_string()).ok()
+        };
+        let expect = |set: &[(&str, &str)], expected: &str| {
+            assert_eq!(listen(set).as_deref(), Some(expected), "{set:?}");
+        };
+        expect(&[], "0.0.0.0:80");
+        expect(&[("PORT", " 27580 "), ("MT_LISTEN", "")], "0.0.0.0:27580");
+        expect(
+            &[("PORT", "80"), ("MT_LISTEN", "127.0.0.1:81")],
+            "127.0.0.1:81",
+        );
+        expect(&[("PORT", ""), ("MT_LISTEN", "[::1]:81")], "[::1]:81");
+        for (name, value) in [("PORT", "x"), ("PORT", "70000"), ("MT_LISTEN", "81")] {
+            assert_eq!(listen(&[(name, value)]), None, "{name}={value}");
         }
     }
 
@@ -283,7 +302,7 @@ mod tests {
         )
         .expect("write");
 
-        let error = bootstrap(&config, &NoDockerProbe).expect_err("must refuse");
+        let error = bootstrap(&config).expect_err("must refuse");
         assert!(matches!(error, StartupError::CorruptConfig(_)));
         let message = error.to_string();
         assert!(message.contains("拒绝启动"), "{message}");
@@ -299,7 +318,7 @@ mod tests {
     fn a_missing_config_starts_with_the_python_defaults() {
         let dir = TempDir::new().expect("tempdir");
         let config = config(&dir);
-        let started = bootstrap(&config, &NoDockerProbe).expect("fresh install starts");
+        let started = bootstrap(&config).expect("fresh install starts");
         assert!(!started.state.had_admin);
         assert!(config.data_dir.join("runtime.db").exists());
         assert!(config.data_dir.join("logs/mediatree.log").exists());
@@ -315,9 +334,9 @@ mod tests {
         )
         .expect("write");
 
-        let started = bootstrap(&config, &NoDockerProbe).expect("starts");
+        let started = bootstrap(&config).expect("starts");
         assert!(started.state.had_admin);
-        let again = bootstrap(&config, &NoDockerProbe).expect("starts");
+        let again = bootstrap(&config).expect("starts");
         assert_ne!(
             started.supervisor.root_key().to_hex(),
             again.supervisor.root_key().to_hex()
@@ -331,9 +350,9 @@ mod tests {
         let config = config(&dir);
         let account = br#"{"auth_user": "admin", "auth_password_hash": "h"}"#;
         std::fs::write(config.config_path(), account).expect("write");
-        drop(bootstrap(&config, &NoDockerProbe).expect("starts"));
+        drop(bootstrap(&config).expect("starts"));
         std::fs::remove_file(config.config_path()).expect("remove");
-        let started = bootstrap(&config, &NoDockerProbe).expect("starts");
+        let started = bootstrap(&config).expect("starts");
         let file = started.state.config.lock().expect("config");
         assert_eq!(
             AuthState::of(&file, started.state.had_admin),
