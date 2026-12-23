@@ -15,6 +15,7 @@
  */
 
 import type { FeatureContext } from '../../sdk/context/types'
+import { isUnsupported } from '../../sdk/api/errors'
 import type { FolderNode, Movie } from '../../sdk/api/types'
 
 export interface BrowseMovieParams {
@@ -45,6 +46,10 @@ function toQuery(params: BrowseMovieParams, activeLibrary: string): string {
 export function createBrowseApi(ctx: FeatureContext) {
   return {
     folders: () => ctx.api.get<{ tree: FolderNode[] }>('/folders'),
+
+    /** 首页能不能单独列出根目录的影片；Python 后端没有这个接口。 */
+    listsLooseMovies: () =>
+      ctx.api.get('/loose-movies?limit=1').then(() => true, error => !isUnsupported(error)),
 
     movies: (params: BrowseMovieParams, signal?: AbortSignal) => {
       const query = toQuery(params, ctx.session.activeLibrary())

@@ -381,17 +381,32 @@ test.describe('手机宽度', () => {
     await page.getByRole('button', { name: '任务 (1)' }).click()
     await expect(page.getByRole('dialog', { name: '任务中心' })).toBeInViewport({ ratio: 1 })
     await page.keyboard.press('Escape')
-    for (const tab of ['通用', '媒体库', '数据与更新', '任务中心', '服务状态']) {
+    for (const tab of ['通用', '媒体库', '刮削器', '数据与更新', '任务中心', '服务状态']) {
       if (tab === '通用') await openSettings(page, tab)
       else await page.getByRole('tab', { name: tab }).click()
       await fits(`设置 ${tab}`)
       const panel = page.locator('.settings-tab-content')
       expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth), `设置 ${tab} 内容溢出`).toBeLessThanOrEqual(0)
+      // 被裁掉的部分不会计入滚动宽度。
+      const cut = await panel.evaluate(el => {
+        const { right } = el.getBoundingClientRect()
+        return [...el.querySelectorAll('button, input, select')].filter(item => item.getBoundingClientRect().right > right + 1).length
+      })
+      expect(cut, `设置 ${tab} 有按钮或输入框被裁掉`).toBe(0)
     }
     for (const url of [`/detail/${movie.id}`, '/browse', '/favorites', '/library-health']) {
       await page.goto(url)
       await page.waitForLoadState('networkidle')
       await fits(url)
+    }
+    await page.goto(`/detail/${movie.id}`)
+    const player = page.locator('.art-video-player')
+    await player.hover()
+    for (const name of ['setting', 'fullscreen']) {
+      const button = player.locator(`.art-control-${name}`)
+      await expect(button).toBeVisible()
+      const [inner, outer] = [await button.boundingBox(), await player.boundingBox()]
+      expect(inner!.x + inner!.width, `播放器的 ${name} 按钮出界`).toBeLessThanOrEqual(outer!.x + outer!.width)
     }
   })
 })

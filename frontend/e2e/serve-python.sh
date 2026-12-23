@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$work"' EXIT
 trap 'exit 0' INT TERM
 mkdir -p "$work/data"
-cp -r "$root/fixtures/media" "$work/media"
+sh "$root/frontend/e2e/copyMedia.sh" "$root" "$work/media"
 cd "$root/backend"
 # 代理指向关闭的端口：测试不访问外网。
 DATA_DIR="$work/data" MEDIA_ROOT="$work/media" AUTH_USER= AUTH_PASS= \
