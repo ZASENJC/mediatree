@@ -14,7 +14,7 @@ pub struct StoredEvent {
     pub envelope: EventEnvelope,
 }
 
-/// A consumer's progress through one event type (`03 §5`).
+/// A consumer's progress through one event type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsumerOffset {
     /// Consumer id: the module's id, whatever its generation.

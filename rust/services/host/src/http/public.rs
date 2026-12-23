@@ -115,8 +115,7 @@ pub(super) async fn list_capabilities(
     let capabilities: Vec<Value> = registry
         .provided_capabilities()
         .map(|(capability, module)| {
-            let resolution = registry.resolve(capability, false);
-            let provider = resolution.provider();
+            let provider = registry.resolve(capability);
             json!({
                 "capability": capability,
                 "module": module,
