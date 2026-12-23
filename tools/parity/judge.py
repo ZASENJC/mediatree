@@ -67,13 +67,14 @@ def judge(report: dict, expected: dict[str, list[dict]]) -> Verdict:
     verdict = Verdict()
     used: set[int] = set()
     for case in report["entries"]:
-        if not case["differences"]:
+        differences = [one for one in case["differences"] if not same_moment(one)]
+        if not differences:
             verdict.same += 1
             continue
         entries = [entry for entry in expected["environment"] + expected["responses"]
                    if names(entry["cases"], case["case_id"])]
         unexplained = []
-        for difference in case["differences"]:
+        for difference in differences:
             match = next((entry for entry in entries if explains(entry, case, difference)), None)
             if match is None:
                 unexplained.append(f"{difference['path'].removeprefix('response.')}："
@@ -96,6 +97,8 @@ def judge_database(differences: list[dict], expected: list[dict], verdict: Verdi
     known = set()
     unexplained: dict[tuple, list[str]] = {}
     for difference in differences:
+        if same_moment(difference):
+            continue
         key, _, label = difference["key"].partition(" @ ")
         change = (key, *(difference[name] for name in ("table", "column", "kind", "left", "right")))
         if change in known:  # 同一处差异会在之后每个快照里重复出现
@@ -110,6 +113,15 @@ def judge_database(differences: list[dict], expected: list[dict], verdict: Verdi
             record(verdict, used, match)
     for (table, column, kind), lines in unexplained.items():
         verdict.unexplained.append(f"数据库 {table}.{column} {kind} {len(lines)} 处，例如 {lines[0]}")
+
+
+def same_moment(difference: dict) -> bool:
+    """两边先后处理同一个请求，写下的时间会差几秒。开始后五分钟内的都写成 `<now>`，之后才带秒数。"""
+    seconds = [re.fullmatch(r"<now(?:\+(\d+)s)?>", str(difference[side])) for side in ("left", "right")]
+    if not all(seconds):
+        return False
+    left, right = (int(one[1] or 300) for one in seconds)
+    return abs(left - right) <= 5
 
 
 def record(verdict: Verdict, used: set[int], match: dict) -> None:
