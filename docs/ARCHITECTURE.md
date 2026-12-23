@@ -102,7 +102,7 @@ flowchart TB
 |---|---|
 | `shell/`、`sdk/` | 完成，已评审 |
 | `features/home`、`features/browse` | 完成，独立 `FeatureModule` |
-| `features/{folder,detail,favorites,health,login,setup,settings,player}`、`extensions/{ass,vr}` | 功能完成，已评审，键盘与大页面的改进进行中；随应用壳一起打包（首个 Rust 版不做热替换，R-2） |
+| `features/{folder,detail,favorites,health,login,setup,settings,player}`、`extensions/{ass,vr}` | 完成，已评审；随应用壳一起打包（首个 Rust 版不做热替换，R-2） |
 
 ## 5. 仓库目录
 
