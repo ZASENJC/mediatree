@@ -113,8 +113,9 @@ async fn programs_stay_executable() {
     assert_eq!(mode & 0o777, 0o755);
 }
 
+/// DIFF-126：Python 的说明相同，状态码是 500。
 #[tokio::test(flavor = "multi_thread")]
-async fn versions_that_cannot_be_installed_are_refused_before_downloading() {
+async fn diff_126_an_invalid_version_is_a_bad_request() {
     let recorded = golden("app_package.fs_flow.json");
     let rig = Rig::new("1.0.00").await;
     let app = rig.app().await;
@@ -132,7 +133,11 @@ async fn versions_that_cannot_be_installed_are_refused_before_downloading() {
         );
     }
     assert!(rig.site.requests.lock().unwrap().is_empty());
+}
 
+#[tokio::test(flavor = "multi_thread")]
+async fn versions_that_cannot_be_installed_are_refused_before_downloading() {
+    let recorded = golden("app_package.fs_flow.json");
     let needs_image = text(&recorded["perform_prechecks"][1]["result"]["error"]).to_owned();
     let base_api = text(&recorded["perform_prechecks"][2]["result"]["error"]).to_owned();
     for (version, manifest, reason) in [
