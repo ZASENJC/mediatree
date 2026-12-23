@@ -35,6 +35,7 @@ jobs:
         run: |
           python -I tools/golden/validate_routes.py
           python -I tools/golden/validate_diff_rules.py
+          python -I tools/golden/validate_openapi.py
           python -I tools/golden/check_diff_tests.py
 
   frontend:

@@ -144,14 +144,21 @@ paths:
     get:
       operationId: "scan.run"
       tags: [scan]
-      summary: "Scan one media root (or every root) synchronously and return the per-root results."
-      description: "Blocks until scan + scrape finishes (F-10), which is why routes.yaml gives it timeout 0. Omitting media_root means 'every configured root' and is not covered by the corpus because it takes tens of minutes."
+      summary: "Scan one media root (or every root) and return the per-root results."
+      description: "Waits at most `wait` seconds for the file scan and never for scraping (DIFF-090). Omitting media_root means 'every configured root' and is not covered by the corpus because it takes tens of minutes."
       x-python-notes:
         - "backend/app/main.py:178 -> scanner.run_scan_for_root. all_codes_count always equals total (main.py:186)."
         - "run_scan_for_root has two return shapes: the queued branch returns only media_root/queued/trigger, the normal branch adds runs/total/removed/cleanup_skipped."
         - "A disabled root answers 400 'media_root disabled', an unknown root answers 404 'media_root not found' (_require_enabled_media_root)."
       parameters:
         - $ref: "#/components/parameters/MediaRootQuery"
+        - name: wait
+          in: query
+          required: false
+          description: "Seconds to wait for the file scan, 0 to 5 (DIFF-090)."
+          schema:
+            type: integer
+            default: 5
       responses:
         "200":
           description: "Scan finished, or was queued behind a running scan for the same root."
