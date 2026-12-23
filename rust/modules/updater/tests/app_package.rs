@@ -441,6 +441,39 @@ async fn old_packages_are_removed_only_after_the_new_one_runs() {
     assert_eq!(check["has_update"], false);
 }
 
+/// DIFF-138：host 确认新版本能正常工作之前不报告成功，也不清理旧包、不开始别的更新。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_138_success_is_reported_when_the_host_is_sure() {
+    let mut rig = Rig::new("1.0.00").await;
+    Package::new("1.0.05").unpack(&rig.releases().join("1.0.05"));
+    rig.run_package("1.1.01");
+    rig.site.publish(&Package::new(TARGET));
+    assert_eq!(perform(&rig.app().await, TARGET).await.status, 200);
+    rig.boot();
+    // 确认期间可能又重启了一次。
+    let mut last = None;
+    for attempt in 1..=2 {
+        rig.point("starting", &format!("{TARGET} {attempt} 6b0c"));
+        let app = rig.app().await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        let status = app.get("/api/update/status").await.json();
+        assert_eq!(status["status"], "restarting");
+        assert_eq!(status["version"], TARGET);
+        assert!(text(&status["message"]).contains("正在确认"), "{status}");
+        assert_eq!(perform(&app, "1.1.01").await.status, 409);
+        assert!(rig.releases().join("1.0.05").exists());
+        last = Some(app);
+    }
+    rig.point("starting", &format!("{TARGET} ok"));
+    eventually("success", || rig.status()["status"] == "success").await;
+    assert_eq!(rig.status()["message"], "更新已完成。");
+    eventually("the old package is removed", || {
+        !rig.releases().join("1.0.05").exists()
+    })
+    .await;
+    drop(last);
+}
+
 /// 新版本起不来时 host 会写 `failed` 并改回 `current`，更新器负责告诉用户。
 #[tokio::test(flavor = "multi_thread")]
 async fn a_version_that_was_taken_back_is_reported() {

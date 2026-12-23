@@ -13,15 +13,13 @@ mod container;
 use std::fs;
 use std::time::{Duration, Instant};
 
-use container::{release, runs, script, until, Container, BASE, SOON};
+use container::{release, runs, script, until, Container, BASE, SOON, TRIAL};
 use serde_json::{json, Value};
 use support::{text, Package};
 
 const OLD: &str = "1.2.01";
 const NEW: &str = "1.2.02";
 const WITHIN_A_MINUTE: Duration = Duration::from_secs(60);
-/// host 确认新版本可用要 60 秒，熔断和重试也在这个时间以内。
-const TRIAL: Duration = Duration::from_secs(100);
 
 /// 从镜像版本更新到 [`OLD`]，并留下一些数据。
 fn updated(new: Package) -> (Container, Value) {
@@ -266,19 +264,20 @@ fn a_version_that_hangs_is_left() {
     is_left(&mut home, &library, limit, "5 分钟内没有启动成功");
 }
 
-/// 它先报告过更新成功，确认期内才崩溃。
+/// 它先正常了一会儿，确认期内才崩溃。在那之前不能告诉用户更新已经完成。
 #[test]
 #[ignore = "needs the programs of the other packages"]
-fn a_version_that_crashes_after_its_success_is_left() {
+fn a_version_that_crashes_before_it_is_confirmed_is_left() {
     let real = runs("mt-host");
     let crashes = real.replacen("exec ", "exec /usr/bin/timeout -s KILL 15 ", 1);
     let (home, library) = updated(release(NEW).with(script("bin/mt-host", &crashes)));
     home.update(NEW);
-    until(SOON, "the update succeeds at first", || {
+    until(SOON, "the update is being confirmed", || {
         let status = home.status()?;
-        (status["status"] == "success" && status["version"] == NEW).then_some(())
+        text(&status["message"]).contains("正在确认").then_some(())
     });
     until(TRIAL, "the version is given up", || {
+        assert_ne!(home.recorded_status(), "success");
         (!home.pointer("failed").is_empty()).then_some(())
     });
     let status = home.settles_on(OLD, SOON);
@@ -382,11 +381,20 @@ fn a_power_cut_during_an_update_leaves_one_working_version() {
         for delay in [0, 0, 30, 200].map(Duration::from_millis) {
             let when = format!("{stage:?} + {delay:?}");
             let version = cut_at(&mut home, stage, delay);
-            let status = home.settles_on(&version, SOON);
+            home.runs(&version, SOON);
             home.assert_library(&library, &when);
+            let status = until(SOON, "the updater", || home.status());
             if version == NEW {
-                assert_eq!(status["status"], "success", "{when}: {status}");
-                rolls_back(&home, OLD);
+                assert!(
+                    text(&status["message"]).contains("正在确认"),
+                    "{when}: {status}"
+                );
+                // 等它确认完再回滚太慢，直接改回去。
+                home.stop();
+                fs::write(home.release_dir("current"), format!("{OLD}\n")).unwrap();
+                fs::write(home.release_dir("starting"), format!("{OLD} ok\n")).unwrap();
+                home.start();
+                home.runs(OLD, SOON);
             } else {
                 assert!(stage < Stage::Committed, "{when}");
                 assert_eq!(version, OLD, "{when}");

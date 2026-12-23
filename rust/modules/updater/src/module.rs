@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -251,14 +252,28 @@ impl Updater {
             return self.finish(status, "error", &status.version, &message);
         }
         let outcome = Outcome::read(&self.packages().updates).filter(|_| by_image);
+        let pause = self.environment.pause;
         if outcome == Some(Outcome::Watching) {
-            return self.await_helper(status, running);
+            self.finish(status, "verifying", running, WATCHING);
+            let updates = self.packages().updates.clone();
+            let outcome = async move { Outcome::wait(&updates, pause).await };
+            return self.report_later(status, running, outcome);
+        }
+        if !by_image && installed.overlay_active() && self.packages().is_on_trial(running) {
+            let message = format!("已切换到 {running}，正在确认它能正常工作，大约需要一分钟。如果有问题，会自动换回原来的版本。");
+            // 不用“校验中”：进程这时重启的话，它表示下载没有做完。
+            self.finish(status, "restarting", running, &message);
+            let (packages, version) = (self.packages().clone(), running.to_owned());
+            // 不能工作的话，host 会结束本进程，由退回后的版本报告。
+            let outcome = async move {
+                while packages.is_on_trial(&version) {
+                    tokio::time::sleep(pause).await;
+                }
+                Outcome::Done(String::new())
+            };
+            return self.report_later(status, running, outcome);
         }
         self.report(status, running, outcome);
-        if status.update_type == APP_PACKAGE {
-            let removed = self.packages().clean(&installed.runtime);
-            tracing::info!(?removed, "cleaned old app packages");
-        }
     }
 
     fn report_old_container(&self, status: &Status, reason: &str) {
@@ -271,16 +286,18 @@ impl Updater {
         self.finish(status, "error", &status.version, &message);
     }
 
-    /// 助手容器确认新容器可用之前，不报告成功，也不开始别的更新。
-    fn await_helper(self: &Arc<Self>, status: &Status, running: &str) {
-        self.finish(status, "verifying", running, WATCHING);
+    /// 确认新版本可用之前，不报告成功，也不开始别的更新。
+    fn report_later(
+        self: &Arc<Self>,
+        status: &Status,
+        running: &str,
+        outcome: impl Future<Output = Outcome> + Send + 'static,
+    ) {
         let turn = Arc::clone(&self.busy).try_lock_owned();
         let (module, status, running) = (Arc::clone(self), status.clone(), running.to_owned());
         tokio::spawn(async move {
             let _turn = turn;
-            let updates = &module.packages().updates;
-            let outcome = Outcome::wait(updates, module.environment.pause).await;
-            module.report(&status, &running, Some(outcome));
+            module.report(&status, &running, Some(outcome.await));
         });
     }
 
@@ -296,6 +313,10 @@ impl Updater {
             Some(Outcome::RolledBack(_) | Outcome::Watching) => return,
         };
         self.finish(status, result, running, &message);
+        if status.update_type == APP_PACKAGE {
+            let removed = self.packages().clean(running);
+            tracing::info!(?removed, "cleaned old app packages");
+        }
     }
 
     fn finish(&self, before: &Status, status: &str, version: &str, message: &str) {
