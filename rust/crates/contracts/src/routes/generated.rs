@@ -38,7 +38,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["health"],
-        diffs: &[],
+        diffs: &["DIFF-124"],
     },
     Route {
         id: "scan.run",

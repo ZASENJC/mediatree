@@ -87,8 +87,8 @@ routes:
       body_fields: []
     responses:
       200: "{status: 'ok', checks: {database: bool, data_dir_writable: bool}}"
-      503: "{status: 'error', checks: {database: bool, data_dir_writable: bool}}"
-    diffs: []
+      503: "{status: 'error', checks: {database: bool, data_dir_writable: bool}, detail?: str}"
+    diffs: [DIFF-124]
     notes: DB probe plus data_dir write probe; 503 when either check fails.
   - id: scan.run
     method: GET
