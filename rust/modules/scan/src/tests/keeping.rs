@@ -214,6 +214,12 @@ const CASES: &[(&str, &str, &str)] = &[
         "ln a c; scan; rm a; rm c; scan; new a",
         "a=a-a b=b--",
     ),
+    // Both links come back, and only one had progress. The other gets one row and keeps it.
+    (
+        "a:p b:",
+        "ln a c; scan; out a; out c; scan; in a a; in c c",
+        "a=a-a b=b-- c=*--",
+    ),
     // The user has cleared the progress of the link that is left.
     (
         "a:p b:",
@@ -227,6 +233,20 @@ const CASES: &[(&str, &str, &str)] = &[
         "a=b-b b=a-a",
     ),
     ("a:pt b:p", "save; out a; scan; load; in a c", "b=b-b c=aaa"),
+    // Of what a movie had at a path only the last version is known, so the one before that
+    // may take the place of another movie. Restoring a backup makes no difference.
+    ("a:p b:p", "out a; new a; scan; rm b; in a b", "a=a-a b=b-b"),
+    (
+        "a:p b:p",
+        "rm a; scan; save; new a; scan; out a; load; scan; new a; scan; rm b; in a b",
+        "a=a-a b=b-b",
+    ),
+    // Here it is still known to be of another movie, which the backup does not have.
+    (
+        "a:p b:p",
+        "rm a; scan; save; new a; scan; out a; load; scan; rm b; in a b",
+        "b=*--",
+    ),
     // It is from while a file was away, and the archive from after that.
     (
         "a:p b:",
@@ -395,10 +415,12 @@ async fn diff_111_progress_stays_with_its_file() {
             case.step(step).await;
         }
         // The second time nothing is left to be done.
+        let mut ids = None;
         for scan in 1..=2 {
             case.home.scan().await;
             let rows = case.rows();
-            if rows != *expected {
+            let before = ids.replace(case.home.rows());
+            if rows != *expected || before.is_some_and(|before| Some(before) != ids) {
                 wrong.push(format!(
                     "{files} | {steps} | {expected}: {rows} after {scan}"
                 ));

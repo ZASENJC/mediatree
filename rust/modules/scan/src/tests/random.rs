@@ -82,8 +82,8 @@ struct World {
     has_restored: bool,
     /// The contents that several files had at once. Any of them may have the tags.
     shared: HashSet<u64>,
-    /// The content that each name had last.
-    last: BTreeMap<&'static str, u64>,
+    /// The content that each movie had last under each name, which is all that is recorded.
+    last: BTreeMap<(i64, &'static str), u64>,
     /// Contents whose place another one has taken. Only the archive may still know them.
     replaced: HashSet<u64>,
     saved: Option<(Backup, Known, BTreeMap<&'static str, Instance>)>,
@@ -459,8 +459,10 @@ impl World {
             .filter_map(|(name, progress)| Some(((*progress)?, *name)));
         self.known.places.extend(shown);
         self.before = files.clone().into_iter().collect();
+        let rows = self.home.rows();
         for (name, file) in &files {
-            let last = self.last.insert(name, file.0);
+            let row = rows[&format!("{name}.mkv")];
+            let last = self.last.insert((row, *name), file.0);
             replaced.extend(last.filter(|last| *last != file.0 && self.is_new(file.0)));
         }
         // Nothing is known about a file any more once another one has taken its place.

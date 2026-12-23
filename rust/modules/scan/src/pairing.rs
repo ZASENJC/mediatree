@@ -292,6 +292,11 @@ fn find_removed<'a>(
         let own = own.filter(|(_, now)| now.inode == file.inode || is_copy(now));
         let path = &movie.path;
         let lost_movie = Lost { index, path, file };
+        // The scan that brought back the movie of another link has made this row.
+        let is_link = |other: &str| other != path && pool.settled.contains_key(other);
+        if row.is_some() && !movie.is_in_use && pool.same_file(&lost_movie, is_link).is_some() {
+            continue;
+        }
         // What another row has is only the same file under the same name. A movie whose
         // progress went to that row must not come back with every copy.
         let has_moved = own.is_none_or(|(_, now)| now.inode != file.inode)
