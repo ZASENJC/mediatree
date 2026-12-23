@@ -227,6 +227,19 @@ test('恢复后有孤立记录时先说明，再由用户刷新', async ({ page 
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: '知道了，刷新页面' }).click()])
 })
 
+test('上传恢复后有说明时照原文显示，由用户刷新', async ({ page }) => {
+  const notice = '原来的数据库已损坏，原文件留在数据目录的 damaged-1 文件夹里，占用 3.0 MB。它不会自动清理'
+  await mockBackups(page)
+  await page.route('**/api/restore/upload', route => json(route, { ok: true, message: 'Database restored successfully', orphan_count: 4, notice }))
+  await page.goto('/')
+  await openSettings(page, '数据与更新')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByLabel('上传备份恢复').setInputFiles({ name: 'old.db', mimeType: 'application/octet-stream', buffer: Buffer.from('x') })
+  await expect(page.getByText(`恢复成功。${notice}。`, { exact: true })).toBeVisible()
+  await expect(page.getByLabel('上传备份恢复')).toBeDisabled()
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: '知道了，刷新页面' }).click()])
+})
+
 test('别处恢复了数据库：提示并重新取当前页的数据', async ({ page }) => {
   await mockTasks(page)
   await page.unroute('**/api/events')
