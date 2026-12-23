@@ -10,6 +10,7 @@
 
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ModalPanel } from '../../components/ModalPanel'
 import type { Movie } from '../../sdk/api/types'
 import { errorText } from '../../sdk/api/errors'
 
@@ -60,42 +61,42 @@ export default function HomeEditModal({ movie, onClose, onSaved, onSave }: Props
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl">
-      <div className="glass-modal w-full max-w-md p-5 sm:p-6">
+      <ModalPanel aria-label="编辑影片信息" onClose={onClose} className="glass-modal w-full max-w-md p-5 sm:p-6">
         <div className="mb-5">
           <p className="text-xs uppercase tracking-[0.22em] text-apple-blue/70">Edit</p>
           <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">编辑影片信息</h2>
         </div>
         <form onSubmit={handleSave} className="space-y-3">
-          <div>
-            <label className="mb-1.5 block text-xs text-gray-500">标题</label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs text-gray-500">标题</span>
             <input
               type="text"
               value={title}
               onChange={e => setTitle(e.target.value)}
               className="glass-input w-full px-3 py-2 text-sm"
             />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs text-gray-500">番号/标识</label>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs text-gray-500">番号/标识</span>
             <input
               type="text"
               value={code}
               onChange={e => setCode(e.target.value)}
               className="glass-input w-full px-3 py-2 text-sm"
             />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs text-gray-500">演员</label>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs text-gray-500">演员</span>
             <input
               type="text"
               value={actress}
               onChange={e => setActress(e.target.value)}
               className="glass-input w-full px-3 py-2 text-sm"
             />
-          </div>
+          </label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs text-gray-500">发行日</label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs text-gray-500">发行日</span>
               <input
                 type="text"
                 value={releaseDate}
@@ -103,16 +104,16 @@ export default function HomeEditModal({ movie, onClose, onSaved, onSave }: Props
                 placeholder="YYYY-MM-DD"
                 className="glass-input w-full px-3 py-2 text-sm"
               />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-gray-500">时长(分钟)</label>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs text-gray-500">时长(分钟)</span>
               <input
                 type="number"
                 value={duration || ''}
                 onChange={e => setDuration(Number(e.target.value))}
                 className="glass-input w-full px-3 py-2 text-sm"
               />
-            </div>
+            </label>
           </div>
           {error && <p className="rounded-2xl bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>}
           <div className="flex gap-3 pt-2">
@@ -124,7 +125,7 @@ export default function HomeEditModal({ movie, onClose, onSaved, onSave }: Props
             </button>
           </div>
         </form>
-      </div>
+      </ModalPanel>
     </div>,
     document.body,
   )

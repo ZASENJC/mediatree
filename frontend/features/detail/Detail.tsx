@@ -8,6 +8,7 @@ import { specialMovieTitle } from '../../sdk/movieTitle'
 import { ApiError, errorText } from '../../sdk/api/errors'
 import { LibraryGate } from '../../components/LibraryGate'
 import { LoadFailure } from '../../components/LoadFailure'
+import { ModalPanel } from '../../components/ModalPanel'
 import { showToast } from '../../shell/toast'
 import { isEpisode, ROOT_FOLDER } from '../../sdk/folders'
 
@@ -539,7 +540,7 @@ export default function Detail() {
               {/* Trailer Modal */}
               {trailerKey && (
                 <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-md" onClick={() => setTrailerKey(null)}>
-                  <div className="w-full max-w-4xl p-4" onClick={(e) => e.stopPropagation()}>
+                  <ModalPanel aria-label="预告片" onClose={() => setTrailerKey(null)} className="w-full max-w-4xl p-4" onClick={(e) => e.stopPropagation()}>
                     <div className="relative overflow-hidden rounded-2xl bg-black" style={{ paddingBottom: '56.25%' }}>
                       <iframe
                         src={`https://www.youtube.com/embed/${trailerKey}?autoplay=1`}
@@ -549,7 +550,7 @@ export default function Detail() {
                       />
                     </div>
                     <button onClick={() => setTrailerKey(null)} className="glass-button mt-3 px-4 py-2 text-sm">关闭</button>
-                  </div>
+                  </ModalPanel>
                 </div>
               )}
 

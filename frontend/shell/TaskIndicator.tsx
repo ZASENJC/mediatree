@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { TaskList } from '../components/TaskList'
 import type { Task } from '../sdk/api/platform'
+import { useFocusScope } from '../sdk/useFocusScope'
 
 /** 顶栏的任务提示：只在有任务运行（或面板还开着）时出现。手机顶栏放不下，入口在"更多导航"里。 */
 export function TaskIndicator({ tasks, activeCount, open, onOpenChange: setOpen }: {
@@ -19,15 +20,8 @@ export function TaskIndicator({ tasks, activeCount, open, onOpenChange: setOpen 
       const target = event.target as Node
       if (!panelRef.current?.contains(target) && !buttonRef.current?.contains(target)) setOpen(false)
     }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
     document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('keydown', onKeyDown)
-    }
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
   }, [open, setOpen])
 
   if (activeCount === 0 && !open) return null
@@ -47,17 +41,25 @@ export function TaskIndicator({ tasks, activeCount, open, onOpenChange: setOpen 
         </button>
       </span>
       {open && createPortal(
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-label="任务中心"
-          className="glass-popover fixed inset-x-3 top-20 z-[60] max-h-[70dvh] overflow-y-auto p-3 sm:inset-x-auto sm:right-6 sm:top-28 sm:w-96"
-        >
-          <h2 className="mb-2 px-1 text-sm font-semibold text-white">任务中心</h2>
-          <TaskList tasks={tasks} limit={6} />
-        </div>,
+        <TaskPanel panelRef={panelRef} tasks={tasks} onClose={() => setOpen(false)} />,
         document.body,
       )}
     </>
+  )
+}
+
+function TaskPanel({ panelRef, tasks, onClose }: { panelRef: RefObject<HTMLDivElement>; tasks: Task[]; onClose: () => void }) {
+  useFocusScope(panelRef, onClose)
+  return (
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label="任务中心"
+      tabIndex={-1}
+      className="glass-popover fixed inset-x-3 top-20 z-[60] max-h-[70dvh] overflow-y-auto p-3 outline-none sm:inset-x-auto sm:right-6 sm:top-28 sm:w-96"
+    >
+      <h2 className="mb-2 px-1 text-sm font-semibold text-white">任务中心</h2>
+      <TaskList tasks={tasks} limit={6} />
+    </div>
   )
 }

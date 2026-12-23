@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import { ModalPanel } from '../../components/ModalPanel'
 import { useNavigate } from 'react-router-dom'
 import { api, MediaRoot, LibrarySetting, ScraperInfo, ScraperPlugin, getServerUrl, setServerUrl as saveServerUrl, isNativeApp } from '../../sdk/api'
 import { errorText, isUnsupported } from '../../sdk/api/errors'
@@ -301,18 +302,6 @@ export default function Settings({ open = true, onClose, search }: SettingsProps
       }
     }
   }, [])
-
-  useEffect(() => {
-    if (!open) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        requestClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, requestClose])
 
   if (!open) return null
 
@@ -634,10 +623,9 @@ export default function Settings({ open = true, onClose, search }: SettingsProps
         onClick={requestClose}
       >
         <div className="settings-drawer-shell flex h-full w-full justify-end px-3 py-6 sm:px-4 sm:py-9">
-          <div
+          <ModalPanel
             className={"settings-drawer-panel liquid-glass flex h-full w-full max-w-[min(100vw-1rem,36rem)] flex-col overflow-hidden rounded-[2rem]" + (closing ? ' is-closing' : '')}
-            role="dialog"
-            aria-modal="true"
+            onClose={requestClose}
             aria-labelledby="settings-drawer-title"
             onClick={e => e.stopPropagation()}
           >
@@ -722,7 +710,7 @@ export default function Settings({ open = true, onClose, search }: SettingsProps
                 })}
               </aside>
             </div>
-          </div>
+          </ModalPanel>
         </div>
       </div>
     </>,

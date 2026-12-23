@@ -60,6 +60,7 @@
 | `theme.ts` | `src/theme.ts` | 主题包系统（S7） |
 | `movieTitle.ts` | `src/movieTitle.ts` | 标题格式化纯函数 |
 | `scrapers.ts` | `src/scrapers.ts` | 刮削器显示元数据与归一化纯函数 |
+| `useFocusScope.ts` | （新增） | 弹窗和菜单的焦点：打开时进入、Tab 不出去、Esc 关最上面一层、关闭后回到原处。弹窗直接用 `components/ModalPanel.tsx` |
 | `sortOptions.ts` | `src/constants/sortOptions.ts` | 三组排序选项。**不是死文件**（B11 §8.3）：`Favorites` / `FolderPage` / `Browse` 都在用 |
 
 ## 明确不在本包

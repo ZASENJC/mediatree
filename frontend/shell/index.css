@@ -2447,6 +2447,12 @@ textarea {
   white-space: nowrap;
 }
 
+.home-poster-link {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
 .home-poster-cover {
   flex: 0 0 auto;
   overflow: hidden;
@@ -2724,6 +2730,7 @@ textarea {
 }
 
 .home-poster-grid > .home-poster-card {
+  position: relative;
   width: 100%;
   min-width: 0;
   max-width: none;

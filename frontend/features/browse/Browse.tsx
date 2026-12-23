@@ -24,6 +24,7 @@ import type { FeatureContext, MountProps } from '../../sdk/context/types'
 import type { FolderNode, Movie } from '../../sdk/api/types'
 import { hasRootFolder, replaceRootFolder, ROOT_FOLDER } from '../../sdk/folders'
 import { WatchedBadge } from '../../components/WatchedBadge'
+import { ModalPanel } from '../../components/ModalPanel'
 import SortDropdown from '../../components/SortDropdown'
 import { useRestoreScroll } from '../../sdk/scroll'
 import { BROWSE_SORT_OPTIONS } from '../../sdk/sortOptions'
@@ -315,7 +316,9 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
             className={`absolute inset-0 bg-black/20 ${mobileTreeClosing ? 'mobile-folder-backdrop-out' : 'mobile-folder-backdrop-in'}`}
             onClick={closeMobileTree}
           />
-          <aside
+          <ModalPanel
+            aria-label="文件夹"
+            onClose={closeMobileTree}
             className={`mobile-folder-drawer absolute left-0 top-0 flex h-full w-[82vw] max-w-xs flex-col overflow-hidden rounded-r-[2rem] bg-[rgba(8,10,18,0.86)] p-4 shadow-[24px_0_80px_rgba(0,0,0,0.42),inset_-1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-2xl ${mobileTreeClosing ? 'mobile-folder-drawer-out' : 'mobile-folder-drawer-in'}`}
           >
             <div className="mb-3 flex items-center justify-between">
@@ -332,7 +335,7 @@ export default function BrowsePage({ ctx, runtime, mountProps }: BrowsePageProps
               </button>
             </div>
             {renderFolderTree('min-h-0 flex-1')}
-          </aside>
+          </ModalPanel>
         </div>
       )}
 
@@ -500,6 +503,7 @@ function TreeItem({
             e.stopPropagation()
             onToggleExclude(node.path)
           }}
+          aria-label={`显示“${node.name}”里的影片`}
           className="h-3 w-3 shrink-0 cursor-pointer rounded accent-apple-blue"
         />
         <span

@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { ModalPanel } from './ModalPanel'
 import { api, Movie, type ManualScraperName, type ScrapeSearchResponse, type ScrapeSearchResult, type ScraperInfo } from '../sdk/api'
 import { showToast } from '../shell/toast'
 import { errorText } from '../sdk/api/errors'
@@ -357,14 +358,14 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
 
       {showManualSearch && createPortal(
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xl">
-          <div className="glass-modal w-full max-w-lg p-4 sm:p-5 max-h-[80vh] overflow-y-auto">
+          <ModalPanel aria-label="手动刮削" onClose={() => setShowManualSearch(false)} className="glass-modal w-full max-w-lg p-4 sm:p-5 max-h-[80vh] overflow-y-auto">
             <h2 className="mb-1 text-lg font-bold text-white">手动刮削</h2>
             <p className="mb-4 text-xs text-gray-500">输入搜索关键词，选择刮削器</p>
             <div className="mb-4 flex flex-col gap-2 sm:flex-row">
               <input
                 type="text" value={manualQuery} onChange={e => { setManualQuery(e.target.value); setSearch({ results: [] }) }}
                 onKeyDown={e => { if (e.key === 'Enter') handleSearch() }}
-                placeholder="搜索关键词" autoFocus
+                placeholder="搜索关键词" data-autofocus
                 className="glass-input flex-1 px-3 py-2 text-sm"
               />
               <select
@@ -411,7 +412,7 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
                 取消
               </button>
             </div>
-          </div>
+          </ModalPanel>
         </div>,
         document.body,
       )}

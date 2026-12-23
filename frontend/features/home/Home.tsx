@@ -22,7 +22,7 @@ import { normalizeScraperOptions } from '../../sdk/scrapers'
 import { useRestoreScroll } from '../../sdk/scroll'
 import { ContinueStrip } from './ContinueStrip'
 import { FolderGrid, useFolderWatched } from './FolderGrid'
-import { getHomeFolderCount, normalizeSortParam, sortMovies, sortOptions } from './homeCards'
+import { folderParams, getHomeFolderCount, normalizeSortParam, sortMovies, sortOptions } from './homeCards'
 import { LooseMoviesSection, NoFolders } from './LooseMoviesSection'
 import type { HomeRuntime } from './runtime'
 import { useCachedCovers } from './useCachedCovers'
@@ -191,13 +191,11 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
   }
 
   const goFolder = (
-    e: React.MouseEvent<HTMLDivElement>,
+    e: React.MouseEvent<HTMLAnchorElement>,
     node: FolderNode,
     coverSrc: string | null,
   ) => {
-    const p = new URLSearchParams()
-    p.set('path', node.path)
-    if (node.media_root) p.set('media_root', node.media_root)
+    const p = folderParams(node)
     runtime.saveScroll()
     loose.rememberShown()
 

@@ -1,5 +1,6 @@
 import { useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { ModalPanel } from '../../components/ModalPanel'
 
 type LightboxImage = string | { src: string; fallback?: string; alt?: string }
 
@@ -16,10 +17,9 @@ export default function Lightbox({ images, index, onClose, onPrev, onNext }: Pro
   const touchStartY = useRef(0)
 
   const handleKey = useCallback((e: KeyboardEvent) => {
-    if (e.key === 'Escape') onClose()
     if (e.key === 'ArrowLeft') onPrev()
     if (e.key === 'ArrowRight') onNext()
-  }, [onClose, onPrev, onNext])
+  }, [onPrev, onNext])
 
   useEffect(() => {
     document.addEventListener('keydown', handleKey)
@@ -32,7 +32,9 @@ export default function Lightbox({ images, index, onClose, onPrev, onNext }: Pro
   const image = typeof current === 'string' ? { src: current, alt: `thumbnail ${index + 1}` } : current
 
   return createPortal(
-    <div
+    <ModalPanel
+      aria-label="看大图"
+      onClose={onClose}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
       onClick={onClose}
       onTouchStart={(e) => {
@@ -89,7 +91,7 @@ export default function Lightbox({ images, index, onClose, onPrev, onNext }: Pro
           }
         }}
       />
-    </div>,
+    </ModalPanel>,
     document.body,
   )
 }

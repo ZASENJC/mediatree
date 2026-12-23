@@ -136,6 +136,12 @@ function mediaFileUrl(file: string, mediaRoot: string): string {
   return `/api/media/${relative.split('/').map(encodeURIComponent).join('/')}`
 }
 
+export function folderParams(node: FolderNode): URLSearchParams {
+  const params = new URLSearchParams({ path: node.path })
+  if (node.media_root) params.set('media_root', node.media_root)
+  return params
+}
+
 export function getFolderCoverSrc(node: FolderNode, api: HomeApi, version: number): string | null {
   const cover = node.random_cover || node.cover
   if (!cover) return null
