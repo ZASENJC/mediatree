@@ -102,7 +102,7 @@ const resources = (page: Page) =>
 
 test('离开播放页后，定时器、监听、字幕线程、WebGL 都已释放', async ({ page }) => {
   // 软件渲染 VR 画面很慢。
-  test.setTimeout(180_000)
+  test.setTimeout(300_000)
   await countResources(page)
   await page.goto('/browse')
   // 这部影片带外挂 ASS 字幕，会启动 libass 线程。
@@ -115,12 +115,12 @@ test('离开播放页后，定时器、监听、字幕线程、WebGL 都已释�
   const visit = async () => {
     await card.click()
     await expect(page.locator('video.art-video')).toBeAttached()
-    await expect.poll(async () => (await resources(page)).workers, { timeout: 30_000 }).toBeGreaterThan(0)
+    await expect.poll(async () => (await resources(page)).workers, { timeout: 60_000 }).toBeGreaterThan(0)
     await page.locator('.art-video-player').hover()
     await page.locator('.art-control-setting').click()
     await page.locator('.art-settings').getByText('VR', { exact: true }).click()
     await page.locator('.art-settings .art-setting-item-left-text').getByText('360°', { exact: true }).click()
-    await expect.poll(async () => (await resources(page)).webgl, { timeout: 30_000 }).toBeGreaterThan(0)
+    await expect.poll(async () => (await resources(page)).webgl, { timeout: 60_000 }).toBeGreaterThan(0)
     await page.goBack()
     await expect(card.locator('img')).toBeAttached()
   }

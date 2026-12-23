@@ -25,6 +25,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 - Renaming or moving a file keeps its progress, favorites and tags
 - A disconnected disk, a replaced disk or a failed mount no longer deletes movie records. Records removed by a scan are kept for 180 days and return when the file does
 - A failed restore is undone instead of leaving a damaged database
+- With a damaged database the app still starts and can restore a backup; the old files are kept
 - If a new version fails to start, the last working version is started again and the reason is shown
 - Folder actions no longer affect other folders with similar names
 - If a new cover fails to download, the old one is kept
@@ -51,6 +52,7 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 ### Before you upgrade
 
 - A full Docker image update is required; the app package cannot be used
+- Before upgrading, stop the container and copy the whole data directory, or make a "core" backup in the old version. A "full" backup made by the old version can miss recent data, so do not rely on it
 - Uploaded Python scraper plugins stop working and must be rewritten in the new format. Built-in sources are not affected
 - The first scan after upgrading records file identities. Renames and moves are recognized from the second scan on
 

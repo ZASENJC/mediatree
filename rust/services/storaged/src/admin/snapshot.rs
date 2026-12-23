@@ -64,7 +64,7 @@ fn verify(image: &Path) -> Result<SnapshotReport, StoragedError> {
     let integrity_check = integrity(&conn)?;
     if integrity_check != "ok" {
         return Err(StoragedError::new(
-            ErrorCode::Sqlite,
+            ErrorCode::DatabaseDamaged,
             format!("the snapshot is damaged: {integrity_check}"),
         ));
     }

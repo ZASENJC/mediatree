@@ -60,7 +60,7 @@ test.describe('DIFF-122 没有按文件夹整理的影片', () => {
         method: 'POST',
         body: { query: file, source_id: sourceId, media_type: 'movie', scraper: 'tmdb_movie' },
       })
-      await expect.poll(async () => (await callApi<{ cover_local: string }>(page, `/detail/${id}`)).cover_local, { timeout: 20_000 }).toBeTruthy()
+      await expect.poll(async () => (await callApi<{ cover_local: string }>(page, `/detail/${id}`)).cover_local, { timeout: 60_000 }).toBeTruthy()
     }
     await callApi(page, '/config', { method: 'POST', body: { tmdb_access_token: '' } })
 

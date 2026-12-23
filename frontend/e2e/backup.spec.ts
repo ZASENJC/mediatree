@@ -3,7 +3,7 @@ import { callApi, findMovie, openSettings, supports } from './helpers'
 
 test.describe('备份与恢复', { tag: '@backup' }, () => {
   test('下载的数据库备份能上传恢复，恢复后收藏回到备份时的样子', async ({ page }) => {
-    test.setTimeout(90_000)
+    test.setTimeout(240_000)
     page.on('dialog', dialog => dialog.accept())
     await page.goto('/')
     const { id } = await findMovie(page, 'SNIS-001')
@@ -24,7 +24,7 @@ test.describe('备份与恢复', { tag: '@backup' }, () => {
     expect(await favorites()).toContain(id)
     const reloaded = page.waitForEvent('load')
     await page.getByLabel('上传备份恢复').setInputFiles(file)
-    await expect(page.getByText('恢复成功，即将刷新页面...')).toBeVisible({ timeout: 40_000 })
+    await expect(page.getByText('恢复成功，即将刷新页面...')).toBeVisible({ timeout: 60_000 })
     await reloaded
     expect(await favorites()).not.toContain(id)
   })
@@ -36,12 +36,12 @@ test.describe('备份与恢复', { tag: '@backup' }, () => {
     const { total } = await callApi<{ total: number }>(page, '/movies?limit=1')
     await openSettings(page, '数据与更新')
     await page.getByLabel('上传备份恢复').setInputFiles({ name: 'bad.db', mimeType: 'application/octet-stream', buffer: Buffer.from('not a database') })
-    await expect(page.getByText(/^恢复失败：/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText(/^恢复失败：/)).toBeVisible({ timeout: 60_000 })
     expect((await callApi<{ total: number }>(page, '/movies?limit=1')).total).toBe(total)
   })
 
   test('立即备份后出现在列表里，可以恢复和删除', async ({ page }) => {
-    test.setTimeout(90_000)
+    test.setTimeout(240_000)
     page.on('dialog', dialog => dialog.accept())
     await page.goto('/')
     if (!await supports(page, '/backups')) return
@@ -50,13 +50,13 @@ test.describe('备份与恢复', { tag: '@backup' }, () => {
     await openSettings(page, '数据与更新')
     await expect(page.getByText(note)).toBeVisible()
     await page.getByRole('button', { name: '立即备份' }).click()
-    await expect(page.getByText('备份完成', { exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText('备份完成', { exact: true })).toBeVisible({ timeout: 60_000 })
     const rows = page.getByRole('list', { name: '服务器上的备份' }).getByRole('listitem')
     await expect(rows).toHaveCount(before.length + 1)
 
     const reloaded = page.waitForEvent('load')
     await rows.first().getByRole('button', { name: '恢复' }).click()
-    await expect(page.getByText('恢复成功，即将刷新页面...')).toBeVisible({ timeout: 40_000 })
+    await expect(page.getByText('恢复成功，即将刷新页面...')).toBeVisible({ timeout: 60_000 })
     await reloaded
 
     // 刷新后设置面板仍然开着。

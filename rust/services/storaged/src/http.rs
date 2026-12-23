@@ -229,13 +229,16 @@ async fn health() -> Response {
 }
 
 async fn ready(State(state): State<AppState>) -> Response {
-    let ready = state.service.writer().is_open();
+    // A damaged database still counts as ready: the restore that replaces it runs here.
+    let writer = state.service.writer();
+    let ready = !writer.needs_restart();
     let status = if ready {
         StatusCode::OK
     } else {
         StatusCode::SERVICE_UNAVAILABLE
     };
-    (status, Json(json!({ "ok": ready }))).into_response()
+    let body = json!({ "ok": ready, "damaged": writer.is_damaged() });
+    (status, Json(body)).into_response()
 }
 
 async fn metrics(State(state): State<AppState>) -> Response {

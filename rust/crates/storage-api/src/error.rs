@@ -53,6 +53,11 @@ pub enum ErrorCode {
     /// Removed movies could not be saved, so they were not removed. The message is Chinese
     /// and meant for the user.
     ArchiveFailed,
+    /// `browser.db` cannot be read any more. Only `admin.restore` still works.
+    DatabaseDamaged,
+    /// The disk is full and nothing was changed. From `admin.restore` the message is Chinese
+    /// and meant for the user.
+    DiskFull,
     /// The archive exceeded [`crate::UnpackLimits`].
     ArchiveTooLarge,
     /// An archive member's type or path is not allowed.
@@ -96,6 +101,8 @@ impl ErrorCode {
             ErrorCode::PathNotAllowed => "path_not_allowed",
             ErrorCode::RestoreRejected => "restore_rejected",
             ErrorCode::ArchiveFailed => "archive_failed",
+            ErrorCode::DatabaseDamaged => "database_damaged",
+            ErrorCode::DiskFull => "disk_full",
             ErrorCode::ArchiveTooLarge => "archive_too_large",
             ErrorCode::ArchiveMemberRejected => "archive_member_rejected",
             ErrorCode::Migration => "migration_error",
@@ -132,9 +139,12 @@ impl ErrorCode {
             | ErrorCode::MaintenanceInProgress => 409,
             ErrorCode::NotImplemented => 501,
             ErrorCode::Busy => 503,
-            ErrorCode::ArchiveFailed | ErrorCode::Migration | ErrorCode::Sqlite | ErrorCode::Io => {
-                500
-            }
+            ErrorCode::DiskFull => 507,
+            ErrorCode::ArchiveFailed
+            | ErrorCode::DatabaseDamaged
+            | ErrorCode::Migration
+            | ErrorCode::Sqlite
+            | ErrorCode::Io => 500,
         }
     }
 
