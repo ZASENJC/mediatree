@@ -62,9 +62,12 @@ impl Backup {
         source: Source,
         staging: Option<Staging>,
     ) -> Result<Restored, Refusal> {
-        let (paths, limits) = (self.paths.clone(), self.limits);
-        let Prepared { database, staging } =
-            blocking(move || prepare(source, staging, &paths, limits)).await?;
+        let module = Arc::clone(&self);
+        let prepared = blocking(move || {
+            let (paths, swaps) = (&module.paths, &module.swaps);
+            prepare(source, staging, paths, module.limits, swaps)
+        });
+        let Prepared { database, staging } = prepared.await?;
         let Some(database) = database else {
             return blocking(move || staging.discard())
                 .await

@@ -4,6 +4,10 @@ mod support;
 
 use std::fs;
 
+use axum::body::Body;
+use axum::http::Request;
+use http_body_util::BodyExt as _;
+use sdk::testkit::eventually;
 use serde_json::Value;
 use support::{count, download, golden, members, Rig};
 
@@ -43,7 +47,7 @@ fn assert_headers(reply: &sdk::testkit::Reply, expected: &Value) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_core_backup_contains_uncheckpointed_writes_and_stays_on_the_server() {
+async fn a_core_backup_contains_uncheckpointed_writes() {
     let rig = Rig::new().await;
     let app = rig.app().await;
     rig.add_category("b10wal");
@@ -59,9 +63,41 @@ async fn a_core_backup_contains_uncheckpointed_writes_and_stays_on_the_server() 
     fs::write(&copy, &reply.body).unwrap();
     assert_eq!(count(&copy, "movies"), 24);
     assert_eq!(count(&copy, "categories"), 1);
-    let saved: Vec<_> = fs::read_dir(rig.backups()).unwrap().flatten().collect();
-    assert_eq!(saved.len(), 1, "exactly the downloaded copy remains");
-    assert_eq!(fs::read(saved[0].path()).unwrap(), reply.body);
+}
+
+/// DIFF-139：Python 每次下载核心备份都在服务器上留一份，从不清理。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_139_a_downloaded_core_backup_leaves_nothing_on_the_server() {
+    let rig = Rig::new().await;
+    let app = rig.app().await;
+    for _ in 0..3 {
+        assert_eq!(download(&app, "/api/backup").await.status, 200);
+    }
+    let files = || fs::read_dir(rig.backups()).unwrap().count();
+    assert_eq!(files(), 0);
+
+    // 只读了开头就断开。
+    let mut process = rig.world.spawn(env!("CARGO_BIN_EXE_mod-backup"), 1);
+    process.wait_ready().await;
+    rig.add_category(&"x".repeat(8 << 20));
+    let half = async || {
+        let request = Request::get("/api/backup").header("x-mt-auth", "download");
+        let request = request.body(Body::empty()).unwrap();
+        let mut body = process.client().send(request).await.unwrap().into_body();
+        assert!(body.frame().await.unwrap().is_ok());
+        body
+    };
+    let body = half().await;
+    assert_eq!(files(), 1);
+    drop(body);
+    eventually("the unfinished download is removed", || files() == 0).await;
+
+    // 传到一半进程被杀，下次启动时清掉。
+    let _body = half().await;
+    process.kill();
+    assert_eq!(files(), 1);
+    let _app = rig.app().await;
+    assert_eq!(files(), 0);
 }
 
 #[tokio::test(flavor = "multi_thread")]

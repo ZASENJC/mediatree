@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use mt_fs::{ArchiveError, Limits, Root};
 use mt_store::removed::FOLDER;
 
+use crate::archive::Swaps;
 use crate::module::Paths;
 use crate::refusal::Refusal;
 use crate::restore::Source;
@@ -31,6 +32,7 @@ pub fn prepare(
     staging: Option<Staging>,
     paths: &Paths,
     limits: Limits,
+    swaps: &Swaps,
 ) -> Result<Prepared, Refusal> {
     let failed = |error| Refusal::io("恢复", &error);
     let mut staging = match staging {
@@ -58,6 +60,7 @@ pub fn prepare(
         added: added.clone(),
     };
     staging.write(&journal).map_err(failed)?;
+    swaps.begin();
     if let Err(error) = artwork::apply(&staging, &paths.data) {
         roll_back(staging, &added, paths);
         return Err(Refusal::io("恢复封面", &error));
