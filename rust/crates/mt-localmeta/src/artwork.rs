@@ -26,6 +26,20 @@ pub const COVER_NAMES: [&str; 16] = [
 
 pub const NFO_NAMES: [&str; 2] = ["movie.nfo", "tvshow.nfo"];
 pub const IMAGE_EXTS: [&str; 4] = [".jpg", ".jpeg", ".png", ".webp"];
+/// Best cover first, as in [`COVER_NAMES`].
+const OWN_COVER_ENDINGS: [&str; 11] = [
+    "-poster",
+    ".poster",
+    "-cover",
+    ".cover",
+    "",
+    "-thumb",
+    ".thumb",
+    "-fanart",
+    ".fanart",
+    "-backdrop",
+    ".backdrop",
+];
 pub const EPISODE_IMAGE_MARKERS: [&str; 3] = ["cover", "still", "thumb"];
 
 fn pick<'a>(listing: &'a Listing, names: &[&'a str], extensions: &[&str]) -> Option<&'a str> {
@@ -50,6 +64,22 @@ fn pick<'a>(listing: &'a Listing, names: &[&'a str], extensions: &[&str]) -> Opt
 pub fn find_cover(dirs: &mut DirCache<'_>, folder: &str) -> Option<String> {
     let listing = dirs.list(folder)?;
     pick(&listing, &COVER_NAMES, &[".jpg", ".png"]).map(|name| join(folder, name))
+}
+
+/// The cover named after a video, for one that shares its folder with unrelated films
+/// (DIFF-122): `<stem>-poster.jpg`, `<stem>.jpg`, `<stem>-fanart.jpg` and the like.
+#[must_use]
+pub fn find_own_cover(dirs: &mut DirCache<'_>, video_path: &str) -> Option<String> {
+    let (folder, _) = split_path(video_path);
+    let stem = path_stem(video_path);
+    let listing = dirs.list(folder)?;
+    let names = OWN_COVER_ENDINGS.iter().flat_map(|ending| {
+        IMAGE_EXTS
+            .iter()
+            .map(move |extension| format!("{stem}{ending}{extension}"))
+    });
+    let mut found = names.filter(|name| listing.has_file(name));
+    found.next().map(|name| join(folder, &name))
 }
 
 /// The nearest cover from `folder` up to and including `media_root`.

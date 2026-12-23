@@ -4,13 +4,13 @@ use std::ops::ControlFlow;
 
 use jiff::tz::TimeZone;
 use mt_localmeta::{
-    build_local_metadata, find_cover_recursive, find_local_episode_still, join, AudioTrack,
-    DirCache, EntryKind, FolderAudio, Listing, LocalMetadata, Nfo,
+    build_local_metadata, find_cover_recursive, find_local_episode_still, find_own_cover, join,
+    AudioTrack, DirCache, EntryKind, FolderAudio, Listing, LocalMetadata, Nfo,
 };
 use mt_naming::py::path_stem;
 use mt_naming::{
-    extract_code, extract_jav_code, generate_folder_identifier, parse_anime_filename,
-    season_from_folder, AnimeNameInfo,
+    extract_code, extract_jav_code, generate_folder_identifier, is_loose_folder,
+    parse_anime_filename, season_from_folder, AnimeNameInfo,
 };
 use mt_store::{py_json_dumps, Value};
 use storage_api::args::UpsertItem;
@@ -29,8 +29,10 @@ pub(crate) struct Folder<'a> {
     pub special_parent_levels: Option<String>,
 }
 
-/// What all videos of a folder share.
+/// What all videos of a folder share. In a loose folder the code and the cover are those of
+/// one video.
 struct Shared {
+    is_loose: bool,
     code: FolderCode,
     cover: Option<String>,
     created_at: Option<String>,
@@ -54,7 +56,10 @@ impl Folder<'_> {
         emit: &mut dyn FnMut(UpsertItem) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
         let modified = dirs.fs().stat(self.path).ok().map(|stat| stat.modified);
-        let shared = Shared {
+        let is_loose = self.special_parent_levels.is_none()
+            && is_loose_folder(self.levels, videos, &self.library.scraper);
+        let mut shared = Shared {
+            is_loose,
             code: self.folder_code(listing),
             cover: find_cover_recursive(dirs, self.path, self.root),
             created_at: modified.and_then(|modified| folder_time(modified, self.zone)),
@@ -64,6 +69,10 @@ impl Folder<'_> {
         for video in videos {
             let path = join(self.path, video);
             let still = find_local_episode_still(dirs, &path);
+            if is_loose {
+                shared.code = self.code_in([path_stem(video)]);
+                shared.cover = find_own_cover(dirs, &path);
+            }
             emit(self.item(&shared, video, path, still))?;
         }
         ControlFlow::Continue(())
@@ -86,6 +95,7 @@ impl Folder<'_> {
             code: shared.code.code.clone(),
             folder_levels: Some(self.levels.to_owned()),
             cover_local: shared.cover.clone(),
+            is_loose: shared.is_loose,
             media_root: self.library.media_root.clone(),
             local_metadata: Some(Some(local_metadata)),
             external_audio_tracks: Some(Some(audio_tracks)),
@@ -146,14 +156,18 @@ impl Folder<'_> {
             .iter()
             .filter(|entry| entry.kind != EntryKind::Dir)
             .map(|entry| path_stem(&entry.name));
-        std::iter::once(self.name)
-            .chain(files)
-            .find_map(|name| release_code(self.library, name))
-            .unwrap_or_else(|| FolderCode {
-                code: generate_folder_identifier(self.name),
-                is_release_code: false,
-                is_explicit: false,
-            })
+        self.code_in(std::iter::once(self.name).chain(files))
+    }
+
+    fn code_in<'n>(&self, names: impl IntoIterator<Item = &'n str>) -> FolderCode {
+        let mut codes = names
+            .into_iter()
+            .filter_map(|name| release_code(self.library, name));
+        codes.next().unwrap_or_else(|| FolderCode {
+            code: generate_folder_identifier(self.name),
+            is_release_code: false,
+            is_explicit: false,
+        })
     }
 
     fn metadata_json(&self, shared: &Shared, info: &AnimeNameInfo) -> Value {
@@ -174,7 +188,7 @@ impl Folder<'_> {
                 ("display_title", text(&info.display_title)),
             ]),
         ));
-        if self.library.uses_javdatabase {
+        if self.library.uses_javdatabase() {
             fields.push(("jav_code_explicit", Value::Bool(shared.code.is_explicit)));
         }
         Value::object(fields)
@@ -182,7 +196,7 @@ impl Folder<'_> {
 }
 
 pub(crate) fn release_code(library: &Library, name: &str) -> Option<FolderCode> {
-    let strict = library.uses_javdatabase;
+    let strict = library.uses_javdatabase();
     let explicit = strict.then(|| extract_jav_code(name)).flatten();
     let is_explicit = explicit.is_some();
     explicit

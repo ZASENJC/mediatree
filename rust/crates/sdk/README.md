@@ -33,7 +33,7 @@ pub fn main() -> std::process::ExitCode {
     { "id": "labels.add", "method": "POST", "path": "/api/labels/movies/{movie_id}", "auth": "app", "timeout_ms": 120000, "stream": false }
   ],
   "events": { "publish": [], "subscribe": ["scan.completed"] },
-  "storage": { "read": { "categories": ["*"] }, "commands": ["catalog.tags.*"] },
+  "storage": { "read": { "categories": ["*"] }, "commands": ["labels.*"] },
   "permissions": { "fs": [], "net": [], "exec": [] },
   "config_keys": [],
   "state_version": 1,
@@ -48,6 +48,9 @@ pub fn main() -> std::process::ExitCode {
 **模块本体**。`start` 在读到配置之后、报告就绪之前调用一次。
 
 ```rust
+// 每个模块只能执行自己的命令，命令登记在 `storage-api` 的 `CommandName` 里。
+const ADD_TAG: &str = "labels.add_tag";
+
 pub struct Labels {
     manifest: ModuleManifest,
     platform: Platform,
@@ -129,9 +132,7 @@ async fn add(
     }
     let args = json!({ "movie_id": movie_id, "tag": tag });
     let storage = module.platform.storage();
-    storage
-        .command(CommandName::CatalogTagsAdd.as_str(), args)
-        .await?;
+    storage.command(ADD_TAG, args).await?;
     Ok(web::json(&json!({ "ok": true })))
 }
 ```
@@ -155,9 +156,7 @@ impl Labels {
             for movie_id in done + 1..=TOTAL {
                 let args = json!({ "movie_id": movie_id, "tag": "已扫描" });
                 let storage = self.platform.storage();
-                storage
-                    .command(CommandName::CatalogTagsAdd.as_str(), args)
-                    .await?;
+                storage.command(ADD_TAG, args).await?;
                 task.progress(json!({ "current": movie_id, "total": TOTAL }));
                 task.checkpoint(json!({ "done": movie_id })).await;
                 tokio::time::sleep(STEP).await;

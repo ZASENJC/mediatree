@@ -4,11 +4,13 @@
 
 mod artwork;
 mod builtin;
+mod checkpoint;
 mod episodes;
 mod fields;
 mod fill;
 mod gate;
 mod library;
+mod loose;
 mod manual;
 mod manual_folder;
 mod module;

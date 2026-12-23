@@ -191,7 +191,7 @@ fn forget_local_pictures(
 const FORGET_NAME: &str = "clean_title=NULL, display_title=NULL, episode_number=NULL, \
      tmdb_type=NULL, tmdb_season=NULL, tmdb_episode=NULL, episode_title=NULL, \
      pending_review=0, review_candidates=NULL";
-const IS_SCRAPED: &str = "(tmdb_id IS NOT NULL OR COALESCE(scraper_source, '')<>'' \
+pub(super) const IS_SCRAPED: &str = "(tmdb_id IS NOT NULL OR COALESCE(scraper_source, '')<>'' \
      OR COALESCE(source_id, '')<>'' OR COALESCE(bangumi_id, '')<>'' \
      OR COALESCE(javdb_id, '')<>'' OR COALESCE(javdb_url, '')<>'')";
 

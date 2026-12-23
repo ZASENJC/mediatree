@@ -23,7 +23,7 @@ export interface ApiClientOptions {
   apiBase(): string
   cache?: ScopedApiCache
   /** Called on 401 before the error is thrown (clears token + library). */
-  onUnauthorized?(): void
+  onUnauthorized?(sentToken: string): void
 }
 
 const BODYLESS_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -194,8 +194,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
   }
 
-  const handleError = async (res: Response): Promise<never> => {
-    if (res.status === 401) options.onUnauthorized?.()
+  const handleError = async (res: Response, sentToken: string): Promise<never> => {
+    if (res.status === 401) options.onUnauthorized?.(sentToken)
     throw await apiErrorFrom(res)
   }
 
@@ -208,8 +208,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     const cacheable = cachingEnabled(method, requestOptions) && requestOptions.cache !== false
     if (!cacheable) {
+      const sentToken = options.session.token()
       return performFetch(url, requestOptions).then(async res => {
-        if (!res.ok) await handleError(res)
+        if (!res.ok) await handleError(res, sentToken)
         return (await res.json()) as T
       })
     }
@@ -223,8 +224,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
 
     return cache.singleFlight(key, async () => {
+      const sentToken = options.session.token()
       const res = await performFetch(url, requestOptions)
-      if (!res.ok) await handleError(res)
+      if (!res.ok) await handleError(res, sentToken)
       const data = (await res.json()) as T
       cache.set(key, data, requestOptions.tags ?? [])
       return data

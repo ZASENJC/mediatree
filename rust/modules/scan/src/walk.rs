@@ -19,8 +19,15 @@ use crate::time::local_zone;
 pub(crate) struct Library {
     /// The path as configured; it is the library's key in every table.
     pub media_root: String,
-    /// Whether the library's scraper is `javdatabase`, which wants explicit codes.
-    pub uses_javdatabase: bool,
+    /// The scraper in effect for the library.
+    pub scraper: String,
+}
+
+impl Library {
+    /// `javdatabase` wants explicit codes.
+    pub(crate) fn uses_javdatabase(&self) -> bool {
+        self.scraper == "javdatabase"
+    }
 }
 
 /// A folder that holds videos.

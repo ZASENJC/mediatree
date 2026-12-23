@@ -109,13 +109,12 @@ impl Installer<'_> {
         }
         self.report("installing", version, (0, 0), "正在安装应用包...");
         let version = version.to_owned();
-        let installed = self.installed.clone();
+        let from_base = self.installed.source == Source::Base;
         blocking(move || {
             unpack(&packages, &version)?;
             check(&packages.staging(&version), &version)?;
-            let from_base = installed.source == Source::Base;
             packages
-                .activate(&version, bare(&installed.runtime), from_base)
+                .activate(&version, from_base)
                 .map_err(|error| Refusal::io(ACTION, &error))
         })
         .await

@@ -16,6 +16,8 @@ async fn world() -> TestWorld {
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/db/golden.db");
     let database = world.dir().join("mediatree.db");
     std::fs::copy(fixture, &database).expect("copy the fixture database");
+    // 示例的命令没有登记，要预设回答。
+    world.storaged().respond("labels.add_tag", json!({}));
     world.with_paths(ModulePaths {
         db_path: Some(database),
         ..ModulePaths::default()
@@ -42,7 +44,7 @@ async fn routes_read_the_database_and_write_through_storaged() {
         .post("/api/labels/movies/7", json!({ "tag": "科幻" }))
         .await;
     assert_eq!(added.text(), r#"{"ok":true}"#);
-    let written = world.storaged().args_of("catalog.tags.add");
+    let written = world.storaged().args_of("labels.add_tag");
     assert_eq!(written, [json!({ "movie_id": 7, "tag": "科幻" })]);
 
     let invalid = app
@@ -107,7 +109,7 @@ async fn a_killed_process_resumes_from_its_checkpoint() {
     .await;
     let ids: Vec<u64> = world
         .storaged()
-        .args_of("catalog.tags.add")
+        .args_of("labels.add_tag")
         .iter()
         .map(|args| args["movie_id"].as_u64().unwrap())
         .collect();

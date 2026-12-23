@@ -1,5 +1,7 @@
 //! Release-style file names (Python: `anime_naming.py`).
 
+use std::ops::Range;
+
 use crate::dashed::dashed_episode;
 use crate::py::{is_space, parse_int, path_name, split_suffix, strip};
 use crate::py_regex;
@@ -225,19 +227,24 @@ fn episode_in(stem: &str) -> Option<u32> {
 
 /// An episode with a marker (`S01E05`, `EP05`, `第5话`) or in brackets.
 pub(crate) fn marked_episode(text: &str) -> Option<u32> {
+    marked_episode_at(text).map(|(_, episode)| episode)
+}
+
+/// [`marked_episode`] and where it is.
+pub(crate) fn marked_episode_at(text: &str) -> Option<(Range<usize>, u32)> {
     episode_patterns()
         .into_iter()
         .find_map(|pattern| {
-            let (_, [digits]) = pattern.groups(text, ["ep"])?;
-            parse_episode(digits)
+            let (span, [digits]) = pattern.groups(text, ["ep"])?;
+            Some((span, parse_episode(digits)?))
         })
         .or_else(|| bracketed_episode(text))
 }
 
 /// Scores `[05]`-style tokens; the earliest of the best-scored ones wins.
-fn bracketed_episode(text: &str) -> Option<u32> {
+fn bracketed_episode(text: &str) -> Option<(Range<usize>, u32)> {
     let brackets = BRACKET.find_all(text);
-    let mut best: Option<(u32, u32)> = None;
+    let mut best: Option<(u32, &Range<usize>, u32)> = None;
     for (index, span) in brackets.iter().enumerate() {
         let Some(episode) = parse_episode_token(bracket_body(&text[span.clone()])) else {
             continue;
@@ -249,11 +256,11 @@ fn bracketed_episode(text: &str) -> Option<u32> {
             .get(index + 1)
             .is_some_and(|next| is_technical_tag(bracket_body(&text[next.clone()])));
         let score = u32::from(titled) + u32::from(before_tag);
-        if best.is_none_or(|(top, _)| score > top) {
-            best = Some((score, episode));
+        if best.is_none_or(|(top, ..)| score > top) {
+            best = Some((score, span, episode));
         }
     }
-    best.map(|(_, episode)| episode)
+    best.map(|(_, span, episode)| (span.clone(), episode))
 }
 
 pub(crate) fn bracket_body(bracket: &str) -> &str {

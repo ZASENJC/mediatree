@@ -26,7 +26,7 @@ fn rows(paths: impl IntoIterator<Item = String>) -> Vec<KnownFile> {
 fn known(fs: &dyn MediaFs, root: &str, rows: &[KnownFile], data_dir: &Path) -> Known {
     let library = Library {
         media_root: root.to_owned(),
-        uses_javdatabase: false,
+        scraper: "auto".to_owned(),
     };
     let (mut known, changes) = Known::new(fs, &library, rows.to_vec(), data_dir);
     assert!(changes.moves.is_empty() && changes.displaced.is_empty());

@@ -1,6 +1,7 @@
 //! 刮削时 TMDB 还没有的新集，之后每天查一次，有了标题和剧照就补上。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,10 +11,11 @@ use sdk::DatabaseError;
 use serde_json::Map;
 use storage_api::args::EpisodeEntry;
 
-use crate::episodes::{episode_file, episode_number, season_of, Source};
+use crate::episodes::{numbered, season_of, Numbered, Source};
 use crate::module::Metadata;
 use crate::plugin::PluginError;
 use crate::scrapers::NONE;
+use crate::targets::{folder_of, folder_targets, Kind, Target, ROOT};
 use crate::write::{seen, FolderWrite};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -39,6 +41,31 @@ impl Default for Schedule {
 
 /// 媒体库和剧集的 TMDB 编号。
 type Show = (String, i64);
+
+/// 要补查的一集。
+struct Untitled {
+    row: Row,
+    file: Numbered,
+    /// 文件名写明的季，只用于直接放在媒体库根目录的剧集，其他的按目录判断。
+    season: Option<i64>,
+}
+
+impl Untitled {
+    /// 认不出集号的和平铺存放的电影（DIFF-122）不补查。`targets` 是它所在目录的。
+    fn new(row: Row, targets: &[Target]) -> Option<Self> {
+        let id = row.id()?;
+        let target = targets.iter().find(|target| target.movies.contains(&id))?;
+        let (file, season) = match &target.kind {
+            Kind::Folder => (numbered(&row)?, None),
+            Kind::Film => return None,
+            Kind::Show { episodes, .. } => {
+                let name = episodes.get(&id)?;
+                ((id, name.episode.into()), name.season)
+            }
+        };
+        Some(Self { row, file, season })
+    }
+}
 
 impl Metadata {
     pub(crate) async fn recheck_daily(self: Arc<Self>) {
@@ -78,33 +105,41 @@ impl Metadata {
         }
     }
 
-    async fn untitled_shows(&self) -> Result<BTreeMap<Show, Vec<Row>>, DatabaseError> {
+    async fn untitled_shows(&self) -> Result<BTreeMap<Show, Vec<Untitled>>, DatabaseError> {
         if !self.has_token() {
             return Ok(BTreeMap::new());
         }
         let read = self.read(|store, scrapers| {
-            let mut shows: BTreeMap<Show, Vec<Row>> = BTreeMap::new();
+            let mut shows: BTreeMap<Show, Vec<Untitled>> = BTreeMap::new();
             if !scrapers.has_builtin("tmdb_tv") {
                 return Ok(shows);
             }
+            let mut folders = HashMap::new();
             for row in untitled_episodes(store.connection(), RECENT_DAYS)? {
                 if is_titled(row.text("episode_title"), row.integer("tmdb_episode")) {
                     continue;
                 }
                 let library = row.text("media_root").unwrap_or("").to_owned();
-                let has_number = episode_number(row.text("path").unwrap_or("")).is_some();
-                if let Some(series) = row.integer("tmdb_id").filter(|_| has_number) {
-                    shows.entry((library, series)).or_default().push(row);
+                let folder = folder_of(&row).to_owned();
+                let targets = match folders.entry((library.clone(), folder)) {
+                    Entry::Occupied(known) => known.into_mut(),
+                    Entry::Vacant(new) => {
+                        let settings = scrapers.library(store, &library)?;
+                        let targets = if settings.enabled && settings.scraper != NONE {
+                            folder_targets(store, &library, &new.key().1, &settings.scraper)?
+                        } else {
+                            Vec::new()
+                        };
+                        new.insert(targets)
+                    }
+                };
+                if let Some(series) = row.integer("tmdb_id") {
+                    let episode = Untitled::new(row, targets);
+                    shows.entry((library, series)).or_default().extend(episode);
                 }
             }
-            let mut wanted = BTreeMap::new();
-            for (show, rows) in shows {
-                let library = scrapers.library(store, &show.0)?;
-                if library.enabled && library.scraper != NONE {
-                    wanted.insert(show, rows);
-                }
-            }
-            Ok(wanted)
+            shows.retain(|_, episodes| !episodes.is_empty());
+            Ok(shows)
         });
         read.await.map(|(_, shows)| shows)
     }
@@ -113,7 +148,7 @@ impl Metadata {
         &self,
         library: &str,
         series: i64,
-        episodes: &[Row],
+        episodes: &[Untitled],
     ) -> Result<Vec<FolderWrite>, PluginError> {
         let source = |bypass_cache| Source {
             library,
@@ -124,18 +159,22 @@ impl Metadata {
         let Some(show) = show.await? else {
             return Ok(Vec::new());
         };
-        let mut folders: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
-        for row in episodes {
-            let folder = row.text("folder_levels").unwrap_or("");
-            folders.entry(folder).or_default().push(row);
+        let mut folders: BTreeMap<_, Vec<&Untitled>> = BTreeMap::new();
+        for episode in episodes {
+            let place = (folder_of(&episode.row), episode.season);
+            folders.entry(place).or_default().push(episode);
         }
         let mut asked = BTreeSet::new();
         let mut writes = Vec::new();
-        for (folder, rows) in folders {
-            let Some(season) = season_of(&show, folder, rows[0].integer("folder_season")) else {
+        for ((folder, named), episodes) in folders {
+            let stored = episodes[0].row.integer("folder_season");
+            let stored = stored.filter(|_| folder != ROOT);
+            let Some(mut season) = season_of(&show, folder, stored) else {
                 continue;
             };
-            let files: Vec<_> = rows.iter().map(|row| episode_file(row)).collect();
+            season.number = named.unwrap_or(season.number);
+            let files: Vec<_> = episodes.iter().map(|episode| episode.file).collect();
+            let rows: Vec<_> = episodes.iter().map(|episode| &episode.row).collect();
             // 同一季只向 TMDB 请求一次，之后读刚更新的缓存。
             let fresh = source(asked.insert(season.number));
             let matched = self.match_season(fresh, season, &files, false).await?;
