@@ -2,7 +2,8 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use mt_store::queries::scan::{known_files, KnownFile};
+use mt_store::queries::scan::{known_files, movies_in_use};
+use mt_store::removed::taken_back;
 use sdk::{CommandName, Database, Lease, StorageError, TaskHandle};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,7 @@ use storage_api::{ErrorCode, StoragedError};
 
 use crate::cleanup::CleanupReport;
 use crate::jobs::ScanError;
+use crate::known::Stored;
 use crate::run::{LibraryStore, Refused};
 
 pub(crate) struct LeasedLibrary {
@@ -57,12 +59,16 @@ impl LeasedLibrary {
 impl LibraryStore for LeasedLibrary {
     type Error = ScanError;
 
-    async fn known_files(&self, media_root: &str) -> Result<Vec<KnownFile>, ScanError> {
+    async fn stored(&self, media_root: &str) -> Result<Stored, ScanError> {
         let media_root = media_root.to_owned();
-        let files = self
-            .database
-            .read(move |store| known_files(store.connection(), &media_root));
-        Ok(files.await?)
+        let stored = self.database.read(move |store| {
+            Ok(Stored {
+                rows: known_files(store.connection(), &media_root)?,
+                in_use: movies_in_use(store.connection())?,
+                taken_back: taken_back(store.connection())?,
+            })
+        });
+        Ok(stored.await?)
     }
 
     async fn move_movies(

@@ -7,7 +7,7 @@ use mt_store::queries::metadata::{
     untitled_episodes, FolderReach, MatchedSeason,
 };
 use mt_store::queries::playback::playback_source;
-use mt_store::queries::scan::known_files;
+use mt_store::queries::scan::{known_files, movies_in_use};
 use mt_store::queries::subtitles::subtitle_source;
 use mt_store::queries::watcher::registered_libraries;
 use mt_store::queries::{
@@ -247,6 +247,24 @@ fn scan_and_watcher_read_their_libraries() {
             .collect();
         assert_eq!(found, [("/a", true), ("/b", false)]);
     });
+}
+
+#[test]
+fn what_the_user_has_done_puts_a_movie_in_use() {
+    let conn = Connection::open_in_memory().unwrap();
+    mt_store::migrate(&conn).unwrap();
+    conn.execute_batch(
+        "INSERT INTO movies (id, path, code) VALUES
+           (1, '/1', ''), (2, '/2', ''), (3, '/3', ''), (4, '/4', ''), (5, '/5', ''),
+           (6, '/6', ''), (7, '/7', '');
+         INSERT INTO user_data (user_id, item_id, playback_position_ticks, play_count, played)
+           VALUES ('u', '1', 10, 0, 0), ('u', '2', 0, 0, 1), ('u', '3', 0, 0, 0);
+         INSERT INTO tags (movie_id, tag) VALUES (4, 'favorite');
+         INSERT INTO categories (name, movie_ids) VALUES
+           ('A', '[5, \"6\", null]'), ('B', 'broken'), ('C', NULL);",
+    )
+    .unwrap();
+    assert_eq!(movies_in_use(&conn).unwrap(), [1, 2, 4, 5, 6].into());
 }
 
 // DIFF-101

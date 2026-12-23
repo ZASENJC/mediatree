@@ -3,8 +3,8 @@
 use mt_localmeta::{detect_special_parent_levels, split_path};
 use mt_naming::py::path_stem;
 use mt_naming::{
-    clean_folder_name, extract_imdb_id, first_tmdb_token, is_season_folder, parse_anime_filename,
-    season_from_folder, MediaType,
+    clean_folder_name, extract_imdb_id, first_tmdb_token, is_same_work, is_season_folder,
+    parse_anime_filename, season_from_folder, MediaType,
 };
 
 use crate::item::release_code;
@@ -31,9 +31,7 @@ pub(crate) enum Identity {
 
 impl Identity {
     pub(crate) fn of(library: &Library, path: &str) -> Self {
-        let root = normalize(&library.media_root);
-        let relative = path.strip_prefix(&root).unwrap_or(path);
-        let (folder, file) = split_path(relative.trim_start_matches('/'));
+        let (folder, file) = place(library, path);
         if detect_special_parent_levels(folder).is_some() {
             return Self::Extra;
         }
@@ -68,16 +66,19 @@ impl Identity {
             imdb: names.iter().find_map(|name| extract_imdb_id(name)),
         }
     }
+}
 
-    /// Whether both are episodes, and not the same one.
-    pub(crate) fn is_other_episode(&self, other: &Self) -> bool {
-        let episode = |identity: &Self| match identity {
-            Self::Extra => None,
-            Self::Main {
-                season_and_episode, ..
-            } => season_and_episode.clone(),
-        };
-        let (own, other) = (episode(self), episode(other));
-        own.is_some() && other.is_some() && own != other
-    }
+/// Whether files with these paths are certain to be versions of the same movie or episode.
+/// Extras never are, because every movie has a `Trailer`.
+pub(crate) fn is_same_movie(library: &Library, one: &str, other: &str) -> bool {
+    let places = [one, other].map(|path| place(library, path));
+    let is_extra = |(folder, _): &(&str, &str)| detect_special_parent_levels(folder).is_some();
+    !places.iter().any(is_extra) && is_same_work(places[0], places[1], &library.scraper)
+}
+
+/// The folder below the library, and the name of the file.
+fn place<'a>(library: &Library, path: &'a str) -> (&'a str, &'a str) {
+    let root = normalize(&library.media_root);
+    let relative = path.strip_prefix(&root).unwrap_or(path);
+    split_path(relative.trim_start_matches('/'))
 }

@@ -109,8 +109,9 @@ pub struct RemovedFile {
     /// How to recognise the file under another name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<Fingerprint>,
-    /// The path of a row that has the same file. It gets the progress, tags and categories
-    /// unless it has any of its own, and is not changed otherwise.
+    /// The path of a row that has the same file, or a better version of it. It gets the tags
+    /// and categories as well, and the progress unless it has some of its own. A progress that
+    /// was given away does not come back with the removed movie.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heir: Option<String>,
 }
@@ -138,9 +139,13 @@ pub struct RestoreMovies {
 pub struct RestoredFile {
     /// The name `mt_store::removed::list` gave it.
     pub entry: String,
-    /// Where the file is now. A row that is already there is replaced, unless it has user
-    /// data; then nothing changes.
+    /// Where the file is now. A row that is already there is replaced if only scans have
+    /// written to it; otherwise nothing changes.
     pub path: String,
+    /// The row that is there, if it has to go although it has more than that. It is removed
+    /// as by `scan.remove_movies`, and its heir can only be the movie that comes back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<RemovedFile>,
     /// As in [`MovieMove::forget_scraped`].
     pub forget_scraped: bool,
 }

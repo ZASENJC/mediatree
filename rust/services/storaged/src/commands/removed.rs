@@ -10,16 +10,16 @@ use storage_api::args::{RemoveMovies, RemovedFile, RestoreMovies, RestoredFile};
 use storage_api::{ErrorCode, StoragedError, MAX_UPSERT_ITEMS};
 
 use super::memberships::Memberships;
-use super::moves::after_rename;
+use super::moves::{after_rename, is_blank, vacate};
 use super::scan::check_path;
-use super::user_state::{has_user_data, is_in_use};
+use super::user_state::{has_progress, is_in_use, WATCHED};
 use super::{invalid, optional, run, Audit, Context, Outcome};
 use crate::error::sqlite_error;
 use crate::removed::{Archive, Columns, SavedMovie};
 
-/// `scan.remove_movies`. The movies are saved first; if that fails, none is removed. One whose
-/// progress goes to its heir is not saved, or a restore would bring the same progress back
-/// for another file.
+const FORGET_PROGRESS: &str = "DELETE FROM user_data WHERE item_id=CAST(? AS TEXT)";
+
+/// `scan.remove_movies`. The movies are saved first; if that fails, none is removed.
 pub fn remove_movies(
     tx: &Transaction<'_>,
     args: &RemoveMovies,
@@ -29,35 +29,15 @@ pub fn remove_movies(
     check_count(args.movies.len())?;
     let mut categories = Memberships::read(tx)?;
     let (mut ids, mut movies) = (HashSet::new(), Vec::new());
-    let mut inherited = 0;
     for removed in &args.movies {
-        let row = read_rows(tx, "SELECT * FROM movies WHERE id=?", [removed.id])?.pop();
-        let Some(row) = row else { continue };
-        if row["media_root"] != json!(args.media_root) {
-            return Err(StoragedError::new(
-                ErrorCode::ScopeMismatch,
-                format!(
-                    "movie {} does not belong to `{}`",
-                    removed.id, args.media_root
-                ),
-            ));
-        }
-        if row["path"] != json!(removed.path) || !ids.insert(removed.id) {
+        let movie = read_movie(tx, removed, &args.media_root, &categories)?;
+        let Some(mut movie) = movie.filter(|_| ids.insert(removed.id)) else {
             continue;
-        }
-        let movie = SavedMovie {
-            file: removed.file,
-            movie: row,
-            user_data: user_data(tx, removed.id)?,
-            tags: tags(tx, removed.id)?,
-            categories: categories.of(removed.id),
         };
-        if let Some(heir) = heir(tx, args, removed, &categories)? {
-            give(tx, heir, movie, &mut categories, false)?;
-            inherited += 1;
-        } else {
-            movies.push(movie);
+        if let Some(heir) = heir(tx, args, removed)? {
+            inherit(tx, heir, removed.id, &mut movie, &mut categories)?;
         }
+        movies.push(movie);
     }
     if !movies.is_empty() {
         ctx.archive.save(&args.media_root, &movies)?;
@@ -67,36 +47,93 @@ pub fn remove_movies(
         removed += run(tx, "DELETE FROM movies WHERE id=?", [id])?;
     }
     categories.write(tx)?;
+    let inherited = movies.iter().filter(|movie| movie.is_progress_given);
     let mut outcome = Outcome::new(json!({ "removed": removed }), removed);
+    outcome.archived = archived(&movies);
     outcome.audit = Some(Audit {
         message: "scan.remove_movies executed",
         fields: vec![
             ("media_root", json!(args.media_root)),
             ("requested", json!(args.movies.len())),
             ("removed", json!(removed)),
-            ("inherited", json!(inherited)),
+            ("inherited", json!(inherited.count())),
             ("guard_report", json!(args.guard_report)),
         ],
     });
     Ok(outcome)
 }
 
-/// The row that gets the progress of a removed one: it has none, and it stays.
+/// `None` when the row is not there any more.
+fn read_movie(
+    tx: &Transaction<'_>,
+    removed: &RemovedFile,
+    media_root: &str,
+    categories: &Memberships,
+) -> Result<Option<SavedMovie>, StoragedError> {
+    let row = read_rows(tx, "SELECT * FROM movies WHERE id=?", [removed.id])?.pop();
+    let Some(row) = row else { return Ok(None) };
+    if row["media_root"] != json!(media_root) {
+        return Err(StoragedError::new(
+            ErrorCode::ScopeMismatch,
+            format!("movie {} does not belong to `{media_root}`", removed.id),
+        ));
+    }
+    if row["path"] != json!(removed.path) {
+        return Ok(None);
+    }
+    Ok(Some(SavedMovie {
+        file: removed.file,
+        is_in_use: is_in_use(tx, removed.id)?,
+        is_progress_given: false,
+        movie: row,
+        user_data: user_data(tx, removed.id)?,
+        tags: tags(tx, removed.id)?,
+        categories: categories.of(removed.id),
+    }))
+}
+
+/// The row that has the same movie as a removed one, and stays.
 fn heir(
     tx: &Transaction<'_>,
     args: &RemoveMovies,
     removed: &RemovedFile,
-    categories: &Memberships,
 ) -> Result<Option<i64>, StoragedError> {
     let sql = "SELECT id FROM movies WHERE path=? AND media_root=?";
     let heir = [removed.heir.as_deref(), Some(&args.media_root)];
-    let heir = optional(tx.query_row(sql, heir, |row| row.get(0)))?;
-    let Some(heir) = heir.filter(|id| args.movies.iter().all(|movie| movie.id != *id)) else {
-        return Ok(None);
-    };
-    // Categories that were given to it a moment ago are not in the database yet.
-    let is_free = !is_in_use(tx, heir)? && categories.of(heir).is_empty();
-    Ok((is_free && is_in_use(tx, removed.id)?).then_some(heir))
+    let heir: Option<i64> = optional(tx.query_row(sql, heir, |row| row.get(0)))?;
+    Ok(heir.filter(|id| args.movies.iter().all(|movie| movie.id != *id)))
+}
+
+/// Gives a movie the tags and categories of a removed one, and its progress unless it has
+/// some. That is taken out of what is `saved`, or a restore would bring the same progress
+/// back for another file.
+fn inherit(
+    tx: &Transaction<'_>,
+    heir: i64,
+    removed: i64,
+    saved: &mut SavedMovie,
+    categories: &mut Memberships,
+) -> Result<(), StoragedError> {
+    if has_progress(tx, removed)? && !has_progress(tx, heir)? {
+        run(tx, FORGET_PROGRESS, [heir])?;
+        run(
+            tx,
+            "UPDATE user_data SET item_id=CAST(? AS TEXT) WHERE item_id=CAST(? AS TEXT)",
+            [heir, removed],
+        )?;
+        saved.is_progress_given = true;
+        saved.user_data.clear();
+        saved.tags.retain(|row| row["tag"] != json!(WATCHED));
+        saved.is_in_use = !saved.tags.is_empty() || !saved.categories.is_empty();
+    }
+    run(
+        tx,
+        "INSERT OR IGNORE INTO tags (movie_id, tag, created_at) \
+         SELECT ?, tag, created_at FROM tags WHERE movie_id=? AND (tag!=? OR ?) ORDER BY id",
+        rusqlite::params![heir, removed, WATCHED, saved.is_progress_given],
+    )?;
+    categories.share(removed, heir);
+    Ok(())
 }
 
 /// `scan.restore_movies`. Whatever cannot be restored stays in the archive.
@@ -108,41 +145,71 @@ pub fn restore_movies(
     ctx.check_root(&args.media_root)?;
     check_count(args.movies.len())?;
     let entries = args.movies.iter().map(|file| file.entry.as_str());
-    let mut saved = ctx.archive.load(&args.media_root, entries);
+    let mut saved = ctx.archive.load(tx, &args.media_root, entries)?;
     let mut categories = Memberships::read(tx)?;
     let mut paths = HashSet::new();
-    let mut restored = Vec::new();
+    let mut replaced = Vec::new();
+    let (mut restored, mut keys) = (Vec::new(), Vec::new());
     for file in &args.movies {
         check_path(&file.path, &args.media_root)?;
         let is_first = paths.insert(&file.path);
         if !is_first || !saved.contains_key(&file.entry) {
             continue;
         }
-        let is_elsewhere = is_still_there(tx, &saved[&file.entry], &file.path)?;
-        if is_elsewhere || !make_room(tx, &file.path, &args.media_root)? {
+        if is_still_there(tx, &saved[&file.entry], &file.path)? {
             continue;
         }
-        if let Some(movie) = saved.remove(&file.entry) {
-            restore_movie(tx, movie, file, &mut categories)?;
-            restored.push(&file.entry);
+        let there = file.replaces.as_ref().filter(|row| row.path == file.path);
+        let there = there
+            .map(|row| read_movie(tx, row, &args.media_root, &categories))
+            .transpose()?
+            .flatten()
+            .zip(there);
+        if let Some((_, row)) = &there {
+            vacate(tx, row.id)?;
+        } else if !make_room(tx, &file.path, &args.media_root)? {
+            continue;
         }
+        let Some(movie) = saved.remove(&file.entry) else {
+            continue;
+        };
+        let id = restore_movie(tx, movie, file, &mut categories)?;
+        keys.push((Archive::key(&args.media_root, &file.entry), id));
+        restored.push(&file.entry);
+        if let Some((mut movie, row)) = there {
+            if row.heir.is_some() {
+                inherit(tx, id, row.id, &mut movie, &mut categories)?;
+            }
+            run(tx, "DELETE FROM movies WHERE id=?", [row.id])?;
+            replaced.push(movie);
+        }
+    }
+    if !replaced.is_empty() {
+        ctx.archive.save(&args.media_root, &replaced)?;
     }
     categories.write(tx)?;
     let rows = restored.len() as u64;
     let mut outcome = Outcome::new(json!({ "restored": restored }), rows);
-    let keys = restored.iter();
-    outcome.restored = keys
-        .map(|entry| Archive::key(&args.media_root, entry))
-        .collect();
+    outcome.restored = keys;
+    outcome.archived = archived(&replaced);
     outcome.audit = Some(Audit {
         message: "scan.restore_movies executed",
         fields: vec![
             ("media_root", json!(args.media_root)),
             ("requested", json!(args.movies.len())),
             ("restored", json!(rows)),
+            ("replaced", json!(replaced.len())),
         ],
     });
     Ok(outcome)
+}
+
+/// The ids of saved movies that have everything an earlier state of them had.
+fn archived(movies: &[SavedMovie]) -> Vec<i64> {
+    let complete = movies.iter().filter(|movie| !movie.is_progress_given);
+    complete
+        .filter_map(|movie| movie.movie["id"].as_i64())
+        .collect()
 }
 
 fn check_count(count: usize) -> Result<(), StoragedError> {
@@ -168,7 +235,7 @@ fn is_still_there(
         .map_err(sqlite_error)
 }
 
-/// Removes the row at `path` unless it has user data. Returns whether the path is free.
+/// Removes the row at `path` if only scans have written to it. Returns whether the path is free.
 fn make_room(tx: &Transaction<'_>, path: &str, media_root: &str) -> Result<bool, StoragedError> {
     let sql = "SELECT id, media_root IS ? FROM movies WHERE path=?";
     let there: Option<(i64, bool)> = optional(tx.query_row(sql, [media_root, path], |row| {
@@ -177,7 +244,7 @@ fn make_room(tx: &Transaction<'_>, path: &str, media_root: &str) -> Result<bool,
     let Some((id, is_own)) = there else {
         return Ok(true);
     };
-    if !is_own || has_user_data(tx, id)? {
+    if !is_own || !is_blank(tx, id)? {
         return Ok(false);
     }
     run(tx, "DELETE FROM movies WHERE id=?", [id])?;
@@ -189,7 +256,7 @@ fn restore_movie(
     mut saved: SavedMovie,
     file: &RestoredFile,
     categories: &mut Memberships,
-) -> Result<(), StoragedError> {
+) -> Result<i64, StoragedError> {
     let mut movie = std::mem::take(&mut saved.movie);
     let (old_id, old_path) = (movie["id"].clone(), movie["path"].clone());
     let media_root = movie["media_root"].as_str().unwrap_or_default();
@@ -202,20 +269,7 @@ fn restore_movie(
     }
     // Rows under a free id are those of the removed movie, or of another one if the database
     // was replaced by a backup.
-    let is_new_id = old_id != json!(id);
-    give(tx, id, saved, categories, is_new_id)
-}
-
-/// Gives a movie the progress, tags and categories of a removed one, instead of its own.
-fn give(
-    tx: &Transaction<'_>,
-    id: i64,
-    saved: SavedMovie,
-    categories: &mut Memberships,
-    is_new_id: bool,
-) -> Result<(), StoragedError> {
-    let forget = "DELETE FROM user_data WHERE item_id=CAST(? AS TEXT)";
-    run(tx, forget, [id])?;
+    run(tx, FORGET_PROGRESS, [id])?;
     run(tx, "DELETE FROM tags WHERE movie_id=?", [id])?;
     for mut row in saved.user_data {
         row.insert("item_id".to_owned(), json!(id.to_string()));
@@ -225,7 +279,8 @@ fn give(
         row.insert("movie_id".to_owned(), json!(id));
         insert(tx, "tags", row)?;
     }
-    categories.assign(tx, id, &saved.categories, is_new_id)
+    categories.assign(tx, id, &saved.categories, old_id != json!(id))?;
+    Ok(id)
 }
 
 /// Whether the database has this movie exactly as it was saved.
@@ -239,6 +294,9 @@ pub(crate) fn is_unchanged(conn: &Connection, saved: &SavedMovie) -> Result<bool
     let all_same = |saved: &[Columns], rows: &[Columns]| {
         saved.len() == rows.len() && saved.iter().zip(rows).all(|(saved, row)| same(saved, row))
     };
+    if saved.is_progress_given {
+        return Ok(all_same(std::slice::from_ref(&saved.movie), &rows));
+    }
     Ok(all_same(std::slice::from_ref(&saved.movie), &rows)
         && all_same(&saved.user_data, &user_data(conn, id)?)
         && all_same(&saved.tags, &tags(conn, id)?))

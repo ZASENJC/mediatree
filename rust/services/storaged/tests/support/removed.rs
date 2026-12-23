@@ -66,7 +66,9 @@ pub fn restoration<'a>(movies: impl IntoIterator<Item = (&'a RemovedMovie, &'a s
 
 /// What a scan of `/a` gets to see, the latest first.
 pub fn listed(scratch: &Scratch) -> Vec<RemovedMovie> {
-    removed::list(scratch.path(), "/a")
+    let database = rusqlite::Connection::open(scratch.join("browser.db")).unwrap();
+    let taken_back = removed::taken_back(&database).unwrap();
+    removed::list(scratch.path(), "/a", &taken_back)
 }
 
 /// Removes a movie of [`LIBRARY`] and returns its entry.

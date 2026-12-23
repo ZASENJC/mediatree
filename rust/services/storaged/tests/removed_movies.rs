@@ -77,7 +77,7 @@ fn a_restored_movie_is_the_same_in_every_column() {
     let all = found.iter().map(|movie| (movie, movie.path.as_str()));
     lease.run(&service, RESTORE, restoration(all));
     assert_eq!((everything(&service), rows(&service, &types)), before);
-    assert!(listed(&scratch).is_empty() && files(&scratch).is_empty());
+    assert!(listed(&scratch).is_empty());
 }
 
 #[test]
@@ -305,9 +305,21 @@ fn a_removal_that_was_not_committed_leaves_nothing_to_restore() {
     assert_eq!(listed(&crash), std::slice::from_ref(&again));
     assert!(restore(&service, &lease, &again, "/a/x/1.mkv"));
     assert_eq!(everything(&service), before);
+
+    // What went to an heir was not saved, but the movie is as unchanged as before.
+    let database = crashed("inherited-db", crash.path(), crash.path());
+    let mut args = removal(&[(1, "/a/x/1.mkv")]);
+    args["movies"][0]["heir"] = json!("/a/x/2.mkv");
+    lease.run(&service, REMOVE, args);
+    let movie = listed(&crash).remove(0);
+    let crash = crashed("inherited-crash", database.path(), crash.path());
+    let service = reopened(crash.path());
+    let lease = acquire(&service, "/a", "scan@3");
+    assert!(!restore(&service, &lease, &movie, "/a/x/copy.mkv"));
+    assert_eq!((everything(&service), listed(&crash)), (before, vec![]));
 }
 
-/// The movies were back, then the process died before it had updated all files.
+/// The files still have the movies, which is only good for another database.
 #[test]
 fn a_restore_that_was_committed_is_not_repeated() {
     let scratch = Scratch::new("restored");
@@ -319,7 +331,6 @@ fn a_restore_that_was_committed_is_not_repeated() {
         &service,
         "INSERT INTO movies (id, path, code, media_root) VALUES (1, '/b/2.mkv', '', '/b')",
     );
-    let archive = crashed("restored-files", scratch.path(), scratch.path());
     let done = lease.run(
         &service,
         RESTORE,
@@ -328,27 +339,31 @@ fn a_restore_that_was_committed_is_not_repeated() {
     assert_eq!(done, json!({ "restored": [one.entry, two.entry] }));
     let after = everything(&service);
 
-    for finished in 0..2 {
-        let crash = crashed("restored-crash", scratch.path(), archive.path());
-        assert_eq!(listed(&crash).len(), 2);
-        for file in files(&crash).iter().take(finished) {
-            fs::remove_file(file).unwrap();
-        }
-        let service = reopened(crash.path());
-        // The user removes the movie before the next scan, so its row is no longer a sign.
-        run(&service, "catalog.movie.delete", json!({ "movie_id": 2 }));
-        assert!(files(&crash).is_empty());
-        let lease = acquire(&service, "/a", "scan@2");
-        assert!(!restore(&service, &lease, &one, "/a/z/1.mkv"));
-        assert!(!restore(&service, &lease, &two, "/a/y/2.mkv"));
-        assert_eq!(
-            rows(
-                &service,
-                "SELECT * FROM user_data ORDER BY item_id, user_id"
-            ),
-            after[1]
-        );
-    }
+    assert!(listed(&scratch).is_empty());
+
+    // After a start the files are compared with the database.
+    drop(service);
+    let service = reopened(scratch.path());
+    // The user removes the movie before the next scan, so its row is no longer a sign.
+    run(&service, "catalog.movie.delete", json!({ "movie_id": 2 }));
+    assert_eq!((listed(&scratch).len(), files(&scratch).len()), (0, 2));
+    let lease = acquire(&service, "/a", "scan@2");
+    assert!(!restore(&service, &lease, &one, "/a/z/1.mkv"));
+    assert!(!restore(&service, &lease, &two, "/a/y/2.mkv"));
+    let progress = "SELECT * FROM user_data ORDER BY item_id, user_id";
+    assert_eq!(rows(&service, progress), after[1]);
+
+    // Only the last state of a movie is kept once it is removed again, whatever its id.
+    let id = "SELECT id FROM movies WHERE path='/a/x/1.mkv'";
+    let id = rows(&service, id)[0][0].as_i64().unwrap();
+    assert_ne!(id, 1);
+    lease.run(&service, REMOVE, removal(&[(id, "/a/x/1.mkv")]));
+    assert_eq!((listed(&scratch).len(), files(&scratch).len()), (1, 2));
+    assert_eq!(listed(&scratch)[0].id, id);
+    let batch = |movie: &RemovedMovie| movie.entry.split('/').next().unwrap().to_owned();
+    let names = files(&scratch);
+    let names: Vec<_> = names.iter().map(|file| file.file_stem().unwrap()).collect();
+    assert!(!names.contains(&batch(&one).as_ref()) && names.contains(&batch(&two).as_ref()));
 }
 
 /// The other way round: until the commit the files still have the movies.
@@ -396,7 +411,8 @@ fn a_damaged_movie_does_not_affect_the_others() {
     let lease = acquire(&service, "/a", "scan@2");
     assert!(!restore(&service, &lease, &one, "/a/x/1.mkv"));
     assert!(restore(&service, &lease, &two, "/a/x/2.mkv"));
-    assert!(files(&scratch).is_empty(), "nothing in it can be restored");
+    assert!(listed(&scratch).is_empty());
+    fs::remove_file(&file).unwrap();
 
     for content in [
         "",
@@ -458,49 +474,130 @@ fn movies_removed_before_the_clock_was_set_do_not_expire() {
     assert!(restore(&service, &lease, &old, "/a/x/1.mkv"));
 }
 
+/// Tags in alphabetical order, progress by user, and categories.
+fn use_of(service: &Service, id: i64) -> Json {
+    let tags = format!("SELECT tag FROM tags WHERE movie_id={id} ORDER BY tag");
+    let progress = format!(
+        "SELECT user_id, playback_position_ticks, play_count, last_played_date \
+         FROM user_data WHERE item_id='{id}' ORDER BY user_id"
+    );
+    let categories = format!(
+        "SELECT name FROM categories, json_each(movie_ids) AS member \
+         WHERE json_valid(movie_ids) AND member.value={id} ORDER BY name"
+    );
+    json!([
+        rows(service, &tags),
+        rows(service, &progress),
+        rows(service, &categories)
+    ])
+}
+
+const PROGRESS_OF_1: [(&str, i64, i64, Option<&str>); 2] = [
+    ("kid", 800, 0, None),
+    ("web", 700, 2, Some("2026-01-02 03:04:05")),
+];
+
+/// The tags and categories of a removed movie are its heir's as well, and so is the progress
+/// if that has none. It must not come back for another file then, but edits do.
 #[test]
-fn a_copy_that_stays_gets_the_progress_unless_it_has_its_own() {
+fn a_copy_that_stays_inherits_what_it_does_not_have() {
     let scratch = Scratch::new("heir");
     let (service, lease) = started(&scratch);
-    let movies = "SELECT * FROM movies WHERE id=2";
-    let users = "SELECT user_id, playback_position_ticks, play_count, last_played_date \
-                 FROM user_data WHERE item_id='2' ORDER BY user_id";
-    let tags = "SELECT movie_id, tag, created_at FROM tags WHERE movie_id!=3 ORDER BY tag";
-    let before = (rows(&service, movies), listed(&scratch));
+    let before = everything(&service);
     let mut args = removal(&[(1, "/a/x/1.mkv")]);
     args["movies"][0]["heir"] = json!("/a/x/2.mkv");
+    let own = use_of(&service, 1);
     for has in [
+        "SELECT 1",
         "INSERT INTO tags (movie_id, tag) VALUES (2, 'favorite')",
-        "INSERT INTO user_data (user_id, item_id, playback_position_ticks) VALUES ('web', '2', 5)",
-        "UPDATE categories SET movie_ids='[2]' WHERE name='none'",
+        "INSERT INTO user_data (user_id, item_id, playback_position_ticks) VALUES ('web', '2', 0)",
+        "UPDATE categories SET movie_ids='[3, 2, 1]' WHERE name='mine'",
     ] {
         seed(&service, has);
-        let before = everything(&service);
         lease.run(&service, REMOVE, args.clone());
+        let two = json!([[["favorite"], ["watched"]], PROGRESS_OF_1, [["mine"]]]);
+        assert_eq!(use_of(&service, 2), two, "{has}");
         let one = listed(&scratch).remove(0);
+        assert!(one.is_progress_given && one.is_in_use);
         assert!(restore(&service, &lease, &one, "/a/x/1.mkv"));
-        assert_eq!(everything(&service), before, "{has}");
-        seed(
-            &service,
-            "DELETE FROM user_data WHERE item_id='2'; DELETE FROM tags WHERE movie_id=2;
-             UPDATE categories SET movie_ids='[3]' WHERE name='none';",
-        );
+        assert_eq!(everything(&service)[0], before[0], "{has}");
+        let one = json!([[["favorite"]], [], [["mine"]]]);
+        assert_eq!(use_of(&service, 1), one, "{has}");
+        assert_eq!(use_of(&service, 2), two, "{has}");
+        reset(&service);
     }
 
-    lease.run(&service, REMOVE, args);
-    // Nothing is left that could come back for another file.
-    assert_eq!((rows(&service, movies), listed(&scratch)), before);
-    let expected = [
-        json!(["kid", 800, 0, null]),
-        json!(["web", 700, 2, "2026-01-02 03:04:05"]),
-    ];
-    assert_eq!(rows(&service, users), expected);
-    let expected = [
-        json!([2, "favorite", "2026-01-01"]),
-        json!([2, "watched", "2026-01-03"]),
-    ];
-    assert_eq!(rows(&service, tags), expected);
-    assert_eq!(categories(&service)[0], json!(["mine", "[3, 1, 2]"]));
+    for has in [
+        "INSERT INTO tags (movie_id, tag) VALUES (2, 'watched')",
+        "INSERT INTO user_data (user_id, item_id, playback_position_ticks) VALUES ('web', '2', 5)",
+    ] {
+        seed(&service, has);
+        let progress = use_of(&service, 2)[1].clone();
+        lease.run(&service, REMOVE, args.clone());
+        let two = use_of(&service, 2);
+        assert_eq!((&two[1], &two[2]), (&progress, &json!([["mine"]])), "{has}");
+        assert_eq!(two[0][0], json!(["favorite"]), "{has}");
+        let one = listed(&scratch).remove(0);
+        assert!(!one.is_progress_given && one.is_in_use);
+        assert!(restore(&service, &lease, &one, "/a/x/1.mkv"));
+        assert_eq!(use_of(&service, 1), own, "{has}");
+        reset(&service);
+    }
+    assert_eq!(files(&scratch).len(), 1, "the last state is enough");
+}
+
+/// Movie 2 is new again, and movie 1 as it was.
+fn reset(service: &Service) {
+    let library =
+        support::removed::LIBRARY.replace("INSERT INTO movies", "INSERT OR IGNORE INTO movies");
+    let clear = "DELETE FROM user_data; DELETE FROM tags; DELETE FROM categories;";
+    seed(service, &format!("{clear}{library}"));
+}
+
+/// The file of a removed movie has taken the place of another one, which goes for it.
+#[test]
+fn a_movie_that_comes_back_replaces_another_one() {
+    let scratch = Scratch::new("replaces");
+    let (service, lease) = started(&scratch);
+    seed(
+        &service,
+        "INSERT INTO tags (movie_id, tag) VALUES (2, 'x');
+         INSERT INTO user_data (user_id, item_id, playback_position_ticks) VALUES ('web', '2', 5);",
+    );
+    let (own, other) = (use_of(&service, 1), use_of(&service, 2));
+    for is_same_movie in [false, true] {
+        let one = remove(&scratch, &service, &lease, 1);
+        let mut args = restoration([(&one, "/a/x/2.mkv")]);
+        args["movies"][0]["replaces"] = removal(&[(2, "/a/x/2.mkv")])["movies"][0].clone();
+        if is_same_movie {
+            args["movies"][0]["replaces"]["heir"] = json!("/a/x/2.mkv");
+        }
+        let done = lease.run(&service, RESTORE, args.clone());
+        assert_eq!(done, json!({ "restored": [one.entry] }));
+        let paths = "SELECT id, path FROM movies WHERE media_root='/a' ORDER BY id";
+        assert_eq!(rows(&service, paths), [json!([1, "/a/x/2.mkv"])]);
+        let mut expected = own.clone();
+        if is_same_movie {
+            expected[0] = json!([["favorite"], ["watched"], ["x"]]);
+        }
+        assert_eq!(use_of(&service, 1), expected);
+
+        // Nothing is lost when both are where they were.
+        let two = listed(&scratch).remove(0);
+        assert_eq!((two.id, two.path.as_str()), (2, "/a/x/2.mkv"));
+        assert_eq!(two.file.unwrap().size, 1002);
+        let moves =
+            json!([{ "id": 1, "from": "/a/x/2.mkv", "to": "/a/x/1.mkv", "forget_scraped": false }]);
+        lease.run(
+            &service,
+            "scan.move_movies",
+            json!({ "media_root": "/a", "moves": moves }),
+        );
+        assert!(restore(&service, &lease, &two, "/a/x/2.mkv"));
+        assert_eq!(use_of(&service, 2), other);
+        let back = [json!([1, "/a/x/1.mkv"]), json!([2, "/a/x/2.mkv"])];
+        assert_eq!(rows(&service, paths), back);
+    }
 }
 
 /// A row that has the path by then, in another library or not at all.
@@ -520,9 +617,8 @@ fn an_heir_has_to_be_in_the_same_library() {
     }
 }
 
-#[test]
-fn the_oldest_movies_make_room_for_new_ones() {
-    let scratch = Scratch::new("full");
+/// Five movies, the last one a large one, and room for three.
+fn with_little_room(scratch: &Scratch) -> Service {
     let writer = Writer::open(scratch.join("browser.db"), scratch.path()).unwrap();
     let config = ServiceConfig {
         max_removed_bytes: 5200,
@@ -536,6 +632,13 @@ fn the_oldest_movies_make_room_for_new_ones() {
          SELECT i, '/a/x/' || i || '.mkv', '', '/a',
                 hex(zeroblob(CASE i WHEN 5 THEN 5000 ELSE 300 END)) FROM n",
     );
+    service
+}
+
+#[test]
+fn the_oldest_movies_make_room_for_new_ones() {
+    let scratch = Scratch::new("full");
+    let service = with_little_room(&scratch);
     let lease = acquire(&service, "/a", "scan@1");
     let mut left = Vec::new();
     for id in 1..=5 {
@@ -552,6 +655,21 @@ fn the_oldest_movies_make_room_for_new_ones() {
         left,
         [vec![1], vec![2, 1], vec![3, 2, 1], vec![4, 3, 2], vec![5]]
     );
+}
+
+#[test]
+fn movies_that_are_back_make_room_first() {
+    let scratch = Scratch::new("full-back");
+    let service = with_little_room(&scratch);
+    let lease = acquire(&service, "/a", "scan@1");
+    remove(&scratch, &service, &lease, 1);
+    let two = remove(&scratch, &service, &lease, 2);
+    assert!(restore(&service, &lease, &two, "/a/x/2.mkv"));
+    for id in [3, 4] {
+        remove(&scratch, &service, &lease, id);
+    }
+    let left: Vec<_> = listed(&scratch).iter().map(|movie| movie.id).collect();
+    assert_eq!((left, files(&scratch).len()), (vec![4, 3, 1], 3));
 }
 
 /// Otherwise the cleanup of cached pictures deletes the cover a user uploaded.

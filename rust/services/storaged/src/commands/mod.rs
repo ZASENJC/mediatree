@@ -53,8 +53,10 @@ pub struct Outcome {
     pub rows: u64,
     /// An audit line to write once the transaction has committed.
     pub audit: Option<Audit>,
-    /// Movies to take out of the archive once the transaction has committed.
-    pub restored: Vec<String>,
+    /// The movies this has brought back: their `Archive::key` and the id they have now.
+    pub restored: Vec<(String, i64)>,
+    /// The ids of the rows this has put into the archive with all they had.
+    pub archived: Vec<i64>,
 }
 
 impl Outcome {
@@ -66,6 +68,7 @@ impl Outcome {
             rows,
             audit: None,
             restored: Vec::new(),
+            archived: Vec::new(),
         }
     }
 

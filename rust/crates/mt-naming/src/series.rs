@@ -95,8 +95,12 @@ const GENERIC_FOLDERS: [&str; 56] = [
 pub fn library_title(root: &str) -> Option<&str> {
     let name = path_name(root);
     let words: String = name.chars().filter(|c| c.is_alphabetic()).collect();
-    let is_generic = GENERIC_FOLDERS.contains(&words.to_lowercase().as_str());
-    (!is_generic && is_specific_search_query(name)).then_some(name)
+    (!is_generic_folder(&words) && is_specific_search_query(name)).then_some(name)
+}
+
+/// Whether the letters of a name say only what a folder holds in general.
+pub(crate) fn is_generic_folder(letters: &str) -> bool {
+    GENERIC_FOLDERS.contains(&letters.to_lowercase().as_str())
 }
 
 /// An episode as its file name states it.

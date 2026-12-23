@@ -23,7 +23,15 @@
     "subscribe": ["system.started", "setup.completed", "library.registered", "fs.changed", "database.restored"]
   },
   "storage": {
-    "read": { "movies": ["id", "path", "media_root"], "library_settings": ["*"], "scraper_plugins": ["*"] },
+    "read": {
+      "movies": ["id", "path", "media_root"],
+      "user_data": ["item_id", "playback_position_ticks", "play_count", "is_favorite", "played"],
+      "tags": ["movie_id"],
+      "categories": ["movie_ids"],
+      "config": ["key", "value"],
+      "library_settings": ["*"],
+      "scraper_plugins": ["*"]
+    },
     "commands": ["scan.*", "lease.*"]
   },
   "permissions": {

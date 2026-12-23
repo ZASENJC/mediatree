@@ -57,11 +57,12 @@ async fn a_full_restore_replaces_the_archive_and_keeps_the_old_one() {
     let app = rig.app().await;
     let kept = rig.removed("removed.pre-restore");
     rig.save_removed(&format!("{}-0.jsonl", now_ms()), 901);
+    let saved = rig.removed("removed");
     let backup = download(&app, FULL).await.body;
     fs::remove_dir_all(rig.data.join("removed")).unwrap();
     let reply = app.send(upload("backup.tar.gz", &backup)).await;
     assert_eq!(reply.status, 200, "{}", reply.text());
-    assert_eq!(rig.removed("removed").len(), 1);
+    assert_eq!(rig.removed("removed"), saved);
     assert_eq!(rig.removed("removed.pre-restore"), kept);
 }
 

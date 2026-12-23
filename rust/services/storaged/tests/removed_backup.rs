@@ -119,6 +119,34 @@ fn an_older_database_gets_what_it_lacks_and_keeps_what_it_has() {
     assert!(listed(&scratch).is_empty());
 }
 
+/// The backup was made while the disk was away.
+#[test]
+fn a_backup_without_a_movie_that_has_come_back_since_gets_it_again() {
+    let scratch = Scratch::new("while-away");
+    let (service, lease) = started(&scratch);
+    let movie = remove(&scratch, &service, &lease, 1);
+    run(
+        &service,
+        "admin.snapshot",
+        json!({ "dest": "backups/away.db" }),
+    );
+    assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
+    let newest = everything(&service);
+    for _ in 0..2 {
+        run(
+            &service,
+            "admin.restore",
+            json!({ "src": "backups/away.db" }),
+        );
+        let lease = acquire(&service, "/a", "scan@2");
+        assert_eq!(listed(&scratch), std::slice::from_ref(&movie));
+        assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
+        assert_eq!(everything(&service), newest);
+        assert!(listed(&scratch).is_empty());
+        assert!(!restore(&service, &lease, &movie, "/a/x/copy.mkv"));
+    }
+}
+
 #[test]
 fn what_another_movie_left_under_the_id_is_not_taken_over() {
     let scratch = Scratch::new("orphans");

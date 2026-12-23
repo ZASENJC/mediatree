@@ -7,14 +7,14 @@ use std::time::Duration;
 
 use mt_localmeta::{DiskFs, Entry, MediaFs, Stat};
 use mt_store::queries::scan::KnownFile;
-use mt_store::removed;
+use mt_store::removed::{self, TakenBack};
 use serde_json::json;
 use storage_api::args::{MovieMove, RemovedFile, RestoredFile, UpsertItem};
 use tokio::task::JoinError;
 
 use super::{text, touch};
 use crate::cleanup::CleanupReport;
-use crate::known::now;
+use crate::known::{now, Stored};
 use crate::run::{scan_library, LibraryStore, Refused, ScanSummary, BATCH_SIZE};
 use crate::walk::Library;
 
@@ -25,6 +25,7 @@ pub(super) struct Memory {
     pub movies: Mutex<HashMap<i64, Movie>>,
     /// What storaged writes into the files of the archive.
     archived: Mutex<HashMap<String, Movie>>,
+    taken_back: Mutex<TakenBack>,
     pub moves: Mutex<Vec<MovieMove>>,
     batches: Mutex<Vec<usize>>,
     next: AtomicI64,
@@ -39,6 +40,7 @@ pub(super) struct Backup {
     rows: BTreeMap<String, i64>,
     movies: HashMap<i64, Movie>,
     next: i64,
+    taken_back: TakenBack,
     archived: HashMap<String, Movie>,
     files: BTreeMap<PathBuf, Vec<u8>>,
 }
@@ -68,16 +70,22 @@ impl Memory {
             rows: self.rows.lock().unwrap().clone(),
             movies: self.movies.lock().unwrap().clone(),
             next: self.next.load(Ordering::Relaxed),
+            taken_back: self.taken_back.lock().unwrap().clone(),
             archived: self.archived.lock().unwrap().clone(),
             files: files.collect(),
         }
     }
 
-    /// Ids that were given out since the backup are given out again.
-    pub fn restore(&self, root: &Path, backup: Backup) {
+    /// Ids that were given out since the backup are given out again. A core backup has no
+    /// archive.
+    pub fn restore(&self, root: &Path, backup: Backup, is_core: bool) {
         *self.rows.lock().unwrap() = backup.rows;
         *self.movies.lock().unwrap() = backup.movies;
         self.next.store(backup.next, Ordering::Relaxed);
+        *self.taken_back.lock().unwrap() = backup.taken_back;
+        if is_core {
+            return;
+        }
         *self.archived.lock().unwrap() = backup.archived;
         for path in self.backup(root).files.keys() {
             std::fs::remove_file(path).unwrap();
@@ -109,6 +117,45 @@ impl Memory {
     fn give(&self, id: i64, movie: Movie) {
         self.movies.lock().unwrap().insert(id, movie);
     }
+
+    /// Writes a movie without a row into a file of its own, after its heir got the progress.
+    fn put_away(&self, media_root: &str, movie: &RemovedFile, rows: &BTreeMap<String, i64>) {
+        let library = removed::library_folder(media_root);
+        let data_dir = data_dir(Path::new(media_root));
+        let folder = data_dir.join(&library);
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut saved = self.movie(movie.id);
+        self.movies.lock().unwrap().remove(&movie.id);
+        let heir = movie.heir.as_ref().and_then(|path| rows.get(path));
+        let own = heir.map(|heir| (*heir, self.movie(*heir)));
+        let own = own.filter(|(_, own)| own.progress.is_none());
+        let mut is_given = false;
+        if let Some(((heir, own), progress)) = own.zip(saved.progress) {
+            let progress = Some(progress);
+            self.give(heir, Movie { progress, ..own });
+            saved.progress = None;
+            is_given = true;
+        }
+        for (batch, movies) in self.taken_back.lock().unwrap().iter() {
+            if !is_given && movies.values().any(|now| *now == movie.id) {
+                let _ = std::fs::remove_file(data_dir.join(format!("{batch}.jsonl")));
+            }
+        }
+        let line = json!({
+            "file": movie.file,
+            "is_in_use": saved.progress.is_some(),
+            "is_progress_given": is_given,
+            "movie": { "id": movie.id, "path": movie.path, "media_root": media_root },
+        });
+        let now = removed::now_ms();
+        let mut names = (0..).map(|number| format!("{now}-{number}"));
+        let is_free = |name: &String| !folder.join(format!("{name}.jsonl")).exists();
+        let name = names.find(is_free).unwrap();
+        let line = removed::sealed(&line.to_string());
+        std::fs::write(folder.join(format!("{name}.jsonl")), line).unwrap();
+        let entry = format!("{name}/{}", movie.id);
+        self.archived.lock().unwrap().insert(entry, saved);
+    }
 }
 
 #[derive(Debug)]
@@ -123,13 +170,20 @@ impl From<JoinError> for Failed {
 impl LibraryStore for Memory {
     type Error = Failed;
 
-    async fn known_files(&self, _: &str) -> Result<Vec<KnownFile>, Failed> {
+    async fn stored(&self, _: &str) -> Result<Stored, Failed> {
         let rows = self.rows.lock().unwrap();
-        let rows = rows.iter().map(|(path, id)| KnownFile {
+        let files = rows.iter().map(|(path, id)| KnownFile {
             id: *id,
             path: path.clone(),
         });
-        Ok(rows.collect())
+        let in_use = rows.values().copied();
+        Ok(Stored {
+            rows: files.collect(),
+            in_use: in_use
+                .filter(|id| self.movie(*id).progress.is_some())
+                .collect(),
+            taken_back: self.taken_back.lock().unwrap().clone(),
+        })
     }
 
     async fn move_movies(&self, _: &str, moves: Vec<MovieMove>) -> Result<Vec<i64>, Failed> {
@@ -169,27 +223,34 @@ impl LibraryStore for Memory {
         }
         self.burn()?;
         let data_dir = data_dir(Path::new(media_root));
+        let taken_back = self.taken_back.lock().unwrap().clone();
         let mut rows = self.rows.lock().unwrap();
         let mut count = 0;
-        for removed in removed::list(&data_dir, media_root) {
+        for removed in removed::list(&data_dir, media_root, &taken_back) {
             let wanted = movies.iter().find(|movie| movie.entry == removed.entry);
-            let Some(RestoredFile { path, .. }) = wanted else {
+            let Some(RestoredFile { path, replaces, .. }) = wanted else {
                 continue;
             };
             let is_there = rows.get(&removed.path) == Some(&removed.id) && *path != removed.path;
-            let occupant = rows.get(path);
-            if is_there || occupant.is_some_and(|id| self.movie(*id).progress.is_some()) {
+            let has_more = |id: &i64| self.movie(*id) != Movie::default();
+            if is_there || replaces.is_none() && rows.get(path).is_some_and(has_more) {
                 continue;
             }
-            rows.remove(path);
+            let replaced = rows.remove(path);
             let is_free = rows.values().all(|id| *id != removed.id);
             let id = if is_free { removed.id } else { self.next_id() };
+            self.next.fetch_max(id, Ordering::Relaxed);
             rows.insert(path.clone(), id);
-            let movie = self.archived.lock().unwrap().remove(&removed.entry);
-            self.give(id, movie.unwrap_or_default());
-            let batch = removed.entry.split('/').next().unwrap();
-            let folder = data_dir.join(removed::library_folder(media_root));
-            std::fs::remove_file(folder.join(format!("{batch}.jsonl"))).unwrap();
+            let movie = self.archived.lock().unwrap()[&removed.entry].clone();
+            self.give(id, movie);
+            let (batch, _) = removed.entry.split_once('/').unwrap();
+            let batch = format!("{}/{batch}", removed::library_folder(media_root));
+            let movies = [(removed.id, id)].into();
+            self.taken_back.lock().unwrap().insert(batch, movies);
+            if let Some(replaces) = replaces {
+                assert_eq!(replaced, Some(replaces.id));
+                self.put_away(media_root, replaces, &rows);
+            }
             count += 1;
         }
         self.burn()?;
@@ -211,7 +272,6 @@ impl LibraryStore for Memory {
         Ok(ids)
     }
 
-    /// Every movie gets a file of its own, unless another row gets its progress.
     async fn remove_movies(
         &self,
         media_root: &str,
@@ -223,31 +283,12 @@ impl LibraryStore for Memory {
             return Ok(Err(Refused("没有空间".to_owned())));
         }
         self.burn()?;
-        let folder = data_dir(Path::new(media_root)).join(removed::library_folder(media_root));
-        std::fs::create_dir_all(&folder).unwrap();
-        let now = removed::now_ms();
-        let count = std::fs::read_dir(&folder).unwrap().count();
         let mut rows = self.rows.lock().unwrap();
         for movie in &movies {
             assert_eq!(rows.remove(&movie.path), Some(movie.id));
         }
-        for (index, movie) in movies.iter().enumerate() {
-            let saved = self.movies.lock().unwrap().remove(&movie.id);
-            let saved = saved.unwrap_or_default();
-            let heir = movie.heir.as_ref().and_then(|path| rows.get(path));
-            let heir = heir.filter(|_| saved.progress.is_some());
-            let heir = heir.map(|heir| (*heir, self.movie(*heir)));
-            if let Some((heir, own)) = heir.filter(|(_, own)| own.progress.is_none()) {
-                let progress = saved.progress;
-                self.give(heir, Movie { progress, ..own });
-                continue;
-            }
-            let row = json!({ "id": movie.id, "path": movie.path, "media_root": media_root });
-            let line = removed::sealed(&json!({ "file": movie.file, "movie": row }).to_string());
-            let name = format!("{now}-{}", count + index);
-            std::fs::write(folder.join(format!("{name}.jsonl")), line).unwrap();
-            let entry = format!("{name}/{}", movie.id);
-            self.archived.lock().unwrap().insert(entry, saved);
+        for movie in &movies {
+            self.put_away(media_root, movie, &rows);
         }
         self.burn()?;
         Ok(Ok(movies.len() as i64))
