@@ -34,13 +34,19 @@ case "$1" in
       *State.Running*) value state "true 0" ;;
       *NetworkMode*) value network_modes "" ;;
       "inspect mediatree") cat "$state/inspect.json" ;;
+      *_mediatree_next) cat "$state/next.json" 2>/dev/null || exit 1 ;;
       *) echo "No such object" >&2; exit 1 ;;
     esac
     ;;
   exec)
     case "$3" in
       mt-host) value ready ""; exit "$(value ready_exit 0)" ;;
-      sh) value page '{"status":"ok"}200' ;;
+      sh)
+        case "$7" in
+          /) value front '200 text/html' ;;
+          *) value page '{"status":"ok"}200 application/json' ;;
+        esac
+        ;;
     esac
     ;;
   rename) exit "$(value rename_exit 0)" ;;

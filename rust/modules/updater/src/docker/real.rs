@@ -49,7 +49,7 @@ const PAGE: &str = "#!/bin/sh\nwhile read -r line && [ ${#line} -gt 1 ]; do :; d
     printf 'HTTP/1.0 200 OK\\r\\n\\r\\n{\"status\":\"ok\"}'\n";
 /// `alpine` 里没有 `curl`。
 const CURL: &str = "#!/bin/sh\nfor address; do :; done\n\
-    wget -q -T 3 -O - \"$address\" && printf 200 || { printf 000; exit 7; }\n";
+    wget -q -T 3 -O - \"$address\" && printf '200 text/html' || { printf '000 '; exit 7; }\n";
 
 /// 三个镜像、两个网络和一个卷，默认设置各不相同。
 struct Lab {

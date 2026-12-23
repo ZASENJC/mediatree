@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use mt_proc::{Pool, ProcError, Running, Spec};
+use serde_json::Value;
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 
 use super::{connects, create_command, image, manual_advice, swap, Container, Options, LOG_MOUNT};
@@ -273,6 +274,39 @@ impl Docker {
             return Err(Refusal::new(500, message));
         }
         Ok(())
+    }
+
+    /// 断电会留下建好却没有启动的新容器。它的标签与本容器相同，下一次 `docker compose up`
+    /// 可能留下它，而删掉正在使用的本容器。
+    pub async fn discard_leftover(&self) {
+        if !self.socket.exists() {
+            return;
+        }
+        let Ok(own) = self.own_container().await else {
+            return;
+        };
+        let inspect = ["inspect".to_owned(), format!("{}{NEXT}", own.name)];
+        let Ok(found) = self.run(&inspect, SHORT).await else {
+            return;
+        };
+        let state: Value = serde_json::from_slice(&found.stdout).unwrap_or_default();
+        let Ok(leftover) = Container::parse(&found.stdout) else {
+            return;
+        };
+        // 启动过的容器状态是 `exited`。
+        let never_started = state[0]["State"]["Status"] == "created";
+        let mut labels = own.labels();
+        if never_started && labels.all(|(name, value)| leftover.has_label(name, value)) {
+            tracing::info!(
+                name = leftover.name,
+                "removing what an interrupted update left"
+            );
+            // 不加 `-f`：这时被人启动了的话，就不删。
+            let remove = ["rm".to_owned(), leftover.name];
+            if let Err(error) = self.run(&remove, SHORT).await {
+                tracing::warn!(%error, "cannot remove the unused container");
+            }
+        }
     }
 
     async fn discard(&self, next: &str) {

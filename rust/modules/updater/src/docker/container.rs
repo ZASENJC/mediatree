@@ -232,6 +232,10 @@ impl Container {
         self.settings.labels.get(name).map_or("", as_text)
     }
 
+    pub fn has_label(&self, name: &str, value: &Value) -> bool {
+        self.settings.labels.get(name) == Some(value)
+    }
+
     /// 由 Compose 管理时的项目名。
     pub fn compose_project(&self) -> Option<&str> {
         Some(self.label("com.docker.compose.project")).filter(|name| !name.is_empty())
