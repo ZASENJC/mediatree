@@ -78,7 +78,8 @@ async fn a_relaxed_season_matches_python() {
 #[tokio::test(flavor = "multi_thread")]
 async fn skipped_folders_match_python() {
     let golden = golden("metadata_orchestration/scan_skip_rules.json");
-    for case in golden["cases"].as_array().unwrap() {
+    let cases = golden["cases"].as_array().unwrap();
+    for case in cases {
         let name = case["case"].as_str().unwrap();
         let local = json!({ "nfo": { "title": "本地标题", "plot": "简介" } }).to_string();
         let mut row = json!({ "content_role": case["row_content_role"] });
@@ -107,29 +108,42 @@ async fn skipped_folders_match_python() {
         if folder.is_empty() {
             continue;
         }
+        // DIFF-130：本地资料齐全的也照样联网。
+        let expected = match name {
+            "local_data_present" => cases.iter().find(|c| c["case"] == "local_metadata_only"),
+            _ => Some(case),
+        };
+        let expected = expected.unwrap();
+        let media = tempfile::tempdir().unwrap();
+        let root = media.path().to_str().unwrap();
+        if row.get("local_metadata").is_some() {
+            let folder = media.path().join(folder);
+            std::fs::create_dir_all(&folder).unwrap();
+            let nfo = "<movie><title>本地标题</title><plot>简介</plot></movie>";
+            std::fs::write(folder.join("movie.nfo"), nfo).unwrap();
+            std::fs::write(folder.join("movie.mkv"), "video").unwrap();
+        }
         let seed =
             Seed::default()
-                .library(ROOT, "tmdb_movie")
-                .movie(ROOT, folder, "movie.mkv", &row);
-        let rig = Rig::new(seed).await;
-        std::fs::create_dir(rig.covers()).unwrap();
-        std::fs::write(rig.covers().join("0011223344556677.jpg"), "jpeg").unwrap();
+                .library(root, "tmdb_movie")
+                .movie(root, folder, "movie.mkv", &row);
+        let rig = Rig::build(None, seed, media.path().to_owned()).await;
         rig.plugins
             .script(rig.world.host(), "tmdb", |_| Some(nothing()));
         rig.plugins
             .script(rig.world.host(), "bangumi", |_| Some(nothing()));
         let _app = rig.app().await;
-        rig.scanned(ROOT, "startup");
+        rig.scanned(root, "startup");
         let task = rig.finished(1).await;
-        assert_eq!(task.state.as_str(), case["progress"]["status"], "{name}");
-        for (key, expected) in case["progress"].as_object().unwrap() {
-            let expected = if expected.is_null() {
-                &json!(0)
-            } else {
-                expected
-            };
+        assert_eq!(
+            task.state.as_str(),
+            expected["progress"]["status"],
+            "{name}"
+        );
+        for (key, wanted) in expected["progress"].as_object().unwrap() {
+            let wanted = if wanted.is_null() { &json!(0) } else { wanted };
             if key != "status" {
-                assert_eq!(&task.result[key], expected, "{name}: {key}");
+                assert_eq!(&task.result[key], wanted, "{name}: {key}");
             }
         }
         let calls = rig.plugins.calls_of("tmdb", "resolve");
@@ -137,7 +151,7 @@ async fn skipped_folders_match_python() {
             .iter()
             .map(|call| json!({ "search_name": call["input"]["search_name"] }))
             .collect();
-        assert_eq!(json!(searched), case["scraper_calls"], "{name}");
+        assert_eq!(json!(searched), expected["scraper_calls"], "{name}");
     }
 }
 

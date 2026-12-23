@@ -88,6 +88,15 @@ pub fn find_nfo_file(dirs: &mut DirCache<'_>, folder: &str, lone_video: bool) ->
     pick(&listing, &NFO_NAMES, extensions).map(|name| join(folder, name))
 }
 
+/// The NFO that describes one video among others, `<stem>.nfo`.
+#[must_use]
+pub fn find_video_nfo(dirs: &mut DirCache<'_>, video_path: &str) -> Option<String> {
+    let (folder, _) = split_path(video_path);
+    let name = format!("{}.nfo", path_stem(video_path));
+    let listing = dirs.list(folder)?;
+    listing.has_file(&name).then(|| join(folder, &name))
+}
+
 /// The still of one episode: `<stem>.jpg`, then `<stem>.cover.jpg` and the like.
 #[must_use]
 pub fn find_local_episode_still(dirs: &mut DirCache<'_>, video_path: &str) -> Option<String> {
