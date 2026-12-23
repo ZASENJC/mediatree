@@ -28,7 +28,7 @@
 
 `rust/tools/demo-p1` 用的是旧接口，编译不过。host 车道把它的场景改到真实程序的测试后删除。
 
-待评估：刮削按文件夹写入，同一文件夹放多部不同电影时，会写成同一部的资料（与 Python 相同）。
+DIFF-122（平铺存放的影片逐个刮削、根目录影片在首页可见）分三份：metadata 做刮削，storaged 车道做 `GET /api/loose-movies`，frontend 做首页显示。
 
 ## 1. 已合并（W0 / W1）
 
