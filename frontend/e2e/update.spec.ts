@@ -49,12 +49,12 @@ test.describe('更新', { tag: '@replay' }, () => {
     expect((await callApi<{ version: string }>(page, '/version')).version).toBe(version)
   })
 
-  /** 切换后服务会重启，页面自动刷新。 */
+  /** 切换后服务会重启，确认能正常工作（约一分钟）后页面自动刷新。 */
   const switchTo = async (page: Page, button: string, version: string) => {
     // 刷新后设置仍开着，回首页重新打开。
     await page.goto('/')
     await openSettings(page, '数据与更新')
-    const reloaded = page.waitForEvent('load', { timeout: 80_000 })
+    const reloaded = page.waitForEvent('load', { timeout: 150_000 })
     await page.getByRole('button', { name: button, exact: true }).click()
     await reloaded
     await expect(page.locator('.home-poster-card').first()).toBeVisible({ timeout: 60_000 })

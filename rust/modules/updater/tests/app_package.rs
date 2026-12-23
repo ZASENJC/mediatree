@@ -405,6 +405,65 @@ async fn the_status_is_read_like_python() {
     }
 }
 
+/// DIFF-146：早就装好的版本后来文件损坏，host 改用别的版本，不论上次更新的是什么都要说清楚。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_146_a_damaged_version_is_reported_and_can_be_installed_again() {
+    let success = |version: &str, kind: &str| json!({ "status": "success", "version": version, "update_type": kind, "message": "更新已完成。" });
+    for before in [
+        success(TARGET, "app-package"),
+        success("1.0.00", "docker-image"),
+        // 后来想换成别的版本，没有成功。
+        json!({ "status": "error", "version": "1.1.00", "update_type": "app-package", "message": "x" }),
+        Value::Null,
+    ] {
+        let mut rig = Rig::new("1.0.00").await;
+        rig.run_package("1.1.01");
+        Package::new(TARGET).unpack(&rig.releases().join(TARGET));
+        rig.point(
+            "failed",
+            &format!("{TARGET}\n程序文件已损坏：modules/scan/bin/mod-scan"),
+        );
+        rig.point("starting", &format!("{TARGET} 3"));
+        if !before.is_null() {
+            fs::write(rig.updates().join("status.json"), before.to_string()).unwrap();
+        }
+        for _ in 0..2 {
+            let status = rig.app().await.get("/api/update/status").await.json();
+            assert_eq!(status["status"], "error", "{before}");
+            assert_eq!(status["version"], TARGET);
+            assert_eq!(status["update_type"], "app-package");
+            assert_eq!(
+                status["message"],
+                format!("版本 {TARGET} 的程序文件已损坏：modules/scan/bin/mod-scan。已改用 1.1.01，可以重新安装 {TARGET}。")
+            );
+        }
+        rig.site.publish(&Package::new(TARGET));
+        assert_eq!(perform(&rig.app().await, TARGET).await.status, 200);
+        for name in ["failed", "starting"] {
+            assert!(!rig.releases().join(name).exists(), "{name}");
+        }
+        rig.boot();
+        let status = rig.app().await.get("/api/update/status").await.json();
+        assert_eq!(status["status"], "success", "{status}");
+        assert_eq!(status["version"], TARGET);
+    }
+}
+
+/// 用户后来自己换了更新的镜像，以前退回过的版本就不用再提了。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_newer_image_settles_an_old_failure() {
+    let rig = Rig::new("1.2.00").await;
+    rig.point("failed", &format!("{TARGET}\n程序文件已损坏：a"));
+    let status =
+        json!({ "status": "restarting", "version": "1.2.00", "update_type": "docker-image" });
+    fs::write(rig.updates().join("status.json"), status.to_string()).unwrap();
+    for _ in 0..2 {
+        let status = rig.app().await.get("/api/update/status").await.json();
+        assert_eq!(status["status"], "success", "{status}");
+        assert_eq!(status["version"], "1.2.00");
+    }
+}
+
 /// 新版本启动后清理旧包；启动的不是新版本时不能报告成功，也不能清理。
 #[tokio::test(flavor = "multi_thread")]
 async fn old_packages_are_removed_only_after_the_new_one_runs() {
@@ -444,6 +503,13 @@ async fn old_packages_are_removed_only_after_the_new_one_runs() {
 /// DIFF-138：host 确认新版本能正常工作之前不报告成功，也不清理旧包、不开始别的更新。
 #[tokio::test(flavor = "multi_thread")]
 async fn diff_138_success_is_reported_when_the_host_is_sure() {
+    // 磁盘写满时 host 记不下它的结论。
+    for is_recorded in [true, false] {
+        is_confirmed(is_recorded).await;
+    }
+}
+
+async fn is_confirmed(is_recorded: bool) {
     let mut rig = Rig::new("1.0.00").await;
     Package::new("1.0.05").unpack(&rig.releases().join("1.0.05"));
     rig.run_package("1.1.01");
@@ -464,7 +530,15 @@ async fn diff_138_success_is_reported_when_the_host_is_sure() {
         assert!(rig.releases().join("1.0.05").exists());
         last = Some(app);
     }
-    rig.point("starting", &format!("{TARGET} ok"));
+    if is_recorded {
+        rig.point("starting", &format!("{TARGET} ok"));
+    } else {
+        let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(400);
+        let record = fs::File::options()
+            .append(true)
+            .open(rig.releases().join("starting"));
+        record.unwrap().set_modified(long_ago).unwrap();
+    }
     eventually("success", || rig.status()["status"] == "success").await;
     assert_eq!(rig.status()["message"], "更新已完成。");
     eventually("the old package is removed", || {

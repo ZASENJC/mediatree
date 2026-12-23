@@ -379,6 +379,16 @@ impl Container {
         self.dir.join("data/releases").join(version)
     }
 
+    /// 直接改回 `version`。等新版本确认之后再回滚要两分钟，反复做的演练用不起。
+    pub fn put_back(&mut self, version: &str) {
+        self.stop();
+        for (name, text) in [("current", version), ("starting", &format!("{version} ok"))] {
+            fs::write(self.release_dir(name), format!("{text}\n")).unwrap();
+        }
+        self.start();
+        self.runs(version, SOON);
+    }
+
     /// 换掉 GitHub 上的版本。更新器启动时读取录制，所以要重启它。
     pub fn publish(&self, published: &[Package]) {
         publish(&self.dir, published);

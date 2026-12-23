@@ -18,6 +18,8 @@ use crate::version::{Installed, Locations, Weight};
 const RESTART_ATTEMPTS: u32 = 5;
 /// 助手容器换完容器的时间上限。换成功时本进程早已结束。
 const REPLACED_WITHIN: Duration = Duration::from_secs(10 * 60);
+/// host 退回文件损坏的版本时，原因以它开头。
+const DAMAGED: &str = "程序文件已损坏";
 const DONE: &str = "更新已完成。";
 const WATCHING: &str =
     "新版本已经启动，正在确认网页和各个模块都正常，可能要几分钟。如果有问题，会自动换回旧版本。";
@@ -174,9 +176,7 @@ impl Updater {
 
     /// 核对上一个进程没做完的更新。
     fn settle(self: &Arc<Self>) {
-        let Some(status) = self.board.read() else {
-            return;
-        };
+        let status = self.board.read().unwrap_or_default();
         let by_image = status.update_type == DOCKER_IMAGE;
         let running = self.installed().runtime;
         let reason = match Outcome::read(&self.packages().updates) {
@@ -192,26 +192,9 @@ impl Updater {
             }
             return Outcome::forget(&self.packages().updates);
         }
-        let taken_back = self
-            .packages()
-            .failed()
-            .filter(|(failed, _)| *failed == status.version && *failed != running);
-        // 新版本可能先报告过成功，随后才被退回，所以不看原来的状态。
-        if let Some((failed, reason)) = taken_back {
-            if status.status != "error" {
-                let reason = match reason.trim_end_matches('。') {
-                    "" => String::new(),
-                    reason => format!("原因：{reason}。"),
-                };
-                let message = format!("新版本 {failed} 启动失败，已自动退回 {running}。{reason}可以稍后重试，或等待下一个版本。");
-                self.finish(&status, "error", &failed, &message);
-            }
-            return;
-        }
         match status.status.as_str() {
-            "restarting" => self.confirm(&status),
             // 应用包更新的“校验中”是下载之后的一步，这里是新容器在等助手容器确认。
-            "verifying" if by_image => self.confirm(&status),
+            "restarting" | "verifying" if by_image => self.confirm(&status),
             // 要用户做的事已经说过了，重建容器之后就不对了。
             "success" if by_image && status.message != DONE => {
                 self.finish(&status, "success", &status.version, DONE);
@@ -225,8 +208,38 @@ impl Updater {
                     "更新在完成前中断，当前版本未受影响，请重新更新。",
                 );
             }
-            _ => {}
+            _ => match self.packages().taken_back(&running) {
+                Some((failed, reason)) => self.report_fallback(&status, &failed, &reason),
+                None if status.status == "restarting" => self.confirm(&status),
+                None => {}
+            },
         }
+    }
+
+    /// host 退回的可能是刚装的版本，也可能是早就装好、文件后来坏了的版本。
+    fn report_fallback(&self, status: &Status, failed: &str, reason: &str) {
+        if status.status == "error" && status.version == failed {
+            return;
+        }
+        let running = self.installed().runtime;
+        let reason = reason.trim_end_matches('。');
+        let message = if reason.starts_with(DAMAGED) {
+            format!("版本 {failed} 的{reason}。已改用 {running}，可以重新安装 {failed}。")
+        } else {
+            let reason = match reason {
+                "" => String::new(),
+                reason => format!("原因：{reason}。"),
+            };
+            format!("新版本 {failed} 启动失败，已自动退回 {running}。{reason}可以稍后重试，或等待下一个版本。")
+        };
+        self.board.write(Change {
+            status: "error",
+            version: failed,
+            message: &message,
+            update_type: APP_PACKAGE,
+            logs: Some(Vec::new()),
+            ..Change::default()
+        });
     }
 
     /// 重启后先确认运行的确实是目标版本，再报告成功并清理旧包。

@@ -3,7 +3,7 @@
 //! 默认不运行，因为要先编译其它包的程序：
 //! `cargo build -p host -p storaged -p gateway -p catalog -p user-state -p scan -p backup
 //! -p updater --bins`，然后 `cargo test -p updater --test rehearsal -- --ignored`。
-//! 全部约六分钟，其中五分钟是 `a_version_that_hangs_is_left` 在等 host 的时限。
+//! 全部约十五分钟：host 确认一个新版本要一分钟，`a_version_that_hangs_is_left` 要等满它的五分钟时限。
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -289,6 +289,43 @@ fn a_version_that_crashes_before_it_is_confirmed_is_left() {
     home.assert_library(&library, "after the fallback");
 }
 
+/// DIFF-146：用了一阵的版本坏了一个文件，就改用上一个版本，重新安装后恢复。
+#[test]
+#[ignore = "needs the programs of the other packages"]
+fn diff_146_a_version_damaged_later_is_left_and_can_be_installed_again() {
+    let scan = "modules/scan/bin/mod-scan";
+    let package = release(NEW);
+    let content = package.members.iter().find(|member| member.name == scan);
+    let manifest = json!({
+        "version": NEW, "base_api": 2, "platform": support::PLATFORM,
+        "files": { scan: support::sha256(&content.unwrap().content) },
+    });
+    let (mut home, library) =
+        updated(package.with(support::file("manifest.json", manifest.to_string())));
+    home.update(NEW);
+    home.settles_on(NEW, SOON);
+    home.stop();
+    let file = home.release_dir(NEW).join(scan);
+    let mut content = fs::read(&file).unwrap();
+    content.extend(b"# damaged");
+    fs::write(&file, content).unwrap();
+    home.start();
+    until(TRIAL, "the version is given up", || {
+        (!home.pointer("failed").is_empty()).then_some(())
+    });
+    let status = home.settles_on(OLD, SOON);
+    assert_eq!(status["status"], "error", "{status}");
+    let expected =
+        format!("版本 {NEW} 的程序文件已损坏：{scan}。已改用 {OLD}，可以重新安装 {NEW}。");
+    assert_eq!(status["message"], expected);
+    home.assert_library(&library, "after the fallback");
+
+    home.update(NEW);
+    let status = home.settles_on(NEW, SOON);
+    assert_eq!(status["status"], "success", "{status}");
+    assert_eq!(home.pointer("failed"), "");
+}
+
 /// 退回的版本也坏了，就用镜像里的，告诉用户的仍是当初要装的版本。
 #[test]
 #[ignore = "needs the programs of the other packages"]
@@ -389,12 +426,7 @@ fn a_power_cut_during_an_update_leaves_one_working_version() {
                     text(&status["message"]).contains("正在确认"),
                     "{when}: {status}"
                 );
-                // 等它确认完再回滚太慢，直接改回去。
-                home.stop();
-                fs::write(home.release_dir("current"), format!("{OLD}\n")).unwrap();
-                fs::write(home.release_dir("starting"), format!("{OLD} ok\n")).unwrap();
-                home.start();
-                home.runs(OLD, SOON);
+                home.put_back(OLD);
             } else {
                 assert!(stage < Stage::Committed, "{when}");
                 assert_eq!(version, OLD, "{when}");
@@ -424,7 +456,7 @@ fn a_power_cut_while_falling_back_does_not_stop_it() {
 #[test]
 #[ignore = "needs the programs of the other packages"]
 fn a_restore_during_an_update_is_done_or_undone() {
-    let (home, saved) = updated(release(NEW));
+    let (mut home, saved) = updated(release(NEW));
     let backup = home.backup("full");
     let changed = home.change(2);
 
@@ -447,10 +479,10 @@ fn a_restore_during_an_update_is_done_or_undone() {
             home.update(NEW);
             restore.join().unwrap()
         });
-        home.settles_on(NEW, SOON);
+        home.runs(NEW, SOON);
         let library = home.library();
         println!("round {round}: {:?}", restored.as_ref().map(|_| ()));
         assert!(library == saved || restored.is_err() && library == changed);
-        rolls_back(&home, OLD);
+        home.put_back(OLD);
     }
 }
