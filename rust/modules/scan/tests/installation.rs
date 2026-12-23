@@ -257,10 +257,7 @@ fn a_library_keeps_its_history() {
     for _ in 0..2 {
         let status = home.scan("anime");
         let reason = status["cleanup_skipped"].as_str().unwrap_or_default();
-        assert!(
-            reason.contains("里的链接打不开，原有的 30 部影片"),
-            "{status}"
-        );
+        assert!(reason.contains("里的链接打不开，30 部影片"), "{status}");
         check(&home, &expected);
     }
     fs::rename(&parked, &disk).unwrap();

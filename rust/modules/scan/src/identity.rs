@@ -51,7 +51,7 @@ impl Identity {
         let label = info.episode_label;
         let season_and_episode = (!label.is_empty()).then_some((season, label));
         // `S01E05` passes for the code `S-01`.
-        let has_code = library.uses_javdatabase || season_and_episode.is_none();
+        let has_code = library.uses_javdatabase() || season_and_episode.is_none();
         let code = [name, stem]
             .into_iter()
             .filter(|_| has_code)

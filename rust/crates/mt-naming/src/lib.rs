@@ -9,9 +9,11 @@ mod clean;
 mod dashed;
 mod ids;
 mod infer;
+mod loose;
 mod matching;
 pub mod py;
 mod query;
+mod series;
 #[cfg(test)]
 mod tests;
 
@@ -34,5 +36,7 @@ pub use infer::{
     nfo_type, season_from_folder, DirVideos, MediaTypeHints, MediaTypeInference, ScrapedColumns,
     VIDEO_EXTS,
 };
+pub use loose::{is_loose_folder, is_same_film, title_and_year};
 pub use matching::{candidate_title_matches, title_matches};
 pub use query::{build_search_queries, clean_search_title, is_specific_search_query};
+pub use series::{episode_names, library_title, EpisodeName};

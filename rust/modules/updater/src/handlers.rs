@@ -124,7 +124,8 @@ pub async fn status(State(module): Shared, method: Method) -> Result<Response, F
     if method == Method::HEAD {
         return Ok(headers_only());
     }
-    let status = blocking(move || module.status()).await;
+    let mut status = blocking(move || module.status()).await;
+    status.still_running = None;
     Ok(web::json(&status))
 }
 
@@ -190,7 +191,8 @@ pub async fn rollback(State(module): Shared) -> Result<Response, Failure> {
             .ok_or_else(|| Refusal::new(400, "没有可回滚的上一版本。"))?;
         let version = packages.rollback_version();
         let switched = target.clone();
-        blocking(move || packages.switch_back(&switched))
+        let from_base = module.installed().source == Source::Base;
+        blocking(move || packages.switch_back(&switched, from_base))
             .await
             .map_err(|error| Refusal::io("回滚", &error))?;
         Ok(if target == BASE {

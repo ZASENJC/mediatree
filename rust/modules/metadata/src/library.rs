@@ -1,6 +1,6 @@
 //! 整个媒体库的刮削任务：扫描完成后启动，可以取消，中断后从检查点继续。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::future::Future;
 use std::pin::Pin;
@@ -8,28 +8,22 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures_util::{stream, FutureExt as _, StreamExt as _};
-use mt_naming::folder_season_sort_key;
-use mt_naming::py::path_name;
-use mt_store::queries::metadata::{
-    episode_files, folder_representative, stored_movie, FolderReach,
-};
-use mt_store::queries::QueryError;
-use mt_store::{ReadOnlyStore, Row};
+use mt_store::Row;
 use sdk::{ClientError, NewTask, Started, StorageError, TaskHandle};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use storage_api::args::EpisodeEntry;
 use tokio::sync::mpsc;
 
-use crate::artwork::publish_applied;
+use crate::checkpoint::{Checkpoint, Counts, Planned, Recovered};
 use crate::episodes::{season_of, Season, Source};
 use crate::gate::bounded;
 use crate::module::Metadata;
 use crate::outage::Outages;
 use crate::plugin::{display_name, plugin_of, PluginError, Reason, TMDB};
-use crate::resolve::{parent_of, Attempt, Found, Options, Subject};
+use crate::resolve::{Attempt, Clues, Found, Options, Subject};
 use crate::scrapers::{Scrapers, NONE};
-use crate::targets::{folders, Folder};
+use crate::targets::{targets, Target};
 use crate::write::{seen, FolderWrite, Identity};
 
 pub const KIND: &str = "scrape";
@@ -56,40 +50,6 @@ impl Request {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Counts {
-    success: u64,
-    failed: u64,
-    skipped: u64,
-    scrape_errors: u64,
-}
-
-/// 续跑位置。目录按代表影片的 id 顺序提交，所以记住最后一个 id 就够了。
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Checkpoint {
-    after: i64,
-    counts: Counts,
-    reasons: BTreeMap<String, u64>,
-    /// 正要提交的目录。中断后用它判断哪些已经写进去了。
-    writing: Vec<Planned>,
-    /// 还没写的目录，要等前面的季都写完才算得出并季的偏移。续跑时重新刮削。
-    waiting: BTreeSet<String>,
-    /// 因为出错没有写的目录。它后面的季算不准偏移，也留给下一次。
-    broken: BTreeSet<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Planned {
-    folder: String,
-    /// 只写这几部影片。空的时候是整个目录。
-    #[serde(default)]
-    movies: Vec<i64>,
-    source: String,
-    source_id: String,
-}
-
 pub(crate) enum Outcome {
     Skipped,
     /// 上次中断前已经写入，已计过数。
@@ -114,7 +74,9 @@ pub(crate) struct Job<'a> {
     request: &'a Request,
     pub scrapers: Scrapers,
     chain: Vec<String>,
-    recovered: BTreeSet<String>,
+    /// 按番号刮削的库。
+    pub has_codes: bool,
+    recovered: Recovered,
     outages: Outages,
     pub board: Board,
 }
@@ -260,17 +222,20 @@ impl Metadata {
         let config = self.platform.config().snapshot();
         let parallel = bounded(config.get("scrape_concurrency_per_library"), 4);
         let global = bounded(config.get("scrape_global_concurrency"), 8);
-        let root = library.to_owned();
-        let read = self.database.read(move |store| folders(store, &root));
+        let (root, scraper) = (library.to_owned(), settings.scraper.clone());
+        let read = self
+            .database
+            .read(move |store| targets(store, &root, &scraper));
         let mut targets = read.await.map_err(internal)?;
-        targets.retain(|folder| {
-            folder.id() > checkpoint.after || checkpoint.waiting.contains(&folder.name)
+        targets.retain(|target| {
+            target.id() > checkpoint.after || checkpoint.waiting.contains(&target.folder)
         });
         // 必须在读目录之后：被中断的提交可能刚刚才落库，反过来读会漏掉它的通知。
         let recovered = self.recover(library, &mut checkpoint).await?;
         let job = &Job {
             request,
             chain: scrapers.chain(Some(&settings.scraper)),
+            has_codes: scrapers.uses_codes(&settings),
             scrapers,
             recovered,
             outages: Outages::new(self.outage_pause),
@@ -281,14 +246,11 @@ impl Metadata {
             },
         };
         tracing::info!(library, scraper = settings.scraper, chain = ?job.chain, "开始刮削");
-        let remaining = targets.len()
-            - targets
-                .iter()
-                .filter(|folder| job.recovered.contains(&folder.name))
-                .count();
+        let remaining = targets.iter().filter(|target| !job.recovered.has(target));
+        let remaining = remaining.count() as u64;
         job.board.update(|state| {
             let counts = checkpoint.counts;
-            state.total = counts.success + counts.failed + counts.skipped + remaining as u64;
+            state.total = counts.success + counts.failed + counts.skipped + remaining;
             state.counts = counts;
             state.reasons.clone_from(&checkpoint.reasons);
         });
@@ -296,7 +258,7 @@ impl Metadata {
         let (sender, mut receiver) = mpsc::channel(COMMIT_FOLDERS);
         let scraping = async move {
             let outcomes =
-                stream::iter(targets).map(|folder| self.scrape_target(job, folder).boxed());
+                stream::iter(targets).map(|target| self.scrape_target(job, target).boxed());
             let mut outcomes = std::pin::pin!(outcomes.buffered(parallel));
             while let Some(outcome) = outcomes.next().await {
                 let _ = sender.send(outcome).await;
@@ -320,87 +282,74 @@ impl Metadata {
         Ok(job.result())
     }
 
-    /// 上次中断时正在提交的目录：已经写进去的不再刮，也不再写。
-    async fn recover(
-        &self,
-        library: &str,
-        checkpoint: &mut Checkpoint,
-    ) -> Result<BTreeSet<String>, String> {
-        let mut recovered = BTreeSet::new();
-        for planned in std::mem::take(&mut checkpoint.writing) {
-            let (root, sought) = (library.to_owned(), planned.clone());
-            let read = self
-                .database
-                .read(move |store| sought.written(store, &root));
-            let written = read.await.map_err(internal)?;
-            if written.is_empty() || !written.iter().all(|(row, _)| planned.is_stored(row)) {
-                continue;
-            }
-            for (row, movie_ids) in written {
-                let cover = row.text("cover_remote").unwrap_or("");
-                publish_applied(&self.platform, library, &movie_ids, cover, false).await;
-            }
-            checkpoint.counts.success += 1;
-            recovered.insert(planned.folder);
-        }
-        Ok(recovered)
-    }
-
-    async fn scrape_target(&self, job: &Job<'_>, folder: Folder) -> Scraped {
+    async fn scrape_target(&self, job: &Job<'_>, target: Target) -> Scraped {
         Scraped {
-            id: folder.id(),
-            outcome: self.scrape_folder(job, &folder).await,
-            folder: folder.name,
+            id: target.id(),
+            folder: target.folder.clone(),
+            outcome: self.scrape(job, target).await,
         }
     }
 
-    async fn scrape_folder(&self, job: &Job<'_>, folder: &Folder) -> Outcome {
-        if job.recovered.contains(&folder.name) {
+    async fn scrape(&self, job: &Job<'_>, target: Target) -> Outcome {
+        if job.recovered.has(&target) {
             return Outcome::Recovered;
         }
-        if folder.is_complete || path_name(&folder.name).is_empty() {
+        if target.is_complete {
             return Outcome::Skipped;
         }
-        let target = folder.clone();
-        let rows = match self.database.read(move |store| target.read(store)).await {
+        let wanted = target.clone();
+        let rows = match self.database.read(move |store| wanted.read(store)).await {
             Ok(rows) => rows,
             Err(error) => return Outcome::Fatal(internal(error)),
         };
-        let folder = folder.name.as_str();
-        let Some(row) = rows.first() else {
-            return Outcome::Skipped;
-        };
-        if let Some(outcome) = self.fill(job, folder, &rows).await {
+        match rows.first() {
+            Some(_) if target.is_loose() => self.scrape_loose(job, &target, &rows).await,
+            Some(row) => self.scrape_folder(job, &target.folder, row, &rows).await,
+            None => Outcome::Skipped,
+        }
+    }
+
+    async fn scrape_folder(&self, job: &Job<'_>, folder: &str, row: &Row, rows: &[Row]) -> Outcome {
+        if let Some(outcome) = self.fill(job, folder, rows).await {
             return outcome;
         }
-        let library = job.library();
-        if self.is_settled(library, row).await {
+        if self.is_settled(job.library(), row).await {
             return Outcome::Skipped;
         }
-        let subject = Subject::of_movie(row).await;
+        let subject = Subject::new(row, &Clues::Folder).await;
         let _permit = self.global.enter(job.board.limits.1).await;
         let _active = job.board.enter();
+        match self.search(job, &subject).await {
+            Ok(found) => {
+                let seen = seen(rows);
+                self.prepare(job, row, folder, subject, found, seen).await
+            }
+            Err(outcome) => outcome,
+        }
+    }
+
+    /// 走一遍媒体库的回退链。没有可用的结果时，返回这个目标的结局。
+    pub(crate) async fn search(&self, job: &Job<'_>, subject: &Subject) -> Result<Found, Outcome> {
         let options = Options {
-            library,
+            library: job.library(),
             bypass_cache: job.request.bypass_cache(),
             check_title: true,
             outages: Some(&job.outages),
         };
         let attempt = self
-            .run_chain(&job.scrapers, &job.chain, &subject, options)
+            .run_chain(&job.scrapers, &job.chain, subject, options)
             .await;
         job.board.report(&attempt.errors);
         job.report_paused(&attempt);
-        let Some(found) = attempt.found else {
-            tracing::info!(folder, failures = attempt.failures.join("; "), "没有刮削到");
-            return match attempt.errors.first() {
+        attempt.found.ok_or_else(|| {
+            let failures = attempt.failures.join("; ");
+            tracing::info!(search_name = subject.search_name, failures, "没有刮削到");
+            match attempt.errors.first() {
                 Some(error) if attempt.fatal => Outcome::Fatal(error.to_string()),
                 None if attempt.paused.is_empty() => Outcome::NotFound,
                 _ => Outcome::Broken,
-            };
-        };
-        let seen = seen(&rows);
-        self.prepare(job, row, folder, subject, found, seen).await
+            }
+        })
     }
 
     /// 补上分集资料，得到要写的内容。
@@ -436,7 +385,7 @@ impl Metadata {
         }
         if let Some(season) = season {
             let files = self.files(library, folder).await;
-            match self.match_season(source, season, &files).await {
+            match self.match_season(source, season, &files, true).await {
                 Ok(Some(episodes)) => write.episodes = episodes,
                 Ok(None) => merge = Some(season),
                 Err(error) => return job.failed(folder, &error),
@@ -555,7 +504,7 @@ impl Metadata {
             return Ok(Ok(Vec::new()));
         };
         let mut files = self.files(library, folder).await;
-        files.retain(|file| write.movies.is_empty() || write.movies.contains_key(&file.id));
+        files.retain(|(id, _)| write.movies.is_empty() || write.movies.contains_key(id));
         let matched = self.match_merged(job.source(), merge, &files);
         Ok(job.ask(TMDB, matched).await)
     }
@@ -619,16 +568,6 @@ impl Metadata {
                 None => return Err("数据库服务不可用，刮削没有完成".to_owned()),
             }
         }
-    }
-}
-
-impl Checkpoint {
-    /// 前面有哪一季这次没有写成。
-    fn is_after_broken(&self, folder: &str, season: Season) -> bool {
-        let parent = parent_of(folder);
-        let number = |folder: &str| folder_season_sort_key(path_name(folder));
-        let earlier = |other: &String| parent_of(other) == parent && number(other) < season.number;
-        !parent.is_empty() && self.broken.iter().any(earlier)
     }
 }
 
@@ -717,46 +656,6 @@ impl Job<'_> {
             "scrape_errors": state.counts.scrape_errors,
             "errors": errors,
         })
-    }
-}
-
-impl Planned {
-    fn new(write: &FolderWrite) -> Self {
-        let text = |key: &str| write.fields.get(key).and_then(Value::as_str).unwrap_or("");
-        Self {
-            folder: write.folder.clone(),
-            movies: write.movies.keys().copied().collect(),
-            source: text("scraper_source").to_owned(),
-            source_id: text("source_id").to_owned(),
-        }
-    }
-
-    /// 它要写的影片现在的样子，以及各自代表哪些影片。
-    fn written(
-        &self,
-        store: &ReadOnlyStore,
-        library: &str,
-    ) -> Result<Vec<(Row, Vec<i64>)>, QueryError> {
-        let connection = store.connection();
-        if self.movies.is_empty() {
-            let row = folder_representative(connection, library, &self.folder, FolderReach::Exact)?;
-            let files = episode_files(connection, library, &self.folder)?;
-            let ids = files.iter().map(|file| file.id).collect();
-            return Ok(row.map(|row| (row, ids)).into_iter().collect());
-        }
-        let row = |id: &i64| Ok(stored_movie(connection, *id)?.map(|row| (row, vec![*id])));
-        self.movies
-            .iter()
-            .map(row)
-            .filter_map(Result::transpose)
-            .collect()
-    }
-
-    fn is_stored(&self, row: &Row) -> bool {
-        let stored = |name: &str| row.text(name).unwrap_or("");
-        !self.source_id.is_empty()
-            && stored("scraper_source") == self.source
-            && stored("source_id") == self.source_id
     }
 }
 

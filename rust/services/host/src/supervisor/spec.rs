@@ -136,7 +136,7 @@ pub(super) struct SpawnPlan {
 }
 
 impl SpawnPlan {
-    /// The environment of `03 §3.1` for one generation.
+    /// The environment of one generation.
     pub(super) fn new(
         spec: &ModuleSpec,
         generation: u64,

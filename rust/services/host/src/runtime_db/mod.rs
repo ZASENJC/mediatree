@@ -17,18 +17,16 @@ mod tasks;
 pub use events::{ConsumerOffset, StoredEvent};
 pub use swaps::{BadVersion, SwapOutcome, SwapRecord};
 
-/// The database file name inside the data directory (`02 §5`).
+/// The database file name inside the data directory.
 pub const RUNTIME_DB_FILE: &str = "runtime.db";
 
 /// Set once an administrator has existed; keeps first-run setup closed afterwards.
 pub const ADMIN_CONFIGURED: &str = "admin_configured";
 
-/// D1's ledger DDL, reused rather than respelled so DIFF-009's marker has exactly
-/// one home (`mt_store::migrate::media_root_cleanup::RUNTIME_LEDGER_DDL`).
+/// Which one-time data migrations have run (DIFF-009).
 pub const LEDGER_DDL: &str = mt_store::migrate::media_root_cleanup::RUNTIME_LEDGER_DDL;
 
-/// The schema of everything C4 owns. Every statement is `IF NOT EXISTS`, so opening
-/// a database written by an older build is a no-op.
+/// Read `tests/databases.rs` before changing it: earlier versions open the same file.
 const RUNTIME_SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS modules (
     id          TEXT PRIMARY KEY,
@@ -155,7 +153,7 @@ pub struct ModuleRecord {
     pub kind: String,
     /// App-package version (ADR-009).
     pub version: String,
-    /// Lifecycle state spelling (`03 §7`).
+    /// Lifecycle state.
     pub state: String,
     /// Generation currently recorded.
     pub generation: u64,
@@ -184,7 +182,7 @@ pub struct GenerationRecord {
     pub exit_code: Option<i32>,
 }
 
-/// One `update_records` row (`02 §5`: 更新记录 lives in runtime.db).
+/// One `update_records` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateRecord {
     /// Auto-assigned id.
@@ -203,9 +201,7 @@ pub struct UpdateRecord {
 
 /// `data/runtime.db`, owned by the host.
 ///
-/// One connection: SQLite serialises writers anyway, and a second connection would
-/// only add lock contention. The handle lives in the host's state (an `Arc` field),
-/// never in a process global (06 red line 4).
+/// One connection is enough, because SQLite serialises writers anyway.
 #[derive(Debug)]
 pub struct RuntimeDb {
     conn: Connection,
@@ -263,7 +259,7 @@ impl RuntimeDb {
         &self.path
     }
 
-    /// The raw connection, for D1's DIFF-009 ledger (its trait needs one).
+    /// The connection, for the ledger of one-time data migrations.
     #[must_use]
     pub fn connection(&self) -> &Connection {
         &self.conn
@@ -437,7 +433,7 @@ impl RuntimeDb {
     }
 
     /// The highest generation ever recorded for `module`, so a restart continues
-    /// counting instead of reusing a number (03 §3.1: 代次单调递增).
+    /// counting instead of reusing a number.
     ///
     /// # Errors
     ///
@@ -487,7 +483,7 @@ impl RuntimeDb {
 
     // ---- update records --------------------------------------------------
 
-    /// Appends an update record (`02 §5`: 更新记录).
+    /// Appends an update record.
     ///
     /// # Errors
     ///

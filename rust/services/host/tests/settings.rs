@@ -114,7 +114,7 @@ async fn only_catalog_and_metadata_may_store_the_tmdb_token() {
     harness.state.supervisor.shutdown().await;
 }
 
-/// R5-16: a request that fails half-way must not leave its first half behind.
+/// A request that fails half-way must not leave its first half behind.
 #[tokio::test]
 async fn a_refused_settings_change_changes_nothing() {
     let harness = Harness::new().await;

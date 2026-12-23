@@ -17,6 +17,8 @@ test.describe('备份与恢复', { tag: '@backup' }, () => {
     expect(download.suggestedFilename()).toMatch(/\.(db|tar\.gz|zip)$/)
     const file = test.info().outputPath(download.suggestedFilename())
     await download.saveAs(file)
+    // Python 后端恢复时不清掉旧的 WAL，也不检查上传的文件（DIFF-007、067），以下只有新后端成立。
+    if (!await supports(page, '/backups')) return
 
     await callApi(page, `/movies/${id}/tags`, { method: 'POST', body: { tag: 'favorite' } })
     expect(await favorites()).toContain(id)
@@ -30,6 +32,7 @@ test.describe('备份与恢复', { tag: '@backup' }, () => {
   test('上传的不是备份时说明原因，数据不变', async ({ page }) => {
     page.on('dialog', dialog => dialog.accept())
     await page.goto('/')
+    if (!await supports(page, '/backups')) return
     const { total } = await callApi<{ total: number }>(page, '/movies?limit=1')
     await openSettings(page, '数据与更新')
     await page.getByLabel('上传备份恢复').setInputFiles({ name: 'bad.db', mimeType: 'application/octet-stream', buffer: Buffer.from('not a database') })

@@ -12,20 +12,25 @@ pid=
 # host 收到 TERM 后会先停掉自己拉起的全部进程。
 trap '[ -z "$pid" ] || { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }; rm -rf "$work"' EXIT
 trap 'exit 0' INT TERM
-mkdir -p "$work/data" "$work/app/frontend" "$work/app/bin"
-cp -r "$root/fixtures/media" "$work/media"
-ln -s "$app/modules" "$app/plugins" "$app/VERSION" "$app/manifest.json" "$work/app/"
-ln -s "$app"/bin/* "$work/app/bin/"
-# host 总是让网关监听所有网卡，测试时改成只监听本机。
-rm "$work/app/bin/mt-gateway"
-printf '#!/bin/sh\nMT_LISTEN=127.0.0.1:%s exec "%s"\n' "$port" "$app/bin/mt-gateway" > "$work/app/bin/mt-gateway"
-chmod +x "$work/app/bin/mt-gateway"
+mkdir -p "$work/data" "$work/app/frontend"
+sh "$root/frontend/e2e/copyMedia.sh" "$root" "$work/media"
+ln -s "$app/bin" "$app/modules" "$app/plugins" "$app/VERSION" "$app/manifest.json" "$work/app/"
 ln -s "$root/frontend/dist" "$work/app/frontend/dist"
+# 装好两个应用包，正在运行 9.9.8，供更新页来回切换。程序相同，只有版本号不同。
+for version in 9.9.7 9.9.8; do
+  package="$work/data/releases/$version"
+  mkdir -p "$package/frontend"
+  ln -s "$app/bin" "$app/modules" "$app/plugins" "$app/manifest.json" "$package/"
+  ln -s "$root/frontend/dist" "$package/frontend/dist"
+  echo "$version" >"$package/VERSION"
+done
+echo 9.9.8 >"$work/data/releases/current"
+echo 9.9.7 >"$work/data/releases/previous"
 # 不访问外网：刮削用仓库里录制的上游响应，更新用虚构的发布。
 node "$root/frontend/e2e/releaseRecordings.mjs" "$root/fixtures/upstream" "$work/upstream"
 env -u AUTH_USER -u AUTH_PASS -u TMDB_API_KEY -u TMDB_ACCESS_TOKEN \
   MEDIATREE_BASE_DIR="$work/app" DATA_DIR="$work/data" MEDIA_ROOT="$work/media" MT_RUN_ROOT="$work/run" \
-  PORT="$port" MT_NET_OFFLINE=1 MT_NET_REPLAY_DIR="$work/upstream" \
+  MT_LISTEN="127.0.0.1:$port" MT_NET_OFFLINE=1 MT_NET_REPLAY_DIR="$work/upstream" \
   "$work/app/bin/mt-host" &
 pid=$!
 wait "$pid"

@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -11,13 +12,18 @@ use gateway::client::TrustedProxies;
 use gateway::server::{serve, Limits};
 use gateway::{AuthConfig, Gateway, GatewayConfig};
 use mt_auth::RootKey;
-use tokio::net::{TcpListener, UnixListener};
+use tokio::net::{TcpSocket, UnixListener};
 use tokio::signal::unix::{signal, Signal, SignalKind};
 use tokio::sync::watch;
 
 /// How long requests in progress may take after a stop signal. The modules and storaged stop
 /// after the gateway, all within the 10 seconds `docker stop` allows.
 const DRAIN_LIMIT: Duration = Duration::from_secs(5);
+
+/// How long the port stays closed while the host has not said who may sign in. The host
+/// restarts a gateway that is not ready within `ready_timeout_ms` of `module.json`, so that
+/// has to be longer.
+const HOST_LIMIT: Duration = Duration::from_secs(10);
 
 fn main() -> ExitCode {
     let environment = match Environment::read(variable) {
@@ -80,7 +86,7 @@ async fn run(environment: Environment) -> Result<(), String> {
     };
     let internal = listen_internal(&socket)?;
     let public = match &listen {
-        Some(address) => Some(listen_public(address).await?),
+        Some(address) => Some(reserve_public(address).await?),
         None => None,
     };
     let process = config.process.clone();
@@ -90,21 +96,15 @@ async fn run(environment: Environment) -> Result<(), String> {
 
     let stop = watch::Sender::new(false);
     let limits = Limits::for_process();
-    let internal = serve(
-        internal,
-        gateway::platform::internal_router(Arc::clone(&gateway)),
-        limits,
-        stop.subscribe(),
-    );
-    let public = async {
-        if let Some(public) = public {
-            let router = gateway::build_router(Arc::clone(&gateway));
-            serve(public, router, limits, stop.subscribe()).await;
-        }
+    let internal = async {
+        let router = gateway::platform::internal_router(Arc::clone(&gateway));
+        serve(internal, router, limits, stop.subscribe()).await;
+        Ok(())
     };
-    let mut serving = std::pin::pin!(async { tokio::join!(internal, public) });
+    let public = serve_public(&gateway, public, limits, stop.subscribe());
+    let mut serving = std::pin::pin!(async { tokio::try_join!(internal, public) });
     tokio::select! {
-        _ = &mut serving => return Err("HTTP 服务异常退出。".to_owned()),
+        ended = &mut serving => return ended.and(Err("HTTP 服务异常退出。".to_owned())),
         () = stop_requested(terminate, interrupt) => {}
     }
     tracing::info!("stopping: no new connections, finishing open requests");
@@ -125,15 +125,60 @@ async fn stop_requested(mut terminate: Signal, mut interrupt: Signal) {
     }
 }
 
-async fn listen_public(address: &str) -> Result<TcpListener, String> {
-    let listener = TcpListener::bind(address)
-        .await
-        .map_err(|error| format!("无法监听 {address}：{error}"))?;
-    let bound = listener
-        .local_addr()
-        .map_err(|error| format!("无法读取 HTTP 监听地址：{error}"))?;
+/// Take the address without listening yet: a port that is in use is reported at once.
+async fn reserve_public(address: &str) -> Result<TcpSocket, String> {
+    let failed = |error: std::io::Error| format!("无法监听 {address}：{error}");
+    let mut result = Err(format!("无法监听 {address}：没有这个地址"));
+    for candidate in tokio::net::lookup_host(address).await.map_err(failed)? {
+        let reserve = || {
+            let socket = match candidate {
+                SocketAddr::V4(_) => TcpSocket::new_v4()?,
+                SocketAddr::V6(_) => TcpSocket::new_v6()?,
+            };
+            socket.set_reuseaddr(true)?;
+            socket.bind(candidate)?;
+            Ok(socket)
+        };
+        result = reserve().map_err(failed);
+        if result.is_ok() {
+            break;
+        }
+    }
+    result
+}
+
+/// Open the port once requests can be answered, and tell the host so. Until then a browser
+/// would only get errors, and a health check would pass too early.
+async fn serve_public(
+    gateway: &Arc<Gateway>,
+    socket: Option<TcpSocket>,
+    limits: Limits,
+    stop: watch::Receiver<bool>,
+) -> Result<(), String> {
+    tokio::select! {
+        () = gateway.stopping() => return Ok(()),
+        informed = tokio::time::timeout(HOST_LIMIT, gateway.wait_for_host()) => {
+            if informed.is_err() {
+                tracing::warn!(
+                    "mt-host 在 {} 秒内没有给出账号状态和模块列表，先开放端口。\
+                     在它答复之前，页面能打开，但接口会返回 503。",
+                    HOST_LIMIT.as_secs()
+                );
+            }
+        }
+    }
+    let Some(socket) = socket else {
+        gateway.set_ready();
+        return Ok(());
+    };
+    let failed = |error: std::io::Error| format!("无法开始监听：{error}");
+    let listener = socket.listen(1024).map_err(failed)?;
+    let bound = listener.local_addr().map_err(failed)?;
+    gateway.set_ready();
     eprintln!("mt-gateway: HTTP 监听 {bound}");
-    Ok(listener)
+    let router = gateway::build_router(Arc::clone(gateway));
+    serve(listener, router, limits, stop).await;
+    Ok(())
 }
 
 /// The host probes readiness here. Only the runtime user may connect.
@@ -270,5 +315,13 @@ mod tests {
         assert!(read(&[("TRUSTED_PROXIES", "10.0.0.0/8, 192.168.1.2")]).is_ok());
         let error = read(&[("TRUSTED_PROXIES", "nginx")]).err().unwrap();
         assert!(error.contains("nginx"));
+    }
+
+    #[test]
+    fn the_host_waits_longer_for_the_gateway_than_the_gateway_for_the_host() {
+        let manifest: serde_json::Value =
+            serde_json::from_str(include_str!("../module.json")).unwrap();
+        let ready = manifest["health"]["ready_timeout_ms"].as_u64().unwrap();
+        assert!(Duration::from_millis(ready) >= HOST_LIMIT + Duration::from_secs(5));
     }
 }

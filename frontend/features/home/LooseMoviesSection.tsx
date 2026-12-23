@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { LoadFailure } from '../../components/LoadFailure'
 import { MovieCard } from '../../components/MovieCard'
 import type { Movie } from '../../sdk/api/types'
+import { ROOT_FOLDER_TITLE } from '../../sdk/folders'
 import type { LooseMovies } from './useLooseMovies'
 
 /** 文件夹之后列出不属于任何文件夹的影片，滚动到底部附近时再取下一批。 */
@@ -29,11 +30,14 @@ export function LooseMoviesSection({ loose, heading, hideTitle, onOpen }: {
 
   if (movies.length === 0 && !error) return null
   return (
-    <section className="home-section" aria-label="未归入文件夹的影片">
+    <section className="home-section" aria-label={ROOT_FOLDER_TITLE}>
       {heading && (
-        <div className="home-section-header">
-          <h2 className="home-section-title">未归入文件夹的影片</h2>
-        </div>
+        <>
+          <div className="home-section-separator" aria-hidden="true" />
+          <div className="home-section-header">
+            <h2 className="home-section-title">{ROOT_FOLDER_TITLE}</h2>
+          </div>
+        </>
       )}
       <div className="home-poster-grid media-grid" data-media-grid-motion="feature">
         {movies.map(movie => (

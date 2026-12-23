@@ -1,4 +1,5 @@
 use std::io;
+use std::path::Path;
 use std::sync::atomic::AtomicI64;
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -8,8 +9,10 @@ use serde_json::{json, Value};
 use super::{golden_file, text, touch};
 use mt_store::queries::scan::KnownFile;
 
-use crate::cleanup::{self, CleanupPlan, MAX_REMOVAL_PERCENT, RATIO_GUARD_MIN_ROWS};
-use crate::renames::Known;
+use crate::cleanup::{self, CleanupPlan, CleanupReport};
+use crate::known::Known;
+use crate::losses::{MAX_REMOVAL_PERCENT, RATIO_GUARD_MIN_ROWS};
+use crate::pairing::Files;
 use crate::walk::Library;
 
 fn rows(paths: impl IntoIterator<Item = String>) -> Vec<KnownFile> {
@@ -20,17 +23,29 @@ fn rows(paths: impl IntoIterator<Item = String>) -> Vec<KnownFile> {
 }
 
 /// A library that is scanned for the first time since the upgrade.
-fn known(fs: &dyn MediaFs, root: &str, rows: &[KnownFile]) -> Known {
+fn known(fs: &dyn MediaFs, root: &str, rows: &[KnownFile], data_dir: &Path) -> Known {
     let library = Library {
         media_root: root.to_owned(),
-        uses_javdatabase: false,
+        scraper: "auto".to_owned(),
     };
-    let data_dir = tempfile::tempdir().unwrap();
-    Known::new(fs, &library, rows.to_vec(), data_dir.path())
+    let (mut known, changes) = Known::new(fs, &library, rows.to_vec(), data_dir);
+    assert!(changes.moves.is_empty() && changes.displaced.is_empty());
+    known.note_missing(fs);
+    known
+}
+
+fn conclude(fs: &dyn MediaFs, known: &mut Known, scanned: usize) -> CleanupPlan {
+    let written = vec![(0, String::new()); scanned];
+    cleanup::conclude(fs, known, &Files::new(), &written).0
 }
 
 fn plan_cleanup(fs: &dyn MediaFs, root: &str, rows: &[KnownFile], scanned: usize) -> CleanupPlan {
-    cleanup::plan_cleanup(fs, &known(fs, root, rows), scanned)
+    let data_dir = tempfile::tempdir().unwrap();
+    conclude(fs, &mut known(fs, root, rows, data_dir.path()), scanned)
+}
+
+fn ids(plan: &CleanupPlan) -> Vec<i64> {
+    plan.movies.iter().map(|movie| movie.id).collect()
 }
 
 #[test]
@@ -67,17 +82,31 @@ fn the_guard_matrix() {
             &rows,
             usize::try_from(scanned).unwrap(),
         );
-        let (removed, reason) = match plan {
-            CleanupPlan::Nothing => (0, None),
-            CleanupPlan::Skip { reason } => (0, Some(reason)),
-            CleanupPlan::Remove { ids, report, .. } => {
-                assert_eq!(ids, (1..=report.missing as i64).collect::<Vec<_>>());
-                (ids.len(), None)
-            }
-        };
-        assert_eq!(removed, count("removed"), "{}", case["name"]);
-        assert_eq!(json!(reason), case["skipped_reason"], "{}", case["name"]);
         checked += 1;
+        if count("files_on_disk") == 0 && scanned > 0 {
+            // DIFF-110: a library that was empty when the scan started is offline.
+            assert!(plan.movies.is_empty());
+            continue;
+        }
+        assert_eq!(plan.movies.len(), count("removed"), "{}", case["name"]);
+        assert_eq!(
+            ids(&plan),
+            (1..=plan.movies.len() as i64).collect::<Vec<_>>()
+        );
+        assert_eq!(plan.report.missing, plan.movies.len());
+        // DIFF-110: this one names the folder and says what to do.
+        let is_new = |reason: &str| reason.contains("files disappeared at once");
+        if case["skipped_reason"].as_str().is_some_and(is_new) {
+            let reason = plan.notice.unwrap();
+            assert!(reason.contains("一下子少了一半以上的影片"), "{reason}");
+        } else {
+            assert_eq!(
+                json!(plan.notice),
+                case["skipped_reason"],
+                "{}",
+                case["name"]
+            );
+        }
     }
     assert_eq!(checked, file["count"]);
 }
@@ -108,29 +137,38 @@ fn a_library_that_loses_more_than_half_of_its_files_keeps_all_rows() {
         }
         let rows = rows((0..count).map(|index| format!("{}/{index}.mkv", text(&root))));
         let plan = plan_cleanup(&DiskFs, text(&root), &rows, count - missing);
-        let is_planned = matches!(&plan, CleanupPlan::Remove { ids, .. } if ids.len() == missing);
-        assert_eq!(is_planned, is_removed, "{missing} of {count}: {plan:?}");
-        assert_eq!(matches!(plan, CleanupPlan::Skip { .. }), !is_removed);
+        let expected = if is_removed { missing } else { 0 };
+        assert_eq!(
+            plan.movies.len(),
+            expected,
+            "{missing} of {count}: {plan:?}"
+        );
+        assert_eq!(plan.notice.is_none(), is_removed);
     }
 }
 
-/// Fails every `stat` below `/m/locked`, and of `/locked` itself.
+/// Holds one video, and fails every `stat` below `/m/locked` and of `/locked`.
 struct Locked;
 
 impl MediaFs for Locked {
-    fn read_dir(&self, _: &str) -> io::Result<Vec<Entry>> {
-        Ok(Vec::new())
+    fn read_dir(&self, dir: &str) -> io::Result<Vec<Entry>> {
+        let entry = Entry {
+            name: "c.mkv".to_owned(),
+            kind: EntryKind::File,
+            is_symlink: false,
+        };
+        Ok(Vec::from_iter((dir == "/m").then_some(entry)))
     }
 
     fn stat(&self, path: &str) -> io::Result<Stat> {
-        if path.contains("locked") {
-            return Err(io::Error::from_raw_os_error(13));
-        }
-        if path != "/m" {
-            return Err(io::Error::from_raw_os_error(2));
-        }
+        let kind = match path {
+            "/m" => EntryKind::Dir,
+            "/m/c.mkv" => EntryKind::File,
+            _ if path.contains("locked") => return Err(io::Error::from_raw_os_error(13)),
+            _ => return Err(io::Error::from_raw_os_error(2)),
+        };
         Ok(Stat {
-            kind: EntryKind::Dir,
+            kind,
             id: (0, 0),
             size: 0,
             modified: std::time::SystemTime::UNIX_EPOCH,
@@ -148,26 +186,30 @@ impl MediaFs for Locked {
     fn file_system(&self, _: &str) -> Option<u64> {
         None
     }
+
+    fn mounts(&self, _: &str) -> Option<Vec<String>> {
+        None
+    }
 }
 
 #[test]
 fn unreadable_is_not_missing() {
     let rows = rows(["/m/locked/a.mkv".to_owned(), "/m/b.mkv".to_owned()]);
-    let CleanupPlan::Remove { ids, .. } = plan_cleanup(&Locked, "/m", &rows, 1) else {
-        panic!("the missing file must be removed");
-    };
-    assert_eq!(ids, [2]);
-    assert_eq!(
-        plan_cleanup(&Locked, "/locked/", &rows, 1),
-        CleanupPlan::Skip {
-            reason: "media root is unreadable ([Errno 13] Permission denied: '/locked')".to_owned()
-        }
-    );
-    let missing = "media root is missing (mount unavailable?)".to_owned();
-    assert_eq!(
-        plan_cleanup(&DiskFs, "", &rows, 1),
-        CleanupPlan::Skip { reason: missing }
-    );
+    assert_eq!(ids(&plan_cleanup(&Locked, "/m", &rows, 1)), [2]);
+    for (fs, root, reason) in [
+        (
+            &Locked as &dyn MediaFs,
+            "/locked/",
+            "media root is unreadable ([Errno 13] Permission denied: '/locked')",
+        ),
+        (&DiskFs, "", "media root is missing (mount unavailable?)"),
+    ] {
+        let plan = plan_cleanup(fs, root, &rows, 1);
+        assert_eq!(
+            (plan.movies.len(), plan.notice.as_deref()),
+            (0, Some(reason))
+        );
+    }
 }
 
 /// Every file is gone after so many looks at one.
@@ -196,6 +238,10 @@ impl MediaFs for Drops {
     fn file_system(&self, path: &str) -> Option<u64> {
         DiskFs.file_system(path)
     }
+
+    fn mounts(&self, root: &str) -> Option<Vec<String>> {
+        DiskFs.mounts(root)
+    }
 }
 
 #[test]
@@ -206,15 +252,34 @@ fn diff_110_a_disk_lost_while_rows_are_checked_removes_nothing() {
         format!("{}/{index:03}.mkv", text(temp.path()))
     }));
     let fs = Drops(AtomicI64::new(0));
-    // However far the first check gets, and then the second one.
-    for first in 0..110 {
+    let data_dir = tempfile::tempdir().unwrap();
+    // However far the scan gets before the walk, and then after it.
+    let (mut lost_early, mut kept) = (0, 0);
+    for first in (0..=600).step_by(20) {
         fs.0.store(first, Relaxed);
-        let known = known(&fs, text(temp.path()), &rows);
-        for second in 0..110 {
+        let known = known(&fs, text(temp.path()), &rows, data_dir.path());
+        for second in (0..=600).step_by(7) {
             fs.0.store(second, Relaxed);
-            let plan = cleanup::plan_cleanup(&fs, &known, 100);
-            let is_removed = matches!(plan, CleanupPlan::Remove { .. });
-            assert!(!is_removed, "{first} and {second}: {plan:?}");
+            let plan = conclude(&fs, &mut known.clone(), 100);
+            assert!(plan.movies.is_empty(), "{first} and {second}: {plan:?}");
+            lost_early += usize::from(!known.missing.is_empty());
+            kept += usize::from(plan.notice.is_some());
         }
     }
+    // It did stop everywhere, and 600 looks are enough for a whole scan.
+    assert!(lost_early > 100 && kept > 100, "{lost_early} {kept}");
+    fs.0.store(i64::MAX, Relaxed);
+    let mut known = known(&fs, text(temp.path()), &rows, data_dir.path());
+    fs.0.store(600, Relaxed);
+    assert_eq!(
+        conclude(&fs, &mut known, 100),
+        CleanupPlan {
+            report: CleanupReport {
+                rows: 100,
+                missing: 0,
+                scanned: 100
+            },
+            ..CleanupPlan::default()
+        }
+    );
 }

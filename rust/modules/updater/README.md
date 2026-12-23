@@ -11,6 +11,7 @@
 2. 分段下载到 `data/updates/`，断线只重试当前一段；核对 sha256。
 3. 解包到 `releases/<版本>.staging`，检查内容、版本和平台，落盘后改名。重装同一版本时与旧目录原子互换。
 4. 先写 `previous`，再写 `current`，然后请 host 重启（`POST /internal/restart`）。
+   `previous` 记的是正在运行的版本；运行的是镜像时写 `__base__`，不管 `current` 里留着什么。
 5. 新进程启动时核对运行的确实是目标版本，才报告成功并清理旧包。
 
 选目录、启动和“新版本起不来就退回”由 host 负责。它退回时在 `releases/failed` 写两行：
@@ -18,6 +19,8 @@
 
 更新在独立任务里执行，浏览器断开也会做完；更新和回滚同一时间只做一个，另一个返回 409。
 状态存在 `data/updates/status.json`，写不进去只记日志。启动时把上次没做完的状态改成 `error` 并删除暂存目录。
+失败的版本后来装上了，读状态时会改报成功。选的版本比当时运行的旧时，“当前版本不低于它”一开始就成立，
+所以 `status.json` 里另记 `still_running`：只要运行的还是那个版本，就一直是失败（DIFF-127）。
 
 不提供热替换（DIFF-057 的 A 档，ROADMAP R-2）。
 
@@ -39,3 +42,6 @@
 - `tests/docker.rs` 用假的 `docker`（`tests/support/docker.sh`），替换脚本由 `dash` 真的执行。
 - `tests/faults.rs`、`tests/interrupted.rs` 覆盖断网、磁盘写满和各时刻的 `kill -9`。
   写满磁盘用 `unshare` 挂一个小的 tmpfs，系统不允许用户命名空间时跳过。
+- `tests/rehearsal/` 是真实进程的更新演练：安装、回滚、新版本起不来时退回、断电，以及更新时恢复备份。
+  默认不运行，命令见文件开头。改动指针、重启或状态的写法后要跑一遍：host 和更新器各自对得上金标，
+  合起来仍可能矛盾（DIFF-127）。

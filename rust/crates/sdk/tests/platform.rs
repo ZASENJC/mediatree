@@ -39,15 +39,15 @@ async fn commands_and_batches_reach_storaged() {
     let storage = world.platform().storage().clone();
     world
         .storaged()
-        .respond("catalog.tags.add", json!({ "added": true }));
+        .respond("scan.register_libraries", json!({ "added": true }));
     let answer = storage
-        .command("catalog.tags.add", json!({ "tag": "a" }))
+        .command("scan.register_libraries", json!({ "tag": "a" }))
         .await
         .unwrap();
     assert_eq!(answer.result, json!({ "added": true }));
 
     let entries = ["b", "c"]
-        .map(|tag| StorageClient::entry("catalog.tags.add", json!({ "tag": tag })).unwrap());
+        .map(|tag| StorageClient::entry("scan.register_libraries", json!({ "tag": tag })).unwrap());
     assert_eq!(storage.batch(entries.to_vec()).await.unwrap().len(), 2);
     let commands = world.storaged().commands();
     assert_eq!(commands[0].module, "scan@1");
@@ -56,9 +56,9 @@ async fn commands_and_batches_reach_storaged() {
 
     world
         .storaged()
-        .reject("catalog.tags.add", 404, "not_found");
+        .reject("scan.register_libraries", 404, "not_found");
     let error = storage
-        .command("catalog.tags.add", json!({}))
+        .command("scan.register_libraries", json!({}))
         .await
         .unwrap_err();
     assert_eq!(error.code(), "not_found");
@@ -69,7 +69,7 @@ async fn commands_and_batches_reach_storaged() {
     assert_eq!(error.code(), "unknown_command");
     world.storaged().set_down(true);
     let error = storage
-        .command("catalog.tags.add", json!({}))
+        .command("scan.register_libraries", json!({}))
         .await
         .unwrap_err();
     assert_eq!(error.code(), "storage_unavailable");
@@ -154,8 +154,8 @@ async fn writes_wait_out_a_restore() {
     let paused = refuse_first("maintenance_in_progress", 409);
     world
         .storaged()
-        .on("catalog.tags.add", move |_| paused(&calls));
-    let plain = storage.command("catalog.tags.add", json!({})).await;
+        .on("scan.register_libraries", move |_| paused(&calls));
+    let plain = storage.command("scan.register_libraries", json!({})).await;
     plain.expect("a write without a lease waits as well");
 
     // 一直等不到时由路由回答 503。

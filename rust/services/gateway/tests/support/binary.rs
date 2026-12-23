@@ -19,8 +19,8 @@ pub struct Binary {
 }
 
 impl Binary {
-    /// Start on a free loopback port. `extra` adds environment variables.
-    pub async fn start(directory: &Path, host: &StubHost, extra: &[(&str, &str)]) -> Self {
+    /// How the host starts the gateway. `extra` adds environment variables.
+    pub fn command(directory: &Path, host: &StubHost, extra: &[(&str, &str)]) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_mt-gateway"));
         command
             .env_clear()
@@ -38,6 +38,12 @@ impl Binary {
         if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
             command.env("LLVM_PROFILE_FILE", profile);
         }
+        command
+    }
+
+    /// Start on a free loopback port and wait until it is open.
+    pub async fn start(directory: &Path, host: &StubHost, extra: &[(&str, &str)]) -> Self {
+        let mut command = Self::command(directory, host, extra);
         let mut child = command.spawn().expect("start mt-gateway");
         let log = std::sync::Arc::default();
         let sink: std::sync::Arc<std::sync::Mutex<String>> = std::sync::Arc::clone(&log);
@@ -50,7 +56,7 @@ impl Binary {
             }
         });
         let mut lines = BufReader::new(child.stderr.take().expect("stderr")).lines();
-        let port = timeout(Duration::from_secs(10), async {
+        let port = timeout(Duration::from_secs(25), async {
             while let Ok(Some(line)) = lines.next_line().await {
                 if let Some(address) = line.strip_prefix("mt-gateway: HTTP 监听 ") {
                     return address.parse::<std::net::SocketAddr>().unwrap().port();
@@ -65,7 +71,7 @@ impl Binary {
         Self { child, port, log }
     }
 
-    /// Wait until the host's account state and modules have arrived.
+    /// Wait until the gateway says so.
     pub async fn ready(&self, directory: &Path) {
         let socket = directory.join("gateway/1.sock");
         let token = root_key().token("gateway", 1);

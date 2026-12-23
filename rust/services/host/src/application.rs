@@ -1,4 +1,4 @@
-//! The application directory (`05-data-compat.md` §7): what there is to run.
+//! The application directory: what there is to run.
 
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};

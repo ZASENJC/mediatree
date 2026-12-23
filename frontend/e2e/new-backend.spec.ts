@@ -245,13 +245,16 @@ test('别处恢复了数据库：提示并重新取当前页的数据', async ({
   await expect(page.locator('.home-poster-card')).toHaveCount(0)
 })
 
-test('改密：限速时倒计时，成功后换用新会话', async ({ page }) => {
+test('改密：限速时倒计时，成功后换用新会话，期间别的请求被拒绝也不退出登录', async ({ page }) => {
   let limited = true
   let renewed: unknown = null
   await page.route('**/api/auth/change-password', route => limited
     ? json(route, { detail: '尝试次数过多，请在 2 秒后重试。' }, 429, { 'Retry-After': '2' })
     : json(route, { ok: true }))
   await page.route('**/api/auth/login', async route => {
+    await page.route('**/api/scan/status', other => json(other, { detail: 'Unauthorized' }, 401))
+    await page.waitForResponse(response => response.url().endsWith('/api/scan/status') && response.status() === 401)
+    await page.unroute('**/api/scan/status')
     renewed = route.request().postDataJSON()
     return json(route, { ok: true, token: await page.evaluate(() => localStorage.getItem('mediatree_token')) })
   })
@@ -269,6 +272,7 @@ test('改密：限速时倒计时，成功后换用新会话', async ({ page }) 
   await submit.click()
   await expect(page.getByText('密码已更新')).toBeVisible()
   expect(renewed).toEqual({ username: 'admin', password: 'new-password' })
+  await expect(page).not.toHaveURL(/login/)
 })
 
 test('接口说明了原因就显示原因，没说明时用固定文案', async ({ page }) => {
@@ -381,17 +385,32 @@ test.describe('手机宽度', () => {
     await page.getByRole('button', { name: '任务 (1)' }).click()
     await expect(page.getByRole('dialog', { name: '任务中心' })).toBeInViewport({ ratio: 1 })
     await page.keyboard.press('Escape')
-    for (const tab of ['通用', '媒体库', '数据与更新', '任务中心', '服务状态']) {
+    for (const tab of ['通用', '媒体库', '刮削器', '数据与更新', '任务中心', '服务状态']) {
       if (tab === '通用') await openSettings(page, tab)
       else await page.getByRole('tab', { name: tab }).click()
       await fits(`设置 ${tab}`)
       const panel = page.locator('.settings-tab-content')
       expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth), `设置 ${tab} 内容溢出`).toBeLessThanOrEqual(0)
+      // 被裁掉的部分不会计入滚动宽度。
+      const cut = await panel.evaluate(el => {
+        const { right } = el.getBoundingClientRect()
+        return [...el.querySelectorAll('button, input, select')].filter(item => item.getBoundingClientRect().right > right + 1).length
+      })
+      expect(cut, `设置 ${tab} 有按钮或输入框被裁掉`).toBe(0)
     }
     for (const url of [`/detail/${movie.id}`, '/browse', '/favorites', '/library-health']) {
       await page.goto(url)
       await page.waitForLoadState('networkidle')
       await fits(url)
+    }
+    await page.goto(`/detail/${movie.id}`)
+    const player = page.locator('.art-video-player')
+    await player.hover()
+    for (const name of ['setting', 'fullscreen']) {
+      const button = player.locator(`.art-control-${name}`)
+      await expect(button).toBeVisible()
+      const [inner, outer] = [await button.boundingBox(), await player.boundingBox()]
+      expect(inner!.x + inner!.width, `播放器的 ${name} 按钮出界`).toBeLessThanOrEqual(outer!.x + outer!.width)
     }
   })
 })

@@ -37,6 +37,36 @@ test('文件夹页可以排序，点影片进入详情，返回后还在原文�
   await expect(cards).toHaveCount(2)
 })
 
+test('从文件夹或影片返回时，回到原来的滚动位置', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 420 })
+  // 数据晚一点到，页面一开始不够高。
+  await page.route(/\/api\/(folders|movies|loose-movies|folder-movies)\b/, async route => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    await route.continue()
+  })
+  const root = await mediaRoot(page, '/Edge Cases')
+  const folder = `/folder?${new URLSearchParams({ path: '同目录双集', media_root: root })}`
+  for (const [url, cards] of [['/', '.home-poster-card'], ['/browse', '.media-grid-card'], [folder, '.media-grid-card']]) {
+    await page.goto(url)
+    const card = page.locator(cards).last()
+    let before = 0
+    // 首页确定当前媒体库后会重新显示一次，要等它稳定。
+    await expect(async () => {
+      await card.scrollIntoViewIfNeeded({ timeout: 2_000 })
+      before = await page.evaluate(() => Math.round(window.scrollY))
+      expect(before, `${url} 要能滚动`).toBeGreaterThan(50)
+      await page.waitForTimeout(700)
+      expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(before)
+    }).toPass({ timeout: 20_000 })
+    await card.click()
+    await expect(page).not.toHaveURL(url)
+    await expect.poll(() => page.evaluate(() => location.pathname)).toMatch(/^\/(folder|detail)/)
+    await page.goBack()
+    await expect(page.locator(cards).last()).toBeVisible()
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY)), { message: `${url} 返回后的位置` }).toBe(before)
+  }
+})
+
 test('不存在的影片显示未找到', async ({ page }) => {
   await page.goto('/detail/99999999')
   await expect(page.getByText('影片未找到')).toBeVisible()

@@ -10,17 +10,21 @@ use mt_naming::py::path_name;
 use mt_store::queries::metadata::{
     folder_movie_count, folder_representative, folders_below, FolderReach,
 };
+use mt_store::sql::is_library_root;
 use mt_store::Row;
 use sdk::web::{self, Failure, JsonObject};
+use sdk::DatabaseError;
 use serde_json::{json, Map, Value};
 
 use crate::episodes::{season_of, Season, Source};
 use crate::fields::Scraped;
+use crate::loose::{Rescraped, NOT_WRITTEN};
 use crate::manual::{check_javdatabase, entry_of, media_type_of, refused, text_of};
 use crate::module::Metadata;
 use crate::plugin::PluginError;
-use crate::resolve::Subject;
+use crate::resolve::{Clues, Subject};
 use crate::scrapers::{Library, Scrapers};
+use crate::targets::{folder_of, folder_targets, Target};
 use crate::write::{FolderWrite, Written};
 
 /// 从第一个子目录复制给其他子目录的列，另有演员、职员和背景图。
@@ -51,8 +55,26 @@ struct Selected {
     others: Vec<String>,
 }
 
+/// 重新刮削一个目录时要分开处理的内容。
+struct Parts {
+    /// 平铺存放的目录，各有自己的目标和影片（DIFF-122）。
+    loose: Vec<(Vec<Target>, Vec<Row>)>,
+    /// 其他目录的代表影片，和其余的子目录。
+    plain: Option<(Row, Vec<String>)>,
+}
+
 /// 等前面的季写完才能写的目录。
 type Merges = Vec<(FolderWrite, Season)>;
+
+/// 用户给整个目录选一部作品。媒体库根目录里的影片互不相干，不能写成同一部（DIFF-122）。
+fn check_one_work(folder: &str) -> Result<(), Failure> {
+    if is_library_root(Some(folder)) {
+        return Err(refused(
+            "这些影片直接放在媒体库根目录，不是同一部作品，请打开单部影片进行匹配",
+        ));
+    }
+    Ok(())
+}
 
 fn no_movies() -> Failure {
     refused("No movies found in folder")
@@ -163,17 +185,86 @@ impl Metadata {
         Ok(written)
     }
 
+    async fn parts(&self, selected: &Selected) -> Result<Parts, DatabaseError> {
+        let library = selected.library.clone();
+        let scraper = selected.settings.scraper.clone();
+        let mut folders = vec![folder_of(&selected.movie).to_owned()];
+        folders.extend(selected.others.iter().cloned());
+        let read = self.database.read(move |store| {
+            let (mut loose, mut plain) = (Vec::new(), Vec::new());
+            for folder in folders {
+                let targets = folder_targets(store, &library, &folder, &scraper)?;
+                if targets.first().is_some_and(Target::is_loose) {
+                    let rows: Result<Vec<_>, _> = targets.iter().map(|t| t.read(store)).collect();
+                    loose.push((targets, rows?.concat()));
+                } else {
+                    plain.push(folder);
+                }
+            }
+            if plain.is_empty() {
+                return Ok(Parts { loose, plain: None });
+            }
+            let first = plain.remove(0);
+            let connection = store.connection();
+            let movie = folder_representative(connection, &library, &first, FolderReach::Exact)?;
+            let plain = movie.map(|movie| (movie, plain));
+            Ok(Parts { loose, plain })
+        });
+        read.await
+    }
+
     async fn rescrape_folder(&self, selected: Selected) -> Result<Response, Failure> {
         let Selected {
             library,
             scrapers,
             settings,
-            movie,
-            total,
-            others,
             ..
         } = &selected;
-        let found = self.rescrape(movie, library, scrapers, settings).await?;
+        let Parts { loose, plain } = self.parts(&selected).await?;
+        let total = match plain {
+            Some(_) => selected.total,
+            None => loose.iter().map(|(_, rows)| rows.len() as i64).sum(),
+        };
+        let mut results = Vec::new();
+        if let Some((movie, others)) = &plain {
+            results.push(self.rescrape_together(&selected, movie, others).await);
+        }
+        for (targets, rows) in &loose {
+            let done = self.rescrape_loose(library, scrapers, settings, targets, rows);
+            results.push(done.await);
+        }
+        let (mut all, mut failure) = (Rescraped::default(), None);
+        for result in results {
+            match result {
+                Ok(done) if all.movies == 0 => all = done,
+                Ok(done) => all.movies += done.movies,
+                Err(error) => failure = failure.or(Some(error)),
+            }
+        }
+        match failure {
+            Some(error) if all.movies == 0 => Err(error),
+            _ => Ok(web::json(&json!({
+                "ok": true, "rescraped": all.movies, "total": total,
+                "source": all.step, "title": all.title,
+            }))),
+        }
+    }
+
+    /// 代表影片刮削到的内容写进它所在的目录，再照抄给 `others`。
+    async fn rescrape_together(
+        &self,
+        selected: &Selected,
+        movie: &Row,
+        others: &[String],
+    ) -> Result<Rescraped, Failure> {
+        let Selected {
+            library,
+            scrapers,
+            settings,
+            ..
+        } = selected;
+        let subject = Subject::new(movie, &Clues::Folder).await;
+        let found = self.rescrape(&subject, library, scrapers, settings).await?;
         let title = found.scraped.title().to_owned();
         let folder = movie.text("folder_levels").unwrap_or("").to_owned();
         let season = season_of(&found.scraped, &folder, movie.integer("tmdb_season"));
@@ -213,14 +304,15 @@ impl Metadata {
                 tracing::warn!(folder, %error, "没有取到分集资料，保留了原来的内容");
             }
         }
-        let rescraped = self.write_seasons(library, ready, merges).await?;
-        if rescraped == 0 {
-            return Err(refused("刮削结果没有写入，请稍后再试"));
+        let movies = self.write_seasons(library, ready, merges).await?;
+        if movies == 0 {
+            return Err(refused(NOT_WRITTEN));
         }
-        Ok(web::json(&json!({
-            "ok": true, "rescraped": rescraped, "total": total,
-            "source": found.step, "title": title,
-        })))
+        Ok(Rescraped {
+            movies,
+            step: found.step,
+            title,
+        })
     }
 
     /// 匹配好分集就能写的放进 `ready`，要并进前面某一季的放进 `merges`。
@@ -238,7 +330,7 @@ impl Metadata {
         };
         let files = self.files(library, &write.folder).await;
         match self
-            .match_season(source_of(library), season, &files)
+            .match_season(source_of(library), season, &files, true)
             .await?
         {
             Some(episodes) => {
@@ -340,6 +432,7 @@ pub async fn rescrape_folder_manual(
     if folder.is_empty() || query.is_empty() {
         return Err(refused("folder and query required"));
     }
+    check_one_work(&folder)?;
     let requested = text_of(&body, "media_root", "")?;
     let chosen = text_of(&body, "scraper", "")?;
     let work = |module: Arc<Metadata>| async move {
@@ -360,6 +453,7 @@ pub async fn apply_folder_scrape(
     if folder.is_empty() || source_id.is_empty() {
         return Err(refused("folder and source_id required"));
     }
+    check_one_work(&folder)?;
     let requested = text_of(&body, "media_root", "")?;
     let source = text_of(&body, "source", "tmdb")?;
     let media_type = media_type_of(&body);

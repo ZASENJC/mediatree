@@ -89,6 +89,7 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
   }, [movie.id, movie.tags])
 
   const coverState = getMovieCardCover(movie, coverStrategy)
+  const coverShape = adaptiveCover ? '' : coverState.usesLandscape ? 'aspect-video' : 'aspect-[2/3]'
   const isEpisode = coverState.isEpisode
   const isSpecial = movie.content_role === 'special'
   const episodePrefix = formatMovieCardEpisodePrefix(movie)
@@ -255,9 +256,10 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
         onContextMenu={handleContextMenu}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        className="glass-card apple-focus media-grid-card group cursor-pointer overflow-hidden"
+        // 屏幕外的卡片不渲染内容，外层也要有比例才有高度，否则滚动条会跳。
+        className={`glass-card apple-focus media-grid-card group cursor-pointer overflow-hidden ${coverShape}`}
       >
-        <div className={`${adaptiveCover ? 'min-h-40 overflow-hidden' : (coverState.usesLandscape ? 'aspect-video' : 'aspect-[2/3]')} relative bg-white/[0.04]`}>
+        <div className={`${coverShape || 'min-h-40 overflow-hidden'} relative bg-white/[0.04]`}>
           {coverState.kind === 'placeholder' || (coverStrategy !== 'auto' && coverLoadFailed) ? (
             <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-3 text-center text-xs font-medium text-white/30">
               {coverPlaceholder}

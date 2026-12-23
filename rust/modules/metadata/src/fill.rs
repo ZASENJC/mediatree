@@ -9,7 +9,7 @@ use mt_store::queries::metadata::stored_movie;
 use mt_store::Row;
 use serde_json::{json, Map, Value};
 
-use crate::episodes::{episode_file, episode_number, season_of};
+use crate::episodes::{episode_number, numbered, season_of};
 use crate::fields::Scraped;
 use crate::library::{internal, Job, Outcome};
 use crate::module::Metadata;
@@ -36,13 +36,14 @@ const COPIED: [&str; 13] = [
 
 /// 影片匹配到的条目。
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Match {
+pub struct Match {
     scraper: String,
     id: String,
 }
 
 impl Match {
-    fn of(row: &Row) -> Option<Self> {
+    #[must_use]
+    pub fn of(row: &Row) -> Option<Self> {
         let text = |name: &str| row.text(name).filter(|text| !text.is_empty());
         let tmdb = row.integer("tmdb_id").filter(|id| *id != 0);
         let tmdb = tmdb.map(|id| id.to_string());
@@ -94,10 +95,10 @@ impl Match {
     }
 }
 
-type Matched<'a> = (&'a Row, Match);
+pub type Matched<'a> = (&'a Row, Match);
 
 /// 目录里最多影片用的匹配，一样多时取最早的。
-fn most_common<'m, 'a>(matched: &'m [Matched<'a>]) -> Option<&'m Matched<'a>> {
+pub fn most_common<'m, 'a>(matched: &'m [Matched<'a>]) -> Option<&'m Matched<'a>> {
     let mut groups: Vec<(&Matched<'a>, usize)> = Vec::new();
     for movie in matched {
         match groups.iter_mut().find(|(first, _)| first.1 == movie.1) {
@@ -137,23 +138,27 @@ fn is_same_film(row: &Row, (other, found): &Matched<'_>) -> bool {
     !title.is_empty() && (same(path_name(path(other))) || same(other.text("title").unwrap_or("")))
 }
 
-/// 只留下影片还空着的列。标题例外：扫描先填了从文件名或 NFO 得来的，那不是用户改的。
-fn gaps(fields: &Map<String, Value>, row: &Row) -> Map<String, Value> {
+/// 片名是扫描从文件名或 NFO 得来的，不是用户改的。
+#[must_use]
+pub fn has_scanned_title(row: &Row) -> bool {
+    let title = row.text("title").unwrap_or("");
+    let local = row.text("local_metadata").unwrap_or("");
+    let local: Value = serde_json::from_str(local).unwrap_or_default();
+    title.is_empty()
+        || row.text("clean_title") == Some(title)
+        || local["nfo"]["title"].as_str() == Some(title)
+}
+
+/// 只留下影片还空着的列。扫描填的标题不算用户写的，可以换。
+#[must_use]
+pub fn gaps(fields: &Map<String, Value>, row: &Row) -> Map<String, Value> {
     let is_empty = |column: &str| match row.get(column).map(sdk::web::to_json) {
         None | Some(Value::Null) => true,
         Some(Value::String(text)) => text.is_empty() || text == "[]",
         Some(number) => number == 0,
     };
-    let has_scanned_title = || {
-        let title = row.text("title").unwrap_or("");
-        let local = row.text("local_metadata").unwrap_or("");
-        let local: Value = serde_json::from_str(local).unwrap_or_default();
-        title.is_empty()
-            || row.text("clean_title") == Some(title)
-            || local["nfo"]["title"].as_str() == Some(title)
-    };
     let is_gap = |key: &str| match key {
-        "title" => has_scanned_title(),
+        "title" => has_scanned_title(row),
         // 扫描见到集号就先写成 `tv`。
         "tmdb_type" => true,
         "cover_remote" => is_empty("cover_remote") && is_empty("cover_local"),
@@ -269,8 +274,9 @@ impl Metadata {
         let Some(season) = season.filter(|_| is_fetched) else {
             return Outcome::Write(Box::new(write));
         };
-        let files: Vec<_> = missing.iter().map(|row| episode_file(row)).collect();
-        match self.match_season(job.source(), season, &files).await {
+        let files: Vec<_> = missing.iter().filter_map(|row| numbered(row)).collect();
+        let matched = self.match_season(job.source(), season, &files, true);
+        match matched.await {
             Ok(Some(episodes)) => {
                 write.episodes = episodes;
                 Outcome::Write(Box::new(write))
@@ -281,7 +287,7 @@ impl Metadata {
     }
 
     /// 按编号取资料。条目已经不存在，或者刮削器停用了，返回 `None`。
-    async fn detail_of(
+    pub(crate) async fn detail_of(
         &self,
         job: &Job<'_>,
         found: &Match,

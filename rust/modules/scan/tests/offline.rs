@@ -3,7 +3,7 @@
 mod support;
 
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{symlink, PermissionsExt};
 
 use sdk::testkit::ModuleProcess;
 use serde_json::{json, Value};
@@ -43,9 +43,25 @@ impl Watched {
             assert_eq!(result["removed"], 0, "{result}");
             assert_eq!(self.watched(), count);
             let reason = result["cleanup_skipped"].as_str().unwrap_or_default();
-            assert!(reason.contains(notice), "{reason}");
+            assert!(reason.contains(notice) && !reason.contains('{'), "{reason}");
             assert!(self.module.logs().contains(reason));
         }
+    }
+
+    fn write(&self, folder: &str, sizes: std::ops::Range<usize>) {
+        for size in sizes {
+            self.rig.write(&format!("anime/{folder}/{size}.mkv"), size);
+        }
+    }
+
+    /// Until this is over, the module cannot write to one of its folders.
+    async fn with_read_only(&self, folder: &str, during: impl AsyncFnOnce()) {
+        let folder = self.rig.world.dir().join("data").join(folder);
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+        let probe = fs::write(folder.join("probe"), b"");
+        assert!(probe.is_err(), "this test does not work as root");
+        during().await;
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
     fn park(&self, name: &str) {
@@ -96,7 +112,10 @@ async fn diff_110_other_files_at_the_mount_point_remove_nothing() {
             .write(&format!("anime/Other/{index:03}.mkv"), 200 + index);
     }
     library
-        .keeps(100, "100 of 100 files disappeared at once")
+        .keeps(
+            100,
+            "anime”一下子少了一半以上的影片，可能是磁盘没有连上，100 部影片",
+        )
         .await;
     library.is_back("anime/Old", 100).await;
 }
@@ -127,9 +146,9 @@ async fn diff_110_a_lost_mount_keeps_its_rows() {
         library.park("anime/disk2/Show");
         let mount = mount.display();
         let notice = if is_recorded {
-            format!("“{mount}”没有连上磁盘，或磁盘是空的，原有的 18 部影片")
+            format!("“{mount}”没有连上磁盘，或磁盘是空的，18 部影片")
         } else {
-            format!("“{mount}”是空的，可能是磁盘没有连上，原有的 18 部影片")
+            format!("“{mount}”是空的，可能是磁盘没有连上，18 部影片")
         };
         library.keeps(48, &notice).await;
         library.is_back("anime/disk2/Show", 48).await;
@@ -158,7 +177,133 @@ async fn diff_110_links_to_a_disk_that_is_offline_keep_their_rows() {
     library.park("disk");
     let folder = library.rig.path("anime/linked");
     library
-        .keeps(50, &format!("“{folder}”里的链接打不开，原有的 20 部影片"))
+        .keeps(50, &format!("“{folder}”里的链接打不开，20 部影片"))
         .await;
     library.is_back("disk", 50).await;
+}
+
+/// A library with these folders, each with files of sizes that no other file has.
+async fn library(folders: &[(&str, std::ops::Range<usize>)]) -> Watched {
+    let rig = Rig::new().await;
+    let root = rig.library("anime").await;
+    for (folder, sizes) in folders {
+        for size in sizes.clone() {
+            rig.write(&format!("anime/{folder}/{size}.mkv"), size);
+        }
+    }
+    Watched::new(rig, root).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_110_a_read_only_record_does_not_cost_progress() {
+    let library = library(&[("Old", 1..61), ("Local", 101..141)]).await;
+    let during = async || {
+        library.park("anime/Old");
+        library.write("New", 1001..1101);
+        library.keeps(100, "先保留。").await;
+    };
+    library.with_read_only("scan", during).await;
+    library.is_back("anime/Old", 100).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_110_a_damaged_record_does_not_cost_progress_while_a_disk_is_offline() {
+    let library = library(&[("Local", 1..31), ("disk2", 101..119)]).await;
+    let mount = library.rig.media.join("anime/disk2");
+    library
+        .rig
+        .edit_record(|record| record["snapshot"]["mounts"] = json!([mount]));
+    library.park("anime/disk2");
+    library.keeps(48, "没有连上磁盘").await;
+    for damage in [
+        "{\"version\":2,\"libr",
+        "",
+        "{\"version\":0,\"library\":\"\",\"snapshot\":{}}",
+    ] {
+        fs::write(&library.rig.records()[0], damage).unwrap();
+        library.keeps(48, "没有连上磁盘").await;
+    }
+    library.is_back("anime/disk2", 48).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_110_a_real_mass_deletion_can_be_confirmed_or_waited_for() {
+    for is_confirmed in [true, false] {
+        let library = library(&[("Old/S1", 1..31), ("Old/S2", 31..61), ("Local", 101..141)]).await;
+        let rig = &library.rig;
+        fs::remove_dir_all(rig.media.join("anime/Old")).unwrap();
+        fs::remove_file(rig.media.join("anime/Local/101.mkv")).unwrap();
+        // The other folder is cleaned up at once.
+        assert_eq!(library.scan().await["removed"], 1);
+        library
+            .keeps(99, "anime/Old”一下子少了一半以上的影片")
+            .await;
+        if is_confirmed {
+            // What `catalog.folder.delete` does, for which the rig has no lease.
+            rig.edit("DELETE FROM movies WHERE folder_levels LIKE 'Old/%'");
+        } else {
+            rig.wait(30);
+        }
+        let result = library.scan().await;
+        assert_eq!(result["removed"], if is_confirmed { 0 } else { 60 });
+        assert_eq!(result["cleanup_skipped"], Value::Null);
+        assert_eq!(rig.movies().len(), 39);
+    }
+}
+
+/// Neither the mounts nor the file system tell that a part of a storage pool is gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_121_movies_of_a_lost_disk_come_back_with_everything() {
+    let library = library(&[("Show", 1..101)]).await;
+    let rig = &library.rig;
+    rig.edit("INSERT INTO tags (movie_id, tag) SELECT id, 'mine' FROM movies");
+    let before = rig.movies();
+    let tags = rig.column("SELECT movie_id || tag FROM tags ORDER BY movie_id");
+    let parked = rig.world.dir().join("parked");
+    fs::create_dir(&parked).unwrap();
+    let lost: Vec<_> = (1..101).filter(|size| size % 5 < 2).collect();
+    for size in &lost {
+        let name = format!("{size}.mkv");
+        fs::rename(rig.media.join("anime/Show").join(&name), parked.join(name)).unwrap();
+    }
+    assert_eq!(library.scan().await["removed"], 40);
+    assert_eq!(library.watched(), 60);
+    library.scan().await;
+
+    // Half of them are in another place now.
+    fs::create_dir(rig.media.join("anime/New")).unwrap();
+    let mut expected = before.clone();
+    for (index, size) in lost.iter().enumerate() {
+        let folder = if index % 2 == 0 { "Show" } else { "New" };
+        let name = format!("{size}.mkv");
+        let to = rig.path(&format!("anime/{folder}/{name}"));
+        let suffix = format!("/{name}");
+        let movie = expected
+            .iter_mut()
+            .find(|movie| movie.path.ends_with(&suffix));
+        movie.unwrap().path.clone_from(&to);
+        fs::rename(parked.join(name), to).unwrap();
+    }
+    expected.sort_by(|a, b| a.path.cmp(&b.path));
+    let result = library.scan().await;
+    assert_eq!(
+        (&result["total"], &result["removed"]),
+        (&100.into(), &0.into())
+    );
+    assert_eq!(rig.movies(), expected);
+    assert_eq!(
+        rig.column("SELECT movie_id || tag FROM tags ORDER BY movie_id"),
+        tags
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_121_nothing_is_removed_while_the_archive_cannot_be_written() {
+    let library = library(&[("Show", 1..11)]).await;
+    fs::create_dir_all(library.rig.world.dir().join("data/removed")).unwrap();
+    fs::remove_file(library.rig.media.join("anime/Show/1.mkv")).unwrap();
+    let during = async || library.keeps(10, "没有写入权限").await;
+    library.with_read_only("removed", during).await;
+    assert_eq!(library.scan().await["removed"], 1);
+    assert_eq!(library.watched(), 9);
 }

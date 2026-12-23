@@ -7,9 +7,9 @@ use crate::artwork::find_nfo_file;
 use crate::fs::DirCache;
 use crate::nfo::{parse_nfo, Nfo};
 
-const SKIP_DIRS: [&str; 4] = [".DS_Store", "__MACOSX", "Thumbs.db", ".Trashes"];
+pub(crate) const SKIP_DIRS: [&str; 4] = [".DS_Store", "__MACOSX", "Thumbs.db", ".Trashes"];
 
-const SPECIAL_DIR_NAMES: [&str; 22] = [
+pub(crate) const SPECIAL_DIR_NAMES: [&str; 22] = [
     "sp",
     "sps",
     "special",
