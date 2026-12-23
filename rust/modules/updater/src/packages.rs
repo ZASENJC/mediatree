@@ -149,7 +149,7 @@ impl Packages {
         let staging = self.staging(version);
         // 先落盘再改名和改指针，否则断电后指针可能指向空文件。
         sync(&staging)?;
-        self.move_in(version)?;
+        let replaced = self.move_in(version)?;
         sync(&self.releases)?;
         let current = self.pointer("current");
         if from_base {
@@ -158,26 +158,29 @@ impl Packages {
             self.point("previous", &current)?;
         }
         self.forget_attempts()?;
-        self.point("current", version)
-    }
-
-    /// 同一版本重装时新旧目录原子地互换，中断后 `current` 指向的始终是完整的一份。
-    fn move_in(&self, version: &str) -> io::Result<()> {
-        let (staging, target) = (self.staging(version), self.releases.join(version));
-        if !target.exists() {
-            return fs::rename(staging, target);
-        }
-        let replaced = match renameat_with(CWD, &staging, CWD, &target, RenameFlags::EXCHANGE) {
-            Ok(()) => staging,
-            // 个别文件系统不支持互换。
-            Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => self.move_in_twice(version)?,
-            Err(error) => return Err(error.into()),
-        };
-        // 新版本已经就位，旧的删不干净也不算失败，以后清理时再删。
-        if let Err(error) = fs::remove_dir_all(replaced) {
+        self.point("current", version)?;
+        // 改名落盘之后才能删。删不干净也不算失败，以后清理时再删。
+        if let Some(Err(error)) = replaced.map(fs::remove_dir_all) {
             tracing::warn!(%error, version, "cannot remove the replaced copy of a version");
         }
         Ok(())
+    }
+
+    /// 同一版本重装时新旧目录原子地互换，中断后 `current` 指向的始终是完整的一份。
+    /// 返回换下的旧目录。
+    fn move_in(&self, version: &str) -> io::Result<Option<PathBuf>> {
+        let (staging, target) = (self.staging(version), self.releases.join(version));
+        if !target.exists() {
+            return fs::rename(staging, target).map(|()| None);
+        }
+        match renameat_with(CWD, &staging, CWD, &target, RenameFlags::EXCHANGE) {
+            Ok(()) => Ok(Some(staging)),
+            // 个别文件系统不支持互换。
+            Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {
+                self.move_in_twice(version).map(Some)
+            }
+            Err(error) => Err(error.into()),
+        }
     }
 
     /// 分两次改名，返回旧目录的新位置。断在中间时这个版本暂时不存在，host 会用上一个版本；
