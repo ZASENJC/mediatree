@@ -38,7 +38,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["health"],
-        diffs: &[],
+        diffs: &["DIFF-124"],
     },
     Route {
         id: "scan.run",
@@ -619,7 +619,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["query", "scraper", "media_root"],
         frontend_callers: &["searchScrape"],
-        diffs: &["DIFF-065"],
+        diffs: &["DIFF-065", "DIFF-129"],
     },
     Route {
         id: "metadata.rescrape_folder_manual",
@@ -944,7 +944,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &[],
-        diffs: &[],
+        diffs: &["DIFF-129"],
     },
     Route {
         id: "catalog.categories.list",
@@ -2077,7 +2077,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["updateStatus"],
-        diffs: &["DIFF-057"],
+        diffs: &["DIFF-057", "DIFF-128"],
     },
     Route {
         id: "updater.rollback",
@@ -2093,7 +2093,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &[],
         frontend_callers: &["rollbackUpdate"],
-        diffs: &[],
+        diffs: &["DIFF-128"],
     },
     Route {
         id: "updater.changelog",

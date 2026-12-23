@@ -180,15 +180,19 @@ async fn answer(
     }
 }
 
-/// `/api/health`: is the database served, and can the data directory be written?
+/// `/api/health`: is the database served, can the data directory be written, and has the host
+/// ever reported the account state? It may go away later: what it said stays in force.
 async fn health(gateway: &Gateway) -> Response {
     let data_dir = gateway.config.data_dir.clone();
     let probe = tokio::task::spawn_blocking(move || local::probe_data_dir(&data_dir));
-    local::HealthChecks {
+    let checks = local::HealthChecks {
         database: storage_ready(gateway).await,
         data_dir_writable: probe.await.unwrap_or(false),
+    };
+    if gateway.auth().phase == AuthPhase::Unknown {
+        return checks.not_ready();
     }
-    .response()
+    checks.response()
 }
 
 async fn storage_ready(gateway: &Gateway) -> bool {
