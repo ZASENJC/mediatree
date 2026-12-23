@@ -66,12 +66,17 @@ impl Releases {
     }
 
     /// The rules of `docker/entrypoint.sh`: `current`, else `previous`, which then becomes
-    /// `current`, else the image. A newer image is preferred to either.
+    /// `current`, else the image. A newer image is preferred to either. Unlike there, the
+    /// image also runs when there is no `current` at all (DIFF-127): that is how the updater
+    /// and [`Self::give_up`] go back to it, while `previous` still names what was left.
     pub(crate) fn choose(&self) -> Choice {
         let base = Choice {
             dir: self.base.clone(),
             package: None,
         };
+        if self.is_missing(CURRENT) {
+            return base;
+        }
         let base_version = first_line(&self.base.join("VERSION"));
         for pointer in [CURRENT, PREVIOUS] {
             let name = self.read(pointer);
@@ -170,6 +175,12 @@ impl Releases {
                 say(&format!("host: 无法删除 releases/{CURRENT}：{error}"));
             }
         }
+    }
+
+    /// A file that is there but cannot be read is not missing.
+    fn is_missing(&self, name: &str) -> bool {
+        let found = std::fs::symlink_metadata(self.dir.join(name));
+        found.is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
     }
 
     fn read(&self, name: &str) -> String {

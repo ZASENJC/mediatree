@@ -70,7 +70,10 @@ impl Installation {
     }
 }
 
-/// The choices of the Python image's entrypoint, with its defect D-02 corrected.
+/// The choices of the Python image's entrypoint, with two defects corrected.
+///
+/// DIFF-127: without `current` it went on to `previous`, and so undid a return to the image,
+/// for which the updater deletes `current` and keeps the version left in `previous`.
 ///
 /// DIFF-056: the shell read `08` and `09` as broken octal numbers and took such a version
 /// for `x.0.0`, so an installed 1.1.08 lost against an image with 1.1.01.
@@ -92,6 +95,7 @@ fn chooses_what_the_entrypoint_of_the_python_image_chose() {
         }
         let expected = match name {
             "version_with_leading_zero_patch" => "<ROOT>/releases/1.1.08",
+            "previous_newer_than_base" => "<ROOT>/base",
             _ => case["choice"]["app_dir"].as_str().expect("directory"),
         };
         let root = installation.dir.path().to_str().expect("path");
@@ -106,8 +110,9 @@ fn chooses_what_the_entrypoint_of_the_python_image_chose() {
             expected.contains("releases"),
             "{name}"
         );
-        let current = case["choice"]["rewrote_current_pointer"].as_str();
-        let current = current.or(case[CURRENT].as_str()).unwrap_or_default();
+        let rewritten = case["choice"]["rewrote_current_pointer"].as_str();
+        let current = case[CURRENT].as_str().map(|old| rewritten.unwrap_or(old));
+        let current = current.unwrap_or_default();
         assert_eq!(installation.releases.read(CURRENT), current, "{name}");
     }
 }
@@ -189,6 +194,60 @@ fn a_pointer_cannot_lead_out_of_the_directory() {
     }
     for name in ["1.2", "v1.2.03", "1.2.3.4", "1.2.3-beta.1", "1.2_rc-1"] {
         assert!(is_version_name(name), "{name}");
+    }
+}
+
+#[test]
+fn diff_127_without_a_current_version_the_image_runs() {
+    let installation = Installation::with("1.1.01", &["1.2.00"], "", "1.2.00");
+    let current = installation.dir.path().join("releases/current");
+    std::fs::remove_file(&current).expect("remove");
+    assert_eq!(installation.chosen(), "base");
+    assert!(!current.exists());
+    // The version that was left can be chosen again.
+    installation.point(CURRENT, "1.2.00");
+    assert_eq!(installation.chosen(), "1.2.00");
+}
+
+#[test]
+fn diff_127_an_unusable_current_version_gives_way_to_the_previous_one() {
+    let installation = Installation::with("1.1.01", &["1.2.00", "1.3.00"], "", "1.2.00");
+    let foreign = r#"{"base_api": 2, "platform": "linux-riscv64"}"#;
+    installation.describe("1.3.00", foreign);
+    let current = installation.dir.path().join("releases/current");
+    for name in ["", "../1.2.00", "1.4.00", "1.3.00"] {
+        installation.point(CURRENT, name);
+        assert_eq!(installation.chosen(), "1.2.00", "{name}");
+        assert_eq!(installation.releases.read(CURRENT), "1.2.00", "{name}");
+    }
+    installation.point(PREVIOUS, "1.3.00");
+    installation.point(CURRENT, "1.4.00");
+    assert_eq!(installation.chosen(), "base");
+    // There, but not readable as a file.
+    installation.point(PREVIOUS, "1.2.00");
+    std::fs::remove_file(&current).expect("remove");
+    std::fs::create_dir(&current).expect("mkdir");
+    assert_eq!(installation.chosen(), "1.2.00");
+}
+
+/// On a full or read-only disk the pointer still names the version that was given up.
+#[test]
+fn diff_127_giving_up_does_not_depend_on_changing_the_pointer() {
+    for (previous, expected) in [("1.2.00", "1.2.00"), ("__base__", "base"), ("", "base")] {
+        for recorded in [true, false] {
+            let packages = ["1.2.00", "1.3.00"];
+            let mut left = Installation::with("1.1.01", &packages, "1.3.00", previous);
+            let dir = left.dir.path().join("releases");
+            for record in [STARTING, FAILED].iter().filter(|_| !recorded) {
+                // What is not empty cannot be replaced by a file.
+                std::fs::create_dir_all(dir.join(record).join("x")).expect("mkdir");
+            }
+            left.releases.give_up("1.3.00", "x");
+            assert_eq!(dir.join(CURRENT).exists(), expected != "base", "{previous}");
+            assert_eq!(left.chosen(), expected, "{previous}");
+            left.point(CURRENT, "1.3.00");
+            assert_eq!(left.chosen(), expected, "{previous}, {recorded}");
+        }
     }
 }
 
