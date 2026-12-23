@@ -12,7 +12,7 @@ use rusqlite::Connection;
 
 use crate::pyjson::Value;
 use crate::queries::{
-    placeholders, query_map, query_scalar, Param, QueryError, CONTENT_ROLE_SPECIAL,
+    get_categories, placeholders, query_map, query_scalar, Param, QueryError, CONTENT_ROLE_SPECIAL,
     TICKS_PER_SECOND, WEB_USER_ID,
 };
 use crate::row::{Column, Row};
@@ -117,8 +117,8 @@ pub struct MovieQuery {
     pub staff: String,
     /// `media_root` — exact match.
     pub media_root: String,
-    /// `category_id` — 0 means "no filter"; a missing or empty category also
-    /// means "no filter" (DIFF-025).
+    /// `category_id` — 0 means "no filter"; a missing or empty category has no
+    /// movies (DIFF-025).
     pub category_id: i64,
     /// `limit` — bound straight into SQL, so a negative value is SQLite's
     /// "unlimited" (DIFF-024).
@@ -184,10 +184,6 @@ fn order_by(sort: &str, folder: &str) -> String {
 }
 
 /// Builds the shared `WHERE` clause and its parameters (`database.py:286-319`).
-///
-/// The `category_id` branch is the surprising one: a category that exists but
-/// holds no ids adds **no** condition at all, so the filter silently disappears
-/// (DIFF-025, reproduced deliberately).
 fn build_where(conn: &Connection, query: &MovieQuery) -> Result<(String, Vec<Param>), QueryError> {
     let mut where_sql = format!(" WHERE {MAIN_CONTENT_WHERE}");
     let mut params = Vec::new();
@@ -232,53 +228,38 @@ fn build_where(conn: &Connection, query: &MovieQuery) -> Result<(String, Vec<Par
         params.push(Param::text(&query.media_root));
     }
     if query.category_id != 0 {
-        let ids = category_movie_ids(conn, query.category_id)?;
-        if !ids.is_empty() {
-            where_sql.push_str(&format!(" AND id IN ({})", placeholders(ids.len())));
-            for id in ids {
-                params.push(Param::Int(id));
-            }
-        }
+        let members = category_members(conn, query.category_id)?;
+        where_sql.push_str(&format!(" AND id IN ({})", placeholders(members.len())));
+        params.extend(members);
     }
     Ok((where_sql, params))
 }
 
-/// `database.py:312-315` — reads `categories.movie_ids` for the filter.
-///
-/// Python calls `json.loads` here **without** a `try`, so a malformed
-/// `movie_ids` raises and the request fails with a 500. Preserved: this is the
-/// one JSON column whose damage is not swallowed (B6 §5).
-fn category_movie_ids(conn: &Connection, category_id: i64) -> Result<Vec<i64>, QueryError> {
-    let raw: Option<String> = conn
-        .query_row(
-            "SELECT movie_ids FROM categories WHERE id=?",
-            [category_id],
-            |row| row.get(0),
-        )
-        .or_else(|error| match error {
-            rusqlite::Error::QueryReturnedNoRows => Ok(None),
-            other => Err(other),
-        })?;
-    let Some(raw) = raw else {
+/// The ids a category lists, bound with their own type as in Python: SQLite finds movie 1 for
+/// `"1"` and none for `"x"`. A missing or damaged category lists none.
+fn category_members(conn: &Connection, category_id: i64) -> Result<Vec<Param>, QueryError> {
+    let categories = get_categories(conn)?;
+    let category = categories
+        .iter()
+        .find(|row| row.integer("id") == Some(category_id));
+    let Some(Value::Array(members)) = category.and_then(|row| row.get("movie_ids")) else {
         return Ok(Vec::new());
     };
-    match crate::pyjson_parse::parse_json(&raw) {
-        Ok(Value::Array(items)) => Ok(items.iter().filter_map(Value::as_i64).collect()),
-        Ok(_) => Err(QueryError::InvalidJson {
-            column: "categories.movie_ids",
-        }),
-        Err(_) => Err(QueryError::InvalidJson {
-            column: "categories.movie_ids",
-        }),
-    }
+    let bound = members.iter().filter_map(|member| match member {
+        Value::Int(id) => Some(Param::Int(*id)),
+        Value::Bool(flag) => Some(Param::Int(i64::from(*flag))),
+        Value::Float(id) => Some(Param::text(id.to_string())),
+        Value::String(id) => Some(Param::text(id)),
+        Value::Null | Value::Array(_) | Value::Object(_) => None,
+    });
+    Ok(bound.collect())
 }
 
 /// `database.py:282-367` — `get_movies`.
 ///
 /// # Errors
 ///
-/// Propagates SQLite failures; a malformed `categories.movie_ids` is
-/// [`QueryError::InvalidJson`] because Python lets `json.loads` raise there.
+/// Propagates SQLite failures.
 pub fn get_movies(conn: &Connection, query: &MovieQuery) -> Result<MoviePage, QueryError> {
     let (where_sql, params) = build_where(conn, query)?;
 
