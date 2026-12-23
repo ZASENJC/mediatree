@@ -62,7 +62,7 @@ impl Plugins {
     }
 
     /// 替身的 socket 只按 `scraper` 和代次命名，几个插件会撞名，所以逐次加代次直到不重复。
-    fn mount(&self, host: &FakeHost, name: &str, router: &Router) {
+    pub(super) fn mount(&self, host: &FakeHost, name: &str, router: &Router) {
         let mut generations = self.generations.lock().unwrap();
         let first = generations.get(name).map_or(1, |generation| generation + 1);
         let last = generations

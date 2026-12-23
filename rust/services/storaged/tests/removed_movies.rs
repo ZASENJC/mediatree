@@ -239,7 +239,11 @@ fn a_row_at_the_path_gives_way_unless_it_has_user_data() {
     let taken = everything(&service);
     assert!(!restore(&service, &lease, &movie, "/a/x/1.mkv"));
     assert_eq!(everything(&service), taken);
-    assert_eq!(listed(&scratch), [movie.clone()], "it stays in the archive");
+    assert_eq!(
+        listed(&scratch),
+        std::slice::from_ref(&movie),
+        "it stays in the archive"
+    );
 
     seed(&service, "DELETE FROM tags WHERE movie_id=9");
     assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
@@ -389,7 +393,7 @@ fn a_removal_that_was_not_committed_leaves_nothing_to_restore() {
 
     // Another removal of the same movie is a new entry.
     let again = remove(&crash, &service, &lease, 1);
-    assert_eq!(listed(&crash), [again.clone()]);
+    assert_eq!(listed(&crash), std::slice::from_ref(&again));
     assert!(restore(&service, &lease, &again, "/a/x/1.mkv"));
     assert_eq!(everything(&service), before);
 }
@@ -456,7 +460,7 @@ fn a_restore_that_was_not_committed_can_be_repeated() {
         .dispatch(RESTORE, &lease.request(failing))
         .unwrap_err();
     assert_eq!(error.code, ErrorCode::ScopeMismatch);
-    assert_eq!(listed(&removed_state), [movie.clone()]);
+    assert_eq!(listed(&removed_state), std::slice::from_ref(&movie));
     assert!(restore(&service, &lease, &movie, "/a/x/1.mkv"));
     assert_eq!(everything(&service), before);
 }
@@ -477,7 +481,7 @@ fn a_damaged_movie_does_not_affect_the_others() {
     let content = fs::read_to_string(&file).unwrap();
     // Still valid JSON.
     fs::write(&file, content.replacen("\"One\"", "\"Own\"", 1)).unwrap();
-    assert_eq!(listed(&scratch), [two.clone()]);
+    assert_eq!(listed(&scratch), std::slice::from_ref(&two));
     drop(service);
     let service = reopened(scratch.path());
     let lease = acquire(&service, "/a", "scan@2");

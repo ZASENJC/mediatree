@@ -186,6 +186,7 @@ impl Known {
                 return None;
             };
             Some(MovieMove {
+                id: *self.ids.get(*from)?,
                 from: (*from).to_owned(),
                 to: to.clone(),
                 forget_scraped: Identity::of(library, from) != Identity::of(library, to),
