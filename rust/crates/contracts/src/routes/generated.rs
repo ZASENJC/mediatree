@@ -1489,7 +1489,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["path"],
         frontend_callers: &[],
-        diffs: &["DIFF-007", "DIFF-066", "DIFF-092"],
+        diffs: &["DIFF-007", "DIFF-066", "DIFF-092", "DIFF-126"],
     },
     Route {
         id: "backup.restore_upload",
@@ -1505,7 +1505,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["file"],
         frontend_callers: &["restoreBackupFile"],
-        diffs: &["DIFF-007", "DIFF-066", "DIFF-092"],
+        diffs: &["DIFF-007", "DIFF-066", "DIFF-092", "DIFF-126"],
     },
     Route {
         id: "playback.stream",
@@ -2061,7 +2061,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["version", "mode"],
         frontend_callers: &["performUpdate"],
-        diffs: &["DIFF-053"],
+        diffs: &["DIFF-053", "DIFF-126"],
     },
     Route {
         id: "updater.status",

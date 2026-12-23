@@ -14,6 +14,7 @@ mod manual_folder;
 mod module;
 mod outage;
 mod package;
+mod passthrough;
 mod plugin;
 mod plugin_host;
 mod plugins_admin;

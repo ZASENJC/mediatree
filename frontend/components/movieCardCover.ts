@@ -1,4 +1,4 @@
-import type { Movie } from '../../sdk/api'
+import type { Movie } from '../sdk/api'
 
 export type MovieCardCoverStrategy = 'auto' | 'episode-still-only' | 'episode-still-or-landscape'
 export type MovieCardCoverKind = 'cover' | 'episode-still' | 'placeholder'

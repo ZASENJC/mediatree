@@ -22,26 +22,11 @@ use crate::plugin::Plugins;
 use crate::plugin_host::PluginHost;
 use crate::scrapers::{Library, Scrapers, NONE};
 use crate::write::library_scope;
-use crate::{manual, manual_folder, plugins_admin, search};
+use crate::{manual, manual_folder, passthrough, plugins_admin, search};
 
 /// 等进行中的刮削停下来的时间。
 const STOP_WAIT: Duration = Duration::from_secs(20);
 const CLEAR_WAIT: Duration = Duration::from_secs(60);
-
-/// 还没有实现的接口。
-const UNFINISHED: [&str; 11] = [
-    "metadata.folder_backdrops",
-    "metadata.tmdb_images",
-    "metadata.tmdb_videos",
-    "metadata.person_detail",
-    "metadata.person_credits",
-    "metadata.person_images",
-    "metadata.tmdb_reviews",
-    "metadata.tmdb_keywords",
-    "metadata.release_dates",
-    "metadata.season_images",
-    "metadata.episode_images",
-];
 
 pub struct Metadata {
     pub(crate) platform: Platform,
@@ -233,7 +218,7 @@ impl Module for Metadata {
     }
 
     fn routes(self: Arc<Self>) -> ModuleRoutes {
-        let mut routes = Routes::new(&self.manifest, Arc::clone(&self))
+        Routes::new(&self.manifest, Arc::clone(&self))
             .add("metadata.library_clear", library_clear)
             .add("metadata.movie_rescrape", manual::movie_rescrape)
             .add("metadata.movie_manual_scrape", manual::movie_manual_scrape)
@@ -259,11 +244,19 @@ impl Module for Metadata {
             )
             .add("metadata.scraper_plugins.enable", plugins_admin::enable)
             .add("metadata.scraper_plugins.disable", plugins_admin::disable)
-            .add("metadata.scraper_plugins.delete", plugins_admin::delete);
-        for id in UNFINISHED {
-            routes = routes.add(id, unfinished);
-        }
-        routes.finish()
+            .add("metadata.scraper_plugins.delete", plugins_admin::delete)
+            .add("metadata.folder_backdrops", passthrough::folder_backdrops)
+            .add("metadata.tmdb_images", passthrough::images)
+            .add("metadata.tmdb_videos", passthrough::videos)
+            .add("metadata.tmdb_reviews", passthrough::reviews)
+            .add("metadata.tmdb_keywords", passthrough::keywords)
+            .add("metadata.release_dates", passthrough::release_dates)
+            .add("metadata.person_detail", passthrough::person)
+            .add("metadata.person_credits", passthrough::person_credits)
+            .add("metadata.person_images", passthrough::person_images)
+            .add("metadata.season_images", passthrough::season_images)
+            .add("metadata.episode_images", passthrough::episode_images)
+            .finish()
     }
 
     fn start(self: Arc<Self>) {
@@ -294,10 +287,6 @@ impl Module for Metadata {
             .events()
             .subscribe(&types, move |event| Arc::clone(&module).on_event(event));
     }
-}
-
-async fn unfinished() -> Failure {
-    Failure::module_unavailable("metadata")
 }
 
 async fn library_clear(

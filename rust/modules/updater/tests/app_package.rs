@@ -336,15 +336,22 @@ async fn a_version_that_was_taken_back_is_reported() {
             drop(rig.app().await);
             assert_eq!(rig.status()["status"], "success");
         }
-        rig.point("failed", TARGET);
-        rig.point("starting", TARGET);
+        // host 的格式：第一行是版本，第二行是原因。
+        rig.point(
+            "failed",
+            &format!("{TARGET}\ngateway 反复启动失败：进程退出，状态码 1"),
+        );
+        rig.point("starting", &format!("{TARGET} 3"));
         rig.point("current", "1.1.01");
         rig.boot();
         let app = rig.app().await;
         let status = app.get("/api/update/status").await.json();
         assert_eq!(status["status"], "error");
         let message = text(&status["message"]);
-        assert!(message.contains(TARGET) && message.contains("已自动退回 1.1.01"));
+        assert_eq!(
+            message,
+            format!("新版本 {TARGET} 启动失败，已自动退回 1.1.01。原因：gateway 反复启动失败：进程退出，状态码 1。可以稍后重试，或等待下一个版本。")
+        );
         assert!(rig.releases().join(TARGET).exists());
     }
 }

@@ -77,12 +77,18 @@ pub fn roll_back(staging: Staging, added: &[PathBuf], paths: &Paths) {
 fn unpack(archive: &Path, target: &Path, paths: &Paths, limits: Limits) -> Result<(), Refusal> {
     let failed = |error| Refusal::io("恢复", &error);
     fs::create_dir_all(target).map_err(failed)?;
-    let total = limits.max_total_bytes.max(paths.database_bytes() * 10);
+    let size = fs::metadata(archive).map_err(failed)?.len();
+    // 封面很多的备份会超过固定的上限。图片几乎不能再压缩，所以放宽到与文件大小成比例。
+    let total = limits
+        .max_total_bytes
+        .max(paths.database_bytes().max(size).saturating_mul(10));
     let budget = space::budget(target).map_err(failed)?;
     let limits = Limits {
         max_total_bytes: total.min(budget),
         max_member_bytes: total.min(budget),
-        ..limits
+        max_members: limits
+            .max_members
+            .max(usize::try_from(size / 1024).unwrap_or(usize::MAX)),
     };
     let root = Root::new(target).map_err(|_| Refusal::new(500, "恢复失败，请查看日志"))?;
     let report = mt_fs::extract_file(archive, &root, limits).map_err(|error| {

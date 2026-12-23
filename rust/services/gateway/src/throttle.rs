@@ -214,6 +214,7 @@ mod tests {
         Some(text.parse().unwrap())
     }
 
+    /// DIFF-096
     #[tokio::test(start_paused = true)]
     async fn the_wait_starts_at_the_fifth_failure_doubles_and_is_cleared_by_a_success() {
         let throttle = Throttle::new(Policy::default());

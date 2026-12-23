@@ -6,6 +6,7 @@ mod support;
 use std::fs;
 use std::io::{Cursor, Write as _};
 
+use sdk::web::percent_encode;
 use serde_json::{json, Map, Value};
 use support::{component, repository, Installation, Seed, TOKEN};
 use zip::write::SimpleFileOptions;
@@ -219,4 +220,48 @@ fn an_uploaded_plugin_scrapes_until_it_is_deleted() {
     assert_eq!(delete(), (200, json!({ "ok": true })));
     assert_eq!(installed(&home), None);
     assert!(!files.exists());
+}
+
+/// Python 后端对同一批上游应答的结果。
+#[test]
+fn the_tmdb_reads_match_python() {
+    let folder = "Anime/Movie [tmdbid=603]";
+    let seed = Seed::default()
+        .library(FILMS, "auto")
+        .movie(FILMS, folder, "Movie.mkv", &json!({}));
+    let home = Installation::start(&seed);
+    let mut checked = 0;
+    for file in ["normal", "boundary", "error"] {
+        let corpus = repository().join(format!("fixtures/http-corpus/{file}.jsonl"));
+        for line in fs::read_to_string(corpus).unwrap().lines() {
+            let case: Value = serde_json::from_str(line).unwrap();
+            let (request, response) = (&case["request"], &case["response"]);
+            let path = request["path"].as_str().unwrap();
+            let reads = [
+                "/api/folder-backdrops",
+                "/api/tmdb-",
+                "/api/person",
+                "/api/release-dates",
+                "/api/season-images",
+                "/api/episode-images",
+            ];
+            if !reads.iter().any(|read| path.starts_with(read)) {
+                continue;
+            }
+            let query = request["query"].as_object().unwrap().iter();
+            let query = query.map(|(name, value)| {
+                let value = value.as_str().unwrap();
+                let value = value.replace("fixtures/media", FILMS);
+                format!("{name}={}", percent_encode(&value))
+            });
+            let query = query.collect::<Vec<_>>().join("&");
+            let (status, answer) = home.get(&format!("{path}?{query}"));
+            let expected = response["body"]["text"].as_str().unwrap();
+            let expected: Value = serde_json::from_str(expected).unwrap();
+            assert_eq!(status, response["status"], "{}", case["case_id"]);
+            assert_eq!(answer, expected, "{}", case["case_id"]);
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 19);
 }

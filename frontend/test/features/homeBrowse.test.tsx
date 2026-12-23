@@ -120,6 +120,7 @@ function bodyFor(url: string): unknown {
       total: 1,
     }
   }
+  if (url.includes('/loose-movies')) return { movies: [], total: 0 }
   if (url.includes('/search-scrape')) return { results: [] }
   return {}
 }
@@ -186,6 +187,7 @@ afterEach(async () => {
   }
   document.body.innerHTML = ''
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 /**
@@ -416,6 +418,95 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('右键菜单用过一次后还能再打开，开着时可以换到另一张卡片', async () => {
+    const folder = (name: string) => ({ name, path: name, media_root: '/media', is_leaf: true, movie_count: 1 })
+    const fetchImpl = createFetch(url => (url.includes('/folders') ? Promise.resolve(jsonResponse({ tree: [folder('甲'), folder('乙')] })) : null))
+    const handle = await mountThroughRuntime({ featureId: 'home', module: createHomeFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl })
+    const cards = handle.element.querySelectorAll('.home-poster-card')
+    const menu = () => handle.element.querySelector<HTMLElement>('[role=menu]')
+    const rightClick = async (card: Element, clientX: number) => {
+      await act(async () => { card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX })) })
+      await nextFrame()
+    }
+    await rightClick(cards[0], 10)
+    expect(menu()).not.toBeNull()
+    await act(async () => { document.body.click() })
+    expect(menu()).toBeNull()
+
+    await rightClick(cards[0], 10)
+    expect(menu()?.style.left).toBe('10px')
+    await rightClick(cards[1], 30)
+    expect(menu()?.style.left).toBe('30px')
+  })
+
+  describe('DIFF-122 直接放在媒体库根目录的影片', () => {
+    const loose = (id: number) => ({ id, path: `/media/${id}.mkv`, code: `片${id}`, title: `片${id}`, media_root: '/media', folder_levels: '' })
+    const mountHome = (looseMovies: (url: string) => Response, folders: unknown[] = []) => {
+      vi.stubGlobal('fetch', async () => jsonResponse({ items: [] }))
+      const fetchImpl = createFetch(url => {
+        if (url.includes('/loose-movies')) return Promise.resolve(looseMovies(url))
+        return url.includes('/folders') ? Promise.resolve(jsonResponse({ tree: folders })) : null
+      })
+      return mountThroughRuntime({ featureId: 'home', module: createHomeFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl, props: { params: {}, search: '?sort=name' } })
+        .then(handle => ({ ...handle, requests: () => fetchImpl.calls.map(call => call.url).filter(url => url.includes('/loose-movies')) }))
+    }
+    const titles = (element: HTMLElement) => [...element.querySelectorAll('[aria-label="未归入文件夹的影片"] img')].map(image => image.getAttribute('alt'))
+
+    it('排在文件夹后面，按当前的库和排序分批加载，点开进详情页', async () => {
+      const visible: Array<() => void> = []
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+          visible.push(() => callback([{ isIntersecting: true }]))
+        }
+        observe() {}
+        disconnect() {}
+      })
+      const all = Array.from({ length: 130 }, (_, index) => loose(index + 1))
+      const home = await mountHome(url => {
+        const query = new URL(url).searchParams
+        const offset = Number(query.get('offset'))
+        // 相邻两批之间新增了影片时，后一批会重复前一批的最后一部。
+        return jsonResponse({ movies: all.slice(Math.max(0, offset - 1), offset + Number(query.get('limit'))), total: all.length })
+      }, [{ name: '甲', path: '甲', media_root: '/media', is_leaf: true, movie_count: 1 }])
+
+      const folder = home.element.querySelector('.home-poster-card')!
+      const section = home.element.querySelector('[aria-label="未归入文件夹的影片"]')!
+      expect(folder.compareDocumentPosition(section)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(titles(home.element)).toHaveLength(60)
+      expect(home.requests()).toEqual(['https://s1/api/loose-movies?media_root=%2Fmedia&sort=name&offset=0&limit=60'])
+
+      for (let batch = 0; batch < 2; batch += 1) {
+        await act(async () => { visible[visible.length - 1]() })
+        await flush()
+      }
+      expect(titles(home.element)).toEqual(all.map(movie => movie.code))
+      expect(home.requests()).toHaveLength(3)
+
+      const navigate = vi.spyOn(home.context, 'navigate')
+      await act(async () => { section.querySelector<HTMLElement>('.media-grid-card')!.click() })
+      expect(navigate).toHaveBeenCalledWith('/detail/1')
+    })
+
+    it('只有这种影片的库不显示为空，也不显示小标题', async () => {
+      const home = await mountHome(() => jsonResponse({ movies: [loose(1)], total: 1 }))
+      expect(titles(home.element)).toEqual(['片1'])
+      expect(home.element.textContent).not.toContain('未找到媒体文件')
+      expect(home.element.querySelector('h2')?.textContent).not.toBe('未归入文件夹的影片')
+    })
+
+    it('后端没有这个接口时照旧显示空媒体库，不提示错误', async () => {
+      const home = await mountHome(() => new Response('{"detail":"Not Found"}', { status: 404, headers: { 'Content-Type': 'application/json' } }))
+      expect(home.element.textContent).toContain('未找到媒体文件')
+      expect(home.element.querySelector('[role=alert]')).toBeNull()
+    })
+
+    it('接口暂时出错时说明原因，不说成空媒体库', async () => {
+      const home = await mountHome(() => new Response('{"detail":"影片目录正在重启"}', { status: 503, headers: { 'Content-Type': 'application/json' } }))
+      expect(home.element.querySelector('[role=alert]')?.textContent).toContain('暂时无法加载')
+      expect(home.element.textContent).not.toContain('未找到媒体文件')
+    })
   })
 
   it('cancels in-flight requests on dispose instead of writing into a dead tree', async () => {
