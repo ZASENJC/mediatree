@@ -103,7 +103,11 @@ jobs:
           cargo test --locked -p updater --test rehearsal -- --ignored
 
   rust-image:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
       - run: docker build -f Dockerfile.rust -t mediatree:ci .
