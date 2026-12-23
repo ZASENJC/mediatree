@@ -60,6 +60,11 @@ pub enum Body {
     None,
     Json(Value),
     Multipart(Vec<MultipartPart>),
+    /// Sent as it is, for bodies that are not valid JSON.
+    Raw {
+        content_type: String,
+        text: String,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -382,10 +387,10 @@ fn parse_body(node: Option<&Value>, seq: u64, where_: &str) -> Result<Body, Stri
             }
             Ok(Body::Multipart(parts))
         }
-        Some("raw") => Err(format!(
-            "{}: case {seq} uses a `raw` body, which this harness does not replay",
-            where_
-        )),
+        Some("raw") => Ok(Body::Raw {
+            content_type: string_value(node, "content_type", seq, where_)?,
+            text: string_value(node, "text", seq, where_)?,
+        }),
         other => Err(format!(
             "{}: case {seq} has unsupported body kind {other:?}",
             where_

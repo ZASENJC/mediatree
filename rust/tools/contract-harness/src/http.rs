@@ -121,6 +121,10 @@ impl Client {
                 http_request = http_request.header("Content-Type", "application/json");
                 serde_json::to_vec(&substituted).unwrap_or_default()
             }
+            Body::Raw { content_type, text } => {
+                http_request = http_request.header("Content-Type", content_type.as_str());
+                text.clone().into_bytes()
+            }
             Body::Multipart(parts) => match self.multipart_body(parts) {
                 Ok((content_type, payload)) => {
                     http_request = http_request.header("Content-Type", content_type.as_str());

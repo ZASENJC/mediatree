@@ -13,7 +13,15 @@ export CARGO_TARGET_DIR=…                      # 可选
 | `corpus.py` | 回放 `fixtures/http-corpus`（250 条），由 `rust/tools/contract-harness` 比较 |
 | `expected.yaml` | 允许出现的差异：哪个请求、哪些字段、新版必须怎样回答、对应哪个已批准的 DIFF |
 | `judge.py` | 按上面的清单判定。没写到的差异、写了却没出现的差异，都算不通过 |
+| `pending.yaml` | 已经决定要修、还没修好的差异。单独列出，仍算不通过 |
 | `world.py` | 构建、准备数据、启动和停止两边 |
 | `upstream.py` | 给录制里没有的搜索补上固定回答，让整库刮削能跑完 |
 
 报告目录里有 `verdict.txt`（结论）、`report.html`（逐条明细）和两边的日志。
+
+## 以哪份清单为准
+
+一处差异能不能放行，以 `expected.yaml` 为准。`contracts/diff-rules.yaml` 说明每个 DIFF 的适用范围和理由，
+它的 `require` 大多是文字，程序执行不了；`contract-harness` 只用其中的归一化、数据库对齐和三条能执行的规则。
+`judge.py` 会检查两边的编号：`expected.yaml` 引用的 DIFF 必须在 `diff-rules.yaml` 里有规则，
+并且在 `09-diff-registry.md` 里已批准，否则直接报错。
