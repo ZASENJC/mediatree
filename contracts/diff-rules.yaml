@@ -1871,7 +1871,7 @@ diff_rules:
       then: {mode: right-authoritative, require: {result: "每个文件按自己的片名刮削，根目录的影片在首页可见"}}
       else: {mode: identical}
     verify: "metadata、catalog 与前端的具名测试。"
-    reason: "Python 跳过根目录的影片，并把一个文件夹里的不同电影写成同一部。"
+    reason: "Python 不刮削根目录的影片，并把一个文件夹里的不同电影写成同一部。"
 
   - id: R-123
     diff: DIFF-123
