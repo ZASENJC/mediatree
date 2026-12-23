@@ -42,7 +42,8 @@
     { "id": "catalog.review_queue.list", "method": "GET", "path": "/api/review-queue", "auth": "app", "timeout_ms": 120000, "stream": false },
     { "id": "catalog.review_queue.approve", "method": "POST", "path": "/api/review-queue/{movie_id}/approve", "auth": "app", "timeout_ms": 120000, "stream": false },
     { "id": "catalog.review_queue.clear", "method": "POST", "path": "/api/review-queue/clear", "auth": "app", "timeout_ms": 120000, "stream": false },
-    { "id": "catalog.library_health", "method": "GET", "path": "/api/library/health", "auth": "app", "timeout_ms": 30000, "stream": false }
+    { "id": "catalog.library_health", "method": "GET", "path": "/api/library/health", "auth": "app", "timeout_ms": 30000, "stream": false },
+    { "id": "catalog.loose_movies", "method": "GET", "path": "/api/loose-movies", "auth": "app", "timeout_ms": 120000, "stream": false }
   ],
   "events": { "publish": ["setup.completed", "library.settings_changed"], "subscribe": ["config.changed", "database.restored"] },
   "storage": {
