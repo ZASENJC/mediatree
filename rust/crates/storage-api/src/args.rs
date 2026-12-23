@@ -80,17 +80,61 @@ pub struct RegisterLibraries {
     pub media_roots: Vec<String>,
 }
 
-/// `scan.cleanup_missing`: removes rows whose files are gone.
+/// `scan.remove_movies`: removes rows whose files are gone, after saving them for
+/// `scan.restore_movies` (DIFF-121).
 ///
 /// The mount-safety guards run in the scan module, before it sends this.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CleanupMissing {
+pub struct RemoveMovies {
     /// The scanned library; must match the lease scope.
     pub media_root: String,
-    /// The rows; one belonging to another library rejects the whole command.
-    pub ids: Vec<i64>,
+    /// The rows, at most as many as one upsert may carry. One that belongs to another
+    /// library rejects the whole command.
+    pub movies: Vec<RemovedFile>,
     /// Which guards were applied and what they measured, for the audit log.
     pub guard_report: Map<String, Value>,
+}
+
+/// One row to remove.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemovedFile {
+    /// `movies.id`.
+    pub id: i64,
+    /// The stored path; a row that has another one by now stays.
+    pub path: String,
+    /// How to recognise the file under another name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<Fingerprint>,
+}
+
+/// What the last scan saw of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[allow(missing_docs)]
+pub struct Fingerprint {
+    pub size: u64,
+    pub mtime_ns: i64,
+    pub inode: u64,
+}
+
+/// `scan.restore_movies`: brings back movies whose files have reappeared.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoreMovies {
+    /// The scanned library; must match the lease scope.
+    pub media_root: String,
+    /// At most as many as one upsert may carry.
+    pub movies: Vec<RestoredFile>,
+}
+
+/// One movie to bring back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestoredFile {
+    /// The name `mt_store::removed::list` gave it.
+    pub entry: String,
+    /// Where the file is now. A row that is already there is replaced, unless it has user
+    /// data; then nothing changes.
+    pub path: String,
+    /// As in [`MovieMove::forget_scraped`].
+    pub forget_scraped: bool,
 }
 
 /// `scan.move_movies`: gives rows the new path of their renamed file.

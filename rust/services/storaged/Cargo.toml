@@ -23,6 +23,7 @@ hmac.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 getrandom.workspace = true
+mt-fs.workspace = true
 mt-store.workspace = true
 mt-auth.workspace = true
 storage-api.workspace = true
