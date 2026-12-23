@@ -1,3 +1,4 @@
+import { setDatabaseDamaged } from '../databaseDamage'
 import { moduleInfo } from '../moduleInfo'
 
 /** 接口错误。给用户看的文字用 `errorText()` 取，不要直接用 `message`。 */
@@ -111,6 +112,8 @@ export async function apiErrorFrom(res: Response): Promise<ApiError> {
     unavailableMessage(body) ||
     reason(detailMessage(body.detail) || text(body.error) || (isHtml || raw.startsWith('{') ? '' : raw)) ||
     statusMessage(res.status, retryAfter)
+  // 所有请求的失败都经过这里，页面顶部据此提示去恢复。
+  if (body.code === 'database_damaged') setDatabaseDamaged(true)
   return new ApiError(message, {
     status: res.status,
     code: text(body.code),

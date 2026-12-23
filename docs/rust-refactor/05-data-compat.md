@@ -105,7 +105,7 @@ manifest.json          # version、base_api: 2、platform、files（逐文件 sh
 bin/mt-host  bin/mt-gateway  bin/mt-storaged  bin/mt-plugin-runner
 modules/<id>/module.json  modules/<id>/bin/mod-<id>
 plugins/<name>/plugin.json  plugins/<name>/plugin_<name>.wasm
-frontend/dist/...
+frontend/dist/...            # 超过 1 KB 的 js、css、json、svg、wasm 旁边另有一份 .gz，网关直接发送
 ```
 
 GitHub Release 附带的文件：

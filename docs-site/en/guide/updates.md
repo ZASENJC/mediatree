@@ -50,6 +50,12 @@ The MediaTree backend moved from Python to Rust. If your settings have a **Servi
 
 This step needs a new image. An app package cannot do it. Libraries, playback progress, continue watching, favorites, tags, categories, library passwords, the administrator account, sign-ins, settings and covers are all kept.
 
+::: danger Do not upgrade with the full image update in the old version's settings
+The old version loses some container settings when it replaces the image. For containers made with `docker run`, the sign-in name and password become `***`. If your data is in a named volume, the library looks empty afterwards. Follow the steps below on the host instead.
+
+If you already updated that way, create the container again with its original options. The data is still in the original folder or volume.
+:::
+
 Work in the folder with your `docker-compose.yml`:
 
 **1. Note down the current image.** Old versions have no separate tags, so this digest is the only way back:

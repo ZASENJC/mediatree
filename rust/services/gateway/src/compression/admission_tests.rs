@@ -71,6 +71,69 @@ async fn twelve_copies_of_a_static_file_are_complete() {
 }
 
 #[tokio::test]
+async fn a_file_with_a_compressed_copy_needs_no_encoder() {
+    let dist = std::env::temp_dir().join(format!("gateway-copy-{}", crate::headers::ulid()));
+    let copy = b"\x1f\x8bprepared by the bundle";
+    std::fs::create_dir_all(dist.join("assets")).unwrap();
+    std::fs::write(dist.join("assets/index.js"), text()).unwrap();
+    std::fs::write(dist.join("assets/index.js.gz"), copy).unwrap();
+    std::fs::write(dist.join("assets/plain.js"), text()).unwrap();
+    let mut gateway = one_encoder();
+    gateway.files = crate::static_files::StaticFiles::from_dist(&dist);
+    let gateway = Arc::new(gateway);
+    let pool = gateway.gzip_slots.for_path("/assets/index.js");
+    let router = crate::build_router(Arc::clone(&gateway));
+    let ask = |method, path, headers: &[(&str, &str)]| {
+        let mut request = Request::builder().method(method).uri(path);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        router.clone().oneshot(request.body(Body::empty()).unwrap())
+    };
+    let gzip = ("accept-encoding", "gzip, br");
+    let whole = text();
+
+    for (method, body) in [("GET", copy.as_slice()), ("HEAD", &[])] {
+        let answer = ask(method, "/assets/index.js", &[gzip]).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK);
+        let headers = answer.headers();
+        assert_eq!(headers["content-encoding"], "gzip");
+        assert_eq!(headers["content-length"], copy.len().to_string());
+        assert_eq!(headers["content-type"], "text/javascript; charset=utf-8");
+        assert_eq!(headers["vary"], "accept-encoding");
+        assert!(!headers.contains_key("etag"));
+        assert_eq!(pool.available_permits(), 1);
+        let sent = answer.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(sent, body, "{method}");
+    }
+
+    for headers in [
+        &[][..],
+        &[("accept-encoding", "gzip;q=0")],
+        &[gzip, ("range", "bytes=0-9")],
+    ] {
+        let answer = ask("GET", "/assets/index.js", headers).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK);
+        assert!(!answer.headers().contains_key("content-encoding"));
+        assert_eq!(answer.headers()["content-length"], whole.len().to_string());
+        assert_eq!(answer.headers()["vary"], "accept-encoding");
+        let sent = answer.into_body().collect().await.unwrap().to_bytes();
+        assert!(sent == whole, "{headers:?}");
+    }
+
+    for headers in [&[][..], &[gzip]] {
+        let answer = ask("GET", "/assets/index.js.gz", headers).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+    }
+
+    // Without a copy the gateway compresses, as before.
+    let answer = ask("GET", "/assets/plain.js", &[gzip]).await.unwrap();
+    std::fs::remove_dir_all(dist).unwrap();
+    assert_eq!(answer.headers()["content-encoding"], "gzip");
+    assert_eq!(pool.available_permits(), 0);
+}
+
+#[tokio::test]
 async fn twelve_api_answers_are_complete() {
     let gateway = Arc::new(one_encoder());
     let length = text().len().to_string();

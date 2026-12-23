@@ -16,6 +16,7 @@ pub mod compression;
 pub mod connection;
 pub mod cors;
 mod credentials;
+mod damage;
 pub mod download;
 pub mod gateway;
 pub mod headers;

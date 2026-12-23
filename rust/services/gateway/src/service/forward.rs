@@ -5,6 +5,7 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{header, request::Parts, HeaderMap, Method, StatusCode, Uri};
 use axum::response::Response;
+use contracts::error::DATABASE_DAMAGED_HEADER;
 use contracts::routes::Auth;
 use contracts::Route;
 use futures_util::future::select;
@@ -13,6 +14,7 @@ use futures_util::StreamExt;
 use super::DuplexUpload;
 use crate::client::Client;
 use crate::connection::ConnectionClosed;
+use crate::damage::{self, Database};
 use crate::gateway::{AuthSnapshot, Gateway};
 use crate::headers::{self, Injection};
 use crate::proxy::{self, BodyStream, ProxyError, ResponseHead};
@@ -29,7 +31,7 @@ pub(super) async fn forward(
 ) -> Response {
     let endpoint = gateway.routes().endpoint_for(route).cloned();
     let Some(endpoint) = endpoint else {
-        return local::module_unavailable(route.owner);
+        return no_answer(gateway, route, route.owner).await;
     };
     let request_id = headers::ulid();
     let upstream = proxy::UpstreamRequest {
@@ -55,7 +57,13 @@ pub(super) async fn forward(
     if let Some(connection) = connection.as_ref().filter(|_| route.auth != Auth::Public) {
         connection.keep();
     }
-    match proxy::forward_wire(&endpoint.socket, &upstream, body, timeout, connection).await {
+    let restores = gateway.damage.restores();
+    let answer = proxy::forward_wire(&endpoint.socket, &upstream, body, timeout, connection).await;
+    match answer {
+        Ok((head, _)) if head.header(DATABASE_DAMAGED_HEADER).is_some() => {
+            gateway.damage.report(restores);
+            local::database_damaged()
+        }
         Ok((head, stream)) if route.id == "host.events" => {
             // This stream has no end of its own. It must not outlive the session it was
             // opened with, nor hold up a shutdown.
@@ -68,6 +76,9 @@ pub(super) async fn forward(
             *response.body_mut() = Body::from_stream(events.take_until(over));
             response
         }
+        Ok((head, _)) if head.status == 500 && is_damaged(gateway, route).await => {
+            local::database_damaged()
+        }
         Ok((head, stream)) => respond(route, &parts.method, head, stream),
         Err(ProxyError::ClientGone) => local::request_timeout(),
         Err(error) => {
@@ -79,9 +90,22 @@ pub(super) async fn forward(
                 request_id,
                 "the module did not answer"
             );
-            local::module_unavailable(&endpoint.id)
+            no_answer(gateway, route, &endpoint.id).await
         }
     }
+}
+
+/// Whether to blame the database for the failure of this route.
+async fn is_damaged(gateway: &Gateway, route: &Route) -> bool {
+    damage::may_hide_damage(route) && gateway.database().await == Database::Damaged
+}
+
+/// The response when `module` did not answer.
+async fn no_answer(gateway: &Gateway, route: &Route, module: &str) -> Response {
+    if is_damaged(gateway, route).await {
+        return local::database_damaged();
+    }
+    local::module_unavailable(module)
 }
 
 fn credentials(gateway: &Gateway, endpoint: &ModuleEndpoint) -> Vec<(String, String)> {

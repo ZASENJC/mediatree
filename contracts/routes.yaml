@@ -87,9 +87,9 @@ routes:
       body_fields: []
     responses:
       200: "{status: 'ok', checks: {database: bool, data_dir_writable: bool}}"
-      503: "{status: 'error', checks: {database: bool, data_dir_writable: bool}, detail?: str}"
-    diffs: [DIFF-124]
-    notes: DB probe plus data_dir write probe; 503 when either check fails.
+      503: "{status: 'error', checks: {database: bool, data_dir_writable: bool}, detail?: str, code?: 'database_damaged'}"
+    diffs: [DIFF-124, DIFF-145]
+    notes: DB probe plus data_dir write probe; 503 when either check fails. A damaged database also has detail and code.
   - id: scan.run
     method: GET
     path: /api/scan

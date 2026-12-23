@@ -44,6 +44,8 @@ pub struct Stored {
     pub modules: Vec<Value>,
     /// `mode` of every credential write that reached the disk.
     pub writes: Vec<String>,
+    /// `type` of the latest event.
+    pub event: &'static str,
     /// Highest committed event position.
     pub committed: u64,
     /// Requests under `/internal` with a wrong identity.
@@ -78,6 +80,7 @@ impl StubHost {
                     disk: Disk::Works,
                     modules: Vec::new(),
                     writes: Vec::new(),
+                    event: "config.changed",
                     committed: 0,
                     rejected: 0,
                 }),
@@ -121,7 +124,14 @@ impl StubHost {
             let mut stored = self.stored();
             change(&mut stored);
             stored.revision += 1;
+            stored.event = "config.changed";
         }
+        self.shared.events.send_modify(|seq| *seq += 1);
+    }
+
+    /// Say that a backup has replaced the database.
+    pub fn database_restored(&self) {
+        self.stored().event = "database.restored";
         self.shared.events.send_modify(|seq| *seq += 1);
     }
 
@@ -246,12 +256,15 @@ async fn credentials(State(host): Host, Json(request): Json<Value>) -> Response 
 async fn subscribe(State(host): Host) -> Response {
     let after = host.lock().committed;
     let position = host.events.subscribe();
-    let lines =
-        futures_util::stream::unfold((after, position), |(after, mut position)| async move {
+    let lines = futures_util::stream::unfold(
+        (after, position, host),
+        |(after, mut position, host)| async move {
             let latest = *position.wait_for(|latest| *latest > after).await.ok()?;
-            let line = format!("\n{}\n", json!({ "seq": latest, "type": "config.changed" }));
-            Some((Ok::<_, std::io::Error>(line), (latest, position)))
-        });
+            let kind = host.lock().event;
+            let line = format!("\n{}\n", json!({ "seq": latest, "type": kind }));
+            Some((Ok::<_, std::io::Error>(line), (latest, position, host)))
+        },
+    );
     Body::from_stream(lines).into_response()
 }
 

@@ -15,15 +15,15 @@
 | host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 已合并，含应用包选择、容器内重启与遗留子进程清理；镜像内已用默认部署方式走通；评审三的问题已修，待复验 |
 | sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 完成 |
 | storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成 |
-| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；登录限速、响应截断、连接超时、改密后断开与启动顺序已修 |
+| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；压缩名额用完返回 503 已修；正在做损坏库的提示和静态文件预先压缩 |
 | libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 完成 |
-| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；DIFF-110、111、121 的扫描部分按复验结果修改中 |
+| naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；复验发现改名后记录可能跟错影片，修改中，之后做 DIFF-134 |
 | plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 完成 |
 | play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | 完成 |
-| data | `modules/{backup,updater}` | E15、E16 | 已合并；完整镜像更新保留全部容器设置（DIFF-136～138）；正在接入损坏库的恢复提示 |
+| data | `modules/{backup,updater}` | E15、E16 | 完成；复验中 |
 | metadata | `modules/metadata` | E10a–d | 刮削、手动操作、插件安装、TMDB 只读接口、DIFF-119、122、130 已合并，完成 |
 | artwork | `modules/artwork` | E11 | 完成 |
-| frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 两种后端的端到端测试全部通过；独立评审中，补字幕字体管理界面 |
+| frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 字幕字体、登录失效、页面加载失败已合并；独立评审中，按评审结果修改 |
 | parity | `tools/parity/`、`rust/tools/contract-harness` | P2 门槛：新旧版逐接口对比、数据往返 | 对比 1181 条请求，差异已全部归类；修复合入后做最后一轮 |
 | win | 分支 `rr/win-client` | R-6 | 完成，待在 Windows 上编译和人工确认；含 workflow 改动，等推送权限 |
 | 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像通过整机验收（`scripts/test-rust-image.py`，默认部署与只读系统盘两种）；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |

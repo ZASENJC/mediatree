@@ -90,15 +90,15 @@ Rules (`cargo xtask check-all` enforces the first three):
 
 ### Full-image rebuild fidelity (`rust/modules/updater/src/docker/`)
 
-A full-image update from Settings destroys and recreates the container. Anything `container.rs` does not read is lost from the user's deployment, and it looks like data loss or a permission problem. Do not regress these:
+A full-image update from Settings destroys and recreates the container. A setting that is not carried over is lost from the user's deployment, and it looks like data loss or a permission problem. `rust/modules/updater/README.md` has the details. Do not regress these:
 
-- Replay bind mounts by source path and named volumes by volume name. Skip anonymous volumes and `/compose.yml`.
-- The generated Compose file declares every named volume at the top level as `external: true`. Without it `docker compose up` fails.
-- Both rebuild paths replay the user (PUID/PGID), added groups, security options (`no-new-privileges`), init, stop timeout, log configuration, devices and extra hosts, along with ports, restart policy, network mode, privileged and added capabilities.
-- `redact.rs` output is for logs and status only. The executed script needs the real values, quoted with `redact::quote`.
-- The old container is renamed to `<name>_mediatree_prev` and removed only after the new one keeps running. If the new one fails, the old one comes back. `had_prev` makes sure that `docker rm -f` never hits a live container.
-- The helper container writes `data/updates/docker-update.log`. Without that mount a failed update cannot be diagnosed.
-- Tests: `rust/modules/updater/tests/docker.rs` and `src/docker/tests.rs`.
+- The user's settings are the `docker inspect` output minus the defaults of the old image. `options.rs` maps each one to a `docker create` argument and a Compose field. A setting that is neither in that table nor a default stops the update and gives the manual command. Never drop one silently. To support a new one, add a row there and extend the comparison in `real.rs`.
+- Every string in the generated Compose file goes through `yaml()`, which writes `$` as `$$`. Otherwise passwords change.
+- Named volumes are replayed by name and declared as `external: true` at the top level of the Compose file.
+- Containers made with `docker run`: the new container `<name>_mediatree_next` is created before the old one is stopped. The old one is kept as `<name>_mediatree_prev` until the new one stays up, and comes back if it does not.
+- Output for logs and status goes through `redact.rs`. Only the executed commands hold the real values.
+- `data/updates/docker-update.log` starts with the commands to recover by hand after a power cut.
+- Tests: `src/docker/tests.rs`, `tests/docker.rs`, and `cargo test -p updater --lib real -- --ignored --test-threads 1`, which rebuilds throwaway containers on a real Docker.
 
 ### Updates
 
