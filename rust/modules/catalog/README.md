@@ -1,7 +1,7 @@
 # catalog
 
 媒体目录模块：目录树、影片列表与详情、搜索、收藏、分类、标签、库设置与库密码、待确认队列、
-首次设置和媒体库健康检查，共 30 条路由。二进制是 `mod-catalog`，由 host 拉起。
+首次设置和媒体库健康检查，共 31 条路由。二进制是 `mod-catalog`，由 host 拉起。
 
 ## 约束
 
@@ -9,6 +9,8 @@
   `storage.read`；写入一律是 `catalog.*` 命令。删除目录要先持有 `library:<根>` 租约，否则会和扫描互相覆盖。
 - **库来自文件系统**（`sdk::libraries`），新挂载的库不用重启就能看到。媒体根目录读不到时，
   目录树改用数据库里出现过的库，已有内容不会消失。
+- **根目录的影片不在目录树里。** `/api/folders` 照旧跳过它们，由 `/api/loose-movies` 列出（DIFF-122），
+  参数和响应与 `/api/movies` 相同。库密码也相同：只有界面核对，读接口都不拦。
 - **响应与 Python 逐字节一致。** 键的顺序、错误文字和校验顺序都有录制数据对照
   （`tests/golden.rs`）；已批准的差异见 `docs/rust-refactor/09-diff-registry.md`。
 - **事件在写入提交后发布，发不出去不影响结果。** `library.settings_changed` 里的 `scraper`
