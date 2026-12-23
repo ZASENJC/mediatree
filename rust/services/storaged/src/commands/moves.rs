@@ -9,7 +9,7 @@ use storage_api::{StoragedError, MAX_MOVES};
 
 use super::metadata::FORGET_SCRAPED;
 use super::scan::check_path;
-use super::user_state::{exists, is_in_use};
+use super::user_state::{exists, has_chosen_cover, is_in_use};
 use super::{invalid, optional, run, Audit, Context, Outcome};
 
 /// `scan.move_movies`. Files may have swapped their names, so every row first gives up its
@@ -223,7 +223,7 @@ pub(super) const IS_SCRAPED: &str = "(tmdb_id IS NOT NULL OR COALESCE(scraper_so
      OR COALESCE(javdb_id, '')<>'' OR COALESCE(javdb_url, '')<>'')";
 
 /// Removes what `metadata.clear_scraped` removes and what the scan read from the old name,
-/// but keeps pictures the user uploaded or picked from the library: those have no address.
+/// but keeps pictures the user has chosen.
 /// Whatever a movie without a source has was entered by the user, and so was a value that the
 /// source has not supplied.
 fn forget_scraped(tx: &Transaction<'_>, path: &str) -> Result<u64, StoragedError> {
@@ -234,10 +234,11 @@ fn forget_scraped(tx: &Transaction<'_>, path: &str) -> Result<u64, StoragedError
         format!("{column}=CASE WHEN {column} IN ({supplied}) THEN NULL ELSE {column} END")
     });
     let edited = edited.join(", ");
+    let chosen_cover = has_chosen_cover();
     let scraped = format!(
         "UPDATE movies SET {FORGET_SCRAPED}, {edited}, \
-         cover_local=CASE WHEN COALESCE(cover_remote, '')='' THEN cover_local END, \
-         cover_remote=NULL, \
+         cover_local=CASE WHEN {chosen_cover} THEN cover_local END, \
+         cover_remote=CASE WHEN {chosen_cover} THEN cover_remote END, \
          fanart_local=CASE WHEN instr(fanart_local, '://')=0 THEN fanart_local END \
          WHERE path=? AND {IS_SCRAPED}"
     );

@@ -18,7 +18,7 @@ const SET_BACKDROP: &str = "artwork.set_folder_backdrop";
 type App = TestApp<artwork::Artwork>;
 
 fn key(url: &str) -> String {
-    artwork::keys::digest(url)
+    artwork::keys::chosen(url)
 }
 
 async fn upload(app: &App, movie_id: i64, name: &str, content: &[u8]) -> Reply {
@@ -50,6 +50,16 @@ async fn a_url_becomes_the_cover_of_one_movie() {
     let cached = app.get(&format!("/api/cached-cover/{}", key(NEW))).await;
     assert_eq!(size(&cached.body), (500, 750));
     assert_eq!(cached.headers["content-type"], "image/jpeg");
+
+    // DIFF-134：用户选的封面，键与刮削到的不同；文件丢失后同样能补回来。
+    assert_eq!(key(NEW), format!("user-{}", artwork::keys::digest(NEW)));
+    let update = "UPDATE movies SET cover_remote=";
+    let update = format!("{update}'{NEW}', cover_local='{}' WHERE id=1", key(NEW));
+    fixture.write(&update);
+    let name = format!("covers/{}.jpg", key(NEW));
+    std::fs::remove_file(fixture.data(&name)).unwrap();
+    assert_eq!(size(&app.get("/api/cover/1").await.body), (500, 750));
+    assert!(fixture.data(&name).exists());
 }
 
 // DIFF-080：下载失败时报错，不改数据库，也不留下文件。
@@ -251,8 +261,9 @@ async fn other_modules_fetch_a_picture_once_and_get_its_path() {
     let still = json!({ "kind": "still", "url": NEW });
     let fetch = || app.post("/internal/artwork/fetch", still.clone());
     let (first, second) = tokio::join!(fetch(), fetch());
-    let path = fixture.data(&format!("stills/{}.jpg", key(NEW)));
-    let expected = json!({ "key": key(NEW), "path": path.to_str().unwrap() });
+    let key = artwork::keys::digest(NEW);
+    let path = fixture.data(&format!("stills/{key}.jpg"));
+    let expected = json!({ "key": key, "path": path.to_str().unwrap() });
     assert_eq!(first.json(), expected);
     assert_eq!(second.json(), expected);
     assert_eq!(fetch().await.json(), expected);

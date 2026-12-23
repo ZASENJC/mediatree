@@ -2,13 +2,16 @@
 //! `main.py:714-760`). Files are downloaded and stored before any of these run.
 
 use rusqlite::Transaction;
-use storage_api::args::{SetCoverLocal, SetFolderBackdrop, SetFolderCover, SetMovieCover};
+use storage_api::args::{
+    SetCoverLocal, SetFolderBackdrop, SetFolderCover, SetMovieCover, CHOSEN_COVER,
+};
 use storage_api::{ErrorCode, StoragedError};
 
 use super::{invalid, main_subtree, run, subtree, Context, Outcome, MAIN_ONLY};
 
-/// `artwork.set_cover_local`. The address check keeps a slow download from replacing a
-/// cover that a newer scrape or the user chose meanwhile.
+/// `artwork.set_cover_local`, for a scraped cover. The address check keeps a slow download from
+/// replacing one that a newer scrape or the user chose meanwhile. The user may also have
+/// chosen the same address.
 pub fn set_cover_local(
     tx: &Transaction<'_>,
     args: &SetCoverLocal,
@@ -17,7 +20,8 @@ pub fn set_cover_local(
     ctx.check_root(&args.media_root)?;
     let sql = format!(
         "UPDATE movies SET cover_local=? \
-         WHERE id=? AND media_root=? AND cover_remote=? AND {MAIN_ONLY}"
+         WHERE id=? AND media_root=? AND cover_remote=? AND {MAIN_ONLY} \
+           AND COALESCE(cover_local, '') NOT LIKE '{CHOSEN_COVER}%'"
     );
     let mut updated = 0;
     for id in &args.movie_ids {

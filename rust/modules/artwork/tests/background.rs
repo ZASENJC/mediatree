@@ -61,14 +61,14 @@ async fn an_applied_cover_is_stored_for_exactly_the_listed_movies() {
         .upstream
         .image(POSTER, picture(1000, 1500, ImageFormat::Jpeg));
     let _app = fixture.mount().await;
-    fixture.applied(&[2], "");
-    fixture.applied(&[2], "https://image.tmdb.org/t/p/none.jpg");
-    fixture.applied(&[2, 6], POSTER);
+    fixture.applied(&[5], "");
+    fixture.applied(&[5], "https://image.tmdb.org/t/p/none.jpg");
+    fixture.applied(&[5, 6], POSTER);
     // 同一事件重复投递时不再下载。
-    let last = fixture.applied(&[2, 6], POSTER);
+    let last = fixture.applied(&[5, 6], POSTER);
     fixture.handled(EventType::MetadataApplied, last).await;
     let written = json!({
-        "media_root": fixture.library(), "movie_ids": [2, 6],
+        "media_root": fixture.library(), "movie_ids": [5, 6],
         "cover_remote": POSTER, "cover_local": keys::digest(POSTER),
     });
     let commands = fixture.world.storaged().args_of(SET_COVER);
@@ -76,6 +76,54 @@ async fn an_applied_cover_is_stored_for_exactly_the_listed_movies() {
     assert_eq!(fixture.upstream.hits(), 2);
     let cover = fixture.data(&format!("covers/{}.jpg", keys::digest(POSTER)));
     assert_eq!(size(&std::fs::read(cover).unwrap()), (500, 750));
+}
+
+/// 影片 2 的封面是目录里的 `poster.jpg`，影片 5 用的是别的图片。
+#[tokio::test]
+async fn diff_134_only_rescraping_replaces_a_cover_in_the_folder() {
+    let fixture = Fixture::new().await;
+    fixture
+        .upstream
+        .image(POSTER, picture(300, 450, ImageFormat::Jpeg));
+    let still = fixture.media("Anime/S_1/scene.jpg");
+    fixture.write(&format!(
+        "UPDATE movies SET cover_local='{}' WHERE id=5",
+        still.display()
+    ));
+    let _app = fixture.mount().await;
+    fixture.applied(&[2], POSTER);
+    fixture.applied(&[2, 5], POSTER);
+    let data = json!({
+        "media_root": fixture.library(), "movie_ids": [2, 5],
+        "cover_remote": POSTER, "replace": true,
+    });
+    let host = fixture.world.host();
+    let last = host.emit(EventType::MetadataApplied, "", data);
+    fixture.handled(EventType::MetadataApplied, last).await;
+    let written = fixture.world.storaged().args_of(SET_COVER);
+    let written: Vec<_> = written.iter().map(|args| &args["movie_ids"]).collect();
+    assert_eq!(written, [&json!([5]), &json!([2, 5])]);
+}
+
+/// 扫描去掉了误用的图片，来源封面还在缓存里。
+#[tokio::test]
+async fn diff_134_a_scan_brings_back_the_scraped_cover() {
+    let fixture = Fixture::new().await;
+    let _app = fixture.mount().await;
+    fixture.scanned("Anime", Value::Null).await;
+    assert!(fixture.world.storaged().args_of(SET_COVER).is_empty());
+
+    let gone = "https://image.tmdb.org/t/p/gone.jpg";
+    let key = keys::digest(gone);
+    fixture.put(&format!("covers/{key}.jpg"), b"picture", 0);
+    fixture.scanned("Off", Value::Null).await;
+    fixture.scanned("Anime", json!("媒体根目录不可用")).await;
+    let expected = json!({
+        "media_root": fixture.library(), "movie_ids": [6], "cover_remote": gone,
+        "cover_local": key,
+    });
+    assert_eq!(fixture.world.storaged().args_of(SET_COVER), [expected]);
+    assert_eq!(fixture.upstream.hits(), 0);
 }
 
 #[tokio::test]
@@ -86,7 +134,7 @@ async fn a_cover_waits_until_storage_is_back() {
         .image(POSTER, picture(300, 450, ImageFormat::Jpeg));
     fixture.world.storaged().reject(SET_COVER, 500, "internal");
     let _app = fixture.mount().await;
-    let seq = fixture.applied(&[2], POSTER);
+    let seq = fixture.applied(&[6], POSTER);
     let tried = || fixture.world.storaged().args_of(SET_COVER).len();
     eventually("the command is tried again", || tried() >= 2).await;
     assert!(fixture.world.host().committed(EventType::MetadataApplied) < seq);
@@ -124,7 +172,7 @@ async fn killed_processes_leave_no_partial_cover_and_the_next_one_goes_on() {
     fixture.world = fixture.world.with_env("MT_NET_REPLAY_DIR", &tape);
     let mut last = 0;
     for url in &urls {
-        last = fixture.applied(&[2], url);
+        last = fixture.applied(&[6], url);
     }
     let covers = fixture.data("covers");
     let committed = || {
@@ -211,7 +259,7 @@ impl Shelves {
                 keys::continue_snapshot(&film, &metadata)
             ),
         ];
-        let left_over = ["covers/", "stills/", "stills/continue/"]
+        let left_over = ["covers/", "covers/user-", "stills/", "stills/continue/"]
             .map(|shelf| format!("{shelf}00000000000000ff"));
         let name = |key: String| format!("{key}.jpg");
         let shelves = Self {
@@ -306,10 +354,8 @@ async fn an_uploaded_cover_is_kept_as_long_as_a_movie_uses_it() {
         let reply = app.send(request.body(Body::from(body)).unwrap()).await;
         let key = reply.json()["cover_local"].as_str().unwrap().to_owned();
         // 替身不写数据库，这里代它写。
-        let (connection, _) = mt_store::open_and_migrate(&fixture.database()).unwrap();
         let update = "UPDATE movies SET cover_remote=NULL, cover_local=";
-        let update = format!("{update}'{key}' WHERE id=1");
-        connection.execute_batch(&update).unwrap();
+        fixture.write(&format!("{update}'{key}' WHERE id=1"));
         let name = format!("covers/{key}.jpg");
         let saved = std::fs::read(fixture.data(&name)).unwrap();
         fixture.put(&name, &saved, 400);

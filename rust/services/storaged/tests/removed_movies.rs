@@ -122,12 +122,12 @@ fn a_movie_that_comes_back_elsewhere_loses_only_what_the_old_name_said() {
     lease.run(&service, RESTORE, args);
     let sql = "SELECT id, path, title, tmdb_id, overview, cover_local, fanart_local \
                FROM movies WHERE media_root='/a' ORDER BY id";
-    let (cover, backdrop) = ("/a/x/poster.jpg", "0123456789abcdef");
+    let backdrop = "0123456789abcdef";
     assert_eq!(
         rows(&service, sql),
         [
             json!([1, "/a/y/1.mkv", "One", 11, "Text", null, backdrop]),
-            json!([2, "/a/x/2.mkv", null, null, null, cover, backdrop]),
+            json!([2, "/a/x/2.mkv", null, null, null, null, backdrop]),
         ]
     );
     let progress = "SELECT COUNT(*) FROM user_data WHERE item_id='1'";

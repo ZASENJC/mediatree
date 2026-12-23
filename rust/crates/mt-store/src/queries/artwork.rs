@@ -1,5 +1,7 @@
 //! What the artwork module reads (`routers/media.py:76-180`, `main.py:640-760`).
 
+use std::collections::BTreeMap;
+
 use rusqlite::Connection;
 
 use crate::pyjson::Value;
@@ -120,6 +122,28 @@ pub fn artwork_references(
         });
     }
     Ok(())
+}
+
+/// The movies of a library that only have the address of a cover, by that address.
+///
+/// # Errors
+///
+/// Propagates SQLite failures.
+pub fn missing_covers(
+    conn: &Connection,
+    media_root: &str,
+) -> Result<BTreeMap<String, Vec<i64>>, QueryError> {
+    let mut statement = conn.prepare(
+        "SELECT cover_remote, id FROM movies \
+         WHERE media_root=? AND COALESCE(cover_local, '')='' AND cover_remote LIKE 'http%' \
+         ORDER BY id",
+    )?;
+    let mut covers: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    let mut rows = statement.query([media_root])?;
+    while let Some(row) = rows.next()? {
+        covers.entry(row.get(0)?).or_default().push(row.get(1)?);
+    }
+    Ok(covers)
 }
 
 /// Whether a movie of `media_root` has `path` recorded as one of its images.

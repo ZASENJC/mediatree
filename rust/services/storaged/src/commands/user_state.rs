@@ -4,9 +4,10 @@
 use mt_store::sql::{duration_seconds_for_progress, py_int};
 use rusqlite::Transaction;
 use serde_json::json;
-use storage_api::args::SaveProgress;
+use storage_api::args::{SaveProgress, CHOSEN_COVER};
 use storage_api::StoragedError;
 
+use super::moves::IS_SCRAPED;
 use super::{optional, run, Outcome};
 use crate::error::sqlite_error;
 
@@ -137,6 +138,20 @@ pub fn clear_watched(tx: &Transaction<'_>, movie_id: i64) -> Result<(), Storaged
         rusqlite::params![if finished { 0 } else { ticks }, WEB_USER_ID, item],
     )?;
     Ok(())
+}
+
+/// A cover the user has chosen, as a predicate on `movies`. Scraped ones are keys as well, and
+/// have an address. An upload has none, and what was chosen by address has a key of its own.
+///
+/// Before DIFF-134 the latter looked like a scraped one, which only a movie without a match
+/// cannot have. Python stored the path of a picked picture as an address; a later scan may
+/// have replaced the key, so whatever is there stays.
+pub(super) fn has_chosen_cover() -> String {
+    format!(
+        "COALESCE(cover_local!='' AND (instr(cover_remote, '/')=1 \
+           OR instr(cover_local, '/')=0 AND (COALESCE(cover_remote, '')='' \
+             OR cover_local LIKE '{CHOSEN_COVER}%' OR NOT {IS_SCRAPED})), 0)"
+    )
 }
 
 /// Whether a movie was played, by the web player or according to the user.

@@ -215,7 +215,8 @@ impl Artwork {
             self.keep(&key, raw, Recipe::COVER).await?;
             return Ok(Chosen { key, remote: None });
         }
-        let key = self.downloads.store(Shelf::Covers, url).await?;
+        let key = keys::chosen(url);
+        self.downloads.store(Shelf::Covers, &key, url).await?;
         let remote = Some(url.to_owned());
         Ok(Chosen { key, remote })
     }

@@ -9,7 +9,6 @@ use tokio::time::Instant;
 
 use crate::files::{Files, Shelf};
 use crate::flights::Flights;
-use crate::keys;
 use crate::picture::Recipe;
 use crate::render::Renderer;
 
@@ -93,15 +92,15 @@ impl Downloads {
         }
     }
 
-    /// 返回缓存键 `md5(url)[:16]`。文件已存在时不联网，同一地址同时只下载一次。
-    pub async fn store(&self, shelf: Shelf, url: &str) -> Result<String, FetchError> {
+    /// 按给定的键存盘。文件已存在时不联网，同一个键同时只下载一次。
+    pub async fn store(&self, shelf: Shelf, key: &str, url: &str) -> Result<(), FetchError> {
         let terms = Terms {
             headers: &[],
             silence: STORE_TIMEOUT,
             skip_failed: false,
         };
-        match self.fetch(shelf, url, terms).await? {
-            Fetched::Saved => Ok(keys::digest(url)),
+        match self.fetch(shelf, key, url, terms).await? {
+            Fetched::Saved => Ok(()),
             Fetched::Unsaved { reason, .. } => Err(FetchError::Store(reason)),
         }
     }
@@ -110,6 +109,7 @@ impl Downloads {
     pub async fn restore(
         &self,
         shelf: Shelf,
+        key: &str,
         url: &str,
         headers: &[(String, String)],
     ) -> Result<Fetched, FetchError> {
@@ -118,7 +118,7 @@ impl Downloads {
             silence: IMAGE_TIMEOUT,
             skip_failed: true,
         };
-        self.fetch(shelf, url, terms).await
+        self.fetch(shelf, key, url, terms).await
     }
 
     /// 原样取回，不存盘。刚失败过的地址直接放弃。
@@ -131,12 +131,12 @@ impl Downloads {
     async fn fetch(
         &self,
         shelf: Shelf,
+        key: &str,
         url: &str,
         terms: Terms<'_>,
     ) -> Result<Fetched, FetchError> {
-        let key = keys::digest(url);
         let flight = format!("{}/{key}", shelf.directory());
-        let work = self.download(shelf, url, &key, terms);
+        let work = self.download(shelf, url, key, terms);
         self.flights.run(flight, work).await
     }
 

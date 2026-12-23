@@ -140,6 +140,45 @@ fn a_late_download_never_replaces_a_newer_cover() {
     );
 }
 
+/// Only rescraping, which replaces everything, takes a cover that the user has chosen.
+#[test]
+fn diff_134_automatic_scraping_keeps_a_chosen_cover() {
+    let (_scratch, service) = seeded("chosen-cover");
+    seed(
+        &service,
+        "UPDATE movies SET cover_remote=NULL WHERE id=1;
+         UPDATE movies SET cover_local='user-k0' WHERE id=2;",
+    );
+    let covers = || {
+        let sql = "SELECT id, cover_remote, cover_local FROM movies WHERE id IN (1, 2, 4)";
+        rows(&service, sql)
+    };
+    let scrape = |address: &str, replace: bool| {
+        for id in [1, 2, 4] {
+            let fields = json!({ "cover_remote": address, "source": "tmdb" });
+            let args =
+                json!({ "movie_id": id, "media_root": "/a", "fields": fields, "replace": replace });
+            run(&service, "metadata.apply_movie", args);
+        }
+        let args = json!({
+            "media_root": "/a", "movie_ids": [1, 2, 4], "cover_remote": address, "cover_local": "k1",
+        });
+        run(&service, "artwork.set_cover_local", args);
+    };
+    // The address that the user chose may be the one that is found.
+    for address in ["u1", "u0"] {
+        scrape(address, false);
+        let expected = [
+            json!([1, null, "k0"]),
+            json!([2, "u0", "user-k0"]),
+            json!([4, address, "k1"]),
+        ];
+        assert_eq!(covers(), expected, "{address}");
+    }
+    scrape("u1", true);
+    assert_eq!(covers(), [1, 2, 4].map(|id| json!([id, "u1", "k1"])));
+}
+
 /// DIFF-030 and DIFF-085: extras and similar names are left alone.
 #[test]
 fn chosen_artwork_reaches_the_folder_and_nothing_else() {
