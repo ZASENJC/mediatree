@@ -21,6 +21,7 @@ import { createShellHistory, type ShellHistory } from './history'
 import { createFeatureLoader } from './loaders'
 import { FeatureRuntime, PlaybackLock, PLAYBACK_FEATURE_IDS } from './runtime'
 import { SafePointGate } from './safePoint'
+import { signOutOnExpiry } from './sessionExpiry'
 import { ManifestManager, type ShellManifestStatus } from './manifestState'
 import { builtinDescriptors, createBuiltinRegistry, BUILTIN_BUNDLE_VERSION } from './builtinBundle'
 import { createPlaybackMonitor, type PlaybackMonitor } from './playbackMonitor'
@@ -392,6 +393,8 @@ export function createShell(options: CreateShellOptions = {}): Shell {
       importMap: () => shellImportMap({ BASE_URL: '/' }).imports,
     },
   }
+
+  signOutOnExpiry(shell)
 
   const host = globalThis as { __MT_SHELL__?: ShellDiagnostics }
   host.__MT_SHELL__ = shell.diagnostics

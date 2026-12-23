@@ -4,7 +4,7 @@ import { callApi, findMovie, openSettings, PASSWORD, supports, USER } from './he
 test.describe('登录', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test('未登录打开深链接时显示登录页，密码不对有提示，登录后进入首页', async ({ page }) => {
+  test('未登录打开深链接时显示登录页，密码不对有提示，登录后回到原来的页面', async ({ page }) => {
     await page.goto('/favorites')
     await page.getByPlaceholder('输入账号').fill(USER)
     await page.getByPlaceholder('输入密码').fill('wrong-password')
@@ -14,6 +14,7 @@ test.describe('登录', () => {
     await page.getByPlaceholder('输入密码').fill(PASSWORD)
     await page.getByRole('button', { name: '登录' }).click()
     await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/favorites$/)
   })
 })
 
@@ -105,11 +106,21 @@ test('首页改了文件夹，进去就是新内容；在详情页收藏后回�
   // 反过来：在文件夹页取消已看，回到首页也跟着变。
   await page.goBack()
   await episodes.first().hover()
+  const saved = page.waitForResponse(res => res.request().method() !== 'GET' && res.url().includes('/watched'))
   await episodes.first().getByRole('button', { name: '取消已看' }).click()
+  await saved
   await expect(watched).toHaveCount(count - 1)
   await page.goBack()
   await expect(card.getByRole('button', { name: '标记已看' })).toBeAttached()
   await expect(card.getByTitle('未观看 1 集')).toBeVisible()
+
+  // 在文件夹页改标题，当前页也要跟着变。
+  await openFolder()
+  await episodes.first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+  await page.locator('.glass-modal input').first().fill('第一集（改）')
+  await page.locator('.glass-modal').getByRole('button', { name: '保存' }).click()
+  await expect(page.locator('.folder-episode-grid')).toContainText('第一集（改）')
 })
 
 test('不存在的影片显示未找到', async ({ page }) => {
