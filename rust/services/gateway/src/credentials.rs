@@ -128,7 +128,8 @@ impl Gateway {
 
     /// Run `work`, which computes a password hash, when a slot is free. The slot and the
     /// failure count belong to the blocking task: a client that hangs up can neither free
-    /// the slot while the hash is still being computed nor avoid being counted.
+    /// the slot while the hash is still being computed nor avoid being counted. If it hangs
+    /// up before there is a slot, `work` never runs.
     async fn hashing<T: Send + 'static>(
         &self,
         work: impl FnOnce() -> T + Send + 'static,
@@ -343,3 +344,6 @@ fn text(body: &Value, key: &str) -> String {
     let value = body.get(key).and_then(Value::as_str);
     value.unwrap_or_default().to_owned()
 }
+
+#[cfg(test)]
+mod tests;

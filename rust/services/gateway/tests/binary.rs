@@ -255,9 +255,10 @@ async fn failed_logins_never_affect_somebody_who_is_signed_in() {
     }
 }
 
-/// Hanging up must neither hide the failures nor leave password hashes piling up.
+/// Password hashes nobody waits for must not pile up. That the failures still count is
+/// tested in `src/credentials/tests.rs`: how many of these get checked depends on the machine.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn logins_that_do_not_wait_for_the_answer_are_counted_too() {
+async fn logins_that_do_not_wait_for_the_answer_do_not_pile_up() {
     let stack = Stack::start("configured", &[]).await;
     let pid = stack.binary.child.id().unwrap();
     let threads = || {
@@ -283,12 +284,6 @@ async fn logins_that_do_not_wait_for_the_answer_are_counted_too() {
         most = most.max(threads());
     }
     assert!(most <= idle + 8, "{idle} threads grew to {most}");
-    // At least five were counted: either the address still has to wait, or one more failure
-    // makes it wait again.
-    let next = stack.login("one more guess", "").await.status;
-    if next != 429 {
-        assert_eq!(stack.login(PASSWORD, "").await.status, 429);
-    }
 }
 
 /// DIFF-096
