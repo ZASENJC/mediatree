@@ -21,10 +21,11 @@ rm "$work/app/bin/mt-gateway"
 printf '#!/bin/sh\nMT_LISTEN=127.0.0.1:%s exec "%s"\n' "$port" "$app/bin/mt-gateway" > "$work/app/bin/mt-gateway"
 chmod +x "$work/app/bin/mt-gateway"
 ln -s "$root/frontend/dist" "$work/app/frontend/dist"
-# 不访问外网，刮削用仓库里录制的上游响应。
+# 不访问外网：刮削用仓库里录制的上游响应，更新用虚构的发布。
+node "$root/frontend/e2e/releaseRecordings.mjs" "$root/fixtures/upstream" "$work/upstream"
 env -u AUTH_USER -u AUTH_PASS -u TMDB_API_KEY -u TMDB_ACCESS_TOKEN \
   MEDIATREE_BASE_DIR="$work/app" DATA_DIR="$work/data" MEDIA_ROOT="$work/media" MT_RUN_ROOT="$work/run" \
-  PORT="$port" MT_NET_OFFLINE=1 MT_NET_REPLAY_DIR="$root/fixtures/upstream" \
+  PORT="$port" MT_NET_OFFLINE=1 MT_NET_REPLAY_DIR="$work/upstream" \
   "$work/app/bin/mt-host" &
 pid=$!
 wait "$pid"

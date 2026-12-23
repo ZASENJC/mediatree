@@ -57,7 +57,7 @@ impl Stack {
             dir,
             modules: Default::default(),
         };
-        eventually("ready", || async { harness.gateway.ready() }).await;
+        eventually("ready", || async { harness.gateway.informed() }).await;
         Self { host, harness }
     }
 
@@ -437,6 +437,68 @@ async fn the_event_stream_arrives_unbuffered_and_ends_with_the_gateway() {
     assert!(end.await.expect("ends at shutdown").is_none());
 }
 
+/// The next piece of a stream, `None` at its end.
+async fn piece(body: &mut axum::body::Body) -> Option<Vec<u8>> {
+    use http_body_util::BodyExt;
+    let frame = tokio::time::timeout(Duration::from_secs(5), body.frame()).await;
+    let data = frame.expect("a piece or the end in time")?.unwrap();
+    Some(data.into_data().unwrap().to_vec())
+}
+
+async fn still_open(body: &mut axum::body::Body) -> bool {
+    let next = tokio::time::timeout(Duration::from_millis(200), piece(body));
+    next.await.is_err()
+}
+
+#[tokio::test]
+async fn changed_credentials_end_event_streams_but_not_playback() {
+    const NEXT: &str = "AnotherPass99";
+    let stack = Stack::configured().await;
+    // The module has more to send but takes its time.
+    let mut film = Reply::bytes(200, "video/mp4", &[0; 100]);
+    film.chunks = vec![vec![0; 10]];
+    film.hold_open_ms = 60_000;
+    let playback = MockModule::start(stack.harness.dir.path(), "playback", film).await;
+    stack.host.publish("playback", 1, "ready", &playback.socket);
+    let harness = &stack.harness;
+    let open = |path: &'static str, authorization: String| {
+        let request = axum::http::Request::get(path)
+            .header("authorization", authorization)
+            .body(axum::body::Body::empty());
+        async move {
+            let response = harness.send(request.unwrap()).await;
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            let mut body = response.into_body();
+            assert!(piece(&mut body).await.is_some());
+            body
+        }
+    };
+    let (_, first) = stack.login("admin", PASSWORD).await;
+    let (_, second) = stack.login("admin", PASSWORD).await;
+    let mut events = [
+        open("/api/events", session(&first)).await,
+        open("/api/events", session(&second)).await,
+        open("/api/events", basic_header("admin", PASSWORD)).await,
+    ];
+    let mut film = open("/api/stream/5", session(&second)).await;
+    // Another setting changes the revision and concerns nobody's session.
+    stack.host.configure(|_| ());
+    for body in &mut events {
+        assert!(still_open(body).await);
+    }
+    let (status, _) = stack.change(&session(&first), PASSWORD, NEXT).await;
+    assert_eq!(status, StatusCode::OK);
+    for body in &mut events {
+        assert!(piece(body).await.is_none(), "ended by the change");
+    }
+
+    let (_, third) = stack.login("admin", NEXT).await;
+    let mut after = open("/api/events", session(&third)).await;
+    stack.host.configure(|stored| stored.auth_state = "lost");
+    assert!(piece(&mut after).await.is_none(), "ended with the account");
+    assert!(still_open(&mut film).await);
+}
+
 // ---- before and without the host ----
 
 #[tokio::test]
@@ -492,9 +554,10 @@ async fn internal_probes_need_the_token_and_are_not_public() {
     };
     let own = root_key().token("gateway", 1);
     let gateway = &stack.harness.gateway;
+    assert_eq!(internal(gateway, "/internal/ready", &own).await, 503);
+    gateway.set_ready();
     assert_eq!(internal(gateway, "/internal/ready", &own).await, 200);
     assert_eq!(internal(gateway, "/internal/ready", "guess").await, 401);
     let waiting = Arc::new(Gateway::starting(GatewayConfig::api_only("/tmp", "own")));
-    assert_eq!(internal(&waiting, "/internal/ready", "own").await, 503);
     assert_eq!(internal(&waiting, "/internal/health", "own").await, 200);
 }

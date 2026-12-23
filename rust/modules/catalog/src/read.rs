@@ -76,7 +76,7 @@ pub async fn folders(State(module): Module, params: Params) -> Answer {
 pub async fn movies(State(module): Module, mut params: Params) -> Answer {
     let query = MovieQuery {
         folder: params.string("folder", ""),
-        is_loose: false,
+        loose_in: None,
         tag: params.string("tag", ""),
         code: params.string("code", ""),
         actress: params.string("actress", ""),
@@ -110,11 +110,18 @@ pub async fn favorites(State(module): Module, mut params: Params) -> Answer {
     list(&module, params.finish(query)?).await
 }
 
-/// 直接放在媒体库根目录的影片。目录树里没有它们（DIFF-122）。
+/// 直接放在媒体库根目录的影片。目录树把它们归在名叫 `.` 的节点里（DIFF-122）。
 pub async fn loose_movies(State(module): Module, mut params: Params) -> Answer {
+    let media_root = params.string("media_root", "");
+    // 不指定库时与目录树一样，只列当前的媒体库。
+    let libraries = if media_root.is_empty() {
+        module.libraries().await.roots().to_vec()
+    } else {
+        Vec::new()
+    };
     let query = MovieQuery {
-        is_loose: true,
-        media_root: params.string("media_root", ""),
+        loose_in: Some(libraries),
+        media_root,
         sort: params.string("sort", "created_desc"),
         limit: params.int("limit", 50),
         offset: params.int("offset", 0),

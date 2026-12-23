@@ -324,6 +324,8 @@ export interface UpdateCheckResult {
   dockerhub_latest?: DockerHubLatestBaseline | null
   latest_sync_warning?: LatestSyncWarning | null
   versions: VersionEntry[]
+  /** 读不到版本列表的原因，旧后端没有。 */
+  error?: string
 }
 
 export interface UpdateStatus {

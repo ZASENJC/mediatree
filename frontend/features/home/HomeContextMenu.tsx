@@ -1,23 +1,3 @@
-/**
- * Instance-scoped context menu for the home package.
- *
- * `components/ContextMenu.tsx` keeps the open menu in a **module-level**
- * `activeOnClose` variable (`specs/frontend-inventory.md` §2.1 S8): mounting a
- * second menu closes the first, and the variable outlives whichever page opened
- * it. A feature package may not own that (`03-contracts.md` §9: every listener
- * has to be released by `dispose()`), so the home package gets its own instance:
- *
- * - no module-level state at all — two home roots cannot close each other's menu;
- * - `document` listeners are registered through `ctx.lifetime`, so
- *   `lifetime.stats().listeners` returns to zero after `dispose()`;
- * - the "ignore clicks until the menu is placed" deferral is a single
- *   `requestAnimationFrame` created by the package's frame scheduler instead of a
- *   bare `setTimeout(…, 0)` (B11 §4.1 lists that timer as a leak candidate).
- *
- * The look is byte-identical to `components/ContextMenu.tsx` on purpose: this is
- * a lifetime fix, not a redesign.
- */
-
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 export interface HomeContextMenuItem {
@@ -26,24 +6,11 @@ export interface HomeContextMenuItem {
   onClick: () => void
 }
 
-export interface HomeContextMenuDeps {
-  /** `ctx.lifetime.addEventListener`. */
-  addEventListener(
-    target: EventTarget,
-    type: string,
-    cb: EventListenerOrEventListenerObject,
-    options?: AddEventListenerOptions | boolean,
-  ): void
-  /** `FrameScheduler.request`. */
-  requestFrame(cb: (timestamp: number) => void): number
-}
-
 export interface HomeContextMenuProps {
   x: number
   y: number
   items: HomeContextMenuItem[]
   onClose: () => void
-  deps: HomeContextMenuDeps
 }
 
 const containerStyle: React.CSSProperties = {
@@ -87,7 +54,7 @@ const itemDangerHover: React.CSSProperties = {
   color: '#fecdd3',
 }
 
-export default function HomeContextMenu({ x, y, items, onClose, deps }: HomeContextMenuProps) {
+export default function HomeContextMenu({ x, y, items, onClose }: HomeContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
   const [hoverIdx, setHoverIdx] = useState(-1)
@@ -104,20 +71,18 @@ export default function HomeContextMenu({ x, y, items, onClose, deps }: HomeCont
   }, [x, y])
 
   useEffect(() => {
-    // Defer one frame so the click that opened the menu cannot immediately close
-    // it. The frame belongs to the package's scheduler: disposing mid-frame
-    // cancels the registration of the listeners as well.
-    let armed = false
-    deps.requestFrame(() => {
-      armed = true
-      const handler = () => onClose()
-      deps.addEventListener(document, 'click', handler)
-      deps.addEventListener(document, 'contextmenu', handler)
+    // 等一帧，免得打开菜单的那次点击又把它关掉。
+    const frame = requestAnimationFrame(() => {
+      document.addEventListener('click', onClose)
+      // 捕获阶段先关旧菜单，在另一张卡片上右键才能打开新的。
+      document.addEventListener('contextmenu', onClose, true)
     })
     return () => {
-      armed = false
+      cancelAnimationFrame(frame)
+      document.removeEventListener('click', onClose)
+      document.removeEventListener('contextmenu', onClose, true)
     }
-  }, [deps, onClose])
+  }, [onClose])
 
   return (
     <div ref={ref} role="menu" style={{ ...containerStyle, left: pos.x, top: pos.y }}>

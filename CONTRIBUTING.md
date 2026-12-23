@@ -45,7 +45,7 @@ cargo xtask check-all
 `rustup target add wasm32-wasip2`；改 `plugins/support` 时三个插件都要跑。
 
 ```bash
-cd rust/plugins/bangumi          && cargo test --locked   # plugins/{support,tmdb,javdatabase}、tools/{contract-harness,demo-p1} 同样
+cd rust/plugins/bangumi          && cargo test --locked   # plugins/{support,tmdb,javdatabase}、tools/contract-harness 同样
 cd rust/plugins/examples/hello-scraper && cargo build --locked --release --target wasm32-wasip2
 ```
 

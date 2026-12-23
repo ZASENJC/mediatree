@@ -88,8 +88,9 @@
 | `logs/mediatree.log`（2 MB × 3 轮转） | Python | 不变（由 host 聚合写入） |
 | `backups/` | 核心备份文件 | 不变 |
 | `scraper_plugins/<name>/<ver>/` | Python 插件 | 保留，但不再加载；界面显示“需要迁移”（DIFF-014） |
-| `releases/{current,previous,<ver>/}` | 应用包 | 布局不变；Rust 应用包的目录结构见第 7 节 |
+| `releases/{current,previous,<ver>/}` | 应用包 | 布局不变；Rust 应用包的目录结构见第 7 节。新增 `failed`（启动失败的版本和原因）与 `starting`（正在试启动的版本），由 host 写 |
 | `updates/{status.json,docker-update.log,mediatree-app-*.tar.gz}` | 更新器 | 不变 |
+| `removed/` | — | **新增**：扫描移除的影片存档，保留 180 天，文件回来时恢复（DIFF-121）；完整备份包含它。恢复完整备份时换下的一份留在 `removed.pre-restore/` |
 | `runtime.db` | — | **新增**：模块、代次、任务、事件、更新记录 |
 | `modules/<id>/<sha>/` | — | **新增**：热替换暂存区 |
 | `plugins/<name>/<ver>/plugin.wasm`、`plugins/cache/<name>.db` | — | **新增**：Wasm 插件及其缓存 |
@@ -119,11 +120,12 @@ GitHub Release 附带的文件：
 
 构建入口：`Dockerfile.rust`（镜像）、`scripts/build-rust-package.sh`（应用包、清单、签名），两者都用 `cargo xtask bundle` 组装目录。
 
-切换前的测试镜像用 `CHANNEL=rust-beta scripts/push-docker-release.sh` 发布，只打 `rust-beta` 标签，不动 `latest` 和版本号标签，旧版用户不会自动升级到它。把 `latest` 换成 Rust 镜像属于正式切换，须由用户另行确认。
+切换前的测试镜像用 `CHANNEL=rust-beta scripts/push-docker-release.sh` 发布，只打 `rust-beta` 标签，不动 `latest` 和版本号标签，旧版用户不会自动升级到它。正式切换前不要在 GitHub Releases 发布 Rust 版，预发布也不行：现有更新器会把列表里的每个版本都提示给用户。把 `latest` 换成 Rust 镜像属于正式切换，须由用户另行确认。
 
 - 应用包中**没有** `app/main.py`。旧 Python entrypoint 的 `valid_app_dir()` 会因此判定它无效（`docker/entrypoint.sh:19-22`），不会去启动它。
-- 新 entrypoint（由 `mt-host` 承担）的判定规则：目录中有 `bin/mt-host` 和 `VERSION`，且 `manifest.base_api` ≤ 镜像的 `BASE_API_VERSION`。遇到旧 Python 应用包（含 `app/main.py`）时视为无效，回退到镜像内置版本。版本比较沿用“镜像内置版本更高时优先使用镜像”的规则。
+- 新 entrypoint（由 `mt-host` 承担）的判定规则：目录中有 `bin/mt-host`、`VERSION` 和 `frontend/dist/index.html`，`manifest.platform` 与本机一致，且 `manifest.base_api` ≤ 镜像的 `BASE_API_VERSION`。遇到旧 Python 应用包（含 `app/main.py`）时视为无效，回退到镜像内置版本。版本比较沿用“镜像内置版本更高时优先使用镜像”的规则。
 - 镜像必须保持不变的约定：`/app/data` 数据卷、`PORT` 环境变量、uid/gid 1000、`HEALTHCHECK curl /api/health`、`MEDIA_ROOT` / `DATA_DIR` 环境变量、`INCLUDE_FULL_CJK_FONTS` / `INCLUDE_EMOJI_FONT` / `INCLUDE_DOCKER_CLI` 构建参数、`fonts-wqy-microhei`、`ffmpeg`。这样旧 Python 更新器回放容器配置时，能正确拉起 Rust 镜像。
+- `HEALTHCHECK` 固定访问 `127.0.0.1:$PORT`。改端口用 `PORT`；`MT_LISTEN` 只供测试和特殊部署使用，把它改成别的端口或非回环地址时要同时改健康检查。
 
 ## 8. 回退到 Python 镜像的保证
 

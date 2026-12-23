@@ -427,7 +427,7 @@ impl Gateway {
             tracing::info!(state = ?next.phase, "account state");
         }
         let next = Arc::new(next);
-        self.auth.store(Arc::clone(&next));
+        self.put_in_force(Arc::clone(&next));
         Ok(next)
     }
 }

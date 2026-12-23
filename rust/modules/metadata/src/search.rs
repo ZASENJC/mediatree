@@ -14,6 +14,7 @@ use mt_store::queries::metadata::movie_artwork;
 use sdk::web::{self, Failure, JsonObject, Params};
 use serde_json::{json, Value};
 
+use crate::fields::member;
 use crate::manual::{check_javdatabase, entry_of, refused, text_of};
 use crate::module::Metadata;
 use crate::plugin::Context;
@@ -48,13 +49,6 @@ fn candidate(wire: &Value, scraper: &str) -> Value {
         "score": get("score"),
         "scraper": scraper,
     })
-}
-
-fn member<'a>(value: &'a PyValue, key: &str) -> Option<&'a PyValue> {
-    match value {
-        PyValue::Object(pairs) => pairs.iter().find(|(name, _)| name == key).map(|(_, v)| v),
-        _ => None,
-    }
 }
 
 fn list<'a>(value: &'a PyValue, key: &str) -> &'a [PyValue] {

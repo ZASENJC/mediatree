@@ -95,6 +95,7 @@ async fn closed(client: &mut TcpStream, limit: Duration) -> bool {
 const SOON: Duration = Duration::from_secs(5);
 const BRIEFLY: Duration = Duration::from_millis(50);
 
+/// DIFF-124
 #[tokio::test]
 async fn only_an_unfinished_request_head_runs_out_of_time() {
     let server = start(limits(100)).await;
@@ -126,6 +127,7 @@ async fn only_an_unfinished_request_head_runs_out_of_time() {
     assert!(answer(&mut idle).await.ends_with("quick"));
 }
 
+/// DIFF-124
 #[tokio::test]
 async fn unfinished_heads_make_room_first_and_a_signed_in_request_never_does() {
     let limits = Limits {
@@ -159,6 +161,7 @@ async fn unfinished_heads_make_room_first_and_a_signed_in_request_never_does() {
     }
 }
 
+/// DIFF-124
 #[tokio::test]
 async fn an_upload_may_take_long_but_not_stop() {
     let server = start(limits(10)).await;

@@ -121,7 +121,7 @@ export const platformApi = {
   saveBackupSchedule: (data: Pick<BackupSchedule, 'enabled' | 'interval_hours' | 'keep'>) =>
     request<BackupSchedule>('/backup/schedule', post(data)),
 
-  backups: () => request<{ backups: BackupFile[] }>('/backups', probe).then(data => data.backups),
+  backups: () => request<{ backups: BackupFile[]; note?: string }>('/backups', probe),
 
   startBackup: () => request<Task>('/backups', post()),
 

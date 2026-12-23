@@ -1,5 +1,6 @@
-//! The application directory (`05-data-compat.md` §7): what there is to run.
+//! The application directory: what there is to run.
 
+use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 
 use contracts::manifest::{ModuleKind, ModuleManifest};
@@ -60,17 +61,17 @@ impl Application {
         ))
     }
 
-    /// The public HTTP server, listening on `port`.
+    /// The public HTTP server, listening on `listen`.
     ///
     /// # Errors
     ///
     /// Its program is missing.
-    pub fn gateway(&self, port: u16) -> Result<ModuleSpec, String> {
+    pub fn gateway(&self, listen: SocketAddr) -> Result<ModuleSpec, String> {
         let dist = self.root.join("frontend/dist");
         let gateway = self.core_service(GATEWAY)?;
         Ok(gateway
             .with_env("MT_DIST_DIR", dist.to_string_lossy())
-            .with_env("MT_LISTEN", format!("0.0.0.0:{port}")))
+            .with_env("MT_LISTEN", listen.to_string()))
     }
 
     fn core_service(&self, manifest: &str) -> Result<ModuleSpec, String> {
@@ -254,8 +255,9 @@ pub(crate) mod tests {
         assert_eq!(storaged.env, [switch]);
         assert_eq!(storaged.manifest.version, "1.2.00");
         assert_eq!(storaged.policy, Policy::CoreService);
-        let gateway = application.gateway(27580).expect("gateway");
-        let listen = ("MT_LISTEN".to_string(), "0.0.0.0:27580".to_string());
+        let address = SocketAddr::from(([127, 0, 0, 1], 27580));
+        let gateway = application.gateway(address).expect("gateway");
+        let listen = ("MT_LISTEN".to_string(), "127.0.0.1:27580".to_string());
         assert!(gateway.env.contains(&listen));
         assert!(gateway.manifest.may_read_config("auth_password_hash"));
     }

@@ -6,6 +6,7 @@ use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -17,11 +18,15 @@ pub const TOKEN: &str = "not-a-real-token";
 /// `admin:a-test-password`
 const LOGIN: &str = "Basic YWRtaW46YS10ZXN0LXBhc3N3b3Jk";
 
+/// 几套安装同时编译插件，会超过 host 等插件就绪的 30 秒。
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 pub struct Installation {
     host: Child,
     directory: PathBuf,
     port: u16,
     _temporary: tempfile::TempDir,
+    _alone: MutexGuard<'static, ()>,
 }
 
 impl Drop for Installation {
@@ -43,6 +48,8 @@ impl Drop for Installation {
 impl Installation {
     /// 带三个内置插件，数据库的初始内容是 `seed`。返回时可以请求本模块的接口。
     pub fn start(seed: &Seed) -> Self {
+        let alone = ONE_AT_A_TIME.lock();
+        let alone = alone.unwrap_or_else(PoisonError::into_inner);
         let temporary = tempfile::Builder::new()
             .permissions(fs::Permissions::from_mode(0o700))
             .tempdir_in("/tmp")
@@ -79,6 +86,7 @@ impl Installation {
             directory,
             port,
             _temporary: temporary,
+            _alone: alone,
         };
         home.until("the module", |home| home.get("/api/scrapers").0 == 200);
         home
@@ -147,13 +155,7 @@ impl Installation {
 
 /// 按发布包的布局摆放程序和插件。
 fn lay_out(app: &Path) {
-    let programs = [
-        "mt-host",
-        "mt-storaged",
-        "mt-gateway",
-        "mt-plugin-runner",
-        "plugin-runner",
-    ];
+    let programs = ["mt-host", "mt-storaged", "mt-gateway", "mt-plugin-runner"];
     let packages = ["host", "storaged", "gateway", "plugin-runner"];
     let packages: Vec<_> = packages
         .iter()

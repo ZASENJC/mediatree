@@ -11,9 +11,9 @@ use support::{manifest, Harness};
 const GET: Method = Method::GET;
 const POST: Method = Method::POST;
 
-/// **Acceptance 4**: `/api/version`'s eight keys, in B9 Q5's order, spelled exactly.
+/// `/api/version` answers with Python's keys in Python's order.
 #[tokio::test]
-async fn api_version_returns_the_eight_keys_in_b9_order() {
+async fn api_version_returns_the_eight_keys_in_order() {
     let harness = Harness::new().await;
     // Public: no `x-mt-auth` header at all, which is what `security.py:39` means.
     let (status, body) = harness.public(GET, "/api/version", None, None).await;
@@ -32,7 +32,7 @@ async fn api_version_returns_the_eight_keys_in_b9_order() {
             "overlay_is_outdated",
             "status_note",
         ],
-        "B9 Q5 fixes these eight keys and their order"
+        "the keys and their order are fixed"
     );
     assert_eq!(object["version"], "1.1.01");
     assert_eq!(object["effective_version"], "1.1.01");
@@ -83,7 +83,7 @@ async fn api_config_get_masks_the_token_and_keeps_pythons_key_order() {
     let text = serde_json::to_string(&body).expect("serialize");
     assert!(!text.contains("0123456789abcdef"));
 
-    // Without `x-mt-auth` the route is closed (`03 §3.2` double insurance).
+    // Without `x-mt-auth` the route is closed.
     let (status, body) = harness.public(GET, "/api/config", None, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["detail"], "Unauthorized");
@@ -168,7 +168,7 @@ async fn api_config_post_refuses_a_bad_number_like_python() {
     assert!(detail.contains("不是有效数字"), "{detail}");
 }
 
-/// **Acceptance 3 (DIFF-006)**: a corrupt `config.json` refuses to start the host.
+/// DIFF-006: a corrupt `config.json` refuses to start the host.
 ///
 /// The refusal happens at the config service, which is the first thing the host
 /// builds: if [`ConfigFile::load`] returns an error, `main` exits non-zero and
@@ -253,7 +253,6 @@ async fn api_capabilities_reports_availability_and_cycles() {
                 .expect("register");
         }
         registry.set_generation("alpha", 1);
-        assert!(!registry.can_activate("alpha"));
     }
     let uri = "/api/capabilities";
     let (status, body) = harness.public(GET, uri, Some("app"), None).await;

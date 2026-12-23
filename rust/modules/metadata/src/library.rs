@@ -436,7 +436,7 @@ impl Metadata {
         }
         if let Some(season) = season {
             let files = self.files(library, folder).await;
-            match self.match_season(source, season, &files).await {
+            match self.match_season(source, season, &files, true).await {
                 Ok(Some(episodes)) => write.episodes = episodes,
                 Ok(None) => merge = Some(season),
                 Err(error) => return job.failed(folder, &error),

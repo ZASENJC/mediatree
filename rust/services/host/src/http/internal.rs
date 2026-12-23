@@ -16,6 +16,19 @@ pub(super) async fn health() -> Json<Value> {
     Json(json!({ "ok": true }))
 }
 
+/// Ends everything and lets the launcher choose the version to start. Asking again while
+/// that goes on changes nothing.
+pub(super) async fn restart(
+    State(state): State<Arc<AppState>>,
+    caller: Caller,
+    // Read because leaving it unread would reset the connection before the answer arrives.
+    _body: axum::body::Bytes,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    caller.only(&["updater"])?;
+    state.restart.notify_one();
+    Ok((StatusCode::ACCEPTED, Json(json!({ "ok": true }))))
+}
+
 pub(super) async fn modules(State(state): State<Arc<AppState>>, _caller: Caller) -> Json<Value> {
     let modules: Vec<Value> = state
         .supervisor
@@ -98,8 +111,8 @@ pub(super) async fn resolve(
             ),
         ));
     }
-    let resolution = registry.resolve(&query.capability, true);
-    let provider = resolution.provider();
+    let provider = registry.resolve(&query.capability);
+    let provider = provider.as_ref();
     let token = provider
         .filter(|provider| !matches!(provider.module.as_str(), "host" | "storaged"))
         .map(|provider| {

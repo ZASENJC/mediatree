@@ -11,7 +11,8 @@ fn admin() -> String {
     basic_header("b8admin", "B8MatrixPass1")
 }
 
-/// Measured on Python 1.1.02 with a signed-in client.
+/// Measured on Python 1.1.02 with a signed-in client, except for the redirect target:
+/// DIFF-098 keeps the `Host` header, which anyone can forge, out of it.
 #[tokio::test]
 async fn wrong_methods_and_trailing_slashes_are_not_unknown_routes() {
     let harness = Harness::start(HarnessConfig::configured()).await;
@@ -38,7 +39,7 @@ async fn wrong_methods_and_trailing_slashes_are_not_unknown_routes() {
         ("GET", "/api/nope", 404, None),
         ("GET", "/api/stream/", 404, None),
     ] {
-        let signed_in = [("authorization", admin.as_str())];
+        let signed_in = [("authorization", admin.as_str()), ("host", "evil.example")];
         let (actual, headers, _) = harness.request(method, path, &signed_in, None).await;
         assert_eq!(actual, status, "{method} {path}");
         if let Some((name, value)) = header {
@@ -52,6 +53,7 @@ async fn wrong_methods_and_trailing_slashes_are_not_unknown_routes() {
     }
 }
 
+/// DIFF-054
 #[tokio::test]
 async fn a_font_without_a_name_does_not_exist() {
     let harness = Harness::start(HarnessConfig::configured()).await;
@@ -66,6 +68,29 @@ async fn a_font_without_a_name_does_not_exist() {
             assert_eq!(status, stranger, "{method} {path} without a session");
         }
     }
+}
+
+/// DIFF-097
+#[tokio::test]
+async fn head_answers_like_get_without_the_body() {
+    let config = HarnessConfig::configured()
+        .with_index("<html></html>")
+        .with_module("catalog", Reply::json(r#"{"movies":[]}"#))
+        .with_module("playback", Reply::bytes(200, "video/mp4", b"film"));
+    let harness = Harness::start(config).await;
+    let admin = admin();
+    let signed_in = [("authorization", admin.as_str())];
+    for path in ["/api/folders", "/api/stream/5", "/api/auth/status"] {
+        let get = harness.request("GET", path, &signed_in, None).await;
+        let head = harness.request("HEAD", path, &signed_in, None).await;
+        assert_eq!(get.0, StatusCode::OK, "{path}");
+        assert_eq!((head.0, &head.1), (get.0, &get.1), "{path}");
+        assert!(!get.2.is_empty() && head.2.is_empty(), "{path}");
+    }
+    // The module decides what it can skip, so it has to see the real method.
+    assert_eq!(harness.modules["playback"].last().await.method, "HEAD");
+    let login = harness.request("HEAD", "/api/auth/login", &[], None).await;
+    assert_eq!(login.0, StatusCode::METHOD_NOT_ALLOWED, "only for GET");
 }
 
 #[tokio::test]
@@ -202,7 +227,7 @@ async fn download_links_are_refused_for_other_routes_and_limited_in_number() {
     assert_eq!(body["code"], "too_many_downloads");
 }
 
-/// The gateway limits the time for its own small bodies. An upload to a module ends with an
+/// DIFF-124: the gateway limits the time for its own small bodies. An upload to a module ends with an
 /// error once the client has stopped sending.
 #[tokio::test]
 async fn a_request_body_that_never_ends_is_a_timeout_not_a_broken_module() {

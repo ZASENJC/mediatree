@@ -28,6 +28,16 @@ pub const MAIN_CONTENT_WHERE: &str = "COALESCE(content_role, 'main') != 'special
 /// `database.py:16` — the same filter for a `movies m` alias.
 pub const MAIN_CONTENT_WHERE_M: &str = "COALESCE(m.content_role, 'main') != 'special'";
 
+/// The movies directly in the root of their library, for which a scan stores `.` as Python
+/// does (`scanner.py:104`). `NOT` of it is never null (DIFF-122).
+pub const IN_LIBRARY_ROOT: &str = "COALESCE(folder_levels, '') IN ('', '.')";
+
+/// [`IN_LIBRARY_ROOT`] for a `folder_levels` that has been read.
+#[must_use]
+pub fn is_library_root(folder_levels: Option<&str>) -> bool {
+    matches!(folder_levels, None | Some("" | "."))
+}
+
 /// `database.py:18-24` — the 35 columns every list response carries.
 ///
 /// Note `"cast"` is quoted: it is a SQL keyword. The list does **not** contain
