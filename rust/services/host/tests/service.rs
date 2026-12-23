@@ -17,6 +17,16 @@ async fn stand_in_for_a_module() {
     let Ok(socket) = std::env::var("MT_SOCKET") else {
         return;
     };
+    let id = std::env::var("MT_MODULE_ID").expect("id");
+    if matches!(&*id, "catalog" | "updater") {
+        // One program that ends when asked to and one that does not, run like `ffmpeg` is.
+        let data = std::env::var("MT_DATA_DIR").expect("data directory");
+        for commands in ["exec sleep 300", "trap '' TERM; sleep 300; sleep 300"] {
+            let record = format!("echo {id} $$ >> \"{data}/programs\"; {commands}");
+            let program = mt_proc::Spec::new("/bin/sh", ["-c", &record]).with_timeout(None);
+            tokio::spawn(async move { mt_proc::Pool::new(1).run(program).await });
+        }
+    }
     let _ = std::fs::remove_file(&socket);
     let listener = tokio::net::UnixListener::bind(&socket).expect("bind");
     let app = axum::Router::new()
@@ -261,6 +271,50 @@ fn the_host_runs_an_application_from_start_to_stop() {
     }
     let log = std::fs::read_to_string(host.data.join("logs/mediatree.log")).expect("log");
     assert!(log.contains("模块 broken 不启动"), "{log}");
+}
+
+#[test]
+fn programs_of_a_module_do_not_outlive_it() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    let record = host.data.join("programs");
+    let programs = |of: &str| {
+        wait("the programs", Duration::from_secs(10), || {
+            let text = std::fs::read_to_string(&record).unwrap_or_default();
+            let found = text.lines().filter_map(|line| line.split_once(' '));
+            let found = found.filter(|(id, _)| *id == of);
+            let found: Vec<String> = found.map(|(_, pid)| pid.to_string()).collect();
+            (found.len() >= 2).then_some(found)
+        })
+    };
+    let (lost, kept) = (programs("catalog"), programs("updater"));
+    let pid = host.wait_for("catalog", 1);
+    let killed = Command::new("kill").args(["-9", &pid]).status();
+    assert!(killed.expect("kill").success());
+    for pid in &lost {
+        wait("an orphan to be ended", Duration::from_secs(8), || {
+            (!runs(pid)).then_some(())
+        });
+    }
+    // Neither the module started in its place nor anything of the others was touched.
+    let again = host.wait_for("catalog", 2);
+    std::thread::sleep(Duration::from_secs(4));
+    let untouched = kept.iter().chain([&again]);
+    for pid in untouched.chain(&programs("catalog")[2..]) {
+        assert!(runs(pid), "{pid} was ended");
+    }
+    let log = std::fs::read_to_string(host.data.join("logs/mediatree.log")).expect("log");
+    let reported = log.lines().filter(|line| line.contains("结束遗留的进程"));
+    let reported: Vec<&str> = reported.collect();
+    assert_eq!(reported.len(), 2, "{reported:?}");
+    assert!(!log.contains("sleep 300"));
+
+    assert!(host.stop().success());
+    for pid in kept.iter().chain(&programs("catalog")) {
+        assert!(!runs(pid), "{pid} is still running");
+    }
 }
 
 #[test]

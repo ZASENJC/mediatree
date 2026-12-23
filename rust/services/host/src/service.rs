@@ -6,7 +6,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use contracts::events::EventType;
-use rustix::process::{set_parent_process_death_signal, Signal};
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
@@ -52,7 +51,8 @@ impl From<String> for Failure {
 /// [`Failure`], for the operator.
 pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
     // Ends with the launcher, which would otherwise start a second one beside this.
-    let _ = set_parent_process_death_signal(Some(Signal::TERM));
+    #[cfg(target_os = "linux")]
+    let _ = rustix::process::set_parent_process_death_signal(Some(rustix::process::Signal::TERM));
     let mut stopping = Stopping::new()?;
     let temporary = [std::env::temp_dir(), PathBuf::from("/tmp")];
     let run_dir = crate::run_dir::prepare(config.run_root.as_deref(), &temporary)?;
@@ -78,7 +78,10 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
 
     let mut background = JoinSet::new();
     children::adopt_orphans();
-    background.spawn(children::collect());
+    let log = Arc::clone(&host.log);
+    background.spawn(children::tend(move |text| {
+        note(&log, LogLevel::Warning, text)
+    }));
     background.spawn(prune_events(Arc::clone(&host.state)));
     let application = Application::new(&config.app_dir);
     let builtin_scrapers = config.environment.enable_builtin_scraper_plugins;

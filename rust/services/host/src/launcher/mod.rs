@@ -63,7 +63,7 @@ enum Ending {
 pub async fn run(places: Places) -> Result<u8, String> {
     let mut stopping = Stopping::new()?;
     children::adopt_orphans();
-    tokio::spawn(children::collect());
+    tokio::spawn(children::tend(|text| say(&format!("host: {text}"))));
     let mut releases = Releases::new(&places.data_dir, &places.base_dir);
     let mut last_reason = String::new();
     let mut pause = PAUSE;
