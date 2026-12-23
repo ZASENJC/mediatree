@@ -247,8 +247,7 @@ impl Inner {
             batch,
         });
         match CommandName::parse(name) {
-            Ok(command) if command.requires_lease() => self.check_lease(request)?,
-            Ok(_) => {}
+            Ok(command) => self.check(command, sender, request)?,
             // 还没登记的命令也可以先用预设测试。
             Err(_) if handler.is_some() => {}
             Err(error) => return Err(refusal(400, "unknown_command", error.message)),
@@ -260,15 +259,26 @@ impl Inner {
         Ok(response(name, result, request.fence))
     }
 
-    fn check_lease(&self, request: &CmdRequest) -> Result<(), Refusal> {
-        let (Some(scope), Some(fence)) = (&request.scope, request.fence) else {
-            return Err(refusal(
-                400,
-                "invalid_arguments",
-                "scope and fence required",
-            ));
-        };
-        self.live_lease(scope, fence).map(|_| ())
+    /// 与真实的 storaged 一样，拒绝别的模块的命令，以及少带或多带的租约。
+    fn check(
+        &self,
+        command: CommandName,
+        sender: &str,
+        request: &CmdRequest,
+    ) -> Result<(), Refusal> {
+        let name = command.as_str();
+        // `<module>@<generation>`
+        if sender.split('@').next() != Some(command.owner()) {
+            let message = format!("`{sender}` may not run `{name}`");
+            return Err(refusal(403, "owner_mismatch", message));
+        }
+        if let Err(error) = request.validate_lease(command) {
+            return Err(refusal(400, error.code.as_str(), error.message));
+        }
+        match (&request.scope, request.fence) {
+            (Some(scope), Some(fence)) => self.live_lease(scope, fence).map(drop),
+            _ => Ok(()),
+        }
     }
 
     fn live_lease(&self, scope: &str, fence: Fence) -> Result<&Lease, Refusal> {

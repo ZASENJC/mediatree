@@ -3,7 +3,9 @@
 //!
 //! Ignored by default because the other programs have to be built first:
 //! `cargo build -p host -p storaged -p gateway -p catalog -p playback --bins`, then
-//! `cargo test -p host --test end_to_end an_installation -- --ignored`.
+//! `cargo test -p host --test end_to_end an_installation -- --ignored`. The test whose name
+//! starts with `a_container` also needs Docker and an image
+//! built from `Dockerfile.rust`: `mediatree:rust-dev`, or what `MT_E2E_IMAGE` names.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -95,7 +97,6 @@ impl Installation {
             .env("MEDIATREE_BASE_DIR", app)
             .env("DATA_DIR", dir.join("data"))
             .env("MEDIA_ROOT", dir.join("media"))
-            .env("MT_RUN_ROOT", dir.join("run"))
             .env("MT_LISTEN", format!("127.0.0.1:{port}"))
             .env("MT_NET_REPLAY_DIR", dir.join("no-recordings"))
             .stdin(Stdio::null())
@@ -434,5 +435,51 @@ fn the_page_heard_of_it_until_the_gateway_went(events: TcpStream) {
         "正在恢复数据",
     ] {
         assert!(text.contains(heard), "{heard} is missing in {text}");
+    }
+}
+
+struct Container(String);
+
+impl Drop for Container {
+    fn drop(&mut self) {
+        docker(&["rm", "-f", "-v", &self.0]);
+    }
+}
+
+fn docker(arguments: &[&str]) -> String {
+    let output = Command::new("docker").args(arguments).output();
+    let output = output.expect("docker");
+    let text = [output.stdout, output.stderr].concat();
+    String::from_utf8_lossy(&text).into_owned()
+}
+
+/// In the image, `/run/mediatree` belongs to root and is open to everybody, because the user
+/// is only known when the container starts.
+#[test]
+#[ignore = "needs docker"]
+fn a_container_starts_every_module_as_any_user() {
+    let temporary = temporary();
+    let app = temporary.path().join("app");
+    build(&app, "1.2.00");
+    let app = app.display();
+    let image = std::env::var("MT_E2E_IMAGE").unwrap_or_else(|_| "mediatree:rust-dev".into());
+    for user in ["1234", "0"] {
+        let container = Container(format!("mt-e2e-{}-{user}", std::process::id()));
+        let name = &container.0;
+        let arguments = format!(
+            "run -d --pull=never --network=none --name {name} -u {user}:{user} \
+             --tmpfs /app/data:mode=1777 -e DATA_DIR=/app/data -e MT_NET_REPLAY_DIR=/none \
+             -v {app}:/opt/mediatree/base:ro {image} /opt/mediatree/base/bin/mt-host"
+        );
+        let started = docker(&arguments.split(' ').collect::<Vec<_>>());
+        for id in ["storaged", "catalog", "playback", "gateway"] {
+            let ready = format!("{id}@1：starting → ready");
+            let deadline = Instant::now() + 3 * SOON;
+            while !docker(&["logs", name]).contains(&ready) {
+                let log = docker(&["logs", "--tail", "20", name]);
+                assert!(Instant::now() < deadline, "{user}: {id}\n{started}{log}");
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }
     }
 }

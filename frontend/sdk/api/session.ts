@@ -73,6 +73,23 @@ export function setToken(t: string) {
   } catch {}
 }
 
+let renewing = false
+
+/** 改密后旧会话立即失效。`work` 换到新会话之前，别的请求收到 401 不算登录失效。 */
+export async function renewingSession<T>(work: () => Promise<T>): Promise<T> {
+  renewing = true
+  try {
+    return await work()
+  } finally {
+    renewing = false
+  }
+}
+
+/** 带着会话 `sent` 发出的请求收到 401，是否说明当前登录已失效。 */
+export function sessionExpired(sent: string): boolean {
+  return !renewing && sent === getToken()
+}
+
 export function getActiveLibrary(): string {
   try {
     const stored = localStorage.getItem('mediatree_library') || ''

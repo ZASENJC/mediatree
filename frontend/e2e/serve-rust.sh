@@ -16,6 +16,16 @@ mkdir -p "$work/data" "$work/app/frontend"
 sh "$root/frontend/e2e/copyMedia.sh" "$root" "$work/media"
 ln -s "$app/bin" "$app/modules" "$app/plugins" "$app/VERSION" "$app/manifest.json" "$work/app/"
 ln -s "$root/frontend/dist" "$work/app/frontend/dist"
+# 装好两个应用包，正在运行 9.9.8，供更新页来回切换。程序相同，只有版本号不同。
+for version in 9.9.7 9.9.8; do
+  package="$work/data/releases/$version"
+  mkdir -p "$package/frontend"
+  ln -s "$app/bin" "$app/modules" "$app/plugins" "$app/manifest.json" "$package/"
+  ln -s "$root/frontend/dist" "$package/frontend/dist"
+  echo "$version" >"$package/VERSION"
+done
+echo 9.9.8 >"$work/data/releases/current"
+echo 9.9.7 >"$work/data/releases/previous"
 # 不访问外网：刮削用仓库里录制的上游响应，更新用虚构的发布。
 node "$root/frontend/e2e/releaseRecordings.mjs" "$root/fixtures/upstream" "$work/upstream"
 env -u AUTH_USER -u AUTH_PASS -u TMDB_API_KEY -u TMDB_ACCESS_TOKEN \

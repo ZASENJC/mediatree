@@ -1,3 +1,7 @@
+import type { UpdateCheckResult } from '../../sdk/api/types'
+
+export type InstalledVersion = Pick<UpdateCheckResult, 'current_version' | 'runtime_version' | 'current_source' | 'base_version'>
+
 export const formatPackageSize = (size?: number) => {
   if (!size || size <= 0) return '大小未知'
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
@@ -34,6 +38,17 @@ export const compareVersions = (a?: string, b?: string) => {
     if (leftPart !== rightPart) return leftPart > rightPart ? 1 : -1
   }
   return 0
+}
+
+/** 能直接换回的已安装版本；换了也没有效果时为空。 */
+export function switchTarget(rollbackVersion: string, installed: InstalledVersion | null) {
+  const version = normalizeVersion(rollbackVersion)
+  if (!version || !installed) return null
+  if (version === normalizeVersion(installed.runtime_version || installed.current_version)) return null
+  // 镜像自带的版本更新时，重启后运行的仍是镜像里的。
+  if (compareVersions(version, installed.base_version) < 0) return null
+  const fromImage = version === normalizeVersion(installed.base_version)
+  return { version, name: fromImage ? `镜像自带的版本（${version}）` : ` ${version}` }
 }
 
 export const isDockerSetupError = (message?: string) => {

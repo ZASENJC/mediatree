@@ -135,7 +135,11 @@ fn read_number(number: &str) -> Option<(i64, bool)> {
 }
 
 fn read_season(season: &str) -> Option<i64> {
-    let written = SEASON.first_group(season)?;
+    season_number(SEASON.first_group(season)?)
+}
+
+/// `2` or `二`.
+pub(crate) fn season_number(written: &str) -> Option<i64> {
     parse_int(written).or_else(|| {
         let index = "一二三四五六七八九十"
             .chars()

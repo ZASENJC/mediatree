@@ -7,10 +7,13 @@ use mt_store::pyjson::Value;
 use mt_store::queries::get_categories;
 use sdk::web::{self, path_int, Failure, JsonObject};
 use sdk::{
-    CommandName, Database, EventEnvelope, EventType, Module, ModuleManifest, ModuleRoutes, NewTask,
-    Platform, Routes, Started, StorageError, TaskHandle,
+    Database, EventEnvelope, EventType, Module, ModuleManifest, ModuleRoutes, NewTask, Platform,
+    Routes, Started, StorageError, TaskHandle,
 };
 use serde_json::json;
+
+// 每个模块只能执行自己的命令，命令登记在 `storage-api` 的 `CommandName` 里。
+const ADD_TAG: &str = "labels.add_tag";
 
 pub struct Labels {
     manifest: ModuleManifest,
@@ -85,9 +88,7 @@ async fn add(
     }
     let args = json!({ "movie_id": movie_id, "tag": tag });
     let storage = module.platform.storage();
-    storage
-        .command(CommandName::CatalogTagsAdd.as_str(), args)
-        .await?;
+    storage.command(ADD_TAG, args).await?;
     Ok(web::json(&json!({ "ok": true })))
 }
 
@@ -107,9 +108,7 @@ impl Labels {
             for movie_id in done + 1..=TOTAL {
                 let args = json!({ "movie_id": movie_id, "tag": "已扫描" });
                 let storage = self.platform.storage();
-                storage
-                    .command(CommandName::CatalogTagsAdd.as_str(), args)
-                    .await?;
+                storage.command(ADD_TAG, args).await?;
                 task.progress(json!({ "current": movie_id, "total": TOTAL }));
                 task.checkpoint(json!({ "done": movie_id })).await;
                 tokio::time::sleep(STEP).await;
