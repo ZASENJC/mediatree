@@ -95,6 +95,7 @@ jobs:
         working-directory: .
       - run: rustup target add wasm32-wasip2
       - run: cargo test --locked --workspace --no-fail-fast
+      - run: cargo test --locked -p mt-net -p plugin-runner --features mt-net/online,plugin-runner/online
       - name: Real programs end to end
         run: |
           cargo build --locked --workspace --exclude xtask --bins
