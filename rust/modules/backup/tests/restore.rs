@@ -304,12 +304,19 @@ async fn an_archive_never_replaces_settings_or_accounts() {
     assert_eq!(reply.status, 200);
     assert_eq!(fs::read(rig.data.join("config.json")).unwrap(), b"current");
     assert!(rig.data.join("covers/a.jpg").exists());
+}
 
-    // 没有任何可恢复的内容时不能说成功。
-    let reply = app
-        .send(upload("backup.tar.gz", &archive(&members[..1])))
-        .await;
+/// Python 什么也没有恢复，却回答成功。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_126_an_archive_with_nothing_to_restore_is_refused() {
+    let rig = Rig::new().await;
+    let app = rig.app().await;
+    let settings = archive(&[file("config.json", "from the archive")]);
+    let reply = app.send(upload("backup.tar.gz", &settings)).await;
     assert_eq!(reply.status, 400);
+    assert!(detail(&reply).contains("不是 MediaTree 的备份"));
+    assert!(!rig.data.join("config.json").exists());
+    rig.assert_no_leftovers();
 }
 
 #[tokio::test(flavor = "multi_thread")]
