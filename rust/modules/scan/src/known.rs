@@ -12,7 +12,7 @@ use storage_api::args::{Fingerprint, MovieMove, RemovedFile};
 use crate::cleanup::probe_media_root;
 use crate::offline::{is_missing, judge, Verdict};
 use crate::pairing::{content, find_changes, Changes, Files};
-use crate::record::{fingerprint, Record, Seen, Snapshot};
+use crate::record::{fingerprint, Record, Seen, Snapshot, CLOCK_SET};
 use crate::volumes::{volume_of, Volumes};
 use crate::walk::{list_videos, normalize, Library};
 
@@ -29,6 +29,8 @@ pub(crate) struct Known {
     pub recorded: Snapshot,
     /// Why this scan must not remove anything.
     pub distrust: Option<Distrust>,
+    /// When the scan started, in seconds since 1970.
+    pub now: i64,
     record: Record,
     /// The files there were when the scan started.
     files: Files,
@@ -41,6 +43,7 @@ pub(crate) struct Known {
 pub(crate) enum Distrust {
     Damaged,
     NotSaved,
+    Clock,
 }
 
 impl Known {
@@ -50,6 +53,7 @@ impl Known {
         library: &Library,
         rows: Vec<KnownFile>,
         data_dir: &Path,
+        now: i64,
     ) -> (Self, Changes) {
         let record = Record::new(data_dir, &library.media_root);
         let loaded = record.load();
@@ -63,7 +67,11 @@ impl Known {
             missing: Vec::new(),
             stuck: HashSet::new(),
             recorded: loaded.snapshot,
-            distrust: loaded.is_damaged.then_some(Distrust::Damaged),
+            distrust: match loaded.is_damaged {
+                true => Some(Distrust::Damaged),
+                false => (now < CLOCK_SET).then_some(Distrust::Clock),
+            },
+            now,
             record,
             removed: removed::list(data_dir, &library.media_root),
         };
@@ -77,43 +85,66 @@ impl Known {
         (known, changes)
     }
 
-    /// What storaged keeps about rows it removes.
-    pub(crate) fn to_remove(&self, rows: &[KnownFile]) -> Vec<RemovedFile> {
-        let rows = rows.iter();
-        rows.map(|row| RemovedFile {
+    /// What storaged keeps about a row it removes. `heir` is the path of the row that gets the
+    /// progress.
+    pub(crate) fn to_remove(&self, row: &KnownFile, heir: Option<&str>) -> RemovedFile {
+        RemovedFile {
             id: row.id,
             path: row.path.clone(),
-            file: self.recorded.movies.get(&row.id).map(|seen| seen.file),
-        })
-        .collect()
+            file: self.recorded.seen(row.id, &row.path).map(|seen| seen.file),
+            heir: heir.map(str::to_owned),
+        }
     }
 
-    /// Notes which rows have moved; `stuck` holds the ids of those that should have moved or
-    /// made room.
-    pub(crate) fn note_moves(
+    /// Writes down where files are before their rows follow, or a scan that dies in between
+    /// would leave rows that nothing is known about.
+    pub(crate) fn note_plan(&mut self, changes: &Changes) {
+        let moves = changes.merges.iter().chain(&changes.moves);
+        let moves = moves.map(|change| (change.id, &change.to));
+        let restores = changes.restores.iter().filter_map(|file| {
+            let mut removed = self.removed.iter();
+            let movie = removed.find(|movie| movie.entry == file.entry)?;
+            Some((movie.id, &file.path))
+        });
+        let mut has_changed = false;
+        for (id, path) in moves.chain(restores) {
+            if let Some(file) = self.files.get(path) {
+                let seen = Seen {
+                    path: path.clone(),
+                    file: *file,
+                    file_system: self.volumes.file_system(&self.root, path),
+                    until: None,
+                };
+                self.recorded.note(id, seen);
+                has_changed = true;
+            }
+        }
+        if has_changed {
+            self.save(None);
+        }
+    }
+
+    /// Notes which rows have moved and which were removed. `stuck` are those that should have
+    /// and could not.
+    pub(crate) fn note_changes(
         &mut self,
         fs: &dyn MediaFs,
-        moves: &[MovieMove],
-        stuck: HashSet<i64>,
+        moved: &[MovieMove],
+        removed: &HashSet<i64>,
+        stuck: Vec<KnownFile>,
     ) {
+        self.rows.retain(|id, _| !removed.contains(id));
         let mut movers = HashMap::new();
-        for change in moves {
-            if stuck.contains(&change.id) {
-                if is_missing(fs, &change.from) {
-                    self.missing.push(KnownFile {
-                        id: change.id,
-                        path: change.from.clone(),
-                    });
-                }
-                continue;
-            }
+        for change in moved {
             movers.insert(change.to.as_str(), change.id);
             self.rows.insert(change.id, change.to.clone());
         }
-        // The rows that were there have been removed or replaced.
+        // The rows that were there have been replaced.
         self.rows
             .retain(|id, path| movers.get(path.as_str()).is_none_or(|mover| mover == id));
-        self.stuck = stuck;
+        self.stuck = stuck.iter().map(|row| row.id).collect();
+        let missing = stuck.into_iter().filter(|row| is_missing(fs, &row.path));
+        self.missing.extend(missing);
     }
 
     /// Notes which rows are missing, and since when. This has to be on disk before the scan
@@ -122,7 +153,7 @@ impl Known {
         if self.files.is_empty() {
             return;
         }
-        let verdict = judge(fs, self, self.missing.iter(), now());
+        let verdict = judge(fs, self, self.missing.iter());
         let (missing_since, losses) = (verdict.missing_since, verdict.losses);
         let recorded = &mut self.recorded;
         if recorded.missing_since != missing_since || recorded.losses != losses {
@@ -198,22 +229,25 @@ impl Known {
                 continue;
             };
             let seen = Seen {
-                file: *file,
+                path: path.clone(),
+                // Another file that got the name since then is for the next scan to find out.
+                file: *self.files.get(path).unwrap_or(file),
                 file_system: volumes.file_system(&self.root, path),
+                until: None,
             };
-            next.movies.insert(*id, seen);
+            next.note(*id, seen);
         }
         next.mounts = volumes.mounts;
         for (id, path) in &self.rows {
             if next.movies.contains_key(id) {
                 continue;
             }
-            if let Some(seen) = recorded.movies.get(id) {
-                next.movies.insert(*id, seen.clone());
-            }
             let mount = volume_of(&self.root, path, |folder| recorded.mounts.contains(folder));
             next.mounts.extend(recorded.mounts.get(mount).cloned());
         }
+        next.remember(recorded, self.now, |id, path| {
+            self.rows.get(&id).is_some_and(|row| row == path)
+        });
         self.save(Some(next));
     }
 

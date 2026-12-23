@@ -443,6 +443,83 @@ fn movies_are_kept_for_180_days() {
     assert!(restore(&service, &lease, &movies[1], "/a/x/2.mkv"));
 }
 
+/// A machine without a battery starts in 1970, and its clock is set later.
+#[test]
+fn movies_removed_before_the_clock_was_set_do_not_expire() {
+    let scratch = Scratch::new("clock");
+    let (service, lease) = started(&scratch);
+    let movie = remove(&scratch, &service, &lease, 1);
+    let file = files(&scratch).pop().unwrap();
+    fs::rename(&file, file.with_file_name("60000-0.jsonl")).unwrap();
+    // Removes what has expired.
+    remove(&scratch, &service, &lease, 2);
+    let old = listed(&scratch).remove(1);
+    assert_eq!((old.id, old.removed_at_ms), (movie.id, 60_000));
+    assert!(restore(&service, &lease, &old, "/a/x/1.mkv"));
+}
+
+#[test]
+fn a_copy_that_stays_gets_the_progress_unless_it_has_its_own() {
+    let scratch = Scratch::new("heir");
+    let (service, lease) = started(&scratch);
+    let movies = "SELECT * FROM movies WHERE id=2";
+    let users = "SELECT user_id, playback_position_ticks, play_count, last_played_date \
+                 FROM user_data WHERE item_id='2' ORDER BY user_id";
+    let tags = "SELECT movie_id, tag, created_at FROM tags WHERE movie_id!=3 ORDER BY tag";
+    let before = (rows(&service, movies), listed(&scratch));
+    let mut args = removal(&[(1, "/a/x/1.mkv")]);
+    args["movies"][0]["heir"] = json!("/a/x/2.mkv");
+    for has in [
+        "INSERT INTO tags (movie_id, tag) VALUES (2, 'favorite')",
+        "INSERT INTO user_data (user_id, item_id, playback_position_ticks) VALUES ('web', '2', 5)",
+        "UPDATE categories SET movie_ids='[2]' WHERE name='none'",
+    ] {
+        seed(&service, has);
+        let before = everything(&service);
+        lease.run(&service, REMOVE, args.clone());
+        let one = listed(&scratch).remove(0);
+        assert!(restore(&service, &lease, &one, "/a/x/1.mkv"));
+        assert_eq!(everything(&service), before, "{has}");
+        seed(
+            &service,
+            "DELETE FROM user_data WHERE item_id='2'; DELETE FROM tags WHERE movie_id=2;
+             UPDATE categories SET movie_ids='[3]' WHERE name='none';",
+        );
+    }
+
+    lease.run(&service, REMOVE, args);
+    // Nothing is left that could come back for another file.
+    assert_eq!((rows(&service, movies), listed(&scratch)), before);
+    let expected = [
+        json!(["kid", 800, 0, null]),
+        json!(["web", 700, 2, "2026-01-02 03:04:05"]),
+    ];
+    assert_eq!(rows(&service, users), expected);
+    let expected = [
+        json!([2, "favorite", "2026-01-01"]),
+        json!([2, "watched", "2026-01-03"]),
+    ];
+    assert_eq!(rows(&service, tags), expected);
+    assert_eq!(categories(&service)[0], json!(["mine", "[3, 1, 2]"]));
+}
+
+/// A row that has the path by then, in another library or not at all.
+#[test]
+fn an_heir_has_to_be_in_the_same_library() {
+    let scratch = Scratch::new("no-heir");
+    let (service, lease) = started(&scratch);
+    for heir in ["/b/1.mkv", "/a/x/9.mkv"] {
+        let mut args = removal(&[(1, "/a/x/1.mkv")]);
+        args["movies"][0]["heir"] = json!(heir);
+        let done = lease.run(&service, REMOVE, args);
+        assert_eq!(done, json!({ "removed": 1 }));
+        let progress = "SELECT DISTINCT item_id FROM user_data ORDER BY item_id";
+        assert_eq!(rows(&service, progress), [json!(["1"]), json!(["3"])]);
+        let one = listed(&scratch).remove(0);
+        assert!(restore(&service, &lease, &one, "/a/x/1.mkv"));
+    }
+}
+
 #[test]
 fn the_oldest_movies_make_room_for_new_ones() {
     let scratch = Scratch::new("full");

@@ -374,6 +374,7 @@ fn a_socket_directory_that_cannot_be_used_is_reported() {
     assert!(errors.contains("无法准备套接字目录"), "{errors}");
 }
 
+/// DIFF-135.
 #[test]
 fn an_update_takes_over_and_one_that_fails_is_undone() {
     let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
