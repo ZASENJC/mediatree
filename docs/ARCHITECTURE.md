@@ -90,7 +90,7 @@ flowchart TB
 | `modules/playback` | 3 | `stream.py`、`routers/media.py` | 完成 |
 | `modules/subtitles` | 11 | `subtitles.py` | 完成 |
 | `modules/backup` | 9 | `routers/backup.py` | 完成，已评审并复验 |
-| `modules/updater` | 5 | `updater.py` | 完成，更新演练 15 项通过；复验新发现的 2 条完整镜像更新问题修改中 |
+| `modules/updater` | 5 | `updater.py` | 完成，更新演练 15 项通过；复验新发现的 2 条完整镜像更新问题已修 |
 | `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 完成 |
 | `plugins/{bangumi,tmdb,javdatabase}` | — | `bangumi.py`、`tmdb.py`、`javdb.py` | 完成；共用代码在 `plugins/support` |
 
