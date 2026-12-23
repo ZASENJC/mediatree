@@ -2043,11 +2043,11 @@ diff_rules:
     scope: {kind: db, tables: [movies], columns: [cover_local]}
     compare:
       mode: conditional
-      when: {folder_images: only-other-names}
-      then: {mode: right-authoritative, require: {result: "没有别的封面时才使用这些图片"}}
+      when: {folder_images: any}
+      then: {mode: right-authoritative, require: {result: "用户选的、约定名、来源、其他图片，依次优先"}}
       else: {mode: identical}
     verify: "scan 与 storaged 具名测试。"
-    reason: "某一集的剧照会盖掉来源封面。"
+    reason: "旧版会盖掉用户上传的封面和来源封面。"
 
   - id: R-135
     diff: DIFF-135
