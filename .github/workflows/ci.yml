@@ -35,6 +35,7 @@ jobs:
         run: |
           python -I tools/golden/validate_routes.py
           python -I tools/golden/validate_diff_rules.py
+          python -I tools/golden/check_diff_tests.py
 
   frontend:
     runs-on: ubuntu-latest
@@ -52,6 +53,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run theme:test
+      - run: npm run test:scrapers
       - run: npm run build
 
   python-image:
@@ -71,6 +73,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+      - run: ../scripts/check-rust-locks.sh
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       # Release builds enable mt-net/online, which the default build leaves out.
@@ -96,6 +99,20 @@ jobs:
         run: |
           cargo build --locked --workspace --exclude xtask --bins
           cargo test --locked -p host --test end_to_end -- --ignored
+          cargo test --locked -p scan --test installation -- --ignored
+          cargo test --locked -p metadata --test installation -- --ignored
+
+  rust-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -f Dockerfile.rust -t mediatree:ci .
+      - name: The container answers and stops cleanly
+        run: |
+          docker run -d --name mediatree -p 127.0.0.1:27580:80 mediatree:ci
+          timeout 60 sh -c 'until curl -fsS http://127.0.0.1:27580/api/health; do sleep 1; done'
+          docker stop mediatree
+          test "$(docker inspect -f '{{.State.ExitCode}}' mediatree)" = 0
 
   rust-standalone:
     runs-on: ubuntu-latest
