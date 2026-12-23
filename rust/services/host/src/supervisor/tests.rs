@@ -314,8 +314,8 @@ async fn capabilities_are_available_only_while_the_module_is_ready() {
     let module = module.with_args(["-c", SLEEP]);
     host.supervisor.declare(module).await;
     let available = || {
-        let resolution = lock(&host.registry).resolve("catalog.read@1", false);
-        resolution.provider().is_some()
+        let provider = lock(&host.registry).resolve("catalog.read@1");
+        provider.is_some()
     };
 
     host.supervisor.start("catalog").await.expect("start");

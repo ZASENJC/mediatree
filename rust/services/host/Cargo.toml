@@ -5,82 +5,32 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "MediaTree host: PID 1 supervisor, capability registry, generations, runtime.db, config service, /api/version"
+description = "MediaTree host: launcher, supervisor, configuration, tasks and events"
 
-# C4 owns this crate (`rust/Cargo.toml` comment block, 07-workstreams.md section 1).
-#
-# Dependency rationale, one line each:
-#   * `contracts` - `ModuleManifest`, `EventEnvelope`/`EventType`, `Auth`. Sharing the
-#     types is what stops the host and the gateway from disagreeing about a manifest.
-#   * `mt-proc`   - red line 5: every child process the host starts goes through it, so
-#     process-group reclamation lives in exactly one crate.
-#   * `mt-fs`     - red line 5 again, plus DIFF-006: `config.json` must be written as
-#     tmp + fsync + rename, which is `mt_fs::write_atomic`.
-#   * `mt-auth`   - `MT_INTERNAL_TOKEN` needs 32 bytes from the OS CSPRNG; the crate
-#     re-exports `getrandom` so the host does not add its own entropy source.
-#   * `rusqlite`  - `runtime.db` only. Red line 3 explicitly allows SQL in
-#     `services/host` for that one file; `check-sql` enforces the boundary.
-#   * `axum`      - host serves three public routes and `/internal/*` over the same
-#     UDS the gateway proxies to. `axum` is the stack ADR-004 picked, not a new one.
-#
-# Nothing here reaches the network (`mt-net`) or a Wasm runtime: the host supervises
-# processes and owns runtime.db, nothing else.
 [dependencies]
 contracts.workspace = true
-# `mt-store` is D1/D2's home for two things the host must not re-implement: the
-# CPython float/JSON writer (`config.json` has to match `json.dump(..., indent=2)`
-# byte for byte) and the DIFF-009 `data_migrations` ledger DDL, which is already
-# written against `runtime.db` and must not grow a second spelling.
+# Python's float and JSON formatting for `config.json`, and the schema of the ledger of
+# one-time data migrations.
 mt-store.workspace = true
 mt-proc.workspace = true
 mt-fs.workspace = true
 mt-auth.workspace = true
-# `preserve_order` is load-bearing: `/api/version`'s eight keys are contractually
-# ordered (B9 Q5), and `serde_json`'s default `BTreeMap` would sort them into
-# alphabetical order the first time one passed through a `Value`.
 serde.workspace = true
 serde_json.workspace = true
 axum.workspace = true
-# `/internal/events/subscribe` is a long-lived NDJSON stream (03 §3.4).
-# `axum::body::Body::from_stream` needs a `Stream`, and `futures-util` is the
-# smallest way to build one without a second runtime abstraction. It is already in
-# the lock graph (axum depends on it) and carries MIT/Apache-2.0, both allowed by
-# rust/deny.toml.
 futures-util.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 rusqlite.workspace = true
-# The host is PID 1 (ADR-005): it must be able to send `SIGTERM` to a module's
-# *process group*, not just `Child::kill()` (which is `SIGKILL` to the direct child
-# and would orphan a module's own children). `mt-proc` has that ability only behind
-# `Child::terminate`, which consumes a handle it also owns - and it captures output
-# only at exit, which cannot aggregate a long-running module's log. `rustix` exposes
-# `kill_process_group` as *safe* Rust, so the crate root keeps
-# `#![forbid(unsafe_code)]` (red line 6). License MIT/Apache-2.0: allowed by
-# rust/deny.toml, and already in the lock graph through `tempfile`/`mio`.
 rustix = { workspace = true, features = ["termios"] }
-# Hot swap (C8) verifies an ed25519 signature over the JCS-canonical `module.json`
-# (03 §2). `ring` is ADR-004's crypto stack: it is already in the dependency graph
-# through `reqwest`'s rustls backend, its licence is `Apache-2.0 AND ISC` (both on
-# rust/deny.toml's allow list), and it exposes verification through safe Rust, so
-# `#![forbid(unsafe_code)]` still holds. The alternative (`ed25519-dalek`) would add
-# a second curve implementation for one call site.
+# The hashes and signatures of hot-swap packages.
 ring.workspace = true
-# `files[].sha256` (03 §2). `mt-auth` owns HMAC-SHA256 for tokens; a plain digest is
-# two lines here and keeps the host from re-exporting a token primitive it does not
-# issue.
 sha2.workspace = true
-# `signature.sig` is Base64 (03 §2). `mt-auth`'s hex helpers are for tokens.
 base64.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["full"] }
 tempfile.workspace = true
-# The hot-swap acceptance test builds a real `.tar` application package, because
-# `mt_fs::archive::extract_file` is the code under test and a hand-built archive is
-# the only way to prove DIFF-055 stays closed on this path.
 tar.workspace = true
-# `oneshot` drives the axum router in tests without a socket, which keeps the
-# contract tests off the network entirely (06 section 3 red line 13).
 tower.workspace = true
 http-body-util.workspace = true
 
@@ -91,13 +41,6 @@ path = "src/lib.rs"
 [[bin]]
 name = "mt-host"
 path = "src/main.rs"
-
-# The C4b acceptance reader for the `hot_swaps` wiring: runs the production
-# `swap_and_record` against a real `runtime.db` and prints the row it wrote, so the
-# report can show the table an operator would query.
-[[example]]
-name = "record_swap"
-path = "examples/record_swap.rs"
 
 [lints]
 workspace = true
