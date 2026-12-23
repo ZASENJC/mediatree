@@ -72,8 +72,8 @@ impl Metadata {
             let writes = self.untouched(writes).await.unwrap_or_default();
             match self.write_folders(&library, &writes).await {
                 Ok(_) if writes.is_empty() => {}
-                Ok(_) => tracing::info!(library, series, "补上了新集的标题"),
-                Err(error) => tracing::warn!(library, series, %error, "新集的标题没有写入"),
+                Ok(_) => tracing::info!(library, series, "补上了新集的资料"),
+                Err(error) => tracing::warn!(library, series, %error, "新集的资料没有写入"),
             }
         }
     }
@@ -88,6 +88,9 @@ impl Metadata {
                 return Ok(shows);
             }
             for row in untitled_episodes(store.connection(), RECENT_DAYS)? {
+                if is_titled(row.text("episode_title"), row.integer("tmdb_episode")) {
+                    continue;
+                }
                 let library = row.text("media_root").unwrap_or("").to_owned();
                 let has_number = episode_number(row.text("path").unwrap_or("")).is_some();
                 if let Some(series) = row.integer("tmdb_id").filter(|_| has_number) {
@@ -162,14 +165,28 @@ impl Metadata {
     }
 }
 
-/// 只留下影片还空着的内容。来源还没有标题时返回 `None`，下次再查。
+/// TMDB 会提前列出整季，没有标题的集叫“第 N 集”。
+fn is_titled(title: Option<&str>, episode: Option<i64>) -> bool {
+    let title: String = title.unwrap_or("").split_whitespace().collect();
+    let is_placeholder = episode.is_some_and(|number| {
+        let names = [
+            format!("第{number}集"),
+            format!("第{number}话"),
+            format!("Episode{number}"),
+        ];
+        names.contains(&title)
+    });
+    !title.is_empty() && !is_placeholder
+}
+
+/// 只留下真正的标题和影片还空着的内容。什么都不剩时返回 `None`，下次再查。
 fn gaps(mut entry: EpisodeEntry, rows: &[&Row]) -> Option<EpisodeEntry> {
     let core = entry.write.core.as_mut()?;
-    core.episode_title
-        .as_ref()
-        .filter(|title| !title.is_empty())?;
     let row = rows.iter().find(|row| row.id() == Some(entry.movie_id))?;
     let is_set = |name: &str| row.text(name).is_some_and(|text| !text.is_empty());
+    if !is_titled(core.episode_title.as_deref(), Some(core.tmdb_episode)) {
+        core.episode_title = None;
+    }
     for (name, value) in [
         ("episode_overview", &mut core.episode_overview),
         ("episode_still", &mut core.episode_still),
@@ -179,5 +196,37 @@ fn gaps(mut entry: EpisodeEntry, rows: &[&Row]) -> Option<EpisodeEntry> {
             *value = None;
         }
     }
-    Some(entry)
+    let left = [
+        &core.episode_title,
+        &core.episode_overview,
+        &core.episode_still,
+        &core.episode_still_local,
+    ];
+    let has_any = left.into_iter().flatten().any(|text| !text.is_empty());
+    has_any.then_some(entry)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_titled;
+
+    // DIFF-119
+    #[test]
+    fn diff_119_a_placeholder_names_its_own_episode() {
+        for title in ["第 5 集", "第5集", "第5话", "第 5 话", "Episode 5", "", " "] {
+            assert!(!is_titled(Some(title), Some(5)), "{title}");
+        }
+        for title in [
+            "第 6 集",
+            "第 15 集",
+            "第 5 集 启程",
+            "大结局 第5集",
+            "Episode 50",
+            "5",
+        ] {
+            assert!(is_titled(Some(title), Some(5)), "{title}");
+        }
+        assert!(is_titled(Some("第 5 集"), None));
+        assert!(!is_titled(None, None));
+    }
 }

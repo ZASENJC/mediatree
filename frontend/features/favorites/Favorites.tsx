@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, Movie } from '../../sdk/api'
-import { saveScrollPos, restoreScrollPos } from '../../sdk/scroll'
+import { saveScrollPos, useRestoreScroll } from '../../sdk/scroll'
 import { WatchedBadge } from '../../components/WatchedBadge'
 import SortDropdown from '../../components/SortDropdown'
 
@@ -49,7 +49,7 @@ export default function Favorites() {
     }
   }
 
-  useEffect(() => { restoreScrollPos() }, [])
+  useRestoreScroll(!loading)
 
   const handleSort = (s: string) => {
     if (s === 'created_desc') setSearchParams({}, { replace: true })

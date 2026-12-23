@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 export interface ContextMenuItem {
   label: string
@@ -99,7 +100,8 @@ export default function ContextMenu({ x, y, items, onClose }: Props) {
     }
   }, [onClose])
 
-  return (
+  // `.media-grid` 的 contain 会让 fixed 按网格定位，所以放到 body 下。
+  return createPortal(
     <div ref={ref} role="menu" style={{ ...containerStyle, left: pos.x, top: pos.y }}>
       {items.map((item, i) => (
         <button
@@ -122,6 +124,7 @@ export default function ContextMenu({ x, y, items, onClose }: Props) {
           {item.label}
         </button>
       ))}
-    </div>
+    </div>,
+    document.body,
   )
 }

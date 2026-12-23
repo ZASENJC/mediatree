@@ -19,8 +19,9 @@
 //! all-left then all-right — would still work here, but interleaving keeps a
 //! failure attributable to one case).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 
@@ -51,6 +52,8 @@ pub struct RunOptions {
     pub right_data_dir: PathBuf,
     pub baseline_commit: String,
     pub verbose: bool,
+    /// Both sides are the Python version.
+    pub same_program: bool,
     /// Extra hardware notes to put in the report (mock injectors, bootstrap).
     pub notes: Vec<String>,
     /// Optional database mutation, used by `selftest` to prove the database stage is
@@ -155,7 +158,27 @@ pub fn run(options: &RunOptions) -> Result<Report, String> {
         &right_data_dir.to_string_lossy(),
     );
 
+    let compare_snapshots = |left: &Path, right: &Path| {
+        compare_databases(
+            &rules,
+            left,
+            right,
+            normalization_rules.window,
+            &normalization_rules.identifier_patterns,
+            &db_prefixes,
+        )
+    };
+    // Differences already present at the previous write boundary.
+    let mut known: BTreeSet<String> = BTreeSet::new();
+    let mut late_writes: Vec<String> = Vec::new();
+
     for case in &corpus.cases {
+        if case.route_id.starts_with("backup.restore") {
+            dbexport::empty_wal(&options.db_left)?;
+            if options.same_program {
+                dbexport::empty_wal(&options.db_right)?;
+            }
+        }
         let observation = observe(
             case,
             &left_client,
@@ -225,17 +248,17 @@ pub fn run(options: &RunOptions) -> Result<Report, String> {
 
         if is_state_changing(case) {
             let label = format!("{:03}-{}", case.seq, case.case_id);
-            let left_snapshot = dbexport::snapshot_database(
-                &options.db_left,
-                &snapshot_dir.join(format!("left-{label}.db")),
-                &label,
-            )?;
-            let right_snapshot = dbexport::snapshot_database(
-                &options.db_right,
-                &snapshot_dir.join(format!("right-{label}.db")),
-                &label,
-            )?;
-            snapshots.push((label, left_snapshot, right_snapshot));
+            if STARTS_BACKGROUND_SCAN.contains(&case.route_id.as_str()) {
+                wait_for_scans(&left_client, case)?;
+                wait_for_scans(&right_client, case)?;
+            }
+            let settled =
+                settled_snapshots(options, &snapshot_dir, &label, &known, &compare_snapshots)?;
+            if settled.waited {
+                late_writes.push(label.clone());
+            }
+            known = settled.differences;
+            snapshots.push((label, settled.left, settled.right));
         }
 
         // "Byte-identical" means: same status, same whitelisted headers after the
@@ -343,14 +366,7 @@ pub fn run(options: &RunOptions) -> Result<Report, String> {
         std::collections::BTreeMap::new();
     for (_, left_snapshot, right_snapshot) in &snapshots {
         let label = &left_snapshot.label;
-        let report = compare_databases(
-            &rules,
-            &left_snapshot.path,
-            &right_snapshot.path,
-            normalization_rules.window,
-            &normalization_rules.identifier_patterns,
-            &db_prefixes,
-        )?;
+        let report = compare_snapshots(&left_snapshot.path, &right_snapshot.path)?;
         snapshots_compared += 1;
         peak_rows = peak_rows.max(report.rows_compared());
         // Rows are counted per snapshot, because the point of sampling at write
@@ -375,14 +391,7 @@ pub fn run(options: &RunOptions) -> Result<Report, String> {
         database.skipped = report.skipped;
         database.uncovered = report.uncovered;
     }
-    let final_report = compare_databases(
-        &rules,
-        &options.db_left,
-        &options.db_right,
-        normalization_rules.window,
-        &normalization_rules.identifier_patterns,
-        &db_prefixes,
-    )?;
+    let final_report = compare_snapshots(&options.db_left, &options.db_right)?;
     if snapshots.is_empty() {
         database = final_report;
         peak_rows = database.rows_compared();
@@ -417,6 +426,13 @@ pub fn run(options: &RunOptions) -> Result<Report, String> {
         database.uncovered = final_report.uncovered;
     }
 
+    if !late_writes.is_empty() {
+        notes.push(format!(
+            "等后台写入落库后才比较的快照 {} 个：{}",
+            late_writes.len(),
+            late_writes.join("、")
+        ));
+    }
     let meta = RunMeta {
         started_at,
         finished_at: format_iso_datetime(now_epoch()),
@@ -543,6 +559,93 @@ pub fn run(options: &RunOptions) -> Result<Report, String> {
     ));
 
     write_reports(options, &database, &meta, cases, notes)
+}
+
+/// Requests that return while a scan is still running.
+const STARTS_BACKGROUND_SCAN: &[&str] = &["catalog.setup_save", "scan.run"];
+const POLL: Duration = Duration::from_millis(250);
+
+/// Wait until `/api/scan/status` has reported no running library for two seconds.
+/// Two seconds, because scraping starts a moment after the scan ends.
+fn wait_for_scans(client: &Client, case: &crate::corpus::Case) -> Result<(), String> {
+    let request = crate::corpus::Request {
+        method: "GET".to_string(),
+        path: "/api/scan/status".to_string(),
+        query: Vec::new(),
+        headers: Vec::new(),
+        auth: case.request.auth.clone(),
+        body: crate::corpus::Body::None,
+    };
+    let deadline = Instant::now() + Duration::from_secs(180);
+    let mut idle_since = Instant::now();
+    while idle_since.elapsed() < Duration::from_secs(2) {
+        if Instant::now() > deadline {
+            return Err(format!("scans still run 180 s after {}", case.case_id));
+        }
+        std::thread::sleep(POLL);
+        let answer: serde_json::Value =
+            serde_json::from_slice(&client.send(&request).body).unwrap_or_default();
+        let roots = answer["roots"].as_object().ok_or("no scan status")?;
+        let is_running = |state: &serde_json::Value| {
+            matches!(
+                state["status"].as_str(),
+                Some("scanning" | "scanned" | "scraping")
+            )
+        };
+        if roots.values().any(is_running) {
+            idle_since = Instant::now();
+        }
+    }
+    Ok(())
+}
+
+struct Settled {
+    left: dbexport::Snapshot,
+    right: dbexport::Snapshot,
+    differences: BTreeSet<String>,
+    waited: bool,
+}
+
+/// Snapshot both databases. The Rust side stores covers after it has answered, so new
+/// differences get up to three quiet seconds to disappear.
+fn settled_snapshots(
+    options: &RunOptions,
+    dir: &Path,
+    label: &str,
+    known: &BTreeSet<String>,
+    compare: &dyn Fn(&Path, &Path) -> Result<DatabaseReport, String>,
+) -> Result<Settled, String> {
+    let take = || -> Result<Settled, String> {
+        let side = |name: &str, source: &Path| {
+            let target = dir.join(format!("{name}-{label}.db"));
+            dbexport::snapshot_database(source, &target, label)
+        };
+        let left = side("left", &options.db_left)?;
+        let right = side("right", &options.db_right)?;
+        let differences = compare(&left.path, &right.path)?.differences;
+        Ok(Settled {
+            left,
+            right,
+            differences: differences.iter().map(|found| found.render()).collect(),
+            waited: false,
+        })
+    };
+    let mut settled = take()?;
+    let mut unchanged_since = Instant::now();
+    while !settled.differences.is_subset(known)
+        && unchanged_since.elapsed() < Duration::from_secs(3)
+    {
+        std::thread::sleep(POLL);
+        let next = take()?;
+        if next.differences != settled.differences {
+            unchanged_since = Instant::now();
+            settled = Settled {
+                waited: true,
+                ..next
+            };
+        }
+    }
+    Ok(settled)
 }
 
 fn observe(

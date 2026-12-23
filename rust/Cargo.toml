@@ -145,6 +145,53 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# Plugins are compiled whenever a test starts the application, passwords are hashed and
+# covers are resized. Unoptimized, that takes minutes.
+[profile.dev.package.artwork]
+opt-level = 1
+[profile.dev.package."cranelift-codegen"]
+opt-level = 2
+debug = false
+[profile.dev.package."cranelift-entity"]
+opt-level = 2
+debug = false
+[profile.dev.package."cranelift-bforest"]
+opt-level = 2
+debug = false
+[profile.dev.package."cranelift-frontend"]
+opt-level = 2
+debug = false
+[profile.dev.package."regalloc2"]
+opt-level = 2
+debug = false
+[profile.dev.package."wasmparser@0.261.0"]
+opt-level = 2
+debug = false
+[profile.dev.package."wasmtime-environ"]
+opt-level = 2
+debug = false
+[profile.dev.package."wasmtime-internal-cranelift"]
+opt-level = 2
+debug = false
+[profile.dev.package."image"]
+opt-level = 2
+debug = false
+[profile.dev.package."png"]
+opt-level = 2
+debug = false
+[profile.dev.package."fdeflate"]
+opt-level = 2
+debug = false
+[profile.dev.package."zune-jpeg"]
+opt-level = 2
+debug = false
+[profile.dev.package."jpeg-encoder"]
+opt-level = 2
+debug = false
+[profile.dev.package."sha2"]
+opt-level = 2
+debug = false
+
 # Machine-readable project metadata. `cargo xtask` reads this through
 # `cargo metadata`, so keep the shape stable (scripts and CI parse it).
 [workspace.metadata.mediatree]

@@ -119,23 +119,35 @@ impl Rig {
         task.result
     }
 
-    /// What the last scan has recorded about the only library.
-    fn record(&self) -> PathBuf {
+    /// What the last scan has recorded about the only library, and the backup of that.
+    pub fn records(&self) -> [PathBuf; 2] {
         let files = fs::read_dir(self.data.join("scan")).unwrap();
-        let files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
-        assert_eq!(files.len(), 1);
-        files[0].clone()
+        let mut files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
+        files.sort_by_key(|file| file.to_str().unwrap().ends_with(".backup.json"));
+        files.try_into().unwrap()
     }
 
     pub fn edit_record(&self, edit: impl FnOnce(&mut Value)) {
-        let path = self.record();
+        let [path, _] = self.records();
         let mut record = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         edit(&mut record);
         fs::write(path, record.to_string()).unwrap();
     }
 
+    /// Makes it look as if the missing files had been so for `days` more.
+    pub fn wait(&self, days: i64) {
+        self.edit_record(|record| {
+            let missing = record["snapshot"]["missing_since"].as_object_mut();
+            for since in missing.unwrap().values_mut() {
+                *since = (since.as_i64().unwrap() - days * 24 * 3600).into();
+            }
+        });
+    }
+
     pub fn remove_record(&self) {
-        fs::remove_file(self.record()).unwrap();
+        for record in self.records() {
+            fs::remove_file(record).unwrap();
+        }
     }
 
     pub async fn watch(&self, movie: &Movie, position: f64) {

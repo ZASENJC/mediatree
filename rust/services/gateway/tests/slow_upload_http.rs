@@ -112,13 +112,18 @@ async fn compare(status: u16, mode: &str) {
     host.publish("catalog", 1, "ready", &upstream);
     let binary = Binary::start(dir.path(), &host, &[]).await;
     binary.ready(dir.path()).await;
+    // The first use of a password costs a slow hash. The comparison is about the transport.
+    let basic = support::basic_header("fixture", "value");
+    let headers = [("authorization", basic.as_str())];
+    let known = support::call(binary.port, "POST", "/api/media-token", &headers, "").await;
+    assert_eq!(known.status, 200);
     let output = timeout(
         Duration::from_secs(20),
         Command::new("python3")
             .args(["-I", "-c", COMPARE])
             .arg(upstream)
             .arg(binary.port.to_string())
-            .arg(support::basic_header("fixture", "value"))
+            .arg(&basic)
             .arg(status.to_string())
             .arg(mode)
             .kill_on_drop(true)

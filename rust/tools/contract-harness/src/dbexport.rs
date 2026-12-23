@@ -111,6 +111,8 @@ pub struct TableSpec {
     pub table: String,
     pub align: Vec<String>,
     pub timestamps: Vec<String>,
+    /// Row numbers without a meaning: concurrent scraping hands them out in any order.
+    pub ignored_columns: Vec<String>,
     /// `json_text_columns`: compared byte-for-byte (03-contracts.md section 1.2
     /// requires `json.dumps(ensure_ascii=False)` separators exactly).
     pub json_text_columns: Vec<String>,
@@ -196,6 +198,7 @@ impl TableSpec {
                 table,
                 align,
                 timestamps: string_list(entry.get("timestamps")),
+                ignored_columns: string_list(entry.get("ignored_columns")),
                 json_text_columns: string_list(entry.get("json_text_columns")),
                 identifiers,
                 align_map,
@@ -346,6 +349,9 @@ pub fn export_table(
         }
         let mut record: BTreeMap<String, String> = BTreeMap::new();
         for (index, name) in names.iter().enumerate() {
+            if spec.ignored_columns.contains(name) {
+                continue;
+            }
             let mut value = values[index]
                 .clone()
                 .unwrap_or_else(|| "<null>".to_string());
@@ -661,6 +667,25 @@ pub fn snapshot_database(source: &Path, target: &Path, label: &str) -> Result<Sn
         label: label.to_string(),
         path: target.to_path_buf(),
     })
+}
+
+/// Move the write-ahead log into the database file.
+///
+/// Python replaces `browser.db` on restore but leaves the old log behind (F-06, fixed by
+/// DIFF-007). Its pages then end up in the restored database, differently on every run.
+pub fn empty_wal(path: &Path) -> Result<(), String> {
+    let failed = |error| format!("cannot checkpoint {}: {error}", path.display());
+    let connection = Connection::open(path).map_err(failed)?;
+    connection
+        .busy_timeout(std::time::Duration::from_secs(10))
+        .map_err(failed)?;
+    let busy: i64 = connection
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))
+        .map_err(failed)?;
+    if busy != 0 {
+        return Err(format!("{} is still being read", path.display()));
+    }
+    Ok(())
 }
 
 /// Export + compare every table the rules file names, plus report any table that

@@ -39,3 +39,6 @@
 - `tests/docker.rs` 用假的 `docker`（`tests/support/docker.sh`），替换脚本由 `dash` 真的执行。
 - `tests/faults.rs`、`tests/interrupted.rs` 覆盖断网、磁盘写满和各时刻的 `kill -9`。
   写满磁盘用 `unshare` 挂一个小的 tmpfs，系统不允许用户命名空间时跳过。
+- `tests/rehearsal/` 是真实进程的更新演练：安装、回滚、新版本起不来时退回、断电，以及更新时恢复备份。
+  默认不运行，命令见文件开头。改动指针、重启或状态的写法后要跑一遍：host 和更新器各自对得上金标，
+  合起来仍可能矛盾（DIFF-127）。
