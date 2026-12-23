@@ -9,13 +9,13 @@ use serde_json::{Map, Value};
 
 use super::options::list;
 
-pub const BRIDGE: &str = "bridge";
+const BRIDGE: &str = "bridge";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Container {
     pub name: String,
     pub id: String,
-    /// 正在使用的镜像的 ID，回滚时用它。
+    /// 正在使用的镜像的 ID。
     pub image: String,
     pub settings: Settings,
     pub host: HostSettings,
@@ -272,13 +272,6 @@ impl Container {
             let destination = actual(Path::new(&mount.destination));
             !mount.destination.is_empty() && actual(socket).starts_with(destination)
         })
-    }
-
-    pub fn named_volumes(&self) -> impl Iterator<Item = &str> {
-        let volumes = self.mounts.iter().filter(|mount| mount.kind == "volume");
-        volumes
-            .map(|mount| mount.name.as_str())
-            .filter(|name| !name.is_empty())
     }
 
     /// 环境变量。`COMPOSE_FILE` 是旧版更新器留下的。

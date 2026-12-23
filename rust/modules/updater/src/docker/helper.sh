@@ -1,4 +1,4 @@
-# 在助手容器里换容器。前面的变量由 script.rs 写好，后面接具体的换法。
+# 换容器用的函数。前面的变量由 script.rs 写好，后面接 swap.sh。
 set -u
 updates=/out/updates
 log=$updates/docker-update.log

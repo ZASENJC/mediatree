@@ -177,14 +177,20 @@ impl Updater {
             return;
         };
         let by_image = status.update_type == DOCKER_IMAGE;
-        // 换回来之前，新容器可能已经报告过成功。
-        if let Some(Outcome::RolledBack(reason)) = Outcome::read(&self.packages().updates) {
+        let running = self.installed().runtime;
+        let reason = match Outcome::read(&self.packages().updates) {
+            // 换回来之前，新容器可能已经报告过成功。
+            Some(Outcome::RolledBack(reason)) => Some(reason),
+            // 用户已经照说明重建了容器。
+            Some(Outcome::Stuck(_)) if running != status.version => Some(String::new()),
+            _ => None,
+        };
+        if let Some(reason) = reason {
             if by_image {
                 self.report_old_container(&status, &reason);
             }
             return Outcome::forget(&self.packages().updates);
         }
-        let running = self.installed().runtime;
         let taken_back = self
             .packages()
             .failed()
@@ -205,6 +211,10 @@ impl Updater {
             "restarting" => self.confirm(&status),
             // 应用包更新的“校验中”是下载之后的一步，这里是新容器在等助手容器确认。
             "verifying" if by_image => self.confirm(&status),
+            // 要用户做的事已经说过了，重建容器之后就不对了。
+            "success" if by_image && status.message != DONE => {
+                self.finish(&status, "success", &status.version, DONE);
+            }
             "downloading" | "verifying" | "installing" => {
                 self.packages().discard_staging();
                 self.finish(
@@ -240,10 +250,11 @@ impl Updater {
             let message = format!("没有切换到 {0}，重启后运行的是 {running}。可以重新安装 {0}；如果还是这样，请使用完整镜像更新。", status.version);
             return self.finish(status, "error", &status.version, &message);
         }
-        if by_image && Outcome::read(&self.packages().updates) == Some(Outcome::Watching) {
+        let outcome = Outcome::read(&self.packages().updates).filter(|_| by_image);
+        if outcome == Some(Outcome::Watching) {
             return self.await_helper(status, running);
         }
-        self.finish(status, "success", running, DONE);
+        self.report(status, running, outcome);
         if status.update_type == APP_PACKAGE {
             let removed = self.packages().clean(&installed.runtime);
             tracing::info!(?removed, "cleaned old app packages");
@@ -269,11 +280,22 @@ impl Updater {
             let _turn = turn;
             let updates = &module.packages().updates;
             let outcome = Outcome::wait(updates, module.environment.pause).await;
-            // 换回旧容器时本进程马上会被停止，由旧容器报告。
-            if outcome == Outcome::Done {
-                module.finish(&status, "success", &running, DONE);
-            }
+            module.report(&status, &running, Some(outcome));
         });
+    }
+
+    fn report(&self, status: &Status, running: &str, outcome: Option<Outcome>) {
+        let (result, message) = match outcome {
+            None => ("success", DONE.to_owned()),
+            Some(Outcome::Done(note)) => ("success", format!("{DONE}{note}")),
+            Some(Outcome::Stuck(advice)) => (
+                "error",
+                format!("新版本不能正常工作，旧容器也已经不在了，没法自动换回。{advice}"),
+            ),
+            // 换回旧容器时本进程马上会被停止，由旧容器报告。
+            Some(Outcome::RolledBack(_) | Outcome::Watching) => return,
+        };
+        self.finish(status, result, running, &message);
     }
 
     fn finish(&self, before: &Status, status: &str, version: &str, message: &str) {

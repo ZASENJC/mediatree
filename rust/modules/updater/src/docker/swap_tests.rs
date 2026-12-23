@@ -29,6 +29,8 @@ case "$1" in
     time=$((time + step)); echo "$time.00 0" > "$here/uptime"
     state ;;
   exec) case "$3" in mt-host) shift 4; ready "$@" ;; sh) page ;; esac ;;
+  image) cat "$here/latest" ;;
+  tag) echo "$2" > "$here/latest" ;;
   rm) rm "$3" ;;
   stop) set_state "$2" exited ;;
   start)
@@ -69,9 +71,11 @@ impl Stage {
         std::fs::create_dir(directory.path().join("containers")).unwrap();
         write("containers/mediatree", "old running\n");
         write("containers/next", "new created\n");
+        write("latest", "sha256:old\n");
         write("uptime", "1000.00 0\n");
         write("scenario", scenario);
-        let container = Container::parse(br#"[{"Name":"/mediatree"}]"#).unwrap();
+        let container =
+            Container::parse(br#"[{"Name":"/mediatree","Image":"sha256:old"}]"#).unwrap();
         Self {
             directory,
             container,
@@ -107,7 +111,7 @@ impl Stage {
             // 上级是文件，目录建不出来，对 root 也一样。
             std::fs::write(self.path().join("blocked"), "").unwrap();
         }
-        let script = swap(&self.container, "next")
+        let script = swap(&self.container, "next", "new")
             .replace("/out/updates", &format!("{}/updates", out.display()))
             .replace("/proc/uptime", &format!("{}/uptime", self.path().display()))
             .replace("settle=15\n", &format!("settle={settle}\n"))
@@ -267,8 +271,10 @@ fn swapped(scenario: &str) -> (Executed, bool) {
         new_runs || containers == ["mediatree old running"],
         "{containers:?}"
     );
-    let done = run.outcome == Some(Outcome::Done);
+    let done = matches!(run.outcome, Some(Outcome::Done(_)));
     assert_eq!(done, new_runs, "{:?}", run.outcome);
+    let latest = if new_runs { "new\n" } else { "sha256:old\n" };
+    assert_eq!(stage.read("latest"), latest);
     (run, new_runs)
 }
 
@@ -401,6 +407,68 @@ fn diff_138_a_module_that_was_broken_before_is_left_out() {
         .all(|call| *call == "exec mediatree mt-host ready scan plugin"));
 }
 
+fn labels(extra: &[(&str, &str)]) -> serde_json::Map<String, serde_json::Value> {
+    let own = [("project", "it's"), ("service", "tree")];
+    let labels = own.iter().chain(extra);
+    let labels = labels.map(|(key, value)| (format!("com.docker.compose.{key}"), (*value).into()));
+    labels.collect()
+}
+
+/// 等待时旧容器被别人删掉了：坏的新容器也比什么都没有好，并告诉用户怎样重建。
+#[test]
+fn diff_138_the_only_container_is_never_removed() {
+    let known = [
+        ("project.working_dir", "/srv/my tree"),
+        (
+            "project.config_files",
+            "/srv/my tree/a.yaml,/srv/my tree/b.yaml",
+        ),
+    ];
+    // Python 版更新过的容器。
+    let lost = [
+        ("project.working_dir", "/tmp"),
+        ("project.config_files", "/tmp/c.yml"),
+    ];
+    let files = "-f '/srv/my tree/a.yaml' -f '/srv/my tree/b.yaml'";
+    for (labels, expected) in [
+        (labels(&known), format!("请在宿主机执行：cd '/srv/my tree' && docker rm -f mediatree && docker compose -p 'it'\"'\"'s' {files} up -d")),
+        (labels(&lost), "请在宿主机进入放 Compose 文件的目录，执行：docker rm -f mediatree && docker compose -p 'it'\"'\"'s' up -d".to_owned()),
+        (serde_json::Map::new(), "请在宿主机执行 docker rm -f mediatree，再用原来的 docker run 命令重建容器。".to_owned()),
+    ] {
+        let mut stage = Stage::new("page() { rm -f mediatree_mediatree_prev; echo 000; }; step=10");
+        stage.container.settings.labels = labels;
+        let run = stage.swap("", 15, true, 0);
+        assert_eq!(stage.containers(), ["mediatree new running"]);
+        assert_eq!(stage.read("latest"), "sha256:old\n");
+        let outcome = format!("原因：等了 5 分钟仍然不正常。网页打不开。{expected}");
+        assert_eq!(run.outcome, Some(Outcome::Stuck(outcome)));
+        let last = format!("旧容器已经不在，只能留下新容器。{expected}\n");
+        assert!(run.log.ends_with(&last), "{}", run.log);
+    }
+}
+
+/// DIFF-125：以后重建容器会用文件里写的镜像。写的是 `latest` 时替用户换成新的，否则告诉用户。
+#[test]
+fn diff_125_rebuilding_later_does_not_bring_the_old_version_back() {
+    let note = "请把 Compose 文件里 MediaTree 的镜像改成 new；如果写的是 latest，请先执行一次 docker compose pull。否则以后重建容器可能会换回旧版本。";
+    for (latest, compose, expected) in [
+        ("sha256:old", true, ("new\n", "")),
+        ("sha256:old", false, ("new\n", "")),
+        ("sha256:other", true, ("sha256:other\n", note)),
+        ("sha256:other", false, ("sha256:other\n", "")),
+        ("", true, ("\n", note)),
+    ] {
+        let mut stage = Stage::new("");
+        std::fs::write(stage.path().join("latest"), format!("{latest}\n")).unwrap();
+        if compose {
+            stage.container.settings.labels = labels(&[]);
+        }
+        let run = stage.swap("", 15, true, 0);
+        assert_eq!(stage.read("latest"), expected.0);
+        assert_eq!(run.outcome, Some(Outcome::Done(expected.1.to_owned())));
+    }
+}
+
 /// 设为 `always` 的旧容器等待时不能自己启动，换回来之后又恢复原样。
 #[test]
 fn diff_138_two_containers_never_share_the_data_after_a_reboot() {
@@ -410,9 +478,9 @@ fn diff_138_two_containers_never_share_the_data_after_a_reboot() {
         stage.container.host.restart_policy.name = policy.to_owned();
         let run = stage.swap("", 15, true, 0);
         let position = |text: &str| run.calls.iter().position(|call| call == text);
-        let parked = position("update --restart no mediatree");
+        let parked = position("update --restart no mediatree_mediatree_prev");
         assert_eq!(parked.is_some(), always);
-        assert!(parked < position("rename mediatree mediatree_mediatree_prev"));
+        assert!(parked < position("start mediatree"));
         let taken_back = stage.containers() == ["mediatree old running"];
         assert_eq!(taken_back, !scenario.is_empty());
         if taken_back {
