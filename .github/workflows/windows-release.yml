@@ -1,6 +1,9 @@
 name: Windows Desktop Release
 
 on:
+  # Only builds: "upload" needs the input of a manual run.
+  push:
+    branches: [rr/win-client]
   workflow_dispatch:
     inputs:
       version:
