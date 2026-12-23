@@ -407,3 +407,27 @@ fn new_state(
         failure: None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// DIFF-143
+    #[test]
+    fn the_timeout_of_a_request_stays_within_reason() {
+        for (setting, expected) in [
+            (None, 10.0),
+            (Some("5"), 5.0),
+            (Some("2.5"), 2.5),
+            (Some("0"), 1.0),
+            (Some("-3"), 1.0),
+            (Some("600"), 60.0),
+            (Some("soon"), 10.0),
+            (Some("nan"), 10.0),
+            (Some("inf"), 10.0),
+        ] {
+            let timeout = request_timeout(setting.map(str::to_owned).as_ref());
+            assert_eq!(timeout, Duration::from_secs_f64(expected), "{setting:?}");
+        }
+    }
+}

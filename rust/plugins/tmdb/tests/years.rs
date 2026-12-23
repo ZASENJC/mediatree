@@ -1,4 +1,4 @@
-//! DIFF-139：同名的影片按名字里写的年份选。
+//! DIFF-139：同名的影片按名字里写的年份选。DIFF-144：片名很短时靠年份搜索。
 
 mod support;
 
@@ -37,17 +37,24 @@ fn host(searches: &[(&str, &str, &[Row])]) -> FakeHost {
     host
 }
 
-/// 选中的类型和编号，以及发出的搜索请求数。
-fn pick(host: &mut FakeHost, scraper: &str, folder: &str, file: &str) -> (Option<String>, usize) {
-    let input = ResolveInput {
+fn input(folder: &str, file: &str) -> ResolveInput {
+    ResolveInput {
         mode: ResolveMode::Full,
         search_name: folder.to_string(),
         clean_title: None,
         code: String::new(),
         candidate_names: Vec::new(),
         movie_json: Some(json!({ "path": format!("/media/{folder}/{file}") }).to_string()),
-    };
-    let found = Tmdb::resolve(host, &context(scraper), &input).expect("上游正常");
+    }
+}
+
+/// 选中的类型和编号，以及发出的搜索请求数。
+fn pick(host: &mut FakeHost, scraper: &str, folder: &str, file: &str) -> (Option<String>, usize) {
+    resolve(host, scraper, &input(folder, file))
+}
+
+fn resolve(host: &mut FakeHost, scraper: &str, input: &ResolveInput) -> (Option<String>, usize) {
+    let found = Tmdb::resolve(host, &context(scraper), input).expect("上游正常");
     let picked = found.map(|found| {
         assert!(!found.exact_match);
         let fields = found.fields;
@@ -184,4 +191,143 @@ fn auto_prefers_the_type_whose_year_fits() {
     assert_eq!(run("Dune.mkv"), (hit("movie/1"), 2));
     assert_eq!(run("Dune (2000) S01E01.mkv"), (hit("tv/9"), 2));
     assert_eq!(run("Dune (1984).mkv"), (hit("movie/4"), 2));
+}
+
+/// DIFF-144。`query` 已编码。
+fn short(
+    folder: &str,
+    query: &str,
+    that_year: &[Row],
+    any_year: &[Row],
+) -> (Option<String>, usize) {
+    let year = folder.trim_end_matches(')').rsplit('(').next().unwrap();
+    let plain = format!("language=zh-CN&query={query}");
+    let filtered = format!("{plain}&year={year}");
+    let searches = [
+        ("movie", filtered.as_str(), that_year),
+        ("movie", &plain, any_year),
+    ];
+    film(&mut host(&searches), folder, "a.mkv")
+}
+
+const IT: Row = (1, "小丑回魂", "It", "2017-09-06");
+const NAMESAKES: [Row; 6] = [
+    (11, "它在身后", "It Follows", "2017-03-13"),
+    (12, "黑夜降临", "It Comes at Night", "2017-06-09"),
+    (13, "It", "It", "1990-11-18"),
+    (14, "It's", "It's", "2017-01-01"),
+    (15, "她", "Her", "2017-01-01"),
+    (16, "F", "F", "2017-01-01"),
+];
+
+/// DIFF-144：英文、中文和数字片名，请求带上年份。
+#[test]
+fn a_short_title_is_searched_for_with_its_year() {
+    let mut rows = NAMESAKES.to_vec();
+    rows.push(IT);
+    assert_eq!(
+        short("It (2017)", "It", &rows, &[]),
+        (hit("movie/1"), 1),
+        "排在第七"
+    );
+    let her: [Row; 2] = [
+        (2, "她们", "Shes", "2013-01-01"),
+        (3, "她", "Her", "2013-12-18"),
+    ];
+    assert_eq!(
+        short("她 (2013)", "%E5%A5%B9", &her, &[]),
+        (hit("movie/3"), 1)
+    );
+    let both = "%E5%A5%B9%20Her";
+    assert_eq!(short("她 Her (2013)", both, &her, &[]), (hit("movie/3"), 1));
+    let nine: [Row; 2] = [
+        (4, "第九区", "District 9", "2009-08-05"),
+        (5, "机器人9号", "9", "2009-08-19"),
+    ];
+    assert_eq!(short("9 (2009)", "9", &nine, &[]), (hit("movie/5"), 1));
+
+    // 只写在文件名里。
+    let mut host = host(&[("movie", "language=zh-CN&query=It&year=2017", &[IT])]);
+    assert_eq!(
+        film(&mut host, "It", "It (2017) 1080p.mkv"),
+        (hit("movie/1"), 1)
+    );
+}
+
+/// DIFF-144：重映、上映地不同的，年份参数查不到，再不带年份查一次。
+#[test]
+fn a_short_title_may_be_one_year_off() {
+    for folder in ["It (2016)", "It (2018)"] {
+        assert_eq!(short(folder, "It", &[], &[IT]), (hit("movie/1"), 2));
+        assert_eq!(short(folder, "It", &[IT], &[]), (hit("movie/1"), 1));
+    }
+}
+
+/// DIFF-144：年份对不上，或者片名不完全相同，仍是没有找到。
+#[test]
+fn a_short_title_accepts_nothing_else() {
+    for folder in ["It (2015)", "It (2019)"] {
+        assert_eq!(short(folder, "It", &[IT], &[IT]), (None, 2), "{folder}");
+    }
+    assert_eq!(short("It (2017)", "It", &NAMESAKES, &NAMESAKES), (None, 2));
+    assert_eq!(short("F9 (2017)", "F9", &NAMESAKES, &NAMESAKES), (None, 2));
+    assert_eq!(
+        short("她2 (2017)", "%E5%A5%B92", &NAMESAKES, &NAMESAKES),
+        (None, 2)
+    );
+}
+
+/// DIFF-144：没有写年份的，或者年份没有括号的，照旧不搜。
+#[test]
+fn a_short_title_without_a_year_is_not_searched_for() {
+    for folder in ["It", "她", "9", "It 2017", "300.2006"] {
+        assert_eq!(film(&mut host(&[]), folder, "a.mkv"), (None, 0), "{folder}");
+    }
+}
+
+/// DIFF-144：文件名里只剩压制组时，Python 的搜索结果不看片名和年份。
+#[test]
+fn a_release_group_is_no_match_for_a_short_title() {
+    let wrong: [Row; 1] = [(6, "潜望镜", "Up Periscope", "1959-03-04")];
+    let query = |text: &str| format!("language=zh-CN&query={text}");
+    let mut host = host(&[
+        ("movie", &query("Up&year=2009"), &[]),
+        ("movie", &query("Up"), &wrong),
+        ("movie", &query("Up%202009%20SPARKS"), &wrong),
+        ("movie", &query("up%20p%20sparks"), &wrong),
+        ("movie", &query("up%20sparks"), &wrong),
+        ("movie", &query("Up%20Periscope"), &wrong),
+    ]);
+    let file = "Up.2009.1080p.BluRay.x264-SPARKS";
+    let mut input = input("Up (2009)", &format!("{file}.mkv"));
+    input.candidate_names.push(file.to_string());
+    assert_eq!(resolve(&mut host, "tmdb_movie", &input).0, None);
+}
+
+/// DIFF-144：`1917` 不是年份，也不是集号。
+#[test]
+fn a_number_is_a_title() {
+    let rows: [Row; 2] = [
+        (7, "1917年", "1917: Seventeen", "2019-01-01"),
+        (8, "1917", "1917", "2019-12-25"),
+    ];
+    let query = "language=zh-CN&query=1917&year=2019";
+    let mut host = host(&[("movie", query, &rows)]);
+    let found = film(&mut host, "1917 (2019)", "1917 (2019).mkv");
+    assert_eq!(found, (hit("movie/8"), 1));
+}
+
+/// DIFF-144：有集号的只查剧集，免得配成同名的影片。
+#[test]
+fn short_series_are_not_films() {
+    let shows: [Row; 2] = [(9, "V", "V", "1984-10-26"), (10, "V", "V", "2009-11-03")];
+    let query = "first_air_date_year=2009&language=zh-CN&query=V";
+    for (folder, file) in [("V (2009)", "V.S01E01.mkv"), ("V", "V (2009) S01E01.mkv")] {
+        let mut host = host(&[("tv", query, &shows)]);
+        assert_eq!(
+            pick(&mut host, "auto", folder, file),
+            (hit("tv/10"), 1),
+            "{folder}"
+        );
+    }
 }

@@ -1,8 +1,10 @@
 //! The release year a name states, and how well a search result fits it (DIFF-139).
 
+use crate::clean::{clean_folder_name, generate_folder_identifier};
 use crate::loose::{is_release_year, title_and_year};
 use crate::py::{parse_int, strip};
 use crate::py_regex;
+use crate::query::build_search_queries;
 
 py_regex! {
     BRACKETED_YEAR = r"[(（\[【]\s*(?P<year>\d{4})\s*[)）\]】]";
@@ -70,6 +72,22 @@ pub fn release_year(name: &str) -> Option<ReleaseYear> {
         of,
         is_bracketed,
     })
+}
+
+/// The title and year of `It (2017)`, `她 (2013)` or `1917 (2019)`: a title that
+/// [`build_search_queries`] gives up on, but that a year in brackets makes specific enough to
+/// look for an exact match (DIFF-144).
+#[must_use]
+pub fn short_title(name: &str) -> Option<(String, ReleaseYear)> {
+    let stated = release_year(name).filter(|stated| stated.is_bracketed)?;
+    let (span, _) = BRACKETED_YEAR.groups(name, ["year"])?;
+    let (before, after) = (&name[..span.start], &name[span.end..]);
+    let is_first = !before.contains(char::is_alphanumeric);
+    let title = generate_folder_identifier(if is_first { after } else { before });
+    let is_short = season_mark(&title).is_none()
+        && !clean_folder_name(&title).is_empty()
+        && build_search_queries(&[&title]).is_empty();
+    is_short.then_some((title, stated))
 }
 
 fn starts_a_date(rest: &str) -> bool {
