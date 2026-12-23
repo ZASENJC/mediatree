@@ -410,24 +410,45 @@ async fn the_port_opens_when_the_host_has_answered() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn without_an_answer_from_the_host_the_port_opens_after_a_while() {
+async fn diff_124_without_the_host_the_port_opens_late_and_health_fails_until_it_answers() {
     let dir = TempDir::new("no-host");
+    let storaged = MockModule::start(dir.path(), "storaged", Reply::json("{}")).await;
     let host = StubHost::start(dir.path(), "setup");
     host.stop();
+    let extra = [("MT_STORAGED_SOCKET", storaged.socket.to_str().unwrap())];
     let started = Instant::now();
-    let binary = Binary::start(dir.path(), &host, &[]).await;
+    let binary = Binary::start(dir.path(), &host, &extra).await;
     assert!(started.elapsed() > Duration::from_secs(9));
     binary.ready(dir.path()).await;
-    let status = call(binary.port, "GET", "/api/auth/status", &[], "").await;
-    assert_eq!(status.status, 503);
+    let get = |path: &'static str| call(binary.port, "GET", path, &[], "");
+    assert_eq!(get("/api/auth/status").await.status, 503);
+    let health = get("/api/health").await;
+    assert_eq!(health.status, 503);
+    let checks = json!({ "database": true, "data_dir_writable": true });
+    assert_eq!(
+        health.json(),
+        json!({ "status": "error", "checks": checks, "detail": "服务尚未就绪" })
+    );
     let log = binary.log.lock().unwrap().clone();
     assert!(log.contains("先开放端口"), "{log}");
+
     host.listen();
-    eventually("the account state arrives", || async {
-        let status = call(binary.port, "GET", "/api/auth/status", &[], "").await;
-        status.status == 200
+    eventually("the gateway is healthy", || async {
+        get("/api/health").await.status == 200
     })
     .await;
+    assert_eq!(get("/api/auth/status").await.status, 200);
+
+    // What the host said once stays in force while it is away.
+    host.stop();
+    eventually("the gateway has noticed", || async {
+        let log = binary.log.lock().unwrap();
+        log.matches("no route updates from the host").count() == 2
+    })
+    .await;
+    let health = get("/api/health").await;
+    assert_eq!(health.status, 200);
+    assert_eq!(health.json(), json!({ "status": "ok", "checks": checks }));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
