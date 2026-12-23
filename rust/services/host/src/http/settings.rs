@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::Json;
+use contracts::body::is_json;
 use contracts::events::EventType;
 use contracts::routes::Auth;
 use serde::Deserialize;
@@ -26,18 +27,22 @@ pub(super) async fn get_public(State(state): State<Arc<AppState>>, from: Forward
 pub(super) async fn post_public(
     State(state): State<Arc<AppState>>,
     from: Forwarded,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Answer {
     from.require(Auth::App)?;
     let unprocessable =
         |detail| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_body", detail);
+    let content_type = headers.get(header::CONTENT_TYPE);
+    if !is_json(content_type.map(HeaderValue::as_bytes)) {
+        return Err(unprocessable("请求的 Content-Type 必须是 application/json"));
+    }
     let body: Value =
         serde_json::from_slice(&body).map_err(|_| unprocessable("请求体不是有效的 JSON"))?;
     change(&state, move |_, config| {
         patched(config.config(), &body).map_err(|error| match error {
             PatchError::NotAnObject => unprocessable("请求体必须是 JSON 对象"),
-            // Python lets the conversion error escape, which the client sees as a 500.
-            PatchError::BadNumber(_) => ApiError::internal(error),
+            PatchError::BadNumber(_) => ApiError::bad_request(error.to_string()),
         })
     })
     .await?;

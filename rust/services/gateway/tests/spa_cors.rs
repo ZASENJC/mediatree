@@ -487,7 +487,7 @@ async fn login_and_setup_go_through_the_router() {
         .request(
             "POST",
             "/api/auth/login",
-            &[("data-type", "json")],
+            &[("content-type", "application/json")],
             Some("{\"username\":\"b8admin\",\"password\":\"B8MatrixPass1\"}"),
         )
         .await;
@@ -512,7 +512,7 @@ async fn a_login_with_the_wrong_password_is_401_with_the_frozen_detail() {
         .request(
             "POST",
             "/api/auth/login",
-            &[],
+            &[("content-type", "application/json")],
             Some("{\"username\":\"b8admin\",\"password\":\"wrong-password\"}"),
         )
         .await;
@@ -608,7 +608,10 @@ async fn a_download_token_opens_its_route_exactly_once() {
         .request(
             "POST",
             "/api/download-token",
-            &[("authorization", &auth())],
+            &[
+                ("authorization", &auth()),
+                ("content-type", "application/json"),
+            ],
             Some("{\"method\":\"GET\",\"path\":\"/api/backup?backup_type=full\"}"),
         )
         .await;
@@ -651,7 +654,10 @@ async fn a_download_token_does_not_open_a_different_route() {
         .request(
             "POST",
             "/api/download-token",
-            &[("authorization", &auth())],
+            &[
+                ("authorization", &auth()),
+                ("content-type", "application/json"),
+            ],
             Some("{\"method\":\"GET\",\"path\":\"/api/backup?backup_type=full\"}"),
         )
         .await;

@@ -121,10 +121,18 @@ async fn a_refused_settings_change_changes_nothing() {
     let uri = "/api/config";
     let body = json!({ "scraper_api_concurrency": 3, "scrape_global_concurrency": "many" });
     let (status, _) = harness.public(POST, uri, Some("app"), Some(body)).await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
     let (status, _) = harness
         .public(POST, uri, Some("app"), Some(json!([])))
         .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    // The first of two headers counts; the harness adds `application/json` after this one.
+    let request = axum::http::Request::post(uri)
+        .header("x-mt-internal-token", harness.token("host", 1))
+        .header("x-mt-auth", "app")
+        .header("content-type", "text/plain");
+    let body = json!({ "scraper_api_concurrency": 3 });
+    let (status, _) = harness.send(request, Some(body)).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     let config = harness.state.config.lock().expect("config");
     let default = Config::default().scraper_api_concurrency;

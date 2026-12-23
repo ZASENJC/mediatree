@@ -5,6 +5,7 @@
 //! | module | contract |
 //! |---|---|
 //! | [`error`] | the FastAPI-compatible error envelope (03 §1.1) |
+//! | [`body`] | which request bodies count as JSON |
 //! | [`manifest`] | `module.json` / [`manifest::ModuleManifest`] (03 §2) |
 //! | [`events`] | the event envelope (03 §5) and the registered event types (02 §3.2) |
 //! | [`routes`] | the frozen route table, generated from `contracts/routes.yaml` (03 §1) |
@@ -41,6 +42,7 @@
 #![deny(missing_debug_implementations)]
 #![deny(rust_2018_idioms)]
 
+pub mod body;
 pub mod dto;
 pub mod error;
 pub mod events;
