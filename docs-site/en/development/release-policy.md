@@ -1,49 +1,61 @@
 # Release Policy
 
-MediaTree distinguishes ordinary commits, app-package updates, and full Docker image updates.
+This page is for maintainers. Users should read [Updates & Rollback](/en/guide/updates).
 
-## Ordinary Commits
+## Two kinds of release
 
-Ordinary pushes must not publish releases. The current release workflow is manual-only with `workflow_dispatch`, so normal commits do not mutate tags, GitHub Releases, or DockerHub.
+| Kind | When |
+| --- | --- |
+| App package | Only programs, frontend or built-in plugins changed |
+| Full image | `Dockerfile.rust`, system components, ffmpeg, fonts, the user or the launcher changed, or replacing the package alone is not safe |
 
-## App-package Updates
+Both share one version number in the form `0.0.00`, without `v`, counted up in order.
 
-Use app-package updates when a change is limited to app code, built frontend assets, documentation, or behavior that does not require changing the base runtime layer.
+An ordinary push never releases anything. Run `.github/workflows/release-tag.yml` by hand, and only for a release.
 
-An app-package release produces:
+In `.github/release-metadata.json`, state whether the version needs a full image, and why. Users see this on the update page.
 
-- `mediatree-app-<version>.tar.gz`
-- `mediatree-app-<version>.manifest.json`
-- `mediatree-app-<version>.sha256`
+## App packages
 
-Maintainers also refresh DockerHub `zasenjc/mediatree:latest` locally so new installs start from the newest application baseline.
+Build them with `scripts/build-rust-package.sh`. Do not write another packaging process:
 
-App packages must be built with `scripts/build-app-package.sh`. Do not duplicate packaging logic in GitHub Actions or local release commands; the shared builder strips bytecode, `__pycache__`, source maps, and local metadata, then creates the archive with stable compression settings.
+```bash
+SIGNING_KEY=/path/to/key.pk8 scripts/build-rust-package.sh dist
+```
 
-## Full Docker Image Updates
+The result:
 
-Use a full image update for:
+| File | Content |
+| --- | --- |
+| `mediatree-app-<version>-linux-amd64.tar.gz` | Package for x86_64 |
+| `mediatree-app-<version>-linux-arm64.tar.gz` | Package for ARM64 |
+| `mediatree-app-<version>.manifest.json` | Whether a full image is needed, and the checksum of each package |
+| `mediatree-app-<version>.manifest.json.sig` | Signature of the manifest. Only with `SIGNING_KEY` |
+| `mediatree-app-<version>.sha256` | Checksums of the packages |
 
-- Dockerfile, system package, Python version, or dependency layer changes.
-- ffmpeg, font, or runtime binary changes.
-- Container user, permission, entrypoint, or bootstrap behavior changes.
-- Any change that cannot be safely delivered by replacing only the app package.
+Upload all of them to the GitHub Release. If one is missing, some users may not be able to update.
 
-Full image updates should publish both the version tag and `latest`.
+When the image contains a public key, packages without a valid signature are refused. Never put the private key in the repository.
 
-Docker builds stay slim by default: do not include full `fonts-noto-cjk` or `fonts-noto-color-emoji` packages, and rely on `fonts-wqy-microhei` plus the bundled frontend subtitle fallback font. Set `INCLUDE_FULL_CJK_FONTS=true` or `INCLUDE_EMOJI_FONT=true` only when the release explicitly needs full Noto CJK or emoji fonts. Enabling those args or changing Dockerfile/runtime font policy requires a full Docker image update.
+## Images
 
-## Docs Site Deployment
+For every release, build and push `zasenjc/mediatree:latest` from your own machine with `scripts/push-docker-release.sh`, so that new users get the latest version. A full image release also pushes the version tag. GitHub Actions does not push images.
 
-The docs site is deployed by `.github/workflows/docs-pages.yml` to GitHub Pages. It only builds `docs-site`; it does not create GitHub Releases, update DockerHub, or change app-package versions.
+The image only includes WenQuanYi Micro Hei and the Source Han Sans that comes with the frontend. Set `INCLUDE_FULL_CJK_FONTS=true` or `INCLUDE_EMOJI_FONT=true` only when a release really needs full Noto CJK or emoji fonts.
 
-## Pre-release Checks
+## Release notes
 
-Before publishing, verify:
+- The GitHub Release is for users: what changed and how to upgrade.
+- Implementation details, configuration changes and test notes go to `CHANGELOG.md` and `CHANGELOG_zh-CN.md`.
 
-- Backend tests pass.
-- Backend compiles.
-- Frontend builds.
-- Docs and README match current behavior.
-- App packages are produced by `scripts/build-app-package.sh`, and Docker images are built by `scripts/push-docker-release.sh` with slim default args unless the release explicitly needs full fonts.
-- `git diff` only contains intended changes.
+## Before a release
+
+- All backend and frontend checks pass. See the [Development Guide](/en/development/#checks).
+- `scripts/test-rust-image.py` has passed on the new image.
+- Updating from the previous version and going back both keep the data intact.
+- The previous version can open a database that the new version has used. Going back depends on it.
+- README, changelogs and this site match the current behavior.
+
+## Documentation site
+
+`.github/workflows/docs-pages.yml` publishes this site to GitHub Pages on its own. It creates no release and does not touch the image.
