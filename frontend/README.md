@@ -113,6 +113,7 @@ E2E_BASE_URL=http://127.0.0.1:39100 npm run e2e
 
 依赖某个模块的用例带标签（如 `@backup`）。模块还没合入时用 `npm run e2e -- --grep-invert @backup` 暂时排除，
 合入后照常全跑，不要写成 `test.skip`。
+`@replay` 的用例要回放录制的上游响应，只有 `serve-rust.sh` 支持，对着 Python 后端跑时排除它。
 
 `E2E_CHROMIUM` 可指定浏览器路径，默认 `/usr/bin/chromium`。
 

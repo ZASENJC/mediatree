@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "updater",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-updater",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["updater@1"],
+  "requires": [{ "cap": "host.modules@1" }],
+  "routes": [
+    { "id": "updater.check", "method": "GET", "path": "/api/update/check", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "updater.perform", "method": "POST", "path": "/api/update/perform", "auth": "app", "timeout_ms": 0, "stream": false },
+    { "id": "updater.status", "method": "GET", "path": "/api/update/status", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "updater.rollback", "method": "POST", "path": "/api/update/rollback", "auth": "app", "timeout_ms": 120000, "stream": false },
+    { "id": "updater.changelog", "method": "GET", "path": "/api/update/changelog", "auth": "app", "timeout_ms": 120000, "stream": false }
+  ],
+  "events": { "publish": [], "subscribe": [] },
+  "storage": { "read": {}, "commands": [] },
+  "permissions": {
+    "fs": [
+      { "path": "$DATA_DIR/releases", "mode": "rw" },
+      { "path": "$DATA_DIR/updates", "mode": "rw" },
+      { "path": "$MEDIATREE_BASE_DIR", "mode": "ro" },
+      { "path": "$MEDIATREE_APP_DIR/VERSION", "mode": "ro" },
+      { "path": "/opt/mediatree/keys", "mode": "ro" },
+      { "path": "/proc/self/cgroup", "mode": "ro" },
+      { "path": "/proc/sys/kernel/hostname", "mode": "ro" },
+      { "path": "/var/run/docker.sock", "mode": "rw" }
+    ],
+    "net": ["github.com", "githubusercontent.com", "docker.com", "docker.io", "r2.cloudflarestorage.com"],
+    "exec": ["docker"]
+  },
+  "config_keys": [],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "tasks", "timeout_ms": 30000 },
+  "hot_swap": "restart-only",
+  "files": []
+}

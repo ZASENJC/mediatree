@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "backup",
+  "kind": "native-module",
+  "version": "0.0.0",
+  "platform": ["linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64"],
+  "entry": "bin/mod-backup",
+  "protocol": { "ipc": "http1-uds@1", "contracts": ">=1.0.0, <2.0.0", "sdk": "1" },
+  "provides": ["backup@1"],
+  "requires": [{ "cap": "storage.admin@1" }],
+  "routes": [
+    { "id": "backup.create", "method": "GET", "path": "/api/backup", "auth": "download", "timeout_ms": 0, "stream": true },
+    { "id": "backup.restore", "method": "POST", "path": "/api/restore", "auth": "app", "timeout_ms": 0, "stream": false },
+    { "id": "backup.restore_upload", "method": "POST", "path": "/api/restore/upload", "auth": "app", "timeout_ms": 0, "stream": false },
+    { "id": "backup.schedule.get", "method": "GET", "path": "/api/backup/schedule", "auth": "app", "timeout_ms": 5000, "stream": false },
+    { "id": "backup.schedule.save", "method": "POST", "path": "/api/backup/schedule", "auth": "app", "timeout_ms": 5000, "stream": false },
+    { "id": "backup.files.list", "method": "GET", "path": "/api/backups", "auth": "app", "timeout_ms": 5000, "stream": false },
+    { "id": "backup.files.create", "method": "POST", "path": "/api/backups", "auth": "app", "timeout_ms": 5000, "stream": false },
+    { "id": "backup.files.delete", "method": "DELETE", "path": "/api/backups/{name}", "auth": "app", "timeout_ms": 5000, "stream": false },
+    { "id": "backup.files.restore", "method": "POST", "path": "/api/backups/{name}/restore", "auth": "app", "timeout_ms": 0, "stream": false }
+  ],
+  "events": { "publish": ["database.restored"], "subscribe": [] },
+  "storage": { "read": {}, "commands": ["admin.*"] },
+  "permissions": {
+    "fs": [
+      { "path": "$DATA_DIR/backups", "mode": "rw" },
+      { "path": "$DATA_DIR/.restore", "mode": "rw" },
+      { "path": "$DATA_DIR/covers", "mode": "rw" },
+      { "path": "$DATA_DIR/stills", "mode": "rw" },
+      { "path": "$DATA_DIR/browser.db*", "mode": "ro" },
+      { "path": "$DATA_DIR/**/*.db", "mode": "ro" },
+      { "path": "$DATA_DIR/**/*.gz", "mode": "ro" }
+    ],
+    "net": [],
+    "exec": []
+  },
+  "config_keys": [],
+  "state_version": 1,
+  "resources": { "rss_soft_mb": 64 },
+  "health": { "ready_timeout_ms": 10000 },
+  "drain": { "mode": "tasks", "timeout_ms": 30000 },
+  "hot_swap": "restart-only",
+  "files": []
+}

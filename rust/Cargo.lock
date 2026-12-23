@@ -206,6 +206,29 @@ dependencies = [
 [[package]]
 name = "backup"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "flate2",
+ "futures-util",
+ "hmac",
+ "http-body-util",
+ "jiff",
+ "mt-fs",
+ "mt-store",
+ "rustix",
+ "sdk",
+ "serde",
+ "serde_json",
+ "sha2",
+ "storage-api",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+]
 
 [[package]]
 name = "base64"
@@ -1628,6 +1651,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "zip",
 ]
 
 [[package]]
@@ -3110,6 +3134,30 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 [[package]]
 name = "updater"
 version = "0.0.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "contracts",
+ "flate2",
+ "futures-util",
+ "jiff",
+ "mt-fs",
+ "mt-net",
+ "mt-proc",
+ "regex",
+ "ring",
+ "rustix",
+ "sdk",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+]
 
 [[package]]
 name = "url"

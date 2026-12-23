@@ -136,8 +136,13 @@ fn the_host_runs_an_application_from_start_to_stop() {
         let started = host.started();
         (started.len() >= 4).then_some(started)
     });
+    // Modules need the writer and the public server needs the modules; plugins start
+    // alongside, in no particular order.
     let ids: Vec<&str> = started.iter().map(|(id, _)| id.as_str()).collect();
-    assert_eq!(ids, ["storaged", "catalog", "plugin-demo", "gateway"]);
+    let mut modules = ids.clone();
+    modules.retain(|id| *id != "plugin-demo");
+    assert_eq!(modules, ["storaged", "catalog", "gateway"]);
+    assert!(ids[1..].contains(&"plugin-demo"), "{ids:?}");
 
     let environment = |id: &str| {
         std::fs::read_to_string(host.data.join(format!("env.{id}"))).expect("environment")

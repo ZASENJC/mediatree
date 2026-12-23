@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use contracts::manifest::ConfigKey;
+use contracts::manifest::is_sensitive;
 use contracts::ModuleManifest;
 use mt_fs::{read_capped, Contained, Root};
 use mt_proc::Pool;
@@ -397,7 +397,8 @@ impl Plugins {
         })?;
         let mut document = document(name, dir).map_err(invalid)?;
         if !package.builtin {
-            document.config_keys.retain(|key| !is_credential(key));
+            // It never gets a credential, even if it asks for one.
+            document.config_keys.retain(|key| !is_sensitive(key));
         }
         let wasm = program(dir, &document.entry).map_err(invalid)?;
         let manifest = runner_manifest(name, version, &document.config_keys).map_err(invalid)?;
@@ -477,11 +478,6 @@ fn program(dir: &Path, entry: &str) -> Result<Contained, String> {
         .ok()
         .filter(|program| program.open().is_ok())
         .ok_or_else(|| format!("入口文件 {entry} 不存在，或不在插件目录里"))
-}
-
-/// What an uploaded plugin never gets, even if it asks for it.
-fn is_credential(key: &str) -> bool {
-    ConfigKey::new(key).is_sensitive() || key == "tmdb_api_key"
 }
 
 /// The module manifest of the runner process that hosts one plugin.

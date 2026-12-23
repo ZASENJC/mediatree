@@ -105,7 +105,7 @@ test('要转码的影片也从上次的位置继续，在别的设备上看过�
     ? route.fulfill({ json: { position: 700, played: false, progress_percent: 58 } })
     : route.fulfill({ json: { ok: true, played: false, progress_percent: 58 } })))
   await page.goto('/')
-  await page.goto(`/detail/${(await findMovie(page, 'S01E01.mkv')).id}`)
+  await page.goto(`/detail/${(await findMovie(page, '芙莉莲 S01E01.mkv')).id}`)
   await expect(page.locator('video.art-video')).toHaveAttribute('src', /transcode=1&start=700\.000/, { timeout: 20_000 })
   await expect(page.locator('.art-control-time')).toHaveText(/^\s*11:4\d \/ 20:00/)
 })
