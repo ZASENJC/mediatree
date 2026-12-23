@@ -36,7 +36,9 @@ import { useTasks } from '../sdk/useTasks'
 import { startProgressOutbox } from '../sdk/progressOutbox'
 import { onLiveEvent } from '../sdk/live'
 import { isRestoringHere } from '../sdk/restore'
+import { LibraryGate } from '../components/LibraryGate'
 import { LibraryPasswordModal } from '../components/LibraryPasswordModal'
+import { LoadFailure } from '../components/LoadFailure'
 import { TaskIndicator } from './TaskIndicator'
 import { useLibrarySearch } from './useLibrarySearch'
 import { useScanToast } from './useScanToast'
@@ -55,6 +57,9 @@ const navItems = [
   { path: '/browse', label: '浏览' },
   { path: '/favorites', label: '收藏' },
 ]
+
+/** 网址里的 `media_root` 决定显示哪个媒体库的页面。 */
+const LIBRARY_PAGES = new Set(['/folder', '/browse'])
 
 const TOPBAR_LIBRARY_LABEL_LIMIT = 5
 const TOPBAR_LIBRARY_LABEL_PREFIX = 2
@@ -110,6 +115,8 @@ export default function App({ shell }: { shell: Shell }) {
   const searchQuery = search.query
   const [showLibraryModal, setShowLibraryModal] = useState(false)
   const [libraries, setLibraries] = useState<MediaRoot[]>([])
+  const [librariesLoaded, setLibrariesLoaded] = useState(false)
+  const [librariesError, setLibrariesError] = useState<unknown>(null)
   const [activeLib, setActiveLib] = useState(getActiveLibrary())
   const [passwordTarget, setPasswordTarget] = useState<MediaRoot | null>(null)
   const [showSetup, setShowSetup] = useState(false)
@@ -154,6 +161,10 @@ export default function App({ shell }: { shell: Shell }) {
   const contentPathname = settingsDrawerOpen
     ? mainRouteLocation.pathname
     : location.pathname
+
+  // 没选媒体库时看到的是所有库的内容，所以有上锁的库就必须先选一个。
+  const mustChooseLibrary = !activeLib && libraries.some(lib => lib.locked)
+  const showContent = Boolean(activeLib) || (librariesLoaded && !mustChooseLibrary)
 
   const currentLibraryLabel = (() => {
     if (!activeLib) return ''
@@ -365,16 +376,18 @@ export default function App({ shell }: { shell: Shell }) {
       if (!mountedRef.current) return
       const items = data.items || []
       setLibraries(items)
-      if (items.length > 1 && !getActiveLibrary()) {
+      setLibrariesLoaded(true)
+      setLibrariesError(null)
+      if (getActiveLibrary() || items.length === 0) return
+      if (items.length > 1 || items[0].locked) {
         setShowLibraryModal(true)
-      } else if (items.length >= 1 && !getActiveLibrary()) {
-        const first = items[0]
-        if (!first.locked) {
-          setActiveLibrary(first.path)
-          setActiveLib(first.path)
-        }
+      } else {
+        setActiveLibrary(items[0].path)
+        setActiveLib(items[0].path)
       }
-    } catch {}
+    } catch (error) {
+      if (mountedRef.current) setLibrariesError(error)
+    }
   }, [])
 
   useEffect(() => { loadLibraries() }, [loadLibraries])
@@ -952,14 +965,21 @@ export default function App({ shell }: { shell: Shell }) {
           switch. `location={mainRouteLocation}` is the settings-drawer background
           location, so opening the drawer does not disturb the page underneath.
         */}
-        <Routes key={activeLib} location={mainRouteLocation}>
-          {routeEntries.map(entry => (
-            <Route
-              key={entry.featureId}
-              path={entry.pattern}
-              element={mountPoint('__route__', activeRoute?.params ?? {}, mainRouteLocation.search, { featureId: entry.featureId })}
-            />
-          ))}
+        {!showContent && librariesError ? <LoadFailure error={librariesError} onRetry={loadLibraries} /> : null}
+        {showContent && <Routes key={activeLib} location={mainRouteLocation}>
+          {routeEntries.map(entry => {
+            const content = mountPoint('__route__', activeRoute?.params ?? {}, mainRouteLocation.search, { featureId: entry.featureId })
+            const mediaRoot = new URLSearchParams(mainRouteLocation.search).get('media_root') ?? ''
+            return (
+              <Route
+                key={entry.featureId}
+                path={entry.pattern}
+                element={LIBRARY_PAGES.has(entry.pattern)
+                  ? <LibraryGate mediaRoot={mediaRoot} onCancel={() => navigate('/', { replace: true })}>{content}</LibraryGate>
+                  : content}
+              />
+            )
+          })}
           {/* The underlay for a deep-linked drawer: there is no background location,
               so the home page shows through, exactly as before F3. */}
           <Route path="/settings" element={<FeatureMountPoint
@@ -972,7 +992,7 @@ export default function App({ shell }: { shell: Shell }) {
             props={{ params: {}, search: mainRouteLocation.search, featureId: 'home' }}
             active
           />} />
-        </Routes>
+        </Routes>}
         {settingsDrawerOpen && mountPoint('settings', {}, '', { onClose: closeSettingsDrawer })}
         {searchOpen && (
           <div className="fixed inset-0 z-40" onClick={closeSearch} />
@@ -982,12 +1002,13 @@ export default function App({ shell }: { shell: Shell }) {
       {/* 旧后端没有功能包清单，这不是需要用户知道的问题。 */}
       {settingsDrawerOpen && manifestStatus.reason !== 'endpoint_missing' && <ModuleStatusPanel status={manifestStatus} shell={shell} />}
 
-      {showLibraryModal && (
+      {showLibraryModal && !settingsDrawerOpen && (
         <LibraryModal
           libraries={libraries}
           activeLib={activeLib}
           onSelect={selectLibrary}
-          onClose={() => setShowLibraryModal(false)}
+          mustChoose={mustChooseLibrary}
+          onClose={mustChooseLibrary ? openSettingsDrawer : () => setShowLibraryModal(false)}
         />
       )}
 
@@ -1048,9 +1069,11 @@ function ScanToast({ status, done, total, className = '' }: { status: string; do
   )
 }
 
-function LibraryModal({ libraries, activeLib, onSelect, onClose }: {
+function LibraryModal({ libraries, activeLib, mustChoose, onSelect, onClose }: {
   libraries: MediaRoot[]
   activeLib: string
+  /** 不能取消，但要留一条去设置的路：忘了密码只能在那里重设。 */
+  mustChoose: boolean
   onSelect: (lib: MediaRoot) => void
   onClose: () => void
 }) {
@@ -1090,7 +1113,7 @@ function LibraryModal({ libraries, activeLib, onSelect, onClose }: {
           onClick={onClose}
           className="mt-4 w-full rounded-full py-2 text-sm text-gray-500 transition-colors hover:bg-white/10 hover:text-white"
         >
-          取消
+          {mustChoose ? '忘记密码？到设置里重设' : '取消'}
         </button>
       </div>
     </div>,
