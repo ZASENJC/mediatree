@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { findMovie } from './helpers'
+import { chooseTranscode, findMovie } from './helpers'
 
 const TOO_LARGE = '字幕超过 128 MB，无法在网页中显示，请用外部播放器观看'
 const FAILED = '字幕加载失败，文件可能已被移动或无法转换'
@@ -64,21 +64,14 @@ test('从中间开始转码时字幕跟着调整时间；加载不了时同样�
     el.currentTime = 1
     await new Promise(resolve => el.addEventListener('seeked', resolve, { once: true }))
   })
-  const transcode = async (mode: string) => {
-    await page.locator('.art-video-player').hover()
-    const entry = page.locator('[data-name=setting_transcode]:visible')
-    if (!(await entry.count())) await page.locator('.art-control-setting').click()
-    await entry.click()
-    await page.locator('.art-setting-item:visible').getByText(mode).click()
-  }
-  await transcode('完整转码')
+  await chooseTranscode(page, '完整转码')
   await expect(video).toHaveAttribute('src', /start=1\.0/)
   // 原来的 0.1、2、3.1 秒。
   const starts = () => video.evaluate((el: HTMLVideoElement) => Array.from(el.textTracks[0]?.cues ?? [], cue => Math.round(cue.startTime * 10) / 10))
   await expect.poll(starts).toEqual([0, 1, 2.1])
 
   await failSubtitle(page, /\/api\/subtitle\/\d+\/\d+/, 503, '正在处理的字幕过多，请稍后再试')
-  await transcode('音频转码')
+  await chooseTranscode(page, '音频转码')
   await expect(failure(page)).toHaveText('正在处理的字幕过多，请稍后再试')
   await page.locator('[data-name=setting_subtitle]:visible').click()
   await expect(chosen(page)).toHaveText(/无字幕/)

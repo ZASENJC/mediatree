@@ -30,6 +30,8 @@
 - `libraryLocks.ts`：哪些上锁的媒体库已经输过密码。显示某个媒体库内容的页面用 `components/LibraryGate.tsx` 包住。
 - `live.ts` / `tasks.ts`：`/api/events` 事件流，断开时改为轮询 `/api/tasks`。页面在后台时关闭连接，
   因为 HTTP/1.1 下浏览器对同一服务器只有 6 个连接，不能一直占着影响播放。
+- `fetchRead.ts`：读取请求断网时隔 1 秒自动重试一次，两套客户端共用。写入、已有回应的（401、4xx）和
+  已取消的请求都不重试。
 - `progressOutbox.ts`：没存上的播放进度放在本机（`mediatree:player:progress_outbox`），恢复后补传；
   服务器上已有更新的进度时放弃本机的。
 

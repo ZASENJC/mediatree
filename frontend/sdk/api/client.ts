@@ -1,4 +1,5 @@
 import { cacheGeneration, getCached, setCache, clearCache } from '../cache'
+import { fetchRead } from '../fetchRead'
 import { apiErrorFrom } from './errors'
 import { getApiBase, getToken, reportUnauthorized } from './session'
 
@@ -38,12 +39,11 @@ function cachedRequest<T>(url: string, options: RequestOptions, cacheKey: string
 export async function requestRaw(url: string, options: RequestOptions = {}): Promise<Response> {
   const { keepSession, keepCache, headers, ...init } = options
   const sent = getToken()
-  const res = await fetch(`${getApiBase()}${url}`, {
-    cache: 'no-store',
-    ...init,
-    headers: { ...(headers as Record<string, string> | undefined), ...authHeaders() },
-  }).finally(() => {
-    if (init.method && init.method !== 'GET' && !keepCache) clearCache()
+  const reading = !init.method || init.method === 'GET'
+  const merged = { ...(headers as Record<string, string> | undefined), ...authHeaders() }
+  const send = () => fetch(`${getApiBase()}${url}`, { cache: 'no-store', ...init, headers: merged })
+  const res = await (reading ? fetchRead(send) : send()).finally(() => {
+    if (!reading && !keepCache) clearCache()
   })
   if (!res.ok) {
     if (res.status === 401 && !keepSession) reportUnauthorized(sent)

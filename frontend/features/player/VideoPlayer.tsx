@@ -247,6 +247,13 @@ export default function VideoPlayer({
     art.controls.show = true
   }, [])
 
+  // 看着列表不动鼠标时，控制栏几秒后会自动收起，菜单跟着消失；打开期间一直续着。
+  useEffect(() => {
+    if (!episodeMenuOpen) return
+    const timer = window.setInterval(showPlayerChrome, 1000)
+    return () => window.clearInterval(timer)
+  }, [episodeMenuOpen, showPlayerChrome])
+
   const hidePlayerChrome = useCallback(() => {
     const art = artRef.current
     if (art && !art.isDestroy) {
@@ -594,8 +601,10 @@ export default function VideoPlayer({
     pendingAutoPlay.current = !!art?.playing
     loadSeekRef.current = target
     if (art && enabled !== useTranscodeRef.current) {
+      const { playbackRate } = art
       art.pause()
       art.reset()
+      art.video.playbackRate = playbackRate
     }
     setVideoError(false)
     setServerFailure('')
@@ -1168,6 +1177,8 @@ export default function VideoPlayer({
       restoreDocumentTitle()
       restoreTimeline()
       try { art.destroy() } catch (err) { console.warn('VideoPlayer: ArtPlayer destroy failed', err) }
+      // 网页全屏时播放器在 body 下面，destroy 清不到，会一直盖住页面。
+      art.template.$player.remove()
       removeFullscreenListeners()
       try {
         artContainerRef.current?.querySelectorAll('.artplayer-plugin-ass, .JASSUB, canvas[data-mediatree-subtitle="ass"]').forEach(node => node.remove())
@@ -1352,7 +1363,8 @@ export default function VideoPlayer({
         <div ref={artContainerRef} className="mediatree-artplayer w-full" />
         <VRVideoLayer art={artInstance} mode={vrMode} />
 
-        {selectableEpisodes.length > 0 && (
+        {/* 全屏时只看得到播放器元素里面的东西，所以菜单要放进去。 */}
+        {selectableEpisodes.length > 0 && artInstance && createPortal(
           <EpisodeMenu
             activeMovieId={movieId}
             episodes={selectableEpisodes}
@@ -1361,7 +1373,8 @@ export default function VideoPlayer({
             onClose={() => setEpisodeMenuOpen(false)}
             onSelect={onEpisodeSelect}
             onToggle={() => setEpisodeMenuOpen(open => !open)}
-          />
+          />,
+          artInstance.template.$player,
         )}
 
         {seekOsd && (
