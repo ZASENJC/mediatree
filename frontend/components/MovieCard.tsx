@@ -69,22 +69,21 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
     setContextMenu({ x: e.clientX, y: e.clientY })
   }
 
+  const watched = localWatched ?? (movie.tags || []).includes('watched')
   const handleToggleWatched = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation()
-    const hasWatched = (movie.tags || []).includes('watched')
-    const newWatched = !hasWatched
-    setLocalWatched(newWatched)
+    setLocalWatched(!watched)
     try {
-      if (hasWatched) {
+      if (watched) {
         await api.removeTag(movie.id, 'watched')
       } else {
         await api.addTag(movie.id, 'watched')
       }
     } catch (error) {
-      setLocalWatched(null)
+      setLocalWatched(watched)
       showToast(errorText(error))
     }
-  }, [movie.id, movie.tags])
+  }, [movie.id, watched])
 
   const coverState = getMovieCardCover(movie, coverStrategy)
   const coverShape = adaptiveCover ? '' : coverState.usesLandscape ? 'aspect-video' : 'aspect-[2/3]'
@@ -110,7 +109,6 @@ export function MovieCard({ movie, onOpen, onUpdated, showBadges = true, hideTit
     : isEpisode
     ? displayEpisodeTitle
     : (movie.title || movie.code)
-  const watched = localWatched !== null ? localWatched : (movie.tags || []).includes('watched')
   const progressPercent = Math.max(0, Math.min(100, movie.progress_percent || 0))
   const showProgress = !watched && progressPercent > 0 && progressPercent < 90
   const movieLibraryScraper = movie.media_root ? libraryScrapers[movie.media_root] : undefined
