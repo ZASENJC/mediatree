@@ -655,7 +655,7 @@ routes:
     responses:
       200: "{results: [ScrapeSearchResult]}"
       400: "{detail: 'query required' | <ValueError text>}"
-    diffs: [DIFF-065]
+    diffs: [DIFF-065, DIFF-129]
     notes: "scraper defaults to 'tmdb_movie'; ValueError from search_for_scrape is mapped to 400."
   - id: metadata.rescrape_folder_manual
     method: POST
@@ -1023,7 +1023,7 @@ routes:
     responses:
       200: JavdbResult on a hit; "{error: 'Not found'}" when the code is unknown (both are 200)
       400: "{detail: 'Javdatabase is only available for libraries using the javdatabase scraper'}"
-    diffs: []
+    diffs: [DIFF-129]
     notes: "No frontend caller: kept for scripts. media_root is canonicalized through _require_enabled_media_root."
   - id: catalog.categories.list
     method: GET
@@ -2343,7 +2343,7 @@ routes:
       body_fields: []
     responses:
       200: "{status, version, downloaded, total, message, update_type, logs, can_rollback, rollback_version, updated_at}"
-    diffs: [DIFF-057]
+    diffs: [DIFF-057, DIFF-128]
     notes: "Reads data/updates/status.json; an 'error' record for an already-installed version is rewritten to success on read."
   - id: updater.rollback
     method: POST
@@ -2362,7 +2362,7 @@ routes:
     responses:
       200: "{ok: true, message: '已回滚到 <ver>，服务正在重启...', version}"
       400: "{detail: '没有可回滚的上一版本。' | <error>}"
-    diffs: []
+    diffs: [DIFF-128]
     notes: Rolling back from an app-package to the image built-in version removes releases/current.
   - id: updater.changelog
     method: GET
