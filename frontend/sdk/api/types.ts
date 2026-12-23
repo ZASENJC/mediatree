@@ -349,5 +349,7 @@ export interface UpdateStatus {
   logs?: string[]
   can_rollback?: boolean
   rollback_version?: string
+  /** 上一个版本还在、但不能换回去的原因。 */
+  rollback_note?: string
   updated_at?: number
 }
