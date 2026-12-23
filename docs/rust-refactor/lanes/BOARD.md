@@ -12,18 +12,19 @@
 
 | 车道 | 范围 | 承接的卡 | 状态 |
 |---|---|---|---|
-| host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 已合并，整机能启动；应用包选择、容器内重启与遗留子进程清理进行中 |
+| host | `services/host` | C13、C6a、C14、C15、FX-7、G2 | 已合并，含应用包选择、容器内重启与遗留子进程清理；DIFF-127 进行中，启动层评审中 |
 | sdk | `crates/sdk`、`crates/mt-ipc`；catalog、user-state | C11、C6b；E1d、E1c、FX-6、E2 | 完成 |
-| storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成；误删存档（DIFF-121）收尾中 |
-| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；登录限速和响应截断已修，连接超时与改密后断开进行中 |
+| storaged | `services/storaged`、`crates/{storage-api,mt-store}` | FX-5a、FX-5b、D3c、D3d | 完成 |
+| gateway | `services/gateway`、`crates/mt-auth` | FX-1c、FX-1d、下载令牌、登录限速 | 已合并，已评审；登录限速、响应截断、连接超时与改密后断开已修；启动顺序收尾中 |
 | libs | `crates/{mt-fs,mt-proc,mt-net}`、`services/plugin-runner` | FX-2、FX-3、C7b、E6b | 完成 |
 | naming | `crates/{mt-naming,mt-localmeta}`、`modules/{scan,watcher}` | E3、E4、E5 | 已合并；DIFF-110、111、121 的扫描部分按复验结果修改中 |
 | plugins | `plugins/{tmdb,javdatabase}` | E7a–c、E9 | 完成 |
 | play | `modules/{media-probe,playback,subtitles}` | E12、E13、E14 | 完成 |
-| data | `modules/{backup,updater}` | E15、E16 | 已合并；误删存档进完整备份、更新退回提示进行中 |
-| metadata | `modules/metadata` | E10a–d | 刮削、手动操作与插件安装已合并；E10d、DIFF-119 进行中 |
+| data | `modules/{backup,updater}` | E15、E16 | 已合并；真实更新演练与评审进行中 |
+| metadata | `modules/metadata` | E10a–d | 刮削、手动操作、插件安装、TMDB 只读接口与 DIFF-119 已合并；DIFF-122 的刮削部分进行中 |
 | artwork | `modules/artwork` | E11 | 完成 |
 | frontend | `frontend/` | F4–F7 中仍需要的部分、新功能界面 | 已合并；用真实 Rust 后端联调中 |
+| parity | `tools/parity/`、`rust/tools/contract-harness` | P2 门槛：新旧版逐接口对比、数据往返 | 进行中 |
 | 交付（总协调） | `Dockerfile.rust`、`scripts/`、CI | G1、G3、G4 | amd64 镜像能构建；CI 改动在本地分支 `ci/rust-gates`，等推送权限 |
 
 `rust/tools/demo-p1` 已删除，场景改为 `rust/services/host/tests/end_to_end.rs` 里对真实程序的测试。

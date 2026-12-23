@@ -70,8 +70,8 @@ flowchart TB
 
 | 单元 | 状态 | 还差什么 |
 |---|---|---|
-| `services/host` | 可用 | 应用包选择与容器内重启、退出时清理遗留子进程 |
-| `services/gateway` | 可用，已评审 | 连接超时和改密后断开事件流 |
+| `services/host` | 可用，启动层评审中 | 回滚到镜像版本（DIFF-127） |
+| `services/gateway` | 可用，已评审 | 启动时先取得账户状态再开放端口 |
 | `services/storaged`、`crates/{mt-store,storage-api}` | 可用，已评审 | — |
 | `services/plugin-runner` | 可用，已评审 | — |
 | `crates/sdk`、`mt-ipc`、`mt-fs`、`mt-net`、`mt-proc`、`mt-auth` | 可用 | — |
@@ -84,13 +84,13 @@ flowchart TB
 | `modules/user-state` | 3 | `database.py` | 完成 |
 | `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；误删防护 DIFF-110、111、121 的扫描部分进行中 |
 | `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 完成 |
-| `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 刮削、手动匹配和插件安装完成；新集补资料 DIFF-119 进行中 |
+| `modules/metadata` | 27 | `scanner.py`、`scraper_plugins.py` | 刮削、手动匹配、插件安装和新集补资料完成；平铺影片逐个刮削 DIFF-122 进行中 |
 | `modules/artwork` | 9 | `covers.py` | 完成 |
 | `modules/media-probe` | 1 | `stream.py` | 完成 |
 | `modules/playback` | 3 | `stream.py`、`routers/media.py` | 完成 |
 | `modules/subtitles` | 11 | `subtitles.py` | 完成 |
-| `modules/backup` | 3 | `routers/backup.py` | 完成；误删存档进完整备份进行中 |
-| `modules/updater` | 5 | `updater.py` | 完成；与 host 的更新重启对接进行中 |
+| `modules/backup` | 3 | `routers/backup.py` | 完成，评审中 |
+| `modules/updater` | 5 | `updater.py` | 完成，评审与真实更新演练中 |
 | `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 完成 |
 | `plugins/{bangumi,tmdb,javdatabase}` | — | `bangumi.py`、`tmdb.py`、`javdb.py` | 完成；共用代码在 `plugins/support` |
 
