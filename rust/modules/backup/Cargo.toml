@@ -10,9 +10,9 @@ description = "Backup, restore and scheduled backups"
 [dependencies]
 axum = { workspace = true, features = ["multipart"] }
 bytes.workspace = true
-chrono.workspace = true
 flate2.workspace = true
 futures-util.workspace = true
+jiff.workspace = true
 mt-fs.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 sdk.workspace = true

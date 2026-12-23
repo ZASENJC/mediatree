@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use chrono::Local;
+use jiff::ZonedDateTime;
 use sdk::web::blocking;
 
 use crate::refusal::Refusal;
@@ -52,7 +52,7 @@ impl Snapshot {
 
 /// 与 Python 的 `%Y%m%d_%H%M%S` 相同，本地时间。
 pub fn stamp() -> String {
-    Local::now().format("%Y%m%d_%H%M%S").to_string()
+    ZonedDateTime::now().strftime("%Y%m%d_%H%M%S").to_string()
 }
 
 /// 删除未完成的快照和校验时产生的 `-wal`、`-shm`，`except` 除外。

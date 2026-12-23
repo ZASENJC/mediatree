@@ -1,6 +1,8 @@
 //! DockerHub `latest` 镜像的版本，用来提醒维护者镜像没有跟上发布。
 
-use chrono::{DateTime, FixedOffset, NaiveDateTime};
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use mt_net::NetError;
 use serde::Serialize;
 use serde_json::Value;
@@ -197,10 +199,37 @@ pub fn sync_warning(latest: &VersionEntry, hub: &Baseline) -> Option<SyncWarning
 }
 
 /// 没有时区的时间按 UTC。
-fn time(text: &str) -> Option<DateTime<FixedOffset>> {
+fn time(text: &str) -> Option<Timestamp> {
     let text = text.trim();
-    DateTime::parse_from_rfc3339(text).ok().or_else(|| {
-        let naive: NaiveDateTime = text.parse().ok()?;
-        Some(naive.and_utc().fixed_offset())
+    text.parse().ok().or_else(|| {
+        let civil: DateTime = text.parse().ok()?;
+        TimeZone::UTC.to_timestamp(civil).ok()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 右边是 Python `_parse_remote_timestamp` 的结果，单位微秒。
+    #[test]
+    fn upstream_times_are_read_like_python() {
+        for (text, expected) in [
+            ("2026-06-08T00:00:00Z", Some(1_780_876_800_000_000)),
+            (" 2026-05-13T17:47:05.912314Z ", Some(1_778_694_425_912_314)),
+            ("2026-05-13T17:47:05.9Z", Some(1_778_694_425_900_000)),
+            ("2026-06-08T08:00:00+08:00", Some(1_780_876_800_000_000)),
+            ("2026-06-07T19:00:00-05:00", Some(1_780_876_800_000_000)),
+            ("2026-06-08T00:00:00", Some(1_780_876_800_000_000)),
+            ("2026-06-08 01:02:03", Some(1_780_880_523_000_000)),
+            ("2026-06-08", Some(1_780_876_800_000_000)),
+            ("", None),
+            ("latest", None),
+            ("2026-13-01T00:00:00Z", None),
+            ("2026-06-08T00:00:00+99:00", None),
+        ] {
+            let read = time(text).map(Timestamp::as_microsecond);
+            assert_eq!(read, expected, "{text:?}");
+        }
+    }
 }
