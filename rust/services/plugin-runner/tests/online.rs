@@ -59,6 +59,7 @@ async fn fetch(module: &ModuleProcess, port: u16) -> (String, f64) {
     (message, started.elapsed().as_secs_f64())
 }
 
+/// DIFF-143
 #[tokio::test(flavor = "multi_thread")]
 async fn a_request_gives_up_when_the_user_says_so_without_a_restart() {
     let directory = tempfile::tempdir().unwrap();
