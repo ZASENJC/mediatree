@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -137,9 +137,23 @@ impl Home {
         *self.disks.change.lock().unwrap() = Some((folder, 1, Box::new(change)));
     }
 
-    /// Leaves out what [`Home::when_read`] had in mind, if it has not happened yet.
+    /// Runs `change` whenever a scan looks at the file, until it returns `false`. The first
+    /// time is before the folders are walked.
+    pub fn when_looked_at(&self, name: &str, change: impl FnMut() -> bool + Send + 'static) {
+        let file = self.folder(name);
+        *self.disks.look.lock().unwrap() = Some((file, Box::new(change)));
+    }
+
+    /// Leaves out what [`Home::when_read`] and [`Home::when_looked_at`] had in mind, if it has
+    /// not happened yet.
     pub fn change_nothing(&self) {
         *self.disks.change.lock().unwrap() = None;
+        *self.disks.look.lock().unwrap() = None;
+    }
+
+    /// Has the file system number the files in some way.
+    pub fn number_files(&self, numbers: Numbers) {
+        *self.disks.numbers.lock().unwrap() = numbers;
     }
 
     pub fn rows(&self) -> BTreeMap<String, i64> {
@@ -223,6 +237,18 @@ pub(super) fn copy(home: &Home, from: &str, to: &str) {
 }
 
 type Change = Box<dyn FnOnce() + Send>;
+type Look = Box<dyn FnMut() -> bool + Send>;
+
+/// The inodes of a file system.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Numbers {
+    #[default]
+    Real,
+    /// Another one every time.
+    New,
+    /// All files have the same.
+    Same,
+}
 
 /// The real disk, except that some folders look like mounts.
 #[derive(Default)]
@@ -232,6 +258,10 @@ struct Disks {
     is_silent: AtomicBool,
     /// What to do when a folder is read, and how many reads to let pass before.
     change: Mutex<Option<(String, usize, Change)>>,
+    /// What to do when a file is looked at.
+    look: Mutex<Option<(String, Look)>>,
+    numbers: Mutex<Numbers>,
+    looks: AtomicU64,
 }
 
 impl Disks {
@@ -262,7 +292,19 @@ impl MediaFs for Disks {
     }
 
     fn stat(&self, path: &str) -> io::Result<Stat> {
+        let mut look = self.look.lock().unwrap();
+        if let Some((_, change)) = look.as_mut().filter(|(file, _)| file == path) {
+            if !change() {
+                *look = None;
+            }
+        }
+        drop(look);
         let mut stat = DiskFs.stat(path)?;
+        match *self.numbers.lock().unwrap() {
+            Numbers::Real => {}
+            Numbers::New => stat.id.1 = self.looks.fetch_add(1, Ordering::Relaxed),
+            Numbers::Same => stat.id.1 = 7,
+        }
         if let Some((index, id)) = self.mount_of(path).filter(|(_, id)| *id != 1) {
             stat.id.0 = id << 32 | index as u64;
         }

@@ -7,6 +7,7 @@ mod identity;
 mod item;
 mod jobs;
 mod known;
+mod listing;
 mod log;
 mod losses;
 mod offline;

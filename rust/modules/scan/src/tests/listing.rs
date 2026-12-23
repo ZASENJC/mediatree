@@ -1,0 +1,168 @@
+//! Files that are renamed while the library is listed (DIFF-111).
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use super::home::{Home, Numbers};
+
+fn episode(number: usize) -> String {
+    format!("Show/S01E{number:02}.mkv")
+}
+
+/// Every episode has been watched, and so have the films of another folder.
+async fn home() -> Home {
+    let names: Vec<_> = (1..=12).map(episode).collect();
+    let names = names.iter().map(String::as_str);
+    let names: Vec<_> = names
+        .chain(["Films/Alien.mkv", "Films/Bambi.mkv"])
+        .collect();
+    let home = Home::with(&names);
+    home.scan().await;
+    for name in names {
+        home.watch(name);
+    }
+    home
+}
+
+fn progress(home: &Home) -> BTreeMap<String, Option<u64>> {
+    let names = home.rows().into_keys();
+    names
+        .map(|name| {
+            let progress = home.movie(&name).progress;
+            (name, progress)
+        })
+        .collect()
+}
+
+/// The names that files have, and those they get.
+type Renames = Vec<(String, String)>;
+
+fn rename(show: &Path, renames: &Renames) {
+    let aside = |name: &str| show.join(format!("{name}.aside"));
+    for (from, _) in renames {
+        fs::rename(show.join(from), aside(from)).unwrap();
+    }
+    for (from, to) in renames {
+        fs::rename(aside(from), show.join(to)).unwrap();
+    }
+}
+
+fn shift(by: isize) -> Renames {
+    let numbers = 1..=12;
+    let shifted = numbers.map(|number: usize| (number, number.checked_add_signed(by).unwrap()));
+    shifted
+        .map(|(from, to)| (episode(from), episode(to)))
+        .collect()
+}
+
+#[tokio::test]
+async fn diff_111_files_renamed_while_they_are_listed_keep_their_progress() {
+    let swap = vec![(episode(6), episode(9)), (episode(9), episode(6))];
+    let elsewhere = vec![(episode(12), "Films/S01E12.mkv".to_owned())];
+    let into_the_show = vec![("Films/Alien.mkv".to_owned(), episode(13))];
+    let cases = [
+        swap,
+        shift(1),
+        shift(-1),
+        shift(20),
+        elsewhere,
+        into_the_show,
+    ];
+    for renames in cases {
+        for looked_at in [1, 7, 12] {
+            let home = home().await;
+            let mut expected = progress(&home);
+            let moved: Vec<_> = renames
+                .iter()
+                .map(|(from, _)| expected.remove(from))
+                .collect();
+            let targets = renames.iter().map(|(_, to)| to.clone());
+            expected.extend(targets.zip(moved.into_iter().map(Option::unwrap)));
+
+            let (media, changes) = (home.media.clone(), renames.clone());
+            home.when_looked_at(&episode(looked_at), move || {
+                rename(&media, &changes);
+                false
+            });
+            let mut scans = 1;
+            while home.scan().await.is_outdated {
+                scans += 1;
+            }
+            assert_eq!(progress(&home), expected, "{looked_at}: {renames:?}");
+            assert!(scans <= 2, "{looked_at}: {renames:?}");
+        }
+    }
+}
+
+/// Another part of the library is scanned as always.
+#[tokio::test]
+async fn diff_111_nothing_is_done_about_files_that_keep_changing_their_names() {
+    let home = home().await;
+    let before = progress(&home);
+    let show = home.media.clone();
+    let mut at = 6;
+    home.when_looked_at(&episode(1), move || {
+        let (from, to) = (at, 19 - at);
+        at = to;
+        rename(&show, &vec![(episode(from), episode(to))]);
+        true
+    });
+    // Its file goes to the folder that keeps changing.
+    home.rename("Films/Alien.mkv", &episode(20));
+    home.rename("Films/Bambi.mkv", "Films/Bambi (1942).mkv");
+    home.write("Films/New.mkv", 99, 0);
+
+    let summary = home.scan().await;
+    assert!(summary.is_outdated);
+    assert_eq!((summary.removed, summary.cleanup_skipped), (0, None));
+    let mut expected = before.clone();
+    let bambi = expected.remove("Films/Bambi.mkv").unwrap();
+    expected.insert("Films/Bambi (1942).mkv".to_owned(), bambi);
+    expected.insert("Films/New.mkv".to_owned(), None);
+    assert_eq!(progress(&home), expected);
+
+    home.change_nothing();
+    assert!(!home.scan().await.is_outdated);
+    let alien = expected.remove("Films/Alien.mkv").unwrap();
+    expected.insert(episode(20), alien);
+    if home.media.join(episode(13)).exists() {
+        let six = expected.remove(&episode(6)).unwrap();
+        expected.insert(episode(13), six);
+    }
+    assert_eq!(progress(&home), expected);
+}
+
+/// Neither do such disks have every scan followed by another one.
+#[tokio::test]
+async fn diff_111_a_disk_without_real_file_numbers_is_not_restless() {
+    for numbers in [Numbers::New, Numbers::Same] {
+        let home = home().await;
+        home.number_files(numbers);
+        let before = progress(&home);
+        for index in 0..3 {
+            home.write("Films/growing.mkv", 100 + index, 0);
+            assert!(!home.scan().await.is_outdated, "{numbers:?}");
+        }
+        let mut now = progress(&home);
+        assert_eq!(now.remove("Films/growing.mkv"), Some(None));
+        assert_eq!(now, before, "{numbers:?}");
+    }
+}
+
+/// A file that is still being written, and covers that are saved next to it.
+#[tokio::test]
+async fn diff_111_a_folder_where_only_other_files_change_is_settled() {
+    let home = home().await;
+    let show = home.media.join("Show");
+    let mut size = 0;
+    home.when_looked_at(&episode(12), move || {
+        size += 1;
+        fs::write(show.join(format!("{size}.jpg")), "cover").unwrap();
+        fs::write(show.join("S01E11.mkv"), vec![0; 1000 + size]).unwrap();
+        true
+    });
+    let before = progress(&home);
+    assert!(!home.scan().await.is_outdated);
+    assert_eq!(progress(&home), before);
+}

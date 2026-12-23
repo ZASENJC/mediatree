@@ -185,6 +185,12 @@ const CASES: &[(&str, &str, &str)] = &[
         "ln a c; scan; rm a; rm c; scan; new a",
         "a=a-a b=b--",
     ),
+    // The user has cleared the progress of the link that is left.
+    (
+        "a:p b:",
+        "ln a c; scan; watch c; rm a; scan; mv c a; scan; clear a",
+        "a=*-- b=b--",
+    ),
     // The database is from before the scan that saw the new names.
     (
         "a:p b:p",
@@ -302,6 +308,7 @@ impl Case {
                 let letter = last_letter(words[1]);
                 home.edit(name, |movie| movie.progress = Some(u64::from(letter)));
             }
+            ("clear", [name]) => home.edit(name, |movie| movie.progress = None),
             ("title", [name]) => {
                 let title = last_letter(words[1]).to_string();
                 home.edit(name, |movie| movie.title = Some(title));

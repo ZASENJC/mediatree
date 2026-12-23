@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
+use std::path::Path;
 
 use super::home::{copy, Home};
 use super::run::{data_dir, Backup};
@@ -44,6 +45,8 @@ struct Known {
     optional: HashSet<u64>,
     /// What another version has got.
     renewed: HashSet<u64>,
+    /// What no row has. It does not go to a copy that has a row by then.
+    put_away: HashSet<u64>,
 }
 
 struct World {
@@ -54,6 +57,8 @@ struct World {
     known: Known,
     /// The files at the last [`World::check`], and those that an interrupted scan has added.
     before: BTreeSet<(&'static str, Instance)>,
+    /// The files when a scan started, because they may get other names while it runs.
+    started: BTreeSet<(&'static str, Instance)>,
     /// All files that scans have seen.
     seen: HashSet<Instance>,
     /// The names that each content had, without folders.
@@ -79,6 +84,7 @@ impl World {
             progress: 0,
             known: Known::default(),
             before: BTreeSet::new(),
+            started: BTreeSet::new(),
             seen: HashSet::new(),
             names: BTreeMap::new(),
             last: BTreeMap::new(),
@@ -158,15 +164,7 @@ impl World {
                 self.home.rename(&name(other), &name(from));
                 self.home.rename("swapping", &name(other));
             }
-            4 => {
-                let shifted: Vec<_> = ["a", "b", "c"]
-                    .into_iter()
-                    .filter(|name| files.contains(name))
-                    .collect();
-                for pair in shifted.windows(2).rev() {
-                    self.home.rename(&name(pair[0]), &name(pair[1]));
-                }
-            }
+            4 => shift(&self.home.media, &files),
             5 => self.write(to),
             6 | 7 if from != to => {
                 let _ = fs::remove_file(self.path(to));
@@ -205,30 +203,55 @@ impl World {
         }
     }
 
-    /// Has two files swap their names when the next scan has already listed them.
-    fn swap_during_scan(&mut self) {
+    /// Has files get other names while the next scan lists them, or after it has done so.
+    fn rename_during_scan(&mut self) {
         let files = self.files();
-        let (Some(one), Some(other)) = (self.random.pick(&files), self.random.pick(&files)) else {
+        let mut pick = || self.random.pick(&files).copied();
+        let (Some(one), Some(other), Some(looked_at)) = (pick(), pick(), pick()) else {
             return;
         };
-        self.log.push(format!("swap {one} {other} during the scan"));
+        let (is_shift, is_listed) = (self.random.below(2) == 0, self.random.below(2) == 0);
+        self.log.push(format!(
+            "{one} {other} during the scan, shifted {is_shift}, listed {is_listed}, {looked_at}"
+        ));
+        let media = self.home.media.clone();
         let (one, other) = (self.path(one), self.path(other));
-        self.home.when_read("", move || {
+        let rename = move || {
+            if is_shift {
+                shift(&media, &files);
+                return;
+            }
             let aside = one.with_extension("aside");
             fs::rename(&one, &aside).unwrap();
             // They may be the same file.
             let _ = fs::rename(&other, &one);
             fs::rename(aside, other).unwrap();
-        });
+        };
+        if is_listed {
+            self.home.when_read("", rename);
+            return;
+        }
+        let mut rename = Some(rename);
+        self.home
+            .when_looked_at(&format!("{looked_at}.mkv"), move || {
+                rename.take().unwrap()();
+                false
+            });
     }
 
     /// With a `fuse` the process dies after that many steps, if there are so many.
     async fn scan(&mut self, fuse: Option<usize>) -> bool {
-        let files = self.instances().into_values();
-        let new = files.filter(|file| self.seen.insert(*file));
+        let files = self.instances();
+        self.started.extend(files.clone());
+        let new = files.into_values().filter(|file| self.seen.insert(*file));
         self.new.extend(new.collect::<Vec<_>>());
         *self.home.store.fuse.lock().unwrap() = fuse;
-        let is_done = self.home.try_scan().await.is_ok();
+        // As the job does.
+        let mut summary = self.home.try_scan().await;
+        while summary.as_ref().is_ok_and(|summary| summary.is_outdated) {
+            summary = self.home.try_scan().await;
+        }
+        let is_done = summary.is_ok();
         *self.home.store.fuse.lock().unwrap() = None;
         self.log.push(format!("scan {fuse:?}: {}", self.state()));
         is_done
@@ -245,11 +268,30 @@ impl World {
             }
             let progress = self.home.movie(&format!("{name}.mkv")).progress;
             let owner = progress.and_then(|progress| self.known.owners.get(&progress));
+            let place = progress.and_then(|progress| self.known.places.get(&progress));
+            // One of several links may have been copied before it was removed.
+            if owner.is_some_and(|owner| owner.0 == file.0) && place != Some(name) {
+                self.known
+                    .owners
+                    .extend(progress.map(|progress| (progress, *file)));
+                continue;
+            }
             let is_gone = |owner: &Instance| files.values().all(|other| other != owner);
             if owner.is_some_and(|owner| owner.0 != file.0 && is_gone(owner)) {
                 self.known.given_up.extend(progress);
             }
         }
+        self.note_put_away();
+    }
+
+    fn note_put_away(&mut self) {
+        let rows = self.home.rows().into_keys();
+        let shown = rows.filter_map(|path| self.home.movie(&path).progress);
+        let mut hidden: HashSet<_> = self.known.owners.keys().copied().collect();
+        for progress in shown {
+            hidden.remove(&progress);
+        }
+        self.known.put_away = hidden;
     }
 
     /// Every row with its file, for messages.
@@ -313,7 +355,10 @@ impl World {
             let mut same = self.before.iter().filter(|(_, other)| other.0 == owner.0);
             let has_copy = same.any(|(name, _)| Some(name) != place);
             let is_gone = has_copy || !is_there(owner) && copy(owner).is_none();
-            if owner.0 != file.0 && !(is_gone && self.is_version(name, file)) {
+            let mut names = self.started.iter().filter(|(_, other)| *other == file);
+            let is_version =
+                self.is_version(name, file) || names.any(|(name, _)| self.is_version(name, file));
+            if owner.0 != file.0 && !(is_gone && is_version) {
                 return Err(format!("{name} has the progress {progress} of {owner:?}"));
             }
             owners.insert(*progress, file);
@@ -328,7 +373,10 @@ impl World {
             for (name, file) in &files {
                 let is_same = file == owner || copy(owner) == Some(*file);
                 let own = now[name].and_then(|own| self.known.owners.get(&own));
-                let is_optional = self.known.optional.contains(progress);
+                let mut before = self.before.iter();
+                let had_row = before.any(|(other, had)| other == name && had.0 == file.0);
+                let is_optional = self.known.optional.contains(progress)
+                    || had_row && self.known.put_away.contains(progress);
                 if is_same && !is_optional && own.is_none_or(|own| own.0 != file.0) {
                     return Err(format!("{name} lost the progress {progress}"));
                 }
@@ -357,6 +405,8 @@ impl World {
             names.insert(name.rsplit('/').next().unwrap());
         }
         self.new.clear();
+        self.started.clear();
+        self.note_put_away();
         self.is_restored = false;
         Ok(())
     }
@@ -431,7 +481,7 @@ impl World {
             if has_deaths && self.random.below(3) == 0 {
                 let fuse = self.random.below(10);
                 if self.random.below(2) == 0 {
-                    self.swap_during_scan();
+                    self.rename_during_scan();
                 }
                 self.scan(Some(fuse)).await;
                 self.home.change_nothing();
@@ -440,9 +490,13 @@ impl World {
                     self.change();
                 }
             }
+            if self.random.below(4) == 0 {
+                self.rename_during_scan();
+            }
             if !self.scan(None).await {
                 return Err("the scan failed".to_owned());
             }
+            self.home.change_nothing();
             self.check()?;
             let before = self.home.store.backup(&self.home.media);
             self.scan(None).await;
@@ -466,6 +520,17 @@ impl World {
             }
         }
         Ok(())
+    }
+}
+
+/// `a` gets the name of `b`, and so on.
+fn shift(media: &Path, files: &[&str]) {
+    let files = files.iter().filter(|name| !name.contains('/'));
+    let files: Vec<_> = files
+        .map(|name| media.join(format!("{name}.mkv")))
+        .collect();
+    for pair in files.windows(2).rev() {
+        fs::rename(&pair[0], &pair[1]).unwrap();
     }
 }
 

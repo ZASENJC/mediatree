@@ -231,7 +231,12 @@ impl LibraryStore for Memory {
             let Some(RestoredFile { path, replaces, .. }) = wanted else {
                 continue;
             };
-            let is_there = rows.get(&removed.path) == Some(&removed.id) && *path != removed.path;
+            let movie = self.archived.lock().unwrap()[&removed.entry].clone();
+            let there = rows.iter().find(|(_, id)| **id == removed.id);
+            let has_same =
+                || movie.progress.is_some() && self.movie(removed.id).progress == movie.progress;
+            let is_there = there
+                .is_some_and(|(there, _)| there != path && (*there == removed.path || has_same()));
             let has_more = |id: &i64| self.movie(*id) != Movie::default();
             if is_there || replaces.is_none() && rows.get(path).is_some_and(has_more) {
                 continue;
@@ -241,7 +246,6 @@ impl LibraryStore for Memory {
             let id = if is_free { removed.id } else { self.next_id() };
             self.next.fetch_max(id, Ordering::Relaxed);
             rows.insert(path.clone(), id);
-            let movie = self.archived.lock().unwrap()[&removed.entry].clone();
             self.give(id, movie);
             let (batch, _) = removed.entry.split_once('/').unwrap();
             let batch = format!("{}/{batch}", removed::library_folder(media_root));
