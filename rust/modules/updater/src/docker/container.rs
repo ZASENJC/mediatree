@@ -1,18 +1,28 @@
 //! 从 `docker inspect` 读出当前容器的配置。
 //!
-//! 重建容器时只会带上这里读到的内容，漏掉一项，用户就会在更新后丢掉它。
+//! 重建容器时只会带上读到的内容。没有专门字段的都收在 `rest` 里，由 [`super::options`] 逐项处理或拒绝。
+
+use std::path::Path;
 
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 
+use super::options::list;
+
+pub const BRIDGE: &str = "bridge";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Container {
     pub name: String,
+    pub id: String,
     /// 正在使用的镜像的 ID，回滚时用它。
     pub image: String,
     pub settings: Settings,
     pub host: HostSettings,
     pub mounts: Vec<Mount>,
+    pub networks: Map<String, Value>,
+    /// 旧镜像自带的 `Config`。与它相同的不是用户设的，要让新镜像的默认值生效。
+    pub defaults: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -26,6 +36,8 @@ pub struct Settings {
     pub user: String,
     #[serde(deserialize_with = "or_default")]
     pub stop_timeout: i64,
+    #[serde(flatten)]
+    pub rest: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -54,12 +66,24 @@ pub struct HostSettings {
     pub devices: Vec<Device>,
     #[serde(deserialize_with = "or_default")]
     pub extra_hosts: Vec<String>,
+    #[serde(flatten)]
+    pub rest: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct RestartPolicy {
     pub name: String,
+    pub maximum_retry_count: u32,
+}
+
+impl std::fmt::Display for RestartPolicy {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.maximum_retry_count {
+            0 => formatter.write_str(&self.name),
+            retries => write!(formatter, "{}:{retries}", self.name),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -88,6 +112,29 @@ pub struct Mount {
     pub source: String,
     pub destination: String,
     pub mode: String,
+    /// 能否写入。用 `--mount` 设成只读时，`Mode` 是空的。
+    #[serde(rename = "RW")]
+    pub writable: Option<bool>,
+    pub propagation: String,
+}
+
+impl Mount {
+    /// `-v` 的第三段。
+    fn options(&self) -> String {
+        let mut options: Vec<_> = self
+            .mode
+            .split(',')
+            .filter(|part| !part.is_empty())
+            .collect();
+        if self.writable == Some(false) && !options.contains(&"ro") {
+            options.push("ro");
+        }
+        let propagation = self.propagation.as_str();
+        if !["", "rprivate"].contains(&propagation) && !options.contains(&propagation) {
+            options.push(propagation);
+        }
+        options.join(",")
+    }
 }
 
 /// Docker 把没有设置的字段写成 `null`。
@@ -105,6 +152,8 @@ struct Inspected {
     #[serde(default)]
     name: String,
     #[serde(default)]
+    id: String,
+    #[serde(default)]
     image: String,
     #[serde(default)]
     config: Settings,
@@ -112,22 +161,31 @@ struct Inspected {
     host_config: HostSettings,
     #[serde(default, deserialize_with = "or_default")]
     mounts: Vec<Mount>,
+    #[serde(default)]
+    network_settings: Networks,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct Networks {
+    #[serde(deserialize_with = "or_default")]
+    networks: Map<String, Value>,
 }
 
 /// 要重新挂载的一项。具名卷的 `source` 是卷名。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Replayed<'a> {
     pub source: &'a str,
     pub destination: &'a str,
-    pub mode: &'a str,
+    pub options: String,
 }
 
 impl std::fmt::Display for Replayed<'_> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "{}:{}", self.source, self.destination)?;
-        match self.mode {
+        match self.options.as_str() {
             "" | "rw" => Ok(()),
-            mode => write!(formatter, ":{mode}"),
+            options => write!(formatter, ":{options}"),
         }
     }
 }
@@ -143,14 +201,34 @@ impl Container {
             .ok_or("no container was described")?;
         Ok(Self {
             name: found.name.trim_start_matches('/').to_owned(),
+            id: found.id,
             image: found.image,
             settings: found.config,
             host: found.host_config,
             mounts: found.mounts,
+            networks: found.network_settings.networks,
+            defaults: Map::new(),
         })
     }
 
-    fn label(&self, name: &str) -> &str {
+    /// 读入 `docker image inspect <旧镜像>` 的输出。
+    pub fn with_defaults(mut self, inspected: &[u8]) -> Result<Self, String> {
+        let mut images: Vec<Value> =
+            serde_json::from_slice(inspected).map_err(|error| error.to_string())?;
+        let config = images.first_mut().map(|image| image["Config"].take());
+        match config {
+            Some(Value::Object(config)) => self.defaults = config,
+            _ => return Err("the image has no settings".to_owned()),
+        }
+        Ok(self)
+    }
+
+    /// 没有指定主机名时，Docker 用它作主机名和别名。
+    pub fn short_id(&self) -> &str {
+        self.id.get(..12).unwrap_or(&self.id)
+    }
+
+    pub fn label(&self, name: &str) -> &str {
         self.settings.labels.get(name).map_or("", as_text)
     }
 
@@ -178,8 +256,21 @@ impl Container {
             (!skipped).then_some(Replayed {
                 source,
                 destination,
-                mode: &mount.mode,
+                options: mount.options(),
             })
+        })
+    }
+
+    /// 是否挂载了 `socket`，也可能挂的是它所在的目录。`/var/run` 就是 `/run`。
+    pub fn has_mounted(&self, socket: &Path) -> bool {
+        let actual = |path: &Path| match path.strip_prefix("/var/run") {
+            Ok(rest) => Path::new("/run").join(rest),
+            Err(_) => path.to_owned(),
+        };
+        let mut mounts = self.mounts.iter();
+        mounts.any(|mount| {
+            let destination = actual(Path::new(&mount.destination));
+            !mount.destination.is_empty() && actual(socket).starts_with(destination)
         })
     }
 
@@ -192,30 +283,50 @@ impl Container {
 
     /// 环境变量。`COMPOSE_FILE` 是旧版更新器留下的。
     pub fn environment(&self) -> impl Iterator<Item = &String> {
+        let built_in = self.defaults.get("Env").and_then(Value::as_array);
+        let is_built_in = move |variable: &str| {
+            let mut built_in = built_in.into_iter().flatten();
+            built_in.any(|default| default == variable)
+        };
         let variables = self.settings.env.iter();
-        variables.filter(|variable| !variable.starts_with("COMPOSE_FILE="))
+        variables.filter(move |variable| {
+            !variable.starts_with("COMPOSE_FILE=") && !is_built_in(variable)
+        })
     }
 
-    /// `[主机地址:]主机端口:容器端口`。
+    /// 用户加的标签。
+    pub fn labels(&self) -> impl Iterator<Item = (&String, &Value)> {
+        let built_in = self.defaults.get("Labels");
+        let labels = self.settings.labels.iter();
+        labels.filter(move |(key, value)| {
+            built_in.and_then(|labels| labels.get(key.as_str())) != Some(value)
+        })
+    }
+
+    /// `[主机地址:][主机端口:]容器端口[/协议]`。
     pub fn ports(&self) -> Vec<String> {
         let mut ports = Vec::new();
         for (port, bindings) in &self.host.port_bindings {
-            let port = port.split('/').next().unwrap_or_default();
+            let port = port.strip_suffix("/tcp").unwrap_or(port);
             for binding in bindings.as_array().into_iter().flatten() {
                 let text = |key: &str| binding[key].as_str().unwrap_or_default();
                 let (address, host_port) = (text("HostIp"), text("HostPort"));
-                ports.push(if address.is_empty() {
-                    format!("{host_port}:{port}")
-                } else {
-                    format!("{address}:{host_port}:{port}")
+                ports.push(match (address, host_port) {
+                    ("", "") => port.to_owned(),
+                    ("", _) => format!("{host_port}:{port}"),
+                    _ if address.contains(':') => format!("[{address}]:{host_port}:{port}"),
+                    _ => format!("{address}:{host_port}:{port}"),
                 });
             }
         }
         ports
     }
 
-    /// `主机设备:容器设备[:权限]`。
+    /// `主机设备:容器设备[:权限]`，以及 CDI 设备名。
     pub fn devices(&self) -> impl Iterator<Item = String> + '_ {
+        let requests = list(self.host.rest.get("DeviceRequests"));
+        let named = requests.filter(|request| request["Driver"] == "cdi");
+        let named = named.flat_map(|request| list(request.get("DeviceIDs")).map(plain));
         let devices = self.host.devices.iter();
         devices
             .filter(|device| !device.path_on_host.is_empty())
@@ -230,6 +341,7 @@ impl Container {
                     permissions => format!("{host}:{inside}:{permissions}"),
                 }
             })
+            .chain(named)
     }
 
     pub fn groups(&self) -> impl Iterator<Item = String> + '_ {
@@ -238,8 +350,20 @@ impl Container {
 
     /// 不是默认网络时的网络名。
     pub fn network(&self) -> Option<&str> {
-        let network = self.host.network_mode.as_str();
-        (!["", "bridge", "default"].contains(&network)).then_some(network)
+        let network = self.primary_network();
+        (network != BRIDGE).then_some(network)
+    }
+
+    /// 创建容器时接入的网络。创建后可能又断开了，那就取现有的第一个。
+    pub fn primary_network(&self) -> &str {
+        let mode = match self.host.network_mode.as_str() {
+            "" | "default" => BRIDGE,
+            mode => mode,
+        };
+        if self.networks.contains_key(mode) || mode.starts_with("container:") {
+            return mode;
+        }
+        self.networks.keys().next().map_or(mode, String::as_str)
     }
 }
 

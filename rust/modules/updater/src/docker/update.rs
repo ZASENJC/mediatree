@@ -8,7 +8,9 @@ use std::time::Duration;
 use mt_proc::{Pool, ProcError, Running, Spec};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 
-use super::{compose, image, run_command, swap, Container, LOG_MOUNT};
+use super::{
+    compose, connects, create_command, image, manual_command, swap, Container, Options, LOG_MOUNT,
+};
 use crate::redact;
 use crate::refusal::Refusal;
 use crate::status::{Board, Change, DOCKER_IMAGE};
@@ -19,6 +21,8 @@ const PULL_HELPER: Duration = Duration::from_secs(120);
 const SHORT: Duration = Duration::from_secs(10);
 /// `docker run -d` 返回前的等待。
 const LAUNCH: Duration = Duration::from_secs(60);
+/// 新容器换上之前的名字后缀。
+const NEXT: &str = "_mediatree_next";
 const TIMED_OUT: &str = "操作超时（5分钟），请检查网络连接";
 
 /// 本机的 Docker。
@@ -83,6 +87,7 @@ impl Docker {
         }
         let container = self.own_container().await?;
         let new_image = image(progress.version);
+        refuse_unsupported(&container, &new_image)?;
         self.pull(
             progress,
             &new_image,
@@ -115,7 +120,13 @@ impl Docker {
         for id in container_ids() {
             match self.run(&["inspect".to_owned(), id], SHORT).await {
                 Ok(output) if output.success() => match Container::parse(&output.stdout) {
-                    Ok(container) => return Ok(container),
+                    Ok(container) if container.has_mounted(&self.socket) => {
+                        return self.with_defaults(container).await;
+                    }
+                    // 共用别的容器的网络时，主机名是那个容器的，绝不能把它换掉。
+                    Ok(container) => {
+                        tracing::warn!(name = container.name, "this is another container");
+                    }
                     Err(error) => tracing::warn!(error, "cannot read the container settings"),
                 },
                 Ok(_) => {}
@@ -124,6 +135,16 @@ impl Docker {
             }
         }
         Err(Refusal::new(500, "Cannot inspect running container. Ensure docker.sock is mounted and the container is running."))
+    }
+
+    async fn with_defaults(&self, container: Container) -> Result<Container, Refusal> {
+        let arguments = ["image", "inspect", &container.image].map(str::to_owned);
+        let read = self.run(&arguments, SHORT).await;
+        let output = read.map_err(|error| Refusal::new(500, format!("更新失败: {error}")))?;
+        container.with_defaults(&output.stdout).map_err(|error| {
+            tracing::error!(error, "cannot read the settings of the current image");
+            Refusal::new(500, "读不到当前镜像的默认设置，分不清哪些是你自己设的，所以没有开始更新。请在宿主机手动更新镜像。")
+        })
     }
 
     async fn run(
@@ -167,17 +188,22 @@ impl Docker {
         container: &Container,
         new_image: &str,
     ) -> Result<(), Refusal> {
+        let next = format!("{}{NEXT}", container.name);
         let (script, step, message) = match container.compose_project() {
             Some(project) => (
                 compose(container, project, new_image),
                 "正在通过 docker compose 启动新版本容器。",
                 "正在执行 Docker Compose 更新，服务将短暂重启...",
             ),
-            None => (
-                swap(container, &run_command(container, new_image)),
-                "正在通过 docker run 启动新版本容器。",
-                "正在执行 Docker 容器替换，服务将短暂重启...",
-            ),
+            None => {
+                progress.logs.push("正在创建新版本容器。".to_owned());
+                self.create(progress, container, &next, new_image).await?;
+                (
+                    swap(container, &next),
+                    "正在换上新版本容器。",
+                    "正在执行 Docker 容器替换，服务将短暂重启...",
+                )
+            }
         };
         let command = helper_command(log_mount(container, &self.data), script);
         progress.logs.push(step.to_owned());
@@ -192,12 +218,69 @@ impl Docker {
                 format!("无法启动更新助手容器，当前服务未受影响。{detail}"),
             )
         };
-        match self.run(&command[1..], LAUNCH).await {
-            Ok(output) if output.success() => Ok(()),
-            Ok(output) => Err(failed(output.stderr.to_string())),
-            Err(error) => Err(failed(error.to_string())),
+        let refusal = match self.run(&command[1..], LAUNCH).await {
+            Ok(output) if output.success() => return Ok(()),
+            Ok(output) => failed(output.stderr.to_string()),
+            Err(error) => failed(error.to_string()),
+        };
+        if container.compose_project().is_none() {
+            self.discard(&next).await;
+        }
+        Err(refusal)
+    }
+
+    /// 建好新容器并接入全部网络，但不启动。旧容器这时照常运行，出错就到此为止。
+    async fn create(
+        &self,
+        progress: &mut Progress<'_>,
+        container: &Container,
+        next: &str,
+        new_image: &str,
+    ) -> Result<(), Refusal> {
+        self.discard(next).await;
+        let mut commands = vec![create_command(container, next, new_image)];
+        commands.extend(connects(container, next));
+        for command in commands {
+            progress
+                .logs
+                .push(format!("$ {}", redact::command(&command)));
+            let detail = match self.run(&command[1..], LAUNCH).await {
+                Ok(output) if output.success() => continue,
+                Ok(output) => output.stderr.to_string(),
+                Err(error) => error.to_string(),
+            };
+            self.discard(next).await;
+            let detail = redact::text(detail.trim());
+            let message = format!("无法创建新版本容器，当前服务未受影响。{detail}");
+            return Err(Refusal::new(500, message));
+        }
+        Ok(())
+    }
+
+    async fn discard(&self, next: &str) {
+        let arguments = ["rm", "-f", next].map(str::to_owned);
+        if let Err(error) = self.run(&arguments, SHORT).await {
+            tracing::warn!(%error, "cannot remove the unused container");
         }
     }
+}
+
+/// 重建容器会丢掉这里不认识的设置，宁可不更新。
+fn refuse_unsupported(container: &Container, new_image: &str) -> Result<(), Refusal> {
+    let unsupported = Options::of(container).unsupported;
+    if unsupported.is_empty() {
+        return Ok(());
+    }
+    let (names, command) = (unsupported.join("、"), manual_command(container, new_image));
+    let advice = if container.compose_project().is_some() {
+        "请先把 Compose 文件里的镜像改成要更新的版本，再在宿主机执行"
+    } else {
+        "请在宿主机执行下面的命令，并给 docker run 补上这几项设置"
+    };
+    Err(Refusal::new(
+        409,
+        format!("当前容器有自动更新保留不了的设置：{names}。为了不丢掉它们，没有开始更新。{advice}：{command}"),
+    ))
 }
 
 /// 把标准输出逐行写进状态，结束后补上标准错误。返回是否成功。
@@ -252,13 +335,19 @@ pub fn log_mount(container: &Container, data: &Path) -> Option<String> {
 /// 本容器可能的标识，依次尝试。
 fn container_ids() -> Vec<String> {
     let read = |file: &str| std::fs::read_to_string(file).unwrap_or_default();
+    let is_id = |id: &str| id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit());
     let cgroup = read("/proc/self/cgroup");
     let ids = cgroup.split(['/', '\n']).filter_map(|part| {
         let id = part.strip_prefix("docker-").unwrap_or(part);
         let id = id.strip_suffix(".scope").unwrap_or(id);
-        (id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| id.to_owned())
+        is_id(id).then(|| id.to_owned())
     });
     let mut ids: Vec<_> = ids.take(1).collect();
+    // cgroup v2 里看不到 ID，而主机名可能是用户指定的；`/etc/hosts` 等文件的来源路径里有。
+    let mounts = read("/proc/self/mountinfo");
+    let sources = mounts.split("/containers/").skip(1);
+    let mut found = sources.filter_map(|rest| rest.get(..64).filter(|id| is_id(id)));
+    ids.extend(found.next().map(str::to_owned));
     let hostname = read("/proc/sys/kernel/hostname").trim().to_owned();
     ids.extend([hostname, "mediatree".to_owned()]);
     ids.retain(|id| !id.is_empty());
