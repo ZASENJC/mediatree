@@ -1,0 +1,43 @@
+#!/bin/sh
+# 假的 docker。所在目录的上一级放着它的状态文件，见 support/mod.rs。
+state=$(dirname "$(dirname "$0")")
+value() { cat "$state/$1" 2>/dev/null || echo "$2"; }
+
+# 助手容器的脚本带着真实的环境变量，单独存放。
+if [ "$1 $2 $3" = "run -d --rm" ]; then
+  for script; do :; done
+  printf '%s' "$script" > "$state/script"
+  echo "helper" >> "$state/calls"
+  shift 3
+  while [ "$1" != sh ]; do printf '%s\n' "$1" >> "$state/helper"; shift; done
+  [ "$(value helper_exit 0)" = 0 ] || { echo "cannot start the helper" >&2; exit 125; }
+  script=$(printf '%s' "$script" | sed "s#/out/updates#$state/out/updates#g; s#/tmp/\(c\|previous\).yml#$state/\1.yml#g; s/-lt 15 /-lt 2 /; s/sleep 1;/sleep 0.05;/")
+  PATH="$state/bin:$PATH" setsid dash -c "echo > $state/started; $script; echo done > $state/finished" >/dev/null 2>&1 &
+  # mt-proc 会在本进程退出后清理整个进程组，要等脚本进了自己的会话。
+  while [ ! -e "$state/started" ]; do sleep 0.01; done
+  exit 0
+fi
+
+printf '%s\n' "$*" >> "$state/calls"
+case "$1" in
+  pull)
+    echo "latest: Pulling from ${2%%:*}"
+    echo "AUTH_PASS=hunter2"
+    if [ "$(value pull_exit 0)" != 0 ]; then echo "manifest unknown" >&2; exit 1; fi
+    ;;
+  image) exit "$(value image_exit 0)" ;;
+  inspect)
+    case "$*" in
+      *State.Running*) value running true ;;
+      *RestartCount*) value restarts 0 ;;
+      "inspect mediatree") cat "$state/inspect.json" ;;
+      *) echo "No such object" >&2; exit 1 ;;
+    esac
+    ;;
+  rename) exit "$(value rename_exit 0)" ;;
+  run) exit "$(value run_exit 0)" ;;
+  compose)
+    cp "$3" "$state/used-$(basename "$3")"
+    case "$3" in */c.yml) exit "$(value compose_exit 0)" ;; esac
+    ;;
+esac

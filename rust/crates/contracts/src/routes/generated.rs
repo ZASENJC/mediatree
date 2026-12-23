@@ -619,7 +619,7 @@ pub const ROUTES: &[Route] = &[
         query_params: &[],
         body_fields: &["query", "scraper", "media_root"],
         frontend_callers: &["searchScrape"],
-        diffs: &[],
+        diffs: &["DIFF-065"],
     },
     Route {
         id: "metadata.rescrape_folder_manual",
@@ -1472,7 +1472,7 @@ pub const ROUTES: &[Route] = &[
             },
         ],
         body_fields: &[],
-        frontend_callers: &["backupUrl"],
+        frontend_callers: &["downloadBackup"],
         diffs: &["DIFF-002", "DIFF-003"],
     },
     Route {
@@ -1504,7 +1504,7 @@ pub const ROUTES: &[Route] = &[
         path_params: &[],
         query_params: &[],
         body_fields: &["file"],
-        frontend_callers: &[],
+        frontend_callers: &["restoreBackupFile"],
         diffs: &["DIFF-007", "DIFF-066", "DIFF-092"],
     },
     Route {
@@ -1640,7 +1640,7 @@ pub const ROUTES: &[Route] = &[
         path_params: &[("cache_key", "str")],
         query_params: &[],
         body_fields: &[],
-        frontend_callers: &["cachedCoverUrl"],
+        frontend_callers: &[],
         diffs: &["DIFF-081"],
     },
     Route {

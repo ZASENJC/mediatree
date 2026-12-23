@@ -8,6 +8,7 @@ use storage_api::args::SaveProgress;
 use storage_api::StoragedError;
 
 use super::{optional, run, Outcome};
+use crate::error::sqlite_error;
 
 const WEB_USER_ID: &str = "web";
 const WATCHED_THRESHOLD: f64 = 0.9;
@@ -134,4 +135,27 @@ pub fn clear_watched(tx: &Transaction<'_>, movie_id: i64) -> Result<(), Storaged
         rusqlite::params![if finished { 0 } else { ticks }, WEB_USER_ID, item],
     )?;
     Ok(())
+}
+
+/// Whether removing this row would lose something a scan cannot find again: progress, tags
+/// (favorites are one), categories, chosen pictures and edited names.
+///
+/// Edits of a scraped movie look like scraped values and are not noticed.
+pub fn has_user_data(tx: &Transaction<'_>, movie_id: i64) -> Result<bool, StoragedError> {
+    tx.prepare_cached(
+        "SELECT EXISTS(SELECT 1 FROM user_data WHERE item_id=CAST(?1 AS TEXT) \
+             AND (playback_position_ticks!=0 OR play_count!=0 OR is_favorite!=0 OR played!=0)) \
+         OR EXISTS(SELECT 1 FROM tags WHERE movie_id=?1) \
+         OR EXISTS(SELECT 1 FROM categories, json_each( \
+             CASE WHEN json_valid(movie_ids) THEN movie_ids ELSE '[]' END) AS member \
+             WHERE CAST(member.value AS TEXT)=CAST(?1 AS TEXT)) \
+         OR EXISTS(SELECT 1 FROM movies WHERE id=?1 AND ( \
+             (cover_local!='' AND instr(cover_local, '/')=0 AND COALESCE(cover_remote, '')='') \
+             OR (fanart_local!='' AND instr(fanart_local, '/')=0) \
+             OR (scraper_source IS NULL AND (actress!='' OR (title!='' AND title IS NOT clean_title \
+                 AND title IS NOT CASE WHEN json_valid(local_metadata) \
+                     THEN json_extract(local_metadata, '$.nfo.title') END)))))",
+    )
+    .and_then(|mut statement| statement.query_row([movie_id], |row| row.get(0)))
+    .map_err(sqlite_error)
 }

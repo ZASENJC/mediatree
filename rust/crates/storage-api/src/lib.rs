@@ -37,3 +37,6 @@ pub const DEFAULT_BATCH_CHUNK: usize = 200;
 /// Most rows one `scan.upsert_movies` may carry, so that one command cannot hold the
 /// write lock for long.
 pub const MAX_UPSERT_ITEMS: usize = 1000;
+
+/// Most rows one `scan.move_movies` may carry. Files that swapped names have to move together.
+pub const MAX_MOVES: usize = 10_000;

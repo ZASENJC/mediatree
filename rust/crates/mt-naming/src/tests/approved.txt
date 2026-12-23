@@ -1,6 +1,151 @@
 Golden values that differ on purpose, by test and DIFF number.
 
 == anime_file_names
+DIFF-116 clean_title of "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv": got "Oshi no Ko", want "Oshi no Ko - 01 - ASSx2"
+DIFF-116 episode of "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv": got Some(1), want None
+DIFF-116 label of "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv": got "EP01", want ""
+DIFF-116 display of "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv": got "Oshi no Ko - EP01", want "Oshi no Ko - 01 - ASSx2"
+DIFF-116 key of "[LoliHouse] 我推的孩子 / Oshi no Ko - 01 [WebRip 1080p HEVC-10bit AAC ASSx2].mkv": got "oshi no ko", want "oshi no ko 01 assx2"
+DIFF-116 clean_title of "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01v2 - 简繁日内封字幕"
+DIFF-116 episode of "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got Some(1), want None
+DIFF-116 label of "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "EP01", want ""
+DIFF-116 display of "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01v2 - 简繁日内封字幕"
+DIFF-116 key of "[LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 01v2 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "sousou no frieren", want "sousou no frieren 01v2 简繁日内封字幕"
+DIFF-116 clean_title of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 03 - 简繁日内封字幕"
+DIFF-116 episode of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got Some(3), want None
+DIFF-116 label of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "EP03", want ""
+DIFF-116 display of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "Sousou no Frieren - EP03", want "Sousou no Frieren - 03 - 简繁日内封字幕"
+DIFF-116 key of "[喵萌奶茶屋&LoliHouse] 葬送的芙莉莲 / Sousou no Frieren - 03 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "sousou no frieren", want "sousou no frieren 03 简繁日内封字幕"
+DIFF-116 clean_title of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "Kusuriya no Hitorigoto", want "Kusuriya no Hitorigoto - 12 - 简繁日内封字幕"
+DIFF-116 episode of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got Some(12), want None
+DIFF-116 label of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "EP12", want ""
+DIFF-116 display of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "Kusuriya no Hitorigoto - EP12", want "Kusuriya no Hitorigoto - 12 - 简繁日内封字幕"
+DIFF-116 key of "[喵萌奶茶屋&LoliHouse] 药屋少女的呢喃 / Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][简繁日内封字幕].mkv": got "kusuriya no hitorigoto", want "kusuriya no hitorigoto 12 简繁日内封字幕"
+DIFF-116 clean_title of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "Kusuriya no Hitorigoto", want "Kusuriya no Hitorigoto - 12"
+DIFF-116 episode of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got Some(12), want None
+DIFF-116 label of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "EP12", want ""
+DIFF-116 display of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "Kusuriya no Hitorigoto - EP12", want "Kusuriya no Hitorigoto - 12"
+DIFF-116 key of "[Nekomoe kissaten&LoliHouse] Kusuriya no Hitorigoto - 12 [WebRip 1080p HEVC-10bit AAC][CHS].mkv": got "kusuriya no hitorigoto", want "kusuriya no hitorigoto 12"
+DIFF-116 clean_title of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "Bocchi the Rock!", want "Bocchi the Rock! - 01 - 简繁内封字幕"
+DIFF-116 episode of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got Some(1), want None
+DIFF-116 label of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "EP01", want ""
+DIFF-116 display of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "Bocchi the Rock! - EP01", want "Bocchi the Rock! - 01 - 简繁内封字幕"
+DIFF-116 key of "[千夏字幕组&LoliHouse] 孤独摇滚 / Bocchi the Rock! - 01 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕].mkv": got "bocchi the rock!", want "bocchi the rock! 01 简繁内封字幕"
+DIFF-116 clean_title of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "Yuru Camp", want "Yuru Camp - 05 - 简体"
+DIFF-116 episode of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got Some(5), want None
+DIFF-116 label of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "EP05", want ""
+DIFF-116 display of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "Yuru Camp - EP05", want "Yuru Camp - 05 - 简体"
+DIFF-116 key of "[千夏字幕组] 摇曳露营△ / Yuru Camp - 05 [WebRip 1080p AVC-8bit AAC][简体].mp4": got "yuru camp", want "yuru camp 05 简体"
+DIFF-116 clean_title of "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4": got "Spy x Family", want "Spy x Family - 01 TX 1280x720"
+DIFF-116 episode of "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4": got Some(1), want None
+DIFF-116 label of "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4": got "EP01", want ""
+DIFF-116 display of "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4": got "Spy x Family - EP01", want "Spy x Family - 01 TX 1280x720"
+DIFF-116 key of "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4": got "spy x family", want "spy x family 01 tx 1280x720"
+DIFF-116 clean_title of "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4": got "Yuru Camp", want "Yuru Camp - 05 AT-X 1280x720"
+DIFF-116 episode of "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4": got Some(5), want None
+DIFF-116 label of "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4": got "EP05", want ""
+DIFF-116 display of "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4": got "Yuru Camp - EP05", want "Yuru Camp - 05 AT-X 1280x720"
+DIFF-116 key of "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4": got "yuru camp", want "yuru camp 05 at x 1280x720"
+DIFF-116 clean_title of "[Erai-raws] Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv": got "Kimetsu no Yaiba", want "Kimetsu no Yaiba - 01 Multiple Subtitle"
+DIFF-116 episode of "[Erai-raws] Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv": got Some(1), want None
+DIFF-116 label of "[Erai-raws] Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv": got "EP01", want ""
+DIFF-116 display of "[Erai-raws] Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv": got "Kimetsu no Yaiba - EP01", want "Kimetsu no Yaiba - 01 Multiple Subtitle"
+DIFF-116 key of "[Erai-raws] Kimetsu no Yaiba - 01 [1080p][Multiple Subtitle].mkv": got "kimetsu no yaiba", want "kimetsu no yaiba 01 multiple subtitle"
+DIFF-116 clean_title of "[Erai-raws] Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 28 Multiple Subtitle"
+DIFF-116 episode of "[Erai-raws] Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv": got Some(28), want None
+DIFF-116 label of "[Erai-raws] Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv": got "EP28", want ""
+DIFF-116 display of "[Erai-raws] Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv": got "Sousou no Frieren - EP28", want "Sousou no Frieren - 28 Multiple Subtitle"
+DIFF-116 key of "[Erai-raws] Sousou no Frieren - 28 [1080p][Multiple Subtitle].mkv": got "sousou no frieren", want "sousou no frieren 28 multiple subtitle"
+DIFF-116 clean_title of "[HorribleSubs] One Piece - 1000 [1080p].mkv": got "One Piece", want "One Piece - 1000"
+DIFF-116 episode of "[HorribleSubs] One Piece - 1000 [1080p].mkv": got Some(1000), want None
+DIFF-116 label of "[HorribleSubs] One Piece - 1000 [1080p].mkv": got "EP1000", want ""
+DIFF-116 display of "[HorribleSubs] One Piece - 1000 [1080p].mkv": got "One Piece - EP1000", want "One Piece - 1000"
+DIFF-116 key of "[HorribleSubs] One Piece - 1000 [1080p].mkv": got "one piece", want "one piece 1000"
+DIFF-116 clean_title of "[HorribleSubs] Boku no Hero Academia - 01 [480p].mkv": got "Boku no Hero Academia", want "Boku no Hero Academia - 01"
+DIFF-116 episode of "[HorribleSubs] Boku no Hero Academia - 01 [480p].mkv": got Some(1), want None
+DIFF-116 label of "[HorribleSubs] Boku no Hero Academia - 01 [480p].mkv": got "EP01", want ""
+DIFF-116 display of "[HorribleSubs] Boku no Hero Academia - 01 [480p].mkv": got "Boku no Hero Academia - EP01", want "Boku no Hero Academia - 01"
+DIFF-116 key of "[HorribleSubs] Boku no Hero Academia - 01 [480p].mkv": got "boku no hero academia", want "boku no hero academia 01"
+DIFF-116 clean_title of "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01 ABCD1234"
+DIFF-116 episode of "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv": got Some(1), want None
+DIFF-116 label of "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv": got "EP01", want ""
+DIFF-116 display of "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01 ABCD1234"
+DIFF-116 key of "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv": got "sousou no frieren", want "sousou no frieren 01 abcd1234"
+DIFF-116 clean_title of "[SubsPlease] Spy x Family - 12 (1080p) [E5F6A7B8].mkv": got "Spy x Family", want "Spy x Family - 12 E5F6A7B8"
+DIFF-116 episode of "[SubsPlease] Spy x Family - 12 (1080p) [E5F6A7B8].mkv": got Some(12), want None
+DIFF-116 label of "[SubsPlease] Spy x Family - 12 (1080p) [E5F6A7B8].mkv": got "EP12", want ""
+DIFF-116 display of "[SubsPlease] Spy x Family - 12 (1080p) [E5F6A7B8].mkv": got "Spy x Family - EP12", want "Spy x Family - 12 E5F6A7B8"
+DIFF-116 key of "[SubsPlease] Spy x Family - 12 (1080p) [E5F6A7B8].mkv": got "spy x family", want "spy x family 12 e5f6a7b8"
+DIFF-116 clean_title of "[EMBER] Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv": got "Chainsaw Man", want "Chainsaw Man - 01"
+DIFF-116 episode of "[EMBER] Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv": got Some(1), want None
+DIFF-116 label of "[EMBER] Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv": got "EP01", want ""
+DIFF-116 display of "[EMBER] Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv": got "Chainsaw Man - EP01", want "Chainsaw Man - 01"
+DIFF-116 key of "[EMBER] Chainsaw Man - 01 [1080p][HEVC 10bit][AAC].mkv": got "chainsaw man", want "chainsaw man 01"
+DIFF-116 clean_title of "[EMBER] Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv": got "Bleach - Sennen Kessen-hen", want "Bleach - Sennen Kessen-hen - 01"
+DIFF-116 episode of "[EMBER] Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv": got Some(1), want None
+DIFF-116 label of "[EMBER] Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv": got "EP01", want ""
+DIFF-116 display of "[EMBER] Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv": got "Bleach - Sennen Kessen-hen - EP01", want "Bleach - Sennen Kessen-hen - 01"
+DIFF-116 key of "[EMBER] Bleach - Sennen Kessen-hen - 01 [1080p][HEVC 10bit][AAC].mkv": got "bleach sennen kessen hen", want "bleach sennen kessen hen 01"
+DIFF-116 clean_title of "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv": got "Tensei shitara Slime Datta Ken", want "Tensei shitara Slime Datta Ken 3rd Season - 01 BD 1920x1080"
+DIFF-116 episode of "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv": got Some(1), want None
+DIFF-116 label of "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv": got "EP01", want ""
+DIFF-116 display of "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv": got "Tensei shitara Slime Datta Ken - EP01", want "Tensei shitara Slime Datta Ken 3rd Season - 01 BD 1920x1080"
+DIFF-116 key of "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv": got "tensei shitara slime datta ken", want "tensei shitara slime datta ken 3rd season 01 bd 1920x1080"
+DIFF-116 clean_title of "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv": got "K-ON!", want "K-ON! - 01 BD 1920x1080 -YUV420P10"
+DIFF-116 episode of "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv": got Some(1), want None
+DIFF-116 label of "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv": got "EP01", want ""
+DIFF-116 display of "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv": got "K-ON! - EP01", want "K-ON! - 01 BD 1920x1080 -YUV420P10"
+DIFF-116 key of "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv": got "k on!", want "k on! 01 bd 1920x1080 yuv420p10"
+DIFF-116 clean_title of "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv": got "Re -Zero kara Hajimeru Isekai Seikatsu", want "Re -Zero kara Hajimeru Isekai Seikatsu - 01 1920x1080"
+DIFF-116 episode of "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv": got Some(1), want None
+DIFF-116 label of "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv": got "EP01", want ""
+DIFF-116 display of "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv": got "Re -Zero kara Hajimeru Isekai Seikatsu - EP01", want "Re -Zero kara Hajimeru Isekai Seikatsu - 01 1920x1080"
+DIFF-116 key of "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv": got "re zero kara hajimeru isekai seikatsu", want "re zero kara hajimeru isekai seikatsu 01 1920x1080"
+DIFF-116 clean_title of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got "Kaguya-sama wa Kokurasetai", want "Kaguya-sama wa Kokurasetai - 01 Multi-Subs"
+DIFF-116 episode of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got Some(1), want None
+DIFF-116 label of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got "EP01", want ""
+DIFF-116 display of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got "Kaguya-sama wa Kokurasetai - EP01", want "Kaguya-sama wa Kokurasetai - 01 Multi-Subs"
+DIFF-116 key of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got "kaguya sama wa kokurasetai", want "kaguya sama wa kokurasetai 01 multi subs"
+DIFF-116 clean_title of "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got "Horimiya", want "Horimiya - 01 Multi-Subs"
+DIFF-116 episode of "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got Some(1), want None
+DIFF-116 label of "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got "EP01", want ""
+DIFF-116 display of "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got "Horimiya - EP01", want "Horimiya - 01 Multi-Subs"
+DIFF-116 key of "[Judas] Horimiya - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got "horimiya", want "horimiya 01 multi subs"
+DIFF-116 clean_title of "[ASW] Liar Liar - 01 [1080p HEVC][AAC].mkv": got "Liar Liar", want "Liar Liar - 01"
+DIFF-116 episode of "[ASW] Liar Liar - 01 [1080p HEVC][AAC].mkv": got Some(1), want None
+DIFF-116 label of "[ASW] Liar Liar - 01 [1080p HEVC][AAC].mkv": got "EP01", want ""
+DIFF-116 display of "[ASW] Liar Liar - 01 [1080p HEVC][AAC].mkv": got "Liar Liar - EP01", want "Liar Liar - 01"
+DIFF-116 key of "[ASW] Liar Liar - 01 [1080p HEVC][AAC].mkv": got "liar liar", want "liar liar 01"
+DIFF-116 clean_title of "[ASW] Ragna Crimson - 01 [1080p HEVC][AAC].mkv": got "Ragna Crimson", want "Ragna Crimson - 01"
+DIFF-116 episode of "[ASW] Ragna Crimson - 01 [1080p HEVC][AAC].mkv": got Some(1), want None
+DIFF-116 label of "[ASW] Ragna Crimson - 01 [1080p HEVC][AAC].mkv": got "EP01", want ""
+DIFF-116 display of "[ASW] Ragna Crimson - 01 [1080p HEVC][AAC].mkv": got "Ragna Crimson - EP01", want "Ragna Crimson - 01"
+DIFF-116 key of "[ASW] Ragna Crimson - 01 [1080p HEVC][AAC].mkv": got "ragna crimson", want "ragna crimson 01"
+DIFF-116 clean_title of "[KXDF] 葬送的芙莉莲 - 01 [1080p][CHS].mkv": got "葬送的芙莉莲", want "葬送的芙莉莲 - 01"
+DIFF-116 episode of "[KXDF] 葬送的芙莉莲 - 01 [1080p][CHS].mkv": got Some(1), want None
+DIFF-116 label of "[KXDF] 葬送的芙莉莲 - 01 [1080p][CHS].mkv": got "EP01", want ""
+DIFF-116 display of "[KXDF] 葬送的芙莉莲 - 01 [1080p][CHS].mkv": got "葬送的芙莉莲 - EP01", want "葬送的芙莉莲 - 01"
+DIFF-116 key of "[KXDF] 葬送的芙莉莲 - 01 [1080p][CHS].mkv": got "葬送的芙莉莲", want "葬送的芙莉莲 01"
+DIFF-116 clean_title of "[Anime Time] Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01 Multi-Subs"
+DIFF-116 episode of "[Anime Time] Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got Some(1), want None
+DIFF-116 label of "[Anime Time] Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got "EP01", want ""
+DIFF-116 display of "[Anime Time] Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01 Multi-Subs"
+DIFF-116 key of "[Anime Time] Sousou no Frieren - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got "sousou no frieren", want "sousou no frieren 01 multi subs"
+DIFF-116 clean_title of "[Anime Time] Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got "Oshi no Ko", want "Oshi no Ko - 01 Multi-Subs"
+DIFF-116 episode of "[Anime Time] Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got Some(1), want None
+DIFF-116 label of "[Anime Time] Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got "EP01", want ""
+DIFF-116 display of "[Anime Time] Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got "Oshi no Ko - EP01", want "Oshi no Ko - 01 Multi-Subs"
+DIFF-116 key of "[Anime Time] Oshi no Ko - 01 [1080p][HEVC 10bit][Multi-Subs].mkv": got "oshi no ko", want "oshi no ko 01 multi subs"
+DIFF-116 clean_title of "[SmokeRaws] One Piece - 1000 [1080p][HEVC].mkv": got "One Piece", want "One Piece - 1000"
+DIFF-116 episode of "[SmokeRaws] One Piece - 1000 [1080p][HEVC].mkv": got Some(1000), want None
+DIFF-116 label of "[SmokeRaws] One Piece - 1000 [1080p][HEVC].mkv": got "EP1000", want ""
+DIFF-116 display of "[SmokeRaws] One Piece - 1000 [1080p][HEVC].mkv": got "One Piece - EP1000", want "One Piece - 1000"
+DIFF-116 key of "[SmokeRaws] One Piece - 1000 [1080p][HEVC].mkv": got "one piece", want "one piece 1000"
+DIFF-116 clean_title of "[TTGA] Jujutsu Kaisen - 01 [1080p][AAC].mkv": got "Jujutsu Kaisen", want "Jujutsu Kaisen - 01"
+DIFF-116 episode of "[TTGA] Jujutsu Kaisen - 01 [1080p][AAC].mkv": got Some(1), want None
+DIFF-116 label of "[TTGA] Jujutsu Kaisen - 01 [1080p][AAC].mkv": got "EP01", want ""
+DIFF-116 display of "[TTGA] Jujutsu Kaisen - 01 [1080p][AAC].mkv": got "Jujutsu Kaisen - EP01", want "Jujutsu Kaisen - 01"
+DIFF-116 key of "[TTGA] Jujutsu Kaisen - 01 [1080p][AAC].mkv": got "jujutsu kaisen", want "jujutsu kaisen 01"
 DIFF-032 clean_title of "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "Oshi no Ko", want "Oshi no Ko AAC2 0"
 DIFF-032 display of "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "Oshi no Ko - EP01", want "Oshi no Ko AAC2 0 - EP01"
 DIFF-032 key of "Oshi.no.Ko.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv": got "oshi no ko", want "oshi no ko aac2 0"
@@ -43,6 +188,66 @@ DIFF-032 key of "Tensei.shitara.Slime.Datta.Ken.S03E01.1080p.CR.WEB-DL.DDP2.0.H.
 DIFF-032 clean_title of "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Boku no Hero Academia CR -VARYG", want "Boku no Hero Academia CR DDP2 0 -VARYG"
 DIFF-032 display of "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "Boku no Hero Academia CR -VARYG - EP01", want "Boku no Hero Academia CR DDP2 0 -VARYG - EP01"
 DIFF-032 key of "Boku.no.Hero.Academia.S07E01.1080p.CR.WEB-DL.DDP2.0.H.264-VARYG.mkv": got "boku no hero academia cr varyg", want "boku no hero academia cr ddp2 0 varyg"
+DIFF-116 clean_title of "[Group] Show - 01 [1080p][CHS].mkv": got "Show", want "Show - 01"
+DIFF-116 episode of "[Group] Show - 01 [1080p][CHS].mkv": got Some(1), want None
+DIFF-116 label of "[Group] Show - 01 [1080p][CHS].mkv": got "EP01", want ""
+DIFF-116 display of "[Group] Show - 01 [1080p][CHS].mkv": got "Show - EP01", want "Show - 01"
+DIFF-116 key of "[Group] Show - 01 [1080p][CHS].mkv": got "show", want "show 01"
+DIFF-116 clean_title of "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv": got "葬送的芙莉莲", want "葬送的芙莉莲 - 01"
+DIFF-116 episode of "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv": got Some(1), want None
+DIFF-116 label of "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv": got "EP01", want ""
+DIFF-116 display of "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv": got "葬送的芙莉莲 - EP01", want "葬送的芙莉莲 - 01"
+DIFF-116 key of "【LoliHouse】葬送的芙莉莲 - 01 [WebRip 1080p HEVC-10bit AAC].mkv": got "葬送的芙莉莲", want "葬送的芙莉莲 01"
+DIFF-116 clean_title of "[Kuramori] Sousou no Frieren - 01 [1080p][AAC].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01"
+DIFF-116 episode of "[Kuramori] Sousou no Frieren - 01 [1080p][AAC].mkv": got Some(1), want None
+DIFF-116 label of "[Kuramori] Sousou no Frieren - 01 [1080p][AAC].mkv": got "EP01", want ""
+DIFF-116 display of "[Kuramori] Sousou no Frieren - 01 [1080p][AAC].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01"
+DIFF-116 key of "[Kuramori] Sousou no Frieren - 01 [1080p][AAC].mkv": got "sousou no frieren", want "sousou no frieren 01"
+DIFF-116 clean_title of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01 English Dub CR"
+DIFF-116 episode of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv": got Some(1), want None
+DIFF-116 label of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv": got "EP01", want ""
+DIFF-116 display of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01 English Dub CR"
+DIFF-116 key of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1080p H264 AAC].mkv": got "sousou no frieren", want "sousou no frieren 01 english dub cr"
+DIFF-116 clean_title of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01 English Dub CR"
+DIFF-116 episode of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got Some(1), want None
+DIFF-116 label of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got "EP01", want ""
+DIFF-116 display of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01 English Dub CR"
+DIFF-116 key of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got "sousou no frieren", want "sousou no frieren 01 english dub cr"
+DIFF-116 clean_title of "[SCY] Sousou no Frieren - 01 [1080p].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01"
+DIFF-116 episode of "[SCY] Sousou no Frieren - 01 [1080p].mkv": got Some(1), want None
+DIFF-116 label of "[SCY] Sousou no Frieren - 01 [1080p].mkv": got "EP01", want ""
+DIFF-116 display of "[SCY] Sousou no Frieren - 01 [1080p].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01"
+DIFF-116 key of "[SCY] Sousou no Frieren - 01 [1080p].mkv": got "sousou no frieren", want "sousou no frieren 01"
+DIFF-116 clean_title of "[PAS] Sousou no Frieren - 01 [1080p][HEVC].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01"
+DIFF-116 episode of "[PAS] Sousou no Frieren - 01 [1080p][HEVC].mkv": got Some(1), want None
+DIFF-116 label of "[PAS] Sousou no Frieren - 01 [1080p][HEVC].mkv": got "EP01", want ""
+DIFF-116 display of "[PAS] Sousou no Frieren - 01 [1080p][HEVC].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01"
+DIFF-116 key of "[PAS] Sousou no Frieren - 01 [1080p][HEVC].mkv": got "sousou no frieren", want "sousou no frieren 01"
+DIFF-116 clean_title of "[Reza] Sousou no Frieren - 01 [1080p].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01"
+DIFF-116 episode of "[Reza] Sousou no Frieren - 01 [1080p].mkv": got Some(1), want None
+DIFF-116 label of "[Reza] Sousou no Frieren - 01 [1080p].mkv": got "EP01", want ""
+DIFF-116 display of "[Reza] Sousou no Frieren - 01 [1080p].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01"
+DIFF-116 key of "[Reza] Sousou no Frieren - 01 [1080p].mkv": got "sousou no frieren", want "sousou no frieren 01"
+DIFF-116 clean_title of "[Zer0] Sousou no Frieren - 01 [1080p].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01"
+DIFF-116 episode of "[Zer0] Sousou no Frieren - 01 [1080p].mkv": got Some(1), want None
+DIFF-116 label of "[Zer0] Sousou no Frieren - 01 [1080p].mkv": got "EP01", want ""
+DIFF-116 display of "[Zer0] Sousou no Frieren - 01 [1080p].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01"
+DIFF-116 key of "[Zer0] Sousou no Frieren - 01 [1080p].mkv": got "sousou no frieren", want "sousou no frieren 01"
+DIFF-116 clean_title of "[MTBB] Sousou no Frieren - 01 [1080p].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01"
+DIFF-116 episode of "[MTBB] Sousou no Frieren - 01 [1080p].mkv": got Some(1), want None
+DIFF-116 label of "[MTBB] Sousou no Frieren - 01 [1080p].mkv": got "EP01", want ""
+DIFF-116 display of "[MTBB] Sousou no Frieren - 01 [1080p].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01"
+DIFF-116 key of "[MTBB] Sousou no Frieren - 01 [1080p].mkv": got "sousou no frieren", want "sousou no frieren 01"
+DIFF-116 clean_title of "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4": got "Sousou no Frieren", want "Sousou no Frieren - 01 CR 1920x1080"
+DIFF-116 episode of "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4": got Some(1), want None
+DIFF-116 label of "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4": got "EP01", want ""
+DIFF-116 display of "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01 CR 1920x1080"
+DIFF-116 key of "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4": got "sousou no frieren", want "sousou no frieren 01 cr 1920x1080"
+DIFF-116 clean_title of "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv": got "Sousou no Frieren", want "Sousou no Frieren - 01 Multi-Sub"
+DIFF-116 episode of "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv": got Some(1), want None
+DIFF-116 label of "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv": got "EP01", want ""
+DIFF-116 display of "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv": got "Sousou no Frieren - EP01", want "Sousou no Frieren - 01 Multi-Sub"
+DIFF-116 key of "Sousou no Frieren - 01 (1080p) [Multi-Sub].mkv": got "sousou no frieren", want "sousou no frieren 01 multi sub"
 DIFF-032 clean_title of "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv": got "Oppenheimer 2023 -FLUX", want "Oppenheimer 2023 DDP5 1 Atmos -FLUX"
 DIFF-032 display of "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv": got "Oppenheimer 2023 -FLUX", want "Oppenheimer 2023 DDP5 1 Atmos -FLUX"
 DIFF-032 key of "Oppenheimer.2023.2160p.WEB-DL.DDP5.1.Atmos.H.265-FLUX.mkv": got "oppenheimer 2023 flux", want "oppenheimer 2023 ddp5 1 atmos flux"
@@ -253,6 +458,16 @@ DIFF-031 no_clean of "[DBD-Raws][葬送的芙莉莲][01][1080P][BDRip][HEVC-10bi
 DIFF-031 raw of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got None, want Some("HEVC-10")
 DIFF-031 code of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got None, want Some("HEVC-10")
 DIFF-031 no_clean of "[DBD-Raws][K-ON!][01][1080P][BDRip][HEVC-10bit][FLAC][简繁外挂].mkv": got None, want Some("HEVC-10")
+DIFF-116 code of "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4": got None, want Some("X7-20")
+DIFF-116 no_clean of "[Ohys-Raws] Spy x Family - 01 (TX 1280x720 x264 AAC).mp4": got None, want Some("X7-20")
+DIFF-116 code of "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4": got None, want Some("X7-20")
+DIFF-116 no_clean of "[Ohys-Raws] Yuru Camp - 05 (AT-X 1280x720 x264 AAC).mp4": got None, want Some("X7-20")
+DIFF-116 code of "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv": got None, want Some("ABCD12-34")
+DIFF-116 no_clean of "[SubsPlease] Sousou no Frieren - 01 (1080p) [ABCD1234].mkv": got None, want Some("ABCD12-34")
+DIFF-116 code of "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv": got None, want Some("X10-80")
+DIFF-116 no_clean of "[Moozzi2] Tensei shitara Slime Datta Ken 3rd Season - 01 (BD 1920x1080 x265-10Bit Flac).mkv": got None, want Some("X10-80")
+DIFF-116 code of "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv": got None, want Some("X10-80")
+DIFF-116 no_clean of "[Snow-Raws] K-ON! - 01 (BD 1920x1080 HEVC-YUV420P10 FLAC).mkv": got None, want Some("X10-80")
 DIFF-031 raw of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got None, want Some("X2-64")
 DIFF-031 code of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got None, want Some("X2-64")
 DIFF-031 no_clean of "[UHA-WINGS][Sousou no Frieren][01][x264 1080p][CHS].mkv": got None, want Some("X2-64")
@@ -268,6 +483,8 @@ DIFF-031 no_clean of "[VCB-Studio] Violet Evergarden [EX][Ma10p_1080p][x265_flac
 DIFF-031 raw of "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
 DIFF-031 code of "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
 DIFF-031 no_clean of "[VCB-Studio] Koe no Katachi [Ma10p_1080p][x265_flac].mkv": got None, want Some("MA-10")
+DIFF-116 code of "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv": got None, want Some("X10-80")
+DIFF-116 no_clean of "[Beatrice-Raws] Re -Zero kara Hajimeru Isekai Seikatsu - 01 [BDRip 1920x1080 HEVC FLAC].mkv": got None, want Some("X10-80")
 DIFF-031 raw of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
 DIFF-031 code of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
 DIFF-031 no_clean of "[Judas] Kaguya-sama wa Kokurasetai - 01 [1080p][HEVC x265 10bit][Multi-Subs].mkv": got None, want Some("X2-65")
@@ -301,6 +518,8 @@ DIFF-031 no_clean of "[Yameii] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 1
 DIFF-031 raw of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got None, want Some("H2-64")
 DIFF-031 code of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got None, want Some("H2-64")
 DIFF-031 no_clean of "[Golumpa] Sousou no Frieren - 01 [English Dub] [CR WEB-DL 720p H264 AAC].mkv": got None, want Some("H2-64")
+DIFF-116 code of "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4": got None, want Some("X10-80")
+DIFF-116 no_clean of "[Tsundere-Raws] Sousou no Frieren - 01 (CR 1920x1080 x264 AAC).mp4": got None, want Some("X10-80")
 DIFF-031 raw of "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv": got None, want Some("X2-65")
 DIFF-031 code of "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv": got None, want Some("X2-65")
 DIFF-031 no_clean of "The.Matrix.1999.2160p.UHD.BluRay.x265-TERMiNAL.mkv": got None, want Some("X2-65")

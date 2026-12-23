@@ -1803,7 +1803,7 @@ routes:
     timeout_ms: 120000
     stream: true
     python_handler: "backend/app/routers/media.py:125"
-    frontend_callers: [cachedCoverUrl]
+    frontend_callers: []
     request:
       path:
         cache_key: str

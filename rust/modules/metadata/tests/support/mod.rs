@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+mod plugin_host;
 mod plugins;
 mod storaged;
 
@@ -21,6 +22,8 @@ use sdk::testkit::{TestApp, TestWorld};
 use sdk::{Task, TaskState};
 use serde_json::{json, Map, Value};
 
+#[allow(unused_imports)]
+pub use plugin_host::PluginHost;
 #[allow(unused_imports)]
 pub use plugins::{fail, found, nothing, resolved, Plugins};
 pub use storaged::Storaged;
@@ -153,6 +156,10 @@ impl Rig {
         }
     }
 
+    pub fn data(&self) -> PathBuf {
+        self.world.dir().join("data")
+    }
+
     pub async fn app(&self) -> TestApp<Metadata> {
         let build = |platform| Metadata::new(platform).unwrap();
         self.world.mount(build).await
@@ -160,7 +167,7 @@ impl Rig {
 
     /// artwork 存封面的目录，默认不存在。
     pub fn covers(&self) -> PathBuf {
-        self.world.dir().join("data/covers")
+        self.data().join("covers")
     }
 
     /// 其他模块对数据库的修改。

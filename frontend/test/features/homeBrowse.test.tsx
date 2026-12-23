@@ -386,6 +386,38 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
     })
   })
 
+  it('封面还是远程地址时稍后重取，换成缓存到本地的图，其他目录不变', async () => {
+    let requests = 0
+    const folder = (name: string, cover: string) => ({ name, path: name, media_root: '/media', is_leaf: true, movie_count: 1, random_cover: cover })
+    const fetchImpl = createFetch(url => {
+      if (!url.includes('/folders')) return null
+      requests += 1
+      return Promise.resolve(jsonResponse({
+        tree: requests === 1
+          ? [folder('刚刮削', 'https://img.example/a.jpg'), folder('早有封面', '/api/cached-cover/b1')]
+          : [folder('刚刮削', '/api/cached-cover/a1'), folder('早有封面', '/api/cached-cover/b2')],
+      }))
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true, advanceTimeDelta: 20 })
+    try {
+      const handle = await mountThroughRuntime({ featureId: 'home', module: createHomeFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl })
+      const images = () => [...handle.element.querySelectorAll<HTMLImageElement>('.home-poster-cover img')]
+      expect(images()[0].src).toContain('https://img.example/a.jpg')
+      await act(async () => { images()[0].dispatchEvent(new Event('error')) })
+      expect(images()[0].style.display).toBe('none')
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(2100) })
+      expect(images()[0].src).toContain('/api/cached-cover/a1')
+      expect(images()[0].style.display).toBe('')
+      expect(images()[1].src).toContain('/api/cached-cover/b1')
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+      expect(requests).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('cancels in-flight requests on dispose instead of writing into a dead tree', async () => {
     const pending = deferred<Response>()
     const signals: AbortSignal[] = []
@@ -661,8 +693,8 @@ describe('search race protection (OBS-1, fixed in F4a)', () => {
       await fast.promise
     })
     const secondResult = await second
-    expect(secondResult).toHaveLength(1)
-    expect(secondResult[0].title).toBe('new')
+    expect(secondResult.results).toHaveLength(1)
+    expect(secondResult.results[0].title).toBe('new')
 
     // The slow one lands afterwards and must NOT be returned as a fresh result.
     await act(async () => {

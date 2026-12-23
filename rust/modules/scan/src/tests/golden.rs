@@ -80,6 +80,37 @@ fn replace_encoder_code(item: &mut Value) {
     }
 }
 
+/// `Show - 01` is episode 1 of `Show` now (DIFF-116).
+fn recognize_dashed_episode(row: &mut Value) {
+    let old = row["clean_title"].as_str().unwrap().to_owned();
+    let Some((title, number)) = old.split_once(" - ") else {
+        return;
+    };
+    let episode: i64 = number.parse().unwrap();
+    for column in ["code", "title", "clean_title"] {
+        if row[column] == old.as_str() {
+            row[column] = title.into();
+        }
+    }
+    row["display_title"] = format!("{title} - EP{number}").into();
+    row["episode_number"] = episode.into();
+    row["tmdb_type"] = "tv".into();
+    row["tmdb_season"] = 1.into();
+    row["tmdb_episode"] = episode.into();
+    let naming = |title: &str, episode: &str, label: &str, display: &str| {
+        format!(
+            r#""clean_title": "{title}", "episode": {episode}, "episode_label": "{label}", "display_title": "{display}""#
+        )
+    };
+    let label = format!("EP{number}");
+    let display = format!("{title} - {label}");
+    let metadata = row["local_metadata"].as_str().unwrap().replace(
+        &naming(&old, "null", "", &old),
+        &naming(title, &episode.to_string(), &label, &display),
+    );
+    row["local_metadata"] = metadata.into();
+}
+
 /// An absent key and `null` mean the same to `scan.upsert_movies`.
 fn without_nulls(mut item: Value) -> Value {
     item.as_object_mut()
@@ -110,6 +141,7 @@ fn the_fixture_library() {
             apply_nfo(&mut item);
         }
         replace_encoder_code(&mut item);
+        recognize_dashed_episode(&mut item);
         item["created_at"] = local_time.clone().into();
         let item = item.to_string().replace("fixtures/media", root);
         let item = without_nulls(serde_json::from_str(&item).unwrap());
@@ -300,6 +332,41 @@ fn javdatabase_libraries_record_explicit_codes() {
 }
 
 // DIFF-093
+#[test]
+fn diff_116_seasons_and_half_episodes() {
+    let temp = tempfile::tempdir().unwrap();
+    for name in [
+        "Show/[G] Show S2 - 03 (1080p) [F02B9CEE].mkv",
+        "Show/[G] Show - 12.5 (1080p) [E1234567].mkv",
+        "Show/Season 3/[G] Show S2 - 04 [1080p].mkv",
+    ] {
+        touch(temp.path(), name);
+    }
+    let items = scan(text(temp.path()), false);
+    let columns = items.iter().map(|item| {
+        assert_eq!(
+            (item.code.as_str(), item.tmdb_type.as_deref()),
+            ("Show", Some("tv"))
+        );
+        assert_eq!(item.episode_number, item.tmdb_episode);
+        (
+            item.tmdb_season,
+            item.tmdb_episode,
+            item.display_title.as_deref().unwrap(),
+            item.episode_title.as_deref(),
+        )
+    });
+    assert_eq!(
+        columns.collect::<Vec<_>>(),
+        [
+            (Some(1), None, "Show - EP12.5", Some("EP12.5")),
+            (Some(2), Some(3), "Show - EP03", None),
+            // The folder counts first, as for every other episode.
+            (Some(3), Some(4), "Show - EP04", None),
+        ]
+    );
+}
+
 #[test]
 fn one_episode_nfo_does_not_name_the_whole_season() {
     let temp = tempfile::tempdir().unwrap();

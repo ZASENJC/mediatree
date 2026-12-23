@@ -32,15 +32,17 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import type { FeatureContext, MountProps } from '../../sdk/context/types'
-import type { FolderNode, ManualScraperName, Movie, ScrapeSearchResult, ScraperInfo } from '../../sdk/api/types'
+import type { FolderNode, ManualScraperName, Movie, ScrapeSearchResponse, ScrapeSearchResult, ScraperInfo } from '../../sdk/api/types'
 import { normalizeScraperOptions } from '../../sdk/scrapers'
 import SortDropdown from '../../components/SortDropdown'
 import CoverPickerModal from '../../components/CoverPickerModal'
 import HomeContextMenu, { type HomeContextMenuItem, type HomeContextMenuDeps } from './HomeContextMenu'
 import HomeEditModal, { type HomeEditFields } from './HomeEditModal'
+import { useCachedCovers } from './useCachedCovers'
 import { createHomeApi, type HomeApi } from './homeApi'
 import type { HomeRuntime } from './runtime'
 import { LoadFailure } from '../../components/LoadFailure'
+import { ScrapeErrors } from '../../components/ScrapeErrors'
 import { errorText } from '../../sdk/api/errors'
 
 // ─── helpers (unchanged from the pre-F4 page) ───────────────────────────────
@@ -225,6 +227,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
   const routeSearch = mountProps.search || ''
 
   const [tree, setTree] = useState<FolderNode[]>([])
+  useCachedCovers(runtime, tree, setTree)
   const [libraryScrapers, setLibraryScrapers] = useState<Record<string, string>>({})
   const [scraperOptions, setScraperOptions] = useState<ScraperInfo[]>(
     normalizeScraperOptions(undefined, false),
@@ -269,7 +272,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
   const [showFolderScrape, setShowFolderScrape] = useState(false)
   const [folderScrapeQuery, setFolderScrapeQuery] = useState('')
   const [folderScrapeSrc, setFolderScrapeSrc] = useState<ManualScraperName>('auto')
-  const [folderScrapeResults, setFolderScrapeResults] = useState<ScrapeSearchResult[]>([])
+  const [folderScrape, setFolderScrape] = useState<ScrapeSearchResponse>({ results: [] })
   const [folderScrapeBackdrops, setFolderScrapeBackdrops] = useState<
     { source_id: string; source: string; media_type?: string; backdrop_url?: string; poster_url?: string }[]
   >([])
@@ -488,7 +491,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
   const handleManualScrapeFolder = useCallback(() => {
     setFolderScrapeQuery(activeFolderName || '')
     setFolderScrapeSrc('auto')
-    setFolderScrapeResults([])
+    setFolderScrape({ results: [] })
     setShowFolderScrape(true)
     setFolderMenu(null)
   }, [activeFolderName])
@@ -512,10 +515,10 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
     } catch {}
     setFolderScrapeSearching(true)
     try {
-      const results = await runtime.searchScrape(query, folderScrapeSrc, activeMediaRoot)
-      setFolderScrapeResults(results)
+      const { results = [], errors } = await runtime.searchScrape(query, folderScrapeSrc, activeMediaRoot)
+      setFolderScrape({ results, errors })
       if (results.length === 0) {
-        ctx.ui.toast('没有找到匹配结果')
+        if (!errors?.length) ctx.ui.toast('没有找到匹配结果')
       } else {
         api
           .fetchSearchBackdrops(results)
@@ -549,7 +552,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
         if (res.ok) {
           ctx.ui.toast(`已应用: ${res.title}`)
           setShowFolderScrape(false)
-          setFolderScrapeResults([])
+          setFolderScrape({ results: [] })
           setFolderScrapeQuery('')
           ctx.ui.taskProgress.show({ status: '刮削完成', done: 1, total: 1 })
           // Was a bare `setTimeout(…, 3500)` (B11 §4.1 leak #2): it fired after
@@ -835,6 +838,8 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
                   <div className="home-poster-cover relative aspect-[2/3] bg-white/[0.04]">
                     {coverSrc ? (
                       <img
+                        // 换了地址就用新元素：加载失败的会被隐藏。
+                        key={coverSrc}
                         src={coverSrc}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         alt={node.name}
@@ -930,7 +935,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
                   value={folderScrapeQuery}
                   onChange={e => {
                     setFolderScrapeQuery(e.target.value)
-                    setFolderScrapeResults([])
+                    setFolderScrape({ results: [] })
                   }}
                   onKeyDown={e => {
                     if (e.key === 'Enter') handleFolderScrapeSearch()
@@ -958,13 +963,14 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
                   {folderScrapeSearching ? '搜索中...' : '搜索'}
                 </button>
               </div>
-              {folderScrapeResults.length > 0 && (
+              <ScrapeErrors errors={folderScrape.errors} options={scraperOptions} />
+              {folderScrape.results.length > 0 && (
                 <>
                   <p className="mb-2 text-xs text-gray-500">
-                    共 {folderScrapeResults.length} 个结果，点击应用元数据，长按/右键查看封面和背景图可选
+                    共 {folderScrape.results.length} 个结果，点击应用元数据，长按/右键查看封面和背景图可选
                   </p>
                   <div className="grid max-h-[50vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
-                    {folderScrapeResults.map((r, i) => {
+                    {folderScrape.results.map((r, i) => {
                       const bd = folderScrapeBackdrops.find(
                         b =>
                           b.source_id === r.source_id &&
@@ -1048,7 +1054,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
                 <button
                   onClick={() => {
                     setShowFolderScrape(false)
-                    setFolderScrapeResults([])
+                    setFolderScrape({ results: [] })
                   }}
                   className="glass-button flex-1 py-2 text-sm text-gray-300"
                 >

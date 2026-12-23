@@ -12,6 +12,7 @@
 | 写文件 | `write_atomic(&root.resolve_for_create(relative)?, bytes)`；流式用 `write_atomic_with(target, mode, …)` |
 | 上级目录可能不存在 | 先 `.create_parent()?`；建目录用 `.create_dir_all()` |
 | 解包 | `extract_file(path, root, limits)`；已打开并校验过摘要的文件用 `extract_archive(&mut file, …)` |
+| 解用户上传的 zip | `extract_zip(&mut source, root, limits)` |
 
 `Contained::as_path()` 只用于日志，或传给 ffmpeg 这类只接受路径的程序。
 
@@ -30,3 +31,5 @@
 - 解包先完整检查一遍再写入，两遍内容不一致即报错。大小按实际写出的字节计算，解析器读入内存的元数据每个成员不超过 1 MiB。
   出错时目标目录可能留有部分文件，所以要解到临时目录，成功后再改名启用。
 - 归档里的链接和设备一律拒绝。权限只区分 `0755` 与 `0644`。
+- zip 只认存储和 deflate。名字含反斜杠、空段、`.`，两个成员同名或只差大小写，中央目录与成员自己的头部不一致，
+  有成员没登记进中央目录，以及加密，都拒绝。中央目录最多读 1 MiB 加每个成员 4 KiB。
