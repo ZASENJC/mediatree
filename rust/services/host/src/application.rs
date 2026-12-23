@@ -77,11 +77,17 @@ impl Application {
     fn core_service(&self, manifest: &str) -> Result<ModuleSpec, String> {
         let mut manifest = ModuleManifest::from_json(manifest)
             .map_err(|error| format!("内置清单无效：{error}"))?;
+        self.stamp(&mut manifest);
+        let program = program_in(&self.root, &manifest.entry)?;
+        Ok(ModuleSpec::new(manifest, program, Policy::CoreService))
+    }
+
+    /// Everything in an application is released together. A module that failed in one
+    /// version gets another chance in the next.
+    fn stamp(&self, manifest: &mut ModuleManifest) {
         if !self.version.is_empty() {
             manifest.version.clone_from(&self.version);
         }
-        let program = program_in(&self.root, &manifest.entry)?;
-        Ok(ModuleSpec::new(manifest, program, Policy::CoreService))
     }
 
     /// The program that hosts one scraper plugin, and tries out uploaded ones.
@@ -103,7 +109,10 @@ impl Application {
         let modules = self.root.join("modules");
         for id in subdirectories(&modules) {
             match load(&id, &modules.join(&id)) {
-                Ok(module) => discovery.modules.push(module),
+                Ok(mut module) => {
+                    self.stamp(&mut module.manifest);
+                    discovery.modules.push(module);
+                }
                 Err(reason) => discovery.skipped.push((id, reason)),
             }
         }
