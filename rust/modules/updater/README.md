@@ -33,18 +33,26 @@ host 总是运行镜像和应用包中较新的一个，所以比镜像旧的版
 
 容器会被删掉重建，没有写进新容器的设置就会丢失（DIFF-137）：
 
-- 用户的设置 = `docker inspect` 的内容减去旧镜像的默认值。`src/docker/options.rs` 里的表同时给出
-  `docker create` 参数和 Compose 字段；不在表里又不是默认值的设置一律拒绝更新，并给出手动命令。
+- 用户的设置 = `docker inspect` 的内容减去旧镜像的默认值。`src/docker/options.rs` 里的表给出
+  `docker create` 参数；不在表里又不是默认值的设置一律拒绝更新，并给出手动命令。
   加一项支持就是给表加一行，再给 `src/docker/real.rs` 的比较加上它。
-- 写进 Compose 文件的字符串都要经过 `yaml()`：`$` 写成 `$$`，否则密码会变（DIFF-136）。
-- `docker run` 建的容器：更新器先建好新容器 `<名字>_mediatree_next`，再由助手容器停旧、改名、启动
-  （DIFF-138）。新容器建不出来时，旧容器没有动过。
-- 网卡地址分不清是用户指定的还是自动生成的，第一个网络的照抄，其余网络的不保留。
+- 更新器先建好新容器 `<名字>_mediatree_next`，再由助手容器停旧、改名、启动（DIFF-138）。
+  新容器建不出来时，旧容器没有动过。
+- Compose 建的容器也这样换，不用 Compose，标签照抄，Compose 就仍然认得它（DIFF-125）。
+  `com.docker.compose.image` 也不能改成新镜像的 ID：它和用户文件里的镜像在本机的 ID 不同，
+  下一次 `docker compose up -d` 就会重建，而那时文件里的 `latest` 还指向旧镜像。
+- 确认成功之后才把本机的 `latest` 指到新镜像，而且只在它就是旧容器的镜像时；否则在成功的说明里请用户改文件。
+- 设为 `always` 的旧容器改名后先改成 `no`：Docker 重启时它会自己启动，两个容器会同时写数据目录。
+- 别的容器共用本容器的网络（`network_mode: service:…`）时不更新：它们记的是容器 ID，换掉后就断网。
+- 网卡地址分不清是用户指定的还是自动生成的，一律照抄。只有由 IP 算出来、而 IP 又不固定的除外，
+  那是更早的 Docker 自动生成的，照抄会和别的容器重复。
 - 只有挂着同一个 Docker socket 的容器才会被当作自己；共用别的容器的网络时，主机名是别人的。
 - 真实的值只出现在执行的命令里，日志一律先经过 `src/redact.rs`。
-- 助手容器用 `docker run -d` 启动，因此启动失败能立即报告。Compose 会自己删掉旧容器，换回时用
-  旧镜像（标签 `zasenjc/mediatree:rollback`）重建。
+- 助手容器用 `docker run -d` 启动，因此启动失败能立即报告。
 - 替换的输出在 `data/updates/docker-update.log`，每次开头都有断电后手动恢复的命令。
+
+看不出来的两种情况：Compose 文件里直接写内容的 `configs` / `secrets` 不在 `docker inspect` 里，会丢；
+助手容器被断电打断时不会再有人换回旧容器，要用日志里的命令。
 
 新容器连续正常 15 秒才算换成，最多等 5 分钟，否则换回旧容器（DIFF-138，`src/docker/helper.sh`）：
 
@@ -56,13 +64,16 @@ host 总是运行镜像和应用包中较新的一个，所以比镜像旧的版
 - `data/updates/docker-update.result` 告诉新旧容器里的更新器结果，格式见 `src/docker/outcome.rs`。
   写它的是旧版本，读它的可能是新版本，所以它和 `mt-host ready` 的退出码、输出都不能再改。
   新容器在结果出来之前报告 `verifying`，也不接受别的更新；助手容器意外消失时，新容器就是结果。
+- 等待时用户执行 `docker compose up -d` 的话，Compose 会删掉旧容器。新容器又不能用时，结果是 `stuck`，
+  页面和日志给出按用户自己的文件重建的命令。
 
 ## 测试
 
 - `src/tests.rs`、`src/docker/tests.rs`、`tests/app_package.rs`、`tests/http.rs` 对照金标。
+  `docker.compose_yaml.json` 没有测试读取：换容器不再生成 Compose 文件（DIFF-125）。
 - `tests/approved.rs` 按编号测已批准的差异改后的行为。
 - `src/docker/real.rs` 用真实的 Docker 重建一次性容器并逐项比较，改动镜像更新后要手动跑：
-  `cargo test -p updater --lib real -- --ignored --test-threads 1`（约 1 分钟，不拉取镜像）。
+  `cargo test -p updater --lib real -- --ignored --test-threads 1`（约 3 分钟，不拉取镜像）。
 - `tests/docker.rs` 用假的 `docker`（`tests/support/docker.sh`），替换脚本由 `dash` 真的执行。
 - `tests/faults.rs`、`tests/interrupted.rs` 覆盖断网、磁盘写满和各时刻的 `kill -9`。
   写满磁盘用 `unshare` 挂一个小的 tmpfs，系统不允许用户命名空间时跳过。

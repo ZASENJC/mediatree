@@ -12,8 +12,8 @@ use container::Container;
 use networks::connects;
 use options::Options;
 pub use outcome::Outcome;
-use replay::{create_command, image, manual_command};
-use script::{compose, swap, LOG_MOUNT};
+use replay::{create_command, image, manual_advice};
+use script::{swap, LOG_MOUNT};
 pub use update::Docker;
 
 #[cfg(test)]

@@ -14,30 +14,46 @@ rollback() {
   docker rename "$parked" "$name" && revive && echo 'rollback finished'
 }
 
+take_back() {
+  if docker container inspect "$parked" >/dev/null 2>&1; then
+    echo "$1; rolling back"
+    rollback
+  else
+    # 例如用户这时执行了 `docker compose up`，它只留下一个容器。
+    echo "旧容器已经不在，只能留下新容器。$rebuild"
+    tell stuck "原因：${why%。}。$rebuild"
+  fi
+}
+
+# 更新只拉取了指定的版本。本机的 latest 不跟着换的话，用户以后重建容器会悄悄换回旧版本。
+follow_latest() {
+  [ "$(docker image inspect -f '{{.Id}}' "$latest" 2>/dev/null)" = "$old_image" ] &&
+    docker tag "$image" "$latest"
+}
+
 docker rm -f "$parked" >/dev/null 2>&1
 printf '%s\n' "$recovery"
 remember_problems
 tell watching
 docker stop "$name" >/dev/null 2>&1
-# 设为 `always` 的容器在 Docker 重启后会自己启动，那时会有两个容器同时写数据目录。
-[ "$always" = 0 ] || docker update --restart no "$name" >/dev/null
 if docker rename "$name" "$parked" && docker rename "$next" "$name"; then
+  # 设为 `always` 的容器在 Docker 重启后会自己启动，那时会有两个容器同时写数据目录。
+  [ "$always" = 0 ] || docker update --restart no "$parked" >/dev/null
   if failure=$(docker start "$name" 2>&1); then
     if works; then
       echo 'new container stayed up; discarding rollback container'
+      if follow_latest; then note=''; fi
       docker rm -f "$parked" >/dev/null 2>&1
-      tell done
+      tell done "$note"
     else
       keep_evidence
-      echo 'new container did not stay up; rolling back'
-      rollback
+      take_back 'new container did not stay up'
     fi
   else
     why="新容器启动不了：$failure"
     printf '%s' "${failure:+$failure
 }"
-    echo 'new container failed to start; rolling back'
-    rollback
+    take_back 'new container failed to start'
   fi
 else
   echo 'rename failed; keeping the current container'

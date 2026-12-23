@@ -1,6 +1,4 @@
-//! 用当前容器的配置生成新容器：Compose 文件，或 `docker create` 的参数。
-
-use serde_json::Value;
+//! 用当前容器的配置生成创建新容器的命令。Compose 建的也一样：标签照抄，Compose 仍然认得它。
 
 use super::container::{plain, Container};
 use super::networks::connects;
@@ -11,139 +9,6 @@ const REPOSITORY: &str = "zasenjc/mediatree";
 
 pub fn image(tag: &str) -> String {
     format!("{REPOSITORY}:{tag}")
-}
-
-/// JSON 也是 YAML。Compose 会把 `$` 当作变量，字面的要写两个。
-pub fn yaml(value: &Value) -> String {
-    value.to_string().replace('$', "$$")
-}
-
-fn quoted(text: impl AsRef<str>) -> String {
-    yaml(&text.as_ref().into())
-}
-
-/// 有这一行时，网络逐个写在 `networks` 里。
-const NETWORKS: &str = "    networks:";
-
-struct Yaml(Vec<String>);
-
-impl Yaml {
-    fn line(&mut self, line: impl Into<String>) {
-        self.0.push(line.into());
-    }
-
-    /// 服务下的一个列表，没有内容时不写。
-    fn list(&mut self, key: &str, items: impl IntoIterator<Item = String>) {
-        let mut items = items.into_iter().peekable();
-        if items.peek().is_some() {
-            self.line(format!("    {key}:"));
-        }
-        for item in items {
-            self.line(format!("      - {item}"));
-        }
-    }
-
-    fn external(&mut self, key: &str, names: Vec<&str>) {
-        if !names.is_empty() {
-            self.line(format!("\n{key}:"));
-        }
-        for name in names {
-            self.line(format!("  {}:\n    external: true", quoted(name)));
-        }
-    }
-
-    fn field(&mut self, key: &str, value: &str) {
-        if !value.is_empty() {
-            self.line(format!("    {key}: {}", quoted(value)));
-        }
-    }
-}
-
-/// 只含这一个服务的 Compose 文件，内容是真实的环境变量，不能写进日志。
-pub fn compose_file(container: &Container, image: &str) -> String {
-    let (settings, host) = (&container.settings, &container.host);
-    let options = Options::of(container);
-    let service = match (container.compose_service(), container.name.as_str()) {
-        ("", "") => "mediatree",
-        ("", name) => name,
-        (service, _) => service,
-    };
-    let mut yaml = Yaml(Vec::new());
-    yaml.line("services:");
-    yaml.line(format!("  {service}:"));
-    yaml.line(format!("    image: {image}"));
-    yaml.field("container_name", &container.name);
-    yaml.field("restart", &host.restart_policy.to_string());
-    if !host.port_bindings.is_empty() {
-        yaml.line("    ports:");
-        for port in container.ports() {
-            yaml.line(format!("      - \"{port}\""));
-        }
-    }
-    let mounts = container.replayed_mounts();
-    yaml.list("volumes", mounts.map(|mount| quoted(mount.to_string())));
-    yaml.list("environment", container.environment().map(quoted));
-    let network = container.primary_network();
-    if options.compose.iter().any(|line| line == NETWORKS) {
-        // 已经逐个写在 `networks` 里。
-    } else if container.network().is_some() || !container.networks.is_empty() {
-        yaml.field("network_mode", network);
-    }
-    if host.privileged {
-        yaml.line("    privileged: true");
-    }
-    yaml.list("cap_add", host.cap_add.iter().cloned());
-    yaml.field("user", &settings.user);
-    yaml.list("group_add", container.groups().map(quoted));
-    yaml.list("security_opt", host.security_opt.iter().map(quoted));
-    if host.init {
-        yaml.line("    init: true");
-    }
-    if settings.stop_timeout != 0 {
-        yaml.line(format!(
-            "    stop_grace_period: \"{}s\"",
-            settings.stop_timeout
-        ));
-    }
-    yaml.list("devices", container.devices().map(quoted));
-    yaml.list("extra_hosts", host.extra_hosts.iter().map(quoted));
-    logging(&mut yaml, container);
-    // Compose 自己的标签由它重新加上。
-    let labels = container.labels();
-    let labels: Vec<_> = labels
-        .filter(|(key, _)| !key.starts_with("com.docker.compose."))
-        .collect();
-    if !labels.is_empty() {
-        yaml.line("    labels:");
-    }
-    for (key, value) in labels {
-        yaml.line(format!("      {}: {}", quoted(key), quoted(plain(value))));
-    }
-    let networked = options.compose.iter().any(|line| line == NETWORKS);
-    yaml.0.extend(options.compose);
-
-    // 不在顶层声明，`docker compose up` 会直接报错；`external` 保证用的是原来的卷和网络。
-    let networks = container.networks.keys().map(String::as_str);
-    yaml.external("volumes", container.named_volumes().collect());
-    yaml.external("networks", networks.filter(|_| networked).collect());
-    yaml.0.join("\n") + "\n"
-}
-
-fn logging(yaml: &mut Yaml, container: &Container) {
-    let log = &container.host.log_config;
-    if ["", "json-file"].contains(&log.driver.as_str()) && log.options.is_empty() {
-        return;
-    }
-    yaml.line("    logging:");
-    if !log.driver.is_empty() {
-        yaml.line(format!("      driver: {}", quoted(&log.driver)));
-    }
-    if !log.options.is_empty() {
-        yaml.line("      options:");
-    }
-    for (key, value) in &log.options {
-        yaml.line(format!("        {key}: {}", quoted(plain(value))));
-    }
 }
 
 struct Arguments(Vec<String>);
@@ -170,21 +35,41 @@ pub fn create_command(container: &Container, name: &str, image: &str) -> Vec<Str
     command(container, &["docker", "create"], name, image)
 }
 
-/// 不能自动更新时给用户照抄的命令。环境变量里有密码，先存进文件，不显示出来。
+/// 告诉用户怎样用自己的 Compose 文件做 `steps`，参数是 `docker compose` 和选项。
+pub fn with_compose(container: &Container, steps: impl Fn(&str) -> String) -> Option<String> {
+    let label = |key: &str| container.label(&format!("com.docker.compose.project.{key}"));
+    let mut compose = format!("docker compose -p {}", quote(container.compose_project()?));
+    let (directory, files) = (label("working_dir"), label("config_files"));
+    // 旧版更新器用的文件在助手容器里，已经没有了。
+    if directory.is_empty() || files.is_empty() || files == "/tmp/c.yml" {
+        let steps = steps(&compose);
+        return Some(format!("在宿主机进入放 Compose 文件的目录，执行：{steps}"));
+    }
+    for file in files.split(',') {
+        compose += &format!(" -f {}", quote(file));
+    }
+    let (directory, steps) = (quote(directory), steps(&compose));
+    Some(format!("在宿主机执行：cd {directory} && {steps}"))
+}
+
+/// 不能自动更新时怎样手动更新。`also` 是执行 `docker run` 的命令时还要做的事。
+pub fn manual_advice(container: &Container, image: &str, also: &str) -> String {
+    let service = quote(container.compose_service());
+    let steps = with_compose(container, |compose| {
+        format!("{compose} pull {service} && {compose} up -d")
+    });
+    match steps {
+        Some(steps) => format!("请先把 Compose 文件里的镜像改成要更新的版本，再{steps}"),
+        None => {
+            let command = manual_command(container, image);
+            format!("请在宿主机执行下面的命令，{also}：{command}")
+        }
+    }
+}
+
+/// `docker run` 建的容器不能自动更新时给用户照抄的命令。环境变量里有密码，先存进文件，不显示出来。
 pub fn manual_command(container: &Container, image: &str) -> String {
     let name = quote(&container.name);
-    if let Some(project) = container.compose_project() {
-        let label = |key: &str| container.label(&format!("com.docker.compose.project.{key}"));
-        let mut compose = format!("docker compose -p {}", quote(project));
-        // 上一次自动更新用的文件在助手容器里，已经没有了。
-        let files = label("config_files").split(',');
-        for file in files.filter(|file| !file.is_empty() && !file.starts_with("/tmp/")) {
-            compose += &format!(" -f {}", quote(file));
-        }
-        let (directory, service) = (label("working_dir"), quote(container.compose_service()));
-        let directory = quote(if directory.is_empty() { "." } else { directory });
-        return format!("cd {directory} && {compose} pull {service} && {compose} up -d {service}");
-    }
     let variables = format!("{}.env", container.name);
     let mut without_variables = container.clone();
     without_variables.settings.env.clear();
@@ -197,6 +82,8 @@ pub fn manual_command(container: &Container, image: &str) -> String {
             quote(&variables)
         ),
         format!("docker stop {name}"),
+        // 否则旧容器在 Docker 重启后可能抢先启动。
+        format!("docker update --restart no {name}"),
         format!(
             "docker rename {name} {}",
             quote(&format!("{}_old", container.name))

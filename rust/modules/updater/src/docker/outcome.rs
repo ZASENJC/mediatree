@@ -9,6 +9,7 @@ use std::time::Duration;
 
 const FILE: &str = "docker-update.result";
 const DONE: &str = "done";
+const STUCK: &str = "stuck";
 const ROLLED_BACK: &str = "rolled back";
 /// 修改时间连续这么多次没有变，说明助手容器已经不在了，不会再有结果。
 const SILENT_ROUNDS: u32 = 30;
@@ -17,7 +18,10 @@ const SILENT_ROUNDS: u32 = 30;
 pub enum Outcome {
     /// 新容器还没有确认可用，仍可能换回旧容器。
     Watching,
-    Done,
+    /// 换好了，后面是还要用户做的事，可能是空的。
+    Done(String),
+    /// 新容器不能用，但旧容器已经不在，后面是原因和要用户做的事。
+    Stuck(String),
     /// 已经换回旧容器，原因可能是空的。
     RolledBack(String),
 }
@@ -28,12 +32,12 @@ impl Outcome {
         let text = fs::read(file(updates)).ok()?;
         let text = String::from_utf8_lossy(&text);
         let (word, reason) = text.split_once('\n').unwrap_or((&text, ""));
+        let words: Vec<_> = reason.split_whitespace().collect();
+        let explained = words.join(" ");
         Some(match word {
-            DONE => Self::Done,
-            ROLLED_BACK => {
-                let words: Vec<_> = reason.split_whitespace().collect();
-                Self::RolledBack(words.join(" "))
-            }
+            DONE => Self::Done(explained),
+            STUCK => Self::Stuck(explained),
+            ROLLED_BACK => Self::RolledBack(explained),
             _ => Self::Watching,
         })
     }
@@ -55,7 +59,7 @@ impl Outcome {
         }
         // 没有人再来换回旧容器，新容器就是结果。
         tracing::warn!("the helper container has gone without a result");
-        Self::Done
+        Self::Done(String::new())
     }
 
     /// 已经告诉用户的结果不再需要。
