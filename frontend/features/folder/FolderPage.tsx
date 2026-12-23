@@ -4,8 +4,9 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { api, Movie, FolderNode, resolveApiUrl } from '../../sdk/api'
 import { getExcluded } from '../../sdk/store'
 import { getCached, setCache } from '../../sdk/cache'
-import { restoreScrollPos } from '../../sdk/scroll'
-import { MovieCard } from './MovieCard'
+import { restoreScrollPos, saveScrollPos } from '../../sdk/scroll'
+import { MovieCard } from '../../components/MovieCard'
+import { hasDifferentMovies } from './differentMovies'
 import SortDropdown from '../../components/SortDropdown'
 import { showToast } from '../../shell/toast'
 import FolderTitle, { type FolderLogo } from './folderTitle'
@@ -273,7 +274,8 @@ export default function FolderPage() {
     return tabs
   }, [allMovies, folderPath])
 
-  const showTitle = folderDisplayTitle || (
+  const isCollection = useMemo(() => hasDifferentMovies(allMovies), [allMovies])
+  const showTitle = isCollection ? folderLabel : folderDisplayTitle || (
     (() => {
       const allEpisodes = allMovies.length > 0 && allMovies.every(m => m.tmdb_type === 'tv' && m.tmdb_episode != null)
       if (allEpisodes && !isSeasonLabel(folderLabel)) return cleanSeriesFolderLabel(folderLabel)
@@ -287,23 +289,23 @@ export default function FolderPage() {
   )
 
   const folderInfoMovie = useMemo(() => {
-    if (allMovies.length === 0) return null
+    if (allMovies.length === 0 || isCollection) return null
     const titleMovie = allMovies.find(m => m.title === showTitle && m.overview)
     if (titleMovie) return titleMovie
     const m = allMovies.find(m => m.overview)
     return m || null
-  }, [allMovies, showTitle])
+  }, [allMovies, showTitle, isCollection])
   const folderOverviewText = folderInfoMovie?.overview || ''
 
   // Same logic as folder-backdrops backend: find the "representative" movie
   // Prefer one with tmdb_id + metadata over bare overview-only matches
   const folderMetaMovie = useMemo(() => {
-    if (allMovies.length === 0) return null
+    if (allMovies.length === 0 || isCollection) return null
     const m = allMovies.find(m => m.tmdb_id != null && (m.release_date || m.content_rating))
     if (m) return m
     const m2 = allMovies.find(m => m.release_date || m.content_rating)
     return m2 || null
-  }, [allMovies])
+  }, [allMovies, isCollection])
 
   const handleSort = (s: string) => {
     const p = new URLSearchParams(searchParams)
@@ -361,6 +363,13 @@ export default function FolderPage() {
     }
   }, [enableSpecials, showSpecials, specialCount, specialsSelected])
 
+  const openMovie = (movie: Movie) => {
+    saveScrollPos()
+    navigate(`/detail/${movie.id}`)
+  }
+
+  // 番号影片的封面是横版的，裁成竖版会丢掉一半。
+  const hasLandscapeCovers = allMovies.some(m => m.scraper_source === 'javdatabase')
   const displayedMovies = specialsSelected ? specialMovies : movies
   const displayedMoviesLoading = specialsSelected && (specialsLoading || (specialsToggling && !showSpecials))
   const displayedEmptyText = specialsSelected ? '此文件夹下没有花絮' : '此文件夹下没有影片'
@@ -459,7 +468,7 @@ export default function FolderPage() {
           <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 pb-16 sm:p-7 sm:pb-24">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0">
-                <FolderTitle title={showTitle} logos={folderLogos} hasBackdrop />
+                <FolderTitle title={showTitle} logos={isCollection ? [] : folderLogos} hasBackdrop />
                 {folderOverviewText && (
                   <p className="mt-4 max-w-[320px] text-xs leading-relaxed text-gray-400/70 drop-shadow line-clamp-2">
                     {folderOverviewText.length > 46 ? folderOverviewText.slice(0, 46) : folderOverviewText}
@@ -480,7 +489,7 @@ export default function FolderPage() {
       ) : (
         <div className="glass-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div className="min-w-0">
-            <FolderTitle title={showTitle} logos={folderLogos} hasBackdrop={false} />
+            <FolderTitle title={showTitle} logos={isCollection ? [] : folderLogos} hasBackdrop={false} />
             {folderOverviewText && (
               <p className="mt-3 max-w-[320px] text-xs leading-relaxed text-gray-400 line-clamp-2">
                 {folderOverviewText.length > 46 ? folderOverviewText.slice(0, 46) : folderOverviewText}
@@ -550,12 +559,26 @@ export default function FolderPage() {
             <p className="mb-2 text-3xl font-light text-white/60">--</p>
             <p>{displayedEmptyText}</p>
           </div>
+        ) : isCollection && !specialsSelected ? (
+          <div className={`folder-episode-grid media-grid ${hasLandscapeCovers ? '' : 'folder-poster-grid'}`}>
+            {displayedMovies.map((movie) => (
+              <MovieCard
+                key={movie.id}
+                movie={movie}
+                onOpen={openMovie}
+                onUpdated={load}
+                showBadges={false}
+                coverStrategy={hasLandscapeCovers ? 'episode-still-or-landscape' : 'auto'}
+              />
+            ))}
+          </div>
         ) : (
           <div className="folder-episode-grid media-grid">
             {displayedMovies.map((movie) => (
               <MovieCard
                 key={movie.id}
                 movie={movie}
+                onOpen={openMovie}
                 onUpdated={specialsSelected ? loadSpecials : load}
                 showBadges={false}
                 coverStrategy="episode-still-or-landscape"

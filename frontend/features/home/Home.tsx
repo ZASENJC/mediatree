@@ -38,7 +38,9 @@ import SortDropdown from '../../components/SortDropdown'
 import CoverPickerModal from '../../components/CoverPickerModal'
 import HomeContextMenu, { type HomeContextMenuItem } from './HomeContextMenu'
 import HomeEditModal, { type HomeEditFields } from './HomeEditModal'
+import { LooseMoviesSection, NoFolders } from './LooseMoviesSection'
 import { useCachedCovers } from './useCachedCovers'
+import { useLooseMovies } from './useLooseMovies'
 import { createHomeApi, type HomeApi } from './homeApi'
 import type { HomeRuntime } from './runtime'
 import { LoadFailure } from '../../components/LoadFailure'
@@ -228,6 +230,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
 
   const [tree, setTree] = useState<FolderNode[]>([])
   useCachedCovers(runtime, tree, setTree)
+  const loose = useLooseMovies(runtime, api, sort)
   const [libraryScrapers, setLibraryScrapers] = useState<Record<string, string>>({})
   const [scraperOptions, setScraperOptions] = useState<ScraperInfo[]>(
     normalizeScraperOptions(undefined, false),
@@ -413,6 +416,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
     p.set('path', node.path)
     if (node.media_root) p.set('media_root', node.media_root)
     runtime.saveScroll()
+    loose.rememberShown()
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (prefersReducedMotion || !coverSrc) {
@@ -442,6 +446,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
 
   const goMovie = (movieId: number) => {
     runtime.saveScroll()
+    loose.rememberShown()
     ctx.navigate(`/detail/${movieId}`)
   }
 
@@ -803,11 +808,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
         {tree.length === 0 && loadError ? (
           <LoadFailure error={loadError} onRetry={() => { void load(); void loadRecent() }} />
         ) : tree.length === 0 ? (
-          <div className="glass-panel py-20 text-center text-gray-500">
-            <p className="mb-2 text-3xl font-light text-white/60">--</p>
-            <p className="text-lg text-white/70">未找到媒体文件</p>
-            <p className="mt-2 text-sm">请配置 MEDIA_ROOT 或检查浏览页勾选状态</p>
-          </div>
+          <NoFolders loose={loose} />
         ) : (
           <div className="home-poster-grid media-grid" data-media-grid-motion="feature">
             {tree.map((node, index) => {
@@ -881,6 +882,15 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
           </div>
         )}
       </section>
+
+      {!(tree.length === 0 && loadError) && (
+        <LooseMoviesSection
+          loose={loose}
+          heading={tree.length > 0}
+          hideTitle={hideHomeTitleText}
+          onOpen={movie => goMovie(movie.id)}
+        />
+      )}
 
       {folderMenu && (
         <HomeContextMenu

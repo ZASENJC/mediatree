@@ -13,7 +13,7 @@ import {
   sanitizeCustomCss,
   type ThemePackage,
 } from '../sdk/theme'
-import { formatMovieCardEpisodePrefix, formatMovieCardEpisodeTitle, getMovieCardCover, resolveMovieCardImageSrc } from '../features/folder/movieCardCover'
+import { formatMovieCardEpisodePrefix, formatMovieCardEpisodeTitle, getMovieCardCover, resolveMovieCardImageSrc } from '../components/movieCardCover'
 import { calculateTheaterPlayerSize } from '../features/player/useAmbientColor'
 import '../features/folder/folderTitle.test'
 
