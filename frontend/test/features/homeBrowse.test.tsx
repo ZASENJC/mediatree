@@ -640,6 +640,29 @@ describe('home feature package — FeatureModule contract (03 §9)', () => {
 // ─── browse ─────────────────────────────────────────────────────────────────
 
 describe('browse feature package — FeatureModule contract (03 §9)', () => {
+  it('浏览页的目录树：子目录很多时先画一批，滚到时再补', async () => {
+    let reachEnd = () => {}
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        reachEnd = () => callback([{ isIntersecting: true }])
+      }
+      observe() {}
+      disconnect() {}
+    })
+    const children = Array.from({ length: 450 }, (_, index) => ({ name: `目录${index}`, path: `甲/目录${index}`, movie_count: 1, children: [] }))
+    const fetchImpl = createFetch(url => url.includes('/folders')
+      ? Promise.resolve(jsonResponse({ tree: [{ name: '甲', path: '甲', movie_count: 450, children }] }))
+      : null)
+    const browse = await mountThroughRuntime({ featureId: 'browse', module: createBrowseFeature('1.1.01') as unknown as RawFeatureModule, fetchImpl })
+    const rows = () => [...browse.element.querySelectorAll('input[type=checkbox] + span')].map(name => name.textContent)
+    expect(rows()).toHaveLength(201)
+    for (const length of [401, 451]) {
+      await act(async () => reachEnd())
+      expect(rows()).toHaveLength(length)
+    }
+    expect(rows()[450]).toBe('目录449')
+  })
+
   it('declares id / version / sdk / routes', () => {
     const browse = createBrowseFeature('1.1.01')
     expect(browse.id).toBe('browse')
