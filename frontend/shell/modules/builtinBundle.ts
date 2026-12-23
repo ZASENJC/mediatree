@@ -32,13 +32,14 @@ import type { FeatureDescriptor, RawFeatureModule } from './descriptor'
 import { createBuiltinModule } from './builtinFeature'
 import type { ShellHistory } from './history'
 import { BUILTIN_ROUTES } from './builtinRoutes'
+import { SHELL_VERSION } from './shellInfo'
 
 /**
  * Version of the built-in bundle. A built-in package has no version of its own
  * (`ADR-009`); it is the version of the shell that ships it, so a manifest
  * advertising the same version for an id means "this exact bundle is installed".
  */
-export const BUILTIN_BUNDLE_VERSION = '1.1.02'
+export const BUILTIN_BUNDLE_VERSION = SHELL_VERSION
 
 /**
  * Stand-in for the packages the playback lock pins but F6 has not created yet.
