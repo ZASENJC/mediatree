@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CSSProperties } from 'react'
 import Artplayer, { Option, Setting, SettingOption } from 'artplayer'
-import { api, type Movie, type SubtitleTrack, resolveMediaUrl } from '../../sdk/api'
+import { api, type Movie, type SubtitleFont, type SubtitleTrack, resolveMediaUrl } from '../../sdk/api'
 import { errorText } from '../../sdk/api/errors'
 import { getUiPrefs, setUiPrefs } from '../../sdk/store'
 import { saveProgress } from '../../sdk/progressOutbox'
+import { onSubtitleFontsChanged } from '../../sdk/subtitleFonts'
 import artplayerPluginAss from '../../extensions/ass/artplayerPluginAss'
 import VRVideoLayer, { VRMode } from '../../extensions/vr/VRVideoLayer'
 import { useTheater } from '../../shell/theater'
@@ -394,19 +395,26 @@ export default function VideoPlayer({
   }, [movieId])
 
   useEffect(() => {
-    const initialConfig = buildAssFontConfig([])
-    setFontUrls(initialConfig.fonts)
-    setAvailableFonts(initialConfig.availableFonts)
-    setAssFallbackFont(initialConfig.fallbackFont)
-    let cancelled = false
-    api.subtitleFonts().then(({ fonts }) => {
-      if (cancelled) return
+    let latest = 0
+    const applyFonts = (fonts: SubtitleFont[]) => {
       const config = buildAssFontConfig(fonts)
       setFontUrls(config.fonts)
       setAvailableFonts(config.availableFonts)
       setAssFallbackFont(config.fallbackFont)
-    }).catch(() => {})
-    return () => { cancelled = true }
+    }
+    const load = () => {
+      const request = ++latest
+      api.subtitleFonts().then(({ fonts }) => {
+        if (request === latest) applyFonts(fonts)
+      }).catch(() => {})
+    }
+    applyFonts([])
+    load()
+    const stop = onSubtitleFontsChanged(load)
+    return () => {
+      latest += 1
+      stop()
+    }
   }, [])
 
   function chooseDefaultTrack(trackList: SubtitleTrack[]) {

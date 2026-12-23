@@ -17,6 +17,7 @@ import type {
   ScrapeSearchResponse,
   ScraperInfo,
   ScraperPlugin,
+  SubtitleFont,
   SubtitleTrack,
   UpdateCheckResult,
   UpdateInfo,
@@ -282,12 +283,12 @@ export const api = {
     return res.text()
   },
 
-  subtitleFonts: () => request<{ fonts: { name: string; size: number; family: string }[] }>('/subtitle-fonts'),
+  subtitleFonts: () => request<{ fonts: SubtitleFont[] }>('/subtitle-fonts'),
 
   uploadFont: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
-    return request<{ ok: boolean }>('/subtitle-fonts/upload', { method: 'POST', body: formData })
+    return request<{ ok: boolean; name: string; family: string | null }>('/subtitle-fonts/upload', { method: 'POST', body: formData })
   },
 
   deleteFont: (name: string) => request<{ ok: boolean }>(`/subtitle-fonts/${encodeURIComponent(name)}`, { method: 'DELETE' }),

@@ -64,6 +64,7 @@ const TRANSLATED: Record<string, string> = {
   'Plugin is used by a library': '有媒体库正在使用这个插件，请先换成别的来源',
   'Plugin name is reserved': '插件名称与内置插件重复',
   'Only .zip scraper plugins are supported': '只支持 .zip 格式的刮削插件',
+  'Only font files allowed (.ttf, .otf, .ttc, .woff, .woff2)': '只支持 .ttf、.otf、.ttc、.woff、.woff2 格式的字体',
   'Invalid backup file': '备份文件无效或已损坏',
   'Invalid file type, expected .db or .tar.gz': '只能使用 .db 或 .tar.gz 格式的备份文件',
 }

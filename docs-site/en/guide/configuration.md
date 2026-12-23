@@ -110,7 +110,7 @@ Turn on **Back up the database regularly** (定时备份数据库) under **Data 
 
 An automatic backup contains movie information, watch history, favorites and tags. It has no covers. To include them, use **Download full backup** (下载完整备份 (含封面图)).
 
-No backup contains the settings or the fonts you added. When you move to another machine, also save `data/config.json` and `data/fonts/`. `config.json` contains your TMDB token and password check data, so do not share it.
+No backup contains the settings or the fonts you uploaded. When you move to another machine, also save `data/config.json` and `data/fonts/`. `config.json` contains your TMDB token and password check data, so do not share it.
 
 ::: tip If the disk with the data folder fails, these backups are lost too
 Download important backups and keep them somewhere else.
