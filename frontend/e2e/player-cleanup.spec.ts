@@ -118,8 +118,9 @@ test('离开播放页后，定时器、监听、字幕线程、WebGL 都已释�
     await expect.poll(async () => (await resources(page)).workers, { timeout: 60_000 }).toBeGreaterThan(0)
     await page.locator('.art-video-player').hover()
     await page.locator('.art-control-setting').click()
-    await page.locator('.art-settings').getByText('VR', { exact: true }).click()
-    await page.locator('.art-settings .art-setting-item-left-text').getByText('360°', { exact: true }).click()
+    // `click()` 在菜单动画没停时会滚动页面重试，鼠标离开播放器，菜单就收起了。
+    await page.locator('.art-settings').getByText('VR', { exact: true }).dispatchEvent('click')
+    await page.locator('.art-settings .art-setting-item-left-text').getByText('360°', { exact: true }).dispatchEvent('click')
     await expect.poll(async () => (await resources(page)).webgl, { timeout: 60_000 }).toBeGreaterThan(0)
     await page.goBack()
     await expect(card.locator('img')).toBeAttached()
