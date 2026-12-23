@@ -178,8 +178,8 @@ async fn rolling_back_matches_python() {
         ("previous_is_base", "__base__"),
         ("previous_missing", ""),
         ("previous_invalid_dir", "1.1.09"),
-        ("previous_equals_current", "1.1.01"),
     ];
+    // 其余的情形见 `diff_127_the_running_version_is_no_rollback_target`。
     for (case, (name, pointer)) in cases(&recorded["rollback_cases"]).zip(previous) {
         assert_eq!(case["case"], name);
         let mut rig = Rig::new("1.0.00").await;
@@ -248,6 +248,28 @@ async fn diff_127_the_image_and_a_package_can_be_swapped_repeatedly() {
         let status = rig.app().await.get("/api/update/status").await.json();
         assert_eq!(status["status"], "success");
         assert_eq!(status["rollback_version"], offered);
+    }
+}
+
+/// DIFF-127：换到正在运行的版本什么也不会变，Python 照样报告成功并重启。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_127_the_running_version_is_no_rollback_target() {
+    // 金标 `previous_equals_current`；以及 host 放弃新版本、退回镜像之后留下的 `previous`。
+    for (package, previous) in [("1.1.01", "1.1.01"), ("", "__base__")] {
+        let mut rig = Rig::new("1.0.00").await;
+        if !package.is_empty() {
+            rig.run_package(package);
+        }
+        rig.point("previous", previous);
+        let app = rig.app().await;
+        let status = app.get("/api/update/status").await.json();
+        assert_eq!(status["can_rollback"], false);
+        assert_eq!(status["rollback_version"], "");
+        let reply = app.post("/api/update/rollback", json!({})).await;
+        assert_eq!(reply.status, 400);
+        assert_eq!(detail(&reply), "没有可回滚的上一版本。");
+        assert_eq!(rig.pointer("current"), package);
+        assert_eq!(rig.restarts(), 0);
     }
 }
 
