@@ -126,4 +126,4 @@ flowchart TB
 | Docker 部署 | 本仓库 | 切换目标 |
 | Android 客户端 | 独立仓库 `ZASENJC/mediatree-app`（Kotlin） | 不用改。它用到的 24 种请求在新旧两版上状态、字段类型一致（2026-12-23）；本仓库的 Capacitor 配置没有提交 Android 工程 |
 | 外部播放器 | — | 保留 Basic 认证（OPEN-5） |
-| Windows 桌面版 | 分支 `codex/win`，未合并 | 改为只连接远程服务器的客户端（ADR-020 R-6），进行中 |
+| Windows 桌面版 | 本地分支 `rr/win-client`（基于 `codex/win`），待推送 | 已改为只连接远程服务器的客户端（ADR-020 R-6）。逻辑与接口在 Linux 上对新旧两种服务端测过；还没有在 Windows 上编译和运行 |

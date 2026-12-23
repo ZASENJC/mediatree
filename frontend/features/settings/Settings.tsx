@@ -552,11 +552,11 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
                     {plugin.name} · v{plugin.version} · {plugin.supported_media_types.join(', ') || '通用'}
                   </p>
                   {plugin.description && <p className="mt-1 text-xs text-gray-500">{plugin.description}</p>}
+                  <PluginSites hosts={plugin.net_hosts} />
                   {plugin.error && <p className="mt-1 text-xs text-red-400">{plugin.error}</p>}
                 </div>
                 <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] text-gray-400">
                   {plugin.builtin ? '内置' : '插件'}
-                  <PluginSites hosts={plugin.net_hosts} />
                 </span>
                 <button
                   type="button"
