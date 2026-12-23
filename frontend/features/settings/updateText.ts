@@ -1,4 +1,4 @@
-import type { UpdateCheckResult } from '../../sdk/api/types'
+import type { UpdateCheckResult, UpdateStatus } from '../../sdk/api/types'
 
 export type InstalledVersion = Pick<UpdateCheckResult, 'current_version' | 'runtime_version' | 'current_source' | 'base_version'>
 
@@ -24,6 +24,16 @@ export const statusLabel = (status?: string) => {
     case 'success': return '完成'
     default: return '空闲'
   }
+}
+
+export const isRunning = (status?: string) =>
+  ['downloading', 'verifying', 'installing', 'restarting'].includes(status || '')
+
+/** 要告诉用户的更新状态。成功后只有还要用户做的事才需要说。 */
+export const statusNotice = (progress: UpdateStatus | null) => {
+  if (!progress || progress.status === 'idle') return ''
+  if (progress.status === 'success') return progress.message.replace('更新已完成。', '')
+  return progress.message
 }
 
 export const normalizeVersion = (version?: string) => (version || '').replace(/^v/i, '')

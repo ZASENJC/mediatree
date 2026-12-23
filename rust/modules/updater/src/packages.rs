@@ -114,6 +114,13 @@ impl Packages {
         Some((version, lines.next().unwrap_or_default()))
     }
 
+    /// host 是否还没有确认 `version` 能正常工作。它确认之后写 `<版本> ok`。
+    pub fn is_on_trial(&self, version: &str) -> bool {
+        let record = fs::read_to_string(self.releases.join(STARTING)).unwrap_or_default();
+        let mut words = record.split_whitespace();
+        words.next() == Some(version) && words.next() != Some("ok")
+    }
+
     /// 换版本之前清掉上一次的启动记录，让 host 重新计数。
     fn forget_attempts(&self) -> io::Result<()> {
         for name in [FAILED, STARTING] {
