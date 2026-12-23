@@ -62,7 +62,7 @@ impl Plugins {
     }
 
     /// 替身的 socket 只按 `scraper` 和代次命名，几个插件会撞名，所以逐次加代次直到不重复。
-    pub(super) fn mount(&self, host: &FakeHost, name: &str, router: &Router) {
+    fn mount(&self, host: &FakeHost, name: &str, router: &Router) {
         let mut generations = self.generations.lock().unwrap();
         let first = generations.get(name).map_or(1, |generation| generation + 1);
         let last = generations
@@ -82,6 +82,15 @@ impl Plugins {
             }
         }
         generations.insert(name.to_owned(), last);
+    }
+
+    /// 停掉插件 `name`，之后可以再提供。
+    pub fn withdraw(&self, host: &FakeHost, name: &str) {
+        host.withdraw(&format!("scraper.{name}@1"));
+        if let Some(generation) = self.generations.lock().unwrap().remove(name) {
+            let file = format!("scraper-{generation}.cap.sock");
+            fs::remove_file(self.directory.join(file)).unwrap();
+        }
     }
 
     /// 某个插件收到的某种调用。
