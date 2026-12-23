@@ -9,8 +9,9 @@
   `storage.read`；写入一律是 `catalog.*` 命令。删除目录要先持有 `library:<根>` 租约，否则会和扫描互相覆盖。
 - **库来自文件系统**（`sdk::libraries`），新挂载的库不用重启就能看到。媒体根目录读不到时，
   目录树改用数据库里出现过的库，已有内容不会消失。
-- **根目录的影片不在目录树里。** `/api/folders` 照旧跳过它们，由 `/api/loose-movies` 列出（DIFF-122），
-  参数和响应与 `/api/movies` 相同。库密码也相同：只有界面核对，读接口都不拦。
+- **根目录的影片有两种读法**（DIFF-122）。扫描给它们存的目录是 `.`，`/api/folders` 照旧返回名叫 `.` 的节点，
+  旧版 Android 客户端靠它；新界面隐藏这个节点，改用 `/api/loose-movies`，参数和响应与 `/api/movies` 相同。
+  什么算根目录见 `mt_store::sql::IN_LIBRARY_ROOT`。库密码也相同：只有界面核对，读接口都不拦。
 - **响应与 Python 逐字节一致。** 键的顺序、错误文字和校验顺序都有录制数据对照
   （`tests/golden.rs`）；已批准的差异见 `docs/rust-refactor/09-diff-registry.md`。
 - **事件在写入提交后发布，发不出去不影响结果。** `library.settings_changed` 里的 `scraper`
