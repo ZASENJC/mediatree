@@ -10,7 +10,7 @@ use crate::queries::detail::fill_from_javdb_cache;
 use crate::queries::movies::decorate_special_movie_fields;
 use crate::queries::{query_map, query_scalar, Param, QueryError};
 use crate::row::Row;
-use crate::sql::{below, IN_FOLDER, IN_LIBRARY_ROOT, MAIN_CONTENT_WHERE};
+use crate::sql::{below, is_library_root, IN_FOLDER, IN_LIBRARY_ROOT, MAIN_CONTENT_WHERE};
 
 /// Which rows a folder stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,18 +44,22 @@ impl FolderReach {
 }
 
 fn folder_where(media_root: &str, folder: &str, reach: FolderReach) -> (String, Vec<Param>) {
-    let mut params = reach.params(folder);
+    let (condition, mut params) = if is_library_root(Some(folder)) && reach != FolderReach::Below {
+        (IN_LIBRARY_ROOT, Vec::new())
+    } else {
+        (reach.condition(), reach.params(folder))
+    };
     params.push(Param::text(media_root));
-    let condition = reach.condition();
     let sql = format!("{condition} AND media_root=? AND {MAIN_CONTENT_WHERE}");
     (sql, params)
 }
 
-/// The next `limit` movies of a library after the id `after`, in id order, without files
-/// directly under its root: what an automatic scrape looks at (`scanner.py:519-544`).
+/// The next `limit` movies of a library after the id `after`, in id order: what an
+/// automatic scrape looks at (`scanner.py:519-544`).
 ///
-/// Python keeps one movie per folder, so episodes added to a scraped folder were never
-/// completed (DIFF-114). A whole library can take hundreds of megabytes, hence the pages.
+/// Python skips files directly under the root of the library (DIFF-122). It also keeps one
+/// movie per folder, so episodes added to a scraped folder were never completed
+/// (DIFF-114). A whole library can take hundreds of megabytes, hence the pages.
 ///
 /// # Errors
 ///
@@ -71,8 +75,7 @@ pub fn scrape_targets(
          javdb_url, local_metadata, tmdb_id, tmdb_type, tmdb_season, tmdb_episode, \
          clean_title, episode_number, display_title, source_id, bangumi_id, javdb_id, \
          scraper_source FROM movies WHERE media_root=? AND id>? \
-         AND {MAIN_CONTENT_WHERE} AND COALESCE(folder_levels, '') != '' \
-         ORDER BY id LIMIT ?"
+         AND {MAIN_CONTENT_WHERE} ORDER BY id LIMIT ?"
     );
     let params = [
         Param::text(media_root),
@@ -98,7 +101,7 @@ pub fn untitled_episodes(conn: &Connection, days: u32) -> Result<Vec<Row>, Query
           ORDER BY id LIMIT 1) AS folder_season \
          FROM movies WHERE tmdb_type='tv' AND COALESCE(tmdb_id, 0)!=0 \
          AND (COALESCE(episode_title, '')='' OR INSTR(episode_title, tmdb_episode)>0) \
-         AND created_at>=date('now', ?) AND NOT {IN_LIBRARY_ROOT} AND {MAIN_CONTENT_WHERE} \
+         AND created_at>=date('now', ?) AND {MAIN_CONTENT_WHERE} \
          ORDER BY id"
     );
     let since = Param::text(format!("-{days} days"));
@@ -203,7 +206,7 @@ pub struct EpisodeFile {
     pub code: Option<String>,
 }
 
-/// The files of a folder and its subfolders (`tmdb.py:566`, `:741`).
+/// The files a folder stands for (`tmdb.py:566`, `:741`).
 ///
 /// # Errors
 ///
@@ -212,8 +215,9 @@ pub fn episode_files(
     conn: &Connection,
     media_root: &str,
     folder: &str,
+    reach: FolderReach,
 ) -> Result<Vec<EpisodeFile>, QueryError> {
-    let (condition, params) = folder_where(media_root, folder, FolderReach::Subtree);
+    let (condition, params) = folder_where(media_root, folder, reach);
     let sql = format!("SELECT id, path, code FROM movies WHERE {condition} ORDER BY id");
     Ok(query_map(conn, &sql, &params, |row| {
         Ok(EpisodeFile {

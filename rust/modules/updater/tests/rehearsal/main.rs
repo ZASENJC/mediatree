@@ -107,8 +107,63 @@ fn diff_127_a_rollback_to_the_image_works_and_can_be_undone() {
     home.settles_on(BASE, SOON);
 
     let library = home.change(2);
-    rolls_back(&home, OLD);
-    home.assert_library(&library, "back in the package");
+    for (version, offered) in [(OLD, BASE), (BASE, OLD), (OLD, BASE)] {
+        rolls_back(&home, version);
+        home.assert_library(&library, version);
+        assert_eq!(home.status().unwrap()["rollback_version"], offered);
+    }
+}
+
+/// DIFF-127：换回旧版本没有成功时一直报告失败，直到用户再次操作成功。
+#[test]
+#[ignore = "needs the programs of the other packages"]
+fn diff_127_a_switch_without_effect_stays_a_failure() {
+    let (mut home, library) = updated(release(NEW));
+    let old = home.release_dir(OLD);
+    let elsewhere = json!({ "version": OLD, "base_api": 2, "platform": "linux-riscv64" });
+    let wrong_platform = support::file("manifest.json", elsewhere.to_string());
+    let broken = script("bin/mt-host", "exit 7\n");
+    for (fault, reason) in [
+        (
+            wrong_platform,
+            format!("没有切换到 {OLD}，重启后运行的是 {NEW}。"),
+        ),
+        (broken, format!("新版本 {OLD} 启动失败，已自动退回 {NEW}。")),
+    ] {
+        home.update(NEW);
+        home.settles_on(NEW, SOON);
+        home.post("/api/update/rollback", &json!({})).unwrap();
+        // 一秒后才重启，这时换掉目标版本。
+        fs::remove_dir_all(&old).unwrap();
+        release(OLD).with(fault).unpack(&old);
+        for _ in 0..2 {
+            let status = home.settles_on(NEW, SOON);
+            assert_eq!(status["status"], "error", "{status}");
+            assert!(text(&status["message"]).starts_with(&reason), "{status}");
+            assert_eq!(home.status().unwrap(), status);
+            home.stop();
+            home.start();
+        }
+        home.settles_on(NEW, SOON);
+        home.update(OLD);
+        let status = home.settles_on(OLD, SOON);
+        assert_eq!(status["status"], "success", "{status}");
+        home.assert_library(&library, &reason);
+    }
+}
+
+/// DIFF-127：从镜像直接装上的版本起不来，就回到镜像。
+#[test]
+#[ignore = "needs the programs of the other packages"]
+fn diff_127_a_package_that_fails_after_the_image_leads_back_to_it() {
+    let broken = release(NEW).with(script("bin/mt-host", "exit 7\n"));
+    let home = Container::new(&[broken]);
+    let library = home.change(1);
+    home.update(NEW);
+    let status = home.settles_on(BASE, SOON);
+    let expected = format!("新版本 {NEW} 启动失败，已自动退回 {BASE}。");
+    assert!(text(&status["message"]).starts_with(&expected), "{status}");
+    home.assert_library(&library, "back in the image");
 }
 
 /// 装上有问题的 [`NEW`]，应当在 `within` 之内回到 [`OLD`]，并告诉用户 `reason`。

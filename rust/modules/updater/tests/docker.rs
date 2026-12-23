@@ -319,6 +319,28 @@ async fn success_is_reported_by_the_new_container() {
     assert_eq!(status["version"], "1.2.00");
 }
 
+/// DIFF-127：换成旧镜像没有成功，或应用包比要换的镜像新时，Python 会报告成功。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_127_an_image_that_was_not_replaced_is_a_failure() {
+    for (image, package, chosen) in [("1.2.00", "", "1.1.09"), ("1.1.00", "1.1.12", "1.1.10")] {
+        let mut rig = Rig::new(image).await;
+        if !package.is_empty() {
+            rig.run_package(package);
+        }
+        let restarting = json!({
+            "status": "restarting", "version": chosen, "update_type": "docker-image",
+        });
+        fs::write(rig.updates().join("status.json"), restarting.to_string()).unwrap();
+        for _ in 0..2 {
+            let app = rig.app().await;
+            let status = app.get("/api/update/status").await.json();
+            assert_eq!(status["status"], "error", "{status}");
+            assert_eq!(status["version"], chosen);
+            assert!(text(&status["message"]).starts_with("完整镜像更新未生效"));
+        }
+    }
+}
+
 /// 拉取镜像时进程被杀，容器还没有动过，重启后可以重来。
 #[tokio::test(flavor = "multi_thread")]
 async fn an_update_interrupted_while_pulling_can_be_repeated() {

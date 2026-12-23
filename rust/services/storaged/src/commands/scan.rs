@@ -9,6 +9,7 @@ use serde_json::json;
 use storage_api::args::{UpsertItem, UpsertMovies};
 use storage_api::{ErrorCode, RowEffect, Scope, StoragedError, MAX_UPSERT_ITEMS};
 
+use super::moves::IS_SCRAPED;
 use super::{invalid, optional, run, Context, Outcome};
 use crate::error::sqlite_error;
 
@@ -81,6 +82,11 @@ pub fn upsert_movie(
     };
     if role(item) == SPECIAL {
         update_special(tx, item)?;
+    } else if item.is_loose {
+        let mut item = item.clone();
+        let own_cover = item.cover_local.take();
+        update_main(tx, &item)?;
+        update_loose_cover(tx, &item, own_cover)?;
     } else {
         update_main(tx, item)?;
     }
@@ -248,6 +254,32 @@ fn update_main(tx: &Transaction<'_>, item: &UpsertItem) -> Result<(), StoragedEr
         )
         .map(|_| ())
         .map_err(sqlite_error)
+}
+
+/// The cover of a film among unrelated ones (DIFF-122). Scans used to store the first
+/// picture of the folder for all of them, as a path; scraped, uploaded and picked covers are
+/// stored as keys.
+///
+/// An address only counts as picked by the user when the movie was never scraped. Python
+/// stored the path of a picked picture as an address; a later scan may have replaced it, so
+/// it is left alone.
+fn update_loose_cover(
+    tx: &Transaction<'_>,
+    item: &UpsertItem,
+    own_cover: Option<String>,
+) -> Result<(), StoragedError> {
+    let library = format!("{}/", item.media_root.trim_end_matches('/'));
+    let sql = format!(
+        "UPDATE movies SET cover_local=CASE \
+           WHEN cover_local!='' AND (instr(cover_remote, '://')=0 AND cover_remote!='' \
+             OR instr(cover_local, '/')=0 \
+               AND (COALESCE(cover_remote, '')='' OR NOT {IS_SCRAPED})) THEN cover_local \
+           WHEN instr(cover_local, ?1)=1 THEN ?2 \
+           ELSE COALESCE(?2, cover_local) END \
+         WHERE path=?3"
+    );
+    run(tx, &sql, rusqlite::params![library, own_cover, item.path])?;
+    Ok(())
 }
 
 /// `database.py:251-277`.

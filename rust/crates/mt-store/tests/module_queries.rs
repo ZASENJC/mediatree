@@ -101,11 +101,11 @@ fn a_scrape_sees_every_movie_of_a_library_page_by_page() {
         let page = |after, limit| scrape_targets(conn, "/a", after, limit).unwrap();
         let ids =
             |rows: &[mt_store::Row]| rows.iter().filter_map(|row| row.id()).collect::<Vec<_>>();
-        // 4 is an extra, 6 lies directly under the root and 7 is in another library.
-        assert_eq!(ids(&page(0, 100)), [1, 2, 3, 5]);
+        // 4 is an extra, 6 lies directly under the root (DIFF-122) and 7 is in another library.
+        assert_eq!(ids(&page(0, 100)), [1, 2, 3, 5, 6]);
         assert_eq!(ids(&page(0, 2)), [1, 2]);
         assert_eq!(ids(&page(2, 2)), [3, 5]);
-        assert!(page(5, 2).is_empty());
+        assert!(page(6, 2).is_empty());
         let row = &page(0, 1)[0];
         assert_eq!(row.fields().len(), 20);
         assert!(row.get("scraper_source").is_some());
@@ -126,9 +126,9 @@ fn an_untitled_episode_knows_the_season_of_its_folder() {
         // It may be a placeholder.
         ("episode_title='第 1 集'", 1),
         ("episode_title='启程'", 0),
-        ("folder_levels=NULL", 0),
-        ("folder_levels=''", 0),
-        ("folder_levels='.'", 0),
+        ("folder_levels=NULL", 1),
+        ("folder_levels=''", 1),
+        ("folder_levels='.'", 1),
     ] {
         with_changed_store(&format!("UPDATE movies SET {change} WHERE id=2"), |conn| {
             let rows = untitled_episodes(conn, 30).unwrap();
@@ -169,7 +169,7 @@ fn the_current_cover_may_come_from_the_javdatabase_cache() {
 #[test]
 fn a_season_merge_sees_files_and_matched_siblings() {
     with_store(|conn| {
-        let files = episode_files(conn, "/a", "Show/S1").unwrap();
+        let files = episode_files(conn, "/a", "Show/S1", FolderReach::Subtree).unwrap();
         assert_eq!(files.iter().map(|file| file.id).collect::<Vec<_>>(), [2, 3]);
         let matched = |folder| matched_season(conn, "/a", folder).unwrap();
         let expected = |episodes, season| MatchedSeason { episodes, season };
@@ -179,6 +179,26 @@ fn a_season_merge_sees_files_and_matched_siblings() {
         assert_eq!(row.text("content_role"), Some("special"));
         assert!(stored_movie(conn, 99).unwrap().is_none());
     });
+}
+
+// DIFF-122
+#[test]
+fn the_root_of_a_library_has_three_spellings() {
+    for stored in ["NULL", "''", "'.'"] {
+        with_changed_store(
+            &format!("UPDATE movies SET folder_levels={stored} WHERE id=6"),
+            |conn| {
+                let ids = |folder: &str, reach| {
+                    let files = episode_files(conn, "/a", folder, reach).unwrap();
+                    files.iter().map(|file| file.id).collect::<Vec<_>>()
+                };
+                for folder in ["", "."] {
+                    assert_eq!(ids(folder, FolderReach::Exact), [6], "{stored}");
+                    assert_eq!(ids(folder, FolderReach::Subtree), [6], "{stored}");
+                }
+            },
+        );
+    }
 }
 
 #[test]
