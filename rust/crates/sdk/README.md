@@ -132,9 +132,7 @@ async fn add(
     }
     let args = json!({ "movie_id": movie_id, "tag": tag });
     let storage = module.platform.storage();
-    storage
-        .command(ADD_TAG, args)
-        .await?;
+    storage.command(ADD_TAG, args).await?;
     Ok(web::json(&json!({ "ok": true })))
 }
 ```
@@ -158,9 +156,7 @@ impl Labels {
             for movie_id in done + 1..=TOTAL {
                 let args = json!({ "movie_id": movie_id, "tag": "已扫描" });
                 let storage = self.platform.storage();
-                storage
-                    .command(ADD_TAG, args)
-                    .await?;
+                storage.command(ADD_TAG, args).await?;
                 task.progress(json!({ "current": movie_id, "total": TOTAL }));
                 task.checkpoint(json!({ "done": movie_id })).await;
                 tokio::time::sleep(STEP).await;
