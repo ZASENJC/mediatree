@@ -1,25 +1,116 @@
 # FAQ
 
-## Why are posters missing after scanning?
+## I forgot the password
 
-Check that the library uses the right scraper and that `TMDB_ACCESS_TOKEN` works. Without TMDB credentials, MediaTree can still scan and play files, but movie and TV metadata will be limited.
+Run this on the machine that runs Docker:
 
-## Why is Javdatabase not in auto scraping?
+```bash
+docker exec -it mediatree /opt/mediatree/base/bin/mt-host reset-admin
+docker restart mediatree
+```
 
-Javdatabase is code-based and behaves differently from ordinary movie and TV matching. To avoid noisy results in normal libraries, select it explicitly for the relevant library.
+It first asks for the user name. Press Enter to keep it. Then it asks for a new password with at least 8 characters. Press Enter to have one generated and shown. If your container has another name, use that instead of `mediatree`.
+
+The second command restarts the container. The new password works after the restart. Do not change settings in the web page before that.
+
+To use it in a script, pass the password through standard input:
+
+```bash
+echo 'new-password' | docker exec -i mediatree /opt/mediatree/base/bin/mt-host reset-admin
+docker restart mediatree
+```
+
+Libraries, watch progress and favorites are not affected. All devices have to sign in again.
+
+## The page says the administrator account is lost
+
+`data/config.json` is missing or has no account, but the library is still there. The web page then refuses to create a new administrator, so that nobody else can do it first.
+
+Restore `config.json` from a backup and restart, or reset the password as described above.
+
+## I have to wait before signing in, or everybody is locked out together
+
+After 5 wrong passwords in a row you have to wait. The wait gets longer with every mistake, up to 15 minutes. Devices that are already signed in are not affected.
+
+Behind a reverse proxy without `TRUSTED_PROXIES`, all visitors count as one. One person's mistakes make everybody wait, for up to 1 minute each time. See [Behind a reverse proxy](/en/guide/configuration#behind-a-reverse-proxy).
+
+## Do I lose movies when a disk goes offline?
+
+No. If a media folder cannot be opened, is empty, or suddenly has far fewer movies, MediaTree assumes a disk problem, keeps the records and tells you in the scan result. Scan again when the disk is back.
+
+Files that stay missing are only removed from the library after every scan for 30 days in a row has failed to find them.
+
+## I deleted a video by mistake. Is the progress back when I restore the file?
+
+Yes. A deleted video leaves the library after the next scan, but its record is kept for another 180 days. Put the file back and scan again. Progress, favorites and tags come back with it.
+
+Movies that you delete in the web page are not kept.
+
+## Is the progress kept when I rename or move files?
+
+Yes. After a scan, progress, favorites and tags follow the file.
+
+In these cases the file counts as a new movie:
+
+- No scan has finished yet since the upgrade from the Python version.
+- The file was renamed and its content changed, for example by encoding it again.
+- A file under 1 MB was renamed and moved to another disk.
+- The file was copied to a FAT or exFAT disk and its time changed.
+
+## The database is damaged
+
+MediaTree still starts. Choose a backup under **Data and updates** (数据与更新) and restore it. Automatic backups work too.
+
+The old files are not deleted. They are in `browser.db.damaged-<time>/` in the data folder. Once you are sure the restore worked, you can delete them.
+
+No backup yet? Turn on [automatic backup](/en/guide/configuration#automatic-backup) now.
+
+## How do I go back to an older version?
+
+- To the previous version: click **Switch to X** (切换到 X) under **Data and updates** (数据与更新).
+- From the Rust version to the Python version: change the image. See [Back to the Python version](/en/guide/updates#back-to-the-python-version).
+
+## There are no posters after a scan
+
+Check in this order:
+
+1. Is a scraper chosen for the library under **Libraries** (媒体库)?
+2. If you use TMDB, is a read access token set under **Scrapers** (刮削器)? If the token is no longer valid, scraping stops and tells you.
+3. Can the server reach TMDB or Bangumi? For a proxy, see [Scraping](/en/guide/configuration#scraping).
+4. Are the file names easy to match? See [Names that match well](/en/guide/scrapers#names-that-match-well).
+
+If it is still wrong, right-click the movie and choose **Manual scrape** (手动刮削).
+
+## I set the TMDB token in `.env` but nothing changed
+
+Once the administrator exists, the token in the settings page counts. Enter it under **Scrapers** (刮削器).
+
+## A new movie does not appear
+
+- Wait until the file is fully copied. With a large library it can take a minute or two to be found.
+- Click **Rescan** (重新扫描) under **Libraries** (媒体库).
+- Check that the file is in a folder mounted to `/media`: `docker exec mediatree ls /media`
+
+## There is no sound, or the video does not play
+
+Browsers do not support every audio and video format. Click **Transcode audio** (音频转码) on the player. If that does not help, click **Full transcode** (完整转码), which uses more CPU. You can also play with [IINA, mpv or VLC](/en/guide/external-clients).
 
 ## What is the `sp` folder?
 
-An `sp` folder inside a movie directory is treated as specials or extras. MediaTree keeps those files out of normal listings, continue watching, and main episode queues unless you are working in a specials-specific view.
+A folder named `sp` inside a movie folder holds extras. They do not appear on the home page, in search or in continue watching. You can open them from the movie's folder.
 
-## Why do some versions require a full image update?
+## One feature stopped working
 
-That means the runtime layer changed, such as Python, ffmpeg, fonts, or startup behavior. Replace the image from the host with `docker compose pull && docker compose up -d`.
+Open **Service status** (服务状态) in the settings and click **Restart** (重启) next to the one with a problem. The others keep running. If it happens again and again, look at the log:
 
-## Do I need to mount the Docker socket?
+```bash
+docker logs --tail 200 mediatree
+```
 
-No. Regular app-package updates do not need it. Only mount `/var/run/docker.sock` if you want Settings to perform full image updates, and only if you accept the host Docker control boundary.
+## Do I have to mount the Docker socket?
 
-## Can I disable authentication?
+No. Mounting `/var/run/docker.sock` gives the container full control over Docker on your machine, so it is not recommended. See [Updates & Rollback](/en/guide/updates).
 
-MediaTree supports first-run admin setup and environment-provided credentials. For real deployments, especially outside your LAN, enable authentication, use a strong password, and prefer HTTPS behind a reverse proxy.
+## Can I run it without a password?
+
+No. Without an administrator, only the page that creates one is available. Use HTTPS and a strong password when MediaTree is reachable from the internet.

@@ -1,43 +1,76 @@
 # Development Guide
 
-## Project Structure
+To add a new metadata site, see the [scraper plugin guide](/development/scraper-plugin-guide). To change the look, see the [theme guide](/development/theme-development). Both are in Chinese, and neither needs changes to MediaTree itself.
+
+To change MediaTree, start here. [CONTRIBUTING.md](https://github.com/ZASENJC/mediatree/blob/main/CONTRIBUTING.md) in the repository has the full requirements, all checks and the commit rules.
+
+## Project layout
 
 ```text
 mediatree/
-├── backend/               # Python 3.12 + FastAPI
-│   ├── app/
-│   │   ├── main.py        # FastAPI app and route handlers
-│   │   ├── scanner.py     # scanning and scraping engine
-│   │   ├── database.py    # SQLite CRUD
-│   │   ├── config.py      # pydantic-settings + JSON persistence
-│   │   ├── stream.py      # video stream, Range, transcoding
-│   │   ├── subtitles.py   # subtitle detection and conversion
-│   │   └── scrapers/      # scraper plugin system
-│   └── tests/
-├── frontend/              # React 18 + TypeScript + Vite
-├── docs-site/             # VitePress documentation site
-└── Dockerfile
+├── rust/
+│   ├── services/     # startup and supervision, gateway, database writer, plugin runner
+│   ├── modules/      # features: scan, metadata, playback, subtitles, backup, updates and more
+│   ├── crates/       # shared libraries
+│   └── plugins/      # built-in scraper plugins, the interface and an example
+├── frontend/         # React 18 + TypeScript + Vite
+├── contracts/        # API definitions
+├── docs/             # repository documents
+└── docs-site/        # this site
 ```
 
-## Local Development
+The backend is several processes in one container. Read the [architecture map](https://github.com/ZASENJC/mediatree/blob/main/docs/ARCHITECTURE.md) before you change code. Each module also has its own README.
 
-Production serves the built frontend from the backend. Development usually runs two processes:
+## Run it locally
+
+Build and start the backend:
 
 ```bash
-# Backend
-cd backend
-pip install -r requirements.txt -c constraints.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 80
+docker build -f Dockerfile.rust -t mediatree:local .
+docker run --rm --name mediatree-dev -p 80:80 \
+  -v "$PWD/data:/app/data" \
+  -v /path/to/your/media:/media/movies:ro \
+  mediatree:local
+```
 
-# Frontend
+Then start the frontend. The page reloads when you change frontend code:
+
+```bash
 cd frontend
-npm install
+npm ci --legacy-peer-deps
 npm run dev
 ```
 
-The Vite dev server proxies `/api/*` to `localhost:80`.
+Open `http://localhost:5173`. Requests to `/api` go to `localhost:80`.
 
-## Docs Site Development
+## Checks
+
+```bash
+# Backend
+cd rust
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --no-fail-fast
+cargo xtask check-all
+```
+
+```bash
+# Frontend
+cd frontend
+npm run typecheck && npm test && npm run theme:test && npm run build
+```
+
+The built-in scraper plugins have separate tests. See `CONTRIBUTING.md`.
+
+## Add an API endpoint
+
+1. Register the path, the module that owns it and whether it needs a sign-in in `contracts/routes-native.yaml`.
+2. Implement it in `rust/modules/<module>/` and add tests.
+3. Add the client method in `frontend/sdk/api/`.
+
+Modules can only read the database. They write through commands to `storaged`. The gateway checks sign-ins, so modules do not.
+
+## Change this site
 
 ```bash
 cd docs-site
@@ -45,34 +78,4 @@ npm ci
 npm run dev
 ```
 
-Build:
-
-```bash
-cd docs-site
-npm run build
-```
-
-The docs site deploys to GitHub Pages at `/mediatree/`. Keep the docs deployment workflow separate from app-package release publishing.
-
-## Tests and Builds
-
-```bash
-cd backend && PYTHONPATH=. python3.11 -m unittest discover -s tests -p 'test_*.py'
-python3.11 -m compileall -q backend/app
-cd frontend && npm run build
-```
-
-On macOS, local `python3` may point to an older version. Prefer Python 3.11+. The production image uses Python 3.12.
-
-## Adding APIs
-
-1. Add the route in `backend/app/main.py`.
-2. Add CRUD in `backend/app/database.py` when persistence is needed.
-3. Add a typed frontend client method in `frontend/src/api.ts`.
-4. Use it from pages or components and add tests.
-
-## Adding Scrapers
-
-User-installable scrapers should be packaged as `.zip` plugins with `plugin.json` and a Python entry class that inherits `BaseScraper`. The full plugin package structure, manifest fields, install/enable flow, and test checklist are currently documented in the Chinese [Scraper Plugin Guide](/development/scraper-plugin-guide).
-
-When maintaining built-in scrapers, use `backend/app/builtin_plugins/scrapers/<name>/plugin.json` and `plugin.py` to connect them to the manifest-driven registry. Shared core logic can still live under `backend/app/scrapers/`. Built-in scrapers also appear in Settings plugin management, where users can disable or hide them.
+Run `npm run build` before you commit. It checks the links. Chinese is the main version. Update English and Japanese together with it.

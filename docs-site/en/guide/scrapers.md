@@ -1,53 +1,75 @@
 # Scrapers
 
-MediaTree uses plugin-style scrapers to fetch titles, posters, cast, summaries, seasons, episodes, and images. Each library can use a different scraper.
+A scraper fetches titles, posters, descriptions, cast and episodes from the internet. Choose a **default scraper** (默认刮削器) for each library under **Libraries** (媒体库) in the settings.
 
-## Built-in Scrapers
+## Which one to choose
 
-### TMDB
+| What is in the library | Choose | Token |
+| --- | --- | --- |
+| Movies | TMDB Movie (TMDB 电影) | needed |
+| TV shows | TMDB TV (TMDB 剧集/番剧) | needed |
+| Anime | Bangumi or TMDB TV | not needed for Bangumi |
+| JAV | Javdatabase | not needed |
+| A mix of everything | Auto (自动) | recommended |
+| Stay offline | None (不刮削) | not needed |
 
-`tmdb_movie` and `tmdb_tv` are for movies and TV shows. They support titles, summaries, genres, cast, people, posters, backdrops, season posters, episode stills, trailers, reviews, and release information.
+See [Getting a TMDB Read Access Token](/en/guide/configuration#getting-a-tmdb-read-access-token).
 
-TMDB requires `TMDB_ACCESS_TOKEN`. Settings only exposes the `TMDB Read Access Token` field.
+If you know what is in the library, the matching scraper is more accurate than Auto.
 
-### Bangumi
+### When nothing is found
 
-`bangumi` is useful for anime and East Asian media. It can provide multilingual titles, people, covers, and subject types. It uses a public API and does not require an API key.
+- **TMDB Movie, TMDB TV**: tries Bangumi next.
+- **Bangumi**: tries TMDB next.
+- **Auto**: searches TMDB by title, then Bangumi.
+- **Javdatabase**: only accepts exactly the same code. It never falls back to another source, and Auto never uses it.
 
-### Javdatabase
+If nothing matches, the file name stays as the title.
 
-`javdatabase` matches JAV metadata by code, including title, cast, director, maker, label, genres, score, thumbnails, and release details. It is not part of the `auto` chain and must be selected for the relevant library.
+::: warning Switching a library to None removes the information already scraped for it
+Watch progress and favorites are kept.
+:::
 
-### Auto
+## Names that match well
 
-`auto` is the default fallback chain:
+- Movies: one folder per movie, with the year in the name, for example `Dune (2021)/Dune.mkv`. Videos placed directly in the library folder are matched by their own file names.
+- TV shows: one folder per show, with the episode in the file name, for example `S01E02`, `1x02`, `[02]` or `第2话`.
+- JAV: the full code in the file name.
+- If you know the ID, you can put it in the name, for example `[tmdbid=438631]` or `[imdbid=tt1160419]`. It is then matched by ID.
+- Extras: a folder named `sp` inside the movie folder.
 
-1. Extract a TMDB ID from the filename when present.
-2. Use exact TMDB matching when an ID is found.
-3. Search TMDB movie and TV when no ID is found.
-4. Try Bangumi if TMDB fails.
-5. Keep local filenames if all sources fail.
+NFO files next to the video are read too. Title, date and runtime come from the NFO first, and the scraper fills in the rest. If the NFO holds a TMDB or IMDb ID, the ID is used for matching.
 
-### None
+## Fixing a wrong match
 
-`none` disables network scraping for libraries that should use filenames or local information only.
+1. Right-click the movie or folder and choose **Manual scrape** (手动刮削).
+2. Search by title, code or TMDB ID.
+3. Pick the right entry and apply it.
 
-## Cache and Refresh Policy
+To fetch the information again, choose **Rescrape** (重新刮削). To change the cover, choose **Change cover** (更换封面). To write the title or description yourself, choose **Edit** (编辑信息).
 
-- Search and detail responses are cached in SQLite to reduce duplicate background requests.
-- TMDB/Bangumi cache for 168 hours, Javdatabase caches for 24 hours.
-- Empty results are not written to cache, and old empty cache entries are removed when read.
-- Startup scans and filesystem watcher scans use cache.
-- Manual full scans, rescrapes, manual scraping, and manual apply actions bypass cache.
+## Finding movies that did not match
 
-## Manual Scraping
+Click **Health check** (健康检查) under **Libraries** (媒体库). It lists duplicates, possible missing episodes, movies without information, movies without covers, and matches to confirm. Click an entry to open it.
 
-1. Open the action menu on a folder or movie.
-2. Choose manual scraping or rescrape.
-3. Search by title, code, or TMDB ID.
-4. Pick the correct candidate.
-5. Apply it to update the local database and cover cache.
+## New episodes
 
-## Custom Scrapers
+When you add an episode to a show that is already matched, its title and still are filled in automatically. If the source has nothing yet, MediaTree checks again every day for 30 days.
 
-Developers can add scrapers under `backend/app/scrapers/`, inherit `BaseScraper`, implement `search()` and `get_detail()`, then register the scraper in `registry.py`. See the [development guide](/en/development/) for engineering details.
+## When it goes online again
+
+Results are saved and reused, to send fewer requests: 7 days for TMDB and Bangumi, 1 day for Javdatabase. Empty results are not saved.
+
+**Rescan** (重新扫描), **Rescrape** (重新刮削) and **Manual scrape** (手动刮削) always ask the source again. Automatic scans use the saved results.
+
+## Managing scrapers
+
+Under **Scrapers** (刮削器) in the settings:
+
+- **Disable** (停用): libraries can no longer choose it.
+- **Delete** (删除): a built-in scraper is only hidden.
+- **Upload plugin** (上传插件): installs a scraper written by somebody else. It is off until you click **Enable** (启用). A plugin that a library still uses cannot be deleted. Choose another scraper for that library first.
+
+Uploaded plugins run in isolation. They can only reach the sites they declare, and cannot read your files or account. They still decide what information you see, so only install plugins you trust.
+
+To write your own, see the [plugin guide](/development/scraper-plugin-guide) (in Chinese).
