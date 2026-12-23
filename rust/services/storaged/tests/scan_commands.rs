@@ -30,15 +30,16 @@ fn a_cleanup_cannot_remove_another_librarys_movies() {
     let service = service(&scratch);
     seed(&service, TWO_LIBRARIES);
     let lease = acquire(&service, "/a", "scan@1");
-    let args =
-        |root: &str, ids: Json| json!({ "media_root": root, "ids": ids, "guard_report": {} });
-    let name = "scan.cleanup_missing";
+    let args = |root: &str, movies: Json| json!({ "media_root": root, "movies": movies, "guard_report": {} });
+    let name = "scan.remove_movies";
+    let first = json!({ "id": 1, "path": "/a/1.mkv" });
+    let other = json!({ "id": 3, "path": "/b/1.mkv" });
     assert_eq!(
-        rejected(&service, &lease, name, args("/a", json!([1, 3]))),
+        rejected(&service, &lease, name, args("/a", json!([first, other]))),
         ErrorCode::ScopeMismatch
     );
     assert_eq!(
-        rejected(&service, &lease, name, args("/b", json!([3]))),
+        rejected(&service, &lease, name, args("/b", json!([other]))),
         ErrorCode::ScopeMismatch
     );
     assert_eq!(
@@ -47,7 +48,19 @@ fn a_cleanup_cannot_remove_another_librarys_movies() {
         "nothing is removed by a rejected request"
     );
 
-    let done = lease.run(&service, name, args("/a", json!([1, 99])));
+    let done = lease.run(
+        &service,
+        name,
+        args(
+            "/a",
+            json!([
+                first,
+                first,
+                { "id": 2, "path": "/a/another.mkv" },
+                { "id": 99, "path": "/a/99.mkv" },
+            ]),
+        ),
+    );
     assert_eq!(done, json!({ "removed": 1 }));
     assert_eq!(ids(&service), [json!([2]), json!([3])]);
     assert_eq!(
@@ -64,9 +77,9 @@ fn a_cleanup_has_to_say_which_guards_passed() {
     let service = service(&scratch);
     seed(&service, TWO_LIBRARIES);
     let lease = acquire(&service, "/a", "scan@1");
-    let args = json!({ "media_root": "/a", "ids": [1] });
+    let args = json!({ "media_root": "/a", "movies": [{ "id": 1, "path": "/a/1.mkv" }] });
     assert_eq!(
-        rejected(&service, &lease, "scan.cleanup_missing", args),
+        rejected(&service, &lease, "scan.remove_movies", args),
         ErrorCode::InvalidArguments
     );
     assert_eq!(ids(&service).len(), 3);

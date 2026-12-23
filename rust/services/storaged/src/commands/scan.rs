@@ -1,4 +1,4 @@
-//! `scan.*`: `database.py:127-279` and the last step of `scanner.py:846-906`.
+//! `scan.upsert_movies`: `database.py:127-279`.
 //!
 //! The statements are transcribed column by column. Dropping one `COALESCE` makes a
 //! rescan wipe scraped metadata; `tests/upsert_golden.rs` is what notices.
@@ -6,10 +6,10 @@
 use mt_store::sql::file_title_from_path;
 use rusqlite::Transaction;
 use serde_json::json;
-use storage_api::args::{CleanupMissing, UpsertItem, UpsertMovies};
+use storage_api::args::{UpsertItem, UpsertMovies};
 use storage_api::{ErrorCode, RowEffect, Scope, StoragedError, MAX_UPSERT_ITEMS};
 
-use super::{invalid, optional, run, Audit, Context, Outcome};
+use super::{invalid, optional, run, Context, Outcome};
 use crate::error::sqlite_error;
 
 const SPECIAL: &str = "special";
@@ -297,50 +297,6 @@ fn insert_movie(tx: &Transaction<'_>, item: &UpsertItem) -> Result<i64, Storaged
         )
         .map_err(sqlite_error)?;
     Ok(tx.last_insert_rowid())
-}
-
-/// `scan.cleanup_missing`.
-///
-/// Deleting a row orphans its watch progress for good, so one id of another library
-/// rejects the request before anything is removed.
-pub fn cleanup_missing(
-    tx: &Transaction<'_>,
-    args: &CleanupMissing,
-    ctx: Context<'_>,
-) -> Result<Outcome, StoragedError> {
-    ctx.check_root(&args.media_root)?;
-    for id in &args.ids {
-        let owner: Option<Option<String>> = optional(tx.query_row(
-            "SELECT media_root FROM movies WHERE id=?",
-            [id],
-            |row| row.get(0),
-        ))?;
-        if owner.is_some_and(|owner| owner.as_deref() != Some(args.media_root.as_str())) {
-            return Err(StoragedError::new(
-                ErrorCode::ScopeMismatch,
-                format!("movie {id} does not belong to `{}`", args.media_root),
-            ));
-        }
-    }
-    let mut removed = 0;
-    for id in &args.ids {
-        removed += run(
-            tx,
-            "DELETE FROM movies WHERE id=? AND media_root=?",
-            rusqlite::params![id, args.media_root],
-        )?;
-    }
-    let mut outcome = Outcome::new(json!({ "removed": removed }), removed);
-    outcome.audit = Some(Audit {
-        message: "scan.cleanup_missing executed",
-        fields: vec![
-            ("media_root", json!(args.media_root)),
-            ("requested", json!(args.ids.len())),
-            ("removed", json!(removed)),
-            ("guard_report", json!(args.guard_report)),
-        ],
-    });
-    Ok(outcome)
 }
 
 /// Rows from before libraries existed belong to none and no query shows them. Returns

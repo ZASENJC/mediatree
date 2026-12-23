@@ -65,7 +65,8 @@ registry! {
     LeaseRelease = "lease.release", "storaged", None;
 
     ScanUpsertMovies = "scan.upsert_movies", "scan", Scope;
-    ScanCleanupMissing = "scan.cleanup_missing", "scan", Scope;
+    ScanRemoveMovies = "scan.remove_movies", "scan", Scope;
+    ScanRestoreMovies = "scan.restore_movies", "scan", Scope;
     ScanMoveMovies = "scan.move_movies", "scan", Scope;
     ScanRegisterLibraries = "scan.register_libraries", "scan", None;
 

@@ -14,6 +14,7 @@ pub mod error;
 pub mod http;
 pub mod lease;
 pub mod log;
+pub mod removed;
 pub mod service;
 pub mod writer;
 

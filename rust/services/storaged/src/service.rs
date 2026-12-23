@@ -14,6 +14,7 @@ use crate::auth::Caller;
 use crate::commands::{self, library, Audit, Context};
 use crate::lease::{LeaseRegistry, DEFAULT_TTL_MS};
 use crate::log;
+use crate::removed::{note_restored, Archive};
 use crate::writer::Writer;
 
 /// Deployment settings.
@@ -23,6 +24,8 @@ pub struct ServiceConfig {
     pub batch_chunk: usize,
     /// `ENABLE_BUILTIN_SCRAPER_PLUGINS`.
     pub builtin_scrapers: bool,
+    /// How much space the removed movies may take.
+    pub max_removed_bytes: u64,
 }
 
 impl Default for ServiceConfig {
@@ -30,6 +33,7 @@ impl Default for ServiceConfig {
         Self {
             batch_chunk: DEFAULT_BATCH_CHUNK,
             builtin_scrapers: true,
+            max_removed_bytes: 512 * 1024 * 1024,
         }
     }
 }
@@ -40,6 +44,7 @@ impl Default for ServiceConfig {
 struct Gate {
     leases: LeaseRegistry,
     maintenance: Option<&'static str>,
+    archive: Archive,
 }
 
 /// The single writer's command surface.
@@ -67,11 +72,13 @@ impl Service {
     ///
     /// [`ErrorCode::Io`] when the system has no randomness for the fence base.
     pub fn new(writer: Writer, config: ServiceConfig) -> Result<Self, StoragedError> {
+        let archive = Archive::new(writer.data_dir(), config.max_removed_bytes);
         Ok(Self {
             config,
             gate: Mutex::new(Gate {
                 leases: LeaseRegistry::new()?,
                 maintenance: None,
+                archive,
             }),
             writer,
             copying: Mutex::new(()),
@@ -204,7 +211,12 @@ impl Service {
     ) -> Result<Vec<CmdResponse>, (StoragedError, usize)> {
         let mut position = 0;
         let mut audits: Vec<Audit> = Vec::new();
-        let gate = self.gate();
+        let mut restored = Vec::new();
+        let mut gate = self.gate();
+        let uses_archive = entries.iter().any(|entry| {
+            use CommandName as C;
+            matches!(entry.command, C::ScanRemoveMovies | C::ScanRestoreMovies)
+        });
         let result = gate.check_open().and_then(|()| {
             for (index, entry) in entries.iter().enumerate() {
                 position = index;
@@ -212,25 +224,35 @@ impl Service {
                     gate.leases.authorize(scope, *fence, caller)?;
                 }
             }
-            self.writer().immediate(|tx| {
+            self.writer
+                .inspect(|conn| gate.archive.prepare(conn, uses_archive))?;
+            self.writer.immediate(|tx| {
                 let mut responses = Vec::with_capacity(entries.len());
                 for (index, entry) in entries.iter().enumerate() {
                     position = index;
                     let context = Context {
                         scope: entry.lease.as_ref().map(|(scope, _)| scope),
                         builtin_scrapers: self.config.builtin_scrapers,
+                        archive: &gate.archive,
                     };
                     let outcome = commands::execute(tx, entry.command, &entry.args, context)?;
                     audits.extend(outcome.audit);
+                    restored.extend(outcome.restored);
                     responses.push(
                         CmdResponse::new(entry.command, outcome.result)
                             .with_rows(outcome.rows)
                             .with_optional_fence(entry.lease.as_ref().map(|(_, fence)| *fence)),
                     );
                 }
+                if !restored.is_empty() {
+                    note_restored(tx, &restored)?;
+                }
                 Ok(responses)
             })
         });
+        if result.is_ok() && uses_archive {
+            gate.archive.finish(&restored);
+        }
         drop(gate);
         let responses = result.map_err(|error| (error, position))?;
         for audit in &audits {

@@ -1766,7 +1766,10 @@ dependencies = [
  "mt-localmeta",
  "mt-naming",
  "rusqlite",
+ "serde",
  "serde_json",
+ "sha2",
+ "storage-api",
  "tempfile",
 ]
 
@@ -2647,6 +2650,7 @@ dependencies = [
  "getrandom 0.3.4",
  "hmac",
  "mt-auth",
+ "mt-fs",
  "mt-store",
  "rusqlite",
  "serde",

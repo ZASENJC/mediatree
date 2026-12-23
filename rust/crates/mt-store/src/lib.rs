@@ -19,6 +19,7 @@ pub mod pyjson;
 pub mod pyjson_parse;
 pub mod queries;
 pub mod readonly;
+pub mod removed;
 pub mod row;
 pub mod rows;
 pub mod schema;
