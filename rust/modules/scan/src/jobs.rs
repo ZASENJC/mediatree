@@ -34,12 +34,22 @@ const RETRY_DELAYS: [Duration; 3] = [
 /// A scan interrupted more often than this probably crashes the process itself.
 const MAX_RESUMES: u64 = 5;
 const FOLLOW_INTERVAL: Duration = Duration::from_secs(2);
+/// Pauses before the scans that follow because files were renamed meanwhile. The last one is
+/// for all further scans of a library that never comes to rest.
+const REST: [Duration; 4] = [
+    Duration::ZERO,
+    Duration::from_secs(5),
+    Duration::from_secs(15),
+    Duration::from_secs(60),
+];
 
 /// The unfinished scans this process knows of, by library.
 #[derive(Debug)]
 pub(crate) struct Jobs {
     slots: Semaphore,
     active: Mutex<HashMap<String, Active>>,
+    /// How many scans in a row were outdated when they ended.
+    restless: Mutex<HashMap<String, usize>>,
     /// Marked as changed when a restore replaced the database.
     database: watch::Sender<()>,
     /// Marked as changed when a library leaves `active`.
@@ -58,6 +68,7 @@ impl Default for Jobs {
         Self {
             slots: Semaphore::new(LIBRARIES_AT_ONCE),
             active: Mutex::default(),
+            restless: Mutex::default(),
             database: watch::Sender::default(),
             left: watch::Sender::default(),
         }
@@ -96,6 +107,27 @@ impl Jobs {
         let again = active.remove(media_root).is_some_and(|scan| scan.again);
         self.left.send_replace(());
         again
+    }
+
+    /// Notes whether the library has changed during a scan, which asks for another one.
+    fn note_outdated(&self, media_root: &str, is_outdated: bool) {
+        let mut restless = sdk::lock(&self.restless);
+        if is_outdated {
+            *restless.entry(media_root.to_owned()).or_default() += 1;
+            drop(restless);
+            self.ask_again(media_root);
+        } else {
+            restless.remove(media_root);
+        }
+    }
+
+    /// Waits before the scan that follows. Returns whether nobody has scanned meanwhile.
+    async fn rest(&self, media_root: &str) -> bool {
+        let scans = || sdk::lock(&self.restless).get(media_root).copied();
+        let before = scans();
+        let pause = before.map_or(0, |scans| scans.clamp(1, REST.len()) - 1);
+        tokio::time::sleep(REST[pause]).await;
+        scans() == before && !sdk::lock(&self.active).contains_key(media_root)
     }
 
     async fn left(&self, media_root: &str, task_id: &str) {
@@ -260,7 +292,7 @@ impl Scan {
             task.run(|task| scan.scan(&media_root, &trigger, task))
                 .await;
             let again = scan.jobs.leave(&media_root, handle.id());
-            if again && !handle.is_cancelled() {
+            if again && !handle.is_cancelled() && scan.jobs.rest(&media_root).await {
                 scan.scan_again(&media_root).await;
             }
         });
@@ -370,9 +402,7 @@ impl Scan {
                 scan_library(&store, Arc::new(DiskFs), library, data_dir, now()).await
             })
             .await?;
-        if summary.is_outdated {
-            self.jobs.ask_again(media_root);
-        }
+        self.jobs.note_outdated(media_root, summary.is_outdated);
         // Scraping starts on this event, so the lease has to be free by now.
         let completed = ScanCompletedData {
             media_root: media_root.to_owned(),
