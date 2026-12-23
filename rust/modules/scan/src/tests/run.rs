@@ -152,7 +152,7 @@ impl LibraryStore for Memory {
 pub(super) fn library(root: &Path) -> Library {
     Library {
         media_root: text(root).to_owned(),
-        uses_javdatabase: false,
+        scraper: "auto".to_owned(),
     }
 }
 

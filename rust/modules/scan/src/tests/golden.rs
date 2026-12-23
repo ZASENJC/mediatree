@@ -13,10 +13,10 @@ use super::{golden_file, repo, text, touch};
 use crate::time::{folder_time, local_zone};
 use crate::walk::{list_videos, walk_library, Library};
 
-fn scan(root: &str, uses_javdatabase: bool) -> Vec<UpsertItem> {
+fn scan(root: &str, scraper: &str) -> Vec<UpsertItem> {
     let library = Library {
         media_root: root.to_owned(),
-        uses_javdatabase,
+        scraper: scraper.to_owned(),
     };
     let mut items = Vec::new();
     walk_library(&DiskFs, &library, &mut |item| {
@@ -186,7 +186,7 @@ fn the_fixture_library() {
     }
     assert_eq!(expected.len(), 22);
 
-    let items = scan(root, false);
+    let items = scan(root, "auto");
     assert!(items.is_sorted_by_key(|item| {
         let (folder, name) = item.path.rsplit_once('/').unwrap();
         (folder.split('/').collect::<Vec<_>>(), name)
@@ -215,7 +215,7 @@ fn specials_belong_to_the_folder_above() {
     let temp = tempfile::tempdir().unwrap();
     copy_library(&repo().join("fixtures/media"), temp.path());
     let root = text(temp.path());
-    let items = scan(root, false);
+    let items = scan(root, "auto");
     // Folders called `sp` right below the library are not scanned at all.
     let is_in_root_sp = |item: &UpsertItem| item.path.starts_with(&format!("{root}/sp/"));
     assert!(temp.path().join("sp").is_dir() && !items.iter().any(is_in_root_sp));
@@ -273,7 +273,7 @@ fn awkward_layouts() {
         }
         let root = text(&library);
         let prefix = format!("{root}/");
-        let mut items: Vec<_> = scan(root, false)
+        let mut items: Vec<_> = scan(root, "auto")
             .into_iter()
             .map(|item| {
                 json!({
@@ -339,8 +339,8 @@ fn javdatabase_libraries_record_explicit_codes() {
     touch(temp.path(), "ABP-123/movie.mkv");
     touch(temp.path(), "x264/movie.mkv");
     touch(temp.path(), "平凡/site.com@SNIS-001.mkv");
-    let codes = |javdatabase| -> Vec<_> {
-        scan(text(temp.path()), javdatabase)
+    let codes = |scraper| -> Vec<_> {
+        scan(text(temp.path()), scraper)
             .into_iter()
             .map(|item| {
                 let metadata = item.local_metadata.flatten().unwrap();
@@ -351,7 +351,7 @@ fn javdatabase_libraries_record_explicit_codes() {
     };
     let code = |code: &str, explicit| (code.to_owned(), explicit);
     assert_eq!(
-        codes(true),
+        codes("javdatabase"),
         [
             code("ABP-123", Some(true)),
             code("movie", Some(false)),
@@ -359,7 +359,7 @@ fn javdatabase_libraries_record_explicit_codes() {
         ]
     );
     assert_eq!(
-        codes(false),
+        codes("auto"),
         [
             code("ABP-123", None),
             code("movie", None),
@@ -379,7 +379,7 @@ fn diff_116_seasons_and_half_episodes() {
     ] {
         touch(temp.path(), name);
     }
-    let items = scan(text(temp.path()), false);
+    let items = scan(text(temp.path()), "auto");
     let columns = items.iter().map(|item| {
         assert_eq!(
             (item.code.as_str(), item.tmdb_type.as_deref()),
@@ -413,7 +413,7 @@ fn one_episode_nfo_does_not_name_the_whole_season() {
     }
     fs::write(temp.path().join("Show/S01E01.nfo"), nfo).unwrap();
     fs::write(temp.path().join("Film/Film.nfo"), nfo).unwrap();
-    let found: Vec<_> = scan(text(temp.path()), false)
+    let found: Vec<_> = scan(text(temp.path()), "auto")
         .into_iter()
         .map(|item| (item.title, item.duration))
         .collect();
@@ -439,7 +439,7 @@ fn links_are_not_followed_into_folders() {
     link("a.mkv", "A/b.mkv");
     link("missing.mkv", "A/c.mkv");
     let root = format!("{}//", text(temp.path()));
-    let items = scan(&root, false);
+    let items = scan(&root, "auto");
     let paths: Vec<_> = items
         .iter()
         .map(|item| item.path.rsplit('/').next().unwrap())
@@ -449,7 +449,7 @@ fn links_are_not_followed_into_folders() {
         .path
         .starts_with(&format!("{}/A/", text(temp.path()))));
     assert_eq!(items[0].media_root, root);
-    assert!(scan("", false).is_empty());
+    assert!(scan("", "auto").is_empty());
 }
 
 #[test]
@@ -457,7 +457,7 @@ fn a_backslash_in_a_folder_name_separates_levels() {
     let temp = tempfile::tempdir().unwrap();
     touch(temp.path(), "Show\\S01/E01/a.mkv");
     touch(temp.path(), "Show\\SP/b.mkv");
-    let items = scan(text(temp.path()), false);
+    let items = scan(text(temp.path()), "auto");
     let found: Vec<_> = items
         .iter()
         .map(|item| {
@@ -469,4 +469,91 @@ fn a_backslash_in_a_folder_name_separates_levels() {
         .collect();
     assert_eq!(found, [("Show/S01/E01", None), ("Show/SP", Some("Show"))]);
     assert!(items[0].path.ends_with("/Show\\S01/E01/a.mkv"));
+}
+
+#[test]
+fn diff_122_films_sharing_a_folder_have_codes_and_covers_of_their_own() {
+    let temp = tempfile::tempdir().unwrap();
+    let files = [
+        "ABP-123.mkv",
+        "SNIS-001.mkv",
+        "SNIS-001-poster.jpg",
+        "poster.jpg",
+        "mixed/Arrival (2016).jpg",
+        "mixed/Arrival (2016).mkv",
+        "mixed/Dune (2021).mkv",
+        "mixed/SP/Trailer (2016).mkv",
+        "mixed/SP/Trailer (2021).mkv",
+        "mixed/folder.jpg",
+        "movie/ABP-456.mkv",
+        "movie/cover.jpg",
+        "season/ABP-789.jpg",
+        "season/Show - S01E01.mkv",
+        "season/Show - S01E02.mkv",
+    ];
+    for name in files {
+        touch(temp.path(), name);
+    }
+    let root = text(temp.path());
+    let items = scan(root, "auto").into_iter().map(|item| {
+        let relative = |path: &str| path[root.len() + 1..].to_owned();
+        let cover = item.cover_local.as_deref().map(relative);
+        (relative(&item.path), item.code, cover, item.is_loose)
+    });
+    let items: Vec<_> = items.collect();
+    let expected = [
+        ("ABP-123.mkv", "ABP-123", None, true),
+        (
+            "SNIS-001.mkv",
+            "SNIS-001",
+            Some("SNIS-001-poster.jpg"),
+            true,
+        ),
+        (
+            "mixed/Arrival (2016).mkv",
+            "Arrival",
+            Some("mixed/Arrival (2016).jpg"),
+            true,
+        ),
+        ("mixed/Dune (2021).mkv", "Dune", None, true),
+        (
+            "mixed/SP/Trailer (2016).mkv",
+            "Trailer (2016)",
+            Some("mixed/folder.jpg"),
+            false,
+        ),
+        (
+            "mixed/SP/Trailer (2021).mkv",
+            "Trailer (2021)",
+            Some("mixed/folder.jpg"),
+            false,
+        ),
+        (
+            "movie/ABP-456.mkv",
+            "ABP-456",
+            Some("movie/cover.jpg"),
+            false,
+        ),
+        (
+            "season/Show - S01E01.mkv",
+            "ABP-789",
+            Some("season/ABP-789.jpg"),
+            false,
+        ),
+        (
+            "season/Show - S01E02.mkv",
+            "ABP-789",
+            Some("season/ABP-789.jpg"),
+            false,
+        ),
+    ];
+    let expected = expected.map(|(path, code, cover, is_loose)| {
+        (
+            path.to_owned(),
+            code.to_owned(),
+            cover.map(str::to_owned),
+            is_loose,
+        )
+    });
+    assert_eq!(items, expected);
 }

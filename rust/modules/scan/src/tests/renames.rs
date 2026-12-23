@@ -720,7 +720,7 @@ fn diff_111_what_a_new_name_changes() {
     let differs = |scraper: &str, from: &str, to: &str| {
         let library = Library {
             media_root: "/m/".to_owned(),
-            uses_javdatabase: scraper == "javdatabase",
+            scraper: scraper.to_owned(),
         };
         let identity = |name| Identity::of(&library, &format!("/m/{name}"));
         identity(from) != identity(to)

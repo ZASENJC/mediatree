@@ -327,7 +327,7 @@ impl Scan {
         let settings = self.settings(media_root).await?;
         let library = Library {
             media_root: media_root.to_owned(),
-            uses_javdatabase: settings.is_some_and(|library| library.scraper == "javdatabase"),
+            scraper: settings.map_or_else(|| "auto".to_owned(), |library| library.scraper),
         };
         let scope = Scope::library(media_root).map_err(|error| StorageError::Rejected {
             status: 400,
