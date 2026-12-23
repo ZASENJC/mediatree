@@ -1,8 +1,9 @@
 //! Files that are renamed while the library is listed (DIFF-111).
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File};
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use super::home::{Home, Numbers};
 
@@ -165,4 +166,25 @@ async fn diff_111_a_folder_where_only_other_files_change_is_settled() {
     let before = progress(&home);
     assert!(!home.scan().await.is_outdated);
     assert_eq!(progress(&home), before);
+}
+
+/// The time of a folder shows nothing about changes that follow each other quickly.
+#[tokio::test]
+async fn diff_111_a_folder_that_has_just_changed_is_listed_twice() {
+    let home = home().await;
+    let mut expected = progress(&home);
+    let films = home.media.join("Films");
+    let soon = SystemTime::now() + Duration::from_secs(3600);
+    let set_time = move |folder: &Path| File::open(folder).unwrap().set_modified(soon).unwrap();
+    set_time(&films);
+    let media = home.media.clone();
+    home.when_looked_at("Films/Bambi.mkv", move || {
+        fs::rename(media.join(episode(6)), films.join("six.mkv")).unwrap();
+        set_time(&films);
+        false
+    });
+    assert!(!home.scan().await.is_outdated);
+    let six = expected.remove(&episode(6)).unwrap();
+    expected.insert("Films/six.mkv".to_owned(), six);
+    assert_eq!(progress(&home), expected);
 }

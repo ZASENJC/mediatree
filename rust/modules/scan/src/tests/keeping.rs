@@ -38,16 +38,40 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a:p b:p", "out a; mv b a; scan; in a c", "a=b-b c=a-a"),
     ("a:pt b:p", "cp b a", "a=*-- b=b-b"),
     // A version of the same movie that a scan has seen under its own name.
-    ("S1E6.a:pt S1E6.b:", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.aaa"),
-    ("S1E6.a:p S1E6.b:t", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.a-a"),
-    ("S1E6.a:pt S1E6.b:pt", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.bbb"),
-    ("S1E6.a:t S1E6.b:p", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.b-b"),
-    ("S1E6.a: S1E6.b:t", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.bb-"),
-    ("S1E6.a: S1E6.b:", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.a--"),
     (
-        "S1E6.a:p S1E6.b:",
-        "cp S1E6.b S1E6.a",
-        "S1E6.a=S1E6.a-a S1E6.b=S1E6.b--",
+        "S1E6.x264:pt S1E6.x265:",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x26444",
+    ),
+    (
+        "S1E6.x264:p S1E6.x265:t",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x264-4",
+    ),
+    (
+        "S1E6.x264:pt S1E6.x265:pt",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x26555",
+    ),
+    (
+        "S1E6.x264:t S1E6.x265:p",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x265-5",
+    ),
+    (
+        "S1E6.x264: S1E6.x265:t",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x2655-",
+    ),
+    (
+        "S1E6.x264: S1E6.x265:",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x264--",
+    ),
+    (
+        "S1E6.x264:p S1E6.x265:",
+        "cp S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x264-4 S1E6.x265=S1E6.x265--",
     ),
     // The scan has seen a copy before the original was deleted.
     ("a:pt", "cp a b; scan; rm a", "b=aaa"),
@@ -63,6 +87,11 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a:pt", "ln a b; ln a c; scan; rm a; rm b", "c=aaa"),
     ("a:p", "cp a b; scan; mv b a", "a=a-a"),
     ("a:pt", "cp a b; scan; watch b; mv b a", "a=*-b"),
+    // A copy goes as well, and only one of the two has anything of the user's.
+    ("a:p", "cp a b; scan; cp a c; rm a; rm b", "c=a-a"),
+    ("b:p", "cp b a; scan; cp b c; rm a; rm b", "c=b-b"),
+    ("a:p", "cp a b; scan; cp a c; rm a; scan; rm b", "c=a-a"),
+    ("a:p", "cp a b; scan; cp a c; scan; rm a; rm b", "c=a-a"),
     // Another episode is no other version, not even when it was away for a while.
     ("S1E6:p S1E7:p", "mv S1E6 S1E7", "S1E7=S1E6-6"),
     (
@@ -149,14 +178,14 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a:pt b:p", "out a; scan; in a b", "b=aaa"),
     ("a: b:p", "out a; scan; in a b", "b=a--"),
     (
-        "S1E6.a:p S1E6.b:p",
-        "out S1E6.b; scan; rm S1E6.a; in S1E6.b S1E6.a",
-        "S1E6.a=S1E6.b-b",
+        "S1E6.x264:p S1E6.x265:p",
+        "out S1E6.x265; scan; rm S1E6.x264; in S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x265-5",
     ),
     (
-        "S1E6.a:p S1E6.b:t",
-        "out S1E6.b; scan; rm S1E6.a; in S1E6.b S1E6.a",
-        "S1E6.a=S1E6.a-a",
+        "S1E6.x264:p S1E6.x265:t",
+        "out S1E6.x265; scan; rm S1E6.x264; in S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x264-4",
     ),
     // It is back in its own place, as a copy, and another movie is gone from there.
     (
@@ -185,6 +214,12 @@ const CASES: &[(&str, &str, &str)] = &[
         "ln a c; scan; rm a; rm c; scan; new a",
         "a=a-a b=b--",
     ),
+    // Both links come back, and only one had progress. The other gets one row and keeps it.
+    (
+        "a:p b:",
+        "ln a c; scan; out a; out c; scan; in a a; in c c",
+        "a=a-a b=b-- c=*--",
+    ),
     // The user has cleared the progress of the link that is left.
     (
         "a:p b:",
@@ -198,6 +233,20 @@ const CASES: &[(&str, &str, &str)] = &[
         "a=b-b b=a-a",
     ),
     ("a:pt b:p", "save; out a; scan; load; in a c", "b=b-b c=aaa"),
+    // Of what a movie had at a path only the last version is known, so the one before that
+    // may take the place of another movie. Restoring a backup makes no difference.
+    ("a:p b:p", "out a; new a; scan; rm b; in a b", "a=a-a b=b-b"),
+    (
+        "a:p b:p",
+        "rm a; scan; save; new a; scan; out a; load; scan; new a; scan; rm b; in a b",
+        "a=a-a b=b-b",
+    ),
+    // Here it is still known to be of another movie, which the backup does not have.
+    (
+        "a:p b:p",
+        "rm a; scan; save; new a; scan; out a; load; scan; rm b; in a b",
+        "b=*--",
+    ),
     // It is from while a file was away, and the archive from after that.
     (
         "a:p b:",
@@ -366,10 +415,12 @@ async fn diff_111_progress_stays_with_its_file() {
             case.step(step).await;
         }
         // The second time nothing is left to be done.
+        let mut ids = None;
         for scan in 1..=2 {
             case.home.scan().await;
             let rows = case.rows();
-            if rows != *expected {
+            let before = ids.replace(case.home.rows());
+            if rows != *expected || before.is_some_and(|before| Some(before) != ids) {
                 wrong.push(format!(
                     "{files} | {steps} | {expected}: {rows} after {scan}"
                 ));

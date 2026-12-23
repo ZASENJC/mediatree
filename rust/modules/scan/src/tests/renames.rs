@@ -628,6 +628,32 @@ async fn diff_111_files_that_swap_their_names_during_a_scan_are_found_by_the_nex
     assert_eq!(home.rows(), expected);
 }
 
+/// The walk has passed `a` by then, but neither `m` nor `z`.
+#[tokio::test]
+async fn diff_111_a_new_file_that_takes_a_name_during_a_scan_gets_nothing() {
+    for (movie, to) in [
+        ("a/1.mkv", "z/old.mkv"),
+        ("m/1.mkv", "z/old.mkv"),
+        ("z/1.mkv", "z/old.mkv"),
+        ("z/1.mkv", "a/old.mkv"),
+    ] {
+        let home = Home::with(&["a/3.mkv", "m/4.mkv", "z/5.mkv", movie]);
+        home.scan().await;
+        home.watch(movie);
+        let progress = home.movie(movie).progress;
+        home.write("a/new.mkv", 12345, 99);
+        let [old, aside, new] = [movie, to, "a/new.mkv"].map(|name| home.media.join(name));
+        home.when_read("m", move || {
+            fs::rename(&old, aside).unwrap();
+            fs::rename(new, old).unwrap();
+        });
+        assert!(home.scan().await.is_outdated);
+        home.scan().await;
+        let found = [to, movie].map(|name| home.movie(name).progress);
+        assert_eq!(found, [progress, None], "{movie} to {to}");
+    }
+}
+
 /// A movie was removed, and another file gets its name when the scan has already looked for it.
 #[tokio::test]
 async fn diff_121_a_new_version_that_appears_during_a_scan_waits_for_the_next_one() {

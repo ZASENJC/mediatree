@@ -103,6 +103,12 @@ pub(crate) fn is_generic_folder(letters: &str) -> bool {
     GENERIC_FOLDERS.contains(&letters.to_lowercase().as_str())
 }
 
+/// `Lost` of `Lost Season 1`.
+pub(crate) fn without_season(name: &str) -> &str {
+    let title = SEASON.find(name).map(|season| &name[..season.start]);
+    title.map_or(name, str::trim_end)
+}
+
 /// An episode as its file name states it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EpisodeName {

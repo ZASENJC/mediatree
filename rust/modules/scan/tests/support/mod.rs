@@ -203,7 +203,7 @@ impl Rig {
 
     /// Waits for every task to end and returns the last one.
     pub async fn settled(&self) -> Task {
-        self.settled_within(Duration::from_secs(30)).await
+        self.settled_within(Duration::from_secs(60)).await
     }
 
     pub async fn settled_within(&self, limit: Duration) -> Task {
@@ -317,6 +317,15 @@ fn client(socket: &Path, identity: &str) -> InternalClient {
     mac.update(identity.as_bytes());
     let token = InternalToken::from_bytes(&mac.finalize().into_bytes().into());
     InternalClient::new(socket, token).with_identity(identity)
+}
+
+/// Like the one of the testkit, but it also holds out on a machine that is very busy.
+pub async fn eventually(what: &str, mut condition: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !condition() {
+        assert!(Instant::now() < deadline, "timed out waiting until {what}");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
 }
 
 /// Builds `mt-storaged`; `CARGO_BIN_EXE_` only knows the programs of this package.

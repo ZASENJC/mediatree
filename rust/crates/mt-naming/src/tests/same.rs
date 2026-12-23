@@ -2,7 +2,7 @@
 
 use crate::is_same_work;
 
-fn is_same(one: &str, other: &str, scraper: &str) -> bool {
+pub(super) fn is_same(one: &str, other: &str, scraper: &str) -> bool {
     let split = |path: &'static str| path.rsplit_once('/').unwrap_or(("", path));
     let (one, other) = (one.to_owned().leak(), other.to_owned().leak());
     let is_same = is_same_work(split(one), split(other), scraper);
@@ -13,12 +13,16 @@ fn is_same(one: &str, other: &str, scraper: &str) -> bool {
 #[test]
 fn diff_111_versions_of_the_same_work_are_recognised() {
     for (one, other) in [
-        ("Alien.mkv", "Alien.1979.2160p.UHD.BluRay.x265-GROUP.mkv"),
+        ("Alien.mkv", "Alien.2160p.UHD.BluRay.x265-GROUP.mkv"),
         (
             "电影/异形 (1979)/异形 (1979).mkv",
             "下载/异形.1979.1080p.mkv",
         ),
-        ("Alien.mkv", "Downloads/Alien.2160p.BluRay.x265-GROUP.mkv"),
+        (
+            "Alien/Alien.mkv",
+            "Downloads/Alien.2160p.BluRay.x265-GROUP.mkv",
+        ),
+        ("Dune (2021)/Dune.mkv", "Dune (2021)/Dune.2021.2160p.mkv"),
         ("Alien (1979)/movie.mkv", "Alien (1979)/movie [2160p].mkv"),
         ("Alien {tmdb-348}.mkv", "异形 {tmdb-348}.mkv"),
         ("异形 {tmdb-348}/异形.mkv", "Downloads/异形.2160p.mkv"),
@@ -27,8 +31,7 @@ fn diff_111_versions_of_the_same_work_are_recognised() {
             "Stranger Things [tmdbid=66732]/S01E01.mkv",
         ),
         ("Alien.CD1.mkv", "Alien CD1 1080p.mkv"),
-        ("1917 (2019).mkv", "下载/1917.2019.2160p.mkv"),
-        ("ABP-123.mkv", "下载/ABP-123.mkv"),
+        ("1917 (2019)/1917 (2019).mkv", "下载/1917.2019.2160p.mkv"),
         // Episodes. A folder counts where the name of the file says nothing.
         (
             "Lost/Lost - S01E01.mkv",
@@ -36,12 +39,30 @@ fn diff_111_versions_of_the_same_work_are_recognised() {
         ),
         ("Lost/Season 1/Lost - S01E01.mkv", "Lost/S01E01 Pilot.mkv"),
         ("Lost/Season 2/01.mkv", "Lost/Season 2/01 [1080p].mkv"),
-        ("[G] Lost [01][720p].mkv", "下载/[H] Lost [01][1080p].mkv"),
+        (
+            "Lost/[G] Lost [01][720p].mkv",
+            "下载/[G] Lost [01][1080p].mkv",
+        ),
+        (
+            "Lost/[G] Lost - 01 [1080p][5A1B2C3D].mkv",
+            "Lost/[G] Lost - 01 [2160p][3D2C1B5A].mkv",
+        ),
+        (
+            "某剧/某剧 第01集.mkv",
+            "下载/某剧.第一季.1080p/某剧.S01E01.1080p.mkv",
+        ),
         ("Lost/E01.mkv", "Lost/E01.1080p.mkv"),
         ("某剧/第01集.mkv", "下载/某剧 第1集.mkv"),
         ("S01E01.mkv", "S01E01.1080p.mkv"),
+        ("Lost/S01E01v2.mkv", "Lost/S01E01v3.1080p.mkv"),
+        // Another group has released it.
+        (
+            "某番/[ANi] 某番 - 05 [1080P].mkv",
+            "下载/[VCB-Studio] 某番 [05][1080p].mkv",
+        ),
+        ("[ANi] 某番 - 05.mkv", "[VCB-Studio] 某番 [05].mkv"),
         ("正在看/01.mkv", "正在看/01.1080p.mkv"),
-        ("Lost 01.mkv", "下载/Lost 01 [1080p].mkv"),
+        ("Lost 01.mkv", "Lost 01 [1080p].mkv"),
     ] {
         assert!(is_same(one, other, "auto"), "{one} | {other}");
     }
@@ -51,6 +72,34 @@ fn diff_111_versions_of_the_same_work_are_recognised() {
 fn diff_111_whatever_is_in_doubt_is_another_work() {
     for (one, other) in [
         ("Alien.mkv", "Bambi.mkv"),
+        // Only one says the year, or no folder confirms the title.
+        ("Dune.mkv", "Dune.2021.2160p.mkv"),
+        ("1917 (2019).mkv", "下载/1917.2019.2160p.mkv"),
+        ("Alien.mkv", "Downloads/Alien.2160p.mkv"),
+        ("Rocky/Rocky.mkv", "Rocky 2/Rocky.mkv"),
+        ("Lost 01.mkv", "下载/Lost 01 [1080p].mkv"),
+        ("正在看/第一集.mkv", "孤独摇滚/第一集.mkv"),
+        // What brackets say counts wherever they are.
+        ("狮子王 [1080p][动画].mkv", "狮子王 [1080p][真人].mkv"),
+        ("狮子王.1080p【动画】.mkv", "狮子王.1080p【真人】.mkv"),
+        ("狮子王 [1080p 动画].mkv", "狮子王 [1080p 真人].mkv"),
+        ("狮子王/狮子王.mkv", "狮子王 (真人)/狮子王.mkv"),
+        ("三体 (动画)/S01E01.mkv", "三体 (真人)/S01E01.mkv"),
+        ("[剧场版] 某番.mkv", "[TV] 某番.mkv"),
+        ("[ANi] 某番 - 05.mkv", "[VCB-Studio] 某番 [06].mkv"),
+        ("[ANi] 某番 - 05.mkv", "[VCB-Studio] 别番 [05].mkv"),
+        ("[ANi] 某番 [05][动画].mkv", "[ANi] 某番 [05][真人].mkv"),
+        ("[某番][05].mkv", "[别番][05].mkv"),
+        (
+            "[ANi] 某番 - 12.5 [1080p].mkv",
+            "[VCB-Studio] 某番 - 12.5 [1080p].mkv",
+        ),
+        ("[ANi] 某番 - 05.mkv", "下载/[VCB-Studio] 某番 [05].mkv"),
+        // Parts.
+        ("赤壁 {tmdb-12289} 上.mkv", "赤壁 {tmdb-12289} 下.mkv"),
+        ("Lost/S01E01-02.mkv", "Lost/S01E01.mkv"),
+        ("Lost/S01E01 Pilot.mkv", "Lost/S01E01 Pilot 2.mkv"),
+        ("Lost/S01E01 Pilot.mkv", "Lost/S01E01 Tabula Rasa.mkv"),
         ("Alien.mkv", "Alien 2.mkv"),
         ("Dune (1984).mkv", "Dune (2021).mkv"),
         ("Alien {tmdb-348}.mkv", "Alien {tmdb-349}.mkv"),

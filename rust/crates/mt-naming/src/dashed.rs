@@ -31,6 +31,8 @@ py_regex! {
 pub(crate) struct DashedEpisode {
     /// Where the title is, without the release group and the season.
     pub title: Range<usize>,
+    /// Where the number ends.
+    pub end: usize,
     pub season: Option<i64>,
     /// `None` when it is no whole number from 1 on: 12.5 is not episode 12.
     pub number: Option<u32>,
@@ -59,6 +61,7 @@ pub(crate) fn dashed_episode(name: &str) -> Option<DashedEpisode> {
     let season = SEASON.find(before);
     Some(DashedEpisode {
         title: start..start + season.as_ref().map_or(span.start, |season| season.start),
+        end: start + span.end,
         season: season.and_then(|season| read_season(&before[season])),
         number: whole,
         label: match whole {

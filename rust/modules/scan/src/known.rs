@@ -11,9 +11,9 @@ use mt_store::removed::{self, RemovedMovie, TakenBack};
 use storage_api::args::{Fingerprint, MovieMove, RemovedFile};
 
 use crate::listing::{has_fixed_number, list_videos, Videos};
-use crate::offline::{is_missing, judge, Verdict};
+use crate::offline::{is_missing, is_not_found, judge, Verdict};
 use crate::pairing::{content, find_changes, instance, Changes, Content, Files};
-use crate::record::{Record, Seen, Snapshot, CLOCK_SET};
+use crate::record::{fingerprint, Record, Seen, Snapshot, CLOCK_SET};
 use crate::volumes::{volume_of, Volumes};
 use crate::walk::{normalize, Library};
 
@@ -242,10 +242,15 @@ impl Known {
             return self.rows.values().all(|row| row != path);
         }
         let is_same = |other: &Fingerprint| content(other) == content(file);
-        let renamed = self.files.iter().filter(|(_, known)| is_same(known));
+        let known = self.files.iter().filter(|(_, known)| is_same(known));
+        // Another file may have got the old name by now.
+        let has_left = |path: &String| match fs.stat(path) {
+            Ok(stat) => !is_same(&fingerprint(&stat)),
+            Err(error) => is_not_found(&error),
+        };
         let mut removed = self.removed.iter();
         self.lost.contains(&content(file))
-            || renamed.into_iter().any(|(path, _)| is_missing(fs, path))
+            || known.into_iter().any(|(path, _)| has_left(path))
             || removed.any(|movie| movie.path == path || movie.file.as_ref().is_some_and(is_same))
     }
 

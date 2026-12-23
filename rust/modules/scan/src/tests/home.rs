@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -131,8 +131,9 @@ impl Home {
     }
 
     /// Runs `change` when the walk of the next scan reads a folder, which it has already
-    /// listed before.
+    /// listed before. All folders get an old time, or they would be listed twice.
     pub fn when_read(&self, name: &str, change: impl FnOnce() + Send + 'static) {
+        age(&self.media);
         let folder = self.folder(name);
         *self.disks.change.lock().unwrap() = Some((folder, 1, Box::new(change)));
     }
@@ -224,6 +225,17 @@ impl Home {
     pub fn hide_mounts(&self) {
         self.disks.is_silent.store(true, Ordering::Relaxed);
     }
+}
+
+/// Gives the folder and those in it an old time.
+pub(super) fn age(folder: &Path) {
+    for entry in fs::read_dir(folder).unwrap().map(Result::unwrap) {
+        if entry.file_type().unwrap().is_dir() {
+            age(&entry.path());
+        }
+    }
+    let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    File::open(folder).unwrap().set_modified(modified).unwrap();
 }
 
 /// Moves a file to another disk, or what looks like that: it gets another inode.

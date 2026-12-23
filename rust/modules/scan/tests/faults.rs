@@ -5,10 +5,9 @@ mod support;
 use std::fs;
 use std::time::Duration;
 
-use sdk::testkit::eventually;
 use sdk::{EventType, TaskState};
 use serde_json::json;
-use support::Rig;
+use support::{eventually, Rig};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_library_survives_renames_deletions_and_a_lost_mount() {
