@@ -80,7 +80,7 @@ flowchart TB
 
 | 单元 | 路由数 | Python 来源 | 状态 |
 |---|---:|---|---|
-| `modules/catalog` | 30 | `database.py` | 完成 |
+| `modules/catalog` | 31 | `database.py` | 完成 |
 | `modules/user-state` | 3 | `database.py` | 完成 |
 | `modules/scan` | 3 | `scanner.py`、`services/folders.py` | 完成；改名与移动的配对按复验结果修改中 |
 | `modules/watcher` | 0 | `watcher.py`、`auto_scrape.py` | 完成 |
@@ -89,12 +89,12 @@ flowchart TB
 | `modules/media-probe` | 1 | `stream.py` | 完成 |
 | `modules/playback` | 3 | `stream.py`、`routers/media.py` | 完成 |
 | `modules/subtitles` | 11 | `subtitles.py` | 完成 |
-| `modules/backup` | 3 | `routers/backup.py` | 完成，评审中 |
+| `modules/backup` | 9 | `routers/backup.py` | 完成，评审中 |
 | `modules/updater` | 5 | `updater.py` | 完成，真实更新演练通过；评审中 |
 | `crates/mt-naming`、`mt-localmeta` | — | `anime_naming.py`、`title_match.py` | 完成 |
 | `plugins/{bangumi,tmdb,javdatabase}` | — | `bangumi.py`、`tmdb.py`、`javdb.py` | 完成；共用代码在 `plugins/support` |
 
-`catalog` 与 `subtitles` 的路由数含新增接口。
+`catalog`、`subtitles` 与 `backup` 的路由数含新增接口。
 
 ### 前端
 
