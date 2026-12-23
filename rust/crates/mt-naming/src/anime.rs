@@ -81,6 +81,7 @@ py_regex! {
     E = r"(?i)(?:^|[\s._-])E(?P<ep>\d{1,4})(?:(?m:$)|[\s._-])";
     E_DOUBLE = r"(?i)(?:^|[\s._-])E(?P<ep>\d{1,4})[-_.]?(\d{1,4})\b";
     CN_EP = r"第\s*(?P<ep>\d{1,4})\s*[集話话]";
+    CN_WORD_EP = r"第\s*[一二三四五六七八九十百千零〇两]+\s*[集話话]";
     HASH_EP = r"[#＃]\s*(?P<ep>\d{1,4})\b";
     VOL = r"(?i)\bV[Oo][Ll]\.?\s*(?P<ep>\d{1,3})\b";
 
@@ -344,6 +345,12 @@ pub struct AnimeNameInfo {
     /// `EP05`. For `EP12.5` and `EP00` there is no `episode`.
     pub episode_label: String,
     pub display_title: String,
+}
+
+/// Whether a name has an episode like `第一集`, for which no number is stored.
+#[must_use]
+pub fn has_episode_in_words(name: &str) -> bool {
+    CN_WORD_EP.is_match(name)
 }
 
 #[must_use]

@@ -121,7 +121,8 @@ fn replace_stills(row: &mut Value) {
         row["cover_local"] = "fixtures/media/Anime/葬送的芙莉莲/poster.jpg".into();
     } else if cover.ends_with("第一集.jpg") && !video.ends_with("第一集.mkv") {
         row["cover_local"] = Value::Null;
-    } else if !cover.is_empty() && !is_named_cover(cover, video) {
+    } else if cover.ends_with("第一集.jpg") || !cover.is_empty() && !is_named_cover(cover, video)
+    {
         row["other_cover"] = row["cover_local"].take();
     }
 }
