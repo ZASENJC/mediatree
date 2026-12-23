@@ -31,6 +31,13 @@
 
 `revision` 大于 `after` 立即返回，否则等到有变化或 `wait_ms` 到期（到期返回当前内容）。任何状态、代次变化都让 `revision` 加一。gateway 循环长轮询；连不上 host 时保留现有路由表并每 500 ms 重试。host 自己的公开路由固定转发到 host socket。
 
+### 2.1 整个版本是否能用
+
+`GET /internal/ready` 不要求身份（套接字目录只有当前用户能进），返回 `{"restoring": bool, "missing": [{"id","trouble","reason"}]}`，内容是应用自带的服务里还不能用的那些，用户停用的不算。
+
+命令 `mt-host ready [忽略的模块…]` 读它。完整镜像更新时，旧容器里的更新器用 `docker exec` 在新容器里执行，所以**退出码和两行输出以后不能再改**：`0` 全部就绪、`3` 还在启动、`4` 有服务放弃了、`5` 正在撤销没做完的恢复、`1` 问不到；第一行是没就绪的服务名，第二行是原因。
+同理，`data/updates/docker-update.result` 由旧版本写、新版本读：第一行 `watching`、`done` 或 `rolled back`，后面是原因。
+
 ## 3. 账号与配置写入
 
 ### 3.1 判定（取代 CCR-006 / 008 的来源证明）
