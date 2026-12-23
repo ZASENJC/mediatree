@@ -7,7 +7,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
-use std::fs;
+use std::fs::{self, File};
+use std::io;
 use std::path::Path;
 
 use rusqlite::{Connection, ErrorCode as SqliteCode};
@@ -35,7 +36,10 @@ pub(super) fn prepare(source: &Path, copy: &Path, live_page_size: u64) -> Result
     if fs::metadata(source).map_err(io_error)?.len() == 0 {
         return Err(rejected("the file is empty"));
     }
-    fs::copy(source, copy).map_err(io_error)?;
+    // Only the content: the source may be read-only.
+    File::open(source)
+        .and_then(|mut from| io::copy(&mut from, &mut File::create(copy)?))
+        .map_err(io_error)?;
     let conn = Connection::open(copy).map_err(unreadable)?;
 
     let page_size = read_page_size(&conn).map_err(|error| rejected(error.message))?;

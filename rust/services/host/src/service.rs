@@ -15,7 +15,7 @@ use crate::capabilities::Registry;
 use crate::children;
 use crate::http::{lock, router, AppState};
 use crate::launcher::releases::{Progress, Releases};
-use crate::logs::{note, LogFile, LogLevel};
+use crate::logs::{local_zone, note, LogFile, LogLevel};
 use crate::modules::admit;
 use crate::run_dir::{self, RunDir};
 use crate::signals::Stopping;
@@ -61,6 +61,10 @@ pub async fn serve(mut config: BootstrapConfig) -> Result<(), Failure> {
     let host = bootstrap(&config).map_err(|e| e.to_string())?;
     let text = format!("套接字目录：{}", run_dir.path().display());
     note(&host.log, LogLevel::Info, &text);
+    if local_zone().is_none() {
+        let text = "无法识别 TZ 或 /etc/localtime 里的时区，日志时间按 UTC 显示";
+        note(&host.log, LogLevel::Warning, text);
+    }
     let supervisor = host.supervisor.clone();
     let recorder = Recorder {
         events: Some(host.state.events.clone()),

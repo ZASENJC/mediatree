@@ -107,6 +107,10 @@ async fn diff_110_a_mount_that_is_gone_keeps_its_rows() {
             home.mount("disks/nas", id);
         }
         fs::remove_file(home.media.join("disks/nas/Show/0.mkv")).unwrap();
+        // It may still be on a disk that has not come back.
+        home.scan().await;
+        assert!(home.rows().contains_key("disks/nas/Show/0.mkv"), "{state}");
+        home.wait(30);
         home.scan().await;
         let mut expected = before;
         expected.remove("Local/0.mkv");
@@ -329,6 +333,8 @@ async fn diff_110_an_emptied_folder_counts_as_offline_only_without_a_record() {
     }
     keeps_rows(&home, &before, &about(&home, "Show", EMPTY, 18)).await;
     fs::remove_dir(home.media.join("Show")).unwrap();
+    home.scan().await;
+    home.wait(30);
     let summary = home.scan().await;
     assert_eq!((summary.removed, summary.cleanup_skipped), (18, None));
 
@@ -386,6 +392,7 @@ async fn diff_110_merged_rows_do_not_hide_a_loss() {
     let home = home(&[("disk1", 30), ("Old", 32)]);
     home.scan().await;
     let mut expected = home.rows();
+    expected.keys().for_each(|name| home.watch(name));
     for index in 0..30 {
         let (from, to) = (format!("disk1/{index}.mkv"), format!("disk2/{index}.mkv"));
         copy(&home, &from, &to);
@@ -497,13 +504,13 @@ async fn diff_110_a_damaged_record_is_replaced_by_its_backup() {
     home.scan().await;
     let intact = fs::read_to_string(&home.records()[0]).unwrap();
     let foreign = intact.replacen("/media", "/other", 1);
-    let old = intact.replacen("\"version\":2", "\"version\":1", 1);
+    let old = intact.replacen("\"version\":3", "\"version\":2", 1);
     assert!(foreign != intact && old != intact);
     let deleted = home.media.join("Local/0.mkv");
     for damaged in [
         None,
         Some(""),
-        Some("{\"version\":2"),
+        Some("{\"version\":3"),
         Some(&foreign),
         Some(&old),
     ] {
@@ -527,7 +534,7 @@ async fn diff_110_a_damaged_record_is_replaced_by_its_backup() {
         let written = home
             .records()
             .map(|record| fs::read_to_string(record).unwrap());
-        assert!(written[0] == written[1] && written[0].contains("\"version\":2"));
+        assert!(written[0] == written[1] && written[0].contains("\"version\":3"));
 
         assert_eq!(home.scan().await.removed, 1);
         home.write("Local/0.mkv", 1, 0);
@@ -569,9 +576,9 @@ async fn diff_121_rows_stay_when_they_cannot_be_archived() {
     home.scan().await;
     let before = home.rows();
     home.park("Show/1.mkv");
-    home.store.refuses_removals.store(true, Ordering::Relaxed);
+    home.store.refuses_archive.store(true, Ordering::Relaxed);
     keeps_rows(&home, &before, "没有空间").await;
-    home.store.refuses_removals.store(false, Ordering::Relaxed);
+    home.store.refuses_archive.store(false, Ordering::Relaxed);
     assert_eq!(home.scan().await.removed, 1);
 }
 

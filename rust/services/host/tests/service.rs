@@ -105,6 +105,7 @@ impl Host {
             .env("MEDIATREE_BASE_DIR", dir.join("app"))
             .env("DATA_DIR", &data)
             .env("MT_LISTEN", "127.0.0.1:39160")
+            .env("TZ", "XXX-13:45")
             .env("TMDB_ACCESS_TOKEN", "do-not-pass-on")
             .stdin(Stdio::null())
             .stderr(errors)
@@ -300,6 +301,19 @@ fn the_host_runs_an_application_from_start_to_stop() {
     let log = std::fs::read_to_string(host.data.join("logs/mediatree.log")).expect("log");
     assert!(log.contains("模块 broken 不启动"), "{log}");
     assert!(!sockets.exists());
+
+    // In the user's time zone, and the same for `docker logs`.
+    let zone = jiff::tz::TimeZone::posix("XXX-13:45").expect("zone");
+    let printed = std::fs::read_to_string(dir.path().join("stderr")).expect("stderr");
+    for line in log.lines() {
+        let time = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M:%S", &line[..19]);
+        let time = zone.to_timestamp(time.expect("time")).expect("time");
+        let age = jiff::Timestamp::now().duration_since(time).as_secs();
+        assert!((0..60).contains(&age), "{line}");
+        assert!(printed.contains(line), "{line}");
+    }
+    let first = printed.lines().next().expect("the launcher's line");
+    assert!(first.contains(" [INFO] host: 启动 "), "{first}");
 }
 
 #[test]
@@ -360,6 +374,7 @@ fn a_socket_directory_that_cannot_be_used_is_reported() {
     assert!(errors.contains("无法准备套接字目录"), "{errors}");
 }
 
+/// DIFF-135.
 #[test]
 fn an_update_takes_over_and_one_that_fails_is_undone() {
     let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
@@ -382,7 +397,7 @@ fn an_update_takes_over_and_one_that_fails_is_undone() {
     ] {
         assert_eq!(host.environment("updater", name), value, "{name}");
     }
-    assert_eq!(host.release("starting"), "1.3.00 1\n");
+    assert!(host.release("starting").starts_with("1.3.00 1"));
 
     // Its supervisor finds that it cannot work.
     host.install("1.4.00", Some("exit 3\n"));
@@ -419,6 +434,39 @@ fn a_version_that_keeps_crashing_gives_way_to_the_image() {
         "{failed}"
     );
     assert!(host.stop().success());
+}
+
+/// The user's machine loses its power several times while a good version is on trial.
+#[test]
+#[cfg(target_os = "linux")]
+fn a_new_version_survives_power_cuts() {
+    let dir = tempfile::tempdir_in("/tmp").expect("tempdir");
+    application(&dir.path().join("app"), "1.2.00\n");
+    let mut host = Host::start(dir.path());
+    host.wait_for("gateway", 1);
+    host.install("1.3.00", None);
+    assert!(host.stop().success());
+    for start in 2..7 {
+        host = Host::start(dir.path());
+        host.wait_for("gateway", start);
+        let used = host.environment("updater", "MEDIATREE_APP_SOURCE");
+        assert_eq!(used, "app-package", "start {start}");
+        let running = host.started();
+        host.process.kill().expect("kill");
+        host.process.wait().expect("wait");
+        for (_, pid) in running {
+            wait("everything to end", Duration::from_secs(10), || {
+                (!runs(&pid)).then_some(())
+            });
+        }
+        // The next start happens after the machine's.
+        let record = host.release("starting");
+        let mut words: Vec<&str> = record.split_whitespace().collect();
+        assert_eq!(words.len(), 3, "{record}");
+        words[2] = "earlier";
+        write(&host.releases("starting"), &words.join(" "));
+    }
+    assert_eq!(host.release("failed"), "");
 }
 
 #[test]
@@ -459,20 +507,24 @@ fn nothing_outlives_a_supervisor_that_is_killed() {
 
 #[test]
 fn a_version_that_lacks_a_module_is_undone_with_its_reason() {
-    is_undone("modules/updater/bin/mod-updater", None, "updater（");
+    is_undone(
+        "modules/updater/bin/mod-updater",
+        None,
+        "updater 无法启动：",
+    );
 }
 
 #[test]
 #[ignore = "takes more than half a minute"]
 fn a_version_whose_public_server_keeps_failing_is_undone_with_its_reason() {
-    is_undone("bin/mt-gateway", Some("exit 9\n"), "gateway（");
+    is_undone("bin/mt-gateway", Some("exit 9\n"), "gateway 反复启动失败：");
 }
 
 #[test]
 #[ignore = "takes more than half a minute"]
 fn a_version_with_a_module_that_keeps_failing_is_undone_with_its_reason() {
     let module = "modules/catalog/bin/mod-catalog";
-    is_undone(module, Some("exit 9\n"), "catalog（");
+    is_undone(module, Some("exit 9\n"), "catalog 反复启动失败：");
 }
 
 /// Installs a version in which `program` is missing, or runs `commands`. The version before
@@ -492,7 +544,7 @@ fn is_undone(program: &str, commands: Option<&str>, reason: &str) {
     let failed = wait("the failure", Duration::from_secs(60), || {
         Some(host.release("failed")).filter(|failed| !failed.is_empty())
     });
-    let expected = format!("1.3.00\n无法启动：{reason}");
+    let expected = format!("1.3.00\n{reason}");
     assert!(failed.starts_with(&expected), "{failed}");
     let before = host.started().len();
     wait("the version before", Duration::from_secs(30), || {

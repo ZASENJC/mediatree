@@ -25,8 +25,8 @@ fn container(rig: &Rig) -> Value {
         "Name": "/mediatree", "Image": "sha256:0ld",
         "Config": {
             "User": "1000:1000", "StopTimeout": 30,
-            "Env": ["AUTH_USER=admin", format!("AUTH_PASS={SECRET}"), "COMPOSE_FILE=/compose.yml"],
-            "Labels": { "owner": "home" },
+            "Env": ["BUILT_IN=1", "AUTH_USER=admin", format!("AUTH_PASS={SECRET}"), "COMPOSE_FILE=/compose.yml"],
+            "Labels": { "version": "1.1.01", "owner": "home" },
         },
         "HostConfig": {
             "PortBindings": { "80/tcp": [{ "HostIp": "127.0.0.1", "HostPort": "27580" }] },
@@ -42,7 +42,9 @@ fn container(rig: &Rig) -> Value {
             mount("bind", "", "/host/movies", "/media/movies", "ro"),
             mount("volume", "", "/var/lib/docker/volumes/y", "/anonymous", ""),
             mount("bind", "", "/tmp/old.yml", "/compose.yml", ""),
+            mount("bind", "", "/var/run/docker.sock", rig.environment.docker_socket.to_str().unwrap(), ""),
         ],
+        "NetworkSettings": { "Networks": { "media_net": {}, "proxy": { "Aliases": ["tree"] } } },
     })
 }
 
@@ -100,9 +102,11 @@ async fn a_container_is_replaced_with_all_its_settings() {
     .await;
 
     let data = rig.environment.data.display();
-    let run = [
-        "run -d --name mediatree --restart unless-stopped -p 127.0.0.1:27580:80",
+    let socket = rig.environment.docker_socket.display();
+    let create = [
+        "create --name mediatree_mediatree_next --restart unless-stopped -p 127.0.0.1:27580:80",
         &format!("-v mediatree_data:{data}:z -v /host/movies:/media/movies:ro"),
+        &format!("-v /var/run/docker.sock:{socket}"),
         &format!("-e AUTH_USER=admin -e AUTH_PASS={SECRET}"),
         "--network media_net --privileged --cap-add SYS_NICE --user 1000:1000",
         "--group-add video --group-add 992 --security-opt no-new-privileges:true --init",
@@ -117,10 +121,13 @@ async fn a_container_is_replaced_with_all_its_settings() {
     };
     let order = [
         &format!("pull {IMAGE}"),
+        &create,
+        "network connect --alias tree proxy mediatree_mediatree_next",
         "helper",
+        "stop mediatree",
         "rename mediatree mediatree_mediatree_prev",
-        "stop mediatree_mediatree_prev",
-        &run,
+        "rename mediatree_mediatree_next mediatree",
+        "start mediatree",
         "inspect -f {{.State.Running}} mediatree",
     ]
     .map(position);
@@ -141,20 +148,21 @@ async fn a_container_is_replaced_with_all_its_settings() {
             .collect::<Vec<_>>(),
         mounts
     );
-    assert!(docker
-        .read("out/updates/docker-update.log")
-        .contains("new container stayed up"));
+    let log = docker.read("out/updates/docker-update.log");
+    assert!(log.contains("new container stayed up"));
+    // DIFF-138：换容器的脚本里没有密码，`docker inspect` 助手容器也看不到。
+    assert!(!docker.read("script").contains("s3cr3t"));
     assert_secret_is_hidden(&rig, &reply);
     let logs = status["logs"].to_string();
     assert!(
-        logs.contains("AUTH_PASS=***") && logs.contains("docker run"),
+        logs.contains("AUTH_PASS=***") && logs.contains("docker create"),
         "{logs}"
     );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_container_that_does_not_stay_up_is_rolled_back() {
-    for (fault, value) in [("running", "false"), ("restarts", "2"), ("run_exit", "125")] {
+    for (fault, value) in [("running", "false"), ("restarts", "2"), ("start_exit", "1")] {
         let (rig, docker) = prepared(container).await;
         docker.set(fault, value);
         assert_eq!(update(&rig.app().await).await.status, 200);
@@ -204,9 +212,10 @@ async fn a_compose_project_is_updated_in_place() {
     ] {
         assert!(compose.contains(line), "{line} is not in\n{compose}");
     }
-    let started = docker.calls().iter().any(|call| {
-        call.starts_with("compose") && call.ends_with("/c.yml --project-name media up -d")
-    });
+    let started = docker
+        .calls()
+        .iter()
+        .any(|call| call.starts_with("compose") && call.ends_with(" --project-name media up -d"));
     assert!(started, "{:#?}", docker.calls());
     assert_eq!(
         docker.read("used-previous.yml"),
@@ -266,6 +275,7 @@ async fn diff_125_the_answer_does_not_wait_for_the_helper() {
 async fn nothing_is_replaced_when_a_step_before_fails() {
     for (fault, expected, message) in [
         ("pull_exit", 502, "镜像拉取失败"),
+        ("create_exit", 500, "无法创建新版本容器，当前服务未受影响。"),
         ("helper_exit", 500, "无法启动更新助手容器"),
         ("inspect.json", 500, "Cannot inspect running container."),
     ] {
@@ -278,15 +288,74 @@ async fn nothing_is_replaced_when_a_step_before_fails() {
         let status = rig.status();
         assert_eq!(status["status"], "error");
         assert_eq!(status["message"], detail(&reply));
-        let touched = |call: &String| call.starts_with("re") || call.starts_with("run");
+        let touched = |call: &String| {
+            let harmless = ["inspect", "image", "pull", "create", "network", "helper"];
+            let unused = call == "rm -f mediatree_mediatree_next";
+            !unused && !harmless.iter().any(|start| call.starts_with(start))
+        };
         assert!(!docker.calls().iter().any(touched), "{fault}");
         assert_secret_is_hidden(&rig, &reply);
         // 失败之后可以重试。
         docker.set("pull_exit", "0");
         docker.set("helper_exit", "0");
+        docker.set("create_exit", "0");
         docker.set("inspect.json", &json!([container(&rig)]).to_string());
         assert_eq!(update(&app).await.status, 200, "{fault}");
     }
+}
+
+/// DIFF-137：有保留不了的设置就不更新，镜像也不拉取，并告诉用户手动更新的命令。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_137_a_container_with_unknown_settings_is_left_alone() {
+    for compose in [false, true] {
+        let (rig, docker) = prepared(|rig| {
+            let mut settings = if compose {
+                managed_by_compose(rig)
+            } else {
+                container(rig)
+            };
+            settings["HostConfig"]["StorageOpt"] = json!({ "size": "1G" });
+            settings
+        })
+        .await;
+        let reply = update(&rig.app().await).await;
+        assert_eq!(reply.status, 409, "{}", reply.text());
+        let message = detail(&reply);
+        assert!(
+            message.contains("HostConfig.StorageOpt。为了不丢掉它们，没有开始更新"),
+            "{message}"
+        );
+        let command = if compose {
+            "docker compose -p media"
+        } else {
+            "docker pull zasenjc/mediatree:1.2.00"
+        };
+        assert!(message.contains(command), "{message}");
+        assert_eq!(rig.status()["message"], message);
+        let calls = docker.calls();
+        assert!(
+            calls.iter().all(|call| call.contains("inspect")),
+            "{calls:#?}"
+        );
+        assert_secret_is_hidden(&rig, &reply);
+    }
+}
+
+/// DIFF-137：共用别的容器的网络时，主机名会指向那个容器，不能把它换成 MediaTree。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_137_another_container_is_never_replaced() {
+    let (rig, docker) = prepared(|rig| {
+        let mut other = container(rig);
+        other["Mounts"] = json!([]);
+        other
+    })
+    .await;
+    let reply = update(&rig.app().await).await;
+    assert_eq!(reply.status, 500, "{}", reply.text());
+    assert!(docker
+        .calls()
+        .iter()
+        .all(|call| call.starts_with("inspect")));
 }
 
 #[tokio::test(flavor = "multi_thread")]

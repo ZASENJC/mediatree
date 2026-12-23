@@ -33,7 +33,9 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 ### Fixed
 
 - Movies stored directly in a library's root folder are now scraped and listed on the home page
-- Downloading a backup from Settings works
+- Downloading a backup from Settings works. Downloaded backups no longer pile up on the server
+- Replacing the full Docker image from Settings keeps ports, networks, resource limits and passwords containing `$`. If a setting cannot be kept, nothing is changed and the manual command is shown
+- Logs use the local time zone (set `TZ` in `.env`)
 - Title, year, duration and movie IDs from NFO files are used. Movies with an NFO and a poster also get cast, ratings and descriptions online, and what the NFO says is kept
 - External subtitles in GBK and Big5 are readable
 - Covers can be replaced from an image link
@@ -52,10 +54,11 @@ The backend is being rewritten from Python to Rust. It is still in integration t
 ### Before you upgrade
 
 - A full Docker image update is required; the app package cannot be used
-- Before upgrading, stop the container and copy the whole data directory, or make a "core" backup in the old version. A "full" backup made by the old version can miss recent data, so do not rely on it
+- Before upgrading, stop the container and copy the whole data directory. A "full" backup made by the old version can miss recent data, so do not rely on it
 - Uploaded Python scraper plugins stop working and must be rewritten in the new format. Built-in sources are not affected
 - The first metadata run after upgrading completes movies that used to be skipped. In a large library this takes a while; the task center shows its progress and can cancel it
 - The first scan after upgrading records file identities. Renames and moves are recognized from the second scan on
+- Memory use is higher: about 180 MB, up from about 65 MB. Check that small devices have room
 
 ---
 

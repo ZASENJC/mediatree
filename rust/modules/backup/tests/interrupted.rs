@@ -4,6 +4,8 @@ mod support;
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::Request;
@@ -11,11 +13,17 @@ use backup::Backup;
 use mt_store::removed::{library_folder, now_ms};
 use sdk::testkit::{eventually, ModuleProcess};
 use sdk::{EventType, InternalClient};
-use serde_json::json;
-use support::{count, detail, download, upload, Rig};
+use serde_json::{json, Value};
+use support::{count, detail, download, upload, Damage, Rig};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_mod-backup");
 const COVERS: usize = 300;
+
+#[derive(Clone, Default)]
+struct Hold {
+    worked: Arc<AtomicBool>,
+    released: Arc<AtomicBool>,
+}
 
 /// 一份完整备份，以及备份之后又改过的数据目录。
 struct Library {
@@ -91,6 +99,23 @@ impl Library {
             let body = answer.into_body().collect().await.ok()?.to_bytes();
             Some((status, String::from_utf8(body.to_vec()).unwrap()))
         })
+    }
+
+    /// storaged 收到恢复命令后，先做 `work`，然后一直不回答，直到返回的开关打开。
+    fn hold_the_answer(&self, work: impl Fn(&Value) + Send + Sync + 'static) -> Hold {
+        let hold = Hold::default();
+        let shared = hold.clone();
+        self.rig.world.storaged().on("admin.restore", move |args| {
+            tokio::task::block_in_place(|| {
+                work(args);
+                shared.worked.store(true, Ordering::SeqCst);
+                while !shared.released.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+            Err((503, String::new()))
+        });
+        hold
     }
 
     fn journals(&self) -> Vec<PathBuf> {
@@ -281,6 +306,76 @@ async fn killed_during_the_swap_follows_what_storaged_did() {
     library.settled().await;
     assert!(!library.was_restored());
     assert_eq!(library.announcements(), before);
+}
+
+/// 恢复损坏的库时，换成功的标志是新增一个留底文件夹，`.pre-restore` 不变。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_power_cut_right_after_the_commit_keeps_new_covers_with_the_new_database() {
+    let library = Library::new(0).await;
+    let mut generation = 0;
+    for damaged in [false, true, true] {
+        let before = library.announcements();
+        let copies = library.rig.damaged_copies().len();
+        if damaged {
+            library.rig.damage(Damage::Header);
+        }
+        generation += 1;
+        let mut process = library.spawn(generation).await;
+        let storaged = Arc::clone(&library.rig.storaged);
+        let hold = library.hold_the_answer(move |args| {
+            storaged.command("backup", "admin.restore", args).unwrap();
+        });
+        let _answer = library.restore(process.client());
+        reached("the commit", || hold.worked.load(Ordering::SeqCst)).await;
+        process.kill();
+        hold.released.store(true, Ordering::SeqCst);
+        assert_eq!(library.journals().len(), 1);
+
+        generation += 1;
+        let _process = library.spawn(generation).await;
+        library.settled().await;
+        assert!(library.was_restored(), "damaged: {damaged}");
+        assert_eq!(library.announcements(), before + 1);
+        let expected = copies + usize::from(damaged);
+        assert_eq!(library.rig.damaged_copies().len(), expected);
+        library.change();
+    }
+
+    // 断在提交之前：以前的留底文件夹不能当成这次的。
+    let content = library.rig.damage(Damage::Header);
+    let before = library.announcements();
+    let mut process = library.spawn(generation + 1).await;
+    let hold = library.hold_the_answer(|_| {});
+    let _answer = library.restore(process.client());
+    reached("the command", || hold.worked.load(Ordering::SeqCst)).await;
+    process.kill();
+    hold.released.store(true, Ordering::SeqCst);
+    let _process = library.spawn(generation + 2).await;
+    library.settled().await;
+    assert_eq!(fs::read(library.rig.database()).unwrap(), content);
+    assert_eq!(library.announcements(), before);
+    let cover = library.rig.data.join("covers/ab/0.jpg");
+    assert_eq!(fs::read_to_string(cover).unwrap(), "current");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_answer_still_tells_where_the_damaged_database_is() {
+    let library = Library::new(0).await;
+    library.rig.damage(Damage::Movies);
+    let process = library.spawn(1).await;
+    let storaged = Arc::clone(&library.rig.storaged);
+    let hold = library.hold_the_answer(move |args| {
+        storaged.command("backup", "admin.restore", args).unwrap();
+    });
+    hold.released.store(true, Ordering::SeqCst);
+    let (status, body) = library.restore(process.client()).await.unwrap().unwrap();
+    assert_eq!(status, 200, "{body}");
+    let kept = library.rig.damaged_copies().pop().unwrap();
+    assert!(
+        body.contains(kept.file_name().unwrap().to_str().unwrap()),
+        "{body}"
+    );
+    assert!(library.was_restored());
 }
 
 #[tokio::test(flavor = "multi_thread")]

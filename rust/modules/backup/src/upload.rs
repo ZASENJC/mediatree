@@ -28,8 +28,8 @@ pub async fn restore(
         }
     }
     let (source, staging) = received?;
-    let orphans = module.restore(source, Some(staging)).await?;
-    Ok(succeeded("Backup restored successfully", orphans))
+    let restored = module.restore(source, Some(staging)).await?;
+    Ok(succeeded("Backup restored successfully", restored).await)
 }
 
 async fn receive(

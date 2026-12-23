@@ -25,7 +25,9 @@ case "$1" in
     echo "AUTH_PASS=hunter2"
     if [ "$(value pull_exit 0)" != 0 ]; then echo "manifest unknown" >&2; exit 1; fi
     ;;
-  image) exit "$(value image_exit 0)" ;;
+  image)
+    if [ "$3" = docker:cli ]; then exit "$(value image_exit 0)"; fi
+    value image.json '[{"Config":{"Env":["BUILT_IN=1"],"Labels":{"version":"1.1.01"}}}]' ;;
   inspect)
     case "$*" in
       *State.Running*) value running true ;;
@@ -35,7 +37,8 @@ case "$1" in
     esac
     ;;
   rename) exit "$(value rename_exit 0)" ;;
-  run) exit "$(value run_exit 0)" ;;
+  create) [ "$(value create_exit 0)" = 0 ] || { echo "address in use AUTH_PASS=hunter2" >&2; exit 125; } ;;
+  start) exit "$(value start_exit 0)" ;;
   compose)
     cp "$3" "$state/used-$(basename "$3")"
     case "$3" in */c.yml) exit "$(value compose_exit 0)" ;; esac

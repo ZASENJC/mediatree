@@ -2,6 +2,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use jiff::Timestamp;
+
 /// Milliseconds since the Unix epoch.
 #[must_use]
 pub fn now_ms() -> i64 {
@@ -15,9 +17,8 @@ pub fn now_ms() -> i64 {
 /// `YYYY-MM-DDTHH:MM:SS.sssZ`.
 #[must_use]
 pub fn iso8601(unix_ms: i64) -> String {
-    let millis = u32::try_from(unix_ms.rem_euclid(1000)).unwrap_or_default();
-    let text = crate::logs::format_asctime(unix_ms.div_euclid(1000), millis);
-    format!("{}Z", text.replacen(' ', "T", 1).replacen(',', ".", 1))
+    let time = Timestamp::from_millisecond(unix_ms).unwrap_or_default();
+    time.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
 
 /// The current time as [`iso8601`].

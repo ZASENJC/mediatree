@@ -53,6 +53,8 @@ def until(what, attempt, seconds=90):
 
 
 class Container:
+    patience = 60
+
     def __init__(self, image, options, platform):
         self.name = f"mediatree-image-test-{uuid.uuid4().hex[:8]}"
         self.token = ""
@@ -73,7 +75,7 @@ class Container:
         url = f"http://127.0.0.1:{self.port}{path}"
         request = urllib.request.Request(url, body, headers, method=method)
         try:
-            with urllib.request.urlopen(request, timeout=60) as answer:
+            with urllib.request.urlopen(request, timeout=self.patience) as answer:
                 return answer.status, answer.headers, answer.read(limit)
         except urllib.error.HTTPError as error:
             return error.code, error.headers, error.read()

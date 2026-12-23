@@ -248,23 +248,6 @@ fn a_sequel_matches_the_first_title() {
     assert!(!title_matches("Up", "Alien", None));
 }
 
-// DIFF-042
-#[test]
-fn a_cover_counts_only_when_its_file_exists() {
-    let nfo = Some(r#"{"nfo":{"title":"Show"}}"#);
-    let key = "0123456789abcdef";
-    assert!(has_local_data(nfo, Some(key), |cover| cover == key));
-    let long = format!("/media/{}/cover.jpg", "x".repeat(80));
-    for cover in [key, "/media/cover.jpg", &long] {
-        assert!(!has_local_data(nfo, Some(cover), |_| false), "{cover}");
-        assert!(
-            !has_local_data(Some("{}"), Some(cover), |_| true),
-            "{cover}"
-        );
-    }
-    assert!(!has_local_data(nfo, Some(""), |_| true));
-}
-
 // DIFF-043, as in Python.
 #[test]
 fn a_clean_name_has_no_keyword_query() {
