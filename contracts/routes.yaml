@@ -1619,7 +1619,7 @@ routes:
     responses:
       200: "application/octet-stream (mediatree_backup_<ts>.db) or application/gzip (mediatree_full_<ts>.tar.gz)"
       404: "{detail: 'Database not found'}"
-    diffs: [DIFF-002, DIFF-003]
+    diffs: [DIFF-002, DIFF-003, DIFF-141]
     notes: "Python today: app auth only, and the frontend uses a plain <a href> which sends no Authorization header, so the download 401s (K-03). Contract targets auth=download with ?dl=<token> (DIFF-003). 'full' must ship a WAL-consistent snapshot and stream the archive (DIFF-002)."
   - id: backup.restore
     method: POST
@@ -1636,7 +1636,7 @@ routes:
       body: json-object
       body_fields: [path]
     responses:
-      200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully'}"
+      200: "{ok: true, message: 'Full backup restored successfully' | 'Database restored successfully', orphan_count?: int, notice?: str}"
       400: "{detail: 'Backup file path required' | 'Invalid backup file type: <suffix>' | 'Backup file not found' | 'Backup file path is outside data directory' | 'Invalid backup archive path' | 'Unsupported backup member type' | 'Invalid backup file'}"
     diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
     notes: No frontend caller (Settings restores via the upload route). Restore must pause writers and clear -wal/-shm (DIFF-007).
@@ -1655,7 +1655,7 @@ routes:
       body: multipart
       body_fields: [file]
     responses:
-      200: "{ok: true, message: 'Backup restored successfully'}"
+      200: "{ok: true, message: 'Backup restored successfully', orphan_count?: int, notice?: str}"
       400: "{detail: 'No file uploaded' | 'Invalid file type, expected .db or .tar.gz'}"
     diffs: [DIFF-007, DIFF-066, DIFF-092, DIFF-126]
     notes: "Called by a direct fetch() in Settings.tsx:1015 (no endpoints.ts method, hence empty frontend_callers). Same DIFF-007 requirements."

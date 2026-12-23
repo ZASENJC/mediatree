@@ -2105,6 +2105,20 @@ diff_rules:
     verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
     reason: "旧版先停旧容器再新建。"
 
+  - id: R-141
+    diff: DIFF-141
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process}
+    compare:
+      mode: conditional
+      when: {downloaded_backup: core}
+      then: {mode: right-authoritative, require: {result: "传完或中断后服务器上没有副本"}}
+      else: {mode: identical}
+    verify: "backup 具名测试。"
+    reason: "旧版从不清理下载过的核心备份。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved

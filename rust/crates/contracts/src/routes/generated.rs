@@ -1473,7 +1473,7 @@ pub const ROUTES: &[Route] = &[
         ],
         body_fields: &[],
         frontend_callers: &["downloadBackup"],
-        diffs: &["DIFF-002", "DIFF-003"],
+        diffs: &["DIFF-002", "DIFF-003", "DIFF-141"],
     },
     Route {
         id: "backup.restore",
