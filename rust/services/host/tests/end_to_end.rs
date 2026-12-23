@@ -4,8 +4,8 @@
 //! Ignored by default because the other programs have to be built first:
 //! `cargo build -p host -p storaged -p gateway -p catalog -p playback --bins`, then
 //! `cargo test -p host --test end_to_end an_installation -- --ignored`. The test whose name
-//! starts with `a_container` also needs Docker and an image
-//! built from `Dockerfile.rust`: `mediatree:rust-dev`, or what `MT_E2E_IMAGE` names.
+//! starts with `a_container` also needs an image built from `Dockerfile.rust`:
+//! `mediatree:rust-dev`, or what `MT_E2E_IMAGE` names.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -366,7 +366,7 @@ fn an_unfinished_restore_is_undone_at_once(home: &Installation) {
     let data = home.dir.join("data");
     let storaged = home.pid("mt-storaged");
     let others = [home.pid("mod-catalog"), home.pid("mt-gateway")];
-    snapshot(home, storaged);
+    snapshot(storaged);
     // What a restore leaves behind that was cut off after it had begun to write.
     std::fs::rename(
         data.join("backups/before.db"),
@@ -389,12 +389,15 @@ fn an_unfinished_restore_is_undone_at_once(home: &Installation) {
 }
 
 /// Asks `storaged` for a snapshot in the name of the backup module.
-fn snapshot(home: &Installation, storaged: u32) {
+fn snapshot(storaged: u32) {
     let environment = std::fs::read(format!("/proc/{storaged}/environ")).expect("environment");
-    let key = environment
-        .split(|byte| *byte == 0)
-        .find_map(|entry| entry.strip_prefix(b"MT_INTERNAL_ROOT="))
-        .expect("root key");
+    let variable = |name: &[u8]| {
+        let mut entries = environment.split(|byte| *byte == 0);
+        let found = entries.find_map(|entry| entry.strip_prefix(name)?.strip_prefix(b"="));
+        found.expect("variable")
+    };
+    let key = variable(b"MT_INTERNAL_ROOT");
+    let socket = std::str::from_utf8(variable(b"MT_SOCKET")).expect("path");
     let digit = |byte: u8| u8::try_from((byte as char).to_digit(16).expect("hex")).expect("digit");
     let key = std::array::from_fn(|i| digit(key[2 * i]) << 4 | digit(key[2 * i + 1]));
     let token = RootKey::from_bytes(key).token("backup", 1);
@@ -402,7 +405,7 @@ fn snapshot(home: &Installation, storaged: u32) {
     let answer = tokio::runtime::Runtime::new()
         .expect("runtime")
         .block_on(internal_call(
-            &home.dir.join("run/storaged/internal.sock"),
+            Path::new(socket),
             "POST",
             "/cmd/admin.snapshot",
             Some("backup@1"),
@@ -458,11 +461,18 @@ fn docker(arguments: &[&str]) -> String {
 #[test]
 #[ignore = "needs docker"]
 fn a_container_starts_every_module_as_any_user() {
+    let image = std::env::var("MT_E2E_IMAGE").unwrap_or_else(|_| "mediatree:rust-dev".into());
+    let known = Command::new("docker")
+        .args(["image", "inspect", &image])
+        .output();
+    if !known.is_ok_and(|known| known.status.success()) {
+        eprintln!("skipped: there is no image {image}");
+        return;
+    }
     let temporary = temporary();
     let app = temporary.path().join("app");
     build(&app, "1.2.00");
     let app = app.display();
-    let image = std::env::var("MT_E2E_IMAGE").unwrap_or_else(|_| "mediatree:rust-dev".into());
     for user in ["1234", "0"] {
         let container = Container(format!("mt-e2e-{}-{user}", std::process::id()));
         let name = &container.0;
