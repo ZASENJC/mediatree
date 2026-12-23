@@ -7,9 +7,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::serve::Listener;
 use gateway::client::TrustedProxies;
-use gateway::connection::{ConnectionClosed, PeerAddress, TrackedListener};
+use gateway::server::{serve, Limits};
 use gateway::{AuthConfig, Gateway, GatewayConfig};
 use mt_auth::RootKey;
 use tokio::net::{TcpListener, UnixListener};
@@ -90,56 +89,33 @@ async fn run(environment: Environment) -> Result<(), String> {
     tracing::info!(process, socket = %socket.display(), listen, "gateway started");
 
     let stop = watch::Sender::new(false);
+    let limits = Limits::for_process();
     let internal = serve(
         internal,
         gateway::platform::internal_router(Arc::clone(&gateway)),
+        limits,
         stop.subscribe(),
     );
     let public = async {
-        match public {
-            Some(public) => {
-                let router = gateway::build_router(Arc::clone(&gateway));
-                serve(public, router, stop.subscribe()).await
-            }
-            None => Ok(()),
+        if let Some(public) = public {
+            let router = gateway::build_router(Arc::clone(&gateway));
+            serve(public, router, limits, stop.subscribe()).await;
         }
     };
-    let mut serving = std::pin::pin!(async { tokio::try_join!(internal, public) });
+    let mut serving = std::pin::pin!(async { tokio::join!(internal, public) });
     tokio::select! {
-        result = &mut serving => return result.map(|_| ()),
+        _ = &mut serving => return Err("HTTP 服务异常退出。".to_owned()),
         () = stop_requested(terminate, interrupt) => {}
     }
     tracing::info!("stopping: no new connections, finishing open requests");
     stop.send_replace(true);
     gateway.begin_shutdown();
-    let result = match tokio::time::timeout(DRAIN_LIMIT, serving).await {
-        Ok(result) => result.map(|_| ()),
-        Err(_) => {
-            tracing::warn!("some requests did not finish in time and were cut off");
-            Ok(())
-        }
-    };
+    if tokio::time::timeout(DRAIN_LIMIT, serving).await.is_err() {
+        tracing::warn!("some requests did not finish in time and were cut off");
+    }
     follower.abort();
     let _ = std::fs::remove_file(&socket);
-    result
-}
-
-async fn serve<L>(
-    listener: L,
-    router: axum::Router,
-    mut stop: watch::Receiver<bool>,
-) -> Result<(), String>
-where
-    L: Listener,
-    L::Addr: std::fmt::Debug + PeerAddress,
-{
-    let service = router.into_make_service_with_connect_info::<ConnectionClosed>();
-    axum::serve(TrackedListener(listener), service)
-        .with_graceful_shutdown(async move {
-            let _ = stop.wait_for(|stop| *stop).await;
-        })
-        .await
-        .map_err(|error| format!("HTTP 服务异常退出：{error}"))
+    Ok(())
 }
 
 async fn stop_requested(mut terminate: Signal, mut interrupt: Signal) {

@@ -18,7 +18,9 @@ futures-util.workspace = true
 hmac.workspace = true
 http-body-util.workspace = true
 httpdate.workspace = true
-rustix = { workspace = true, features = ["fs"] }
+hyper = { workspace = true, features = ["server"] }
+hyper-util = { workspace = true, features = ["service"] }
+rustix = { workspace = true, features = ["fs", "process"] }
 serde.workspace = true
 # `preserve_order`: the key order of JSON answers is part of the contract.
 serde_json.workspace = true
