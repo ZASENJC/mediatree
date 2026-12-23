@@ -13,7 +13,7 @@
 - 进程被杀后由下一代次从头重扫。记录按路径匹配，id 不变，不需要检查点；连续中断 5 次后标为失败。
 - storaged 重启或租约丢失时从头重来，最多 3 次。
 - 收到 `database.restored` 时丢弃租约，从头重扫：恢复后的影片 id 可能指向别的影片，读过的 id 不能再用来清理。
-- `/api/scan/status` 把最近的 `scan` 任务和 metadata 的 `scrape` 任务合成 Python 的一个状态。scan 完成后 30 秒内刮削还没开始，仍报 `scanned`，免得前端提前收起进度；metadata 不可用时直接报 `done`，并带 `metadata_unavailable: true`。
+- `/api/scan/status` 把最近的 `scan` 任务和 metadata 的 `scrape` 任务合成 Python 的一个状态。scan 完成后 30 秒内刮削还没开始，仍报 `scanned`，免得前端提前收起进度；metadata 不可用时直接报 `done`，并带 `metadata_unavailable: true`。刮削器是 `none` 的库报 `disabled`，metadata 不为它建任务。
 
 ## 文件记录
 

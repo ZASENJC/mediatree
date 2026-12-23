@@ -146,6 +146,11 @@ impl Metadata {
         match event.kind {
             EventType::ScanCompleted => {
                 let scan: ScanCompletedData = parse(data)?;
+                let library = self.library(&scan.media_root).await;
+                let (_, library) = library.map_err(|error| error.to_string())?;
+                if library.scraper == NONE {
+                    return Ok(());
+                }
                 let request = Request {
                     media_root: scan.media_root,
                     trigger: scan.trigger,

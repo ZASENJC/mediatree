@@ -67,6 +67,15 @@ async fn a_manual_scan_answers_at_once_and_reports_through_its_task() {
     let all = module.get("/api/scan/status").await.json();
     assert_eq!(all["roots"][&root]["status"], "done");
     assert_eq!(all["roots"][&root]["metadata_unavailable"], true);
+
+    // A library that is not scraped says so.
+    let off = json!({ "media_root": root, "scraper": "none", "enabled": 1 });
+    rig.command("catalog", "catalog.library_settings.save", off)
+        .await;
+    rig.scan(&module, &root).await;
+    let status = format!("/api/scan/status?media_root={root}");
+    let status = module.get(&status).await.json();
+    assert_eq!(status["status"], "disabled");
 }
 
 #[tokio::test(flavor = "multi_thread")]
