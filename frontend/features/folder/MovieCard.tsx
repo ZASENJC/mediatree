@@ -194,11 +194,8 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
   const handleLoadAltCovers = useCallback(async () => {
     try {
       const data = await api.getAlternativeCovers(movie.id)
-      if (!data.covers || data.covers.length === 0) {
-        showToast('没有找到备用封面')
-        return
-      }
-      setAltCovers(data.covers)
+      // 没有备用封面也要打开，里面可以上传图片。
+      setAltCovers(data.covers || [])
       setShowCoverPicker(true)
     } catch (error) {
       showToast(errorText(error, '读取备用封面失败'))
@@ -228,6 +225,7 @@ export function MovieCard({ movie, onUpdated, showBadges = true, hideTitle = fal
         await api.changeCover(movie.id, file)
         clearCache()
         setCoverVersion(String(Date.now()))
+        setShowCoverPicker(false)
         onUpdated?.()
       } catch (error) {
         showToast(errorText(error, '上传封面失败'))

@@ -2,7 +2,7 @@
 //!
 //! Ignored by default because the other programs have to be built first:
 //! `cargo build -p host -p storaged -p gateway -p catalog --bins`, then
-//! `cargo test -p host --test end_to_end -- --ignored`.
+//! `cargo test -p host --test end_to_end an_installation -- --ignored`.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -45,16 +45,20 @@ fn install(program: &str, to: &Path) {
         .unwrap_or_else(|error| panic!("build {} first: {error}", built.display()));
 }
 
+fn temporary() -> tempfile::TempDir {
+    // Sockets are not accepted below a directory that a group may write to.
+    let private = std::fs::Permissions::from_mode(0o700);
+    let temporary = tempfile::Builder::new()
+        .permissions(private)
+        .tempdir_in("/tmp");
+    temporary.expect("tempdir")
+}
+
 impl Installation {
+    /// The programs built last, with a page of their own.
     fn start() -> Self {
-        // Sockets are not accepted below a directory that a group may write to.
-        let private = std::fs::Permissions::from_mode(0o700);
-        let temporary = tempfile::Builder::new()
-            .permissions(private)
-            .tempdir_in("/tmp");
-        let temporary = temporary.expect("tempdir");
-        let dir = temporary.path().to_path_buf();
-        let app = dir.join("app");
+        let temporary = temporary();
+        let app = temporary.path().join("app");
         for program in ["mt-host", "mt-storaged", "mt-gateway"] {
             install(program, &app.join("bin"));
         }
@@ -67,6 +71,11 @@ impl Installation {
         std::fs::write(app.join("VERSION"), "1.2.00\n").expect("version");
         std::fs::create_dir_all(app.join("frontend/dist")).expect("mkdir");
         std::fs::write(app.join("frontend/dist/index.html"), "<html>home</html>").expect("page");
+        Self::run(temporary, &app)
+    }
+
+    fn run(temporary: tempfile::TempDir, app: &Path) -> Self {
+        let dir = temporary.path().to_path_buf();
         for name in ["data", "media"] {
             std::fs::create_dir_all(dir.join(name)).expect("mkdir");
         }
@@ -77,11 +86,12 @@ impl Installation {
         let host = Command::new(app.join("bin/mt-host"))
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
-            .env("MEDIATREE_BASE_DIR", &app)
+            .env("MEDIATREE_BASE_DIR", app)
             .env("DATA_DIR", dir.join("data"))
             .env("MEDIA_ROOT", dir.join("media"))
             .env("MT_RUN_ROOT", dir.join("run"))
             .env("PORT", port.to_string())
+            .env("MT_NET_REPLAY_DIR", dir.join("no-recordings"))
             .stdin(Stdio::null())
             .stderr(output)
             .spawn()
@@ -125,12 +135,24 @@ impl Installation {
         self.request("GET", path, "").0
     }
 
-    fn module(&self, id: &str) -> Value {
+    fn modules(&self) -> Vec<Value> {
         let (_, body) = self.request("GET", "/api/modules", "");
         let body: Value = serde_json::from_str(&body).unwrap_or_default();
-        let modules = body["modules"].as_array().cloned().unwrap_or_default();
-        let found = modules.into_iter().find(|module| module["id"] == id);
+        body["modules"].as_array().cloned().unwrap_or_default()
+    }
+
+    fn module(&self, id: &str) -> Value {
+        let found = self.modules().into_iter().find(|module| module["id"] == id);
         found.unwrap_or_default()
+    }
+
+    fn set_up(&mut self) {
+        until("healthy", || self.get("/api/health") == 200);
+        let account = r#"{"username":"admin","password":"a-test-password"}"#;
+        let (status, body) = self.request("POST", "/api/auth/setup", account);
+        assert_eq!(status, 200, "{body}");
+        let body: Value = serde_json::from_str(&body).expect("json");
+        self.token = body["token"].as_str().expect("token").to_string();
     }
 
     /// The pid of a program below the host.
@@ -163,17 +185,33 @@ fn until(what: &str, mut check: impl FnMut() -> bool) -> Duration {
     started.elapsed()
 }
 
+/// Only a build that can reach the network ignores `MT_NET_REPLAY_DIR`; in any other, the
+/// programs that make requests refuse to start because the directory does not exist.
+#[test]
+#[ignore = "needs MT_E2E_APP, a directory from scripts/build-rust-app.sh"]
+fn a_released_application_starts_and_can_reach_the_network() {
+    let app = std::env::var_os("MT_E2E_APP").expect("MT_E2E_APP");
+    let mut home = Installation::run(temporary(), Path::new(&app));
+    home.set_up();
+    let mut left = Vec::new();
+    for _ in 0..60 {
+        left = home.modules();
+        assert!(left.iter().any(|module| module["id"] == "plugin-tmdb"));
+        left.retain(|module| module["state"] != "ready");
+        if left.is_empty() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    panic!("not ready: {left:?}");
+}
+
 #[test]
 #[ignore = "needs the programs of the other packages"]
 fn an_installation_survives_the_loss_of_its_parts() {
     let mut home = Installation::start();
-    until("healthy", || home.get("/api/health") == 200);
+    home.set_up();
     assert_eq!(home.request("GET", "/", "").1, "<html>home</html>");
-    let account = r#"{"username":"admin","password":"a-test-password"}"#;
-    let (status, body) = home.request("POST", "/api/auth/setup", account);
-    assert_eq!(status, 200, "{body}");
-    let body: Value = serde_json::from_str(&body).expect("json");
-    home.token = body["token"].as_str().expect("token").to_string();
     until("the catalog", || home.get(CATALOG) == 200);
 
     let events = home.open("GET", "/api/events", "", "1.1").expect("events");

@@ -53,6 +53,9 @@ pub const MAX_BYTES: u64 = 2 * 1024 * 1024;
 /// `RotatingFileHandler(backupCount=3)`.
 pub const BACKUP_COUNT: usize = 3;
 
+/// Longer messages are cut, in bytes.
+pub(crate) const MAX_MESSAGE: usize = 16 * 1024;
+
 /// The directory inside `data_dir` (`config.py:34`).
 pub const LOG_DIR: &str = "logs";
 
@@ -419,6 +422,7 @@ pub(crate) fn write_child(
     level: LogLevel,
     message: &str,
 ) {
+    let message = &one_line(message);
     say(&format!("{source}: {message}"));
     let Some(log) = log else { return };
     let now = crate::ids::now_ms();
@@ -426,6 +430,26 @@ pub(crate) fn write_child(
     let asctime = format_asctime(now.div_euclid(1000), millis);
     let line = format_child_line(&asctime, source, stream, level, message);
     let _ = crate::http::lock(log).write_line(&line);
+}
+
+/// Escapes what would end the line or steer a terminal, and cuts the result: a plugin
+/// chooses its messages, and must not be able to write a line in another's name.
+fn one_line(message: &str) -> String {
+    let steers =
+        |c: char| c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let mut line = String::with_capacity(message.len().min(MAX_MESSAGE));
+    for c in message.chars() {
+        if line.len() >= MAX_MESSAGE {
+            line.push('…');
+            break;
+        }
+        if steers(c) {
+            line.extend(c.escape_default());
+        } else {
+            line.push(c);
+        }
+    }
+    line
 }
 
 /// Which stream a child line arrived on.
@@ -457,6 +481,26 @@ fn format_child_line(
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn a_message_stays_on_one_line_of_bounded_length() {
+        let dir = TempDir::new().expect("tempdir");
+        let log = std::sync::Mutex::new(LogFile::open(dir.path()).expect("log"));
+        let write = |message: &str| {
+            let stream = ChildStream::Stdout;
+            write_child(Some(&log), "plugin-x@1", stream, LogLevel::Info, message);
+        };
+        write("ok\r\n2026-12-22 08:00:00,000 [ERROR] mediatree: 假的\u{1b}[2K\u{85}\u{2028}末尾");
+        write(&"\u{1}".repeat(MAX_MESSAGE));
+        let text = std::fs::read_to_string(crate::http::lock(&log).path()).expect("read");
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{text}");
+        let expected = "[INFO] plugin-x@1: ok\\r\\n2026-12-22 08:00:00,000 [ERROR] mediatree: \
+                        假的\\u{1b}[2K\\u{85}\\u{2028}末尾";
+        assert!(lines[0].ends_with(expected), "{}", lines[0]);
+        assert!(!text.contains('\u{1b}'));
+        assert!(lines[1].len() < MAX_MESSAGE + 100, "{}", lines[1].len());
+    }
 
     /// Python's `asctime` for known instants, including the millisecond field.
     #[test]

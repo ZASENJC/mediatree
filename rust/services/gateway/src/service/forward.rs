@@ -3,6 +3,7 @@
 use axum::body::Body;
 use axum::http::{header, request::Parts, HeaderMap, Method, StatusCode, Uri};
 use axum::response::Response;
+use contracts::routes::Auth;
 use contracts::Route;
 use futures_util::StreamExt;
 
@@ -11,7 +12,7 @@ use crate::client::Client;
 use crate::connection::ConnectionClosed;
 use crate::gateway::Gateway;
 use crate::headers::{self, Injection};
-use crate::proxy::{self, BodyStream, ResponseHead};
+use crate::proxy::{self, BodyStream, ProxyError, ResponseHead};
 use crate::routing::ModuleEndpoint;
 use crate::{local, timeouts};
 
@@ -49,8 +50,12 @@ pub(super) async fn forward(
         .extensions
         .get::<axum::extract::ConnectInfo<ConnectionClosed>>()
         .map(|info| info.0.clone());
+    if let Some(connection) = connection.as_ref().filter(|_| route.auth != Auth::Public) {
+        connection.keep();
+    }
     match proxy::forward_wire(&endpoint.socket, &upstream, body, timeout, connection).await {
         Ok((head, stream)) => respond(gateway, route, &parts.method, head, stream),
+        Err(ProxyError::ClientGone) => local::request_timeout(),
         Err(error) => {
             tracing::warn!(
                 module = %endpoint.id,

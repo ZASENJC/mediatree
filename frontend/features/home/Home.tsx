@@ -38,6 +38,7 @@ import SortDropdown from '../../components/SortDropdown'
 import CoverPickerModal from '../../components/CoverPickerModal'
 import HomeContextMenu, { type HomeContextMenuItem, type HomeContextMenuDeps } from './HomeContextMenu'
 import HomeEditModal, { type HomeEditFields } from './HomeEditModal'
+import { useCachedCovers } from './useCachedCovers'
 import { createHomeApi, type HomeApi } from './homeApi'
 import type { HomeRuntime } from './runtime'
 import { LoadFailure } from '../../components/LoadFailure'
@@ -226,6 +227,7 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
   const routeSearch = mountProps.search || ''
 
   const [tree, setTree] = useState<FolderNode[]>([])
+  useCachedCovers(runtime, tree, setTree)
   const [libraryScrapers, setLibraryScrapers] = useState<Record<string, string>>({})
   const [scraperOptions, setScraperOptions] = useState<ScraperInfo[]>(
     normalizeScraperOptions(undefined, false),
@@ -836,6 +838,8 @@ export default function HomePage({ ctx, runtime, mountProps }: HomePageProps) {
                   <div className="home-poster-cover relative aspect-[2/3] bg-white/[0.04]">
                     {coverSrc ? (
                       <img
+                        // 换了地址就用新元素：加载失败的会被隐藏。
+                        key={coverSrc}
                         src={coverSrc}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         alt={node.name}
