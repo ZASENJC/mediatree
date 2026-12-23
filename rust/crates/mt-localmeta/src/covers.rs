@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use mt_naming::py::{lower_suffix, path_stem};
-use mt_naming::VIDEO_EXTS;
+use mt_naming::{parse_anime_filename, VIDEO_EXTS};
 
 use crate::artwork::{exists, find_own_cover, own_cover_names, COVER_NAMES};
 use crate::fs::{join, split_path, DirCache};
@@ -13,10 +13,29 @@ use crate::related::{match_score, RelatedName};
 /// The pictures that can be the cover of a video.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Covers {
-    /// Named like a cover or like the video. It is better than a scraped one.
+    /// Named like a cover, or like the video if that is a film. It is better than a scraped one.
     pub named: Option<String>,
     /// Any other picture. It is only better than none.
     pub other: Option<String>,
+}
+
+impl Covers {
+    fn named(named: Option<String>) -> Self {
+        Self { named, other: None }
+    }
+
+    /// Only the picture named after the video, for one among unrelated films (DIFF-122).
+    pub fn own(dirs: &mut DirCache<'_>, video_path: &str, is_episode: bool) -> Self {
+        let own = find_own_cover(dirs, video_path);
+        if is_episode {
+            Self {
+                named: None,
+                other: own,
+            }
+        } else {
+            Self::named(own)
+        }
+    }
 }
 
 /// Finds covers, and reads each folder only once. Use a new one for every scan.
@@ -43,8 +62,7 @@ struct Picture {
 impl CoverFinder {
     /// `media_root` is the last folder where to look.
     ///
-    /// The picture named after an episode is a still. So one with the name of a cover goes
-    /// first, even if that belongs to the whole show.
+    /// The picture named after an episode is a still, so it is only the first of the others.
     pub fn find(
         &mut self,
         dirs: &mut DirCache<'_>,
@@ -55,17 +73,21 @@ impl CoverFinder {
         let folders = self.above(dirs, video_path, media_root);
         let mut named = folders.iter().map(|folder| folder.named.clone());
         let beside = named.next().flatten();
-        let own = || find_own_cover(dirs, video_path);
-        let named = if is_episode {
-            beside.or_else(|| named.flatten().next()).or_else(own)
-        } else {
-            beside.or_else(own).or_else(|| named.flatten().next())
-        };
-        let other = match named {
-            Some(_) => None,
-            None => other(&folders, video_path),
-        };
-        Covers { named, other }
+        if beside.is_some() {
+            return Covers::named(beside);
+        }
+        let own = Covers::own(dirs, video_path, is_episode);
+        if own.named.is_some() {
+            return own;
+        }
+        let above = named.flatten().next();
+        if above.is_some() {
+            return Covers::named(above);
+        }
+        Covers {
+            named: None,
+            other: own.other.or_else(|| other(&folders, video_path)),
+        }
     }
 
     /// The folder of the video and those above it.
@@ -160,6 +182,8 @@ fn other(folders: &[Rc<Pictures>], video_path: &str) -> Option<String> {
 /// Whether a stored cover goes before a scraped one, see [`Covers::named`].
 #[must_use]
 pub fn is_named_cover(picture: &str, video_path: &str) -> bool {
-    let name = split_path(picture).1;
-    COVER_NAMES.contains(&name) || own_cover_names(path_stem(video_path)).any(|own| own == name)
+    let (name, video) = (split_path(picture).1, split_path(video_path).1);
+    let is_own = || own_cover_names(path_stem(video)).any(|own| own == name);
+    let is_film = || parse_anime_filename(video).episode_label.is_empty();
+    COVER_NAMES.contains(&name) || is_own() && is_film()
 }

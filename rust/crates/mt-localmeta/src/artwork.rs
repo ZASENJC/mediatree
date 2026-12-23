@@ -50,7 +50,7 @@ pub(crate) fn exists(listing: &Listing, name: &str) -> bool {
 /// The cover named after a video, for one that shares its folder with unrelated films
 /// (DIFF-122): `<stem>-poster.jpg`, `<stem>.jpg`, `<stem>-fanart.jpg` and the like.
 #[must_use]
-pub fn find_own_cover(dirs: &mut DirCache<'_>, video_path: &str) -> Option<String> {
+pub(crate) fn find_own_cover(dirs: &mut DirCache<'_>, video_path: &str) -> Option<String> {
     let (folder, _) = split_path(video_path);
     let stem = path_stem(video_path);
     let listing = dirs.list(folder)?;

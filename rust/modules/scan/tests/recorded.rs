@@ -131,7 +131,9 @@ async fn a_scan_writes_the_rows_python_wrote() {
     let mut ids = Vec::new();
     // Python: "run twice and the second run also reports 0".
     for _ in 0..2 {
-        module.get(&format!("/api/scan?media_root={root}")).await;
+        module
+            .get(&format!("/api/scan?wait=0&media_root={root}"))
+            .await;
         let task = rig.settled().await;
         assert_eq!(task.state, TaskState::Done, "{}", module.logs());
         let mut result = run["result"].clone();

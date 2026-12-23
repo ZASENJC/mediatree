@@ -178,7 +178,7 @@ impl Installation {
     /// Asks for a scan and returns the library's state when it has ended.
     fn scan(&self, library: &str) -> Value {
         let root = self.media(library).display().to_string();
-        let started = self.get(&format!("/api/scan?media_root={root}"));
+        let started = self.get(&format!("/api/scan?wait=0&media_root={root}"));
         let task = &started["roots"][0]["task_id"];
         until("the scan ends", || {
             let tasks = self.get("/api/tasks?kind=scan&limit=200");

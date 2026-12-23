@@ -174,8 +174,8 @@ fn diff_134_a_picture_is_the_cover_of_its_own_video() {
             "S/poster.jpg",
         ),
         (
-            &["S/1/S S01E01.mkv", "S/1/S S01E01.jpg"],
-            "S/1/S S01E01.jpg",
+            &["S/1/S S01E01.mkv", "S/1/S S01E01.jpg", "S/1/A.jpg"],
+            "(S/1/S S01E01.jpg)",
         ),
         (
             &["S/1/S S01E01.mkv", "S/1/S S01E01.still.jpg"],
@@ -231,20 +231,19 @@ fn diff_134_a_picture_is_the_cover_of_its_own_video() {
         };
         assert_eq!(covers, expected, "{files:?}");
     }
-    for (picture, is_named) in [
-        ("/m/F/poster.jpg", true),
-        ("/m/folder.png", true),
-        ("/m/F/Film-poster.webp", true),
-        ("/m/F/Film.still.jpg", false),
-        ("/m/F/scene.jpg", false),
-        ("0123456789abcdef", false),
+    for (picture, video, is_named) in [
+        ("poster.jpg", "Film.mkv", true),
+        ("Film-poster.webp", "Film.mkv", true),
+        ("Film.still.jpg", "Film.mkv", false),
+        ("scene.jpg", "Film.mkv", false),
+        ("poster.jpg", "S S01E01.mkv", true),
+        ("S S01E01-thumb.jpg", "S S01E01.mkv", false),
     ] {
-        assert_eq!(
-            is_named_cover(picture, "/m/F/Film.mkv"),
-            is_named,
-            "{picture}"
-        );
+        let [picture, video] = [picture, video].map(|name| join("/m/F", name));
+        let found = is_named_cover(&picture, &video);
+        assert_eq!(found, is_named, "{picture}");
     }
+    assert!(!is_named_cover("0123456789abcdef", "/m/F/Film.mkv"));
 }
 
 // DIFF-094
@@ -414,7 +413,7 @@ fn diff_122_a_film_among_others_only_has_the_covers_named_after_it() {
     for name in own {
         write(folder.path(), name, b"");
     }
-    let find = || find_own_cover(&mut DirCache::new(&DiskFs), &path("Dune (2021).mkv"));
+    let find = || Covers::own(&mut DirCache::new(&DiskFs), &path("Dune (2021).mkv"), false).named;
     for name in own {
         assert_eq!(find(), Some(path(name)));
         std::fs::remove_file(path(name)).unwrap();

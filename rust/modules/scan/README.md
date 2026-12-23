@@ -13,7 +13,7 @@
 - 进程被杀后由下一代次从头重扫。记录按路径匹配，id 不变，不需要检查点；连续中断 5 次后标为失败。
 - storaged 重启或租约丢失时从头重来，最多 3 次。
 - 收到 `database.restored` 时丢弃租约，从头重扫：恢复后的影片 id 可能指向别的影片，读过的 id 不能再用来清理。
-- `/api/scan/status` 把最近的 `scan` 任务和 metadata 的 `scrape` 任务合成 Python 的一个状态。scan 完成后 30 秒内刮削还没开始，仍报 `scanned`，免得前端提前收起进度；metadata 不可用时直接报 `done`，并带 `metadata_unavailable: true`。
+- `/api/scan/status` 把最近的 `scan` 任务和 metadata 的 `scrape` 任务合成 Python 的一个状态。scan 完成后 30 秒内刮削还没开始，仍报 `scanned`，免得前端提前收起进度；metadata 不可用时直接报 `done`，并带 `metadata_unavailable: true`。刮削器是 `none` 的库报 `disabled`，metadata 不为它建任务。
 
 ## 文件记录
 
@@ -98,15 +98,16 @@
 
 ## 与 Python 的差别
 
-- DIFF-090：`/api/scan` 立即返回，`total` 是 0；结果看任务或状态接口。
+- DIFF-090：`/api/scan` 最多等 5 秒（`wait`，网页端传 0 不等），不等刮削。这期间扫描完就填真实结果；同一个库已在扫描时
+  等正在进行的那次。没等到的 `total` 是 0，扫描照常进行，结果看任务或状态接口。
 - DIFF-045：NFO 现在生效。文件夹里有多个视频时只认 `movie.nfo` 和 `tvshow.nfo`，否则一集的标题会套给整季。
 - DIFF-031：编码器名不再写进 `code`。旧记录里的假番号（`X2-64`）在下一次扫描时改掉，id、进度和收藏不变。
 - DIFF-116：发布组写法 ` - 05` 能认出集号。`12.5` 这类半集的集号留空，`episode_title` 写 `EP12.5`，在列表里排在有集号的后面。
   升级后第一次扫描只更新片名、集号和番号列，刮削资料不动；改名与否由新旧路径按同一套规则比较，不看数据库里的旧值。
 - DIFF-122：平铺的文件夹（`mt_naming::is_loose_folder`，媒体库根目录总是）里，每部影片只用自己文件名里的番号和与自己同名的图
   （`片名-poster.jpg`、`片名.jpg`、`片名-fanart.jpg` 等），不用 `poster.jpg` 这类共用图。
-- DIFF-134：封面的先后是用户选的、约定的文件名（`poster.jpg` 等）和与影片同名的图、来源封面、目录里的其他图；某一集的剧照
-  不当作别的影片的封面。目录里有什么图由 `mt_localmeta::CoverFinder` 找，选哪张由 `scan.upsert_movies` 决定。
+- DIFF-134：封面的先后是用户选的、约定的文件名（`poster.jpg` 等）和与电影同名的图、来源封面、目录里的其他图；
+  与某一集同名的图是剧照，归在最后，也不当作别的影片的封面。目录里有什么图由 `mt_localmeta::CoverFinder` 找，选哪张由 `scan.upsert_movies` 决定。
   以前误用的图在下一次扫描时去掉，来源封面还在缓存里就由 artwork 换回来。
 - DIFF-047：隐藏目录和 `__MACOSX` 一律跳过。
 - 遍历按名称排序，新记录的 id 顺序和“从文件名找番号”的结果不再取决于文件系统。

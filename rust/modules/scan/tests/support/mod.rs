@@ -113,7 +113,9 @@ impl Rig {
 
     /// Scans a library and returns the result of the task.
     pub async fn scan(&self, module: &ModuleProcess, root: &str) -> Value {
-        module.get(&format!("/api/scan?media_root={root}")).await;
+        module
+            .get(&format!("/api/scan?wait=0&media_root={root}"))
+            .await;
         let task = self.settled().await;
         assert_eq!(task.state, TaskState::Done, "{}", module.logs());
         task.result
