@@ -2099,11 +2099,11 @@ diff_rules:
     scope: {kind: process}
     compare:
       mode: conditional
-      when: {new_container: cannot-be-created}
-      then: {mode: right-authoritative, require: {result: "旧容器没有动过"}}
+      when: {new_container: cannot-be-created-or-does-not-work}
+      then: {mode: right-authoritative, require: {result: "旧容器没有动过，或者换回旧容器并写明原因"}}
       else: {mode: identical}
     verify: "updater 具名测试；真实 Docker 上逐项比较 docker inspect。"
-    reason: "旧版先停旧容器再新建。"
+    reason: "旧版先停旧容器再新建，新容器没有立即退出就算成功。"
 
   - id: R-139
     diff: DIFF-139
