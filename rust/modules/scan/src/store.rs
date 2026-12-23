@@ -1,11 +1,15 @@
 //! The rows of a library while its lease is held.
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mt_store::queries::scan::{known_files, KnownFile};
 use sdk::{CommandName, Database, Lease, TaskHandle};
 use serde_json::json;
-use storage_api::args::{CleanupMissing, MoveMovies, MovieMove, UpsertItem, UpsertMovies};
+use storage_api::args::{
+    MoveMovies, MovieMove, RemoveMovies, RemovedFile, UpsertItem, UpsertMovies,
+};
+use storage_api::MAX_UPSERT_ITEMS;
 
 use crate::cleanup::CleanupReport;
 use crate::jobs::ScanError;
@@ -70,13 +74,29 @@ impl LibraryStore for LeasedLibrary {
         guard_report.insert("rows".to_owned(), report.rows.into());
         guard_report.insert("missing".to_owned(), report.missing.into());
         guard_report.insert("scanned".to_owned(), report.scanned.into());
-        let args = CleanupMissing {
-            media_root: media_root.to_owned(),
-            ids,
-            guard_report,
-        };
-        let name = CommandName::ScanCleanupMissing.as_str();
-        let answer = self.lease.command(name, args).await?;
-        Ok(answer.result["removed"].as_i64().unwrap_or_default())
+        let ids: HashSet<i64> = ids.into_iter().collect();
+        let movies: Vec<_> = self
+            .known_files(media_root)
+            .await?
+            .into_iter()
+            .filter(|file| ids.contains(&file.id))
+            .map(|KnownFile { id, path }| RemovedFile {
+                id,
+                path,
+                file: None,
+            })
+            .collect();
+        let name = CommandName::ScanRemoveMovies.as_str();
+        let mut removed = 0;
+        for movies in movies.chunks(MAX_UPSERT_ITEMS) {
+            let args = RemoveMovies {
+                media_root: media_root.to_owned(),
+                movies: movies.to_vec(),
+                guard_report: guard_report.clone(),
+            };
+            let answer = self.lease.command(name, args).await?;
+            removed += answer.result["removed"].as_i64().unwrap_or_default();
+        }
+        Ok(removed)
     }
 }
