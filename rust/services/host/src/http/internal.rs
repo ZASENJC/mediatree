@@ -21,6 +21,8 @@ pub(super) async fn health() -> Json<Value> {
 pub(super) async fn restart(
     State(state): State<Arc<AppState>>,
     caller: Caller,
+    // Read because leaving it unread would reset the connection before the answer arrives.
+    _body: axum::body::Bytes,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     caller.only(&["updater"])?;
     state.restart.notify_one();
@@ -109,8 +111,8 @@ pub(super) async fn resolve(
             ),
         ));
     }
-    let resolution = registry.resolve(&query.capability, true);
-    let provider = resolution.provider();
+    let provider = registry.resolve(&query.capability);
+    let provider = provider.as_ref();
     let token = provider
         .filter(|provider| !matches!(provider.module.as_str(), "host" | "storaged"))
         .map(|provider| {

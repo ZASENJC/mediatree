@@ -468,19 +468,25 @@ async fn a_killed_process_resumes_the_missing_episode() {
         let mut first = rig.world.spawn(PROGRAM, 1);
         first.wait_ready().await;
         let storaged = Arc::clone(&rig.storaged);
+        // 替身回答时占着锁，要到杀掉进程之后才能查它收到了什么。
+        let written = Arc::new(AtomicBool::new(false));
+        let killed = Arc::new(AtomicBool::new(false));
+        let (has_written, is_killed) = (Arc::clone(&written), Arc::clone(&killed));
         rig.world.storaged().on(APPLY, move |args| {
             tokio::task::block_in_place(|| {
                 let command = storage_api::CommandName::MetadataApplyMovie;
                 let answer = lands.then(|| storaged.run(command, args));
-                std::thread::sleep(Duration::from_secs(2));
+                has_written.store(true, Ordering::SeqCst);
+                while !is_killed.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
                 answer.unwrap_or_else(|| Ok(json!({})))
             })
         });
         rig.scanned(ROOT, "startup");
-        let sent = || rig.world.storaged().args_of(APPLY).len();
-        eventually("the write is on its way", || sent() == 1).await;
+        eventually("the write", || written.load(Ordering::SeqCst)).await;
         first.kill();
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        killed.store(true, Ordering::SeqCst);
         rig.storaged.serve(rig.world.storaged());
 
         rig.world.host().interrupt_tasks();
@@ -490,7 +496,8 @@ async fn a_killed_process_resumes_the_missing_episode() {
         assert_eq!(task.result["success"], 1, "{lands}: {}", task.result);
         let movie = &rig.movies()[&path(SEASON, 3)];
         assert_eq!(columns(movie, &EPISODE), filled(3), "{lands}");
-        assert_eq!(sent(), if lands { 1 } else { 2 });
+        let sent = rig.world.storaged().args_of(APPLY).len();
+        assert_eq!(sent, if lands { 1 } else { 2 });
         let applied = rig.applied();
         assert_eq!(applied.len(), 1, "{lands}");
         assert_eq!(applied[0]["movie_ids"], json!([movie["id"]]));

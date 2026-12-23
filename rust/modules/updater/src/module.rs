@@ -171,11 +171,19 @@ impl Updater {
         let Some(status) = self.board.read() else {
             return;
         };
-        let (failed, running) = (self.packages().failed(), self.installed().runtime);
+        let running = self.installed().runtime;
+        let taken_back = self
+            .packages()
+            .failed()
+            .filter(|(failed, _)| *failed == status.version && *failed != running);
         // 新版本可能先报告过成功，随后才被退回，所以不看原来的状态。
-        if !failed.is_empty() && failed == status.version && failed != running {
+        if let Some((failed, reason)) = taken_back {
             if status.status != "error" {
-                let message = format!("新版本 {failed} 启动失败，已自动退回 {running}。可以稍后重试，或等待下一个版本。");
+                let reason = match reason.trim_end_matches('。') {
+                    "" => String::new(),
+                    reason => format!("原因：{reason}。"),
+                };
+                let message = format!("新版本 {failed} 启动失败，已自动退回 {running}。{reason}可以稍后重试，或等待下一个版本。");
                 self.finish(&status, "error", &failed, &message);
             }
             return;

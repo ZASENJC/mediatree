@@ -238,7 +238,7 @@ impl Metadata {
         };
         let files = self.files(library, &write.folder).await;
         match self
-            .match_season(source_of(library), season, &files)
+            .match_season(source_of(library), season, &files, true)
             .await?
         {
             Some(episodes) => {

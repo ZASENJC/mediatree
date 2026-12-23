@@ -279,7 +279,7 @@ impl Plugins {
         let module = spec.id().to_string();
         {
             let mut registry = lock(&self.registry);
-            if registry.registration(&module).is_none() {
+            if !registry.is_registered(&module) {
                 registry
                     .register_manifest(&spec.manifest)
                     .map_err(|error| PluginError::Invalid(error.to_string()))?;

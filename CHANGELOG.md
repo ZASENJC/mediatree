@@ -6,9 +6,53 @@ All notable changes to MediaTree are documented here.
 
 ---
 
-## Unreleased
+## Unreleased: Rust version
 
-- Recorded the [W2-0 development snapshot](docs/rust-refactor/snapshots/2026-12-22/README.md) of the Rust platform, catalog and frontend shell. Home and Browse have independent feature entry points. Production remains on the Python backend in MediaTree 1.1.01.
+The backend is being rewritten from Python to Rust. It is still in integration testing and has not replaced the stable release. The database schema and configuration file are unchanged, so you can go back to the Python version with the same data.
+
+### Added
+
+- **Pinyin search**: typing `zangsong` or `zsdfll` finds “葬送的芙莉莲”
+- **Library health check**: lists missing episodes, unmatched titles, missing covers and likely duplicates
+- **Automatic backups**: back up the database on a schedule, choose how many copies to keep, and restore from Settings
+- **Task center**: follow scans, scrapes and backups, and cancel them
+- **Service status**: see whether each service is running and restart one from Settings
+- **New episodes fill themselves in**: episodes added to a matched series get their details automatically. If a title or still is not available on air day, it is checked again daily
+- **Unmark as watched**
+
+### Data safety
+
+- Renaming or moving a file keeps its progress, favorites and tags
+- A disconnected disk, a replaced disk or a failed mount no longer deletes movie records. Records removed by a scan are kept for 180 days and return when the file does
+- A failed restore is undone instead of leaving a damaged database
+- If a new version fails to start, the last working version is started again and the reason is shown
+- Folder actions no longer affect other folders with similar names
+- If a new cover fails to download, the old one is kept
+
+### Fixed
+
+- Movies stored directly in a library's root folder are now scraped and listed on the home page
+- Downloading a backup from Settings works
+- Title, year and duration from NFO files are used
+- External subtitles in GBK and Big5 are readable
+- Covers can be replaced from an image link
+- Episode numbers written as “Title - 01” or in full-width digits are recognized, and technical tags no longer stay in titles
+- Transcoded playback shows the full duration and supports seeking and resuming
+- Rolling back to the version built into the image takes effect
+- Errors from a metadata source are explained instead of being shown as “not found”
+
+### Security
+
+- Repeated wrong passwords require a wait before trying again
+- Changing the password signs out other devices immediately
+- Uploaded plugins run in isolation and can only reach the sites they declare
+- Dangerous paths in update packages and backups are rejected
+
+### Before you upgrade
+
+- A full Docker image update is required; the app package cannot be used
+- Uploaded Python scraper plugins stop working and must be rewritten in the new format. Built-in sources are not affected
+- The first scan after upgrading records file identities. Renames and moves are recognized from the second scan on
 
 ---
 

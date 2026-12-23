@@ -108,9 +108,12 @@ impl Packages {
             .map_or_else(String::new, |version| bare(&version).to_owned())
     }
 
-    /// 启动失败、已被 host 自动退回的版本，没有时为空。
-    pub fn failed(&self) -> String {
-        self.pointer(FAILED)
+    /// 启动失败、已被 host 自动退回的版本和原因：文件的第一行和第二行。
+    pub fn failed(&self) -> Option<(String, String)> {
+        let text = fs::read_to_string(self.releases.join(FAILED)).ok()?;
+        let mut lines = text.lines().map(|line| line.trim().to_owned());
+        let version = lines.next().filter(|version| !version.is_empty())?;
+        Some((version, lines.next().unwrap_or_default()))
     }
 
     /// 换版本之前清掉上一次的启动记录，让 host 重新计数。

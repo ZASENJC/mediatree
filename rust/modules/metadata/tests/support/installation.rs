@@ -147,13 +147,7 @@ impl Installation {
 
 /// 按发布包的布局摆放程序和插件。
 fn lay_out(app: &Path) {
-    let programs = [
-        "mt-host",
-        "mt-storaged",
-        "mt-gateway",
-        "mt-plugin-runner",
-        "plugin-runner",
-    ];
+    let programs = ["mt-host", "mt-storaged", "mt-gateway", "mt-plugin-runner"];
     let packages = ["host", "storaged", "gateway", "plugin-runner"];
     let packages: Vec<_> = packages
         .iter()

@@ -96,7 +96,7 @@ impl BootstrapConfig {
         })
     }
 
-    /// The `config.json` path (`<data_dir>/config.json`, `05 §6`).
+    /// The `config.json` path (`<data_dir>/config.json`).
     #[must_use]
     pub fn config_path(&self) -> PathBuf {
         self.data_dir.join("config.json")

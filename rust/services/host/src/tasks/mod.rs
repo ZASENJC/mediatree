@@ -1,4 +1,4 @@
-//! Long-running tasks: the state machine of `03-contracts.md` §6 over `runtime.db`.
+//! Long-running tasks and their states, kept in `runtime.db`.
 //!
 //! Unfinished tasks live in memory, where progress is merged; everything a restart needs
 //! (state, checkpoint, result) is written before the caller gets its answer.

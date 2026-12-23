@@ -110,7 +110,7 @@ pub async fn favorites(State(module): Module, mut params: Params) -> Answer {
     list(&module, params.finish(query)?).await
 }
 
-/// 直接放在媒体库根目录的影片。目录树里没有它们（DIFF-122）。
+/// 直接放在媒体库根目录的影片。目录树把它们归在名叫 `.` 的节点里（DIFF-122）。
 pub async fn loose_movies(State(module): Module, mut params: Params) -> Answer {
     let media_root = params.string("media_root", "");
     // 不指定库时与目录树一样，只列当前的媒体库。

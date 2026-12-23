@@ -82,6 +82,28 @@ pub fn scrape_targets(
     Ok(query_map(conn, &sql, &params, Row::read_all)?)
 }
 
+/// Episodes matched to a TMDB series that have no title yet, in folders that changed in the
+/// last `days` days (DIFF-119). `folder_season` is the season stored for the folder.
+///
+/// # Errors
+///
+/// Propagates SQLite failures.
+pub fn untitled_episodes(conn: &Connection, days: u32) -> Result<Vec<Row>, QueryError> {
+    let sql = format!(
+        "SELECT id, media_root, folder_levels, path, code, tmdb_id, source_id, scraper_source, \
+         episode_overview, episode_still, episode_still_local, \
+         (SELECT tmdb_season FROM movies AS first WHERE first.media_root=movies.media_root \
+          AND first.folder_levels=movies.folder_levels AND {MAIN_CONTENT_WHERE} \
+          ORDER BY id LIMIT 1) AS folder_season \
+         FROM movies WHERE tmdb_type='tv' AND COALESCE(tmdb_id, 0)!=0 \
+         AND COALESCE(episode_title, '')='' AND created_at>=date('now', ?) \
+         AND COALESCE(folder_levels, '') NOT IN ('', '.') AND {MAIN_CONTENT_WHERE} \
+         ORDER BY id"
+    );
+    let since = Param::text(format!("-{days} days"));
+    Ok(query_map(conn, &sql, &[since], Row::read_all)?)
+}
+
 /// One movie with every stored column, undecorated (`scanner.py:1024`, `:1203`).
 ///
 /// # Errors

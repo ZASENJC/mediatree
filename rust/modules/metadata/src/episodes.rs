@@ -17,7 +17,7 @@ use serde_json::json;
 use storage_api::args::{EpisodeCore, EpisodeCredits, EpisodeEntry, EpisodeWrite};
 
 use crate::artwork::fetch_still;
-use crate::fields::Scraped;
+use crate::fields::{member, Scraped};
 use crate::module::Metadata;
 use crate::plugin::{Context, PluginError};
 use crate::resolve::parent_of;
@@ -39,7 +39,7 @@ pub struct Source<'a> {
 }
 
 impl<'a> Source<'a> {
-    fn context(self) -> Context<'a> {
+    pub fn context(self) -> Context<'a> {
         Context {
             scraper: "tmdb_tv",
             library: self.library,
@@ -65,7 +65,7 @@ pub struct Merge {
 }
 
 impl Metadata {
-    /// 匹配一季的分集，并补上各集自己的演职员。
+    /// 匹配一季的分集，`credits` 时补上各集自己的演职员。
     ///
     /// `None` 表示 TMDB 没有这一季，可能并在前面某一季里。出错时不能这样推断（DIFF-108）。
     pub async fn match_season(
@@ -73,12 +73,13 @@ impl Metadata {
         source: Source<'_>,
         season: Season,
         files: &[EpisodeFile],
+        credits: bool,
     ) -> Result<Option<Vec<EpisodeEntry>>, PluginError> {
         let listed = self.episode_list(source, season).await?;
         if listed.is_empty() && season.number > 0 {
             return Ok(None);
         }
-        let matched = self.match_files(source, season, 0, &listed, files, true);
+        let matched = self.match_files(source, season, 0, &listed, files, credits);
         Ok(Some(matched.await))
     }
 
@@ -109,7 +110,7 @@ impl Metadata {
             Failure::text(400, format!("没有取到分集资料，保留了原来的内容：{error}"))
         };
         if let Some(matched) = self
-            .match_season(source, season, files)
+            .match_season(source, season, files, true)
             .await
             .map_err(failed)?
         {
@@ -340,13 +341,6 @@ pub fn episode_number(path: &str) -> Option<i64> {
     extract_episode_number(stem)
         .or_else(|| extract_episode_number_loose(stem))
         .map(i64::from)
-}
-
-fn member<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
-    match value {
-        Value::Object(pairs) => pairs.iter().find(|(name, _)| name == key).map(|(_, v)| v),
-        _ => None,
-    }
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {

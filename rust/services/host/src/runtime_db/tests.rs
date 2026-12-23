@@ -106,7 +106,7 @@ fn modules_round_trip_in_id_order() {
     assert_eq!(catalog.entry, "bin/mod-catalog");
 }
 
-/// Generations are monotone across restarts, which is what 03 §3.1 needs.
+/// Generations are monotone across restarts.
 #[test]
 fn generations_are_monotone_and_recorded() {
     let db = db();
@@ -240,9 +240,6 @@ fn the_payload_round_trips_in_order() {
     assert_eq!(keys, ["module", "from", "to", "generation"]);
 }
 
-/// **C8**: every activation attempt is a row, including the refusals — `04 §2` requires
-/// the update status to show *why* a package was refused, and the row is what survives
-/// the restart a user's next attempt will involve.
 #[test]
 fn swap_attempts_are_recorded_including_their_reason() {
     let db = db();
@@ -318,8 +315,7 @@ fn a_first_activation_records_no_previous_generation() {
     assert_eq!(record.outcome, SwapOutcome::LaunchFailed);
 }
 
-/// `04 §2` row 3: "把新版本标记为坏版本，之后不再自动尝试". A second mark keeps the first
-/// reason, because the first crash is the informative one.
+/// The first crash is the informative one.
 #[test]
 fn a_bad_version_is_sticky_across_attempts() {
     let db = db();
