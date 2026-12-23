@@ -10,6 +10,7 @@ public partial class App : Application
 
     public App()
     {
+        MediaSourceCredentialStore.Protector = new DpapiProtector();
         UnhandledException += OnUnhandledException;
         RequestedTheme = ApplicationTheme.Light;
         InitializeComponent();

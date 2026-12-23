@@ -1,5 +1,5 @@
 <Page
-    x:Class="MediaTree.Windows.Views.LoginPage"
+    x:Class="MediaTree.Windows.Views.LegacyDataPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    AutomationProperties.AutomationId="LoginPage" />
+    AutomationProperties.AutomationId="LegacyDataPage" />

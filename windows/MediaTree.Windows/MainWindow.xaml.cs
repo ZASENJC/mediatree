@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
-using System.Threading.Tasks;
-using MediaTree.Windows.Models;
+using MediaTree.Windows.Controls;
 using MediaTree.Windows.Providers;
 using MediaTree.Windows.Services;
 using MediaTree.Windows.Styles;
@@ -11,7 +10,6 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using WinRT.Interop;
 
 namespace MediaTree.Windows;
@@ -19,12 +17,15 @@ namespace MediaTree.Windows;
 public sealed partial class MainWindow : Window
 {
     private const string DefaultWindowTitle = "MediaTree";
-    private readonly BackendProcessService _backend = new();
+    private readonly Grid _root;
     private readonly Frame _rootFrame;
     private readonly Grid _loadingOverlay;
+    private readonly TextBlock _titleText;
     private readonly TextBlock _statusText;
+    private readonly ProgressBar _progress;
     private readonly StackPanel _startupActions;
     private AppWindow? _appWindow;
+    private SignInPanel? _signIn;
     private bool _isFullScreen;
     private bool _startupStarted;
 
@@ -32,8 +33,10 @@ public sealed partial class MainWindow : Window
     {
         ShellLogger.Info("Creating native main window.");
         Title = DefaultWindowTitle;
+        AppServices.MainWindow = this;
+        AppServices.Session.SessionExpired += OnSessionExpired;
         Closed += OnClosed;
-        (_rootFrame, _loadingOverlay, _statusText, _startupActions) = BuildContent();
+        (_root, _rootFrame, _loadingOverlay, _titleText, _statusText, _progress, _startupActions) = BuildContent();
     }
 
     public void ShowAndBringToFront()
@@ -42,23 +45,78 @@ public sealed partial class MainWindow : Window
 
         var hwnd = WindowNative.GetWindowHandle(this);
         ShellLogger.Info($"Main window activated. HWND=0x{hwnd.ToInt64():X}.");
-        BeginStartup();
+        if (!_startupStarted)
+        {
+            _startupStarted = true;
+            Start();
+        }
     }
 
-    public void NavigateToShell()
+    /// <summary>Connects to the saved server in use, or asks for one.</summary>
+    public void OpenActiveServer()
     {
-        ShellLogger.Info("Navigating to native shell page.");
-        _loadingOverlay.Visibility = Visibility.Collapsed;
-        _rootFrame.Navigate(typeof(ShellPage));
-        ShellLogger.Info("Native shell page navigation requested.");
+        if (MediaSourceProfileStore.Load().Active is { } active)
+        {
+            OpenServer(active);
+            return;
+        }
+
+        ShowConnectPage(editing: null);
     }
 
-    public void NavigateToLogin()
+    /// <summary>Connects and shows the home page. Problems are explained on screen, with a way to continue.</summary>
+    public async void OpenServer(MediaSourceProfileRecord server)
     {
-        ShellLogger.Info("Navigating to native login page.");
+        HideSignIn();
+        ShowStatus("正在打开 MediaTree", $"正在连接“{server.DisplayName}”…", isBusy: true);
+        try
+        {
+            await AppServices.Session.ConnectAsync(server);
+            ShowHome(server);
+        }
+        catch (MediaServerException ex) when (ex.Kind == ServerErrorKind.Unauthorized)
+        {
+            ShellLogger.Info("The saved account was refused; asking the user to sign in.");
+            AppServices.Session.OpenSignedOut(server);
+            ShowSignIn();
+        }
+        catch (Exception ex)
+        {
+            ShellLogger.Error(ex, "Connecting to the server failed.");
+            ShowConnectionFailure(server, ex);
+        }
+    }
+
+    public void ShowConnectPage(MediaSourceProfileRecord? editing)
+    {
+        HideSignIn();
         _loadingOverlay.Visibility = Visibility.Collapsed;
-        _rootFrame.Navigate(typeof(LoginPage));
-        ShellLogger.Info("Native login page navigation requested.");
+        Navigate(typeof(ConnectPage), editing);
+    }
+
+    /// <summary>Asks for the password on top of the current page, which is still there afterwards.</summary>
+    public void ShowSignIn()
+    {
+        if (_signIn is not null || AppServices.Session.Source is not { } server)
+        {
+            return;
+        }
+
+        SetFullScreen(false);
+        _signIn = new SignInPanel(server.DisplayName, AppServices.Session.SavedUsername);
+        _signIn.SignedIn += (_, _) =>
+        {
+            HideSignIn();
+            if (_rootFrame.Content is ShellPage shell)
+            {
+                shell.ReloadCurrentPage();
+                return;
+            }
+
+            ShowHome(server);
+        };
+        _signIn.ChangeServerRequested += (_, _) => ShowConnectPage(server);
+        _root.Children.Add(_signIn.View);
     }
 
     public void SetFullScreen(bool enabled)
@@ -90,6 +148,85 @@ public sealed partial class MainWindow : Window
         Title = DefaultWindowTitle;
     }
 
+    private void Start()
+    {
+        try
+        {
+            if (!UiPreferenceStore.Load().LegacyDataNoticeSeen && LegacyLocalData.Find().Count > 0)
+            {
+                _loadingOverlay.Visibility = Visibility.Collapsed;
+                Navigate(typeof(LegacyDataPage), null);
+                return;
+            }
+
+            OpenActiveServer();
+        }
+        catch (Exception ex)
+        {
+            ShellLogger.Error(ex, "Native main window startup failed.");
+            ShowStatus("MediaTree 没能启动", ex.Message, isBusy: false);
+            AddStartupAction("再试一次", "StartupRetryButton", Start, FluentButtonStyle.Accent);
+            AddStartupAction("查看日志", "StartupOpenLogs", OpenLogsDirectory);
+        }
+    }
+
+    private void ShowHome(MediaSourceProfileRecord server)
+    {
+        MediaSourceProfileStore.SetActive(server.Id);
+        _loadingOverlay.Visibility = Visibility.Collapsed;
+        Navigate(typeof(ShellPage), null);
+    }
+
+    private void Navigate(Type page, object? parameter)
+    {
+        _rootFrame.Navigate(page, parameter);
+        _rootFrame.BackStack.Clear();
+    }
+
+    private void HideSignIn()
+    {
+        if (_signIn is not null)
+        {
+            _root.Children.Remove(_signIn.View);
+            _signIn = null;
+        }
+    }
+
+    private void OnSessionExpired(object? sender, EventArgs args)
+        => DispatcherQueue.TryEnqueue(() =>
+        {
+            // A running video keeps playing; the player asks for the password itself once it really needs it.
+            if (_rootFrame.Content is ShellPage { IsPlayerOpen: false })
+            {
+                ShowSignIn();
+            }
+        });
+
+    private void ShowConnectionFailure(MediaSourceProfileRecord server, Exception error)
+    {
+        ShowStatus($"连不上“{server.DisplayName}”", error.Message, isBusy: false);
+        AddStartupAction("再试一次", "StartupRetryButton", () => OpenServer(server), FluentButtonStyle.Accent);
+        AddStartupAction("修改或更换服务器", "StartupChangeServer", () => ShowConnectPage(server));
+        AddStartupAction("查看日志", "StartupOpenLogs", OpenLogsDirectory);
+    }
+
+    private void ShowStatus(string title, string message, bool isBusy)
+    {
+        _titleText.Text = title;
+        _statusText.Text = message;
+        _progress.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
+        _startupActions.Children.Clear();
+        _loadingOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void AddStartupAction(string label, string automationId, Action action, FluentButtonStyle style = FluentButtonStyle.Standard)
+    {
+        var button = FluentTheme.ApplyButton(new Button { Content = label, MinWidth = 92 }, style);
+        AutomationProperties.SetAutomationId(button, automationId);
+        button.Click += (_, _) => action();
+        _startupActions.Children.Add(button);
+    }
+
     private AppWindow GetAppWindow()
     {
         if (_appWindow is not null)
@@ -103,7 +240,7 @@ public sealed partial class MainWindow : Window
         return _appWindow;
     }
 
-    private (Frame rootFrame, Grid loadingOverlay, TextBlock statusText, StackPanel startupActions) BuildContent()
+    private (Grid root, Frame rootFrame, Grid loadingOverlay, TextBlock titleText, TextBlock statusText, ProgressBar progress, StackPanel startupActions) BuildContent()
     {
         var root = new Grid
         {
@@ -129,37 +266,31 @@ public sealed partial class MainWindow : Window
             Spacing = 14,
         };
 
-        var startupTitle = FluentTheme.Title("正在打开 MediaTree", 24);
-        startupTitle.HorizontalAlignment = HorizontalAlignment.Stretch;
-        startupTitle.TextAlignment = TextAlignment.Center;
-        AutomationProperties.SetAutomationId(startupTitle, "StartupTitle");
-        stack.Children.Add(startupTitle);
-        stack.Children.Add(new TextBlock
-        {
-            Text = "请稍候，MediaTree 正在准备本机媒体库和播放器。",
-            Foreground = FluentTheme.TextSecondary,
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.WrapWholeWords,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        });
+        var titleText = FluentTheme.Title("正在打开 MediaTree", 24);
+        titleText.HorizontalAlignment = HorizontalAlignment.Stretch;
+        titleText.TextAlignment = TextAlignment.Center;
+        AutomationProperties.SetAutomationId(titleText, "StartupTitle");
+        stack.Children.Add(titleText);
 
         var statusText = new TextBlock
         {
-            Text = "正在准备本机媒体服务，请稍候...",
-            Foreground = FluentTheme.TextTertiary,
+            Text = "请稍候…",
+            Foreground = FluentTheme.TextSecondary,
             TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.WrapWholeWords,
+            TextWrapping = TextWrapping.Wrap,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         AutomationProperties.SetAutomationId(statusText, "StartupStatusText");
         stack.Children.Add(statusText);
+
+        var progress = FluentTheme.ApplyProgressBar(new ProgressBar { IsIndeterminate = true });
+        stack.Children.Add(progress);
 
         var startupActions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Center,
             Spacing = 10,
-            Visibility = Visibility.Collapsed,
         };
         stack.Children.Add(startupActions);
 
@@ -167,112 +298,7 @@ public sealed partial class MainWindow : Window
         root.Children.Add(loadingOverlay);
         Content = root;
 
-        return (rootFrame, loadingOverlay, statusText, startupActions);
-    }
-
-    private void BeginStartup()
-    {
-        if (_startupStarted)
-        {
-            return;
-        }
-
-        _startupStarted = true;
-        ShellLogger.Info("Queueing native startup pipeline.");
-        _ = StartAsync();
-    }
-
-    private async Task StartAsync()
-    {
-        try
-        {
-            ShellLogger.Info("Native startup pipeline started.");
-            AppServices.MainWindow = this;
-            _statusText.Text = "正在启动本机媒体服务";
-            var backendUri = await _backend.StartAsync();
-
-            _statusText.Text = "正在准备登录状态";
-            var api = new MediaTreeApiClient(backendUri);
-            var mediaTreeServices = MediaProviderFactory.CreateMediaTreeServices(api);
-            var localProvider = MediaProviderFactory.CreateLocalMediaTree(mediaTreeServices);
-            var provider = await ResolveActiveProviderAsync(localProvider);
-
-            AppServices.Initialize(
-                backend: _backend,
-                provider: provider,
-                localProvider: localProvider);
-
-            if (provider.Profile.Kind == MediaSourceKind.LocalMediaTree)
-            {
-                var session = await AppServices.Media.Auth.EnsureLocalSessionAsync();
-                ShellLogger.Info($"Native session result: {session.State}.");
-                if (session.State == AuthSessionState.NeedsUserLogin)
-                {
-                    NavigateToLogin();
-                    return;
-                }
-            }
-
-            NavigateToShell();
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            ShellLogger.Error(ex, "Native main window startup failed.");
-            ShowStartupFailure(ex);
-        }
-    }
-
-    private static async Task<IMediaProvider> ResolveActiveProviderAsync(IMediaTreeProvider localProvider)
-    {
-        var state = MediaSourceProfileStore.Load();
-        var active = state.Sources.Find(source => string.Equals(source.Id, state.ActiveSourceId, StringComparison.OrdinalIgnoreCase));
-        if (active is null || active.Kind == MediaSourceKind.LocalMediaTree)
-        {
-            return localProvider;
-        }
-
-        try
-        {
-            return await MediaSourceActivator.CreateProviderAsync(active);
-        }
-        catch (Exception ex)
-        {
-            ShellLogger.Error(ex, $"Failed to activate media source {active.Id}. Falling back to local MediaTree.");
-            return localProvider;
-        }
-    }
-
-    private void ShowStartupFailure(Exception ex)
-    {
-        _loadingOverlay.Visibility = Visibility.Visible;
-        _statusText.Text = $"MediaTree 没能启动：{ex.Message}";
-        _startupActions.Children.Clear();
-        _startupActions.Visibility = Visibility.Visible;
-
-        var restartButton = FluentTheme.ApplyButton(new Button
-        {
-            Content = "再试一次",
-            MinWidth = 92,
-        }, FluentButtonStyle.Accent);
-        AutomationProperties.SetAutomationId(restartButton, "StartupRetryButton");
-        restartButton.Click += (_, _) =>
-        {
-            _startupActions.Visibility = Visibility.Collapsed;
-            _statusText.Text = "正在重新打开 MediaTree";
-            _ = StartAsync();
-        };
-
-        var logsButton = FluentTheme.ApplyButton(new Button
-        {
-            Content = "查看日志",
-            MinWidth = 92,
-        });
-        AutomationProperties.SetAutomationId(logsButton, "StartupOpenLogs");
-        logsButton.Click += (_, _) => OpenLogsDirectory();
-
-        _startupActions.Children.Add(restartButton);
-        _startupActions.Children.Add(logsButton);
+        return (root, rootFrame, loadingOverlay, titleText, statusText, progress, startupActions);
     }
 
     private static void OpenLogsDirectory()
@@ -287,7 +313,7 @@ public sealed partial class MainWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
-        AppServices.Dispose();
-        _backend.Dispose();
+        AppServices.Session.SessionExpired -= OnSessionExpired;
+        AppServices.Session.Dispose();
     }
 }

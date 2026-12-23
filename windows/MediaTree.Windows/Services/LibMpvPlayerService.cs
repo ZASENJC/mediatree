@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +12,10 @@ namespace MediaTree.Windows.Services;
 public sealed class LibMpvPlayerService : IMpvPlayerService
 {
     private readonly object _sync = new();
+    /// <summary>Held while events are read, and while the player is taken down.</summary>
+    private readonly object _pollLock = new();
+    private IReadOnlyList<ExternalSubtitle> _waitingSubtitles = [];
+    private bool _fileLoaded;
     private IntPtr _handle;
     private Timer? _pollTimer;
     private bool _disposed;
@@ -20,6 +25,7 @@ public sealed class LibMpvPlayerService : IMpvPlayerService
 
     public event EventHandler<IntPtr>? DisplaySwapchainChanged;
     public event EventHandler<PlayerStateSnapshot>? StateChanged;
+    public event EventHandler<PlaybackEndReason>? PlaybackEnded;
 
     public PlayerStateSnapshot CurrentState
     {
@@ -32,18 +38,40 @@ public sealed class LibMpvPlayerService : IMpvPlayerService
         }
     }
 
-    public Task LoadAsync(string source, CancellationToken cancellationToken = default)
-        => LoadAsync(new MediaPlaybackSource(source), cancellationToken);
-
-    public Task LoadAsync(MediaPlaybackSource source, CancellationToken cancellationToken = default)
+    public Task LoadAsync(MediaPlaybackSource source, string title, double startPosition = 0, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         EnsureInitialized();
+        lock (_sync)
+        {
+            _fileLoaded = false;
+            _waitingSubtitles = [];
+        }
+
         ApplyCompositionSize();
         ApplyHttpHeaders(source.Headers);
+        ApplyTrustedRoots(source.Uri);
+        // Without a title mpv falls back to the address, and the address carries the media token.
+        MpvNative.SetOption(_handle, "force-media-title", title);
+        MpvNative.SetOption(_handle, "start", startPosition > 0 ? startPosition.ToString("0.###", CultureInfo.InvariantCulture) : "none");
+        MpvNative.SetOption(_handle, "pause", "no");
         MpvNative.Command(_handle, "loadfile", source.Uri);
         UpdateSwapchain();
         return Task.CompletedTask;
+    }
+
+    public void AddExternalSubtitles(IReadOnlyList<ExternalSubtitle> subtitles)
+    {
+        lock (_sync)
+        {
+            if (!_fileLoaded)
+            {
+                _waitingSubtitles = subtitles;
+                return;
+            }
+        }
+
+        AddToPlayer(subtitles);
     }
 
     public Task PlayPauseAsync(CancellationToken cancellationToken = default)
@@ -168,6 +196,38 @@ public sealed class LibMpvPlayerService : IMpvPlayerService
         MpvNative.SetD3D11CompositionSize(_handle, width, height);
     }
 
+    private void ApplyTrustedRoots(string uri)
+    {
+        if (!uri.StartsWith("https:", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        // Written again for each video, so a certificate the user has just installed counts.
+        var bundle = Path.Combine(AppPaths.WindowsStateDirectory, "trusted-roots.pem");
+        TrustedRoots.WriteBundle(bundle);
+        MpvNative.SetOption(_handle, "tls-ca-file", bundle);
+    }
+
+    private void AddToPlayer(IReadOnlyList<ExternalSubtitle> subtitles)
+    {
+        if (_handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        foreach (var subtitle in subtitles)
+        {
+            MpvNative.CommandAsync(
+                _handle,
+                "sub-add",
+                subtitle.Uri,
+                subtitle.Selected ? "select" : "auto",
+                subtitle.Title,
+                subtitle.Language);
+        }
+    }
+
     private void ApplyHttpHeaders(IReadOnlyDictionary<string, string> headers)
     {
         if (_handle == IntPtr.Zero)
@@ -186,6 +246,12 @@ public sealed class LibMpvPlayerService : IMpvPlayerService
 
     private void PollState()
     {
+        // The timer and the page both end up here. Whoever comes second can skip: the state is being read already.
+        if (!Monitor.TryEnter(_pollLock))
+        {
+            return;
+        }
+
         try
         {
             if (_handle == IntPtr.Zero || _disposed)
@@ -193,6 +259,8 @@ public sealed class LibMpvPlayerService : IMpvPlayerService
                 return;
             }
 
+            // Events first: once a video has ended, the player reports an idle state of 0/0.
+            ReadEvents();
             var next = BuildSnapshot(_handle);
             lock (_sync)
             {
@@ -201,11 +269,48 @@ public sealed class LibMpvPlayerService : IMpvPlayerService
 
             StateChanged?.Invoke(this, next);
             UpdateSwapchain();
-            _ = MpvNative.ReadEvent(_handle, 0);
         }
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to poll libmpv state.");
+        }
+        finally
+        {
+            Monitor.Exit(_pollLock);
+        }
+    }
+
+    private void ReadEvents()
+    {
+        for (var item = MpvNative.ReadEvent(_handle); item.EventId != MpvEvent.None; item = MpvNative.ReadEvent(_handle))
+        {
+            if (item.EventId == MpvEvent.FileLoaded)
+            {
+                IReadOnlyList<ExternalSubtitle> subtitles;
+                lock (_sync)
+                {
+                    _fileLoaded = true;
+                    subtitles = _waitingSubtitles;
+                    _waitingSubtitles = [];
+                }
+
+                AddToPlayer(subtitles);
+            }
+            else if (item.EventId == MpvEvent.EndFile)
+            {
+                var end = MpvNative.ReadEndFile(item);
+                if (end.Reason == MpvEndFile.Failed)
+                {
+                    ShellLogger.Error($"Playback stopped with mpv error {end.Error}.");
+                }
+
+                PlaybackEnded?.Invoke(this, end.Reason switch
+                {
+                    MpvEndFile.EndOfFile => PlaybackEndReason.EndOfStream,
+                    MpvEndFile.Failed => PlaybackEndReason.Error,
+                    _ => PlaybackEndReason.Stopped,
+                });
+            }
         }
     }
 
@@ -225,7 +330,8 @@ public sealed class LibMpvPlayerService : IMpvPlayerService
             speed,
             ReadSelectedTrackId(handle, "sid"),
             ReadSelectedTrackId(handle, "aid"),
-            ReadTracks(handle));
+            ReadTracks(handle),
+            MpvNative.GetFlag(handle, "paused-for-cache"));
     }
 
     private static IReadOnlyList<PlayerTrack> ReadTracks(IntPtr handle)
@@ -281,25 +387,21 @@ public sealed class LibMpvPlayerService : IMpvPlayerService
         }
     }
 
+    /// <summary>Waits for mpv to let go of the network, which can take a while: call it off the UI thread.</summary>
     public void Dispose()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
         _pollTimer?.Dispose();
-        if (_handle != IntPtr.Zero)
+        lock (_pollLock)
         {
-            try
+            if (_disposed)
             {
-                MpvNative.Terminate(_handle);
+                return;
             }
-            finally
-            {
-                _handle = IntPtr.Zero;
-            }
+
+            _disposed = true;
+            var handle = _handle;
+            _handle = IntPtr.Zero;
+            MpvNative.Terminate(handle);
         }
     }
 }

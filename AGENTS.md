@@ -125,26 +125,28 @@ scripts/push-docker-release.sh
 
 ### Windows Desktop Build
 
-- Treat Mac Codex as the editing, analysis, refactoring, and orchestration environment; treat the Windows host as the source of truth for WinUI runtime behavior, packaging, startup, file paths, permissions, tray/notification behavior, embedded backend behavior, and update UX.
-- Windows 构建固定连接本地 `mediatree-windows` 主机：`Administrator@192.168.100.102:22`。
-- 远端固定复用目录：`C:\Users\Administrator\Documents\code\mediatree-codex-win-live`。
-- Windows 主机上的测试、动态 exe 构建验证和运行冒烟都固定在 `C:\Users\Administrator\Documents\code\mediatree-codex-win-live` 执行；不要为常规验证另建临时源码目录。
-- 从 Mac 同步到 Windows 时优先使用 Git/SSH，让 Windows 侧在固定目录内执行 `git fetch`/`git pull` 或检出同一提交；避免用手工复制作为长期流程。若必须临时复制文件，最终仍要用 Git diff 确认源码状态。
-- Windows 构建入口固定使用 `packaging/windows/build-windows.ps1`。脚本必须可从项目根或任意当前目录调用、失败返回非 0、输出清晰阶段名，并把产物写入 `dist/windows/`。
-- 典型远端构建命令：`ssh mediatree-windows 'cd C:\Users\Administrator\Documents\code\mediatree-codex-win-live; pwsh packaging\windows\build-windows.ps1 -Configuration Release'`。
-- 后续 Windows 构建以 `portable` 为主目标，优先验证和交付“一个文件打开就能用”的体验。
-- 除非用户明确要求“打包 app”、发布完整 Windows 包、生成 portable/MSIX，常规 Windows 验证不要重新打包；只做固定目录内的动态 exe 构建测试和必要的运行冒烟。
-- 除非用户明确要求 MSIX / `.appinstaller`，Windows 构建、验证和交付说明都默认围绕 portable 包展开。
-- 不要声称 Windows 专属行为已经修复，除非已经在 Windows 主机上验证，或在汇报中明确标为“仅完成代码级检查，尚未 Windows 验证”。涉及 UI 时保留截图、UI 自动化结果、窗口树、日志或人工验收记录；涉及打包时记录 portable/MSIX 产物路径和关键日志。
-- 若用户明确说明“我手动测试就好”，Windows/WinUI 视觉效果以用户手动验收为准；Codex 仍需把改动同步到 Windows、完成构建并启动测试 exe，让用户能直接在 Windows 上查看效果。此场景不要用截图/UI 自动化替代用户验收，也不要阻塞在交互弹窗上；汇报中标明“已启动测试 exe，UI 效果待用户手动验收”。
-- Mac 端可先运行通用 backend/frontend 检查；WinUI、`.csproj`、PyInstaller、libmpv、portable zip、MSIX、自动更新、安装器和真实启动冒烟必须在 Windows 环境验证。
-- Windows 侧冒烟至少确认 portable 解压后 `MediaTree.Windows.exe` 可启动、主窗口出现、内置后端启动成功、关键页面可访问、日志没有明显 crash；涉及播放器或更新流程时必须覆盖对应路径。
-- Windows 设置页更新只保留两种用户路径：`应用包更新` 和 `全量更新`。应用包更新在软件内下载 `mediatree-app-<version>.tar.gz`、替换当前应用包、清理旧包并自动重启本机后端；全量更新只跳转下载新的 Windows 完整包，不显示 Docker/镜像更新说明。
-- Windows 端和 Web 端不复用前端：Web 使用 `frontend/` React，Windows 使用 `windows/MediaTree.Windows/` WinUI 原生前端；只有后端 FastAPI / 数据模型 / 业务逻辑应保持复用或迁移一致。
-- Win 端前端/UI 任务不得新增、删除或修改后端 API 接口；Windows 项目里的后端代码只用于迁移和适配 Web 端既有后端能力。若 WinUI 功能缺少接口，优先用现有 API/配置路径实现，或先向用户确认 Web 端后端是否需要独立演进。
-- 当用户要求“Win 端同步 Web 端更新”时，必须先检查 Web 端新增 UI/交互是否能在 WinUI 原生前端落地：纯 Web UI 改动不会自动进入 Windows；需要用户可见的 Windows 前端特性时，要在 WinUI 中单独适配、构建并验证 portable 包。
-- Windows 架构按三层管理：`windows/MediaTree.Windows/` 是独立 WinUI 前端；`backend/app/` 是 Web/Docker/Windows 共享的 MediaTree 后端逻辑，Windows 只通过 `windows_entry.py`、`windows_runtime.py`、打包脚本和环境变量做平台迁移；远程 MediaTree、Jellyfin、Emby 等外部媒体库连接放在 WinUI 的 Provider/媒体源适配层，不复用已删除的 MediaTree 后端 Jellyfin/Emby 兼容层。
-- Windows 前端重构优先顺序：先拆分 MediaTree API 客户端和 DTO/服务边界，再建立 Provider contracts 与 `LocalMediaTreeProvider`，随后将页面逐步改为依赖 Provider 接口；远程 MediaTree Provider 优先于 Jellyfin/Emby Provider，因为它最接近现有 MediaTree API 语义。
+- The Windows app is a client only. It connects to a running MediaTree server (or Jellyfin/Emby) and never starts, bundles, or updates a server on the PC. Do not bring back a bundled Python runtime, ffmpeg, web assets, or a local port.
+- 目录分工：
+  - `windows/MediaTree.Windows.Core/`（`net8.0`）：与界面无关的代码，包括地址处理、连接测试、会话与重新登录、服务器列表、API 客户端、播放中断判断、旧数据检测。新逻辑优先放这里，并在 `windows/MediaTree.Windows.Tests/` 写测试。
+  - `windows/MediaTree.Windows/`（WinUI 3）：页面、控件、libmpv 播放器和 DPAPI。页面用 C# 搭建，每个 `Page` 仍要有一个同名的小 `.xaml` 文件，否则 `Frame.Navigate` 找不到它。
+  - `packaging/windows/`：`build-windows.ps1` 生成 portable 和 MSIX；`prepare-mpv.ps1` 下载 libmpv 并核对 SHA-256。
+- 不变的规则：
+  - 密码和令牌只存进经 DPAPI 加密的凭据文件（`MediaSourceCredentialStore`），不写进普通设置文件、日志或错误提示。带令牌的播放和字幕地址不得写日志。
+  - 不放行不受信任的证书。播放器使用从 Windows 证书库导出的根证书（`TrustedRoots`），与 API 请求保持一致。
+  - 不删除、不改动旧版留下的 `%APPDATA%\MediaTree\data`。
+  - 面向用户的错误用 `MediaServerException.Message`，写明原因和下一步；不要把异常原文给用户看。
+  - 播放进度只在确实播放过之后才保存（`PlaybackMonitor.CanSave`），避免断线后用 0 覆盖原进度。
+- Windows 端不复用 Web 前端。Windows 任务不得为了自己新增或修改服务端接口；只调用新旧两种服务端都有的接口，差异见 `docs/rust-refactor/09-diff-registry.md`（`rust-refactor` 分支）。`GET /api/scan` 可能立即返回，进度一律查 `/api/scan/status`。
+- 用户要求“Win 端同步 Web 端更新”时，先确认哪些改动需要在 WinUI 里单独实现；纯 Web 界面改动不会自动进入 Windows。
+- 检查方法：
+  - 任何系统：`dotnet test windows/MediaTree.Windows.Tests/MediaTree.Windows.Tests.csproj`。设置 `MEDIATREE_TEST_SERVER=<地址:端口>` 会再对一台真实服务器跑一遍完整场景；它会创建管理员、改密码、恢复备份，只能指向一次性的空服务器。
+  - Linux 和 macOS 不能编译 WinUI 工程（XAML 编译器只有 Windows 版）。那里最多做到 C# 类型检查，汇报时要写明“没有在 Windows 上编译或运行”。
+  - WinUI 界面、libmpv 播放、DPAPI、portable、MSIX 和真实启动必须在 Windows 上验证。
+- Windows 构建固定连接本地 `mediatree-windows` 主机：`Administrator@192.168.100.102:22`，固定目录 `C:\Users\Administrator\Documents\code\mediatree-codex-win-live`。用 Git/SSH 同步同一个提交，不另建临时源码目录。
+- 典型远端构建命令：`ssh mediatree-windows 'cd C:\Users\Administrator\Documents\code\mediatree-codex-win-live; pwsh packaging\windows\build-windows.ps1 -Configuration Release'`。脚本失败必须返回非 0，产物写入 `dist/windows/`。
+- 除非用户明确要求打包或发布，常规验证只构建并启动动态 exe；交付以 portable 包为主，MSIX / `.appinstaller` 只在用户明确要求时使用。
+- 冒烟至少确认：`MediaTree.Windows.exe` 能启动，没有服务器时出现连接页，连接后能看到媒体库并播放，停掉服务器后有提示、恢复后能继续，日志没有明显错误。涉及打包时记录产物路径和关键日志。
+- 若用户说明“我手动测试就好”，Windows 界面以用户手动验收为准：把改动同步到 Windows、完成构建并启动测试 exe，汇报中标明“已启动测试 exe，UI 效果待用户手动验收”，不要用截图或 UI 自动化替代。
 
 Default Docker builds are size-optimized. Keep `INCLUDE_FULL_CJK_FONTS=false` and `INCLUDE_EMOJI_FONT=false` unless a release explicitly needs the full Noto CJK or emoji font packages; the default image keeps `fonts-wqy-microhei` plus the bundled frontend subtitle fallback font. If full Noto fonts are enabled or Dockerfile/runtime font policy changes, treat the release as a full Docker image update.
 
@@ -184,11 +186,9 @@ Codex does not provide Claude Code hooks in this repo, so enforce security throu
   - Use `app-package` when the change is limited to application code or built frontend assets and does not require a new base image/runtime layer.
   - Use full Docker image update when the change touches the runtime/base image surface, including Dockerfile, system packages, Python version or pinned dependency layer, ffmpeg/fonts, container user/permissions, entrypoint/bootstrap behavior, Docker self-update prerequisites, or any change that cannot be delivered safely by replacing only the app package.
 - Ordinary pushes must not run the release workflow. Trigger `.github/workflows/release-tag.yml` manually only when performing an app-package or full Docker image release.
-- For Windows releases, make the same decision as `应用包更新` vs `全量更新` before publishing:
-  - Use Windows `应用包更新` only when the Windows-impacting change is limited to shared backend/application code that can run on the existing bundled Python/libmpv/WinUI/PyInstaller runtime, without changing WinUI views, DTO contracts, bundled dependencies, or native/runtime surfaces; keep `requires_windows_base_update: false`.
-  - Treat Web React UI changes as Web-only unless the same feature is explicitly implemented in `windows/MediaTree.Windows/`; if a Web UI feature must appear in Windows, adapt it in WinUI and use Windows `全量更新`.
-  - Use Windows `全量更新` when the change touches WinUI pages/components, Windows DTO/API consumption, player UI, settings UI, Python dependencies, bundled binaries, ffmpeg/libmpv, PyInstaller packaging, Windows bootstrap/session behavior, or any native/runtime surface; set `requires_windows_base_update: true` and publish a new Windows full package asset.
-  - For shared backend changes, check whether Windows API consumers and DTOs still match. If no Windows frontend/native change is needed, app-package can sync the backend; if Windows models/pages must change, ship the backend change together with a Windows full package.
+- The Windows app has its own version and its own files. An app package or Docker image never updates it.
+  - Publish a new Windows build when `windows/` or `packaging/windows/` changed in a way users should get. Run `.github/workflows/windows-release.yml` by hand; it only adds files to an existing release when `upload_to_release` is set.
+  - When a server API changes, check the consumers in `windows/MediaTree.Windows.Core/Services/MediaTreeApiClient*.cs`. If an older Windows app would break, say so in the release notes.
 - Keep build artifacts small by default: app-package releases use `scripts/build-app-package.sh`; DockerHub pushes use `scripts/push-docker-release.sh` with the default font build args unless the release notes call out a runtime-font requirement.
 - Every release must refresh DockerHub `zasenjc/mediatree:latest` so new Docker installs start from the newest application baseline. Do this from a local build/push with `scripts/push-docker-release.sh`, not GitHub Actions. App-package releases publish only `latest`; full Docker image releases publish both `zasenjc/mediatree:<version>` and `latest`.
 - Keep GitHub Release notes user-facing: write concise functional changes and upgrade guidance for users there, and put implementation details, configuration changes, test notes, and maintainer bookkeeping in `CHANGELOG.md` / `CHANGELOG_zh-CN.md`.

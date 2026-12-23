@@ -3,10 +3,9 @@ param(
   [string]$Version = "",
   [switch]$SkipTests,
   [string]$AppInstallerUri = "https://github.com/ZASENJC/mediatree/releases/latest/download/",
-  [string]$MpvArchiveUrl = "https://github.com/zhongfly/mpv-winbuild/releases/download/2026-06-07-43b14a4c9f/mpv-x86_64-20260607-git-43b14a4c9f.7z",
-  [string]$LibMpvArchiveUrl = "https://github.com/zhongfly/mpv-winbuild/releases/download/2026-06-07-43b14a4c9f/mpv-dev-x86_64-20260607-git-43b14a4c9f.7z",
-  [string]$MpvArchivePath = "",
+  [string]$LibMpvArchiveUrl = "",
   [string]$LibMpvArchivePath = "",
+  [string]$LibMpvSha256 = "",
   [string]$SevenZipUrl = "https://www.7-zip.org/a/7zr.exe",
   [switch]$SkipMpvDownload,
   [string]$SigningPfxPath = "",
@@ -242,18 +241,19 @@ function Install-BundledMpv {
   $prepareArgs = @(
     "packaging/windows/prepare-mpv.ps1",
     "-Destination", $Destination,
-    "-MpvArchiveUrl", $MpvArchiveUrl,
-    "-LibMpvArchiveUrl", $LibMpvArchiveUrl,
     "-SevenZipUrl", $SevenZipUrl
   )
   if ($SkipMpvDownload) {
     $prepareArgs += "-SkipMpvDownload"
   }
-  if ($MpvArchivePath) {
-    $prepareArgs += @("-MpvArchivePath", $MpvArchivePath)
+  if ($LibMpvArchiveUrl) {
+    $prepareArgs += @("-LibMpvArchiveUrl", $LibMpvArchiveUrl)
   }
   if ($LibMpvArchivePath) {
     $prepareArgs += @("-LibMpvArchivePath", $LibMpvArchivePath)
+  }
+  if ($LibMpvSha256) {
+    $prepareArgs += @("-LibMpvSha256", $LibMpvSha256)
   }
 
   Invoke-Native (Resolve-PowershellTool) -NoProfile -ExecutionPolicy Bypass -File @prepareArgs
@@ -268,54 +268,20 @@ if (-not $Version) {
 
 Write-Host "Building MediaTree Windows $Version"
 
-$MsixVersion = $Version
-if (($MsixVersion.Split(".")).Count -eq 3) {
-  $MsixVersion = "$MsixVersion.0"
-}
-if (-not ($MsixVersion -match '^\d+\.\d+\.\d+\.\d+$')) {
-  throw "MSIX version must be numeric four-part version. Got: $MsixVersion"
+if (-not ($Version -match '^\d+(\.\d+){1,3}$')) {
+  throw "The version must be numeric, for example 1.1.02. Got: $Version"
 }
 
-Invoke-Native python -m pip install --upgrade pip
-Invoke-Native python -m pip install -r backend/requirements.txt -c backend/constraints.txt
-Invoke-Native python -m pip install pyinstaller py7zr
+# MSIX wants four numbers without leading zeros: 1.1.02 becomes 1.1.2.0.
+$VersionParts = @($Version.Split(".") | ForEach-Object { [int]$_ })
+while ($VersionParts.Count -lt 4) {
+  $VersionParts += 0
+}
+$MsixVersion = $VersionParts -join "."
 
 if (-not $SkipTests) {
-  Push-Location backend
-  try {
-    $env:PYTHONPATH = "."
-    Invoke-Native python -m unittest discover -s tests -p "test_*.py"
-  } finally {
-    Pop-Location
-  }
-  Invoke-Native python -m compileall -q backend/app
+  Invoke-Native dotnet test windows/MediaTree.Windows.Tests/MediaTree.Windows.Tests.csproj --configuration $Configuration
 }
-
-Push-Location frontend
-try {
-  Invoke-Native npm.cmd ci --legacy-peer-deps
-  Invoke-Native npm.cmd run build
-} finally {
-  Pop-Location
-}
-
-$ServerDist = Join-Path $Root "dist/windows/server"
-$ServerSource = Join-Path $ServerDist "mediatree-server"
-$ServerWork = Join-Path $Root "build/windows/mediatree-server"
-if (Test-Path $ServerSource) {
-  Remove-Item $ServerSource -Recurse -Force
-}
-if (Test-Path $ServerWork) {
-  Remove-Item $ServerWork -Recurse -Force
-}
-Invoke-Native pyinstaller --noconfirm --distpath dist/windows/server --workpath build/windows packaging/windows/mediatree-server.spec
-
-$ShellServer = Join-Path $Root "windows/MediaTree.Windows/server"
-if (Test-Path $ShellServer) {
-  Remove-Item $ShellServer -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $ShellServer | Out-Null
-Copy-Item (Join-Path $ServerSource "*") $ShellServer -Recurse -Force
 
 $ShellMpv = Join-Path $Root "windows/MediaTree.Windows/mpv"
 Install-BundledMpv -Destination $ShellMpv
@@ -350,6 +316,7 @@ try {
     /restore `
     /t:Publish `
     /p:Configuration=$Configuration `
+    /p:Version=$Version `
     /p:Platform=x64 `
     /p:RuntimeIdentifier=win-x64 `
     /p:PublishDir="$ShellOutput\" `
@@ -363,11 +330,8 @@ try {
   if (-not (Test-Path (Join-Path $ShellOutput "MediaTree.Windows.exe"))) {
     throw "WinUI output is missing MediaTree.Windows.exe: $ShellOutput"
   }
-  if (-not (Test-Path (Join-Path $ShellOutput "server/mediatree-server.exe"))) {
-    throw "WinUI output is missing bundled backend server: $ShellOutput"
-  }
-  if (Test-Path (Join-Path $ShellOutput "mpv/mpv.exe")) {
-    throw "WinUI output must not include bundled mpv.exe because playback is embedded through libmpv: $ShellOutput"
+  if (Test-Path (Join-Path $ShellOutput "server")) {
+    throw "The Windows program must not contain a server: $ShellOutput"
   }
   if (-not (Test-Path (Join-Path $ShellOutput "mpv/mpv-2.dll"))) {
     throw "WinUI output is missing bundled mpv-2.dll: $ShellOutput"

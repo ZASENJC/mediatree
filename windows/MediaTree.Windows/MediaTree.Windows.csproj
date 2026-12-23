@@ -25,15 +25,12 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.251106002" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <ProjectReference Include="..\MediaTree.Windows.Core\MediaTree.Windows.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />
-    <None Include="server\**\*">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
     <Content Include="Assets\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -50,7 +47,7 @@
 
   <Target Name="IncludeBundledMpvFiles" BeforeTargets="AssignTargetPaths" DependsOnTargets="PrepareBundledMpv">
     <ItemGroup>
-      <None Include="mpv\**\*" Exclude="mpv\mpv.exe">
+      <None Include="mpv\**\*">
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       </None>

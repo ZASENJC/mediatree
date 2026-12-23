@@ -1,333 +1,189 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using MediaTree.Windows.Models;
 using MediaTree.Windows.Services;
 using MediaTree.Windows.Styles;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Windows.Storage.Pickers;
-using WinRT.Interop;
 
 namespace MediaTree.Windows.Views;
 
+/// <summary>First use of a server: choose how to identify the videos in each folder the server offers.</summary>
 public sealed partial class SetupPage : Page
 {
-    private sealed record SetupScraperOption(string Value, string Label, string Description, string AutomationId);
+    private sealed record ScraperOption(string Value, string Label, string Description);
 
-    private static readonly IReadOnlyList<SetupScraperOption> ScraperOptions =
+    private static readonly IReadOnlyList<ScraperOption> ScraperOptions =
     [
-        new("tmdb_movie", "TMDB 电影", "电影库；tmdbid 调用 /movie 精确刮削", "SetupScraperTmdbMovie"),
-        new("tmdb_tv", "TMDB 剧集/番剧", "剧集、番剧、电视剧库；tmdbid 调用 /tv 精确刮削", "SetupScraperTmdbTv"),
-        new("tmdb_collection", "TMDB 合集", "电影合集库；复用 TMDB collection 元数据", "SetupScraperTmdbCollection"),
-        new("bangumi", "Bangumi", "番剧、动画、二次元条目", "SetupScraperBangumi"),
-        new("javdatabase", "Javdatabase", "JAV 番号识别和刮削", "SetupScraperJavdatabase"),
-        new("auto", "自动", "自动判断，可能效果不好", "SetupScraperAuto"),
-        new("none", "不刮削", "只扫描本地文件", "SetupScraperNone"),
+        new("auto", "自动", "电影、剧集和动画混放时选这个，识别可能不够准"),
+        new("tmdb_movie", "TMDB 电影", "这个文件夹只有电影"),
+        new("tmdb_tv", "TMDB 剧集/番剧", "这个文件夹是剧集、番剧或电视剧"),
+        new("tmdb_collection", "TMDB 合集", "按电影系列整理的文件夹"),
+        new("bangumi", "Bangumi", "番剧和动画"),
+        new("javdatabase", "Javdatabase", "按番号识别"),
+        new("none", "不获取资料", "只列出文件"),
     ];
 
-    private readonly List<(Button Button, string Value)> _scraperButtons = [];
-    private readonly Button _addLibraryButton;
-    private readonly PasswordBox _libraryPasswordBox;
-    private readonly TextBlock _selectedFolderText;
-    private readonly TextBlock _statusText;
-    private readonly PasswordBox _tmdbTokenBox;
-    private readonly StackPanel _tmdbTokenSection;
-    private string _selectedScraper = "auto";
-    private string _selectedFolder = "";
+    private sealed record LibraryRow(string MediaRoot, ComboBox ScraperBox, PasswordBox PasswordBox);
+
+    private readonly List<LibraryRow> _rows = [];
+    private readonly StackPanel _librariesPanel = new() { Spacing = 12 };
+    private readonly PasswordBox _tmdbTokenBox = new() { Header = "TMDB 读访问令牌（可以不填）", PlaceholderText = "以 eyJ 开头的 Read Access Token" };
+    private readonly StackPanel _tmdbTokenSection = new() { Spacing = 6 };
+    private readonly TextBlock _statusText = new() { TextWrapping = TextWrapping.Wrap, Foreground = FluentTheme.TextSecondary };
+    private readonly Button _saveButton = new() { Content = "保存并开始扫描", IsEnabled = false };
+    private readonly Button _refreshButton = new() { Content = "重新检查" };
 
     public SetupPage()
     {
-        (_addLibraryButton, _selectedFolderText, _statusText, _tmdbTokenSection, _tmdbTokenBox, _libraryPasswordBox) = BuildContent();
-        UpdateScraperSelection();
+        BuildContent();
+        Loaded += async (_, _) => await LoadAsync();
     }
 
-    private (Button addLibraryButton, TextBlock selectedFolderText, TextBlock statusText, StackPanel tmdbTokenSection, PasswordBox tmdbTokenBox, PasswordBox libraryPasswordBox) BuildContent()
+    private void BuildContent()
     {
         AutomationProperties.SetAutomationId(this, "SetupPage");
+        var stack = new StackPanel { Spacing = 18, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left };
+        stack.Children.Add(FluentTheme.Title("设置媒体库", 32));
+        stack.Children.Add(FluentTheme.Body("下面是服务器上的媒体文件夹。选好每个文件夹怎样识别影片，服务器就会开始扫描并获取资料。", 15));
+        stack.Children.Add(_librariesPanel);
 
-        var scrollViewer = new ScrollViewer();
-        var root = new Grid
-        {
-            Padding = new Thickness(40),
-            RowSpacing = 24,
-            Background = FluentTheme.Canvas,
-            RequestedTheme = ElementTheme.Light,
-        };
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        FluentTheme.ApplyPasswordInput(_tmdbTokenBox);
+        AutomationProperties.SetAutomationId(_tmdbTokenBox, "SetupTmdbAccessToken");
+        _tmdbTokenSection.Children.Add(_tmdbTokenBox);
+        _tmdbTokenSection.Children.Add(FluentTheme.Body("用 TMDB 识别影片时需要，也可以之后在设置里补上。", 13));
+        _tmdbTokenSection.Visibility = Visibility.Collapsed;
+        stack.Children.Add(_tmdbTokenSection);
 
-        var header = new StackPanel
-        {
-            Spacing = 8,
-            MaxWidth = 760,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        header.Children.Add(FluentTheme.Title("添加你的影片文件夹", 34));
-        header.Children.Add(FluentTheme.Body("选择一个存放影片或剧集的本机文件夹。MediaTree 会自动扫描里面的视频，并刮削成方便浏览的媒体库。", 15));
-        root.Children.Add(header);
+        AutomationProperties.SetAutomationId(_statusText, "SetupStatus");
+        stack.Children.Add(_statusText);
 
-        var form = new StackPanel
-        {
-            Spacing = 18,
-            MaxWidth = 760,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        Grid.SetRow(form, 1);
-        var pickFolderButton = FluentTheme.ApplyButton(new Button
-        {
-            Content = "选择文件夹",
-        });
-        AutomationProperties.SetAutomationId(pickFolderButton, "PickLibraryFolder");
-        pickFolderButton.Click += OnPickFolderClicked;
-        form.Children.Add(pickFolderButton);
+        FluentTheme.ApplyButton(_saveButton, FluentButtonStyle.Accent);
+        AutomationProperties.SetAutomationId(_saveButton, "SetupSave");
+        _saveButton.Click += async (_, _) => await SaveAsync();
+        FluentTheme.ApplyButton(_refreshButton);
+        AutomationProperties.SetAutomationId(_refreshButton, "SetupRefresh");
+        _refreshButton.Click += async (_, _) => await LoadAsync();
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        actions.Children.Add(_saveButton);
+        actions.Children.Add(_refreshButton);
+        stack.Children.Add(actions);
 
-        var selectedFolderText = new TextBlock
-        {
-            Text = "还没有选择文件夹",
-            TextWrapping = TextWrapping.WrapWholeWords,
-            Foreground = FluentTheme.TextSecondary,
-        };
-        AutomationProperties.SetAutomationId(selectedFolderText, "SelectedLibraryFolder");
-        form.Children.Add(selectedFolderText);
-
-        form.Children.Add(new TextBlock
-        {
-            Text = "资料识别方式",
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = FluentTheme.TextPrimary,
-        });
-
-        var scraperButtons = new Grid
-        {
-            ColumnSpacing = 10,
-            RowSpacing = 10,
-        };
-        scraperButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        scraperButtons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var i = 0; i < ScraperOptions.Count; i++)
-        {
-            if (i % 2 == 0)
-            {
-                scraperButtons.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            }
-
-            var option = ScraperOptions[i];
-            var button = CreateScraperButton(option);
-            Grid.SetRow(button, i / 2);
-            Grid.SetColumn(button, i % 2);
-            scraperButtons.Children.Add(button);
-        }
-        scraperButtons.SizeChanged += (_, args) => ApplyScraperButtonsLayout(scraperButtons, args.NewSize.Width);
-
-        form.Children.Add(scraperButtons);
-
-        var tmdbTokenSection = new StackPanel { Spacing = 6 };
-        var tmdbTokenBox = FluentTheme.ApplyPasswordInput(new PasswordBox
-        {
-            Header = "TMDB 读访问令牌（可选）",
-            PlaceholderText = "以 eyJ 开头的 Read Access Token",
-            MinWidth = 0,
-        });
-        AutomationProperties.SetAutomationId(tmdbTokenBox, "SetupTmdbAccessToken");
-        tmdbTokenSection.Children.Add(tmdbTokenBox);
-        tmdbTokenSection.Children.Add(FluentTheme.Body("选择 TMDB 电影、TMDB 剧集/番剧、TMDB 合集或自动时可填写；也可以之后在设置页补充。", 13));
-        form.Children.Add(tmdbTokenSection);
-
-        var libraryPasswordBox = FluentTheme.ApplyPasswordInput(new PasswordBox
-        {
-            Header = "媒体库密码（可选）",
-            PlaceholderText = "留空则不设密码",
-            MinWidth = 0,
-        });
-        AutomationProperties.SetAutomationId(libraryPasswordBox, "SetupLibraryPassword");
-        form.Children.Add(libraryPasswordBox);
-
-        var statusText = new TextBlock
-        {
-            Text = "选择文件夹后，就可以开始建立媒体库。",
-            Foreground = FluentTheme.TextSecondary,
-            TextWrapping = TextWrapping.WrapWholeWords,
-        };
-        AutomationProperties.SetAutomationId(statusText, "SetupStatus");
-        form.Children.Add(statusText);
-
-        var addLibraryButton = FluentTheme.ApplyButton(new Button
-        {
-            Content = "添加并开始刮削",
-            IsEnabled = false,
-        }, FluentButtonStyle.Accent);
-        AutomationProperties.SetAutomationId(addLibraryButton, "AddLibraryButton");
-        addLibraryButton.Click += OnAddLibraryClicked;
-        form.Children.Add(addLibraryButton);
-
-        root.Children.Add(form);
-
-        var backButton = FluentTheme.ApplyButton(new Button
-        {
-            Content = "返回媒体库",
-        });
-        AutomationProperties.SetAutomationId(backButton, "SetupBackToLibrary");
-        backButton.Click += OnBackToLibraryClicked;
-        Grid.SetRow(backButton, 2);
-        root.Children.Add(backButton);
-
+        var root = new Grid { Background = FluentTheme.Canvas, RequestedTheme = ElementTheme.Light, Padding = new Thickness(40) };
         root.SizeChanged += (_, args) => root.Padding = FluentTheme.SpaciousPagePadding(args.NewSize.Width);
-        scrollViewer.Content = root;
-        Content = scrollViewer;
-        return (addLibraryButton, selectedFolderText, statusText, tmdbTokenSection, tmdbTokenBox, libraryPasswordBox);
+        root.Children.Add(stack);
+        Content = new ScrollViewer { Content = root };
     }
 
-    private static void ApplyScraperButtonsLayout(Grid scraperButtons, double width)
+    private async Task LoadAsync()
     {
-        var compact = width < 560;
-        var columns = compact ? 1 : 2;
-        scraperButtons.ColumnDefinitions[1].Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        var rowsNeeded = (int)Math.Ceiling(scraperButtons.Children.Count / (double)columns);
-        while (scraperButtons.RowDefinitions.Count < rowsNeeded)
-        {
-            scraperButtons.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        }
-
-        for (var i = 0; i < scraperButtons.Children.Count; i++)
-        {
-            if (scraperButtons.Children[i] is FrameworkElement child)
-            {
-                Grid.SetColumn(child, i % columns);
-                Grid.SetRow(child, i / columns);
-            }
-        }
-    }
-
-    private async void OnPickFolderClicked(object sender, RoutedEventArgs args)
-    {
+        _refreshButton.IsEnabled = false;
+        ShowStatus("正在读取服务器上的媒体文件夹…");
         try
         {
-            var picker = new FolderPicker
+            var setup = await AppServices.Media.Library.GetSetupStatusAsync();
+            _rows.Clear();
+            _librariesPanel.Children.Clear();
+            foreach (var root in setup.Roots)
             {
-                SuggestedStartLocation = PickerLocationId.VideosLibrary,
-            };
-            picker.FileTypeFilter.Add("*");
-            if (AppServices.MainWindow is not null)
-            {
-                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(AppServices.MainWindow));
+                _librariesPanel.Children.Add(CreateLibraryCard(root));
             }
 
-            var folder = await picker.PickSingleFolderAsync();
-            _selectedFolder = folder?.Path ?? "";
-            _selectedFolderText.Text = string.IsNullOrWhiteSpace(_selectedFolder) ? "还没有选择文件夹" : $"已选择：{_selectedFolder}";
-            _statusText.Foreground = FluentTheme.TextSecondary;
-            _statusText.Text = string.IsNullOrWhiteSpace(_selectedFolder) ? "选择文件夹后，就可以开始建立媒体库。" : "文件夹已选择，可以开始建立媒体库。";
-            _addLibraryButton.IsEnabled = !string.IsNullOrWhiteSpace(_selectedFolder);
-            if (_addLibraryButton.IsEnabled)
-            {
-                _addLibraryButton.Focus(FocusState.Programmatic);
-            }
-            else if (sender is Button button)
-            {
-                button.Focus(FocusState.Programmatic);
-            }
+            _saveButton.IsEnabled = _rows.Count > 0;
+            UpdateTmdbTokenSection();
+            ShowStatus(_rows.Count > 0
+                ? $"找到 {_rows.Count} 个文件夹。"
+                : "服务器上没有媒体文件夹。请在服务器的 docker-compose.yml 里把影片文件夹挂载到 /media 下面（例如 /你的影片:/media/movies:ro），重新启动服务器，再点“重新检查”。");
         }
         catch (Exception ex)
         {
-            ShellLogger.Error(ex, "Folder picker failed.");
-            _selectedFolder = "";
-            _selectedFolderText.Text = "还没有选择文件夹";
-            _statusText.Foreground = FluentTheme.Error;
-            _statusText.Text = $"选择文件夹失败：{ex.Message}";
-            _addLibraryButton.IsEnabled = false;
-            if (sender is Button button)
-            {
-                button.Focus(FocusState.Programmatic);
-            }
-        }
-    }
-
-    private async void OnAddLibraryClicked(object sender, RoutedEventArgs args)
-    {
-        if (string.IsNullOrWhiteSpace(_selectedFolder))
-        {
-            return;
-        }
-
-        try
-        {
-            _addLibraryButton.IsEnabled = false;
-            _statusText.Foreground = FluentTheme.TextSecondary;
-            _statusText.Text = "正在添加文件夹并开始刮削，请稍候...";
-
-            await AppServices.Media.Library.AddLibraryAsync(
-                _selectedFolder,
-                _selectedScraper,
-                _libraryPasswordBox.Password,
-                _tmdbTokenBox.Password);
-
-            _statusText.Foreground = FluentTheme.Accent;
-            _statusText.Text = "文件夹已添加，MediaTree 正在刮削里面的视频。";
-            ShellPage.Current?.NavigateToLibrary();
-        }
-        catch (Exception ex)
-        {
-            _statusText.Foreground = FluentTheme.Error;
-            _statusText.Text = $"添加失败：{ex.Message}";
+            ShellLogger.Error(ex, "Failed to load the server's media folders.");
+            ShowStatus($"没有读到服务器的媒体文件夹：{ex.Message}", isError: true);
         }
         finally
         {
-            _addLibraryButton.IsEnabled = true;
+            _refreshButton.IsEnabled = true;
         }
     }
 
-    private void OnBackToLibraryClicked(object sender, RoutedEventArgs args)
+    private Border CreateLibraryCard(string mediaRoot)
     {
-        ShellPage.Current?.NavigateToLibrary();
-    }
-
-    private Button CreateScraperButton(SetupScraperOption option)
-    {
-        var content = new StackPanel { Spacing = 4 };
-        content.Children.Add(new TextBlock
+        var stack = new StackPanel { Spacing = 10 };
+        stack.Children.Add(new TextBlock
         {
-            Text = option.Label,
+            Text = mediaRoot,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = FluentTheme.TextPrimary,
-            TextWrapping = TextWrapping.WrapWholeWords,
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = option.Description,
-            Foreground = FluentTheme.TextSecondary,
-            TextWrapping = TextWrapping.WrapWholeWords,
+            TextWrapping = TextWrapping.Wrap,
         });
 
-        var button = FluentTheme.ApplyButton(new Button
+        var scraperBox = FluentTheme.ApplyComboBox(new ComboBox { Header = "识别方式", MinWidth = 260 });
+        AutomationProperties.SetAutomationId(scraperBox, $"SetupScraper_{mediaRoot}");
+        foreach (var option in ScraperOptions)
         {
-            Content = content,
-            MinHeight = 76,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        }, FluentButtonStyle.Subtle);
-        AutomationProperties.SetAutomationId(button, option.AutomationId);
-        button.Click += (_, _) =>
+            scraperBox.Items.Add(new ComboBoxItem { Content = option.Label });
+        }
+
+        var description = FluentTheme.Body("", 13);
+        scraperBox.SelectionChanged += (_, _) =>
         {
-            _selectedScraper = option.Value;
-            UpdateScraperSelection();
+            description.Text = ScraperOptions[Math.Max(0, scraperBox.SelectedIndex)].Description;
+            UpdateTmdbTokenSection();
         };
-        _scraperButtons.Add((button, option.Value));
-        return button;
+        var passwordBox = FluentTheme.ApplyPasswordInput(new PasswordBox
+        {
+            Header = "这个媒体库的密码（可以不填）",
+            PlaceholderText = "留空就不设密码",
+        });
+
+        stack.Children.Add(scraperBox);
+        stack.Children.Add(description);
+        stack.Children.Add(passwordBox);
+        _rows.Add(new LibraryRow(mediaRoot, scraperBox, passwordBox));
+        scraperBox.SelectedIndex = 0;
+        return FluentTheme.Card(stack, new Thickness(16));
     }
 
-    private void UpdateScraperSelection()
+    private async Task SaveAsync()
     {
-        _tmdbTokenSection.Visibility = RequiresTmdbToken(_selectedScraper) ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var (button, value) in _scraperButtons)
+        _saveButton.IsEnabled = false;
+        ShowStatus("正在保存…");
+        try
         {
-            var selected = value == _selectedScraper;
-            button.Background = selected ? FluentTheme.AccentSoft : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            button.BorderBrush = selected ? FluentTheme.AccentSoft : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            var libraries = _rows.Select(row => new LibrarySetupDto
+            {
+                MediaRoot = row.MediaRoot,
+                Scraper = ScraperOf(row),
+                Password = row.PasswordBox.Password,
+            }).ToList();
+            await AppServices.Media.Library.SaveSetupAsync(libraries, _tmdbTokenBox.Password.Trim());
+            ShellPage.Current?.ReloadActiveMediaSource();
+        }
+        catch (Exception ex)
+        {
+            ShellLogger.Error(ex, "Failed to save the library setup.");
+            ShowStatus($"没有保存成功：{ex.Message}", isError: true);
+        }
+        finally
+        {
+            _saveButton.IsEnabled = _rows.Count > 0;
         }
     }
 
-    private static bool RequiresTmdbToken(string scraper)
-        => scraper is "tmdb_movie" or "tmdb_tv" or "tmdb_collection" or "auto";
+    private void UpdateTmdbTokenSection()
+        => _tmdbTokenSection.Visibility = _rows.Any(row => ScraperOf(row) is "tmdb_movie" or "tmdb_tv" or "tmdb_collection" or "auto")
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    private static string ScraperOf(LibraryRow row)
+        => ScraperOptions[Math.Max(0, row.ScraperBox.SelectedIndex)].Value;
+
+    private void ShowStatus(string message, bool isError = false)
+    {
+        _statusText.Text = message;
+        _statusText.Foreground = isError ? FluentTheme.Error : FluentTheme.TextSecondary;
+    }
 }

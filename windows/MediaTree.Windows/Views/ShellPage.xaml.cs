@@ -1,10 +1,13 @@
 using System;
+using MediaTree.Windows.Controls;
 using MediaTree.Windows.Models;
+using MediaTree.Windows.Services;
 using MediaTree.Windows.Styles;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace MediaTree.Windows.Views;
 
@@ -21,16 +24,25 @@ public sealed partial class ShellPage : Page
     private readonly ColumnDefinition _navigationColumn;
     private readonly Button _settingsButton;
     private readonly Button _updateIndicatorButton;
+    private readonly ConnectionBanner _connectionBanner;
+    private readonly RowDefinition _connectionBannerRow = new() { Height = GridLength.Auto };
+    private object? _currentParameter;
+    private bool _hasLibrary;
     private bool _initialNavigationCompleted;
     private bool _isCompactNavigation;
     private bool _navigationChromeVisible = true;
 
     public ShellPage()
     {
-        (_contentFrame, _homeButton, _browseButton, _favoritesButton, _settingsButton, _updateIndicatorButton, _navigationHost, _navigationColumn, _globalOverlayHost) = BuildContent();
+        (_contentFrame, _homeButton, _browseButton, _favoritesButton, _settingsButton, _updateIndicatorButton, _navigationHost, _navigationColumn, _globalOverlayHost, _connectionBanner) = BuildContent();
         Current = this;
         Loaded += OnLoaded;
+        Unloaded += (_, _) => _connectionBanner.Detach();
+        _connectionBanner.RetryRequested += (_, _) => ReloadCurrentPage();
+        _contentFrame.Navigated += (_, args) => _currentParameter = args.Parameter;
     }
+
+    public bool IsPlayerOpen => _contentFrame.Content is PlayerPage;
 
     public void NavigateToSetup()
     {
@@ -46,9 +58,42 @@ public sealed partial class ShellPage : Page
 
     public void ReloadActiveMediaSource()
     {
-        _contentFrame.BackStack.Clear();
+        _hasLibrary = false;
+        _connectionBanner.Hide();
+        ForgetCachedPages();
         NavigateToPage(typeof(LibraryPage), _homeButton, forceReload: true);
+        _contentFrame.BackStack.Clear();
         _ = RefreshUpdateIndicatorAsync();
+    }
+
+    /// <summary>Loads the current page again, for example after signing in or once the server is back.</summary>
+    public void ReloadCurrentPage()
+    {
+        if (_contentFrame.Content is PlayerPage player)
+        {
+            player.RetryAfterProblem();
+            return;
+        }
+
+        if (_contentFrame.CurrentSourcePageType is not { } page)
+        {
+            NavigateToLibrary();
+            return;
+        }
+
+        ForgetCachedPages();
+        _contentFrame.Navigate(page, _currentParameter);
+        if (_contentFrame.BackStack.Count > 0)
+        {
+            _contentFrame.BackStack.RemoveAt(_contentFrame.BackStack.Count - 1);
+        }
+    }
+
+    private void ForgetCachedPages()
+    {
+        var size = _contentFrame.CacheSize;
+        _contentFrame.CacheSize = 0;
+        _contentFrame.CacheSize = size;
     }
 
     public void NavigateToMovie(int movieId)
@@ -82,6 +127,7 @@ public sealed partial class ShellPage : Page
     public void SetNavigationChromeVisible(bool visible)
     {
         _navigationChromeVisible = visible;
+        _connectionBannerRow.Height = visible ? GridLength.Auto : new GridLength(0);
         _navigationHost.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         _navigationColumn.Width = visible ? new GridLength(_isCompactNavigation ? 88 : 248) : new GridLength(0);
     }
@@ -128,6 +174,7 @@ public sealed partial class ShellPage : Page
 
     private async void OnLoaded(object sender, RoutedEventArgs args)
     {
+        _connectionBanner.Attach();
         _ = RefreshUpdateIndicatorAsync();
 
         if (_initialNavigationCompleted)
@@ -136,25 +183,10 @@ public sealed partial class ShellPage : Page
         }
 
         _initialNavigationCompleted = true;
-
-        try
-        {
-            var setup = await Services.AppServices.Media.Library.GetSetupStatusAsync();
-            if (setup.NeedsSetup)
-            {
-                NavigateToSetup();
-                return;
-            }
-
-            await NavigateToHomeAsync();
-        }
-        catch
-        {
-            NavigateToPage(typeof(LibraryPage), _homeButton);
-        }
+        await NavigateToHomeAsync();
     }
 
-    private (Frame contentFrame, Button homeButton, Button browseButton, Button favoritesButton, Button settingsButton, Button updateIndicatorButton, Border navigationHost, ColumnDefinition navigationColumn, Grid globalOverlayHost) BuildContent()
+    private (Frame contentFrame, Button homeButton, Button browseButton, Button favoritesButton, Button settingsButton, Button updateIndicatorButton, Border navigationHost, ColumnDefinition navigationColumn, Grid globalOverlayHost, ConnectionBanner connectionBanner) BuildContent()
     {
         AutomationProperties.SetAutomationId(this, "ShellPage");
 
@@ -219,8 +251,15 @@ public sealed partial class ShellPage : Page
 
         var contentFrame = new Frame();
         AutomationProperties.SetAutomationId(contentFrame, "ContentFrame");
-        Grid.SetColumn(contentFrame, 1);
-        root.Children.Add(contentFrame);
+        var contentArea = new Grid();
+        contentArea.RowDefinitions.Add(_connectionBannerRow);
+        contentArea.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        var connectionBanner = new ConnectionBanner();
+        contentArea.Children.Add(connectionBanner.View);
+        Grid.SetRow(contentFrame, 1);
+        contentArea.Children.Add(contentFrame);
+        Grid.SetColumn(contentArea, 1);
+        root.Children.Add(contentArea);
 
         var globalOverlayHost = new Grid
         {
@@ -242,7 +281,7 @@ public sealed partial class ShellPage : Page
         };
 
         Content = root;
-        return (contentFrame, homeButton, browseButton, favoritesButton, settingsButton, updateIndicatorButton, navigationHost, navigationColumn, globalOverlayHost);
+        return (contentFrame, homeButton, browseButton, favoritesButton, settingsButton, updateIndicatorButton, navigationHost, navigationColumn, globalOverlayHost, connectionBanner);
     }
 
     private static Button CreateUpdateIndicatorButton()
@@ -280,8 +319,8 @@ public sealed partial class ShellPage : Page
     {
         try
         {
-            var result = await Services.AppServices.Media.Updates.CheckForUpdatesAsync();
-            _updateIndicatorButton.Visibility = Services.UpdateIndicatorState.ShouldShow(result)
+            var result = await AppServices.Media.Updates.CheckForUpdatesAsync();
+            _updateIndicatorButton.Visibility = UpdateIndicatorState.ShouldShow(result)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
@@ -312,50 +351,35 @@ public sealed partial class ShellPage : Page
         return button;
     }
 
-    private async System.Threading.Tasks.Task NavigateToHomeAsync()
+    private System.Threading.Tasks.Task NavigateToHomeAsync() => NavigateToLibraryPageAsync(typeof(LibraryPage), _homeButton);
+
+    private System.Threading.Tasks.Task NavigateToBrowseAsync() => NavigateToLibraryPageAsync(typeof(BrowsePage), _browseButton);
+
+    private System.Threading.Tasks.Task NavigateToFavoritesAsync() => NavigateToLibraryPageAsync(typeof(FavoritesPage), _favoritesButton);
+
+    /// <summary>Opens a page that needs a library. Only a clear answer from the server leads to the setup page instead.</summary>
+    private async System.Threading.Tasks.Task NavigateToLibraryPageAsync(Type page, Button button)
     {
-        if (!await HasLibraryAsync())
+        SelectButton(button);
+        if (!_hasLibrary)
         {
-            NavigateToPage(typeof(SetupRequiredPage), _homeButton);
-            return;
+            try
+            {
+                _hasLibrary = !(await AppServices.Media.Library.GetSetupStatusAsync()).NeedsSetup;
+                if (!_hasLibrary)
+                {
+                    NavigateToPage(typeof(SetupRequiredPage), button);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                // The page itself shows what is wrong and can be reloaded.
+                ShellLogger.Error(ex, "Could not check whether the server has a library.");
+            }
         }
 
-        NavigateToPage(typeof(LibraryPage), _homeButton);
-    }
-
-    private async System.Threading.Tasks.Task NavigateToBrowseAsync()
-    {
-        if (!await HasLibraryAsync())
-        {
-            NavigateToPage(typeof(SetupRequiredPage), _browseButton);
-            return;
-        }
-
-        NavigateToPage(typeof(BrowsePage), _browseButton);
-    }
-
-    private async System.Threading.Tasks.Task NavigateToFavoritesAsync()
-    {
-        if (!await HasLibraryAsync())
-        {
-            NavigateToPage(typeof(SetupRequiredPage), _favoritesButton);
-            return;
-        }
-
-        NavigateToPage(typeof(FavoritesPage), _favoritesButton);
-    }
-
-    private static async System.Threading.Tasks.Task<bool> HasLibraryAsync()
-    {
-        try
-        {
-            var setup = await Services.AppServices.Media.Library.GetSetupStatusAsync();
-            return !setup.NeedsSetup;
-        }
-        catch
-        {
-            return false;
-        }
+        NavigateToPage(page, button);
     }
 
     private void NavigateToPage(Type page, Button selectedButton, bool forceReload = false)

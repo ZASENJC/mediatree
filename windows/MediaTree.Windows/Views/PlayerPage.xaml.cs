@@ -50,7 +50,9 @@ public sealed partial class PlayerPage : Page
         TextBlock TitleText,
         TextBlock TrackSummaryText,
         TextBlock TimeText,
+        StackPanel NoticePanel,
         TextBlock StatusText,
+        Button NoticeButton,
         Border ResumePrompt,
         TextBlock ResumeText,
         Border EpisodePanel,
@@ -103,7 +105,6 @@ public sealed partial class PlayerPage : Page
     private readonly Border _resumePrompt;
     private readonly Grid _root;
     private readonly ComboBox _speedBox;
-    private readonly TextBlock _statusText;
     private readonly Button _subtitleButton;
     private readonly TextBlock _timeText;
     private readonly TextBlock _titleText;
@@ -150,7 +151,6 @@ public sealed partial class PlayerPage : Page
     private Button? _thumbnailPreviewPreviousButton;
     private Button? _thumbnailPreviewNextButton;
     private TextBlock? _thumbnailPreviewCounterText;
-    private IMpvPlayerService? _player;
     private MovieDto? _movie;
     private PlayerStateSnapshot _state = new(0, 0, true);
     private int _thumbnailPreviewIndex = -1;
@@ -195,7 +195,9 @@ public sealed partial class PlayerPage : Page
         _titleText = ui.TitleText;
         _trackSummaryText = ui.TrackSummaryText;
         _timeText = ui.TimeText;
+        _noticePanel = ui.NoticePanel;
         _statusText = ui.StatusText;
+        _noticeButton = ui.NoticeButton;
         _resumePrompt = ui.ResumePrompt;
         _resumeText = ui.ResumeText;
         _episodePanel = ui.EpisodePanel;
@@ -234,6 +236,8 @@ public sealed partial class PlayerPage : Page
         _playbackShortcutClickGuardTimer.Tick += OnPlaybackShortcutClickGuardTimerTick;
         _resumePromptTimer.Tick += OnResumePromptTimerTick;
         _saveTimer.Tick += OnSaveTimerTick;
+        AttachPlaybackKeyHandler(_noticeButton);
+        _noticeButton.Click += WhenNotPlaybackShortcut((_, _) => _noticeAction?.Invoke());
     }
 
     private PlayerUi BuildContent()
@@ -255,20 +259,7 @@ public sealed partial class PlayerPage : Page
         AutomationProperties.SetAutomationId(playerHost, "PlayerHost");
         root.Children.Add(playerHost);
 
-        var statusText = new TextBlock
-        {
-            Text = "正在打开视频...",
-            Visibility = Visibility.Collapsed,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brush(0xFF, 0xFF, 0xFF),
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.WrapWholeWords,
-            MaxWidth = 600,
-            Margin = new Thickness(24),
-        };
-        AutomationProperties.SetAutomationId(statusText, "PlayerStatusText");
-        root.Children.Add(statusText);
+        var notice = BuildNotice();
 
         var topChrome = new Border
         {
@@ -818,7 +809,9 @@ public sealed partial class PlayerPage : Page
             titleText,
             trackSummaryText,
             timeText,
-            statusText,
+            notice.Panel,
+            notice.Text,
+            notice.Button,
             resumePrompt,
             resumeText,
             episodePanel,
@@ -1005,47 +998,7 @@ public sealed partial class PlayerPage : Page
         _root.Focus(FocusState.Programmatic);
         ShowChrome(true);
 
-        try
-        {
-            await StartPlaybackAsync();
-        }
-        catch (Exception ex)
-        {
-            ShellLogger.Error(ex, "Failed to start native playback.");
-            ShowPlaybackError($"打开视频失败：{ex.Message}");
-        }
-    }
-
-    private async Task StartPlaybackAsync()
-    {
-        var movie = await AppServices.Media.Movie.GetMovieDetailAsync(_movieId);
-        var progress = await AppServices.Media.Movie.GetProgressAsync(_movieId);
-        _movie = movie;
-        _titleText.Text = movie.BestTitle;
-        UpdatePlaybackWindowTitle(paused: true);
-        _statusText.Visibility = Visibility.Collapsed;
-        UpdateDetail(movie, progress);
-
-        _player = new LibMpvPlayerService();
-        _player.StateChanged += OnPlayerStateChanged;
-        _playerHost.AttachService(_player);
-
-        var source = AppServices.IsLocalMediaTreeActive && File.Exists(movie.Path)
-            ? new MediaPlaybackSource(movie.Path)
-            : await AppServices.Media.Api.BuildPlaybackSourceAsync(movie.Id);
-        await _player.LoadAsync(source);
-        await SetVolumeAsync(_volumeSlider.Value, showOsd: false);
-
-        if (progress.Position > 5)
-        {
-            ShowResumePrompt(progress.Position);
-        }
-
-        _ = LoadEpisodesAsync(movie);
-        _ = LoadSpecialsAsync(movie);
-        _ = LoadThumbnailsAsync(movie);
-        _saveTimer.Start();
-        ScheduleChromeHide();
+        await OpenPlaybackAsync(startPosition: 0, offerResume: true);
     }
 
     private async Task LoadEpisodesAsync(MovieDto movie)
@@ -1123,14 +1076,7 @@ public sealed partial class PlayerPage : Page
                 return;
             }
 
-            try
-            {
-                await SaveProgressAsync(true);
-            }
-            catch (Exception ex)
-            {
-                ShellLogger.Error(ex, "Failed to save progress before native episode switch.");
-            }
+            await SaveBeforeLeavingAsync();
 
             ShellPage.Current?.NavigateToPlayer(episode.Id);
         });
@@ -1813,14 +1759,7 @@ public sealed partial class PlayerPage : Page
                 return;
             }
 
-            try
-            {
-                await SaveProgressAsync(true);
-            }
-            catch (Exception ex)
-            {
-                ShellLogger.Error(ex, "Failed to save progress before native detail card navigation.");
-            }
+            await SaveBeforeLeavingAsync();
 
             ShellPage.Current?.NavigateToPlayer(movie.Id);
         });
@@ -1956,6 +1895,22 @@ public sealed partial class PlayerPage : Page
     {
         DispatcherQueue.TryEnqueue(() =>
         {
+            _monitor.Observe(state.Position, state.Duration);
+            // Afterwards the player is idle and reports 0:00; the page keeps showing where the video stopped.
+            if (_closed || _playbackOver)
+            {
+                return;
+            }
+
+            if (state.Buffering)
+            {
+                ShowNotice("正在等服务器发来数据…");
+            }
+            else if (_monitor.HasStarted)
+            {
+                HideNotice();
+            }
+
             _state = state;
             _duration = state.Duration;
             _ignoreProgress = true;
@@ -2042,7 +1997,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to toggle native playback.");
-            ShowPlaybackError($"播放控制失败：{ex.Message}");
+            ShowOsd("播放控制失败");
         }
     }
 
@@ -2063,7 +2018,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to seek native playback.");
-            ShowPlaybackError($"跳转失败：{ex.Message}");
+            ShowOsd("跳转失败");
         }
     }
 
@@ -2084,7 +2039,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to seek native playback.");
-            ShowPlaybackError($"跳转失败：{ex.Message}");
+            ShowOsd("跳转失败");
         }
     }
 
@@ -2164,7 +2119,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to set native playback volume.");
-            ShowPlaybackError($"音量设置失败：{ex.Message}");
+            ShowOsd("音量设置失败");
         }
     }
 
@@ -2208,7 +2163,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to set native playback speed.");
-            ShowPlaybackError($"倍速设置失败：{ex.Message}");
+            ShowOsd("倍速设置失败");
         }
     }
 
@@ -2251,7 +2206,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to select native subtitle track.");
-            ShowPlaybackError($"字幕切换失败：{ex.Message}");
+            ShowOsd("字幕切换失败");
         }
     }
 
@@ -2294,7 +2249,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to select native audio track.");
-            ShowPlaybackError($"音轨切换失败：{ex.Message}");
+            ShowOsd("音轨切换失败");
         }
     }
 
@@ -2340,6 +2295,15 @@ public sealed partial class PlayerPage : Page
             return;
         }
 
+        if (!_monitor.HasStarted)
+        {
+            // Still opening, so there is nothing to seek in yet: open it at that position instead.
+            var position = _resumePosition;
+            HideResumePrompt();
+            await OpenPlaybackAsync(position, offerResume: false);
+            return;
+        }
+
         try
         {
             await _player.SeekAsync(_resumePosition);
@@ -2348,7 +2312,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception ex)
         {
             ShellLogger.Error(ex, "Failed to resume native playback position.");
-            ShowPlaybackError($"继续播放失败：{ex.Message}");
+            ShowOsd("继续播放失败");
         }
         finally
         {
@@ -2379,6 +2343,7 @@ public sealed partial class PlayerPage : Page
         if (_resumePromptAutoHideScheduled ||
             _resumePrompt.Visibility != Visibility.Visible ||
             _resumePosition <= 0 ||
+            !_monitor.HasStarted ||
             state.Paused)
         {
             return;
@@ -2407,7 +2372,7 @@ public sealed partial class PlayerPage : Page
         {
             _fullScreenMode = false;
             ShellLogger.Error(ex, "Failed to toggle native full screen playback.");
-            ShowPlaybackError($"全屏切换失败：{ex.Message}");
+            ShowOsd("全屏切换失败");
         }
     }
 
@@ -2420,52 +2385,8 @@ public sealed partial class PlayerPage : Page
 
     private async void OnBackClicked(object sender, RoutedEventArgs args)
     {
-        try
-        {
-            await SaveProgressAsync(true);
-        }
-        catch (Exception ex)
-        {
-            ShellLogger.Error(ex, "Failed to save native playback before back navigation.");
-        }
-
+        await SaveBeforeLeavingAsync();
         ShellPage.Current?.GoBackOrLibrary();
-    }
-
-    private async void OnSaveTimerTick(object? sender, object args)
-    {
-        try
-        {
-            await SaveProgressAsync(false);
-        }
-        catch (Exception ex)
-        {
-            ShellLogger.Error(ex, "Failed to save native playback progress.");
-        }
-    }
-
-    private async void OnUnloaded(object sender, RoutedEventArgs args)
-    {
-        try
-        {
-            _chromeTimer.Stop();
-            _playbackShortcutClickGuardTimer.Stop();
-            _resumePromptTimer.Stop();
-            _saveTimer.Stop();
-            RestoreWindowChrome();
-            await SaveProgressAsync(true);
-            if (_player is not null)
-            {
-                _player.StateChanged -= OnPlayerStateChanged;
-                await _player.StopAsync();
-                _player.Dispose();
-                _player = null;
-            }
-        }
-        catch (Exception ex)
-        {
-            ShellLogger.Error(ex, "Failed to unload native player page.");
-        }
     }
 
     private void RestoreWindowChrome()
@@ -2488,22 +2409,6 @@ public sealed partial class PlayerPage : Page
         _detailHost.Visibility = Visibility.Visible;
         ShellPage.Current?.SetNavigationChromeVisible(true);
         AppServices.MainWindow?.RestoreDefaultWindowTitle();
-    }
-
-    private async Task SaveProgressAsync(bool stopped)
-    {
-        if (_player is null || _movieId <= 0)
-        {
-            return;
-        }
-
-        if (_resumePosition > 0)
-        {
-            return;
-        }
-
-        var state = _player.CurrentState;
-        await AppServices.Media.PlaybackProgress.SaveAsync(_movieId, state.Position, _duration > 0 ? _duration : state.Duration, stopped);
     }
 
     private void OnUserPointerMoved(object sender, PointerRoutedEventArgs args)
@@ -3015,19 +2920,5 @@ public sealed partial class PlayerPage : Page
     private static SolidColorBrush Brush(byte r, byte g, byte b, byte a = 0xFF)
     {
         return new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(a, r, g, b));
-    }
-
-    private void ShowPlaybackError(string message)
-    {
-        _statusText.Text = message;
-        _statusText.Visibility = Visibility.Visible;
-        ShowChrome(true);
-        _playPauseButton.IsEnabled = false;
-        _progressSlider.IsEnabled = false;
-        _volumeSlider.IsEnabled = false;
-        _speedBox.IsEnabled = false;
-        _subtitleButton.IsEnabled = false;
-        _audioButton.IsEnabled = false;
-        _episodeButton.IsEnabled = false;
     }
 }

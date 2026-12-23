@@ -12,7 +12,6 @@ namespace MediaTree.Windows.Controls;
 public sealed partial class MpvPlayerControl : UserControl
 {
     private readonly SwapChainPanel _playerSwapChainPanel;
-    private readonly TextBlock _statusText;
     private IMpvPlayerService? _player;
     private IntPtr _currentSwapChain;
     private IntPtr _pendingSwapChain;
@@ -20,7 +19,7 @@ public sealed partial class MpvPlayerControl : UserControl
 
     public MpvPlayerControl()
     {
-        (_playerSwapChainPanel, _statusText) = BuildContent();
+        _playerSwapChainPanel = BuildContent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         SizeChanged += (_, _) =>
@@ -30,7 +29,7 @@ public sealed partial class MpvPlayerControl : UserControl
         };
     }
 
-    private (SwapChainPanel playerSwapChainPanel, TextBlock statusText) BuildContent()
+    private SwapChainPanel BuildContent()
     {
         AutomationProperties.SetAutomationId(this, "MpvPlayerControl");
 
@@ -43,17 +42,8 @@ public sealed partial class MpvPlayerControl : UserControl
         AutomationProperties.SetAutomationId(playerSwapChainPanel, "MpvSwapChainPanel");
         root.Children.Add(playerSwapChainPanel);
 
-        var statusText = new TextBlock
-        {
-            Text = "正在初始化 libmpv...",
-            Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        root.Children.Add(statusText);
-
         Content = root;
-        return (playerSwapChainPanel, statusText);
+        return playerSwapChainPanel;
     }
 
     public void AttachService(IMpvPlayerService player)
@@ -67,6 +57,16 @@ public sealed partial class MpvPlayerControl : UserControl
         _player.DisplaySwapchainChanged += OnDisplaySwapchainChanged;
         UpdateCompositionSize();
         _ = DispatcherQueue.TryEnqueue(UpdateCompositionSize);
+    }
+
+    /// <summary>Call before the player goes away: it must not be asked for anything afterwards.</summary>
+    public void DetachService()
+    {
+        if (_player != null)
+        {
+            _player.DisplaySwapchainChanged -= OnDisplaySwapchainChanged;
+            _player = null;
+        }
     }
 
     private void OnDisplaySwapchainChanged(object? sender, IntPtr swapChain)
@@ -106,7 +106,6 @@ public sealed partial class MpvPlayerControl : UserControl
             var native = _playerSwapChainPanel.As<ISwapChainPanelNative>();
             native.SetSwapChain(_pendingSwapChain);
             _currentSwapChain = _pendingSwapChain;
-            _statusText.Visibility = Visibility.Collapsed;
             ShellLogger.Info($"Bound libmpv display swapchain 0x{_currentSwapChain.ToInt64():X}.");
         }
         catch (Exception ex)

@@ -26,7 +26,6 @@ public sealed partial class LibraryPage : Page
     private readonly ComboBox _libraryBox;
     private readonly Button _folderTabButton;
     private readonly GridView _folderGrid;
-    private readonly Button _addButton;
     private readonly Grid _headerGrid;
     private readonly TextBlock _headerSubtitleText;
     private readonly TextBlock _headerTitleText;
@@ -49,16 +48,17 @@ public sealed partial class LibraryPage : Page
     private string _activeMediaRoot = "";
     private string _activeFolderPath = "";
     private string _activeView = "folders";
-    private string _activeScanMediaRoot = "";
+    private string _scanRoot = "";
+    private ScanProgress? _scan;
+    private bool _scanPolling;
+    private LibraryService? _library;
     private double _folderGridScrollOffset;
     private double _moviesGridScrollOffset;
     private int _libraryScrollRestoreGeneration;
     private int _movieLoadGeneration;
-    private int _scanProgressGeneration;
     private bool _hideHomeTitleText;
     private bool _restoringLibraryScrollPosition;
     private bool _showSourceName;
-    private bool _scanHasObservedActiveStatus;
     private bool _trackLibraryScrollChanges = true;
     private IReadOnlyList<string> _excludedFolderPaths = [];
     private bool _hasLoadedLibraries;
@@ -67,13 +67,13 @@ public sealed partial class LibraryPage : Page
     public LibraryPage()
     {
         NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
-        (_rootGrid, _headerGrid, _tabs, _toolbar, _libraryBox, _searchBox, _sortBox, _scanButton, _addButton, _scanInfoText, _scanProgressTrack, _scanProgressFill, _loadingText, _folderGrid, _moviesGrid, _headerTitleText, _headerSubtitleText, _folderTabButton, _recentTabButton, _moviesBackButton) = BuildContent();
+        (_rootGrid, _headerGrid, _tabs, _toolbar, _libraryBox, _searchBox, _sortBox, _scanButton, _scanInfoText, _scanProgressTrack, _scanProgressFill, _loadingText, _folderGrid, _moviesGrid, _headerTitleText, _headerSubtitleText, _folderTabButton, _recentTabButton, _moviesBackButton) = BuildContent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         _scanTimer.Tick += OnScanTimerTick;
     }
 
-    private (Grid root, Grid header, StackPanel tabs, Grid toolbar, ComboBox libraryBox, TextBox searchBox, ComboBox sortBox, Button scanButton, Button addButton, TextBlock scanInfoText, Border scanProgressTrack, Border scanProgressFill, TextBlock loadingText, GridView folderGrid, GridView moviesGrid, TextBlock headerTitleText, TextBlock headerSubtitleText, Button folderTabButton, Button recentTabButton, Button moviesBackButton) BuildContent()
+    private (Grid root, Grid header, StackPanel tabs, Grid toolbar, ComboBox libraryBox, TextBox searchBox, ComboBox sortBox, Button scanButton, TextBlock scanInfoText, Border scanProgressTrack, Border scanProgressFill, TextBlock loadingText, GridView folderGrid, GridView moviesGrid, TextBlock headerTitleText, TextBlock headerSubtitleText, Button folderTabButton, Button recentTabButton, Button moviesBackButton) BuildContent()
     {
         AutomationProperties.SetAutomationId(this, "LibraryPage");
 
@@ -85,7 +85,7 @@ public sealed partial class LibraryPage : Page
             RequestedTheme = ElementTheme.Light,
         };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ScanProgressRowHeight) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = ScanProgressRowHeight });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         var headerStack = new StackPanel { Spacing = 14 };
@@ -150,7 +150,6 @@ public sealed partial class LibraryPage : Page
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         for (var i = 0; i < 6; i++)
         {
             toolbar.RowDefinitions.Add(new RowDefinition { Height = i == 0 ? GridLength.Auto : new GridLength(0) });
@@ -212,16 +211,6 @@ public sealed partial class LibraryPage : Page
         Grid.SetColumn(scanButton, 5);
         toolbar.Children.Add(scanButton);
 
-        var addButton = FluentTheme.ApplyButton(new Button
-        {
-            Content = "添加文件夹",
-            VerticalAlignment = VerticalAlignment.Bottom,
-        }, FluentButtonStyle.Accent);
-        AutomationProperties.SetAutomationId(addButton, "LibraryAddFolderButton");
-        addButton.Click += OnAddLibraryClicked;
-        Grid.SetColumn(addButton, 6);
-        toolbar.Children.Add(addButton);
-
         headerStack.Children.Add(toolbar);
         root.Children.Add(FluentTheme.Card(headerStack, new Thickness(16)));
 
@@ -233,8 +222,6 @@ public sealed partial class LibraryPage : Page
             Foreground = FluentTheme.TextSecondary,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-            MaxWidth = 360,
-            TextTrimming = TextTrimming.CharacterEllipsis,
         };
         AutomationProperties.SetAutomationId(scanInfoText, "LibraryScanInfoText");
         Grid.SetRow(scanInfoText, 1);
@@ -310,12 +297,11 @@ public sealed partial class LibraryPage : Page
             libraryBox,
             searchBox,
             sortBox,
-            scanButton,
-            addButton);
+            scanButton);
 
         root.Children.Add(content);
         Content = root;
-        return (root, header, tabs, toolbar, libraryBox, searchBox, sortBox, scanButton, addButton, scanInfoText, scanProgressTrack, scanProgressFill, loadingText, folderGrid, moviesGrid, headerTitleText, headerSubtitleText, folderTabButton, recentTabButton, moviesBackButton);
+        return (root, header, tabs, toolbar, libraryBox, searchBox, sortBox, scanButton, scanInfoText, scanProgressTrack, scanProgressFill, loadingText, folderGrid, moviesGrid, headerTitleText, headerSubtitleText, folderTabButton, recentTabButton, moviesBackButton);
     }
 
     private void ApplyCurrentLayout()
@@ -335,8 +321,7 @@ public sealed partial class LibraryPage : Page
             _libraryBox,
             _searchBox,
             _sortBox,
-            _scanButton,
-            _addButton);
+            _scanButton);
     }
 
     private static void ApplyLibraryResponsiveLayout(
@@ -349,8 +334,7 @@ public sealed partial class LibraryPage : Page
         ComboBox libraryBox,
         TextBox searchBox,
         ComboBox sortBox,
-        Button scanButton,
-        Button addButton)
+        Button scanButton)
     {
         var compactToolbar = width < FluentTheme.MediumBreakpoint;
         var backButtonVisible = moviesBackButton.Visibility == Visibility.Visible;
@@ -368,7 +352,7 @@ public sealed partial class LibraryPage : Page
             toolbar.RowDefinitions[i].Height = new GridLength(0);
         }
 
-        var controls = new FrameworkElement[] { moviesBackButton, libraryBox, searchBox, sortBox, scanButton, addButton };
+        var controls = new FrameworkElement[] { moviesBackButton, libraryBox, searchBox, sortBox, scanButton };
         if (compactToolbar)
         {
             ApplyCompressedToolbarLayout(toolbar, controls, backButtonVisible);
@@ -396,8 +380,7 @@ public sealed partial class LibraryPage : Page
             toolbar.ColumnDefinitions[3].Width = new GridLength(1, GridUnitType.Star);
             toolbar.ColumnDefinitions[4].Width = GridLength.Auto;
             toolbar.ColumnDefinitions[5].Width = GridLength.Auto;
-            toolbar.ColumnDefinitions[6].Width = GridLength.Auto;
-            ApplyToolbarControlPositions(controls, [0, 1, 2, 4, 5, 6]);
+            ApplyToolbarControlPositions(controls, [0, 1, 2, 4, 5]);
         }
         else
         {
@@ -407,8 +390,7 @@ public sealed partial class LibraryPage : Page
             toolbar.ColumnDefinitions[3].Width = GridLength.Auto;
             toolbar.ColumnDefinitions[4].Width = GridLength.Auto;
             toolbar.ColumnDefinitions[5].Width = GridLength.Auto;
-            toolbar.ColumnDefinitions[6].Width = GridLength.Auto;
-            ApplyToolbarControlPositions(controls, [0, 0, 1, 4, 5, 6]);
+            ApplyToolbarControlPositions(controls, [0, 0, 1, 4, 5]);
         }
 
         controls[0].HorizontalAlignment = HorizontalAlignment.Left;
@@ -416,7 +398,6 @@ public sealed partial class LibraryPage : Page
         controls[2].HorizontalAlignment = HorizontalAlignment.Stretch;
         controls[3].HorizontalAlignment = HorizontalAlignment.Stretch;
         controls[4].HorizontalAlignment = HorizontalAlignment.Left;
-        controls[5].HorizontalAlignment = HorizontalAlignment.Left;
     }
 
     private static void ApplyWideToolbarLayout(Grid toolbar, IReadOnlyList<FrameworkElement> controls, bool backButtonVisible)
@@ -427,8 +408,7 @@ public sealed partial class LibraryPage : Page
         toolbar.ColumnDefinitions[3].Width = new GridLength(1, GridUnitType.Star);
         toolbar.ColumnDefinitions[4].Width = GridLength.Auto;
         toolbar.ColumnDefinitions[5].Width = GridLength.Auto;
-        toolbar.ColumnDefinitions[6].Width = GridLength.Auto;
-        ApplyToolbarControlPositions(controls, backButtonVisible ? [0, 1, 2, 4, 5, 6] : [0, 0, 1, 4, 5, 6]);
+        ApplyToolbarControlPositions(controls, backButtonVisible ? [0, 1, 2, 4, 5] : [0, 0, 1, 4, 5]);
 
         foreach (var control in controls)
         {
@@ -449,8 +429,7 @@ public sealed partial class LibraryPage : Page
     {
         try
         {
-            AppServices.Media.Library.LibrariesChanged -= OnLibrariesChanged;
-            AppServices.Media.Library.LibrariesChanged += OnLibrariesChanged;
+            WatchLibrary(AppServices.Media.Library);
             LoadUiPreferences();
             ApplyProviderCapabilities();
             await LoadLibrariesAsync();
@@ -467,8 +446,23 @@ public sealed partial class LibraryPage : Page
     private void OnUnloaded(object sender, RoutedEventArgs args)
     {
         RememberActiveScrollPosition();
-        AppServices.Media.Library.LibrariesChanged -= OnLibrariesChanged;
+        WatchLibrary(null);
         _scanTimer.Stop();
+    }
+
+    private void WatchLibrary(LibraryService? library)
+    {
+        // The server may have been switched while this page was open, so remember which one was subscribed to.
+        if (_library is not null)
+        {
+            _library.LibrariesChanged -= OnLibrariesChanged;
+        }
+
+        _library = library;
+        if (library is not null)
+        {
+            library.LibrariesChanged += OnLibrariesChanged;
+        }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs args)
@@ -500,7 +494,7 @@ public sealed partial class LibraryPage : Page
     {
         if (_hasLoadedLibraries && !forceRefresh)
         {
-            _scanTimer.Start();
+            await ResumeScanProgressAsync();
             return;
         }
 
@@ -536,7 +530,11 @@ public sealed partial class LibraryPage : Page
                 var selectedRoot = roots.Items.FirstOrDefault(root => LibraryService.RootsMatch(root.Path, _activeMediaRoot)) ?? roots.Items[0];
                 _activeMediaRoot = selectedRoot.Path;
                 await LoadFoldersAsync();
-                _scanTimer.Start();
+                await ResumeScanProgressAsync();
+            }
+            else
+            {
+                ShowInfo("服务器上没有启用的媒体库。请在“设置”里启用，或检查服务器有没有把影片文件夹挂载到 /media 下面。", InfoBarSeverity.Informational);
             }
 
             _hasLoadedLibraries = true;
@@ -611,7 +609,7 @@ public sealed partial class LibraryPage : Page
             }
 
             _headerTitleText.Text = "我的媒体库";
-            _headerSubtitleText.Text = $"共 {folders.Count} 个目录";
+            _headerSubtitleText.Text = folders.Count > 0 ? $"共 {folders.Count} 个目录" : "还没有影片。点“重新刮削”让服务器扫描一遍。";
             ScheduleRestoreActiveScrollPosition();
         }
         catch (Exception ex)
@@ -804,30 +802,23 @@ public sealed partial class LibraryPage : Page
 
     private async void OnScanClicked(object sender, RoutedEventArgs args)
     {
-        if (!AppServices.SupportsMediaTreeLibraryManagement)
-        {
-            ShowInfo(SettingsPage.ExternalLibraryReadOnlyMessage, InfoBarSeverity.Informational);
-            return;
-        }
-
         var mediaRoot = _activeMediaRoot;
         if (string.IsNullOrWhiteSpace(mediaRoot))
         {
             return;
         }
 
-        _scanButton.IsEnabled = false;
-        _activeScanMediaRoot = mediaRoot;
-        _scanHasObservedActiveStatus = false;
-        ShowScanProgress();
-        _scanTimer.Start();
-        _ = StartLibraryScanInBackgroundAsync(mediaRoot);
-        await RefreshScanProgressAsync(mediaRoot);
-    }
-
-    private void OnAddLibraryClicked(object sender, RoutedEventArgs args)
-    {
-        ShellPage.Current?.NavigateToSetup();
+        TrackScan(mediaRoot);
+        try
+        {
+            await AppServices.Media.Library.StartScanAsync(mediaRoot);
+        }
+        catch (Exception ex)
+        {
+            ShellLogger.Error(ex, "Failed to start native library scan.");
+            StopTrackingScan();
+            ShowInfo($"扫描没有开始：{ex.Message}", InfoBarSeverity.Error);
+        }
     }
 
     private async void OnFolderTabClicked(object sender, RoutedEventArgs args)
@@ -915,130 +906,106 @@ public sealed partial class LibraryPage : Page
         }
     }
 
-    private async void OnScanTimerTick(object? sender, object args)
-        => await RefreshActiveScanProgressAsync();
-
-    private async Task RefreshActiveScanProgressAsync()
+    /// <summary>Picks up a scan that is already running, for example one started on another device.</summary>
+    private async Task ResumeScanProgressAsync()
     {
-        var mediaRoot = string.IsNullOrWhiteSpace(_activeScanMediaRoot) ? _activeMediaRoot : _activeScanMediaRoot;
-        if (string.IsNullOrWhiteSpace(mediaRoot))
+        if (!AppServices.SupportsMediaTreeLibraryManagement || string.IsNullOrWhiteSpace(_activeMediaRoot))
         {
             return;
         }
 
-        try
+        if (_scan is not null)
         {
-            await RefreshScanProgressAsync(mediaRoot);
+            _scanTimer.Start();
+            return;
         }
-        catch (Exception ex)
-        {
-            ShellLogger.Error(ex, "Failed to poll native library scan status.");
-            _scanButton.IsEnabled = true;
-            _scanTimer.Stop();
-        }
-    }
 
-    private async Task RefreshScanProgressAsync(string mediaRoot)
-    {
+        var mediaRoot = _activeMediaRoot;
         try
         {
             var status = await AppServices.Media.Library.GetScanStatusAsync(mediaRoot);
-            if (string.IsNullOrWhiteSpace(status.Status) || status.Status == "idle")
+            if (_scan is null && mediaRoot == _activeMediaRoot && ScanProgress.IsRunning(status.Status))
             {
-                return;
+                TrackScan(mediaRoot);
             }
-
-            if (IsActiveScanStatus(status.Status))
-            {
-                _scanHasObservedActiveStatus = true;
-            }
-
-            var terminalStatus = IsTerminalScanStatus(status.Status);
-            var hasActiveScanContext = !string.IsNullOrWhiteSpace(_activeScanMediaRoot) || _scanHasObservedActiveStatus;
-            if (terminalStatus && !hasActiveScanContext)
-            {
-                _scanTimer.Stop();
-                _scanButton.IsEnabled = true;
-                return;
-            }
-
-            if (terminalStatus && mediaRoot == _activeScanMediaRoot && !_scanHasObservedActiveStatus)
-            {
-                return;
-            }
-
-            if (terminalStatus)
-            {
-                ShowCompletedScanProgress(status);
-                _scanTimer.Stop();
-                _scanButton.IsEnabled = true;
-                _activeScanMediaRoot = "";
-                _scanHasObservedActiveStatus = false;
-                if (mediaRoot != _activeMediaRoot)
-                {
-                    return;
-                }
-
-                if (_activeView == "folders")
-                {
-                    await LoadFoldersAsync();
-                }
-                else
-                {
-                    await LoadMoviesAsync(_activeFolderPath, _activeView == "recent");
-                }
-
-                return;
-            }
-
-            UpdateScanProgress(status);
         }
         catch (Exception ex)
         {
-            ShellLogger.Error(ex, "Failed to poll native library scan status.");
-            _scanButton.IsEnabled = true;
-            _scanTimer.Stop();
+            ShellLogger.Error(ex, "Failed to check for a running scan.");
         }
     }
 
-    private async Task StartLibraryScanInBackgroundAsync(string mediaRoot)
+    private void TrackScan(string mediaRoot)
     {
+        _scan = new ScanProgress(DateTimeOffset.UtcNow);
+        _scanRoot = mediaRoot;
+        _scanButton.IsEnabled = false;
+        ShowScanProgress(_scan.Text, 0, 0);
+        _scanTimer.Start();
+    }
+
+    private void StopTrackingScan()
+    {
+        _scan = null;
+        _scanTimer.Stop();
+        _scanButton.IsEnabled = true;
+    }
+
+    private async void OnScanTimerTick(object? sender, object args)
+    {
+        if (_scan is not { } scan || _scanPolling)
+        {
+            return;
+        }
+
+        _scanPolling = true;
         try
         {
-            if (!AppServices.SupportsMediaTreeLibraryManagement)
+            ScanStatusDto? status = null;
+            ScanPhase phase;
+            try
+            {
+                status = await AppServices.Media.Library.GetScanStatusAsync(_scanRoot);
+                phase = scan.Observe(status, DateTimeOffset.UtcNow);
+            }
+            catch (Exception ex)
+            {
+                phase = scan.ObserveFailure(ex, DateTimeOffset.UtcNow);
+            }
+
+            if (!ReferenceEquals(scan, _scan))
             {
                 return;
             }
 
-            await AppServices.Media.Library.ScanAsync(mediaRoot);
-            if (mediaRoot == _activeScanMediaRoot)
+            if (phase == ScanPhase.Running)
             {
-                _scanHasObservedActiveStatus = true;
-                await RefreshScanProgressAsync(mediaRoot);
+                ShowScanProgress(scan.Text, status?.Done ?? 0, status?.Total ?? 0);
+                return;
             }
+
+            StopTrackingScan();
+            if (phase == ScanPhase.Finished && _scanRoot == _activeMediaRoot)
+            {
+                await ReloadActiveViewAsync();
+            }
+
+            ShowInfo(scan.Text, phase == ScanPhase.LostContact ? InfoBarSeverity.Error : InfoBarSeverity.Informational);
         }
-        catch (Exception ex)
+        finally
         {
-            ShellLogger.Error(ex, "Failed to start native library scan.");
-            if (mediaRoot == _activeScanMediaRoot)
-            {
-                _scanButton.IsEnabled = true;
-                _activeScanMediaRoot = "";
-                _scanHasObservedActiveStatus = false;
-                _scanTimer.Stop();
-                if (mediaRoot == _activeMediaRoot)
-                {
-                    ShowInfo($"刮削启动失败：{ex.Message}", InfoBarSeverity.Error);
-                }
-            }
+            _scanPolling = false;
         }
     }
+
+    private Task ReloadActiveViewAsync()
+        => _activeView == "folders" ? LoadFoldersAsync() : LoadMoviesAsync(_activeFolderPath, _activeView == "recent");
 
     private void ShowInfo(string message, InfoBarSeverity severity)
     {
-        _scanProgressGeneration++;
         _scanInfoText.Text = message;
         _scanInfoText.Foreground = severity == InfoBarSeverity.Error ? FluentTheme.Error : FluentTheme.TextSecondary;
+        _scanInfoText.Margin = new Thickness(0);
         _scanInfoText.Visibility = Visibility.Visible;
         _scanProgressTrack.Visibility = Visibility.Collapsed;
     }
@@ -1054,51 +1021,12 @@ public sealed partial class LibraryPage : Page
         }
     }
 
-    private void ShowScanProgress()
+    private void ShowScanProgress(string text, int done, int total)
     {
-        _scanProgressGeneration++;
-        _scanInfoText.Visibility = Visibility.Collapsed;
-        _scanInfoText.Text = "";
-        UpdateScanProgressFill(0, 0);
+        ShowInfo(text, InfoBarSeverity.Informational);
+        _scanInfoText.Margin = new Thickness(0, 0, ScanProgressWidth + 12, 0);
+        UpdateScanProgressFill(done, total);
         _scanProgressTrack.Visibility = Visibility.Visible;
-    }
-
-    private void UpdateScanProgress(ScanStatusDto status)
-    {
-        if (status.Status is "done" or "disabled" or "cancelled")
-        {
-            _scanProgressTrack.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        _scanInfoText.Visibility = Visibility.Collapsed;
-        _scanProgressTrack.Visibility = Visibility.Visible;
-        UpdateScanProgressFill(status.Done, status.Total);
-    }
-
-    private void ShowCompletedScanProgress(ScanStatusDto status)
-    {
-        _scanInfoText.Visibility = Visibility.Collapsed;
-        _scanProgressTrack.Visibility = Visibility.Visible;
-        if (status.Status == "done" && status.Total > 0)
-        {
-            UpdateScanProgressFill(status.Total, status.Total);
-        }
-        else
-        {
-            UpdateScanProgressFill(status.Done, status.Total);
-        }
-
-        _ = HideScanProgressAfterCompletionAsync(_scanProgressGeneration);
-    }
-
-    private async Task HideScanProgressAfterCompletionAsync(int generation)
-    {
-        await Task.Delay(1200);
-        if (generation == _scanProgressGeneration)
-        {
-            _scanProgressTrack.Visibility = Visibility.Collapsed;
-        }
     }
 
     private void UpdateScanProgressFill(int done, int total)
@@ -1505,12 +1433,6 @@ public sealed partial class LibraryPage : Page
 
     private static string SanitizeAutomationId(string value)
         => value.Replace("\\", "_").Replace("/", "_").Replace(":", "_");
-
-    private static bool IsActiveScanStatus(string status)
-        => status is "running" or "scanning" or "scanned" or "scraping";
-
-    private static bool IsTerminalScanStatus(string status)
-        => status is "done" or "disabled" or "cancelled";
 
     private static string FolderTitleFromPath(string folderPath)
     {

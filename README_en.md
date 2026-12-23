@@ -155,6 +155,22 @@ docker compose pull
 docker compose up -d
 ```
 
+## Windows Desktop App
+
+The Windows desktop app is a native client for a MediaTree server that is already running. It lets you browse and play your library on a PC. It has no server of its own: libraries, scanning and metadata stay on the server. It needs 64-bit Windows 10 version 2004 or later, and a server running 1.0.15 or later.
+
+> There is no public installer yet. Once released, it will be on the [Releases](https://github.com/ZASENJC/mediatree/releases) page as a file starting with `MediaTree-Windows-`.
+
+- **First start**: enter the server address (for example `192.168.1.10:27580`), user name and password, then choose "测试连接" (Test connection). If it fails, the app tells you why. If the server has no admin account yet, you can create one here.
+- **Several servers**: add, edit, remove and switch servers in "设置 → 服务器" (Settings → Servers). Jellyfin and Emby servers work too. Windows encrypts saved passwords for the current user.
+- **Lost connections**: when the server cannot be reached, a banner says so and keeps checking. If playback stops, "重试" (Retry) continues from the same position.
+- **HTTPS**: only certificates that Windows trusts are accepted. For a self-signed certificate, install its root certificate in Windows first.
+- **Two kinds of updates**: "设置 → 更新" (Settings → Updates) shows the server version and the version of this Windows app separately.
+
+**Upgrading from a version with a built-in server**: the new version no longer runs a server on your PC, and it does not touch your old data. On first start it shows where the old data is. To keep using it, stop your server, copy everything in the old data folder into the server's `data` folder, start the server, and sign in with your old account. File paths on the server differ from Windows, so videos have to be scanned again, and earlier watch progress and favorites are not matched automatically.
+
+The app's interface is in Chinese.
+
 ## Documentation
 
 | Document | Description |

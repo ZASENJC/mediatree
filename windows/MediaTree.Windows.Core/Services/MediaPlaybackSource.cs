@@ -16,7 +16,11 @@ public sealed class MediaPlaybackSource
         Headers = headers ?? new Dictionary<string, string>();
     }
 
+    /// <summary>Carries a media token: never log it or show it.</summary>
     public string Uri { get; }
 
     public IReadOnlyDictionary<string, string> Headers { get; }
 }
+
+/// <summary>A subtitle file next to the video. <see cref="Uri"/> carries a media token as well.</summary>
+public sealed record ExternalSubtitle(string Uri, string Title, string Language, bool Selected);

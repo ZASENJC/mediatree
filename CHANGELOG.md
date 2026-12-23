@@ -8,6 +8,22 @@ All notable changes to MediaTree are documented here.
 
 ## Unreleased
 
+### Windows Desktop
+
+- The Windows app is now a client only. The bundled server, its local port, LAN access settings, and the packaged Python, ffmpeg and web files are gone; `backend/`, `frontend/` and `scripts/` are back to the mainline versions
+- Added a connect page with a connection test that names the cause of a failure, and first-run admin creation. Servers can be added, edited, removed and switched in Settings; settings always apply to the server in use
+- Added an offline banner with automatic checks, in-place sign-in after a session expires, and playback retry from the last position. A dropped connection no longer resets watch progress to zero
+- Subtitle files on the server are passed to libmpv. libmpv verifies certificates against the Windows root store
+- Scan progress is read from `/api/scan/status`, so both the Python server and the Rust server work
+- Split UI-independent code into `MediaTree.Windows.Core` with unit tests that run on any OS, plus an optional run against a real server (`MEDIATREE_TEST_SERVER`)
+- `prepare-mpv.ps1` takes the newest libmpv build and checks its SHA-256, because the pinned download no longer exists. MSIX versions drop leading zeros (`1.1.02` → `1.1.2.0`)
+- `windows-release.yml` runs only by hand and adds files to an existing release only when asked to
+
+### Upgrade Notes (Windows Desktop)
+
+- Data from versions with a built-in server is left untouched. On first start the app shows where it is and how to move it: copy everything in the old data folder into the server's `data` folder. Videos need a new scan; earlier watch progress and favorites are not matched automatically
+- If an old version was installed from the MSIX package, copy the old data out before uninstalling, because Windows may delete it
+
 ---
 
 ## 1.1.02 (2026-12-22)

@@ -515,12 +515,15 @@ public sealed class JellyfinCompatibleApiClient : IMediaApiClient
     public Task<string> BuildSubtitleUrlAsync(int movieId, int trackIndex, CancellationToken cancellationToken = default)
         => Unsupported<string>("外挂字幕");
 
+    public Task PingAsync(CancellationToken cancellationToken = default)
+        => GetAsync<JsonElement>("/System/Info/Public", cancellationToken);
+
     public Task<VersionInfoDto> GetVersionAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(new VersionInfoDto
         {
             Version = Kind.ToString(),
             CurrentSource = Kind.ToString(),
-            StatusNote = "外部媒体库由对应服务端管理。",
+            StatusNote = "外部媒体库由对应的服务器管理。",
         });
 
     public Task<UpdateCheckResultDto> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
@@ -529,7 +532,7 @@ public sealed class JellyfinCompatibleApiClient : IMediaApiClient
             CurrentVersion = Kind.ToString(),
             CurrentSource = Kind.ToString(),
             HasUpdate = false,
-            StatusNote = "外部媒体库不使用 MediaTree 后端更新通道。",
+            StatusNote = "外部媒体库不使用 MediaTree 服务器更新通道。",
             Versions = [],
         });
 
@@ -537,7 +540,7 @@ public sealed class JellyfinCompatibleApiClient : IMediaApiClient
         => Task.FromResult(new UpdateStatusDto
         {
             Status = "disabled",
-            Message = "外部媒体库不使用 MediaTree 后端更新通道。",
+            Message = "外部媒体库不使用 MediaTree 服务器更新通道。",
         });
 
     public Task<UpdateActionResultDto> PerformUpdateAsync(string version, string mode = "app-package", CancellationToken cancellationToken = default)
@@ -545,14 +548,14 @@ public sealed class JellyfinCompatibleApiClient : IMediaApiClient
         {
             Ok = false,
             Version = version,
-            Error = "外部媒体库不支持 MediaTree 后端应用包更新。",
+            Error = "外部媒体库不支持 MediaTree 服务器应用包更新。",
         });
 
     public Task<UpdateActionResultDto> RollbackUpdateAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(new UpdateActionResultDto
         {
             Ok = false,
-            Error = "外部媒体库不支持 MediaTree 后端回滚。",
+            Error = "外部媒体库不支持 MediaTree 服务器回滚。",
         });
 
     public Task<ChangelogDto> GetChangelogAsync(string version, CancellationToken cancellationToken = default)

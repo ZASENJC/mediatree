@@ -124,6 +124,8 @@ public interface IMediaApiClient : IDisposable
 
     Task<string> BuildSubtitleUrlAsync(int movieId, int trackIndex, CancellationToken cancellationToken = default);
 
+    /// <summary>The cheapest question that shows whether the server answers.</summary>
+    Task PingAsync(CancellationToken cancellationToken = default);
     Task<VersionInfoDto> GetVersionAsync(CancellationToken cancellationToken = default);
 
     Task<UpdateCheckResultDto> CheckForUpdatesAsync(CancellationToken cancellationToken = default);

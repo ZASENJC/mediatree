@@ -37,7 +37,7 @@ public static class MediaSourceCredentialStore
     };
 
     public static MediaSourceCredentials? Load(string sourceId)
-        => Load(sourceId, CredentialsFilePath);
+        => Load(sourceId, DefaultFilePath);
 
     public static MediaSourceCredentials? Load(string sourceId, string filePath)
     {
@@ -63,7 +63,7 @@ public static class MediaSourceCredentialStore
     }
 
     public static void Save(string sourceId, MediaSourceCredentials credentials)
-        => Save(sourceId, credentials, CredentialsFilePath);
+        => Save(sourceId, credentials, DefaultFilePath);
 
     public static void Save(string sourceId, MediaSourceCredentials credentials, string filePath)
     {
@@ -88,7 +88,7 @@ public static class MediaSourceCredentialStore
     }
 
     public static void Clear(string sourceId)
-        => Clear(sourceId, CredentialsFilePath);
+        => Clear(sourceId, DefaultFilePath);
 
     public static void Clear(string sourceId, string filePath)
     {
@@ -135,7 +135,7 @@ public static class MediaSourceCredentialStore
         AtomicFile.WriteAllText(filePath, JsonSerializer.Serialize(state, JsonOptions));
     }
 
-    private static string CredentialsFilePath => Path.Combine(AppPaths.WindowsStateDirectory, "media-source-credentials.dpapi.json");
+    public static string DefaultFilePath => Path.Combine(AppPaths.WindowsStateDirectory, "media-source-credentials.dpapi.json");
 
     private sealed record MediaSourceCredentialState(List<ProtectedMediaSourceCredentials> Sources);
 

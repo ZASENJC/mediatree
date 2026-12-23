@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using MediaTree.Windows.Models;
@@ -7,6 +8,9 @@ namespace MediaTree.Windows.Services;
 
 public sealed partial class MediaTreeApiClient
 {
+    public Task PingAsync(CancellationToken cancellationToken = default)
+        => GetAsync<JsonElement>("/health", cancellationToken);
+
     public async Task<VersionInfoDto> GetVersionAsync(CancellationToken cancellationToken = default)
         => await GetAsync<VersionInfoDto>("/version", cancellationToken);
 

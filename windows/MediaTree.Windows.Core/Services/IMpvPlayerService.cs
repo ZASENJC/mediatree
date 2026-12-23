@@ -62,7 +62,8 @@ public sealed record PlayerStateSnapshot
         double speed = 1,
         int subtitleId = 0,
         int audioId = 0,
-        IReadOnlyList<PlayerTrack>? tracks = null)
+        IReadOnlyList<PlayerTrack>? tracks = null,
+        bool buffering = false)
     {
         Position = position;
         Duration = duration;
@@ -72,6 +73,7 @@ public sealed record PlayerStateSnapshot
         SubtitleId = subtitleId;
         AudioId = audioId;
         Tracks = tracks ?? Array.Empty<PlayerTrack>();
+        Buffering = buffering;
     }
 
     public double Position { get; init; }
@@ -82,6 +84,9 @@ public sealed record PlayerStateSnapshot
     public int SubtitleId { get; init; }
     public int AudioId { get; init; }
     public IReadOnlyList<PlayerTrack> Tracks { get; init; }
+
+    /// <summary>The picture stands still because the server is not sending data fast enough, or at all.</summary>
+    public bool Buffering { get; init; }
 }
 
 public interface IMpvPlayerService : IDisposable
@@ -89,8 +94,14 @@ public interface IMpvPlayerService : IDisposable
     event EventHandler<IntPtr>? DisplaySwapchainChanged;
     event EventHandler<PlayerStateSnapshot>? StateChanged;
 
-    Task LoadAsync(string source, CancellationToken cancellationToken = default);
-    Task LoadAsync(MediaPlaybackSource source, CancellationToken cancellationToken = default);
+    /// <summary>Raised off the UI thread when the player stops reading the current video, for any reason.</summary>
+    event EventHandler<PlaybackEndReason>? PlaybackEnded;
+
+    Task LoadAsync(MediaPlaybackSource source, string title, double startPosition = 0, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds subtitle files to the current video, as soon as it is open.</summary>
+    void AddExternalSubtitles(IReadOnlyList<ExternalSubtitle> subtitles);
+
     Task PlayPauseAsync(CancellationToken cancellationToken = default);
     Task SeekAsync(double seconds, CancellationToken cancellationToken = default);
     Task SetVolumeAsync(double volume, CancellationToken cancellationToken = default);

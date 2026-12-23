@@ -239,7 +239,8 @@ public sealed class ServerSessionTests
     {
         using var first = new FakeServer(_ => FakeResponse.Detail(401, "Unauthorized"));
         using var second = new FakeServer(_ => FakeResponse.Detail(401, "Unauthorized"));
-        using var session = new ServerSession();
+        using var directory = new TemporaryDirectory();
+        using var session = new ServerSession(directory.File("accounts.json"));
         var expired = 0;
         session.SessionExpired += (_, _) => expired++;
         var firstProvider = Provider(first);
@@ -259,7 +260,8 @@ public sealed class ServerSessionTests
     public async Task AFailedSwitchKeepsTheCurrentServer()
     {
         using var server = new FakeServer(new SessionServer().Answer);
-        using var session = new ServerSession();
+        using var directory = new TemporaryDirectory();
+        using var session = new ServerSession(directory.File("accounts.json"));
         var provider = Provider(server);
         session.Activate(Record("one", server), provider);
 
@@ -269,6 +271,30 @@ public sealed class ServerSessionTests
         Assert.Contains("没有账号", error.Message);
         Assert.Same(provider, session.Active);
         Assert.Single((await provider.Services.Api.GetMediaRootsAsync()).Items);
+    }
+
+    [Fact]
+    public async Task ARefusedAccountCanBeCorrectedInPlace()
+    {
+        var state = new SessionServer { Password = "changed-elsewhere" };
+        using var server = new FakeServer(state.Answer);
+        using var directory = new TemporaryDirectory();
+        using var session = new ServerSession(directory.File("accounts.json"));
+        session.OpenSignedOut(Record("one", server));
+        var api = session.Active!.Services.Api;
+        await Assert.ThrowsAsync<MediaServerException>(() => api.GetMediaRootsAsync());
+        Assert.Equal(0, server.Count("/api/auth/login"));
+
+        var refused = await Assert.ThrowsAsync<MediaServerException>(() => session.SignInAsync("admin", "wrong"));
+        Assert.Contains("密码", refused.Message);
+        await session.SignInAsync("admin", "changed-elsewhere");
+        Assert.Single((await api.GetMediaRootsAsync()).Items);
+
+        Assert.Equal("admin", session.SavedUsername);
+
+        // The new password is what renews the session from now on.
+        state.ValidToken = "";
+        Assert.Single((await api.GetMediaRootsAsync()).Items);
     }
 
     private static MediaSourceProfileRecord Record(string id, FakeServer server)

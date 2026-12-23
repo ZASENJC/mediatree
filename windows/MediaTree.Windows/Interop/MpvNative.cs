@@ -35,6 +35,13 @@ internal static class MpvNative
 
     public static void InitializeForD3D11Composition(IntPtr handle)
     {
+        SetPlaybackOptions(handle);
+        SetCompositionOptions(handle);
+        Check(mpv_initialize(handle), "mpv_initialize");
+    }
+
+    private static void SetPlaybackOptions(IntPtr handle)
+    {
         SetOption(handle, "terminal", "no");
         SetOption(handle, "idle", "yes");
         SetOption(handle, "force-window", "no");
@@ -44,15 +51,20 @@ internal static class MpvNative
         TrySetOption(handle, "osd-duration", "1200");
         TrySetOption(handle, "cursor-autohide", "1000");
         TrySetOption(handle, "script-opts", "osc-layout=bottombar,osc-seekbarstyle=bar,osc-visibility=auto");
+        // mpv repeats this short series a few times. It bridges a server restart, and gives up after about 20 seconds.
+        SetOption(handle, "network-timeout", "20");
+        SetOption(handle, "stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=4");
+        SetOption(handle, "tls-verify", "yes");
+        TrySetOption(handle, "ytdl", "no");
+    }
+
+    private static void SetCompositionOptions(IntPtr handle)
+    {
         SetOption(handle, "vo", "gpu-next");
         SetOption(handle, "gpu-api", "d3d11");
         SetOption(handle, "gpu-context", "d3d11");
         SetOption(handle, "d3d11-output-mode", "composition");
         SetOption(handle, "hwdec", "auto-safe");
-        Check(mpv_initialize(handle), "mpv_initialize");
-        _ = mpv_observe_property(handle, 1, "time-pos", MpvFormat.Double);
-        _ = mpv_observe_property(handle, 2, "duration", MpvFormat.Double);
-        _ = mpv_observe_property(handle, 3, "pause", MpvFormat.Flag);
     }
 
     public static void SetD3D11CompositionSize(IntPtr handle, double width, double height)
@@ -66,24 +78,31 @@ internal static class MpvNative
     }
 
     public static void Command(IntPtr handle, params string[] args)
+        => WithArguments(args, pointers => Check(mpv_command(handle, pointers), $"mpv_command {args[0]}"));
+
+    /// <summary>For commands that open something on the network, which must not hold up the caller.</summary>
+    public static void CommandAsync(IntPtr handle, params string[] args)
+        => WithArguments(args, pointers => Check(mpv_command_async(handle, 0, pointers), $"mpv_command_async {args[0]}"));
+
+    private static void WithArguments(string[] args, Action<IntPtr[]> run)
     {
-        var ptrs = new IntPtr[args.Length + 1];
+        var pointers = new IntPtr[args.Length + 1];
         try
         {
             for (var i = 0; i < args.Length; i++)
             {
-                ptrs[i] = StringToUtf8(args[i]);
+                pointers[i] = StringToUtf8(args[i]);
             }
 
-            Check(mpv_command(handle, ptrs), "mpv_command");
+            run(pointers);
         }
         finally
         {
-            foreach (var ptr in ptrs)
+            foreach (var pointer in pointers)
             {
-                if (ptr != IntPtr.Zero)
+                if (pointer != IntPtr.Zero)
                 {
-                    Marshal.FreeHGlobal(ptr);
+                    Marshal.FreeHGlobal(pointer);
                 }
             }
         }
@@ -128,11 +147,16 @@ internal static class MpvNative
         return result >= 0 && value != 0 ? new IntPtr(value) : IntPtr.Zero;
     }
 
-    public static MpvEvent ReadEvent(IntPtr handle, double timeoutSeconds)
+    /// <summary>Takes the next waiting event without blocking. Only one thread at a time may call this.</summary>
+    public static MpvEvent ReadEvent(IntPtr handle)
     {
-        var ptr = mpv_wait_event(handle, timeoutSeconds);
+        var ptr = mpv_wait_event(handle, 0);
         return ptr == IntPtr.Zero ? default : Marshal.PtrToStructure<MpvEvent>(ptr);
     }
+
+    /// <summary>The data is only valid until the next <see cref="ReadEvent"/>.</summary>
+    public static MpvEndFile ReadEndFile(MpvEvent item)
+        => item.Data == IntPtr.Zero ? default : Marshal.PtrToStructure<MpvEndFile>(item.Data);
 
     public static void Terminate(IntPtr handle)
     {
@@ -208,7 +232,7 @@ internal static class MpvNative
     private static extern int mpv_get_property_string(IntPtr handle, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, MpvFormat format, out IntPtr data);
 
     [DllImport(MpvLibrary, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int mpv_observe_property(IntPtr handle, ulong replyUserData, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, MpvFormat format);
+    private static extern int mpv_command_async(IntPtr handle, ulong replyUserData, IntPtr[] args);
 
     [DllImport(MpvLibrary, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr mpv_wait_event(IntPtr handle, double timeout);
@@ -233,8 +257,23 @@ internal enum MpvFormat
 [StructLayout(LayoutKind.Sequential)]
 internal struct MpvEvent
 {
+    public const int None = 0;
+    public const int EndFile = 7;
+    public const int FileLoaded = 8;
+
     public int EventId;
     public int Error;
     public ulong ReplyUserData;
     public IntPtr Data;
+}
+
+/// <summary>The start of <c>mpv_event_end_file</c>.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct MpvEndFile
+{
+    public const int EndOfFile = 0;
+    public const int Failed = 4;
+
+    public int Reason;
+    public int Error;
 }
