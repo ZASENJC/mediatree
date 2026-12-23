@@ -14,7 +14,7 @@ use crate::auth::Caller;
 use crate::commands::{self, library, Audit, Context};
 use crate::lease::{LeaseRegistry, DEFAULT_TTL_MS};
 use crate::log;
-use crate::removed::{note_restored, Archive};
+use crate::removed::Archive;
 use crate::writer::Writer;
 
 /// Deployment settings.
@@ -211,7 +211,7 @@ impl Service {
     ) -> Result<Vec<CmdResponse>, (StoragedError, usize)> {
         let mut position = 0;
         let mut audits: Vec<Audit> = Vec::new();
-        let mut restored = Vec::new();
+        let mut archived = Vec::new();
         let mut gate = self.gate();
         let uses_archive = entries.iter().any(|entry| {
             use CommandName as C;
@@ -228,6 +228,7 @@ impl Service {
                 .inspect(|conn| gate.archive.prepare(conn, uses_archive))?;
             self.writer.immediate(|tx| {
                 let mut responses = Vec::with_capacity(entries.len());
+                let mut restored = Vec::new();
                 for (index, entry) in entries.iter().enumerate() {
                     position = index;
                     let context = Context {
@@ -238,6 +239,7 @@ impl Service {
                     let outcome = commands::execute(tx, entry.command, &entry.args, context)?;
                     audits.extend(outcome.audit);
                     restored.extend(outcome.restored);
+                    archived.extend(outcome.archived);
                     responses.push(
                         CmdResponse::new(entry.command, outcome.result)
                             .with_rows(outcome.rows)
@@ -245,13 +247,17 @@ impl Service {
                     );
                 }
                 if !restored.is_empty() {
-                    note_restored(tx, &restored)?;
+                    gate.archive.note_restored(tx, &restored)?;
                 }
                 Ok(responses)
             })
         });
         if result.is_ok() && uses_archive {
-            gate.archive.finish(&restored);
+            // If this fails, the next write checks the files again.
+            let _ = self.writer.inspect(|conn| {
+                gate.archive.finish(conn, &archived);
+                Ok(())
+            });
         }
         drop(gate);
         let responses = result.map_err(|error| (error, position))?;

@@ -3,7 +3,6 @@
 mod support;
 
 use serde_json::{json, Value as Json};
-use storaged::commands::user_state::has_user_data;
 use storaged::{ErrorCode, Service};
 use support::{fails, rows, run, seed, service, Scratch};
 
@@ -199,49 +198,4 @@ fn nothing_is_written_for_an_unknown_movie() {
     let left = "SELECT (SELECT COUNT(*) FROM movies), (SELECT COUNT(*) FROM tags), \
                 (SELECT COUNT(*) FROM user_data)";
     assert_eq!(rows(&service, left), [json!([1, 0, 0])]);
-}
-
-/// DIFF-121: a row without user data gives way to one that has some.
-#[test]
-fn only_what_a_scan_cannot_find_again_is_user_data() {
-    let scratch = Scratch::new("user-data");
-    let service = service(&scratch);
-    let scanned =
-        "(1, '/m/a/1.mkv', 'c', '/m', 'One', 'One', '/m/a/poster.jpg', '/m/a/fanart.jpg', \
-                   '{\"nfo\": {\"title\": \"From the NFO\"}}')";
-    let changes = [
-        ("", false),
-        ("UPDATE movies SET title='From the NFO'", false),
-        (
-            "UPDATE movies SET title='Scraped', actress='A', scraper_source='tmdb', \
-             cover_local='0123456789abcdef', cover_remote='https://img/1.jpg', \
-             fanart_local='https://img/b.jpg'",
-            false,
-        ),
-        // Playback started and stopped at once.
-        ("INSERT INTO user_data (user_id, item_id) VALUES ('web', '1')", false),
-        ("INSERT INTO user_data (user_id, item_id, played) VALUES ('web', '11', 1)", false),
-        ("INSERT INTO categories (name, movie_ids) VALUES ('x', '[11, 2]'), ('y', 'broken')", false),
-        ("INSERT INTO user_data (user_id, item_id, playback_position_ticks) VALUES ('web', '1', 9)", true),
-        ("INSERT INTO user_data (user_id, item_id, played) VALUES ('other', '1', 1)", true),
-        ("INSERT INTO tags (movie_id, tag) VALUES (1, 'favorite')", true),
-        ("INSERT INTO categories (name, movie_ids) VALUES ('y', 'broken'), ('x', '[2, 1]')", true),
-        ("UPDATE movies SET cover_local='0123456789abcdef'", true),
-        ("UPDATE movies SET fanart_local='0123456789abcdef'", true),
-        ("UPDATE movies SET title='Edited'", true),
-        ("UPDATE movies SET title='Edited', local_metadata='broken'", true),
-        ("UPDATE movies SET actress='Edited'", true),
-    ];
-    for (change, expected) in changes {
-        seed(
-            &service,
-            &format!(
-                "DELETE FROM movies; DELETE FROM user_data; DELETE FROM categories; \
-                 INSERT INTO movies (id, path, code, media_root, title, clean_title, \
-                     cover_local, fanart_local, local_metadata) VALUES {scanned}; {change};"
-            ),
-        );
-        let found = service.writer().immediate(|tx| has_user_data(tx, 1));
-        assert_eq!(found, Ok(expected), "{change}");
-    }
 }

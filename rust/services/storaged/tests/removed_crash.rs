@@ -14,6 +14,7 @@ use mt_store::removed::{self, RemovedMovie};
 use serde_json::{json, Value as Json};
 use storaged::{ErrorCode, Service};
 use support::process::{mounted, on_a_disk, Process};
+use support::removed::listed;
 use support::{acquire, rows, run, seed, service, Scratch};
 
 const MOVIES: i64 = 90;
@@ -120,7 +121,7 @@ fn no_movie_is_lost_or_doubled_whenever_the_process_is_killed() {
     let (mut killed, mut both, mut partial) = (0, 0, 0);
     for round in 1..=ROUNDS {
         let commands = {
-            let saved = removed::list(scratch.path(), "/a");
+            let saved = listed(&scratch);
             let is_restoring = round % 2 == 0 && !saved.is_empty();
             if is_restoring || saved.len() == MOVIES as usize {
                 restoration(&saved, &format!("/a/{round}"))
@@ -151,7 +152,7 @@ fn no_movie_is_lost_or_doubled_whenever_the_process_is_killed() {
         process.child.wait().unwrap();
 
         let saved = |()| -> BTreeSet<i64> {
-            let saved = removed::list(scratch.path(), "/a").into_iter();
+            let saved = listed(&scratch).into_iter();
             saved.map(|movie| movie.id).collect()
         };
         let service = service(&scratch);
@@ -184,7 +185,7 @@ fn no_movie_is_lost_or_doubled_whenever_the_process_is_killed() {
         }
         let service = support::service(&copy);
         let lease = acquire(&service, "/a", "scan@1");
-        for (name, args) in restoration(&removed::list(copy.path(), "/a"), "/a/copy") {
+        for (name, args) in restoration(&listed(&copy), "/a/copy") {
             lease.run(&service, name, args);
         }
         assert_eq!(rows(&service, CONTENT), original, "round {round}");

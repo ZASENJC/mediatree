@@ -31,12 +31,7 @@ pub fn move_movies(
         run(tx, "DELETE FROM movies WHERE id=?", [id])?;
     }
     for id in &plan.vacated {
-        // No library path looks like this.
-        run(
-            tx,
-            "UPDATE movies SET path='moving:' || id WHERE id=?",
-            [id],
-        )?;
+        vacate(tx, *id)?;
     }
     let library = format!("{}/", args.media_root.trim_end_matches('/'));
     let mut forgotten = 0;
@@ -63,6 +58,13 @@ pub fn move_movies(
         ],
     });
     Ok(outcome)
+}
+
+/// Takes the path from a row that gets another one or is about to go.
+pub(super) fn vacate(tx: &Transaction<'_>, id: i64) -> Result<(), StoragedError> {
+    // No library path looks like this.
+    let sql = "UPDATE movies SET path='moving:' || id WHERE id=?";
+    run(tx, sql, [id]).map(drop)
 }
 
 struct Plan<'a> {
@@ -143,7 +145,7 @@ fn plan<'a>(tx: &Transaction<'_>, args: &'a MoveMovies) -> Result<Plan<'a>, Stor
 
 /// Whether a row has nothing but what a scan has written. Whatever else it has may be the
 /// user's, because edited and scraped values look the same.
-fn is_blank(tx: &Transaction<'_>, id: i64) -> Result<bool, StoragedError> {
+pub(super) fn is_blank(tx: &Transaction<'_>, id: i64) -> Result<bool, StoragedError> {
     let own = "original_title, overview, actress, genre, keywords, studios, tagline, status, \
                content_rating, cover_remote, fanart_local, episode_overview";
     let own = own.split(", ").map(|name| format!("{name}!=''"));

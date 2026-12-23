@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use tokio::task::{spawn_blocking, JoinError};
 
 use crate::cleanup::{conclude, CleanupReport};
-use crate::known::Known;
+use crate::known::{Distrust, Known, Stored};
 use crate::pairing::{requests, Changes, Files};
 use crate::record::fingerprint;
 use crate::walk::{walk_library, Library};
@@ -34,10 +34,7 @@ pub(crate) trait LibraryStore {
     type Error: From<JoinError>;
 
     /// The movies stored for a library.
-    fn known_files(
-        &self,
-        media_root: &str,
-    ) -> impl Future<Output = Result<Vec<KnownFile>, Self::Error>> + Send;
+    fn stored(&self, media_root: &str) -> impl Future<Output = Result<Stored, Self::Error>> + Send;
 
     /// Gives rows the new path of their renamed file. Returns the ids of those that stay
     /// where they are.
@@ -103,11 +100,11 @@ pub(crate) async fn scan_library<S: LibraryStore>(
 ) -> Result<ScanSummary, S::Error> {
     let media_root = library.media_root.clone();
     let mut summary = ScanSummary::default();
-    let rows = store.known_files(&media_root).await?;
+    let stored = store.stored(&media_root).await?;
     let found = spawn_blocking({
         let (fs, library) = (Arc::clone(&fs), library.clone());
         move || {
-            let (mut known, changes) = Known::new(fs.as_ref(), &library, rows, &data_dir, now);
+            let (mut known, changes) = Known::new(fs.as_ref(), &library, &stored, &data_dir, now);
             known.note_plan(&changes);
             (known, changes)
         }
@@ -234,19 +231,11 @@ impl<S: LibraryStore> Rows<'_, S> {
     async fn change(&mut self, changes: Changes) -> Result<(), S::Error> {
         let refused = self.relocate(changes.merges).await?;
         let spare = refused.into_iter().map(|(row, to)| (row, Some(to)));
-        let displaced = changes.displaced.into_iter().map(|row| (row, None));
-        self.remove(displaced.chain(spare).collect()).await?;
+        self.remove(changes.displaced.into_iter().chain(spare).collect())
+            .await?;
 
         let refused = self.relocate(changes.moves).await?;
-        let mut spare = changes.spare;
-        for (row, to) in refused {
-            // The file has no row then that could get the progress.
-            let waiting = spare.extract_if(.., |(_, heir)| *heir == to);
-            self.stuck.extend(waiting.map(|(row, _)| row));
-            self.stuck.push(row);
-        }
-        let spare = spare.into_iter().map(|(row, heir)| (row, Some(heir)));
-        self.remove(spare.collect()).await?;
+        self.stuck.extend(refused.into_iter().map(|(row, _)| row));
         self.restore(&changes.restores).await
     }
 
@@ -293,7 +282,9 @@ impl<S: LibraryStore> Rows<'_, S> {
             missing: rows.len(),
             scanned: 0,
         };
-        let is_done = self.known.distrust.is_none()
+        // These rows make way for others. How long their file has been gone does not matter.
+        let is_allowed = matches!(self.known.distrust, None | Some(Distrust::Clock));
+        let is_done = is_allowed
             && remove(self.store, self.media_root, &movies, report, self.summary).await?;
         if is_done {
             self.removed.extend(rows.iter().map(|(row, _)| row.id));
@@ -304,7 +295,8 @@ impl<S: LibraryStore> Rows<'_, S> {
     }
 
     async fn restore(&mut self, movies: &[RestoredFile]) -> Result<(), S::Error> {
-        for movies in movies.chunks(MAX_UPSERT_ITEMS) {
+        let mut requests = movies.chunks(MAX_UPSERT_ITEMS);
+        while let Some(movies) = requests.next() {
             let restored = self.store.restore_movies(self.media_root, movies.to_vec());
             match restored.await? {
                 Ok(restored) => tracing::info!(
@@ -315,6 +307,12 @@ impl<S: LibraryStore> Rows<'_, S> {
                     let media_root = self.media_root;
                     tracing::warn!("Scan: no records brought back in {media_root}: {reason}");
                     self.summary.add_notice(Some(reason));
+                    let rest = movies.iter().chain(requests.flatten());
+                    let there = rest.filter_map(|file| file.replaces.as_ref());
+                    self.stuck.extend(there.map(|row| KnownFile {
+                        id: row.id,
+                        path: row.path.clone(),
+                    }));
                     break;
                 }
             }

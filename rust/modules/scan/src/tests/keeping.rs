@@ -25,15 +25,30 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a:pt", "new a", "a=aaa"),
     ("a:pt", "mv a b; new a", "a=*-- b=aaa"),
     ("a:pt", "new b; mv b a", "a=aaa"),
-    // The same, but the scan before has seen the new version under its own name.
-    ("a:pt b:pt", "mv b a", "a=aaa"),
-    ("a:pt b:t", "mv b a", "a=aaa"),
-    ("a:t b:pt", "mv b a", "a=aab"),
-    ("a:t b:p", "mv b a", "a=aab"),
-    ("a:p b:", "mv b a", "a=a-a"),
-    ("a: b:pt", "mv b a", "a=bbb"),
-    ("a: b:p", "mv b a", "a=b-b"),
-    ("a: b:", "mv b a", "a=a--"),
+    // Another movie that got the name of one that is gone.
+    ("a:pt b:pt", "mv b a", "a=bbb"),
+    ("a:pt b:t", "mv b a", "a=bb-"),
+    ("a:p b:", "mv b a", "a=b--"),
+    ("a: b:", "mv b a", "a=b--"),
+    (
+        "a:p b:p",
+        "out a; mv b a; scan; mv a b; in a a",
+        "a=a-a b=b-b",
+    ),
+    ("a:p b:p", "out a; mv b a; scan; in a c", "a=b-b c=a-a"),
+    ("a:pt b:p", "cp b a", "a=*-- b=b-b"),
+    // A version of the same movie that a scan has seen under its own name.
+    ("S1E6.a:pt S1E6.b:", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.aaa"),
+    ("S1E6.a:p S1E6.b:t", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.a-a"),
+    ("S1E6.a:pt S1E6.b:pt", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.bbb"),
+    ("S1E6.a:t S1E6.b:p", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.b-b"),
+    ("S1E6.a: S1E6.b:t", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.bb-"),
+    ("S1E6.a: S1E6.b:", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.a--"),
+    (
+        "S1E6.a:p S1E6.b:",
+        "cp S1E6.b S1E6.a",
+        "S1E6.a=S1E6.a-a S1E6.b=S1E6.b--",
+    ),
     // The scan has seen a copy before the original was deleted.
     ("a:pt", "cp a b; scan; rm a", "b=aaa"),
     ("a:t", "cp a b; scan; rm a", "b=aa-"),
@@ -46,6 +61,8 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a:pt", "ln a b; scan; title b; rm a", "b=*ba"),
     ("a:pt", "ln a b; ln a c; scan; title c; rm a; rm b", "c=*ca"),
     ("a:pt", "ln a b; ln a c; scan; rm a; rm b", "c=aaa"),
+    ("a:p", "cp a b; scan; mv b a", "a=a-a"),
+    ("a:pt", "cp a b; scan; watch b; mv b a", "a=*-b"),
     // Another episode is no other version, not even when it was away for a while.
     ("S1E6:p S1E7:p", "mv S1E6 S1E7", "S1E7=S1E6-6"),
     (
@@ -64,11 +81,22 @@ const CASES: &[(&str, &str, &str)] = &[
         "out S1E5; scan; in S1E5 S1E6; new S1E5",
         "S1E5=*-- S1E6=S1E5-5 b=b--",
     ),
-    ("S1E6.a:p S1E6.b:p", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.a-a"),
+    // The content is that of the original, whatever the copy was called.
     (
-        "S1E6.a:p S1E6.b:p",
-        "out S1E6.b; scan; rm S1E6.a; in S1E6.b S1E6.a",
-        "S1E6.a=S1E6.a-a",
+        "S1E6:p",
+        "cp S1E6 x/S1E7; scan; mv x/S1E7 S1E6",
+        "S1E6=S1E6-6",
+    ),
+    // The content is known from another movie that is still there.
+    (
+        "S1E3:p S1E7:p",
+        "rm S1E7; ln S1E3 S1E7",
+        "S1E3=S1E3-3 S1E7=*--",
+    ),
+    (
+        "S1E3:p S1E7:p",
+        "rm S1E7; cp S1E3 S1E7",
+        "S1E3=S1E3-3 S1E7=*--",
     ),
     // Two copies have swapped their names.
     (
@@ -99,7 +127,7 @@ const CASES: &[(&str, &str, &str)] = &[
     (
         "a:pt",
         "cp a b; scan; title b; rm a; scan; new b; new a",
-        "a=*-- b=*ba",
+        "a=aa- b=*ba",
     ),
     // Deleted and back, in its place, under another name and as another version.
     ("a:pt b:", "out a; scan; in a a", "a=aaa b=b--"),
@@ -116,9 +144,47 @@ const CASES: &[(&str, &str, &str)] = &[
         "out a; out b; out c; scan; in b a; in c b; in a c",
         "a=b-b b=c-c c=a-a d=d--",
     ),
-    ("a:pt b:p", "mv b a; scan; new b", "a=aaa b=*--"),
+    ("a:pt b:p", "mv b a; scan; new b", "a=b-b b=*--"),
     ("a:pt b:t", "out a; scan; in a b", "b=aaa"),
-    ("a:pt b:p", "out a; scan; in a b", "b=b-b"),
+    ("a:pt b:p", "out a; scan; in a b", "b=aaa"),
+    ("a: b:p", "out a; scan; in a b", "b=a--"),
+    (
+        "S1E6.a:p S1E6.b:p",
+        "out S1E6.b; scan; rm S1E6.a; in S1E6.b S1E6.a",
+        "S1E6.a=S1E6.b-b",
+    ),
+    (
+        "S1E6.a:p S1E6.b:t",
+        "out S1E6.b; scan; rm S1E6.a; in S1E6.b S1E6.a",
+        "S1E6.a=S1E6.a-a",
+    ),
+    // It is back in its own place, as a copy, and another movie is gone from there.
+    (
+        "S1E6:p S1E7:p b:",
+        "out S1E7; mv S1E6 S1E7; scan; rm S1E7; in S1E7 c; cp c S1E7; rm c",
+        "S1E7=S1E7-7 b=b--",
+    ),
+    (
+        "S1E6:p S1E7: b:",
+        "out S1E7; mv S1E6 S1E7; scan; rm S1E7; in S1E7 c; cp c S1E7; rm c",
+        "S1E7=S1E7-- b=b--",
+    ),
+    // There were several copies, and the one with progress counts.
+    (
+        "a:p b:",
+        "cp a x/a; scan; rm x/a; scan; out a; scan; in a c; cp c d; rm c",
+        "b=b-- d=a-a",
+    ),
+    (
+        "a:p b:",
+        "cp a x/c; scan; watch x/c; rm x/c; scan; out a; scan; in a c; cp c d; rm c",
+        "b=b-- d=a-a",
+    ),
+    (
+        "a:p b:",
+        "ln a c; scan; rm a; rm c; scan; new a",
+        "a=a-a b=b--",
+    ),
     // The database is from before the scan that saw the new names.
     (
         "a:p b:p",
@@ -126,6 +192,28 @@ const CASES: &[(&str, &str, &str)] = &[
         "a=b-b b=a-a",
     ),
     ("a:pt b:p", "save; out a; scan; load; in a c", "b=b-b c=aaa"),
+    // It is from while a file was away, and the archive from after that.
+    (
+        "a:p b:",
+        "out a; scan; save; in a a; scan; core",
+        "a=a-a b=b--",
+    ),
+    (
+        "a:p b:",
+        "out a; scan; save; in a a; scan; core; scan; cp a c",
+        "a=a-a b=b-- c=*--",
+    ),
+    (
+        "a:p b:",
+        "out a; scan; save; in a a; scan; watch a; mv a c; core; cp b a",
+        "a=*-- b=b-- c=a-a",
+    ),
+    // A later database had the file as another movie.
+    (
+        "S1E7:p b:",
+        "save; new S1E20; scan; watch S1E20; rm S1E7; mv S1E20 S1E7; scan; core",
+        "S1E7=*-- b=b--",
+    ),
     // It is from somewhere else, where the ids stand for other movies.
     ("a:p b:p", "exchange a b", "a=b-a b=a-b"),
     ("a:p b:p", "exchange a b; mv a c", "b=a-b c=*--"),
@@ -140,7 +228,7 @@ const CASES: &[(&str, &str, &str)] = &[
     (
         "a:p b:p",
         "refuse; rm a; mv b a; scan; allow; new b",
-        "a=a-a b=b-b",
+        "a=b-b b=*--",
     ),
     (
         "a:p b:",
@@ -219,7 +307,8 @@ impl Case {
                 home.edit(name, |movie| movie.title = Some(title));
             }
             ("save", _) => self.saved = home.store.backup(&home.media),
-            ("load", _) => home.store.restore(&home.media, self.saved.clone()),
+            ("load", _) => home.store.restore(&home.media, self.saved.clone(), false),
+            ("core", _) => home.store.restore(&home.media, self.saved.clone(), true),
             ("exchange", [one, other]) => exchange(home, one, other),
             ("refuse", _) => home.store.refuses_archive.store(true, Ordering::Relaxed),
             ("allow", _) => home.store.refuses_archive.store(false, Ordering::Relaxed),

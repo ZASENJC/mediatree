@@ -1,9 +1,9 @@
 //! The files of removed movies (DIFF-121). `mt_store::removed` describes the format.
 //!
-//! A movie is on disk before its row goes, and stays there until its row is back. What a
-//! crash can leave behind is a saved movie that the database has as well; [`Archive::settle`]
-//! drops those before any other write can hide them. Nothing is kept in memory, because a
-//! restored backup replaces the files along with the database.
+//! A movie is on disk before its row goes. What a crash can leave behind is a saved movie
+//! whose row is still there; [`Archive::settle`] drops those before any other write can hide
+//! them. Nothing is kept in memory, because a restored backup replaces the files along with
+//! the database.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 
 use mt_fs::{write_atomic, PathError, Root};
 use mt_store::removed::{
-    batches, library_folder, library_folders, lines, now_ms, sealed, Batch, Head, HeadMovie, FOLDER,
+    batches, library_folder, library_folders, lines, now_ms, sealed, taken_back, Batch, Head,
+    HeadMovie, TakenBack, FOLDER, TAKEN_BACK,
 };
 use rusqlite::{Connection, Transaction};
 use serde::{Deserialize, Serialize};
@@ -28,8 +29,6 @@ use crate::log;
 
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 3600);
 const CHECK_AGAIN: Duration = Duration::from_secs(60);
-/// The row of the otherwise unused `config` table that names the movies restored last.
-const RESTORED: &str = "scan.restore_movies";
 
 /// One database row by column name.
 pub type Columns = Map<String, Json>;
@@ -40,6 +39,12 @@ pub type Columns = Map<String, Json>;
 pub struct SavedMovie {
     /// What the last scan saw of the file.
     pub file: Option<Fingerprint>,
+    /// Whether the rest has progress, tags or categories.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_in_use: bool,
+    /// Another movie got the progress, which is left out here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_progress_given: bool,
     /// Its row.
     pub movie: Columns,
     /// Its rows, for every user.
@@ -79,9 +84,7 @@ impl Archive {
     ) -> Result<(), StoragedError> {
         let is_due = Instant::now() >= self.next_check;
         if is_due || (uses_archive && self.is_unsettled) {
-            let checked = self
-                .settle(conn)
-                .and_then(|()| self.prune().map_err(unusable));
+            let checked = self.settle(conn).and_then(|()| self.prune(conn));
             self.is_unsettled = checked.is_err();
             let wait = if checked.is_ok() {
                 CHECK_EVERY
@@ -109,15 +112,24 @@ impl Archive {
         self.next_check = Instant::now();
     }
 
-    /// Runs after the transaction has committed. `restored` are [`Archive::key`]s.
-    pub(crate) fn finish(&mut self, restored: &[String]) {
-        let finished = self.drop_movies(restored).and_then(|()| self.prune());
+    /// Runs after the transaction has committed. `removed` are the ids of the rows it has
+    /// put into the archive with all they had. What that had about the same movies from earlier is outdated.
+    pub(crate) fn finish(&mut self, conn: &Connection, removed: &[i64]) {
+        let finished = taken_back(conn).map_err(sqlite_error).and_then(|movies| {
+            let movies = movies.iter().flat_map(|(batch, movies)| {
+                let outdated = movies.iter().filter(|(_, now)| removed.contains(now));
+                outdated.map(move |(id, _)| format!("{batch}/{id}"))
+            });
+            self.drop_movies(&movies.collect::<Vec<_>>())
+                .map_err(unusable)?;
+            self.prune(conn)
+        });
         match finished {
             Ok(()) => {
                 self.is_unsettled = false;
                 self.next_check = Instant::now() + CHECK_EVERY;
             }
-            Err(error) => warn("restored movies are still in the archive", &error),
+            Err(error) => warn("old removed movies could not be deleted", &error),
         }
     }
 
@@ -168,16 +180,22 @@ impl Archive {
         write_atomic(&target.create_parent()?, content)
     }
 
-    /// The saved movies called `entries` in one library. What is damaged or gone is left out.
+    /// The saved movies called `entries` in one library. What is damaged, gone or already
+    /// back is left out.
     pub(crate) fn load<'a>(
         &self,
+        conn: &Connection,
         media_root: &str,
         entries: impl Iterator<Item = &'a str>,
-    ) -> HashMap<String, SavedMovie> {
-        let folder = self.data_dir.join(library_folder(media_root));
+    ) -> Result<HashMap<String, SavedMovie>, StoragedError> {
+        let taken_back = taken_back(conn).map_err(sqlite_error)?;
+        let library = library_folder(media_root);
+        let folder = self.data_dir.join(&library);
         let mut wanted: BTreeMap<&str, HashSet<i64>> = BTreeMap::new();
         for (batch, id) in entries.filter_map(split_entry) {
-            wanted.entry(batch).or_default().insert(id);
+            if !is_back(&taken_back, &format!("{library}/{batch}"), id) {
+                wanted.entry(batch).or_default().insert(id);
+            }
         }
         let mut found = HashMap::new();
         for (name, ids) in wanted {
@@ -194,7 +212,30 @@ impl Archive {
                 }
             }
         }
-        found
+        Ok(found)
+    }
+
+    /// Records in the same transaction which movies have come back: their [`Archive::key`] and
+    /// the id they have now.
+    pub(crate) fn note_restored(
+        &self,
+        tx: &Transaction<'_>,
+        restored: &[(String, i64)],
+    ) -> Result<(), StoragedError> {
+        let mut noted = taken_back(tx).map_err(sqlite_error)?;
+        noted.retain(|batch, _| self.data_dir.join(format!("{batch}.jsonl")).exists());
+        for (key, now) in restored {
+            if let Some((batch, id)) = split_entry(key) {
+                noted.entry(batch.to_owned()).or_default().insert(id, *now);
+            }
+        }
+        tx.execute(
+            "INSERT INTO config (key, value) VALUES (?, ?) \
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            [TAKEN_BACK, &json!(noted).to_string()],
+        )
+        .map(drop)
+        .map_err(sqlite_error)
     }
 
     /// The name of an entry across libraries.
@@ -202,20 +243,22 @@ impl Archive {
         format!("{}/{entry}", library_folder(media_root))
     }
 
-    /// Drops the movies that the database has: those of a removal that was not committed,
-    /// and those of the last restore. One that differs from its row stays, because the
-    /// database may be an older backup.
+    /// Drops the movies of a removal that was not committed. One that differs from its row
+    /// stays, because the database may be an older backup, and so does one that came back.
     fn settle(&self, conn: &Connection) -> Result<(), StoragedError> {
         let folders = library_folders(&self.data_dir).map_err(unusable)?;
         if folders.is_empty() {
             return Ok(());
         }
-        let mut settled = restored_last(conn)?;
+        let taken_back = taken_back(conn).map_err(sqlite_error)?;
+        let mut settled = Vec::new();
         let mut damaged = 0;
         for folder in folders {
             remove_unfinished(&folder).map_err(unusable)?;
             let library = folder.file_name().unwrap_or_default().to_string_lossy();
+            let library = format!("{FOLDER}/{library}");
             for batch in batches(&folder).map_err(unusable)? {
+                let key = format!("{library}/{}", batch.name);
                 let content = fs::read(&batch.path).unwrap_or_else(|error| {
                     warn("a file of removed movies cannot be read", &error);
                     Vec::new()
@@ -223,8 +266,9 @@ impl Archive {
                 for (_, movie) in lines(&content) {
                     match movie.and_then(|movie| Some((movie, head(movie)?.movie))) {
                         None => damaged += 1,
+                        Some((_, row)) if is_back(&taken_back, &key, row.id) => {}
                         Some((movie, row)) if is_present(conn, &row, movie)? => {
-                            settled.push(format!("{FOLDER}/{library}/{}/{}", batch.name, row.id));
+                            settled.push(format!("{key}/{}", row.id));
                         }
                         Some(_) => {}
                     }
@@ -271,25 +315,38 @@ impl Archive {
         Ok(())
     }
 
-    /// Removes what is too old, then the oldest until the rest is small enough.
-    fn prune(&self) -> io::Result<()> {
+    fn prune(&self, conn: &Connection) -> Result<(), StoragedError> {
+        let taken_back = taken_back(conn).map_err(sqlite_error)?;
+        self.delete_oldest(&taken_back).map_err(unusable)
+    }
+
+    /// Deletes what is too old, then the oldest until the rest is small enough. Files whose
+    /// movies are all back go first.
+    fn delete_oldest(&self, taken_back: &TakenBack) -> io::Result<()> {
         let mut kept = Vec::new();
         let now = now_ms();
         for folder in library_folders(&self.data_dir)? {
+            let library = folder.file_name().unwrap_or_default().to_string_lossy();
             for batch in batches(&folder)? {
                 let size = fs::metadata(&batch.path)?.len();
                 if batch.is_expired(now) {
                     remove_batch(&batch.path)?;
                     log::info("removed movies have expired", &describe(&batch, size));
                 } else {
-                    kept.push((batch, size));
+                    let back = taken_back.get(&format!("{FOLDER}/{library}/{}", batch.name));
+                    let is_spent = match back {
+                        Some(ids) => lines(&fs::read(&batch.path)?).count() <= ids.len(),
+                        None => false,
+                    };
+                    kept.push((batch, size, is_spent));
                 }
             }
         }
-        kept.sort_by_key(|(batch, _)| (batch.removed_at_ms, batch.number));
-        let mut total: u64 = kept.iter().map(|(_, size)| size).sum();
+        let order = |batch: &Batch| (batch.removed_at_ms, batch.number);
+        kept.sort_by_key(|(batch, _, is_spent)| (!is_spent, order(batch)));
+        let mut total: u64 = kept.iter().map(|(_, size, _)| size).sum();
         // The latest batch stays whatever its size: its movies have only just been removed.
-        for (batch, size) in kept.iter().rev().skip(1).rev() {
+        for (batch, size, _) in kept.iter().rev().skip(1).rev() {
             if total <= self.max_bytes {
                 break;
             }
@@ -319,6 +376,12 @@ fn warn(message: &str, error: &dyn std::fmt::Display) {
 fn split_entry(entry: &str) -> Option<(&str, i64)> {
     let (batch, id) = entry.rsplit_once('/')?;
     Some((batch, id.parse().ok()?))
+}
+
+fn is_back(taken_back: &TakenBack, batch: &str, id: i64) -> bool {
+    taken_back
+        .get(batch)
+        .is_some_and(|ids| ids.contains_key(&id))
 }
 
 fn is_present(conn: &Connection, row: &HeadMovie, movie: &[u8]) -> Result<bool, StoragedError> {
@@ -371,28 +434,4 @@ fn failed(what: &str, error: &io::Error) -> StoragedError {
         _ => error.to_string(),
     };
     StoragedError::new(ErrorCode::ArchiveFailed, format!("{what}：{reason}"))
-}
-
-/// Records in the same transaction which movies come back, so that the files can be put
-/// right after a crash even if a movie got another id or path.
-pub(crate) fn note_restored(tx: &Transaction<'_>, keys: &[String]) -> Result<(), StoragedError> {
-    let value = json!(keys).to_string();
-    tx.execute(
-        "INSERT INTO config (key, value) VALUES (?, ?) \
-         ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-        [RESTORED, &value],
-    )
-    .map(drop)
-    .map_err(sqlite_error)
-}
-
-fn restored_last(conn: &Connection) -> Result<Vec<String>, StoragedError> {
-    let value = conn.query_row("SELECT value FROM config WHERE key=?", [RESTORED], |row| {
-        row.get::<_, String>(0)
-    });
-    match value {
-        Ok(value) => Ok(serde_json::from_str(&value).unwrap_or_default()),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(Vec::new()),
-        Err(error) => Err(sqlite_error(error)),
-    }
 }

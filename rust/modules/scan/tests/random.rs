@@ -38,8 +38,8 @@ struct World {
     files: BTreeMap<String, u64>,
     /// Files outside of the library, and their old names.
     parked: BTreeMap<u64, String>,
-    /// The files at the last scan. A file that gets the name of one that is gone counts as a
-    /// better version, so that must not happen here.
+    /// The files at the last scan. A new file that gets the name of one that is gone counts as
+    /// a better version, so that must not happen here.
     seen: BTreeMap<String, u64>,
     /// The progress of these is as many seconds as their number.
     watched: BTreeSet<u64>,
@@ -113,7 +113,7 @@ impl World {
             .filter(|name| !has_moved(name))
             .cloned()
             .collect();
-        match self.random.below(9) {
+        match self.random.below(10) {
             0 if !names.is_empty() => {
                 let (from, to) = (self.random.pick(&names), self.new_name());
                 self.rename(&from, &to);
@@ -151,6 +151,15 @@ impl World {
                 self.parked.insert(number, from);
             }
             6 | 7 => self.bring_back(),
+            // One that was there takes the name of one that is gone.
+            8 if !seen.is_empty() => {
+                let is_free = |name: &&String| !self.files.contains_key(*name);
+                let free: Vec<_> = self.seen.keys().filter(is_free).cloned().collect();
+                if !free.is_empty() {
+                    let (from, to) = (self.random.pick(&seen), self.random.pick(&free));
+                    self.rename(&from, &to);
+                }
+            }
             _ => self.add(),
         }
     }
@@ -159,7 +168,7 @@ impl World {
         let Some((number, old_name)) = self.parked.pop_first() else {
             return;
         };
-        let is_free = !self.files.contains_key(&old_name) && !self.seen.contains_key(&old_name);
+        let is_free = !self.files.contains_key(&old_name);
         let keeps_name = is_free && self.random.below(3) > 0;
         let to = if keeps_name {
             old_name

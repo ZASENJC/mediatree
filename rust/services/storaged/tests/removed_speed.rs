@@ -6,10 +6,9 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use mt_store::removed;
 use serde_json::{json, Value as Json};
 use storaged::Service;
-use support::removed::{files, REMOVE, RESTORE};
+use support::removed::{files, listed, REMOVE, RESTORE};
 use support::{acquire, rows, seed, service, Lease, Scratch};
 
 const MOVIES: usize = 10_000;
@@ -74,7 +73,7 @@ fn ten_thousand_movies() {
     let size: u64 = sizes.sum();
 
     let started = Instant::now();
-    let saved = removed::list(scratch.path(), "/a");
+    let saved = listed(&scratch);
     eprintln!(
         "list: {:.0?} for {} movies, {size} bytes",
         started.elapsed(),

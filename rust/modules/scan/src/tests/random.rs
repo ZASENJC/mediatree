@@ -1,7 +1,7 @@
 //! Random changes to a library: as long as the content of a file is there, so is its
 //! progress, and no other file has it (DIFF-111).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 
@@ -36,10 +36,14 @@ impl Random {
 struct Known {
     /// The file each progress belongs to.
     owners: BTreeMap<u64, Instance>,
+    /// The name of that file.
+    places: BTreeMap<u64, &'static str>,
     /// What is only in the archive: every file it could belong to has other progress.
     given_up: HashSet<u64>,
-    /// All files that scans have seen.
-    seen: HashSet<Instance>,
+    /// What the archive of a later database may have.
+    optional: HashSet<u64>,
+    /// What another version has got.
+    renewed: HashSet<u64>,
 }
 
 struct World {
@@ -48,9 +52,19 @@ struct World {
     contents: u64,
     progress: u64,
     known: Known,
+    /// The files at the last [`World::check`], and those that an interrupted scan has added.
+    before: BTreeSet<(&'static str, Instance)>,
+    /// All files that scans have seen.
+    seen: HashSet<Instance>,
+    /// The names that each content had, without folders.
+    names: BTreeMap<u64, BTreeSet<&'static str>>,
+    /// The content that each name had last.
+    last: BTreeMap<&'static str, u64>,
+    /// Contents whose place another one has taken. Only the archive may still know them.
+    replaced: HashSet<u64>,
     saved: Option<(Backup, Known, BTreeMap<&'static str, Instance>)>,
     is_restored: bool,
-    /// The files that the last scan was the first to see.
+    /// The files that no scan had seen before the last [`World::check`].
     new: HashSet<Instance>,
     parked: Vec<String>,
     log: Vec<String>,
@@ -64,6 +78,11 @@ impl World {
             contents: 0,
             progress: 0,
             known: Known::default(),
+            before: BTreeSet::new(),
+            seen: HashSet::new(),
+            names: BTreeMap::new(),
+            last: BTreeMap::new(),
+            replaced: HashSet::new(),
             saved: None,
             is_restored: false,
             new: HashSet::new(),
@@ -107,7 +126,7 @@ impl World {
         (file.len(), file.ino())
     }
 
-    fn watch(&mut self, name: &str) {
+    fn watch(&mut self, name: &'static str) {
         let instance = self.instance(name);
         self.progress += 1;
         self.home.edit(&format!("{name}.mkv"), |movie| {
@@ -116,6 +135,7 @@ impl World {
             }
         });
         self.known.owners.insert(self.progress, instance);
+        self.known.places.insert(self.progress, name);
     }
 
     /// Something a user does between two scans.
@@ -128,7 +148,7 @@ impl World {
         let (from, other) = (*from, *other);
         let to = NAMES[self.random.below(NAMES.len())];
         let name = |name: &str| format!("{name}.mkv");
-        let action = self.random.below(12);
+        let action = self.random.below(13);
         self.log.push(format!("{action} {from} {other} {to}"));
         match action {
             // Over another file as well.
@@ -156,6 +176,11 @@ impl World {
                 }
             }
             8 => fs::remove_file(self.path(from)).unwrap(),
+            12 if from != to => {
+                let _ = fs::remove_file(self.path(to));
+                fs::create_dir_all(self.path(to).parent().unwrap()).unwrap();
+                fs::hard_link(self.path(from), self.path(to)).unwrap();
+            }
             9 => {
                 let parked = format!("{}.parked", self.log.len());
                 let folder = self.home.media.with_file_name("parked");
@@ -199,8 +224,9 @@ impl World {
 
     /// With a `fuse` the process dies after that many steps, if there are so many.
     async fn scan(&mut self, fuse: Option<usize>) -> bool {
-        self.new = self.instances().into_values().collect();
-        self.new.retain(|file| self.known.seen.insert(*file));
+        let files = self.instances().into_values();
+        let new = files.filter(|file| self.seen.insert(*file));
+        self.new.extend(new.collect::<Vec<_>>());
         *self.home.store.fuse.lock().unwrap() = fuse;
         let is_done = self.home.try_scan().await.is_ok();
         *self.home.store.fuse.lock().unwrap() = None;
@@ -212,7 +238,11 @@ impl World {
     /// place of a file that is gone. The file may come back before the next scan.
     fn note_replaced(&mut self) {
         let files = self.instances();
+        let rows = self.home.rows();
         for (name, file) in &files {
+            if rows.contains_key(&format!("{name}.mkv")) {
+                self.before.insert((*name, *file));
+            }
             let progress = self.home.movie(&format!("{name}.mkv")).progress;
             let owner = progress.and_then(|progress| self.known.owners.get(&progress));
             let is_gone = |owner: &Instance| files.values().all(|other| other != owner);
@@ -247,31 +277,46 @@ impl World {
         // After a restore the record is about later versions of the files.
         let copy = |owner: &Instance| {
             let is_same = |file: &&Instance| file.0 == owner.0;
-            let gone = self.known.seen.iter().filter(is_same);
+            let gone = self.seen.iter().filter(is_same);
             let gone = gone.filter(|file| !is_there(file)).count();
             let mut same = files.values().filter(is_same);
             let copy = same.next().filter(|copy| self.new.contains(copy));
-            let is_clear = !self.is_restored && gone == 1 && same.next().is_none();
+            let is_clear = !self.is_restored && !self.replaced.contains(&owner.0);
+            let is_clear = is_clear && gone == 1 && same.next().is_none();
             copy.copied().filter(|_| is_clear)
         };
         let mut owners = self.known.owners.clone();
+        let (mut shown, mut replaced) = (HashSet::new(), HashSet::new());
         for (name, progress) in &now {
             let Some(progress) = progress else { continue };
+            if !shown.insert(progress) {
+                return Err(format!(
+                    "{name} is not the only one with the progress {progress}"
+                ));
+            }
             let Some(owner) = self.known.owners.get(progress) else {
                 return Err(format!("{name} has the progress {progress} of nobody"));
             };
             let file = files[name];
+            if owner.0 != file.0 {
+                self.known.renewed.insert(*progress);
+                replaced.insert(owner.0);
+            }
             if self.known.given_up.remove(progress) {
                 owners.insert(*progress, file);
                 continue;
             }
-            // Another version may take the place of a file, but not while that is there.
-            if owner.0 != file.0 && (is_there(owner) || copy(owner).is_some()) {
+            // Another version may take the place of a file, but not while that is there, and
+            // nor may another movie.
+            // Copies that had a row of their own do not count.
+            let place = self.known.places.get(progress);
+            let mut same = self.before.iter().filter(|(_, other)| other.0 == owner.0);
+            let has_copy = same.any(|(name, _)| Some(name) != place);
+            let is_gone = has_copy || !is_there(owner) && copy(owner).is_none();
+            if owner.0 != file.0 && !(is_gone && self.is_version(name, file)) {
                 return Err(format!("{name} has the progress {progress} of {owner:?}"));
             }
-            if owner.0 == file.0 || !is_there(owner) {
-                owners.insert(*progress, file);
-            }
+            owners.insert(*progress, file);
         }
         for (progress, owner) in &self.known.owners {
             if now.values().any(|other| *other == Some(*progress)) {
@@ -282,9 +327,9 @@ impl World {
             }
             for (name, file) in &files {
                 let is_same = file == owner || copy(owner) == Some(*file);
-                // The file has replaced one whose progress it got.
-                let is_heir = now[name].is_some_and(|other| !is_there(&self.known.owners[&other]));
-                if is_same && !is_heir {
+                let own = now[name].and_then(|own| self.known.owners.get(&own));
+                let is_optional = self.known.optional.contains(progress);
+                if is_same && !is_optional && own.is_none_or(|own| own.0 != file.0) {
                     return Err(format!("{name} lost the progress {progress}"));
                 }
             }
@@ -293,17 +338,70 @@ impl World {
             }
         }
         self.known.owners = owners;
+        let shown = now
+            .iter()
+            .filter_map(|(name, progress)| Some(((*progress)?, *name)));
+        self.known.places.extend(shown);
+        self.before = files.clone().into_iter().collect();
+        for (name, file) in &files {
+            let last = self.last.insert(name, file.0);
+            replaced.extend(last.filter(|last| *last != file.0 && self.is_new(file.0)));
+        }
+        // Nothing is known about a file any more once another one has taken its place.
+        self.seen.retain(|seen| !replaced.contains(&seen.0));
+        self.names.retain(|content, _| !replaced.contains(content));
+        self.replaced.extend(replaced);
+        for (name, file) in &files {
+            self.seen.insert(*file);
+            let names = self.names.entry(file.0).or_default();
+            names.insert(name.rsplit('/').next().unwrap());
+        }
+        self.new.clear();
         self.is_restored = false;
         Ok(())
     }
 
-    fn restore(&mut self) {
+    /// Whether the content was never seen before, or its movie had a name of the same one.
+    /// Without a row for it no other name is allowed.
+    fn is_version(&self, name: &str, file: Instance) -> bool {
+        let is_same = |other: &str| name.rsplit('/').next() == other.rsplit('/').next();
+        let mut before = self.before.iter().filter(|(_, other)| other.0 == file.0);
+        let mut names = self.names.get(&file.0).into_iter().flatten();
+        self.is_new(file.0)
+            || before.any(|(other, _)| is_same(other))
+            || names.all(|other| is_same(other))
+    }
+
+    fn is_new(&self, content: u64) -> bool {
+        let mut seen = self.seen.iter().filter(|seen| seen.0 == content);
+        seen.all(|seen| self.new.contains(seen))
+    }
+
+    fn restore(&mut self, is_core: bool) {
         let Some((backup, known, files)) = self.saved.clone() else {
             return;
         };
-        self.home.store.restore(&self.home.media, backup);
-        self.log.push(format!("restore: {}", self.state()));
-        self.known = known;
+        self.home.store.restore(&self.home.media, backup, is_core);
+        self.log
+            .push(format!("restore, core {is_core}: {}", self.state()));
+        let later = std::mem::replace(&mut self.known, known);
+        let rows = self.home.rows().into_keys();
+        let rows: HashSet<_> = rows
+            .filter_map(|path| self.home.movie(&path).progress)
+            .collect();
+        // The archive says which file that was at first.
+        let renewed = later.renewed.difference(&rows).copied();
+        self.known.given_up.extend(renewed);
+        for (progress, owner) in later.owners {
+            // What the database does not have comes from the archive, which was not replaced.
+            if is_core && !rows.contains(&progress) {
+                let was_known = self.known.owners.insert(progress, owner).is_some();
+                self.known.places.insert(progress, later.places[&progress]);
+                if !was_known || later.given_up.contains(&progress) {
+                    self.known.optional.insert(progress);
+                }
+            }
+        }
         self.is_restored = true;
         // When a row had another file at the same path later, that is the one it is known by.
         let recorded = Record::new(&data_dir(&self.home.media), text(&self.home.media));
@@ -362,7 +460,8 @@ impl World {
                     let backup = self.home.store.backup(&self.home.media);
                     self.saved = Some((backup, self.known.clone(), self.instances()));
                 }
-                1 => self.restore(),
+                1 => self.restore(false),
+                2 => self.restore(true),
                 _ => {}
             }
         }
