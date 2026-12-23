@@ -12,10 +12,11 @@ use serde_json::json;
 use tokio::sync::OwnedMutexGuard;
 use tokio::time::{sleep, timeout};
 
+use crate::admin::Restored;
 use crate::candidate::{prepare, roll_back, Prepared};
 use crate::refusal::Refusal;
 use crate::restore::Source;
-use crate::staging::{Journal, Staging, Stamp};
+use crate::staging::{Journal, Kept, Staging};
 use crate::{admin, removed, Backup};
 
 pub const PATIENCE: Duration = Duration::from_secs(30);
@@ -23,6 +24,13 @@ const POLL: Duration = Duration::from_millis(200);
 const RETRY: Duration = Duration::from_secs(5);
 
 type Turn = OwnedMutexGuard<()>;
+
+/// 没有等到回答的恢复是怎样结束的。
+enum Settled {
+    Restored(Restored),
+    PutBack,
+    Unknown,
+}
 
 impl Backup {
     /// 快照与恢复互斥，同一时间只做一个。
@@ -32,14 +40,14 @@ impl Backup {
             .map_err(|_| Refusal::new(503, "正在备份或恢复，请稍后再试"))
     }
 
-    /// 恢复 `source`，返回孤立记录数。`staging` 是它所在的暂存区。
+    /// 恢复 `source`。`staging` 是它所在的暂存区。
     ///
     /// 在独立任务里执行：客户端断开时也会做完。
     pub(crate) async fn restore(
         self: &Arc<Self>,
         source: Source,
         staging: Option<Staging>,
-    ) -> Result<Option<u64>, Refusal> {
+    ) -> Result<Restored, Refusal> {
         let turn = self.take_turn().await?;
         let work = tokio::spawn(Arc::clone(self).swap(turn, source, staging));
         work.await.unwrap_or_else(|error| {
@@ -53,21 +61,20 @@ impl Backup {
         turn: Turn,
         source: Source,
         staging: Option<Staging>,
-    ) -> Result<Option<u64>, Refusal> {
+    ) -> Result<Restored, Refusal> {
         let (paths, limits) = (self.paths.clone(), self.limits);
         let Prepared { database, staging } =
             blocking(move || prepare(source, staging, &paths, limits)).await?;
         let Some(database) = database else {
             return blocking(move || staging.discard())
                 .await
-                .map(|()| None)
+                .map(|()| Restored::default())
                 .map_err(|error| Refusal::io("恢复", &error));
         };
         let refusal = match self.admin.restore(&database).await {
             Ok(restored) => {
-                tracing::info!(orphans = ?restored.orphan_count, "the database was restored");
-                self.complete(staging).await;
-                return Ok(restored.orphan_count);
+                self.complete(staging, &restored).await;
+                return Ok(restored);
             }
             Err(refusal) => refusal,
         };
@@ -77,8 +84,8 @@ impl Backup {
             self.settle(staging).await
         });
         match timeout(patience, settled).await {
-            Ok(Ok(true)) => Ok(None),
-            Ok(Ok(false)) => Err(refusal),
+            Ok(Ok(Settled::Restored(restored))) => Ok(restored),
+            Ok(Ok(Settled::PutBack)) => Err(refusal),
             _ => Err(Refusal::new(
                 503,
                 "存储服务中断，恢复结果还不能确定。存储服务恢复后会自动完成或还原，请稍后刷新页面核对",
@@ -94,8 +101,8 @@ impl Backup {
         }
     }
 
-    /// 等 storaged 了结这次恢复，然后跟随它的结果。返回数据库是否换成功。
-    async fn settle(self: &Arc<Self>, staging: Staging) -> bool {
+    /// 等 storaged 了结这次恢复，然后跟随它的结果。
+    async fn settle(self: &Arc<Self>, staging: Staging) -> Settled {
         // 命令可能还在路上，拿走候选库它就不会再开始。
         for database in [staging.upload("db"), staging.contents().join("browser.db")] {
             let _ = std::fs::remove_file(database);
@@ -106,27 +113,29 @@ impl Backup {
                 break;
             }
         }
-        let now = Stamp::of(&admin::replaced_database(&self.paths.database));
-        match (staging.journal(), now) {
-            (Ok(Journal::Applying { previous, added }), Ok(now)) if previous == now => {
-                tracing::warn!("the database was not replaced; putting the covers back");
-                let paths = self.paths.clone();
-                blocking(move || roll_back(staging, &added, &paths)).await;
-                false
-            }
-            (Ok(_), Ok(_)) => {
-                self.complete(staging).await;
-                true
-            }
+        let restored = match (staging.journal(), Kept::look(&self.paths.database)) {
+            (Ok(Journal::Restored), _) => Restored::default(),
+            (Ok(Journal::Applying { before, added }), Ok(now)) => match before.restored(now) {
+                Some(restored) => restored,
+                None => {
+                    tracing::warn!("the database was not replaced; putting the covers back");
+                    let paths = self.paths.clone();
+                    blocking(move || roll_back(staging, &added, &paths)).await;
+                    return Settled::PutBack;
+                }
+            },
             (Err(error), _) | (_, Err(error)) => {
                 tracing::error!(%error, "cannot tell how a restore ended; its files are kept");
-                false
+                return Settled::Unknown;
             }
-        }
+        };
+        self.complete(staging, &restored).await;
+        Settled::Restored(restored)
     }
 
     /// 数据库已经换好：记下来，然后通知其他模块。
-    async fn complete(self: &Arc<Self>, mut staging: Staging) {
+    async fn complete(self: &Arc<Self>, mut staging: Staging, restored: &Restored) {
+        tracing::info!(?restored, "the database was restored");
         let data = self.paths.data.clone();
         let staging = blocking(move || {
             // 写不进去也没关系，原来的日志同样能认出已经换成功。

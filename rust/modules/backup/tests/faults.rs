@@ -390,8 +390,9 @@ async fn disk_full_during_restore() {
             assert_eq!((cover.as_str(), categories), ("saved", 0));
             break;
         }
-        assert_eq!(reply.status, 500, "{}", reply.text());
-        assert!(detail(&reply).contains("原数据未改动"));
+        assert_eq!(reply.status, 507, "{}", reply.text());
+        // 替身只转发错误码，说明是它自己的一句；这里看的是说明原样返回。
+        assert_eq!(detail(&reply), "preset by the test");
         assert_eq!((cover.as_str(), categories), ("current", 1), "{free}");
         refused += 1;
     }

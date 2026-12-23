@@ -10,7 +10,7 @@ use mt_store::removed::FOLDER;
 use crate::module::Paths;
 use crate::refusal::Refusal;
 use crate::restore::Source;
-use crate::staging::{Journal, Staging, Stamp};
+use crate::staging::{Journal, Kept, Staging};
 use crate::{admin, artwork, space};
 
 const CORRUPT: &str = "备份文件已损坏或不是 MediaTree 的备份，原数据未改动";
@@ -53,9 +53,8 @@ pub fn prepare(
         space::ensure(&paths.data, 2 * size + paths.database_bytes(), "恢复")?;
     }
     let added = artwork::added(&staging, &paths.data).map_err(failed)?;
-    let previous = Stamp::of(&admin::replaced_database(&paths.database)).map_err(failed)?;
     let journal = Journal::Applying {
-        previous,
+        before: Kept::look(&paths.database).map_err(failed)?,
         added: added.clone(),
     };
     staging.write(&journal).map_err(failed)?;

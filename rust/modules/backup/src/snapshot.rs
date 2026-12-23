@@ -16,7 +16,6 @@ pub const PARTIAL_PREFIX: &str = ".partial-";
 #[derive(Debug)]
 pub struct Snapshot {
     path: tempfile::TempPath,
-    pub healthy: bool,
 }
 
 impl Snapshot {
@@ -122,11 +121,6 @@ impl Backup {
             path
         })
         .await;
-        let report = report?;
-        let healthy = report.integrity_check == "ok";
-        if !healthy {
-            tracing::error!("the snapshot did not pass its integrity check");
-        }
-        Ok(Snapshot { path, healthy })
+        report.map(|_| Snapshot { path })
     }
 }
