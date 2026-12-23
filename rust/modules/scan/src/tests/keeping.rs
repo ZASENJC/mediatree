@@ -38,16 +38,40 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a:p b:p", "out a; mv b a; scan; in a c", "a=b-b c=a-a"),
     ("a:pt b:p", "cp b a", "a=*-- b=b-b"),
     // A version of the same movie that a scan has seen under its own name.
-    ("S1E6.a:pt S1E6.b:", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.aaa"),
-    ("S1E6.a:p S1E6.b:t", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.a-a"),
-    ("S1E6.a:pt S1E6.b:pt", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.bbb"),
-    ("S1E6.a:t S1E6.b:p", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.b-b"),
-    ("S1E6.a: S1E6.b:t", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.bb-"),
-    ("S1E6.a: S1E6.b:", "mv S1E6.b S1E6.a", "S1E6.a=S1E6.a--"),
     (
-        "S1E6.a:p S1E6.b:",
-        "cp S1E6.b S1E6.a",
-        "S1E6.a=S1E6.a-a S1E6.b=S1E6.b--",
+        "S1E6.x264:pt S1E6.x265:",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x26444",
+    ),
+    (
+        "S1E6.x264:p S1E6.x265:t",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x264-4",
+    ),
+    (
+        "S1E6.x264:pt S1E6.x265:pt",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x26555",
+    ),
+    (
+        "S1E6.x264:t S1E6.x265:p",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x265-5",
+    ),
+    (
+        "S1E6.x264: S1E6.x265:t",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x2655-",
+    ),
+    (
+        "S1E6.x264: S1E6.x265:",
+        "mv S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x264--",
+    ),
+    (
+        "S1E6.x264:p S1E6.x265:",
+        "cp S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x264-4 S1E6.x265=S1E6.x265--",
     ),
     // The scan has seen a copy before the original was deleted.
     ("a:pt", "cp a b; scan; rm a", "b=aaa"),
@@ -154,14 +178,14 @@ const CASES: &[(&str, &str, &str)] = &[
     ("a:pt b:p", "out a; scan; in a b", "b=aaa"),
     ("a: b:p", "out a; scan; in a b", "b=a--"),
     (
-        "S1E6.a:p S1E6.b:p",
-        "out S1E6.b; scan; rm S1E6.a; in S1E6.b S1E6.a",
-        "S1E6.a=S1E6.b-b",
+        "S1E6.x264:p S1E6.x265:p",
+        "out S1E6.x265; scan; rm S1E6.x264; in S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x265-5",
     ),
     (
-        "S1E6.a:p S1E6.b:t",
-        "out S1E6.b; scan; rm S1E6.a; in S1E6.b S1E6.a",
-        "S1E6.a=S1E6.a-a",
+        "S1E6.x264:p S1E6.x265:t",
+        "out S1E6.x265; scan; rm S1E6.x264; in S1E6.x265 S1E6.x264",
+        "S1E6.x264=S1E6.x264-4",
     ),
     // It is back in its own place, as a copy, and another movie is gone from there.
     (
