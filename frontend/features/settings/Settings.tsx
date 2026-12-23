@@ -28,6 +28,8 @@ type SettingsTabId = 'general' | 'security' | 'library' | 'scraper' | 'data' | '
 interface SettingsProps {
   open?: boolean
   onClose?: () => void
+  /** `?tab=data` 直接打开那一页。 */
+  search?: string
 }
 
 const SETTINGS_TABS: { id: SettingsTabId; label: string }[] = [
@@ -71,7 +73,7 @@ function ScanProgress({ scan }: { scan: LibraryScan }) {
   )
 }
 
-export default function Settings({ open = true, onClose }: SettingsProps = {}) {
+export default function Settings({ open = true, onClose, search }: SettingsProps = {}) {
   const nativeApp = isNativeApp()
   const [librariesLoading, setLibrariesLoading] = useState(true)
 
@@ -83,7 +85,10 @@ export default function Settings({ open = true, onClose }: SettingsProps = {}) {
   const [serverMsg, setServerMsg] = useState('')
   const [hideHomeTitleText, setHideHomeTitleText] = useState(() => getUiPrefs().hideHomeTitleText || false)
   const [showSourceName, setShowSourceName] = useState(() => getUiPrefs().showSourceName || false)
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('general')
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(() => {
+    const wanted = new URLSearchParams(search).get('tab')
+    return SETTINGS_TABS.find(tab => tab.id === wanted)?.id ?? 'general'
+  })
   const [closing, setClosing] = useState(false)
   const [settingsScrollbarVisible, setSettingsScrollbarVisible] = useState(false)
 

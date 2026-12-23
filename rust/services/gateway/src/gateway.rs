@@ -13,6 +13,7 @@ use tokio::sync::{watch, Mutex, OwnedSemaphorePermit, Semaphore};
 
 use crate::auth::AuthState;
 use crate::client::TrustedProxies;
+use crate::damage::Damage;
 use crate::download::{DownloadSigner, DownloadStore};
 use crate::platform::HostClient;
 use crate::routing::{ModuleEndpoint, ModuleState, RoutingTable, SharedRoutes};
@@ -136,7 +137,7 @@ pub struct GatewayConfig {
     pub default_port: String,
     /// The host's socket. Without it accounts cannot be created or changed.
     pub host_socket: Option<String>,
-    /// The storage service's socket, for `/api/health`.
+    /// The storage service's socket, to ask about the database.
     pub storaged_socket: Option<String>,
     /// Proxies whose `X-Forwarded-*` headers are believed.
     pub trusted_proxies: TrustedProxies,
@@ -247,6 +248,7 @@ pub struct Gateway {
     /// PBKDF2 is deliberately slow; this keeps guesses from occupying every core.
     pub(crate) password_checks: Arc<Semaphore>,
     pub(crate) downloads: Mutex<DownloadStore>,
+    pub(crate) damage: Damage,
     /// The permits include codecs awaiting blocking-pool cleanup.
     pub(crate) gzip_slots: GzipSlots,
     pub(crate) files: StaticFiles,
@@ -295,6 +297,7 @@ impl Gateway {
             proxy_notice: Once::new(),
             password_checks: Arc::new(Semaphore::new((parallelism / 2).clamp(1, 4))),
             downloads: Mutex::default(),
+            damage: Damage::default(),
             gzip_slots: GzipSlots::new(parallelism),
             index_html: files.index(),
             files,

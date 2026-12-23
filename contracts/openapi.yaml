@@ -82,6 +82,32 @@ paths:
                         type: boolean
                       data_dir_writable:
                         type: boolean
+        "503":
+          description: "A probe failed, or the gateway has no account state yet. A damaged database also has detail and code."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, checks]
+                additionalProperties: false
+                properties:
+                  status:
+                    type: string
+                    const: "error"
+                  checks:
+                    type: object
+                    required: [database, data_dir_writable]
+                    additionalProperties: false
+                    properties:
+                      database:
+                        type: boolean
+                      data_dir_writable:
+                        type: boolean
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                    const: "database_damaged"
         "405":
           description: "POST /api/health. Starlette answers 405 with an Allow header."
           headers:

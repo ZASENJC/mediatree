@@ -2192,6 +2192,20 @@ diff_rules:
     verify: "mt-naming、插件与 metadata 具名测试。"
     reason: "旧版不搜索很短的片名。"
 
+  - id: R-145
+    diff: DIFF-145
+    registry_status: approved
+    harness: not_applicable
+    enforcement: waive
+    scope: {kind: process, components: [mt-gateway], surface: damaged-database}
+    compare:
+      mode: conditional
+      when: {database: damaged}
+      then: {mode: right-authoritative, require: {status: 503, body_has: [detail, code]}}
+      else: {mode: identical}
+    verify: "网关具名测试与真实进程测试。"
+    reason: "旧版返回 500 和内部错误，用户不知道怎么办。"
+
   - id: R-095
     diff: DIFF-095
     registry_status: approved
