@@ -2,10 +2,12 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use super::home::{age, Home, Numbers};
+use super::random::Random;
 
 fn episode(number: usize) -> String {
     format!("Show/S01E{number:02}.mkv")
@@ -228,4 +230,78 @@ async fn diff_111_a_new_video_from_another_folder_is_not_listed_twice() {
     let alien = expected.remove("Films/Alien.mkv").unwrap();
     expected.insert("Show/a.mkv".to_owned(), alien);
     assert_eq!(progress(&home), expected);
+}
+
+/// Two files that swap their names again and again, one rename at a time.
+struct Swaps {
+    show: PathBuf,
+    renames_left: usize,
+    random: Random,
+}
+
+impl Swaps {
+    fn go_on(&mut self, renames: usize) {
+        for _ in 0..renames.min(self.renames_left) {
+            let (from, to) = match self.renames_left % 3 {
+                0 => ("S01E06.mkv", "aside"),
+                2 => ("S01E09.mkv", "S01E06.mkv"),
+                _ => ("aside", "S01E09.mkv"),
+            };
+            fs::rename(self.show.join(from), self.show.join(to)).unwrap();
+            self.renames_left -= 1;
+        }
+    }
+}
+
+/// Whether every movie still has its file afterwards. The scan sees any moment of the swaps;
+/// which ones depends on the seed.
+async fn is_right_after_swaps(seed: u64) -> bool {
+    let home = home().await;
+    let mut expected = home.rows();
+    let mut random = Random(seed);
+    let (often, swaps) = (1 + random.below(12), 1 + random.below(12));
+    let swaps = Arc::new(Mutex::new(Swaps {
+        show: home.media.join("Show"),
+        renames_left: 3 * swaps,
+        random,
+    }));
+    let at_a_look = Arc::clone(&swaps);
+    home.when_looked_at("Show", move || {
+        let mut swaps = at_a_look.lock().unwrap();
+        if swaps.random.below(often) == 0 {
+            let renames = 1 + swaps.random.below(3);
+            swaps.go_on(renames);
+        }
+        swaps.renames_left > 0
+    });
+    while home.scan().await.is_outdated {}
+    home.change_nothing();
+    swaps.lock().unwrap().go_on(usize::MAX);
+    while home.scan().await.is_outdated {}
+
+    // The size is the number of the episode.
+    if fs::metadata(home.media.join(episode(6))).unwrap().len() == 9 {
+        let six = expected.insert(episode(6), expected[&episode(9)]);
+        expected.insert(episode(9), six.unwrap());
+    }
+    home.rows() == expected
+}
+
+/// `SCAN_SEEDS=5000` tries more.
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_111_files_that_swap_their_names_all_the_time_are_not_mixed_up() {
+    let seeds = std::env::var("SCAN_SEEDS").map_or(200, |seeds| seeds.parse().unwrap());
+    let seeds: Vec<u64> = (1..=seeds).collect();
+    let mut wrong = Vec::new();
+    for seeds in seeds.chunks(50) {
+        let runs = seeds
+            .iter()
+            .map(|seed| (*seed, tokio::spawn(is_right_after_swaps(*seed))));
+        for (seed, run) in runs.collect::<Vec<_>>() {
+            if !run.await.unwrap() {
+                wrong.push(seed);
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }

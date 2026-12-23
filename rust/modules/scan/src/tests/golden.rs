@@ -164,7 +164,7 @@ fn the_walk_finds_what_python_found() {
     let walk = golden_file("walk_order.json");
     let mut expected = sorted(walk["item_order"].as_array().unwrap().iter().collect());
     expected.retain(|path| !is_in_skipped_folder(path));
-    let found = list_videos(&DiskFs, media).files;
+    let found = list_videos(&DiskFs, media, &BTreeMap::new()).files;
     let found: Vec<_> = found
         .keys()
         .map(|path| path.replace(media, "fixtures/media"))

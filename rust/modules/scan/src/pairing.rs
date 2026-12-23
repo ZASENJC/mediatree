@@ -423,7 +423,10 @@ impl<'a> Pool<'a> {
                 self.unknown.extend((!is_known).then_some(path.as_str()));
                 continue;
             }
+            let has_moved = |seen: &Lost<'_>| self.same_file(seen, |_| true).is_some();
             match fs.stat(&row.path) {
+                // Something has its old name again, but the listing is what counts.
+                Ok(_) if seen.as_ref().is_some_and(has_moved) => lots.lost.extend(seen),
                 Ok(stat) => lots.unlisted.push((index, fingerprint(&stat).inode)),
                 Err(error) if is_not_found(&error) => {
                     lots.missing.insert(index);
