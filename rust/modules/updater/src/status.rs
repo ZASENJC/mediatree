@@ -8,6 +8,7 @@ use mt_fs::Root;
 use serde::{Deserialize, Serialize};
 
 use crate::packages::Packages;
+use crate::version::Weight;
 
 pub const APP_PACKAGE: &str = "app-package";
 pub const DOCKER_IMAGE: &str = "docker-image";
@@ -26,6 +27,10 @@ pub struct Status {
     pub rollback_version: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<u64>,
+    /// 失败时正在运行的版本，只在它比所选版本新时记录。只要它没有变，就不能凭
+    /// “当前版本不低于所选版本”认为更新已经完成。不发给页面。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub still_running: Option<String>,
 }
 
 /// 一次状态变化。`logs` 为 `None` 时保留原来的日志。
@@ -43,6 +48,8 @@ pub struct Change<'a> {
 #[derive(Debug, Clone)]
 pub struct Board {
     pub packages: Packages,
+    /// 用户看到的当前版本，本进程运行期间不变。
+    pub running: String,
 }
 
 impl Board {
@@ -71,6 +78,8 @@ impl Board {
         } else {
             change.update_type.to_owned()
         };
+        let is_newer = Weight::of(&self.running) > Weight::of(change.version);
+        let still_running = change.status == "error" && !change.version.is_empty() && is_newer;
         let status = Status {
             status: change.status.to_owned(),
             version: change.version.to_owned(),
@@ -89,6 +98,7 @@ impl Board {
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .map(|elapsed| elapsed.as_secs())
                 .ok(),
+            still_running: still_running.then(|| self.running.clone()),
         };
         if let Err(error) = self.save(&status) {
             tracing::warn!(%error, "cannot save the update status");

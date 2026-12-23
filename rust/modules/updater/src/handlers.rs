@@ -124,7 +124,8 @@ pub async fn status(State(module): Shared, method: Method) -> Result<Response, F
     if method == Method::HEAD {
         return Ok(headers_only());
     }
-    let status = blocking(move || module.status()).await;
+    let mut status = blocking(move || module.status()).await;
+    status.still_running = None;
     Ok(web::json(&status))
 }
 

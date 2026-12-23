@@ -251,6 +251,62 @@ async fn diff_127_the_image_and_a_package_can_be_swapped_repeatedly() {
     }
 }
 
+/// DIFF-127：重启后运行的不是所选版本，就一直报告失败。Python 读状态时只看当前版本是否不低于
+/// 所选版本，选的是旧版本时，失败一读就变成“更新已完成”。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_127_a_switch_without_effect_stays_a_failure() {
+    for (previous, chosen) in [("1.1.01", "1.1.01"), ("__base__", "1.0.00")] {
+        let mut rig = Rig::new("1.0.00").await;
+        Package::new("1.1.01").unpack(&rig.releases().join("1.1.01"));
+        rig.run_package(TARGET);
+        rig.point("previous", previous);
+        let reply = rig
+            .app()
+            .await
+            .post("/api/update/rollback", json!({}))
+            .await;
+        assert_eq!(reply.status, 200);
+        // 重启两次，运行的都还是原来的版本。
+        for _ in 0..2 {
+            let app = rig.app().await;
+            for _ in 0..2 {
+                let status = app.get("/api/update/status").await.json();
+                assert_eq!(status["status"], "error", "{status}");
+                assert_eq!(status["version"], chosen);
+                let message = text(&status["message"]);
+                assert!(message.contains(chosen) && message.contains(TARGET));
+                assert_eq!(status.as_object().unwrap().len(), 10, "{status}");
+            }
+        }
+        // 后来真的换过去了。
+        rig.boot();
+        let status = rig.app().await.get("/api/update/status").await.json();
+        assert_eq!(status["status"], "success", "{status}");
+        assert_eq!(status["version"], chosen);
+    }
+}
+
+/// DIFF-127：同一条规则让“旧版本没有装成”也显示为成功。
+#[tokio::test(flavor = "multi_thread")]
+async fn diff_127_an_older_version_that_was_not_installed_stays_a_failure() {
+    let mut rig = Rig::new("1.0.00").await;
+    rig.run_package(TARGET);
+    let hash = format!("archives/{}/sha256", support::PLATFORM);
+    let damaged = Package::new("1.1.01").manifest(json!({ (hash): "0".repeat(64) }));
+    rig.site.publish(&damaged);
+    let app = rig.app().await;
+    assert_eq!(perform(&app, "1.1.01").await.status, 500);
+    let status = app.get("/api/update/status").await.json();
+    assert_eq!(status["status"], "error", "{status}");
+    assert_eq!(status["message"], "应用包 sha256 校验失败。");
+
+    // 用户后来自己换了更新的镜像，这次失败就不用再提了。
+    Package::new("1.2.00").unpack(&rig.environment.locations.base);
+    let status = rig.app().await.get("/api/update/status").await.json();
+    assert_eq!(status["status"], "success", "{status}");
+    assert_eq!(status["version"], "1.2.00");
+}
+
 /// DIFF-127：Python 会记下留在 `current` 或 `previous` 里、并没有在运行的应用包。
 #[tokio::test(flavor = "multi_thread")]
 async fn diff_127_a_package_installed_from_the_image_leads_back_to_it() {
@@ -343,7 +399,7 @@ async fn old_packages_are_removed_only_after_the_new_one_runs() {
     let status = rig.status();
     assert_eq!(status["status"], "error");
     assert!(
-        text(&status["message"]).contains("仍运行 1.1.01"),
+        text(&status["message"]).contains("运行的是 1.1.01"),
         "{status}"
     );
     assert!(rig.releases().join("1.0.05").exists());
